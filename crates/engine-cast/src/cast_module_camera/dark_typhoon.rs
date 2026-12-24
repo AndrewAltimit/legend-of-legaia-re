@@ -214,6 +214,10 @@ pub fn dark_typhoon_camera(
                         spin_84_shl: 2,
                         ..arm.part_write.unwrap_or_default()
                     });
+                    // The caster's whole ring-id column zeroed (`sb
+                    // zero,0x1fb(v0)` over `0..0x20`,
+                    // `0x801F734C..0x801F7360`): its after-images end here.
+                    arm.caster_write.ghost_ring_clear = true;
                 }
                 4 => {
                     // The vortex's depth-cue rate `+0x90 = 0x200`
@@ -299,5 +303,21 @@ mod tests {
             held += 1;
         }
         assert_eq!(held + 1, 0x180, "arm 1 runs 0x180 ticks");
+    }
+
+    /// Arm 3 zeroes the caster's clip ring on its leaving pass and on no
+    /// earlier one.
+    #[test]
+    fn arm_three_clears_the_ghost_ring_as_it_leaves() {
+        let mut st = ModuleCamState::default();
+        let seats = ModuleCamSeats::default();
+        for _ in 0..0x1000 {
+            let a = dark_typhoon_camera(&mut st, 3, seats);
+            assert_eq!(a.caster_write.ghost_ring_clear, !a.hold);
+            if !a.hold {
+                return;
+            }
+        }
+        panic!("arm 3 never left");
     }
 }

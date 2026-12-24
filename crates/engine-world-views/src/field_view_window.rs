@@ -11,10 +11,11 @@ use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
-    EyeProjection, ViewCells, WideColumn, framing_is_retail, overworld_view_cells,
+    EyeProjection, MeshReach, ViewCells, WideColumn, framing_is_retail, overworld_view_cells,
     preset_only_scale, view_cells, wide_ground_window, wide_window, widened_ground_window,
     widened_window,
 };
+use legaia_render_kernels::prim_near_reject::LongReach;
 
 /// How this frame's camera stands against retail's, for the visible-tile
 /// crop ([`field_view_cells`]).
@@ -85,6 +86,38 @@ pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropF
         CropFraming::Widened(scale)
     } else {
         CropFraming::Free
+    }
+}
+
+/// Which primitives past the console's polygon-size limit a field frame
+/// keeps, on both play hosts (`legaia_render_kernels::prim_near_reject::keep_long`).
+///
+/// A view the crop widens or frees ([`crop_framing_at`]) shows more of the
+/// scene than retail's picture and keeps the long panels.
+///
+/// A shot a script stages is framed against the limit: `edbylon`'s room has
+/// its near wall between the camera and the beds, skipped on the console,
+/// and kept it blacked out the left of the picture. A wide view of one keeps
+/// the sky alone, whose skipped panels lie beside the 4:3 picture.
+pub fn long_reach(
+    world: &World,
+    draw_mode: SceneMode,
+    camera: &Camera,
+    debug_camera: bool,
+    widen: f32,
+) -> LongReach {
+    if draw_mode != SceneMode::Field {
+        LongReach::Off
+    } else if scripted_shot(world) {
+        if widen > 1.0 {
+            LongReach::Sky
+        } else {
+            LongReach::Off
+        }
+    } else if widen > 1.0 || crop_framing(world, camera, debug_camera) != CropFraming::Retail {
+        LongReach::Panels
+    } else {
+        LongReach::Off
     }
 }
 
@@ -188,7 +221,7 @@ pub fn retail_framing(world: &World, camera: &Camera) -> bool {
 /// Whether a script stages this frame's shot: the modal timeline's
 /// ([`crate::camera_view::cutscene_owns_camera`]) or a player-holding helper
 /// record's (`World::scripted_shot_holds_camera`).
-fn scripted_shot(world: &World) -> bool {
+pub(crate) fn scripted_shot(world: &World) -> bool {
     crate::camera_view::cutscene_owns_camera(world) || world.scripted_shot_holds_camera()
 }
 
@@ -510,7 +543,7 @@ pub fn placed_actor_visible(
     z: i32,
     cull_radius: u8,
 ) -> bool {
-    placed_actor_reaching_visible(world, cells, x, z, cull_radius, 0)
+    placed_actor_reaching_visible(world, cells, x, z, cull_radius, MeshReach::default())
 }
 
 /// [`placed_actor_visible`] for a draw whose mesh reaches `reach` tiles past
@@ -525,7 +558,7 @@ pub fn placed_actor_reaching_visible(
     x: i32,
     z: i32,
     cull_radius: u8,
-    reach: u8,
+    reach: MeshReach,
 ) -> bool {
     cells.is_none_or(|c| {
         actor_visible_in(
@@ -552,20 +585,36 @@ fn actor_visible_in(
     x: i16,
     z: i16,
     radius: i16,
-    reach: u8,
+    reach: MeshReach,
 ) -> bool {
-    if world.field_actor_culled_in_window(x, z, radius, cells.window_in) {
-        return false;
-    }
+    let culled = world.field_actor_culled_in_window(x, z, radius, cells.window_in);
     let Some(column) = cells.column else {
-        return true;
+        return !culled;
     };
     if !world.field_actor_culled_in_window(x, z, radius, column.window_in) {
         return true;
     }
-    let tiles = i32::from(radius).max(i32::from(reach));
-    let (x, z, r) = (i32::from(x), i32::from(z), (tiles << 7) + 64);
-    column.eye.beside_column(x - r, z - r, x + r, z + r)
+    // Past the grown window, but level with what the 4:3 window holds at the
+    // column's edge.
+    let carries_on = || {
+        let eye = column.eye;
+        !world.field_actor_culled_in_window(x, z, radius, REGION_ONLY_WINDOW)
+            && eye
+                .at_column_edge(i32::from(x), eye.focus_y(), i32::from(z))
+                .is_some_and(|(x, z)| {
+                    !world.field_actor_culled_in_window(
+                        x as i16,
+                        z as i16,
+                        radius,
+                        column.window_in,
+                    )
+                })
+    };
+    if culled && !carries_on() {
+        return false;
+    }
+    let [x0, z0, x1, z1] = reach.world_box(i32::from(x) >> 7, i32::from(z) >> 7, i32::from(radius));
+    column.eye.beside_column(x0, z0, x1, z1)
 }
 
 /// The occlusion fade's draw gate
@@ -644,7 +693,7 @@ pub fn npc_actor_visible(
     };
     let (x, z) = world.npcs.positions.get(&slot).copied().unwrap_or(spawn);
     // Placement radius: `+0x58` read 0 on every captured placement.
-    actor_visible_in(world, cells, x, z, 0, 0)
+    actor_visible_in(world, cells, x, z, 0, MeshReach::default())
 }
 
 /// The field-NPC near reject a host applies per draw: `true` = drop
@@ -675,6 +724,31 @@ mod tests {
             attr_box: [20, 77, 44, 108],
             window: [-8, -6, 8, 12],
         }
+    }
+
+    /// A widened follow view keeps the long panels; a shot a script stages
+    /// is framed against the console's limit, and a wide view of it keeps
+    /// the sky alone.
+    #[test]
+    fn a_wide_scripted_shot_keeps_the_sky_alone() {
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        let cam = Camera::default();
+        let reach = |w: &World, widen| long_reach(w, SceneMode::Field, &cam, false, widen);
+        assert_eq!(reach(&world, 1.0), LongReach::Off);
+        assert_eq!(reach(&world, 16.0 / 12.0), LongReach::Panels);
+        world.cutscene.timeline = Some(
+            legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(
+                vec![0x4A, 0xFF, 0x7F],
+                0,
+            ),
+        );
+        world.camera.state.params = vec![legaia_engine_vm::field::CameraParam {
+            slot: 0,
+            value: 300,
+        }];
+        assert_eq!(reach(&world, 1.0), LongReach::Off);
+        assert_eq!(reach(&world, 16.0 / 12.0), LongReach::Sky);
     }
 
     /// The follow camera's knobs, a wider distance preset and the debug

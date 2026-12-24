@@ -31,7 +31,7 @@
         .at-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.1; }
         .at-hot { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.6; }
         .at-lab { font: 12px var(--font-body, sans-serif); fill: currentColor; }
-        .at-sub { font: 10px var(--font-mono, monospace); fill: var(--text-muted); }
+        .at-sub { font: 12px var(--font-mono, monospace); fill: var(--text-muted); }
         .at-arr { stroke: var(--accent); stroke-width: 1.2; fill: none; }
       </style>
       <defs>
@@ -67,7 +67,7 @@
       <!-- return -->
       <rect x="788" y="70" width="80" height="60" class="at-box"/>
       <text x="828" y="92" class="at-lab" text-anchor="middle">return</text>
-      <text x="828" y="110" class="at-sub" text-anchor="middle">1 bit / type</text>
+      <text x="828" y="110" class="at-sub" text-anchor="middle">1 bit each</text>
     </svg>
     <figcaption>One call per asset: the packed word selects the buffer and the handler; the <code>copy_only</code> argument selects copy versus <a href="lzs.html">LZS</a> decode; the caller ORs the returned bits into a "what was in this stream" summary.</figcaption>
   </figure>

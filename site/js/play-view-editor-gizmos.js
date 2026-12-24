@@ -418,6 +418,12 @@ void main() {
       const lk = k.toLowerCase();
       if (ctrl && (lk === 'z' || lk === 'y' || lk === 'd')) { post({ type: 'xw-key', key: lk, ctrl: true, shift: e.shiftKey }); return; }
       if (ctrl) return;
+      // Alt+1 .. Alt+6 and Alt+[ / ] move between the page's areas and tabs.
+      if (e.altKey) {
+        if (/^[1-9]$/.test(k)) post({ type: 'xw-key', key: 'area', n: +k });
+        else if (k === '[' || k === ']') post({ type: 'xw-key', key: 'tab', n: k === ']' ? 1 : -1 });
+        return;
+      }
       if (k === 'Delete' || k === 'Backspace') { post({ type: 'xw-key', key: 'Delete' }); return; }
       if (k === '[' || k === ']') { post({ type: 'xw-key', key: k }); return; }
       if (k === 'F11') { e.preventDefault(); post({ type: 'xw-key', key: 'fullscreen' }); return; }

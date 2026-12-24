@@ -1,59 +1,20 @@
 # Battle stage and camera
 
-A battle has no arena file of its own. It is fought on a **stage** built from
-three things: a procedural flat ground grid, a half-bowl backdrop shell drawn
-twice (the scene's own `scene_tmd_stream` mesh), and the combatants. Over that
-stage runs a **phase-scripted camera**: one dispatcher, `FUN_801D5854`, picks
-one of ten framings per frame, and a tween builder eases the live pose toward
-it. This page covers the stage geometry and its colour, the camera from the
-battle-entry sweep to the post-strike shots, and the field-to-battle intro
-transition that precedes both. Each part has its own pages under
-`docs/subsystems/battle-stage-camera/`, listed under the section stubs below.
+A battle has no arena of its own. The game makes one from three parts: a flat
+floor generated on every frame, a piece of scenery shaped like half a bowl and
+drawn twice (the scene's own `scene_tmd_stream` mesh), and the combatants on
+fixed seats. A scripted camera films it. On each battle frame one dispatcher,
+`FUN_801D5854`, selects one of ten framings, and a tween builder eases the live
+pose toward it. This page is the map of the pages about the stage and its
+colour, the camera from the battle-entry sweep to the post-strike shots, and the
+field-to-battle transition that precedes both. The addresses are in
+[At a glance](#at-a-glance).
 
 Terms used below: **GTE** is the PlayStation's geometry coprocessor, **CLUT** a
 colour look-up table (palette) in VRAM, **PROT** the disc's main archive
 (`PROT.DAT`), an **overlay** a code image loaded into RAM at `0x801C0000+`,
 `ctx` the battle context struct ([`battle.md`](battle.md)), and **TR** the
 camera's eye-space translation trio. Angles are 12-bit: `4096` is a full turn.
-
-## At a glance
-
-| What | Retail | Port |
-|---|---|---|
-| Ground grid emitter | `func_0x801d02c0` (battle overlay), the sole draw call of the mode-`0x15` render `FUN_80026F50` | `legaia_scene_formats::battle_backdrop`, `battle_ground_grid` |
-| Stage colour / depth-cue pass | `FUN_80050120` (ambient `0x8007B7B0`, far colour `0x8007BB48`) | `battle_ground_grid::ambient_base_step` / `backdrop_cue_step`, `World::tick_battle_ambient` |
-| Stage stream selection | chunk walker `FUN_8001FE70` -> `_DAT_8007B864` | `ProtIndex::battle_stage_entry_for_scene` |
-| Shell registration + second copy | `FUN_800513F0`; tables `DAT_80078B50` (mirror) and `DAT_80078C1C` (outdoor) | `battle_backdrop::MirrorXTable`, `SecondCopy`, `drawn_objects_tmd` |
-| View matrix | `FUN_80026CE4` -> `FUN_80026F50`, Euler kernel `FUN_80026988` | `battle_cam_script::battle_vp`, `psx_camera` |
-| Framing dispatcher | `FUN_801D5854`, jump table `0x801CEA00` (PROT 0898 file `0x1E8`) | `battle_cam_script` (phases, poses, glides) |
-| Tween builder / walker | `FUN_801D829C` / `FUN_8002149C` | `battle_camera`, `Glide::chase` |
-| Per-art attack camera | `FUN_801D71B8` | `battle_attack_camera` |
-| Entry sweep | SCUS frame driver `FUN_80046A20`, counter `gp+0x330` | `BattleCamera::start_entry_sweep` |
-| Frame step | `FUN_80016B6C` -> `DAT_1F800393` | `BattleFrameClock` |
-| Intro transition | `FUN_801CF5BC`, PROT 0979 `field_battle_intro` | `battle_intro_transition`, `battle_intro_*`, `render-kernels::battle_intro` |
-
-The VM-side modules live in `crates/engine-battle-vm`. Camera inputs and the per-frame step are
-`engine-core::battle_cam_inputs` (`World::tick_battle_camera`,
-`World::battle_cam_pose`). Both hosts - the native `play-window`
-(`crates/engine-shell/src/window/`) and the browser play page
-(`crates/web-play/src/play_battle_render.rs`) - only read the pose.
-
-Camera globals:
-
-| Address | Meaning |
-|---|---|
-| `_DAT_8007B790` / `92` / `94` | rotation trio: pitch / yaw / roll, shared by the field and battle cameras |
-| `_DAT_800840B8` / `_DAT_800840BC` / `_DAT_800840C0` | translation trio TR (x / y / z) |
-| `_DAT_8007B6F4` | projection distance `H` (`256`), written to the GTE by `FUN_8003D254` |
-| `_DAT_80089118` / `20` | negated focus (look-at) word pair |
-| `DAT_8007BF10` | battle base matrix, `16384 * I` |
-| `DAT_1F800393` | frame step |
-| `ctx[+0x118C]` | tween step table |
-| `ctx[+0x6D0]` | action depth, derived by `FUN_801F0348` from the framed monster's size class |
-| `ctx[+0x6DA]` | per-action yaw counter |
-| `ctx[+0xD]` | per-action camera style variant |
-| `ctx[+0x26E]` / `ctx[+0x270]` | close-up ramp / death ramp |
-| `_DAT_800846C0` | Battle Camera option (Close `0` / Normal `1` / Far `2`) |
 
 ## Battle background
 
@@ -93,3 +54,41 @@ The transition between leaving the field and the battle is its own overlay, PROT
 - [Field-to-battle intro presentation](battle-stage-camera/intro.md) - the PROT 0979 transition overlay, its five styles and the battle load.
 - [Battle stage and camera: case notes](battle-stage-camera/case-notes.md) - measurements of individual films and save states, grouped by the rule they support.
 
+## At a glance
+
+| What | Retail | Port |
+|---|---|---|
+| Ground grid emitter | `func_0x801d02c0` (battle overlay), the sole draw call of the mode-`0x15` render `FUN_80026F50` | `legaia_scene_formats::battle_backdrop`, `battle_ground_grid` |
+| Stage colour / depth-cue pass | `FUN_80050120` (ambient `0x8007B7B0`, far colour `0x8007BB48`) | `battle_ground_grid::ambient_base_step` / `backdrop_cue_step`, `World::tick_battle_ambient` |
+| Stage stream selection | chunk walker `FUN_8001FE70` -> `_DAT_8007B864` | `ProtIndex::battle_stage_entry_for_scene` |
+| Shell registration + second copy | `FUN_800513F0`; tables `DAT_80078B50` (mirror) and `DAT_80078C1C` (outdoor) | `battle_backdrop::MirrorXTable`, `SecondCopy`, `drawn_objects_tmd` |
+| View matrix | `FUN_80026CE4` -> `FUN_80026F50`, Euler kernel `FUN_80026988` | `battle_cam_script::battle_vp`, `psx_camera` |
+| Framing dispatcher | `FUN_801D5854`, jump table `0x801CEA00` (PROT 0898 file `0x1E8`) | `battle_cam_script` (phases, poses, glides) |
+| Tween builder / walker | `FUN_801D829C` / `FUN_8002149C` | `battle_camera`, `Glide::chase` |
+| Per-art attack camera | `FUN_801D71B8` | `battle_attack_camera` |
+| Entry sweep | SCUS frame driver `FUN_80046A20`, counter `gp+0x330` | `BattleCamera::start_entry_sweep` |
+| Frame step | `FUN_80016B6C` -> `DAT_1F800393` | `BattleFrameClock` |
+| Intro transition | `FUN_801CF5BC`, PROT 0979 `field_battle_intro` | `battle_intro_transition`, `battle_intro_*`, `render-kernels::battle_intro` |
+
+The VM-side modules live in `crates/engine-battle-vm`. Camera inputs and the per-frame step are
+`engine-core::battle_cam_inputs` (`World::tick_battle_camera`,
+`World::battle_cam_pose`). Both hosts - the native `play-window`
+(`crates/engine-shell/src/window/`) and the browser play page
+(`crates/web-play/src/play_battle_render.rs`) - only read the pose.
+
+Camera globals:
+
+| Address | Meaning |
+|---|---|
+| `_DAT_8007B790` / `92` / `94` | rotation trio: pitch / yaw / roll, shared by the field and battle cameras |
+| `_DAT_800840B8` / `_DAT_800840BC` / `_DAT_800840C0` | translation trio TR (x / y / z) |
+| `_DAT_8007B6F4` | projection distance `H` (`256`), written to the GTE by `FUN_8003D254` |
+| `_DAT_80089118` / `20` | negated focus (look-at) word pair |
+| `DAT_8007BF10` | battle base matrix, `16384 * I` |
+| `DAT_1F800393` | frame step |
+| `ctx[+0x118C]` | tween step table |
+| `ctx[+0x6D0]` | action depth, derived by `FUN_801F0348` from the framed monster's size class |
+| `ctx[+0x6DA]` | per-action yaw counter |
+| `ctx[+0xD]` | per-action camera style variant |
+| `ctx[+0x26E]` / `ctx[+0x270]` | close-up ramp / death ramp |
+| `_DAT_800846C0` | Battle Camera option (Close `0` / Normal `1` / Far `2`) |

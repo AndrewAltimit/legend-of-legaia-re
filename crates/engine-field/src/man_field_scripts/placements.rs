@@ -116,6 +116,27 @@ pub fn first_inline_dialog_offset(body: &[u8], from: usize) -> Option<usize> {
     None
 }
 
+/// A placement's first line: the structural scan's, else a line of one or two
+/// characters the opcode walk stands on.
+///
+/// [`first_inline_dialog_offset`] takes nothing under three bytes, since a
+/// stray `0x1F` in operand data reads the same; the walk standing on it makes
+/// it a lead. `teien` `P1[6]`'s "9" and `vozz` `P1[6]`'s "A" are the lines of
+/// this kind in the disc's records.
+fn placement_first_line(body: &[u8], from: usize) -> Option<usize> {
+    first_inline_dialog_offset(body, from).or_else(|| {
+        LinearWalker::new(body, from).flatten().find_map(|insn| {
+            let short = matches!(insn.info, InsnInfo::TextSegment { len: 1..=2 });
+            let line = body.get(insn.pc + 1..)?;
+            let printable = line
+                .iter()
+                .take_while(|b| (0x21..=0x7E).contains(*b))
+                .count();
+            (short && insn.extended.is_none() && matches!(printable, 1..=2)).then_some(insn.pc)
+        })
+    })
+}
+
 /// Classify every partition-1 actor placement by scanning its field-VM script.
 ///
 /// Pairs each [`ManFile::actor_placements`] entry with the
@@ -189,7 +210,7 @@ pub fn classify_placement(man_file: &ManFile, man: &[u8], p: &ActorPlacement) ->
     // Structural pass: the message text is a run of `0x1F`-lead segments. Carry
     // the record bytes from the first segment's `0x1F` through the record end;
     // `from_inline_dialog` re-finds the lead and types the first segment.
-    let dialog_inline = first_inline_dialog_offset(body, p.script_pc0).map(|o| body[o..].to_vec());
+    let dialog_inline = placement_first_line(body, p.script_pc0).map(|o| body[o..].to_vec());
 
     if dialog_inline.is_some() || interact_id.is_some() {
         PlacementKind::Npc {
@@ -311,7 +332,7 @@ pub fn placement_inline_prologue(
         return None;
     }
     let body = &man[start..end];
-    let first_segment = first_inline_dialog_offset(body, p.script_pc0)?;
+    let first_segment = placement_first_line(body, p.script_pc0)?;
     Some(InlineDialogPrologue {
         body: body.to_vec(),
         entry_pc: p.script_pc0,
@@ -451,6 +472,99 @@ pub fn placement_talk_proxy_target(
     man: &[u8],
     p: &ActorPlacement,
 ) -> Option<usize> {
+    placement_talk_proxy(man_file, man, p).map(|t| t.target)
+}
+
+/// What a talk proxy's interaction section does ([`placement_talk_proxy`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TalkProxy {
+    /// The partition-1 placement whose conversation the touch runs.
+    pub target: usize,
+    /// The partition-1 placement the section turns the player to ahead of
+    /// the hand-off (`CC F8 85 00 00 <id>`, a face-at with no budget, so the
+    /// turn lands on the touch's frame). `koin4`'s bakery counter
+    /// (`P1[9]..P1[12]`) turns him to the baker rather than the counter.
+    pub player_faces: Option<usize>,
+    /// The section's tests ahead of the hand-off, or `None` when it hands
+    /// off on every press.
+    pub gate: Option<TalkProxyGate>,
+}
+
+/// The part of a talk proxy's record that decides whether a press hands the
+/// talk on: its interaction section, run per press.
+///
+/// `ropeway`'s cage guards are the case. `P1[22]` opens on
+/// `CD F8 05 71 0B 72 05 00`, a box test of the **player**: inside tiles
+/// `(5..=11, 113..=114)` it raises the guard's touched mark (`B1 2E 08`),
+/// and from anywhere else it skips to the `0x21` and nobody speaks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TalkProxyGate {
+    body: Vec<u8>,
+    entry_pc: usize,
+}
+
+impl TalkProxyGate {
+    /// Whether a press reaches the hand-off (`B1 <id> 08`) before the
+    /// section's `0x21`, with `flag` the system-flag bank and `player_tile`
+    /// the player's tile as op `0x4D` derives it.
+    ///
+    /// REF: FUN_80039B7C (`0x80039E04..0x80039E54`: ops run to the raw
+    /// `0x21`), FUN_801DE840 (the `0x4D` arm and the `0x70..=0x7F` tests)
+    pub fn hands_off(&self, flag: impl Fn(u16) -> bool, player_tile: (i32, i32)) -> bool {
+        let mut pc = self.entry_pc;
+        // Every op of the section once, at most: a jump back means the
+        // section waits, and a wait here never reaches the mark.
+        for _ in 0..self.body.len() {
+            if self.body.get(pc) == Some(&0x21) {
+                return false;
+            }
+            let Ok(insn) = decode(&self.body, pc) else {
+                return false;
+            };
+            pc += insn.size;
+            match insn.info {
+                InsnInfo::CFlag {
+                    kind: FlagKind::Set,
+                    bit: 8,
+                } if insn.extended.is_some() => return true,
+                InsnInfo::JmpRel { target, .. } => pc = target,
+                InsnInfo::SystemFlag {
+                    kind: FlagKind::Test,
+                    idx,
+                    target: Some(target),
+                    ..
+                } if flag(idx) => pc = target,
+                InsnInfo::BBoxTest {
+                    x_min,
+                    z_min,
+                    x_max,
+                    z_max,
+                    skip_target,
+                    ..
+                } => {
+                    let (x, z) = player_tile;
+                    if !(i32::from(x_min)..=i32::from(x_max)).contains(&x)
+                        || !(i32::from(z_min)..=i32::from(z_max)).contains(&z)
+                    {
+                        pc = skip_target;
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+}
+
+/// The talk proxy `p` is, or `None`: [`placement_talk_proxy_target`] with the
+/// ops the section runs ahead of the hand-off.
+///
+/// REF: FUN_801DE840 (`0x801E2148..0x801E21DC`), FUN_8003774C
+pub fn placement_talk_proxy(
+    man_file: &ManFile,
+    man: &[u8],
+    p: &ActorPlacement,
+) -> Option<TalkProxy> {
     if placement_inline_prologue(man_file, man, p).is_some() {
         return None;
     }
@@ -466,12 +580,25 @@ pub fn placement_talk_proxy_target(
     }
     let n0 = man_file.partitions.first().map_or(0, Vec::len);
     let n1 = man_file.partitions.get(1).map_or(0, Vec::len);
+    let mut player_faces = None;
+    let mut gated = false;
     for insn in LinearWalker::new(body, entry_pc) {
         let Ok(insn) = insn else {
             return None;
         };
         if body.get(insn.pc).copied() == Some(0x21) {
             break;
+        }
+        gated |= matches!(
+            insn.info,
+            InsnInfo::BBoxTest { .. }
+                | InsnInfo::SystemFlag {
+                    kind: FlagKind::Test,
+                    ..
+                }
+        );
+        if let Some([0xCC, 0xF8, 0x85, 0, 0, id]) = body.get(insn.pc..insn.pc + 6) {
+            player_faces = usize::from(*id).checked_sub(n0).filter(|&i| i < n1);
         }
         if let (
             InsnInfo::CFlag {
@@ -482,7 +609,14 @@ pub fn placement_talk_proxy_target(
         ) = (insn.info, insn.extended)
         {
             let flat = usize::from(id);
-            return (flat >= n0 && flat - n0 < n1 && flat - n0 != p.index).then(|| flat - n0);
+            return (flat >= n0 && flat - n0 < n1 && flat - n0 != p.index).then(|| TalkProxy {
+                target: flat - n0,
+                player_faces,
+                gate: gated.then(|| TalkProxyGate {
+                    body: body.to_vec(),
+                    entry_pc,
+                }),
+            });
         }
     }
     None

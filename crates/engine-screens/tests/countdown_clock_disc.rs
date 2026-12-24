@@ -72,9 +72,11 @@ fn the_collapse_countdown_draws_its_clock_or_skip() {
         // The party readout takes the low row, clear of the clock, however
         // far down the stage the player stands.
         let mut hud = legaia_engine_field::world_map_panel_host::FieldPartyHud::default();
+        let fired = std::mem::replace(&mut host.world.clock.game_tick_fired, true);
         for _ in 0..0xA8 {
             field_party_hud_tick(&mut hud, &host.world, false, Some(120));
         }
+        host.world.clock.game_tick_fired = fired;
         assert_eq!(hud.decision(), Some(HudDecision::Draw { y: 0xAA }));
         // A pause menu over the field covers it.
         assert!(clock(&host, true).is_empty());

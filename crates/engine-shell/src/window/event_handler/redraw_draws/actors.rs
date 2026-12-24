@@ -143,6 +143,7 @@ impl<'m> DrawCtx<'_, 'm> {
             clip_marks,
             color_clip_marks,
             nclip_marks,
+            color_nclip_marks,
             order_marks,
             color_order_marks,
             link_rank_marks,
@@ -254,7 +255,9 @@ impl<'m> DrawCtx<'_, 'm> {
             }
             let shattered = store.posed.npc_shattered.get(&d.slot);
             if shattered.is_some() {
-                nclip_marks.push((draws.len(), legaia_render_kernels::shatter::SHATTER_NCLIP));
+                let both = legaia_render_kernels::shatter::SHATTER_NCLIP;
+                nclip_marks.push((draws.len(), both));
+                color_nclip_marks.push((color_draws.len(), both));
             }
             // Under PSX mode a posed body's vertices already stand where the
             // GTE puts them, in world space (`npc_exact`): the camera alone.
@@ -752,6 +755,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         && super::super::redraw_passes::table_clip_on_cpu(
                             &app.session.host.world,
                             i,
+                            None,
                         )
                         .is_some();
                     if !cpu_clipped {

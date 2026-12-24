@@ -910,9 +910,9 @@ function onFrame(m) {
       api.selected(G.sel);
       renderBar();
       sync(true);
-    } else if (m.key === 'deselect' || m.key === 'fullscreen') {
-      // Nothing left for Escape to put down, or F11 over the picture: the page's.
-      if (api.pageKey) api.pageKey(m.key);
+    } else if (m.key === 'deselect' || ['fullscreen', 'area', 'tab'].includes(m.key)) {
+      // Nothing left for Escape to put down, F11 or a page chord over the picture: the page's.
+      if (api.pageKey) api.pageKey(m.key, m.n);
     }
     else if (m.key === '[' || m.key === ']') {
       G.brush.radius = Math.max(0.25, Math.min(16, G.brush.radius * (m.key === ']' ? 1.25 : 0.8)));

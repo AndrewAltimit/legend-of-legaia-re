@@ -221,9 +221,8 @@ DESCRIPTIONS: dict[str, str] = {
     ),
     "guides/desktop-apps": (
         "Download Legaia Explorer and the native Legend of Legaia port for "
-        "Windows, macOS or Linux: first start past SmartScreen and Gatekeeper, "
-        "browsing and exporting your disc's textures, models, music and movies, "
-        "and playing with keyboard or gamepad from your own disc image."
+        "Windows, macOS or Linux, get past SmartScreen and Gatekeeper on the "
+        "first start, and make a disc image from your own copy of the game."
     ),
     "guides/android": (
         "Play the Legend of Legaia port on Android: install the APK, choose "
@@ -242,9 +241,9 @@ DESCRIPTIONS: dict[str, str] = {
         "glitch list traced to its causes, and the tiers of patching a sealed disc."
     ),
     "writeups/glitches/index": (
-        "Legend of Legaia's known glitches and oversights, each traced into the "
-        "disc's own code: the cause in plain words, a diagram, and the addresses "
-        "to verify it in a debugger."
+        "Legend of Legaia's known glitches and oversights, listed by what you see: "
+        "how to make each one happen, why it happens in plain words, whether it "
+        "helps you, and the addresses behind it."
     ),
 }
 
@@ -451,6 +450,24 @@ def mark_unbreakable_code(body: str) -> str:
         return f'<code class="nb">{m.group(1)}</code>'
 
     return _NB_CODE_RE.sub(repl, body)
+
+
+# A figure several pages share: `<!--SHARED:disc-path:prot-->` in a fragment is
+# replaced by `_content/_shared/disc-path.html`, with the parts between
+# `<!--[prot]-->` and `<!--[/]-->` kept and the other pages' parts dropped.
+_SHARED_RE = re.compile(r"<!--SHARED:([\w-]+):([\w-]+)-->")
+_SHARED_PART_RE = re.compile(r"<!--\[([\w-]+)\]-->(.*?)<!--\[/\]-->", re.S)
+
+
+def expand_shared(body: str) -> str:
+    def repl(m: re.Match) -> str:
+        name, step = m.group(1), m.group(2)
+        text = (CONTENT / "_shared" / f"{name}.html").read_text(encoding="utf-8")
+        if f"<!--[{step}]-->" not in text:
+            raise SystemExit(f"shared figure {name} has no part for {step!r}")
+        return _SHARED_PART_RE.sub(lambda p: p.group(2) if p.group(1) == step else "", text).strip()
+
+    return _SHARED_RE.sub(repl, body)
 
 
 # ---------------------------------------------------------------------------
@@ -848,6 +865,10 @@ FONT_LINKS = (
 )
 
 
+# The sections whose pages load js/doc-figures.js.
+DOC_FIGURE_SECTIONS = ("subsystems", "formats", "reference", "tooling", "guides", "writeups")
+
+
 def html_template(page_title: str, depth: int, active_key: str, body: str, extra_head: str = "", head_meta: str = "") -> str:
     css = "../" * depth + "css/styles.css"
     layout_js = "../" * depth + "js/layout.js"
@@ -855,6 +876,10 @@ def html_template(page_title: str, depth: int, active_key: str, body: str, extra
     wasm_js = "../" * depth + "js/wasm-loader.js"
     util_js = "../" * depth + "js/site-util.js"
     favicon = "../" * depth + "img/favicon.svg"
+    # Figures and tables wider than their column: folding on a phone, scroll hints.
+    figures = ""
+    if active_key.split("/")[0] in DOC_FIGURE_SECTIONS:
+        figures = f'\n<script src="{"../" * depth}js/doc-figures.js"></script>'
     if active_key in PROSE_WIDE_PAGES:
         content_cls = "content wide-page prose-page"
     elif active_key in WIDE_PAGES:
@@ -890,7 +915,7 @@ def html_template(page_title: str, depth: int, active_key: str, body: str, extra
 </div>
 <script src="{layout_js}"></script>
 <script>injectLayout({{ active: {active_key!r} }});</script>
-<script src="{main_js}"></script>
+<script src="{main_js}"></script>{figures}
 </body>
 </html>
 """
@@ -922,9 +947,13 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/index.html",          "Guides",                         "guides/index",               "guides/index.html"),
     ("guides/getting-started.html", "Getting started (release tools)", "guides/getting-started",     "guides/getting-started.html"),
     ("guides/extracting-assets.html","Extracting assets",             "guides/extracting-assets",   "guides/extracting-assets.html"),
-    ("guides/playing-and-viewing.html","Playing and viewing",         "guides/playing-and-viewing", "guides/playing-and-viewing.html"),
+    ("guides/playing-and-viewing.html","Playing the game",            "guides/playing-and-viewing", "guides/playing-and-viewing.html"),
+    ("guides/launcher.html",       "The launcher",                   "guides/launcher",            "guides/launcher.html"),
     ("guides/playing-and-viewing-options.html","Options and the F12 panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
-    ("guides/desktop-apps.html",   "Desktop apps: Legaia Explorer and the native port", "guides/desktop-apps", "guides/desktop-apps.html"),
+    ("guides/troubleshooting.html", "Troubleshooting",               "guides/troubleshooting",     "guides/troubleshooting.html"),
+    ("guides/playing-from-a-terminal.html", "Playing from a terminal", "guides/playing-from-a-terminal", "guides/playing-from-a-terminal.html"),
+    ("guides/desktop-apps.html",   "Desktop apps: download and first start", "guides/desktop-apps", "guides/desktop-apps.html"),
+    ("guides/legaia-explorer.html", "Legaia Explorer",               "guides/legaia-explorer",     "guides/legaia-explorer.html"),
     ("guides/android.html",        "Playing on Android",             "guides/android",             "guides/android.html"),
     ("guides/faq.html",            "Player FAQ",                     "guides/faq",                 "guides/faq.html"),
     ("guides/installing-mods.html", "Installing and using mods",     "guides/installing-mods",     "guides/installing-mods.html"),
@@ -950,7 +979,10 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("writeups/glitches/summons-and-jette.html", "Ra-Seru levels, Orb and Jette's Clone", "writeups/glitches/summons-and-jette", "writeups/glitches/summons-and-jette.html"),
     ("writeups/glitches/items-and-equipment.html", "Items, stats and equipment", "writeups/glitches/items-and-equipment", "writeups/glitches/items-and-equipment.html"),
     ("writeups/glitches/field-sequence-breaks.html", "Incense, doors and the Door of Light", "writeups/glitches/field-sequence-breaks", "writeups/glitches/field-sequence-breaks.html"),
-    ("writeups/glitches/field-oddities.html", "WORK ERR, missing encounters and script slips", "writeups/glitches/field-oddities", "writeups/glitches/field-oddities.html"),
+    ("writeups/glitches/field-oddities.html", "Missing encounters, a softlock and a freeze", "writeups/glitches/field-oddities", "writeups/glitches/field-oddities.html"),
+    ("writeups/glitches/spikefish-freeze.html", "Spikefish Flute escape can freeze the game", "writeups/glitches/spikefish-freeze", "writeups/glitches/spikefish-freeze.html"),
+    ("writeups/glitches/work-err.html", "WORK ERR on Mt. Rikuroa", "writeups/glitches/work-err", "writeups/glitches/work-err.html"),
+    ("writeups/glitches/script-slips.html", "Slips in the English script", "writeups/glitches/script-slips", "writeups/glitches/script-slips.html"),
     ("writeups/disc-patching/index.html","Disc patching",   "writeups/disc-patching/index","writeups/disc-patching/index.html"),
     ("writeups/disc-patching/a-static-tables.html","Tier A - static-table overwrites","writeups/disc-patching/a-static-tables","writeups/disc-patching/a-static-tables.html"),
     ("writeups/disc-patching/b-lzs-slots.html","Tier B - editing inside LZS","writeups/disc-patching/b-lzs-slots","writeups/disc-patching/b-lzs-slots.html"),
@@ -964,22 +996,30 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/boot-internals.html","Boot path: internals",       "subsystems/boot-internals",  "subsystems/boot-internals.html"),
     ("subsystems/asset-loader.html","Asset loader",                 "subsystems/asset-loader",    "subsystems/asset-loader.html"),
     ("subsystems/asset-loader-internals.html", "Asset loader: internals", "subsystems/asset-loader-internals", "subsystems/asset-loader-internals.html"),
-    ("subsystems/script-vm.html",  "Field / event script VM",       "subsystems/script-vm",       "subsystems/script-vm.html"),
-    ("subsystems/script-vm-internals.html","Script VM: internals",  "subsystems/script-vm-internals","subsystems/script-vm-internals.html"),
+    ("subsystems/script-vm.html",  "Field VM (event scripts)",      "subsystems/script-vm",       "subsystems/script-vm.html"),
+    ("subsystems/script-vm-internals.html","Field VM: scheduling",  "subsystems/script-vm-internals","subsystems/script-vm-internals.html"),
+    ("subsystems/script-vm-engagement.html", "Field VM: engagement and targets", "subsystems/script-vm-engagement", "subsystems/script-vm-engagement.html"),
+    ("subsystems/script-vm-records.html", "Field VM: records and contexts", "subsystems/script-vm-records", "subsystems/script-vm-records.html"),
+    ("subsystems/script-vm-decoding.html", "Field VM: decoder and dump notes", "subsystems/script-vm-decoding", "subsystems/script-vm-decoding.html"),
     ("subsystems/script-vm-dialogue.html", "Field VM: dialogue", "subsystems/script-vm-dialogue", "subsystems/script-vm-dialogue.html"),
     ("subsystems/script-vm-menuctrl.html", "Field VM op 0x4C dispatchers", "subsystems/script-vm-menuctrl", "subsystems/script-vm-menuctrl.html"),
     ("subsystems/script-vm-opcodes.html", "Field VM: opcode reference", "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes.html"),
     ("subsystems/script-vm-opcodes-2.html", "Field VM: opcodes 0x43 to 0x4F", "subsystems/script-vm-opcodes-2", "subsystems/script-vm-opcodes-2.html"),
-    ("subsystems/script-vm-flag-bank.html", "Field VM: the fourth flag bank", "subsystems/script-vm-flag-bank", "subsystems/script-vm-flag-bank.html"),
+    ("subsystems/script-vm-screens.html", "Field VM: screens a script opens", "subsystems/script-vm-screens", "subsystems/script-vm-screens.html"),
+    ("subsystems/script-vm-flag-bank.html", "Field VM: story flags", "subsystems/script-vm-flag-bank", "subsystems/script-vm-flag-bank.html"),
+    ("subsystems/script-vm-flag-census.html", "Field VM: the flag census", "subsystems/script-vm-flag-census", "subsystems/script-vm-flag-census.html"),
+    ("subsystems/script-vm-flag-cases.html", "Field VM: flag case notes", "subsystems/script-vm-flag-cases", "subsystems/script-vm-flag-cases.html"),
     ("subsystems/script-vm-overlay-0897.html", "Field VM: overlay 0897 support functions", "subsystems/script-vm-overlay-0897", "subsystems/script-vm-overlay-0897.html"),
     ("subsystems/field-locomotion.html","Field locomotion",          "subsystems/field-locomotion","subsystems/field-locomotion.html"),
     ("subsystems/field-locomotion-internals.html","Field locomotion: internals","subsystems/field-locomotion-internals","subsystems/field-locomotion-internals.html"),
-    ("subsystems/actor-vm.html",   "Actor / sprite VM",             "subsystems/actor-vm",        "subsystems/actor-vm.html"),
+    ("subsystems/actor-vm.html",   "Window-widget VM",              "subsystems/actor-vm",        "subsystems/actor-vm.html"),
+    ("subsystems/actor-tick.html", "Per-actor animation tick",      "subsystems/actor-tick",      "subsystems/actor-tick.html"),
     ("subsystems/move-vm.html",    "Move-table VM",                 "subsystems/move-vm",         "subsystems/move-vm.html"),
-    ("subsystems/motion-vm.html",  "Motion VM (camera / NPC)",      "subsystems/motion-vm",       "subsystems/motion-vm.html"),
+    ("subsystems/motion-vm.html",  "Motion VMs",                    "subsystems/motion-vm",       "subsystems/motion-vm.html"),
     ("subsystems/effect-vm.html",  "Effect VM",                     "subsystems/effect-vm",       "subsystems/effect-vm.html"),
     ("subsystems/battle.html",     "Battle",                        "subsystems/battle",          "subsystems/battle.html"),
     ("subsystems/battle-internals.html","Battle: internals",       "subsystems/battle-internals","subsystems/battle-internals.html"),
+    ("subsystems/battle-frame-step.html", "Battle: how long a frame lasts", "subsystems/battle-frame-step", "subsystems/battle-frame-step.html"),
     ("subsystems/battle-action.html","Battle action state machine", "subsystems/battle-action",   "subsystems/battle-action.html"),
     ("subsystems/battle-action-internals.html","Battle action: internals", "subsystems/battle-action-internals", "subsystems/battle-action-internals.html"),
     ("subsystems/history-battle.html","Battle: capture notes",      "subsystems/history-battle",  "subsystems/history-battle.html"),
@@ -989,22 +1029,49 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/battle-action-exit-gates.html", "Battle exit gates and softlocks", "subsystems/battle-action-exit-gates", "subsystems/battle-action-exit-gates.html"),
     ("subsystems/battle-stage-camera.html", "Battle stage and camera", "subsystems/battle-stage-camera", "subsystems/battle-stage-camera.html"),
     ("subsystems/battle-stage-camera-case-notes.html", "Battle stage and camera: case notes", "subsystems/battle-stage-camera-case-notes", "subsystems/battle-stage-camera-case-notes.html"),
+    ("subsystems/battle-transition.html", "Battle stage and camera: transition from the field", "subsystems/battle-transition", "subsystems/battle-transition.html"),
+    ("subsystems/battle-smooth-camera.html", "Battle stage and camera: smooth camera", "subsystems/battle-smooth-camera", "subsystems/battle-smooth-camera.html"),
     ("subsystems/battle-frame-cost.html", "Battle frame cost", "subsystems/battle-frame-cost", "subsystems/battle-frame-cost.html"),
     ("subsystems/battle-frame-cost-case-notes.html", "Battle frame cost: case notes", "subsystems/battle-frame-cost-case-notes", "subsystems/battle-frame-cost-case-notes.html"),
     ("subsystems/battle-hud.html", "Battle HUD", "subsystems/battle-hud", "subsystems/battle-hud.html"),
-    ("subsystems/battle-hud-chrome.html", "Battle HUD: screen chrome", "subsystems/battle-hud-chrome", "subsystems/battle-hud-chrome.html"),
-    ("subsystems/battle-hud-tables.html", "Battle HUD: tables, banners and windows", "subsystems/battle-hud-tables", "subsystems/battle-hud-tables.html"),
+    ("subsystems/battle-hud-numbers.html", "Battle HUD: damage numbers and HP figures", "subsystems/battle-hud-numbers", "subsystems/battle-hud-numbers.html"),
+    ("subsystems/battle-hud-phases.html", "Battle HUD: what is on screen when", "subsystems/battle-hud-phases", "subsystems/battle-hud-phases.html"),
+    ("subsystems/battle-hud-action.html", "Battle HUD: during an action", "subsystems/battle-hud-action", "subsystems/battle-hud-action.html"),
+    ("subsystems/battle-hud-glides.html", "Battle HUD: glides", "subsystems/battle-hud-glides", "subsystems/battle-hud-glides.html"),
+    ("subsystems/battle-hud-port.html", "Battle HUD: in the port", "subsystems/battle-hud-port", "subsystems/battle-hud-port.html"),
+    ("subsystems/battle-hud-chrome.html", "Battle HUD: plates and chips", "subsystems/battle-hud-chrome", "subsystems/battle-hud-chrome.html"),
+    ("subsystems/battle-hud-tables.html", "Battle HUD: tables", "subsystems/battle-hud-tables", "subsystems/battle-hud-tables.html"),
+    ("subsystems/battle-hud-windows.html", "Battle HUD: banners and windows", "subsystems/battle-hud-windows", "subsystems/battle-hud-windows.html"),
     ("subsystems/cast-module.html", "Cast modules", "subsystems/cast-module", "subsystems/cast-module.html"),
     ("subsystems/cast-module-internals.html", "Cast modules: image, tick ABI, voice", "subsystems/cast-module-internals", "subsystems/cast-module-internals.html"),
+    ("subsystems/cast-module-voice.html", "Cast modules: the cast voice", "subsystems/cast-module-voice", "subsystems/cast-module-voice.html"),
     ("subsystems/cast-module-damage.html", "Cast modules: damage", "subsystems/cast-module-damage", "subsystems/cast-module-damage.html"),
+    ("subsystems/cast-module-effects.html", "Cast modules: hit colour, random draws and clips", "subsystems/cast-module-effects", "subsystems/cast-module-effects.html"),
     ("subsystems/cast-module-routines.html", "Cast modules: routine catalogue", "subsystems/cast-module-routines", "subsystems/cast-module-routines.html"),
     ("subsystems/cast-module-case-notes.html", "Cast modules: case notes", "subsystems/cast-module-case-notes", "subsystems/cast-module-case-notes.html"),
-    ("subsystems/cast-module-notes.html", "Cast modules: module notes", "subsystems/cast-module-notes", "subsystems/cast-module-notes.html"),
-    ("subsystems/cast-module-notes-later.html", "Cast modules: later summons and the flute", "subsystems/cast-module-notes-later", "subsystems/cast-module-notes-later.html"),
-    ("subsystems/cast-module-summons.html", "Cast modules: summon directors", "subsystems/cast-module-summons", "subsystems/cast-module-summons.html"),
-    ("subsystems/cast-module-enemy-casts.html", "Cast modules: enemy casts", "subsystems/cast-module-enemy-casts", "subsystems/cast-module-enemy-casts.html"),
+    ("subsystems/cast-module-rules.html", "Cast modules: spell by spell", "subsystems/cast-module-rules", "subsystems/cast-module-rules.html"),
+    ("subsystems/cast-module-summon-directors.html", "Cast modules: how summon directors work", "subsystems/cast-module-summon-directors", "subsystems/cast-module-summon-directors.html"),
+    ("subsystems/cast-module-notes.html", "Cast modules: Gimard to Vera", "subsystems/cast-module-notes", "subsystems/cast-module-notes.html"),
+    ("subsystems/cast-module-notes-gizam.html", "Cast modules: Gizam to Viguro", "subsystems/cast-module-notes-gizam", "subsystems/cast-module-notes-gizam.html"),
+    ("subsystems/cast-module-notes-swordie.html", "Cast modules: Swordie to Nova", "subsystems/cast-module-notes-swordie", "subsystems/cast-module-notes-swordie.html"),
+    ("subsystems/cast-module-evolved.html", "Cast modules: Gola Gola to Barra", "subsystems/cast-module-evolved", "subsystems/cast-module-evolved.html"),
+    ("subsystems/cast-module-notes-later.html", "Cast modules: Kemaro to Gilium, flutes", "subsystems/cast-module-notes-later", "subsystems/cast-module-notes-later.html"),
+    ("subsystems/cast-module-summons.html", "Cast modules: Juggernaut, Palma to Ozma", "subsystems/cast-module-summons", "subsystems/cast-module-summons.html"),
+    ("subsystems/cast-module-enemy-casts.html", "Cast modules: Earthquake to Bloody Horns", "subsystems/cast-module-enemy-casts", "subsystems/cast-module-enemy-casts.html"),
+    ("subsystems/cast-module-enemy-casts-later.html", "Cast modules: Fatal Decision to Death Game", "subsystems/cast-module-enemy-casts-later", "subsystems/cast-module-enemy-casts-later.html"),
+    ("subsystems/cast-module-enemy-casts-last.html", "Cast modules: Genocidal Cannon to Evil Seru Magic", "subsystems/cast-module-enemy-casts-last", "subsystems/cast-module-enemy-casts-last.html"),
+    ("subsystems/cast-module-enemy-casts-other.html", "Cast modules: Chaos Breath, Steal, Divide and others", "subsystems/cast-module-enemy-casts-other", "subsystems/cast-module-enemy-casts-other.html"),
     ("subsystems/cast-module-camera.html", "Cast modules: the camera", "subsystems/cast-module-camera", "subsystems/cast-module-camera.html"),
+    ("subsystems/cast-module-camera-port.html", "Cast modules: the camera in the port", "subsystems/cast-module-camera-port", "subsystems/cast-module-camera-port.html"),
+    ("subsystems/cast-module-camera-bodies.html", "Cast modules: the camera of each enemy cast", "subsystems/cast-module-camera-bodies", "subsystems/cast-module-camera-bodies.html"),
+    ("subsystems/cast-module-camera-notes.html", "Cast camera notes: Hyper Crush to Thunder Storm", "subsystems/cast-module-camera-notes", "subsystems/cast-module-camera-notes.html"),
+    ("subsystems/cast-module-camera-notes-delilas.html", "Cast camera notes: the Delilas", "subsystems/cast-module-camera-notes-delilas", "subsystems/cast-module-camera-notes-delilas.html"),
+    ("subsystems/cast-module-camera-notes-bosses.html", "Cast camera notes: walk-ins, Koru, Gaza and Cort", "subsystems/cast-module-camera-notes-bosses", "subsystems/cast-module-camera-notes-bosses.html"),
     ("subsystems/cast-module-port.html", "Cast modules: what the port runs", "subsystems/cast-module-port", "subsystems/cast-module-port.html"),
+    ("subsystems/cast-module-port-rules.html", "Cast modules: how the port keeps time", "subsystems/cast-module-port-rules", "subsystems/cast-module-port-rules.html"),
+    ("subsystems/cast-module-port-creature.html", "Cast modules: the creature in the port", "subsystems/cast-module-port-creature", "subsystems/cast-module-port-creature.html"),
+    ("subsystems/cast-module-port-screen.html", "Cast modules: fades and washes in the port", "subsystems/cast-module-port-screen", "subsystems/cast-module-port-screen.html"),
+    ("subsystems/cast-module-port-timing.html", "Cast modules: measured arm timing", "subsystems/cast-module-port-timing", "subsystems/cast-module-port-timing.html"),
     ("subsystems/cast-pipeline.html", "A cast, end to end", "subsystems/cast-pipeline", "subsystems/cast-pipeline.html"),
     ("subsystems/battle-frame.html", "Battle frame overview", "subsystems/battle-frame", "subsystems/battle-frame.html"),
     ("subsystems/battle-action-helpers.html", "Battle action helpers", "subsystems/battle-action-helpers", "subsystems/battle-action-helpers.html"),
@@ -1012,16 +1079,28 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/field-ambient-fx.html", "Field ambient effects", "subsystems/field-ambient-fx", "subsystems/field-ambient-fx.html"),
     ("subsystems/tile-board.html", "Tile-board grid mode", "subsystems/tile-board", "subsystems/tile-board.html"),
     ("subsystems/move-vm-overlay-ext.html", "Move VM: 0x2F overlay extension", "subsystems/move-vm-overlay-ext", "subsystems/move-vm-overlay-ext.html"),
-    ("subsystems/vm-inventory.html", "VM inventory", "subsystems/vm-inventory", "subsystems/vm-inventory.html"),
+    ("subsystems/vm-inventory.html", "Inventory of interpreters", "subsystems/vm-inventory", "subsystems/vm-inventory.html"),
     ("subsystems/renderer-port.html", "The port's wgpu renderer", "subsystems/renderer-port", "subsystems/renderer-port.html"),
-    ("subsystems/renderer-port-case-notes.html", "Port renderer: details and case notes", "subsystems/renderer-port-case-notes", "subsystems/renderer-port-case-notes.html"),
+    ("subsystems/renderer-port-enhancements.html", "Port renderer: the enhancement passes", "subsystems/renderer-port-enhancements", "subsystems/renderer-port-enhancements.html"),
+    ("subsystems/renderer-port-pixel-rules.html", "Port renderer: pixel rules in PSX mode", "subsystems/renderer-port-pixel-rules", "subsystems/renderer-port-pixel-rules.html"),
+    ("subsystems/renderer-port-pcsx-rules.html", "Port renderer: PCSX-Redux rules", "subsystems/renderer-port-pcsx-rules", "subsystems/renderer-port-pcsx-rules.html"),
+    ("subsystems/renderer-port-bodies.html", "Port renderer: placement of bodies", "subsystems/renderer-port-bodies", "subsystems/renderer-port-bodies.html"),
+    ("subsystems/renderer-port-case-notes.html", "Port renderer: draw-order cases", "subsystems/renderer-port-case-notes", "subsystems/renderer-port-case-notes.html"),
     ("subsystems/browser-host.html", "The browser host", "subsystems/browser-host", "subsystems/browser-host.html"),
     ("subsystems/minigame-fishing.html", "Fishing minigame", "subsystems/minigame-fishing", "subsystems/minigame-fishing.html"),
+    ("subsystems/minigame-fishing-presentation.html", "Fishing: presentation and code", "subsystems/minigame-fishing-presentation", "subsystems/minigame-fishing-presentation.html"),
     ("subsystems/minigame-slot-machine.html", "Casino slot machine", "subsystems/minigame-slot-machine", "subsystems/minigame-slot-machine.html"),
+    ("subsystems/minigame-slot-machine-presentation.html", "Slot machine: presentation and code", "subsystems/minigame-slot-machine-presentation", "subsystems/minigame-slot-machine-presentation.html"),
     ("subsystems/minigame-baka-fighter.html", "Baka Fighter minigame", "subsystems/minigame-baka-fighter", "subsystems/minigame-baka-fighter.html"),
+    ("subsystems/minigame-baka-fighter-presentation.html", "Baka Fighter: presentation and code", "subsystems/minigame-baka-fighter-presentation", "subsystems/minigame-baka-fighter-presentation.html"),
     ("subsystems/minigame-dance.html", "Dance minigame", "subsystems/minigame-dance", "subsystems/minigame-dance.html"),
+    ("subsystems/minigame-dance-presentation.html", "Dance: presentation and code", "subsystems/minigame-dance-presentation", "subsystems/minigame-dance-presentation.html"),
     ("subsystems/minigame-muscle-dome.html", "Muscle Dome", "subsystems/minigame-muscle-dome", "subsystems/minigame-muscle-dome.html"),
+    ("subsystems/minigame-muscle-dome-presentation.html", "Muscle Dome: presentation and code", "subsystems/minigame-muscle-dome-presentation", "subsystems/minigame-muscle-dome-presentation.html"),
     ("subsystems/battle-formulas.html","Battle formulas",            "subsystems/battle-formulas", "subsystems/battle-formulas.html"),
+    ("subsystems/battle-formulas-physical.html", "Battle formulas: physical damage", "subsystems/battle-formulas-physical", "subsystems/battle-formulas-physical.html"),
+    ("subsystems/battle-formulas-magic.html", "Battle formulas: Seru magic", "subsystems/battle-formulas-magic", "subsystems/battle-formulas-magic.html"),
+    ("subsystems/battle-formulas-rounds.html", "Battle formulas: rounds and rewards", "subsystems/battle-formulas-rounds", "subsystems/battle-formulas-rounds.html"),
     ("subsystems/arts-command-gauge.html","Arts command gauge",      "subsystems/arts-command-gauge","subsystems/arts-command-gauge.html"),
     ("subsystems/inventory.html",  "Inventory",                     "subsystems/inventory",       "subsystems/inventory.html"),
     ("subsystems/audio.html",      "Audio",                         "subsystems/audio",           "subsystems/audio.html"),
@@ -1048,12 +1127,20 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cutscene-case-notes.html","Cutscene: case notes",   "subsystems/cutscene-case-notes","subsystems/cutscene-case-notes.html"),
     ("subsystems/engine.html",     "Engine reimplementation",       "subsystems/engine",          "subsystems/engine.html"),
     ("subsystems/engine-knobs.html", "Engine: settings reference", "subsystems/engine-knobs", "subsystems/engine-knobs.html"),
+    ("subsystems/engine-frame-pacing.html", "Engine: frame-pacing settings", "subsystems/engine-frame-pacing", "subsystems/engine-frame-pacing.html"),
+    ("subsystems/engine-view-window.html", "Engine: drawn area and camera", "subsystems/engine-view-window", "subsystems/engine-view-window.html"),
+    ("subsystems/engine-scene-picker.html", "Engine: scene picker", "subsystems/engine-scene-picker", "subsystems/engine-scene-picker.html"),
     ("subsystems/engine-internals.html", "Engine: crates and layering", "subsystems/engine-internals", "subsystems/engine-internals.html"),
     ("subsystems/engine-runtime.html", "Engine: runtime architecture", "subsystems/engine-runtime", "subsystems/engine-runtime.html"),
+    ("subsystems/engine-field-frame-cost.html", "Engine: field frame cost", "subsystems/engine-field-frame-cost", "subsystems/engine-field-frame-cost.html"),
+    ("subsystems/engine-derived-frame-cost.html", "Engine: derived cost model", "subsystems/engine-derived-frame-cost", "subsystems/engine-derived-frame-cost.html"),
+    ("subsystems/engine-frame-cost-terms.html", "Engine: interrupts, overworld and accuracy", "subsystems/engine-frame-cost-terms", "subsystems/engine-frame-cost-terms.html"),
     ("subsystems/gameplay-tweaks.html","Gameplay tweaks",           "subsystems/gameplay-tweaks", "subsystems/gameplay-tweaks.html"),
     ("subsystems/expansion-modes.html","Expansion game modes",      "subsystems/expansion-modes", "subsystems/expansion-modes.html"),
+    ("subsystems/expansion-modes-tables.html", "Card and poker games", "subsystems/expansion-modes-tables", "subsystems/expansion-modes-tables.html"),
     ("subsystems/run-rules.html",  "Run rules",                     "subsystems/run-rules",       "subsystems/run-rules.html"),
     ("subsystems/netplay.html",    "Netplay",                       "subsystems/netplay",         "subsystems/netplay.html"),
+    ("subsystems/netplay-protocol.html", "Netplay protocol", "subsystems/netplay-protocol", "subsystems/netplay-protocol.html"),
     ("formats/index.html",         "Formats",                       "formats/index",              "formats/index.html"),
     # Per-format pages (mirrored from docs/formats/)
     ("formats/disc.html",          "PSX disc geometry",             "formats/disc",               "formats/disc.html"),
@@ -1069,12 +1156,17 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/field-pack.html",    "Field-pack format",             "formats/field-pack",         "formats/field-pack.html"),
     ("formats/battle-data-pack.html","Battle-data pack",             "formats/battle-data-pack",   "formats/battle-data-pack.html"),
     ("formats/battle-data-pack-animations.html","Player battle files: battle animations", "formats/battle-data-pack-animations", "formats/battle-data-pack-animations.html"),
+    ("formats/battle-data-pack-faces.html", "Player battle files: faces and part swaps", "formats/battle-data-pack-faces", "formats/battle-data-pack-faces.html"),
+    ("formats/battle-data-pack-textures.html", "Player battle files: textures in video memory", "formats/battle-data-pack-textures", "formats/battle-data-pack-textures.html"),
+    ("formats/battle-data-pack-items.html", "Player battle files: cutting out an item", "formats/battle-data-pack-items", "formats/battle-data-pack-items.html"),
     ("formats/npc-palette.html",   "Row-479 NPC CLUTs",             "formats/npc-palette",        "formats/npc-palette.html"),
     ("formats/effect.html",        "Effect bundles",                "formats/effect",             "formats/effect.html"),
+    ("formats/effect-textures.html", "Battle effects: textures, numerals and models", "formats/effect-textures", "formats/effect-textures.html"),
     ("formats/scene-bundles.html", "Scene bundles",                 "formats/scene-bundles",      "formats/scene-bundles.html"),
     ("formats/scene-v12-table.html","Walk-on trigger sidecar (.PCH)",              "formats/scene-v12-table",    "formats/scene-v12-table.html"),
     ("formats/slot-b-module-layout.html","Slot-B module layout",     "formats/slot-b-module-layout","formats/slot-b-module-layout.html"),
     ("formats/world-map-overlay.html","World-map animation bank (slot 4)",              "formats/world-map-overlay",  "formats/world-map-overlay.html"),
+    ("formats/world-map-overlay-draw.html", "World-map animation: from the bank to the screen", "formats/world-map-overlay-draw", "formats/world-map-overlay-draw.html"),
     ("formats/place-names.html",   "Place names",                   "formats/place-names",        "formats/place-names.html"),
     ("formats/tim.html",           "PSX TIM",                       "formats/tim",                "formats/tim.html"),
     ("formats/tmd.html",           "Legaia TMD",                    "formats/tmd",                "formats/tmd.html"),
@@ -1082,14 +1174,22 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/seq.html",           "PsyQ SEQ",                      "formats/seq",                "formats/seq.html"),
     ("formats/xa.html",            "XA-ADPCM",                      "formats/xa",                 "formats/xa.html"),
     ("formats/mes.html",           "MES dialog",                    "formats/mes",                "formats/mes.html"),
+    ("formats/mes-pager.html",    "MES: dialogue window",          "formats/mes-pager",          "formats/mes-pager.html"),
     ("formats/anm.html",           "ANM animation",                 "formats/anm",                "formats/anm.html"),
     ("formats/monster-animation.html","Monster animation",           "formats/monster-animation",  "formats/monster-animation.html"),
+    ("formats/monster-animation-playback.html", "Monster animation: playback", "formats/monster-animation-playback", "formats/monster-animation-playback.html"),
     ("formats/character-mesh.html","Player-character mesh pack",     "formats/character-mesh",     "formats/character-mesh.html"),
+    ("formats/character-mesh-battle.html", "Character meshes: battle form", "formats/character-mesh-battle", "formats/character-mesh-battle.html"),
     ("formats/mdt.html",           "MDT - the MOVE clip bank",                "formats/mdt",                "formats/mdt.html"),
     ("formats/move-power.html",    "Move-power table",              "formats/move-power",         "formats/move-power.html"),
+    ("formats/move-power-effects.html", "Move effects", "formats/move-power-effects", "formats/move-power-effects.html"),
     ("formats/art-data.html",      "Art data",                      "formats/art-data",           "formats/art-data.html"),
+    ("formats/art-data-cues.html", "Tactical Arts: hit effects during play", "formats/art-data-cues", "formats/art-data-cues.html"),
     ("formats/dialog-font.html",   "Dialog font",                   "formats/dialog-font",        "formats/dialog-font.html"),
+    ("formats/dialog-font-lines.html", "Dialog font: line width and typing speed", "formats/dialog-font-lines", "formats/dialog-font-lines.html"),
+    ("formats/dialog-font-accents.html", "Dialog font: accented letters", "formats/dialog-font-accents", "formats/dialog-font-accents.html"),
     ("formats/sfx-table.html",     "SFX descriptor table",          "formats/sfx-table",          "formats/sfx-table.html"),
+    ("formats/sfx-table-playback.html", "Sound effects: open banks and playback", "formats/sfx-table-playback", "formats/sfx-table-playback.html"),
     ("formats/sound-driver.html",  "Sound-driver paths",            "formats/sound-driver",       "formats/sound-driver.html"),
     ("formats/pochi.html",         "Pochi-filler placeholders",     "formats/pochi",              "formats/pochi.html"),
     ("formats/ringside-still.html","Headerless 16bpp stills",       "formats/ringside-still",     "formats/ringside-still.html"),
@@ -1097,6 +1197,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/overlay-ptr-table.html","Overlay pointer-table code", "formats/overlay-ptr-table",  "formats/overlay-ptr-table.html"),
     ("formats/navmesh.html",       "The navmesh that wasn't", "formats/navmesh",       "formats/navmesh.html"),
     ("formats/encounter.html",     "Encounter record",              "formats/encounter",          "formats/encounter.html"),
+    ("formats/battle-id-expander.html", "Encounter record: battle-id expander", "formats/battle-id-expander", "formats/battle-id-expander.html"),
+    ("formats/camera-regions.html", "Camera regions",               "formats/camera-regions",     "formats/camera-regions.html"),
     ("formats/man-relocation.html", "MAN relocation",               "formats/man-relocation",     "formats/man-relocation.html"),
     ("formats/str-fmv-table.html", "STR FMV table",                 "formats/str-fmv-table",      "formats/str-fmv-table.html"),
     ("formats/save-record.html",   "Per-character save record",     "formats/save-record",        "formats/save-record.html"),
@@ -1114,16 +1216,24 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/steal-table.html",   "Steal table",                   "formats/steal-table",        "formats/steal-table.html"),
     ("formats/new-game-table.html","New-game party template",       "formats/new-game-table",     "formats/new-game-table.html"),
     ("formats/summon-readef.html", "summon.dat / readef.DAT slots", "formats/summon-readef",      "formats/summon-readef.html"),
+    ("formats/summon-readef-playback.html", "Summon and art files: streaming and playback", "formats/summon-readef-playback", "formats/summon-readef-playback.html"),
     # The port's own formats
     ("formats/expansion-pack.html", "Expansion packs: format",      "formats/expansion-pack",     "formats/expansion-pack.html"),
     ("formats/expansion-pack-battle.html", "Expansion packs: battles", "formats/expansion-pack-battle", "formats/expansion-pack-battle.html"),
+    ("formats/expansion-pack-boss-scripts.html", "Expansion packs: boss scripts", "formats/expansion-pack-boss-scripts", "formats/expansion-pack-boss-scripts.html"),
     ("formats/expansion-pack-quests.html", "Expansion packs: quests", "formats/expansion-pack-quests", "formats/expansion-pack-quests.html"),
     ("formats/expansion-pack-cutscenes.html", "Expansion packs: cutscenes", "formats/expansion-pack-cutscenes", "formats/expansion-pack-cutscenes.html"),
     ("formats/expansion-pack-maps.html", "Expansion packs: maps",   "formats/expansion-pack-maps", "formats/expansion-pack-maps.html"),
+    ("formats/expansion-pack-map-objects.html", "Expansion packs: NPCs and props", "formats/expansion-pack-map-objects", "formats/expansion-pack-map-objects.html"),
+    ("formats/expansion-pack-map-running.html", "Expansion packs: checking and running a map", "formats/expansion-pack-map-running", "formats/expansion-pack-map-running.html"),
     ("formats/expansion-pack-map-dressing.html", "Expansion packs: map dressing", "formats/expansion-pack-map-dressing", "formats/expansion-pack-map-dressing.html"),
+    ("formats/expansion-pack-map-atmosphere.html", "Expansion packs: light, motion and air", "formats/expansion-pack-map-atmosphere", "formats/expansion-pack-map-atmosphere.html"),
     ("formats/expansion-pack-map-terrain.html", "Expansion packs: map terrain and surroundings", "formats/expansion-pack-map-terrain", "formats/expansion-pack-map-terrain.html"),
     ("formats/expansion-pack-items.html", "Expansion packs: items", "formats/expansion-pack-items", "formats/expansion-pack-items.html"),
     ("formats/expansion-pack-audio.html", "Expansion packs: audio", "formats/expansion-pack-audio", "formats/expansion-pack-audio.html"),
+    ("formats/expansion-pack-modes.html", "Expansion packs: cards and game modes", "formats/expansion-pack-modes", "formats/expansion-pack-modes.html"),
+    ("formats/expansion-pack-bundle.html", "Expansion packs: sharing and updating", "formats/expansion-pack-bundle", "formats/expansion-pack-bundle.html"),
+    ("formats/expansion-pack-saves.html", "Expansion packs: saves", "formats/expansion-pack-saves", "formats/expansion-pack-saves.html"),
     ("formats/expansion-pack-arts.html", "Expansion packs: arts and Seru", "formats/expansion-pack-arts", "formats/expansion-pack-arts.html"),
     ("tooling/index.html",         "Tooling",                       "tooling/index",              "tooling/index.html"),
     # Per-tooling pages (mirrored from docs/tooling/)
@@ -1153,7 +1263,16 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/retail-compare-image.html", "Retail compare: image channel instruments", "tooling/retail-compare-image", "tooling/retail-compare-image.html"),
     ("tooling/retail-compare-divergence.html", "Retail compare: divergence shapes", "tooling/retail-compare-divergence", "tooling/retail-compare-divergence.html"),
     ("tooling/cast-sequence-oracle.html", "Cast-sequence oracle", "tooling/cast-sequence-oracle", "tooling/cast-sequence-oracle.html"),
+    ("tooling/cast-sequence-oracle-alignment.html", "Cast-sequence oracle: keeping both sides on one fight", "tooling/cast-sequence-oracle-alignment", "tooling/cast-sequence-oracle-alignment.html"),
+    ("tooling/cast-sequence-oracle-scores.html", "Cast-sequence oracle: sound, strict score and ratchets", "tooling/cast-sequence-oracle-scores", "tooling/cast-sequence-oracle-scores.html"),
+    ("tooling/cast-sequence-oracle-notes.html", "Cast-sequence oracle: case notes", "tooling/cast-sequence-oracle-notes", "tooling/cast-sequence-oracle-notes.html"),
     ("tooling/walk-film.html", "Field walk film", "tooling/walk-film", "tooling/walk-film.html"),
+    ("tooling/walk-film-sets.html", "Walk film: the film sets", "tooling/walk-film-sets", "tooling/walk-film-sets.html"),
+    ("tooling/walk-film-sound.html", "Walk film: sound and menus", "tooling/walk-film-sound", "tooling/walk-film-sound.html"),
+    ("tooling/walk-film-state.html", "Walk film: state from the save", "tooling/walk-film-state", "tooling/walk-film-state.html"),
+    ("tooling/walk-film-phase.html", "Walk film: frame phase and cost", "tooling/walk-film-phase", "tooling/walk-film-phase.html"),
+    ("tooling/walk-film-findings.html", "Walk film findings: camera and placements", "tooling/walk-film-findings", "tooling/walk-film-findings.html"),
+    ("tooling/walk-film-findings-scripts.html", "Walk film findings: talks and scripts", "tooling/walk-film-findings-scripts", "tooling/walk-film-findings-scripts.html"),
     ("tooling/minigame-film.html", "Minigame film", "tooling/minigame-film", "tooling/minigame-film.html"),
     ("tooling/gate-replay.html", "Gate replay", "tooling/gate-replay", "tooling/gate-replay.html"),
     ("tooling/free-run.html", "Free-running comparison", "tooling/free-run", "tooling/free-run.html"),
@@ -1171,11 +1290,18 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/build-and-test-speed.html", "Build and test speed", "tooling/build-and-test-speed", "tooling/build-and-test-speed.html"),
     ("tooling/decomp-recomp-reimplementation.html", "Decomp, recomp, reimplementation", "tooling/decomp-recomp-reimplementation", "tooling/decomp-recomp-reimplementation.html"),
     ("tooling/porting-by-reimplementation.html", "Porting by reimplementation", "tooling/porting-by-reimplementation", "tooling/porting-by-reimplementation.html"),
+    ("tooling/porting-by-reimplementation-example.html", "Porting by reimplementation: one routine", "tooling/porting-by-reimplementation-example", "tooling/porting-by-reimplementation-example.html"),
+    ("tooling/porting-by-reimplementation-checks.html", "Porting by reimplementation: the checks", "tooling/porting-by-reimplementation-checks", "tooling/porting-by-reimplementation-checks.html"),
+    ("tooling/porting-by-reimplementation-mistakes.html", "Porting by reimplementation: common mistakes", "tooling/porting-by-reimplementation-mistakes", "tooling/porting-by-reimplementation-mistakes.html"),
     ("tooling/reusing-for-other-ps1-games.html", "Reusing for other PS1 games", "tooling/reusing-for-other-ps1-games", "tooling/reusing-for-other-ps1-games.html"),
     ("tooling/retail-oracle-method.html", "The retail-oracle method", "tooling/retail-oracle-method", "tooling/retail-oracle-method.html"),
     ("tooling/randomizer.html",    "Randomizer / disc patcher",     "tooling/randomizer",         "tooling/randomizer.html"),
     ("tooling/randomizer-internals.html","Randomizer: internals",   "tooling/randomizer-internals","tooling/randomizer-internals.html"),
+    ("tooling/randomizer-code-hooks.html", "Randomizer: code hooks and free space", "tooling/randomizer-code-hooks", "tooling/randomizer-code-hooks.html"),
     ("tooling/randomizer-delilas.html", "Delilas Challenge and party swap", "tooling/randomizer-delilas", "tooling/randomizer-delilas.html"),
+    ("tooling/randomizer-delilas-challenge.html", "Delilas Challenge: the course and the custom items", "tooling/randomizer-delilas-challenge", "tooling/randomizer-delilas-challenge.html"),
+    ("tooling/randomizer-delilas-models.html", "Delilas party swap: models, poses and voices", "tooling/randomizer-delilas-models", "tooling/randomizer-delilas-models.html"),
+    ("tooling/randomizer-delilas-arts.html", "Delilas party swap: the signature arts", "tooling/randomizer-delilas-arts", "tooling/randomizer-delilas-arts.html"),
     ("tooling/rom-patcher-options.html", "ROM patcher: every option", "tooling/rom-patcher-options", "tooling/rom-patcher-options.html"),
     ("tooling/translation.html",   "Translation / language packs",  "tooling/translation",        "tooling/translation.html"),
     ("tooling/pal-localizations.html", "Official PAL localizations", "tooling/pal-localizations", "tooling/pal-localizations.html"),
@@ -1185,6 +1311,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/releases.html", "Tagged releases", "tooling/releases", "tooling/releases.html"),
     ("tooling/disc-coverage.html","Disc coverage",                 "tooling/disc-coverage",      "tooling/disc-coverage.html"),
     ("tooling/byte-accounting.html","Byte accounting",              "tooling/byte-accounting",    "tooling/byte-accounting.html"),
+    ("tooling/byte-accounting-residue.html", "Byte accounting: what the residue was", "tooling/byte-accounting-residue", "tooling/byte-accounting-residue.html"),
     ("tooling/address-reference-scan.html","Address-reference scan","tooling/address-reference-scan","tooling/address-reference-scan.html"),
     ("tooling/rom-patcher.html",   "ROM patcher (in browser)",      "tooling/rom-patcher",        "tooling/rom-patcher.html"),
     ("tooling/save-editor.html",   "Save editor (in browser)",      "tooling/save-editor",        "tooling/save-editor.html"),
@@ -2422,7 +2549,7 @@ def build_sample_pack_contents() -> str:
 
 def build_disc_patching_table() -> str:
     """Render the mod -> technique-tier master table for the disc-patching
-    write-up index from `mods.toml`, grouped by tier in ladder order. Returns
+    write-up index from `mods.toml`, grouped by tier. Returns
     the HTML substituted for the `<!--DISC_PATCHING_TABLE-->` placeholder, or ""
     if the catalog is absent. A tier title links to its page only when that page
     is published (`published = true`), so the internal-link gate stays green
@@ -2439,10 +2566,10 @@ def build_disc_patching_table() -> str:
 
     out = [
         '<div class="table-wrap">',
-        "<table>",
+        '<table class="stack">',
         "<thead><tr>"
         "<th>Mod</th><th>Flag</th><th>Target</th>"
-        "<th>Edit</th><th>Gap</th><th>Status</th><th>Test</th>"
+        "<th>Edit</th><th>Status</th>"
         "</tr></thead>",
         "<tbody>",
     ]
@@ -2452,8 +2579,8 @@ def build_disc_patching_table() -> str:
         if t.get("published"):
             title = f'<a href="{t["page"]}">{title}</a>'
         out.append(
-            f'<tr class="dp-tier"><td colspan="7"><strong>{title}</strong> '
-            f'- {_esc(t.get("summary", ""))}</td></tr>'
+            f'<tr class="dp-tier"><th colspan="5"><strong>{title}</strong> '
+            f'- {_esc(t.get("summary", ""))}</th></tr>'
         )
         for m in by_tier.get(tid, []):
             name = f'<strong>{_esc(m["name"])}</strong>'
@@ -2463,20 +2590,25 @@ def build_disc_patching_table() -> str:
             target = _esc(m.get("target", ""))
             notes = m.get("notes")
             if notes:
-                target += f'<span class="dp-note">{_esc(notes)}</span>'
-            gap = "shared gap" if m.get("gap") else "-"
+                # `more` is the mod's section id on the randomizer page.
+                more = m.get("more")
+                link = (
+                    f' <a href="../../tooling/randomizer.html#{_esc(more)}">Full entry</a>'
+                    if more else ""
+                )
+                target += f'<span class="dp-note">{_esc(notes)}{link}</span>'
+            gap = ", shared gap" if m.get("gap") else ""
             status = m.get("status", "")
             status_cls = "tag-done" if status == "shipped" else "tag-planned"
             test = m.get("test")
-            test_html = f"<code>{_esc(test)}</code>" if test else "-"
+            if test:
+                target += f'<span class="dp-note">Test: <code>{_esc(test)}</code></span>'
             out.append(
                 f"<tr><td>{name}</td>"
                 f'<td><code>{_esc(m.get("flag", ""))}</code></td>'
                 f"<td>{target}</td>"
-                f'<td>{_esc(m.get("edit", ""))}</td>'
-                f"<td>{gap}</td>"
-                f'<td class="col-status"><span class="tag {status_cls}">{status}</span></td>'
-                f"<td>{test_html}</td></tr>"
+                f'<td>{_esc(m.get("edit", ""))}{gap}</td>'
+                f'<td class="col-status"><span class="tag {status_cls}">{status}</span></td></tr>'
             )
     out += ["</tbody>", "</table>", "</div>"]
     return "\n".join(out)
@@ -2546,9 +2678,7 @@ class _IndexParser(HTMLParser):
         elif tag in ("h2", "h3") or (tag == "h4" and attrs_d.get("id")):
             # close any prior heading: store accumulated snippet
             if self._current_heading is not None:
-                self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
-                self.headings.append(self._current_heading)
-                self._current_heading = None
+                self._finish_heading()
             self._h_open = True
             self._h_level = int(tag[1])
             self._h_attrs = attrs_d
@@ -2575,9 +2705,7 @@ class _IndexParser(HTMLParser):
             self._snippet_buf = []
         elif tag == "section" and self._current_heading is not None:
             # finalize last heading on section close
-            self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
-            self.headings.append(self._current_heading)
-            self._current_heading = None
+            self._finish_heading()
             self._snippet_buf = []
             self._section_id = None
 
@@ -2587,12 +2715,28 @@ class _IndexParser(HTMLParser):
         elif self._current_heading is not None:
             self._snippet_buf.append(data)
 
+    def _finish_heading(self) -> None:
+        """Store the open heading with the start of its text as the snippet and
+        every RAM address of the text for the address index."""
+        text = " ".join(self._snippet_buf).strip()
+        self._current_heading["snippet"] = text[:200]
+        self._current_heading["addresses"] = _addresses(self._current_heading["text"] + " " + text)
+        self.headings.append(self._current_heading)
+        self._current_heading = None
+
     def close(self) -> None:
         if self._current_heading is not None:
-            self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
-            self.headings.append(self._current_heading)
-            self._current_heading = None
+            self._finish_heading()
         super().close()
+
+
+_ADDRESS_RE = re.compile(r"(?<![0-9A-Za-z])(?:0x|(?:FUN|DAT|PTR|LAB|_DAT|_FUN)_)(80[0-9A-Fa-f]{6}|1[Ff]80[0-9A-Fa-f]{4})(?![0-9A-Za-z])")
+
+
+def _addresses(text: str) -> list[str]:
+    """The RAM addresses a text names, as eight lower-case hex digits: `FUN_801E295C`,
+    `DAT_8007326c` and `0x801E295C` are all one form."""
+    return sorted({a.lower() for a in _ADDRESS_RE.findall(text)})
 
 
 def _slugify(s: str) -> str:
@@ -2600,21 +2744,68 @@ def _slugify(s: str) -> str:
     return out or "section"
 
 
-def build_search_entries(out_path: str, title: str, body: str, section_label: str) -> list[dict]:
+def nav_rows() -> dict[str, dict[str, str]]:
+    """The sidebar's page rows out of layout.js's NAV, by page key: the row's text,
+    its section's reader-facing title and label, and its `kind`. The search index
+    names a page the way the sidebar does."""
+    js = (ROOT / "js" / "layout.js").read_text(encoding="utf-8")
+    start = js.index("const NAV = [")
+    block = js[start:js.index("\n];", start)]
+    rows: dict[str, dict[str, str]] = {}
+    label = title = ""
+    for line in block.splitlines():
+        if m := re.search(r"^\s*label: '((?:[^'\\]|\\.)*)'", line):
+            label = title = m.group(1)
+        elif m := re.search(r"^\s*title: '((?:[^'\\]|\\.)*)'", line):
+            title = m.group(1)
+        elif m := re.search(r"text: '((?:[^'\\]|\\.)*)',\s+key: '([^']+)'", line):
+            kind = re.search(r"kind: '(\w+)'", line)
+            rows[m.group(2)] = {
+                "text": m.group(1).replace("\\'", "'"),
+                "section": title.replace("\\'", "'"),
+                "label": label,
+                "kind": kind.group(1) if kind else "",
+            }
+    return rows
+
+
+# How a search result ranks among equals, by the page it is on (`site/js/main.js`):
+# 1 for a page a player opens, 0 (left out) for a technical page, -0.5 for a
+# companion page, -1 for one that holds single cases or lists of findings.
+_SEARCH_PLAYER_SECTIONS = {"guides", "using the tools", "mods", "packs", "write-ups", "explore"}
+_SEARCH_CASE_PAGES = {"reference/re-settled-threads", "reference/re-do-not-re-walk"}
+
+
+def build_search_entries(out_path: str, title: str, body: str, nav: dict[str, str] | None, key: str = "") -> list[dict]:
+    """A page's search entries: the page itself, then one per heading. `title` is the
+    page's title and `nav` its sidebar row (`nav_rows`)."""
     parser = _IndexParser()
     parser.feed(body)
     parser.close()
 
     lede_text = re.sub(r"\s+", " ", "".join(parser.lede)).strip()
-    entries: list[dict] = []
+    page_name = nav["text"] if nav else title
+    rank: float = 0
+    if nav and nav["label"] in _SEARCH_PLAYER_SECTIONS:
+        rank = 1
+    elif key in _SEARCH_CASE_PAGES or (nav and nav["kind"] == "notes"):
+        rank = -1
+    elif nav and nav["kind"]:
+        rank = -0.5
+    extra = {"rank": rank} if rank else {}
+    h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
+    alt = _plain_text(re.sub(r'<span class="status-badge.*?</span>', "", h1.group(1), flags=re.S)) if h1 else title
 
-    # Page-root entry
-    entries.append({
+    # Page-root entry. The heading of the page is searched too when it is worded
+    # differently from the sidebar.
+    entries: list[dict] = [{
         "href": out_path,
-        "title": title,
-        "section": section_label,
+        "title": page_name,
+        "section": nav["section"] if nav else "",
         "snippet": lede_text[:240],
-    })
+        **({"alt": alt} if alt and alt != page_name else {}),
+        **extra,
+    }]
 
     # Per-heading entries
     for h in parser.headings:
@@ -2624,17 +2815,17 @@ def build_search_entries(out_path: str, title: str, body: str, section_label: st
             "href": out_path,
             "anchor": h["id"],
             "title": h["text"],
-            "section": title,
+            "section": page_name,
             "snippet": (h.get("snippet") or "")[:200],
+            "addresses": h["addresses"],
+            **extra,
         })
 
     return entries
 
 
-def section_label_for(out_path: str) -> str:
-    if "/" not in out_path:
-        return "overview"
-    return out_path.split("/", 1)[0]
+def _plain_text(fragment: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", fragment))).strip()
 
 
 def write_gitignore(generated: list[str]) -> None:
@@ -2695,6 +2886,8 @@ def main() -> int:
     # deploy and by `python3 site/_gen.py` for local preview).
     generated: list[str] = []
 
+    nav = nav_rows()
+
     # Index the committed Markdown files once, so a bare `<code>...md</code>` in
     # any page links to the real file in the repo.
     md_paths, md_by_basename = _committed_md_index()
@@ -2724,6 +2917,7 @@ def main() -> int:
         # Register pages: rows, areas and write-ups render from docs/ here, so
         # the published page cannot drift from its source (site/_registers.py).
         body = _registers.expand(body, site_pages)
+        body = expand_shared(body)
         body = autolink_md_refs(body, md_paths, md_by_basename)
         if "<!--DISC_PATCHING_TABLE-->" in body:
             body = body.replace("<!--DISC_PATCHING_TABLE-->", disc_patching_table)
@@ -2745,7 +2939,7 @@ def main() -> int:
 
         # Build search index entries from body fragment (first entry carries
         # the page's lede paragraph, which doubles as the meta description).
-        entries = build_search_entries(out_path, title, body, section_label_for(out_path))
+        entries = build_search_entries(out_path, title, body, nav.get(active), active)
         search_index.extend(entries)
 
         lede = entries[0]["snippet"] if entries else ""
@@ -2766,6 +2960,15 @@ def main() -> int:
     # document the page loads like a picked folder. The packs are the
     # project's own content, not disc data.
     generated.extend(build_example_packs())
+
+    # Write address-index.json: RAM address -> the search entries whose section names
+    # it. The search box loads it only when a query looks like an address.
+    by_address: dict[str, list[int]] = {}
+    for i, entry in enumerate(search_index):
+        for address in entry.pop("addresses", []):
+            by_address.setdefault(address, []).append(i)
+    (ROOT / "address-index.json").write_text(json.dumps(by_address, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    generated.append("address-index.json")
 
     # Write search-index.json
     idx_path = ROOT / "search-index.json"

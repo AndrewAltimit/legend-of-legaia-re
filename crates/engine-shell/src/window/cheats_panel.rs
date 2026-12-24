@@ -211,7 +211,12 @@ impl PlayWindowApp {
         };
         let left = X0 + 6;
         let right = X0 + WIDTH - 6;
-        put(&mut out, "Cheats", (left, Y0 + 1), heading);
+        put(
+            &mut out,
+            super::settings_panel::PanelPage::Cheats.title(),
+            (left, Y0 + 1),
+            heading,
+        );
         let flip = self.flip_hint(FLIP_TO);
         put(&mut out, &flip, (right - width(&flip), Y0 + 1), text);
         let mut y = Y0 + super::settings_panel::HEAD_H;

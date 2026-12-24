@@ -58,8 +58,13 @@ need the disc image.
 
 The search over the list narrows songs, movies and voice files by any word of
 their names and notes. *Browse*'s search looks there as well: under its match
-count it links the characters, monsters and songs the words name
-(`App::found_elsewhere`), which no archive entry is called after.
+count it links the characters, monsters, songs and places with people the
+words name (`App::found_elsewhere`), which no archive entry is called after.
+With no entry picked, `App::first_look` offers a few things to open instead.
+
+Each picture (a texture, a model, a place) has a *Copy* button beside its
+other controls (`viewport::copy_button`), which puts it on the clipboard at
+the size it is drawn.
 
 ## Kinds
 
@@ -324,6 +329,9 @@ path on hover) and its *Change...* picks another (the in-app browser with a pad,
 the desktop's folder dialog otherwise); the save dialog opens there too. A
 save dialog that comes back at once (no file-dialog service, no `zenity`)
 writes the export there the same way, rather than nothing.
+A folder with no `PROT.DAT` but a dump of the game in it, or in a folder
+directly inside, opens as that disc image (`library::validate`), and the
+recent list keeps the image.
 With nothing focused on the start page, a controller's first press puts the
 focus on the disc on offer, else on *Open disc image*.
 

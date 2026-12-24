@@ -326,19 +326,20 @@ fn the_front_end_draws_its_prompt_banner_and_seats_the_pick() {
         .count();
     assert_eq!(flashed, 0x1E);
     assert_eq!(cab.intro_clock(), 0x21);
+    let mut spawned = Vec::new();
     while cab.state() != ST_SELECT {
-        cab.tick(&idle);
+        spawned.extend(cab.tick(&idle).banners);
     }
+    let pen = (PLAYER_SELECT_PEN.0 as i16, PLAYER_SELECT_PEN.1 as i16);
+    assert!(
+        matches!(spawned[..], [b] if b.id == u16::from(WIDGET_PLAYER_SELECT) && (b.x, b.y) == pen),
+        "one banner actor over the lineup: {spawned:?}"
+    );
     let right = CabinetInput {
         pad_edge: CABINET_RIGHT,
         ..idle
     };
-    let f = cab.tick(&right);
-    assert!(
-        f.widgets
-            .iter()
-            .any(|c| c.widget == WIDGET_PLAYER_SELECT && (c.x, c.y) == PLAYER_SELECT_PEN)
-    );
+    assert!(cab.tick(&right).banners.is_empty(), "spawned once");
     assert_eq!(cab.select_cursor(), 1);
     let confirm = CabinetInput {
         pad_edge: CABINET_CONFIRM,

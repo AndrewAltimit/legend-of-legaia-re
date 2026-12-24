@@ -28,14 +28,6 @@ how = "Mask the figure's box, (54, 18) 42 x 68."
 evidence = "name_input_ui's record-0 ordering table drawn under the console rule with gpu_interp's truncated q12 gradients reproduces retail's frame to the pixel (exact planes leave 11 pixels): the law gpu_interp states matches the capture on retail's own packets; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
 
 [[cause]]
-id = "slot-cabinet-g4-diagonal"
-kind = "other-emulator"
-method = "mask"
-what = "The slot machine's cabinet side strips, POLY_G4 0x38 packets (the reels state's table, packets 25 and 30: (470,166)-(487,115) and (38,63)-(22,115)), take a colour one 5-bit step off retail's at the pixels beside their split diagonal v1-v2. The port draws the cabinet as the TMD's two triangles each, every edge pixel lit once by the fill rule; PCSX-Redux draws a G4 as its two halves, the second first and the first over it, each by its own truncated walk (drawPolyShade4 in soft.cc), so the first half takes a pixel the exact edge gives the second."
-how = "A computed region on the 640-wide display: the pixels the state's own ordering table (ot-soft over minigame_slot_machine_retail_reels, record 0) last drew with a 0x38 packet, within one pixel of that packet's v1-v2 segment."
-evidence = "ot-soft reproduces the reels still to the pixel. Each of the 15 differing pixels of the three slot stills (the same 15 on each) is owned by packet 25 or 30 and lies on the pixel column left of the v1-v2 diagonal; each differs by one 5-bit step, retail's from the half the emulator's walk paints last. The console's split is not captured in the corpus."
-
-[[cause]]
 id = "opening-displayed-record-one-pass-back"
 kind = "test-setup"
 method = "correct"
@@ -89,7 +81,7 @@ kind = "unrecoverable"
 method = "correct"
 what = "Five battle stills on a strike or an art draw the floor, the backdrop strip and the bodies a fraction of a pixel off retail's: one eye word of the displayed camera stands off the seat. TR z, seated / on screen: battle_map02_death_wings_strike 4914 / 4912, battle_garmel_vera_v2_strike 4914 / 4912, battle_garmel_party_noa_lizard_tail_mid 4916 / 4918, battle_retona_songi_strike 4916 / 4917 (the RAM's word 4915 on all four); battle_garmel_party_gala_thunder_punch_open TR y 1279 / 1278 (the RAM's 1280). The walker lands a word on its endpoint inside the display lag, so the RAM does not date where it stood two passes back; the displayed-frame sidecar's camera record would close it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,0,N,0,0,0' with N = -2 (battle_map02_death_wings_strike, battle_garmel_vera_v2_strike), +2 (battle_garmel_party_noa_lizard_tail_mid), +1 (battle_retona_songi_strike); '0,0,0,-1,0,0,0,0' (battle_garmel_party_gala_thunder_punch_open)."
-evidence = "still-camera-fit.py, differing pixels seated -> at the nudge: death_wings 4315 -> 14 (TR z -2), vera_v2 1148 -> 6 (TR z -2), lizard_tail 1472 -> 32 (TR z +2), songi 863 -> 5 (TR z +1), thunder_punch 2744 -> 5 (TR y -1). No other word moves any count. Each seated pose is LEGAIA_BATTLE_CAM_ALIGN's displayed half, one unit from the RAM's word on the axis the fit names: the same shape as camera-word-landed-inside-lag-off-its-seat, which holds TR z 4912 on two other strikes."
+evidence = "still-camera-fit.py, differing pixels seated -> at the nudge: death_wings 4311 -> 0 (TR z -2), vera_v2 1148 -> 6 (TR z -2), lizard_tail 1472 -> 32 (TR z +2), songi 863 -> 5 (TR z +1), thunder_punch 2744 -> 5 (TR y -1). No other word moves any count. Each seated pose is LEGAIA_BATTLE_CAM_ALIGN's displayed half, one unit from the RAM's word on the axis the fit names: the same shape as camera-word-landed-inside-lag-off-its-seat, which holds TR z 4912 on two other strikes."
 
 [[cause]]
 id = "mist-boost-held-pad-older-than-ram"
@@ -146,3 +138,19 @@ method = "mask"
 what = "juui1_vortex_noa_close lacks one tunnel shard at the left edge. The shard's part (stager record 0x3D0) passed the camera and was freed inside the display lag, and the pool gave its node away, so no live part holds its roll, depth or colour."
 how = "Mask the shard's corner of the frame, (0, 192) 16 x 16."
 evidence = "With the party's rolls seated on the displayed pass 110 pixels differ, 88 of them in this box. juui1_vortex_noa_close_displayed, whose sidecar records the parts as they were drawn, differs on 33 pixels in all."
+
+[[cause]]
+id = "confirm-chips-landed-ahead-of-the-lag"
+kind = "test-setup"
+method = "correct"
+what = "tetsu_spar_vahn_string_pre draws the round confirm's two gold plates still leaving at the edges of the screen, rows 81 to 107, where the frame on screen has none. The glide table is empty and the older ordering table holds the left plate at rest off the edge, so the seat takes that table for the landing pass and the screen for the pass before it, fourteen of sixteen vsyncs in. The sparring round holds the landed chips for longer than one pass, so the screen's pass had landed too."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_HUD_GLIDES=-56:86:16:16'."
+evidence = "The state's RAM: ctx[+6] = 0xFF, every glide record's total 0, the exit records' retired elapsed 14, and one left plate packet in the pools, at (-64, 82), its place at rest. 708 differing pixels seated, 33 with the glide landed, the 675 at both edges gone. nilboa_koru_pre_dead_end_crisis, whose chips do land on the older table's pass, reads 0 under the seat's rule. Nothing in the RAM counts the passes the landed chips stood."
+
+[[cause]]
+id = "zeto-rise-inside-the-lag"
+kind = "test-setup"
+method = "mask"
+what = "garmel_zeto_appears_rising draws Zeto's body a fraction of a pixel off the screen's as he rises out of the pad, and the edges of a few light columns round him with it. The rise and the columns move on every pass and the state has no displayed-frame sidecar, so the seat works the screen's pass back from the RAM."
+how = "Mask Zeto and the columns: (100, 30) 120 x 186."
+evidence = "All 1244 differing pixels lie in the box, on the body's outline and texels and along the columns; the pad, the shell and the walls match. garmel_zeto_appears_rising_displayed, the same scene sixty vsyncs on with the sidecar's words, differs in 3 pixels, so the port's rise and columns are retail's."

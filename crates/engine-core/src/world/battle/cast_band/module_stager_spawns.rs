@@ -227,6 +227,9 @@ impl World {
         // .9824 -> .9775).
         const DEATH_GAME_ENTRY: u32 = 957;
         let mut seated_in_batch = false;
+        // What this batch's seat-run calls linked, as (caller's place when it
+        // called, place taken, count), in call order.
+        let mut linked: Vec<(usize, usize, usize)> = Vec::new();
         for (arm, caller) in calls {
             let caller = legaia_engine_cast::cast_module_ticks::StagerCaller {
                 walk_successor: caller.walk_successor
@@ -235,7 +238,9 @@ impl World {
             };
             self.casting.stager_arm_calls_run = self.casting.stager_arm_calls_run.wrapping_add(1);
             // PROT 0906's arms 0..=2 touch the module's state, not the pool:
-            // the module's tick runs them (`World::run_gizam_record_calls`).
+            // arm 0's flash pair opens on the module's next tick
+            // (`World::run_gizam_record_calls`), and arm 1 shows the creature
+            // in this pass's picture (`World::show_gizam_creature`).
             // Arm 2's release is the caller's frame: the pass ends on phase 6
             // (`0x801F7848`), and the next one runs arm 6 under its own key.
             // The call runs in the frame tail, after the pass took its step
@@ -252,6 +257,8 @@ impl World {
                 {
                     self.casting.module_phase += 1;
                     self.reprice_pass_on_rendezvous();
+                } else if arm == 1 && self.gizam_record_runs() {
+                    self.show_gizam_creature();
                 } else {
                     self.casting.module_gizam_calls.push(arm);
                 }
@@ -408,6 +415,11 @@ impl World {
                 self.casting
                     .push_megaton_press_fade(&MEGATON_PRESS_WHITE_OUT, 0x801F_84D4, None);
             }
+            let batch_first = self
+                .casting
+                .active_summon
+                .as_ref()
+                .map_or(0, |sc| sc.parts.len());
             for s in &spawns {
                 let before = self
                     .casting
@@ -424,6 +436,28 @@ impl World {
                         p.walk_reached = true;
                     }
                 }
+            }
+            // A seat run's call seats before the arm places its next record,
+            // so those parts link behind the caller and ahead of the rest of
+            // the arm's (`SummonScene::link_seats_at`): Zenoir's floor ring
+            // `0x801F869C`, called for by the flash `0x801F8584`, stands
+            // ahead of the two ground sheets arm 4 places after it, which
+            // paint under it where they share an entry.
+            if caller.seat_run
+                && let Some(sc) = self.casting.active_summon.as_mut()
+                && sc.parts.len() > batch_first
+            {
+                let n = sc.parts.len() - batch_first;
+                let mut at = caller.place;
+                for &(_, place, count) in &linked {
+                    if place <= at {
+                        at += count;
+                    }
+                }
+                let own = linked.iter().filter(|l| l.0 == caller.place);
+                at += 1 + own.map(|l| l.2).sum::<usize>();
+                sc.link_seats_at(batch_first, at);
+                linked.push((caller.place, at, n));
             }
             seated_in_batch |= !spawns.is_empty();
             if entry == 959 && arm == 3 {

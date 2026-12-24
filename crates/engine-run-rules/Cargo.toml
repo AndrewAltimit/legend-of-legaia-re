@@ -12,3 +12,6 @@ path = "src/lib.rs"
 legaia-randomizer.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

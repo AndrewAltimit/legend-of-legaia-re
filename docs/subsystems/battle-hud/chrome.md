@@ -251,7 +251,9 @@ Each party slot shows one status marker at a time, chosen by a fixed priority la
 | `+0x6CE` | `+0x106` | current HP |
 | `+0x6F8` | `+0x130` | displayed level |
 
-The status word is battle actor `+0x16E` verbatim: `FUN_80047430` copies it with a paired `lhu` / `sh` on both its arms (`0x80047680`, `0x80048040`). The port fills each HUD row's word from `World::raw_status_word` (the raw half a cast or a hit's status arm writes, OR the tracker, `BattleHud::sync_status_word`), for this element and for the gauge colours below. The tracker alone would miss a Curse a cast wrote, an enemy special's Venom or a rotted limb. The retail differential `battle_gauge` compares the colours with `FUN_80046A20`.
+The status word is battle actor `+0x16E` verbatim: `FUN_80047430` copies it with a paired `lhu` / `sh` on both its arms (`0x80047680`, `0x80048040`). The copy is the node tick's, ahead of the draw tick in which an enemy special's proc lands (`FUN_801E09F8`), so the element shows a fresh ailment one pass after the actor holds it. The port keeps the copy in `BattleState::record_status` and gives it to the element (`World::record_status_word`).
+
+The port fills each HUD row's word from `World::raw_status_word` (the raw half a cast or a hit's status arm writes, OR the tracker, `BattleHud::sync_status_word`), for the gauge colours below. The tracker alone would miss a Curse a cast wrote, an enemy special's Venom or a rotted limb. The retail differential `battle_gauge` compares the colours with `FUN_80046A20`.
 
 | Condition | Draw |
 |---|---|

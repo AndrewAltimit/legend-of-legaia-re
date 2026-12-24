@@ -1,16 +1,65 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; Ra-Seru levels, Orb and Jette's Clone</div>
-  <h1>Ra-Seru levels, Orb and Jette's Clone</h1>
-  <p class="lede">Three community-reported oddities, read against the game's own code: why Meta, Terra and Ozma can arrive at Palma's level, why the Orb summon's legs sometimes stay folded inside its sphere, and why Jette's Clone sometimes hands him a full MP bar in a different seat. The first two carry observations from a running game, made on <a href="../../reference/glossary.html#t-capture-provenance">poked states</a> - a value written by hand to set the situation up, named in each section. Jette's Clone is read from the disassembly and disc data alone. Each section says what is proven and what is only predicted.</p>
+  <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; Ra-Seru levels, Orb and Jette&rsquo;s Clone</div>
+  <h1>Ra-Seru levels, Orb and Jette&rsquo;s Clone</h1>
+  <p class="lede">Three oddities about creatures that appear out of nowhere. Meta, Terra and Ozma can join at a high level, borrowed from Palma. The Orb sometimes stays folded up in its sphere. And when Jette makes a copy of himself, the copy is sometimes the real one, with all his MP back.</p>
 </header>
-
-<div class="notice">
-  <div class="notice-title">Reading the addresses</div>
+<section class="doc-section" id="entries">
+  <h2>The cases</h2>
+  <table class="stack">
+    <thead><tr><th>Case</th><th>What you see</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#ra-seru-summon-level">Meta, Terra and Ozma at Palma&rsquo;s level</a></td><td>A new Ra-Seru summon begins above level 1.</td><td>Useful</td></tr>
+      <tr><td><a href="#orb-animation">The Orb stays folded</a></td><td>Its legs do not come out of the sphere.</td><td>Cosmetic</td></tr>
+      <tr><td><a href="#jette-clone">Jette&rsquo;s Clone</a></td><td>After Clone, Jette has full MP and stands in another place.</td><td>Mostly harmful</td></tr>
+    </tbody>
+  </table>
+  <details class="disclosure">
+    <summary>How to read the addresses in the folds</summary>
+    <div class="disclosure-body">
   Addresses are runtime addresses on the USA disc (<code>SCUS_942.54</code>) unless a Japanese (<code>SCPS_100.59</code>) or French (<code>SCES_019.44</code>) one is named. An address from <code>0x801C0000</code> up is in an <a href="../../reference/glossary.html#t-overlay">overlay</a>: code that is only in memory while the numbered <a href="../../reference/glossary.html#t-prot-dat">PROT entry</a> it is loaded from (an entry of the disc's main archive) is loaded. A character's record is <code>0x80084708 + character * 0x414</code> (Vahn 0, Noa 1, Gala 2; see the <a href="../../formats/save-record.html">save record</a>). In battle, <code>ctx</code> is the <a href="../../reference/glossary.html#t-battle-context-ctx">battle context</a>, the block of memory the word at <code>0x8007BD24</code> points to, and the actor table at <code>0x801C9370</code> holds eight <a href="../../reference/glossary.html#t-seat">seats</a>: 0-2 the party, 3-6 monsters, 7 the summon creature (see <a href="../../subsystems/battle.html">battle</a>).
-</div>
-
+<p>Where a fold speaks of a poked state, a value was written by hand to set the situation up (<a href="../../reference/glossary.html#t-capture-provenance">how captures are graded</a>).</p>
+    </div>
+  </details>
+</section>
 <section class="doc-section" id="ra-seru-summon-level">
-  <h2>Meta, Terra and Ozma inherit Palma's level</h2>
+  <h2>Meta, Terra and Ozma inherit Palma&rsquo;s level</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Useful</span> <span><b>Evidence</b> Read from the code, and watched in an emulator with the two values set by hand. Not played from beginning to end.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>In the course of the story Vahn learns to summon Meta, Noa Terra and Gala Ozma. Normally each starts at level 1. Sometimes it starts at the level that Palma had.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<ol class="seq">
+  <li>Early enough, put the <strong>Earth Talisman</strong> on the character who will get the summon.</li>
+  <li>Use Palma until it has the level you want.</li>
+  <li>Take the Earth Talisman <strong>off</strong> that character. This step stores the level.</li>
+  <li>Play the scene in which the Ra-Seru takes its last form: Sol Tower for Vahn, Mt. Rikuroa for Noa, East Voz Forest for Gala.</li>
+</ol>
+<p>Each character has their own store. A Palma levelled on Vahn does nothing for Terra. After taking the Talisman off Vahn, you can put it on Noa and do the same for her.</p>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>A summon that comes from a Talisman leaves the spell list when you take the Talisman off. So that its level is not lost, it is kept in a small store with five places. Palma has place 0, Mule 1, Horn 2, Jedo 3, and the Evil Talisman&rsquo;s summon 4.</p>
+<p>When Meta, Terra or Ozma joins, the game looks in the store as well, but nobody gave these three a place of their own. They look in place 0, which is Palma&rsquo;s. If it is empty, they start at level 1.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stash slots of one character record and the summons that read them: slot 0 is written by Palma and read by Palma, Meta, Terra and Ozma; slots 1 to 4 each serve one summon"><rect class="dg-node-ok" x="420" y="14" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="32">Palma</text><rect class="dg-node-warn" x="420" y="48" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="66">Meta</text><rect class="dg-node-warn" x="420" y="82" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="100">Terra</text><rect class="dg-node-warn" x="420" y="116" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="134">Ozma</text><rect class="dg-node" x="420" y="150" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="168">Mule</text><rect class="dg-node" x="420" y="184" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="202">Horn</text><rect class="dg-node" x="420" y="218" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="236">Jedo</text><rect class="dg-node" x="420" y="252" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="270">Evil Seru Magic</text><rect class="dg-node-accent" x="20" y="58" width="200" height="42" rx="4"/><text class="dg-label" x="120" y="76">store, place 0</text><text class="dg-sub" x="120" y="92">level and experience</text><rect class="dg-node" x="20" y="150" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="168">store, place 1</text><path class="dg-edge" d="M220 164 H412"/><g class="dg-arrow"><path d="M420 164 l-8 -4 v8 z"/></g><rect class="dg-node" x="20" y="184" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="202">store, place 2</text><path class="dg-edge" d="M220 198 H412"/><g class="dg-arrow"><path d="M420 198 l-8 -4 v8 z"/></g><rect class="dg-node" x="20" y="218" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="236">store, place 3</text><path class="dg-edge" d="M220 232 H412"/><g class="dg-arrow"><path d="M420 232 l-8 -4 v8 z"/></g><rect class="dg-node" x="20" y="252" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="270">store, place 4</text><path class="dg-edge" d="M220 266 H412"/><g class="dg-arrow"><path d="M420 266 l-8 -4 v8 z"/></g><path class="dg-edge" d="M220 70 H300 V28 H412"/><g class="dg-arrow"><path d="M420 28 l-8 -4 v8 z"/></g><text class="dg-sub" x="340" y="20">park / restore</text><path class="dg-edge" d="M220 88 H320 V62 H412"/><g class="dg-arrow"><path d="M420 62 l-8 -4 v8 z"/></g><path class="dg-edge" d="M220 88 H320 V96 H412"/><g class="dg-arrow"><path d="M420 96 l-8 -4 v8 z"/></g><path class="dg-edge" d="M220 88 H320 V130 H412"/><g class="dg-arrow"><path d="M420 130 l-8 -4 v8 z"/></g><text class="dg-sub" x="366" y="56">read only</text><text class="dg-sub" x="366" y="90">read only</text><text class="dg-sub" x="366" y="124">read only</text></svg>
+    <figcaption>The store of one character and the summons that use it. Place 0 is filled only when Palma is taken off, but four summons read it. Meta, Terra and Ozma are never taken off, so they never store anything.</figcaption>
+  </figure>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Useful. The experience is copied too, and Palma loses nothing.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>It works the same way.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
   <dl class="kv">
     <dt>Reported as</dt><dd>Getting Meta, Terra or Ozma sets their level to Palma's level (community report)</dd>
     <dt>Cause</dt><dd>The three Ra-Seru summons are inserted from the same per-character "stash slot 0" that stores Palma's level when the Earth Talisman is taken off</dd>
@@ -21,17 +70,13 @@
 
   <p>Summons that come from equipment are not learned for good. Every time the game rebuilds a character's stats it looks at the eight equipment bytes and makes sure the matching summon is in the spell list. When a Talisman comes off, its summon is removed and its level and experience are parked in a small per-character stash, so they return when the Talisman goes back on.</p>
   <p>Each summon has a stash slot number, written as a literal in the code. Palma uses slot 0, Mule 1, Horn 2, Jedo 3 and the Evil Talisman's summon 4. The three <a href="../../reference/glossary.html#t-arm">arms</a> (branches of the code) that add Meta, Terra and Ozma also pass slot 0.</p>
-
-  <figure class="diagram">
-    <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stash slots of one character record and the summons that read them: slot 0 is written by Palma and read by Palma, Meta, Terra and Ozma; slots 1 to 4 each serve one summon"><rect class="dg-node-ok" x="420" y="14" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="32">0x9A Palma</text><rect class="dg-node-warn" x="420" y="48" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="66">0x9E Meta</text><rect class="dg-node-warn" x="420" y="82" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="100">0x9F Terra</text><rect class="dg-node-warn" x="420" y="116" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="134">0xA0 Ozma</text><rect class="dg-node" x="420" y="150" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="168">0x9B Mule</text><rect class="dg-node" x="420" y="184" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="202">0x9C Horn</text><rect class="dg-node" x="420" y="218" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="236">0x9D Jedo</text><rect class="dg-node" x="420" y="252" width="200" height="28" rx="4"/><text class="dg-label" x="520" y="270">0x99 Evil Seru Magic</text><rect class="dg-node-accent" x="20" y="58" width="200" height="42" rx="4"/><text class="dg-label" x="120" y="76">stash slot 0  +0x2B0</text><text class="dg-sub" x="120" y="92">level +0x2B5, XP +0x2B1</text><rect class="dg-node" x="20" y="150" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="168">stash slot 1  +0x2C4</text><path class="dg-edge" d="M220 164 H412"/><g class="dg-arrow"><path d="M420 164 l-8 -4 v8 z"/></g><rect class="dg-node" x="20" y="184" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="202">stash slot 2  +0x2D8</text><path class="dg-edge" d="M220 198 H412"/><g class="dg-arrow"><path d="M420 198 l-8 -4 v8 z"/></g><rect class="dg-node" x="20" y="218" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="236">stash slot 3  +0x2EC</text><path class="dg-edge" d="M220 232 H412"/><g class="dg-arrow"><path d="M420 232 l-8 -4 v8 z"/></g><rect class="dg-node" x="20" y="252" width="200" height="28" rx="4"/><text class="dg-label" x="120" y="270">stash slot 4  +0x300</text><path class="dg-edge" d="M220 266 H412"/><g class="dg-arrow"><path d="M420 266 l-8 -4 v8 z"/></g><path class="dg-edge" d="M220 70 H300 V28 H412"/><g class="dg-arrow"><path d="M420 28 l-8 -4 v8 z"/></g><text class="dg-sub" x="340" y="20">park / restore</text><path class="dg-edge" d="M220 88 H320 V62 H412"/><g class="dg-arrow"><path d="M420 62 l-8 -4 v8 z"/></g><path class="dg-edge" d="M220 88 H320 V96 H412"/><g class="dg-arrow"><path d="M420 96 l-8 -4 v8 z"/></g><path class="dg-edge" d="M220 88 H320 V130 H412"/><g class="dg-arrow"><path d="M420 130 l-8 -4 v8 z"/></g><text class="dg-sub" x="366" y="56">read only</text><text class="dg-sub" x="366" y="90">read only</text><text class="dg-sub" x="366" y="124">read only</text></svg>
-    <figcaption>Stash slots in one character's record and the summons that use them. Slot 0 is filled only when Palma is removed, but four summons read it. Meta, Terra and Ozma are never removed, so they never write a slot of their own.</figcaption>
-  </figure>
-
-  <p>Each Ra-Seru grows through story scenes, and the scene that gives it its last form is also the moment its summon appears: Meta under Sol Tower, Terra on Mt. Rikuroa, Ozma in East Voz Forest. The summon is inserted with the level and experience out of the stash that only Palma ever fills. It arrives with whatever Palma had <strong>on that same character, the last time the Earth Talisman was taken off them</strong>. If that never happened, the stash is still zero and the insert routine turns level 0 into level 1 - the ordinary result.</p>
+<p>The five stash slots begin at <code>+0x2B0</code>, <code>+0x2C4</code>, <code>+0x2D8</code>, <code>+0x2EC</code> and <code>+0x300</code> of the character record. In slot 0 the experience is at <code>+0x2B1</code> and the level at <code>+0x2B5</code>.</p>
+  <p>Each Ra-Seru grows through story scenes, and the scene that gives it its last form is also the moment its summon appears: Meta under Sol Tower, Terra on Mt. Rikuroa, Ozma in East Voz Forest.</p>
+  <p>The summon is inserted with the level and experience out of the stash that only Palma ever fills. It arrives with whatever Palma had <strong>on that same character, the last time the Earth Talisman was taken off them</strong>. If that never happened, the stash is still zero and the insert routine turns level 0 into level 1 - the ordinary result.</p>
   <p>The report is therefore a little too broad: the summon inherits the <em>stashed</em> Palma level of the <em>same character</em>, not the live level of a Palma currently equipped on someone.</p>
   <p>The level half of this is observed in a running game, captured on a poked state: with Vahn's stash level byte written to 7 and his Ra-Seru byte written to the final form, Meta appeared at the head of his spell list at level 7. The details are under <a href="#ra-seru-verify">Verifying it</a>.</p>
 
-  <h3>Where the bytes live</h3>
+  <h4>Where the bytes live</h4>
   <div class="byte-map">
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x008</span><span class="bm-name">experience</span><span class="bm-size">u32 per spell</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x13C</span><span class="bm-name">count</span><span class="bm-size">u8</span></div>
@@ -56,8 +101,7 @@
     </tbody>
   </table>
 
-  <details class="disclosure">
-    <summary>Instruction-level walkthrough</summary>
+    <h4>Instruction-level walkthrough</h4>
     <p>The grant scan in <code>FUN_80042558</code> loops over the eight equipment bytes (<code>lbu v1,0x196(v0)</code> at <code>0x80042718</code>). Each arm first asks <code>FUN_800431FC</code> whether the spell is already in the list, and only if not falls to the shared <code>jal 0x800432bc</code> at <code>0x8004287C</code>. The Meta arm:</p>
 <pre><code>80042794  jal 0x800431fc      ; delay slot: li a1,0x9e
 8004279c  bne v0,zero,0x80042884
@@ -71,10 +115,10 @@
 8004337c  sb t1,0x161(t0)     ; level
 80043380  sw t2,0x8(t0)       ; experience
 8004338c  sb v0,0x13c(t0)     ; count + 1</code></pre>
-    <p>The only writer of a stash slot is <code>FUN_80042DBC</code> (level through <code>lbu v0,0x161(v0)</code> at <code>0x80042E64</code> and <code>sb v0,0x2b5(v1)</code> at <code>0x80042E6C</code>). Its one caller is the revoke scan of the same function (<code>jal</code> at <code>0x80042978</code>), which dispatches <code>id - 0x99</code> through a five-entry jump table at <code>0x800151D0</code>, bounded by <code>sltiu v0,v1,0x5</code> at <code>0x800428BC</code>. The table stops at <code>0x9D</code>, so Meta, Terra and Ozma are never removed and never write a stash. The insert reads the stash and leaves it as it was.</p>
-  </details>
+    <p>The only writer of a stash slot is <code>FUN_80042DBC</code> (level through <code>lbu v0,0x161(v0)</code> at <code>0x80042E64</code> and <code>sb v0,0x2b5(v1)</code> at <code>0x80042E6C</code>). Its one caller is the revoke scan of the same function (<code>jal</code> at <code>0x80042978</code>), which dispatches <code>id - 0x99</code> through a five-entry jump table at <code>0x800151D0</code>, bounded by <code>sltiu v0,v1,0x5</code> at <code>0x800428BC</code>.</p>
+    <p>The table stops at <code>0x9D</code>, so Meta, Terra and Ozma are never removed and never write a stash. The insert reads the stash and leaves it as it was.</p>
 
-  <h3>Where the final form is written</h3>
+  <h4>Where the final form is written</h4>
   <p>A Ra-Seru changes form when a scene script runs the field script's "set equipment slot" opcode, <code>0x3B</code> (<a href="../../subsystems/script-vm.html">script VM</a>). The opcode stores the item id into the equipment byte and rebuilds the character's stats in the same step, so the scene that writes the final form is the one that inserts the summon. Every Ra-Seru stage on the disc is one such opcode, and each final form is written at exactly one place:</p>
   <table class="data-table">
     <thead><tr><th>Scene</th><th>Script bytes</th><th>Meaning</th></tr></thead>
@@ -85,8 +129,7 @@
     </tbody>
   </table>
   <p>Noa's Ra-Seru sits in equipment slot 2, Vahn's and Gala's in slot 3. The scan reads all eight bytes, so the slot makes no difference to it.</p>
-  <details class="disclosure">
-    <summary>The opcode, instruction by instruction</summary>
+    <h4>The opcode, instruction by instruction</h4>
     <p>The arm is <code>0x801E07DC..0x801E081C</code> of <code>FUN_801DE840</code> in the field overlay (PROT entry 0897). The store sits in the delay slot of the call to the stat rebuild:</p>
 <pre><code>801e07e4  lbu v0,0x0(s6)      ; selector
 801e07e8  lbu v1,0x1(s6)      ; item id
@@ -95,9 +138,8 @@
 801e0810  jal 0x80042558      ; the stat rebuild, grant scan included
 801e0814  sb v1,0x75e(v0)     ; delay slot: record +0x196 + slot = item</code></pre>
     <p>The stat rebuild has other callers. One runs when a battle returns to the field (the call at <code>0x8003B2B8</code>), so an equipment byte changed by any means takes effect at the latest at the next battle exit.</p>
-  </details>
 
-  <h3>The other discs</h3>
+  <h4>The other discs</h4>
   <p>The Japanese and French executables pass slot 0 for all three Ra-Seru summons as well, so this is not something the USA release introduced.</p>
   <table class="data-table">
     <thead><tr><th>Build</th><th>Meta, Terra, Ozma slot arguments</th><th>Shared insert</th></tr></thead>
@@ -109,7 +151,7 @@
   </table>
   <p class="dg-note">On the Japanese disc Palma's arm (<code>0x80043A14</code>) passes slot 0 too, Mule 1, Horn 2, Jedo 3, the Evil Talisman 4, and the removal scan is bounded at five entries at <code>0x80043AC0</code>. The French executable is the USA code relocated. All read from the disassembly.</p>
 
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
   <table class="data-table">
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
     <tbody>
@@ -129,11 +171,9 @@
     </tbody>
   </table>
   <p>One thing is inference rather than proof: that nothing else touches the stash rests on a search of the dumped functions, not of every overlay byte.</p>
-
-  <h3>What the port does</h3>
+<h4>The port</h4>
   <p>The <a href="../../reference/glossary.html#t-port">port</a> (the project's own engine) runs the same two scans on the same record bytes: the one that inserts a summon for an equipped item, and the one that removes a summon and parks it. The shared stash slot is included, so the glitch holds there too. The <a href="../../tooling/retail-kernel-differential.html">kernel differential</a>, which runs the game's own routine beside the port's on the same inputs, holds the two byte-equal.</p>
-
-  <h3>What else follows</h3>
+  <h4>What else follows</h4>
   <ul>
     <li>Experience is copied with the level, so the summon is also as far from its next level as the parked Palma was. This half is read from the disassembly only; the stash experience was zero in the captured run.</li>
     <li>It is per character: a Palma levelled on Vahn does nothing for Noa's Terra.</li>
@@ -142,7 +182,7 @@
     <li>The widely circulated cheat codes "Activate Terra at Lv9" and "Activate Ozma at Lv9" write <code>0x12</code> to <code>0x80084CB4</code> and <code>0x1B</code> to <code>0x800850C9</code>. Neither is a Ra-Seru form - <code>0x12</code> is an unnamed gap and <code>0x1B</code> is the Ra-Seru Blade - so neither inserts a summon this way. The Meta code writes <code>0x09</code> to <code>0x800848A1</code>, which does. All three values are "first form + 8", which is the final form for Meta alone.</li>
   </ul>
 
-  <h3 id="ra-seru-verify">Verifying it</h3>
+  <h4 id="ra-seru-verify">Verifying it</h4>
   <p>Observed, captured on a poked state: the run starts from a retail <a href="../../reference/glossary.html#t-save-state">save state</a> in Rim Elm with Vahn alone: Gimard at level 2, stash slot 0 all zero, Ra-Seru Meta form 1.</p>
   <p>Two bytes are written by hand - <code>0x800849BD = 0x07</code> (stash slot 0 level) and <code>0x800848A1 = 0x09</code> (the final form). At the next battle exit the stat rebuild runs, <code>FUN_800432BC</code> is entered with character 0, spell <code>0x9E</code>, slot 0, and on the next frame Vahn's list reads ids <code>9E 81</code>, levels <code>07 02</code>, with the stash unchanged.</p>
   <p>Since both bytes were written by hand, this shows the read side on live code. The battle in that run is a <a href="../../reference/glossary.html#t-forced-formation">forced formation</a> (a different fight started by overwriting a scripted battle's formation row in memory), which touches nothing in the character record.</p>
@@ -156,10 +196,44 @@
   </ol>
   <p>The experience comes across too: the game's own stat routine, run in memory on a record with Meta's final form worn and a parked Palma at level 7, inserts Meta with the parked level and experience counter.</p>
   <p>Open: a fully played instance - Talisman worn, Palma levelled, Talisman removed, then the story scene - is not captured.</p>
+</div>
+</details>
 </section>
 
 <section class="doc-section" id="orb-animation">
-  <h2>Orb's legs sometimes do not unfold</h2>
+  <h2>Orb&rsquo;s legs sometimes do not unfold</h2>
+  <p class="case-line"><span class="tag tag-partial">Partially explained</span> <span><b>Effect</b> Cosmetic</span> <span><b>Evidence</b> Reproduced in an emulator by setting one value by hand. What sets it in ordinary play is not known.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>You summon the Orb. It drops to the ground in its sphere, as always, but the legs do not come out. It stays rolled up until the spell is over. The healing works.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<p>Nobody knows a sure way. Players have seen it in Rogue&rsquo;s Tower and elsewhere. A cast in a random battle there, made for this page, looked normal.</p>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>Every fighter has a switch that means &ldquo;go back to the resting pose when this animation ends&rdquo;. It is used when somebody is hit, for instance.</p>
+<p>When the Orb lands, it asks once for its legs to unfold as soon as the landing is over. If the switch happens to be on, the resting pose is played instead. For the Orb, the resting pose is the sphere, and it never asks a second time.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of the Orb creature's clip from the frame it is seated: it lands at frame 100 and the unfold is queued, the curled clip ends at frame 187; with bit 0x4 of +0x1DC clear the unfold clip plays and completes at frame 419, with the bit set the curled clip loops to the end of the cast"><text class="dg-label dg-start" x="40" y="20">seated</text><text class="dg-sub dg-start" x="40" y="35">clip 0</text><text class="dg-label" x="160" y="20">lands</text><text class="dg-sub" x="160" y="35">asks to unfold</text><text class="dg-label" x="264" y="20">clip 0 ends</text><text class="dg-sub" x="264" y="35">switch on?</text><text class="dg-label" x="377" y="20">close-up</text><text class="dg-sub" x="377" y="35">Holy Orb</text><text class="dg-label" x="543" y="20">unfold done</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1.2" d="M40 52 H620"/><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M40 46 V58"/><text class="dg-sub" x="40" y="72">0</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M160 46 V58"/><text class="dg-sub" x="160" y="72">100</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M264 46 V58"/><text class="dg-sub" x="264" y="72">187</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M377 46 V58"/><text class="dg-sub" x="377" y="72">281</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M543 46 V58"/><text class="dg-sub" x="543" y="72">419</text><text class="dg-label dg-start" x="40" y="100">Switch off: the legs unfold</text><rect class="dg-node" x="40" y="108" width="120" height="28" rx="3"/><text class="dg-label" x="100" y="126">clip 0: drops</text><rect class="dg-node-accent" x="160" y="108" width="104" height="28" rx="3"/><text class="dg-label" x="212" y="126">unfold queued</text><rect class="dg-node-ok" x="264" y="108" width="279" height="28" rx="3"/><text class="dg-label" x="403" y="126">clip 1: legs unfold</text><rect class="dg-node-ok" x="543" y="108" width="77" height="28" rx="3"/><text class="dg-label" x="581" y="126">stands</text><text class="dg-label dg-start" x="40" y="168">Switch on: the resting pose replaces the unfolding</text><rect class="dg-node" x="40" y="176" width="120" height="28" rx="3"/><text class="dg-label" x="100" y="194">clip 0: drops</text><rect class="dg-node-accent" x="160" y="176" width="104" height="28" rx="3"/><text class="dg-label" x="212" y="194">unfold queued</text><rect class="dg-node-warn" x="264" y="176" width="356" height="28" rx="3"/><text class="dg-label" x="442" y="194">clip 0 again, looping: stays in its sphere</text><text class="dg-sub dg-start" x="40" y="228">The Orb asks only once. When the switch is on, the request is thrown away.</text></svg>
+    <figcaption>The creature's clip over one cast, to scale, in display frames from the moment it is seated (measured on one cast with nothing written by hand beyond the injected action). Both rows are identical until the curled clip ends at frame 187; the flag decides what plays next.</figcaption>
+  </figure>
+<p>All summons use the same place in the battle, and the switch is not reset between them. So something earlier in the fight probably leaves it on. What that is has not been found. The same forgotten switch causes the <a href="../gaza-orbit-softlock.html">endless camera at Gaza</a>.</p>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Neither. Healing, text and length are the same.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>This case has not been compared in the port.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
   <dl class="kv">
     <dt>Reported as</dt><dd>Orb's animation can glitch sometimes: now and then the legs of the player's Orb summon do not come out of its sphere during the summon animation. Hard to recreate; seen in Rogue's Tower among other places (community report)</dd>
     <dt>Cause</dt><dd>A "return to idle" flag left set on the summon creature's actor makes the animation code throw away Orb's queued unfold, and Orb only queues it once. What sets the flag in ordinary play is not found</dd>
@@ -171,16 +245,10 @@
   <p>Orb's creature arrives curled inside its sphere, drops to the ground, and on the frame it lands the game queues the "legs unfold" animation to start when the current animation finishes. </p>
   <p>The game also has a per-actor "go back to idle when this animation ends" switch, which a hit reaction uses so the actor returns to its standing pose afterwards. The summon creature's actor is reused from one summon to the next, and that switch is not reset when a new creature is put in it.</p>
   <p>If the switch is on, the queued unfold is thrown away at the moment it should start, and the idle animation, which is the curled pose, plays instead. Orb asks for the unfold only once, so the creature stays in its sphere for the rest of the spell while the heal, the captions and the timing all play normally.</p>
-
-  <figure class="diagram">
-    <svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of the Orb creature's clip from the frame it is seated: it lands at frame 100 and the unfold is queued, the curled clip ends at frame 187; with bit 0x4 of +0x1DC clear the unfold clip plays and completes at frame 419, with the bit set the curled clip loops to the end of the cast"><text class="dg-label dg-start" x="40" y="20">seated</text><text class="dg-sub dg-start" x="40" y="35">clip 0</text><text class="dg-label" x="160" y="20">lands</text><text class="dg-sub" x="160" y="35">+0x1DA 0 to 1</text><text class="dg-label" x="264" y="20">clip 0 ends</text><text class="dg-sub" x="264" y="35">+0x1DC bit 0x4?</text><text class="dg-label" x="377" y="20">close-up</text><text class="dg-sub" x="377" y="35">Holy Orb</text><text class="dg-label" x="543" y="20">unfold done</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1.2" d="M40 52 H620"/><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M40 46 V58"/><text class="dg-sub" x="40" y="72">0</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M160 46 V58"/><text class="dg-sub" x="160" y="72">100</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M264 46 V58"/><text class="dg-sub" x="264" y="72">187</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M377 46 V58"/><text class="dg-sub" x="377" y="72">281</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M543 46 V58"/><text class="dg-sub" x="543" y="72">419</text><text class="dg-label dg-start" x="40" y="100">Bit clear: clip 1 is committed and the legs unfold</text><rect class="dg-node" x="40" y="108" width="120" height="28" rx="3"/><text class="dg-label" x="100" y="126">clip 0: drops</text><rect class="dg-node-accent" x="160" y="108" width="104" height="28" rx="3"/><text class="dg-label" x="212" y="126">unfold queued</text><rect class="dg-node-ok" x="264" y="108" width="279" height="28" rx="3"/><text class="dg-label" x="403" y="126">clip 1: legs unfold</text><rect class="dg-node-ok" x="543" y="108" width="77" height="28" rx="3"/><text class="dg-label" x="581" y="126">stands</text><text class="dg-label dg-start" x="40" y="168">Bit set: idle replaces the queued unfold</text><rect class="dg-node" x="40" y="176" width="120" height="28" rx="3"/><text class="dg-label" x="100" y="194">clip 0: drops</text><rect class="dg-node-accent" x="160" y="176" width="104" height="28" rx="3"/><text class="dg-label" x="212" y="194">unfold queued</text><rect class="dg-node-warn" x="264" y="176" width="356" height="28" rx="3"/><text class="dg-label" x="442" y="194">clip 0 again, looping: stays in its sphere</text><text class="dg-sub dg-start" x="40" y="228">Queued once, at 0x801F741C. Thrown away at 0x80047B44 when the bit is set.</text></svg>
-    <figcaption>The creature's clip over one cast, to scale, in display frames from the moment it is seated (measured on one cast with nothing written by hand beyond the injected action). Both rows are identical until the curled clip ends at frame 187; the flag decides what plays next.</figcaption>
-  </figure>
-
   <p>Turning the switch on by hand reproduces the reported picture. That is a capture on a poked state, so it shows what the switch does and does not show what sets it. What turns it on during ordinary play is not found, which is why this case is partially explained and not explained.</p>
   <p>It is the same stale switch, read by the same instructions, that causes the <a href="../gaza-orbit-softlock.html">Gaza camera-orbit softlock</a>. There Kemaro's put-back leaves it set on a monster and the monster's walk-in is replaced by idle; here something leaves it set on the summon seat and Orb's unfold is replaced by idle.</p>
 
-  <h3>The mechanism, step by step</h3>
+  <h4>The mechanism, step by step</h4>
   <p>The creature is battle seat 7. Three bytes of its actor steer its clip: <code>+0x1D9</code> the clip playing, <code>+0x1DA</code> the clip queued to play next, and <code>+0x1DC</code> the animation flags, whose bit <code>0x4</code> means "exit to idle at the end of this clip". Clip 0 is the curled pose (18 frames, legs part-way out near its end); clip 1 is the full unfold (29 frames), ending with the creature standing.</p>
   <ol class="steps steps-vertical">
     <li><b>Seat</b><span>After pulling sixteen light motes in to the caster, the module seats the creature (<code>jal 0x801f19ec</code> at <code>0x801F70B0</code>), presets the clip cursor to <code>0x30</code> of clip 0's 288 units (<code>0x801F70E4</code>) and puts it at height <code>-0x320</code> (<code>0x801F70F0</code>).</span></li>
@@ -191,8 +259,7 @@
   </ol>
   <p>What lets the bit survive into a new summon: the seat routine <code>FUN_801F19EC</code> clears the playing clip (<code>0x801F1DD8</code>) and writes two other bytes, but has no store to <code>+0x1DC</code>. Of the three bytes that steer the creature's clip, it is the one a new summon inherits from whatever was done to seat 7 before.</p>
 
-  <details class="disclosure">
-    <summary>The two instruction sequences</summary>
+    <h4>The two instruction sequences</h4>
     <p>The landing frame in the Orb module (PROT entry 0911):</p>
 <pre><code>801f7408  bltz v0,0x801f7fb4      ; still above the ground: hold
 801f7410  lbu  v0,0x1da(s4)
@@ -207,9 +274,8 @@
 80047b50  andi v0,v0,0xf8
 80047b54  jal  0x8004ad80         ; commit whatever is queued
 80047b58  sb   v0,0x1dc(s2)       ; +0x1DC &amp;= 0xF8</code></pre>
-  </details>
 
-  <h3>What the captures show</h3>
+  <h4>What the captures show</h4>
   <p>Every cast below is <a href="../../reference/glossary.html#t-forced-formation">injected</a>: where a party member's action is seeded, the queued action is rewritten to Orb, and the game then loads and runs the spell itself. Where something else was written by hand, the table says so.</p>
   <table class="data-table">
     <thead><tr><th>Cast</th><th>Written by hand</th><th>At the end of the curled clip</th><th>Rest of the cast</th></tr></thead>
@@ -223,7 +289,7 @@
   </table>
   <p>In the two bit-set casts the creature lands with its legs part-way out, snaps back inside the sphere when the curled clip wraps, and stays folded through the "Holy Orb" close-up, the ring burst and the white-out.</p>
 
-  <h3>What it is not</h3>
+  <h4>What it is not</h4>
   <ul>
     <li>A disc loading race: the unfold is queued by a byte increment on the pass the creature's height reaches zero, about 100 frames after a seat that itself runs only once the creature is installed. A late load delays the seat and everything after it together.</li>
     <li>Frame-rate dependence: the descent and the clip cursor scale with the same frame delta, so they cannot drift apart; the forced-step casts all land at the same cursor and unfold.</li>
@@ -233,11 +299,12 @@
     <li>Rogue's Tower itself: one Orb cast in a Rogue's Tower random battle, with screenshots through the whole animation, matches a reference cast on the plains. One clean cast does not clear a location for a fault that happens "sometimes".</li>
   </ul>
 
-  <h3>Where the flag could come from</h3>
+  <h4>Where the flag could come from</h4>
   <p>Not found. Measured so far: battle setup leaves seat 7 all zero; eighteen other player summons followed to their end (<code>0x81</code>, <code>0x83</code>, <code>0x84</code>, <code>0x86..0x88</code>, <code>0x8A..0x8C</code>, <code>0x8E..0x90</code>, <code>0x92..0x95</code>, <code>0x98</code>) and six more from other runs (<code>0x82</code>, <code>0x85</code>, <code>0x8D</code>, <code>0x89</code>, <code>0x96</code>, <code>0x99</code>) all finish with the flag byte at 0; seven long ones (<code>0x91</code>, <code>0x9A</code>, <code>0x9B</code>, <code>0x9D..0xA0</code>) read 0 as far as they were followed but were not followed to their last phase; and one Rogue's Tower enemy special cast before the party's Orb leaves it at 0.</p>
-  <p>What remains is inference: a routine outside the spell modules that stages a reaction on whatever actor it is pointed at. After a summon ends, seat 7 keeps a non-zero HP and is no longer animated, so a flag set on it then is never used up by a clip ending and is still there at the next seat. Code outside the spell modules that sets the bit includes the hit flinch at <code>0x80042144</code> (the item and Spirit flinch), <code>0x8004F8D0</code> and <code>0x8004BF08</code> in <code>SCUS_942.54</code>, and <code>0x801E19DC</code>, <code>0x801E4868</code>, <code>0x801E5E9C</code>, <code>0x801EEC84</code> in the battle overlay (PROT entry 0898). The list comes from a pattern scan and is a floor; which of them can be handed seat 7 is not traced.</p>
+  <p>What remains is inference: a routine outside the spell modules that stages a reaction on whatever actor it is pointed at. After a summon ends, seat 7 keeps a non-zero HP and is no longer animated, so a flag set on it then is never used up by a clip ending and is still there at the next seat.</p>
+  <p>Code outside the spell modules that sets the bit includes the hit flinch at <code>0x80042144</code> (the item and Spirit flinch), <code>0x8004F8D0</code> and <code>0x8004BF08</code> in <code>SCUS_942.54</code>, and <code>0x801E19DC</code>, <code>0x801E4868</code>, <code>0x801E5E9C</code>, <code>0x801EEC84</code> in the battle overlay (PROT entry 0898). The list comes from a pattern scan and is a floor; which of them can be handed seat 7 is not traced.</p>
 
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
   <table class="data-table">
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
     <tbody>
@@ -262,13 +329,13 @@
     </tbody>
   </table>
 
-  <h3>What else follows</h3>
+  <h4>What else follows</h4>
   <ul>
     <li>Any summon that queues its next clip once, without a commit flag, shares the exposure. Which others do is not enumerated.</li>
     <li>The enemy Orb is a different animation path and is not examined; neither are the Japanese and PAL discs for this case.</li>
   </ul>
 
-  <h3>Verifying it</h3>
+  <h4>Verifying it</h4>
   <ul>
     <li>To reproduce: start an Orb cast and write 4 to <code>0x800EDF90</code> at any time from before the creature is seated to the end of the curled clip, about 187 frames after the seat. The creature stays in its sphere.</li>
     <li>To recognise a real occurrence: log seat 7's <code>+0x1D9</code>, <code>+0x1DA</code>, <code>+0x1DC</code> and the clip cursor (<code>+0x68</code> of the node at actor <code>+0x22C</code>) every frame of an Orb cast. In the fault <code>+0x1DC</code> has bit <code>0x4</code> set between the seat and the end of the curled clip, and <code>+0x1DA</code> goes from 1 to 0 at the wrap.</li>
@@ -276,10 +343,48 @@
   </ul>
   <p>The seven long summons cannot be the source: their code sets the bit only on the monsters they hit, never on their own creature. Nine other summons queue a clip on their creature the way Orb does, with no commit flag (Gola Gola, Jedo, Nova, Puera, Slippery, Zenoir, Kemaro, Meta and Mule), so the same stray bit would cost them their queued animation too.</p>
   <p>Open: what sets the bit on seat 7 in ordinary play.</p>
+</div>
+</details>
 </section>
 
 <section class="doc-section" id="jette-clone">
-  <h2>Jette's Clone refills his MP and moves him</h2>
+  <h2>Jette&rsquo;s Clone refills his MP and moves him</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Harmful, with one advantage for you</span> <span><b>Evidence</b> Read from the code. Not watched in an emulator.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>Jette uses Clone and there are two of him. One is a fake with 1 HP. The real one is sometimes in the new place, and has all his MP again.</p>
+</dd>
+<dt>When he does it</dt>
+<dd>
+<p>Whenever it is his turn, one time in three, as long as he has MP left and there are fewer than three enemies. That means twice in a fight at most.</p>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>The game does not copy Jette. It makes a <strong>new</strong> Jette, as at the start of the battle, with full MP and fresh stats, and gives him only the HP of the old one. Then it flips a coin to decide which of the two becomes the fake.</p>
+<p>If the old one becomes the fake, the real Jette is the new one, with full MP.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 640 316" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Jette's Clone in three stages with example values, odd roll: the original seat becomes the 1 HP decoy and the new seat is the real Jette with full MP"><text class="dg-label" x="110.0" y="22">Before the cast</text><text class="dg-sub" x="110.0" y="38">example: HP 20000, MP 200</text><text class="dg-label" x="320.0" y="22">New seat built</text><text class="dg-sub" x="320.0" y="38">as at battle start</text><text class="dg-label" x="530.0" y="22">After the coin: odd</text><text class="dg-sub" x="530.0" y="38">one is weakened</text><rect class="dg-node" x="16" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="110.0" y="72">Seat 3: Jette</text><text class="dg-label" x="110.0" y="94">HP 20000</text><text class="dg-label" x="110.0" y="112">MP 200</text><text class="dg-label" x="110.0" y="130">stats cut, ailments</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="16" y="190" width="188" height="110" rx="4"/><text class="dg-sub" x="110.0" y="249">Seat 4: empty</text><rect class="dg-node" x="226" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="72">Seat 3: Jette</text><text class="dg-label" x="320.0" y="94">HP 20000</text><text class="dg-label" x="320.0" y="112">MP 200</text><text class="dg-label" x="320.0" y="130">stats cut, ailments</text><rect class="dg-node-accent" x="226" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="212">Seat 4: new actor</text><text class="dg-label" x="320.0" y="234">HP 20000</text><text class="dg-label" x="320.0" y="252">MP 1000</text><text class="dg-label" x="320.0" y="270">record stats, no ailments</text><text class="dg-sub" x="320.0" y="290">only HP is copied</text><rect class="dg-node-warn" x="436" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="72">Seat 3: DECOY</text><text class="dg-label" x="530.0" y="94">HP 1</text><text class="dg-label" x="530.0" y="112">MP 0</text><text class="dg-label" x="530.0" y="130">ATK 1</text><text class="dg-sub" x="530.0" y="150">ailments stay here</text><rect class="dg-node-ok" x="436" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="212">Seat 4: REAL JETTE</text><text class="dg-label" x="530.0" y="234">HP 20000</text><text class="dg-label" x="530.0" y="252">MP 1000</text><text class="dg-label" x="530.0" y="270">record stats, no ailments</text><path class="dg-edge" d="M204 105 H218"/><g class="dg-arrow"><path d="M226 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 105 H428"/><g class="dg-arrow"><path d="M436 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M204 245 H218"/><g class="dg-arrow"><path d="M226 245 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 245 H428"/><g class="dg-arrow"><path d="M436 245 l-8 -4 v8 z"/></g></svg>
+    <figcaption>Odd roll, with example starting values (HP 20000, MP 200). The original seat becomes the decoy; the real Jette is now the freshly built actor: same HP, 1000 MP, start-of-fight stats, no ailments.</figcaption>
+  </figure>
+<p>If the new one becomes the fake, nothing has changed for the old one.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 640 316" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Jette's Clone in three stages with example values, even roll: the new seat becomes the 1 HP decoy and the original Jette is unchanged"><text class="dg-label" x="110.0" y="22">Before the cast</text><text class="dg-sub" x="110.0" y="38">example: HP 20000, MP 200</text><text class="dg-label" x="320.0" y="22">New seat built</text><text class="dg-sub" x="320.0" y="38">as at battle start</text><text class="dg-label" x="530.0" y="22">After the coin: even</text><text class="dg-sub" x="530.0" y="38">one is weakened</text><rect class="dg-node" x="16" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="110.0" y="72">Seat 3: Jette</text><text class="dg-label" x="110.0" y="94">HP 20000</text><text class="dg-label" x="110.0" y="112">MP 200</text><text class="dg-label" x="110.0" y="130">stats cut, ailments</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="16" y="190" width="188" height="110" rx="4"/><text class="dg-sub" x="110.0" y="249">Seat 4: empty</text><rect class="dg-node" x="226" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="72">Seat 3: Jette</text><text class="dg-label" x="320.0" y="94">HP 20000</text><text class="dg-label" x="320.0" y="112">MP 200</text><text class="dg-label" x="320.0" y="130">stats cut, ailments</text><rect class="dg-node-accent" x="226" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="212">Seat 4: new actor</text><text class="dg-label" x="320.0" y="234">HP 20000</text><text class="dg-label" x="320.0" y="252">MP 1000</text><text class="dg-label" x="320.0" y="270">record stats, no ailments</text><text class="dg-sub" x="320.0" y="290">only HP is copied</text><rect class="dg-node-ok" x="436" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="72">Seat 3: REAL JETTE</text><text class="dg-label" x="530.0" y="94">HP 20000</text><text class="dg-label" x="530.0" y="112">MP 200</text><text class="dg-label" x="530.0" y="130">stats cut, ailments</text><text class="dg-sub" x="530.0" y="150">nothing changed</text><rect class="dg-node-warn" x="436" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="212">Seat 4: DECOY</text><text class="dg-label" x="530.0" y="234">HP 1</text><text class="dg-label" x="530.0" y="252">MP 0</text><text class="dg-label" x="530.0" y="270">ATK 1</text><path class="dg-edge" d="M204 105 H218"/><g class="dg-arrow"><path d="M226 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 105 H428"/><g class="dg-arrow"><path d="M436 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M204 245 H218"/><g class="dg-arrow"><path d="M226 245 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 245 H428"/><g class="dg-arrow"><path d="M436 245 l-8 -4 v8 z"/></g></svg>
+    <figcaption>Even roll, same example values. The new seat becomes the decoy and the original Jette keeps everything, including his spent MP.</figcaption>
+  </figure>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Harmful for you half the time: he has his MP back, and his poison and lowered stats are gone. In return, whatever he had raised is gone too. Commands you have already entered still go to the old place, and hit the fake.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>The port flips the same coin, with the same results.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
   <dl class="kv">
     <dt>Reported as</dt><dd>Jette restores full MP when using Clone, and the real Jette moves to a new slot (community report)</dd>
     <dt>Cause</dt><dd>Clone builds a brand-new monster from Jette's record, copies only his current HP onto it, then a coin flip decides which of the two becomes the 1 HP decoy</dd>
@@ -290,16 +395,6 @@
 
   <p>Both observations have the same cause. Clone does not copy Jette. It builds a new monster in the next free seat from Jette's monster record, as the game does when a battle loads: full HP, full MP, fresh stats. Then it overwrites only the newcomer's <em>current HP</em> with the caster's current HP.</p>
   <p>Then a coin flip picks which of the two becomes the decoy, and the loser is set to HP 1, MP 0, attack 1 and a small action gauge.</p>
-
-  <figure class="diagram">
-    <svg viewBox="0 0 640 316" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Jette's Clone in three stages with example values, odd roll: the original seat becomes the 1 HP decoy and the new seat is the real Jette with full MP"><text class="dg-label" x="110.0" y="22">Before the cast</text><text class="dg-sub" x="110.0" y="38">example: HP 20000, MP 200</text><text class="dg-label" x="320.0" y="22">New seat built</text><text class="dg-sub" x="320.0" y="38">0x801F7F18, HP 0x801F809C</text><text class="dg-label" x="530.0" y="22">After the coin: odd</text><text class="dg-sub" x="530.0" y="38">0x801F8140</text><rect class="dg-node" x="16" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="110.0" y="72">Seat 3: Jette</text><text class="dg-label" x="110.0" y="94">HP 20000</text><text class="dg-label" x="110.0" y="112">MP 200</text><text class="dg-label" x="110.0" y="130">stats cut, ailments</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="16" y="190" width="188" height="110" rx="4"/><text class="dg-sub" x="110.0" y="249">Seat 4: empty</text><rect class="dg-node" x="226" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="72">Seat 3: Jette</text><text class="dg-label" x="320.0" y="94">HP 20000</text><text class="dg-label" x="320.0" y="112">MP 200</text><text class="dg-label" x="320.0" y="130">stats cut, ailments</text><rect class="dg-node-accent" x="226" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="212">Seat 4: new actor</text><text class="dg-label" x="320.0" y="234">HP 20000</text><text class="dg-label" x="320.0" y="252">MP 1000</text><text class="dg-label" x="320.0" y="270">record stats, no ailments</text><text class="dg-sub" x="320.0" y="290">only HP is copied</text><rect class="dg-node-warn" x="436" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="72">Seat 3: DECOY</text><text class="dg-label" x="530.0" y="94">HP 1</text><text class="dg-label" x="530.0" y="112">MP 0</text><text class="dg-label" x="530.0" y="130">ATK 1</text><text class="dg-sub" x="530.0" y="150">ailments stay here</text><rect class="dg-node-ok" x="436" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="212">Seat 4: REAL JETTE</text><text class="dg-label" x="530.0" y="234">HP 20000</text><text class="dg-label" x="530.0" y="252">MP 1000</text><text class="dg-label" x="530.0" y="270">record stats, no ailments</text><path class="dg-edge" d="M204 105 H218"/><g class="dg-arrow"><path d="M226 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 105 H428"/><g class="dg-arrow"><path d="M436 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M204 245 H218"/><g class="dg-arrow"><path d="M226 245 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 245 H428"/><g class="dg-arrow"><path d="M436 245 l-8 -4 v8 z"/></g></svg>
-    <figcaption>Odd roll, with example starting values (HP 20000, MP 200). The original seat becomes the decoy; the real Jette is now the freshly built actor: same HP, 1000 MP, start-of-fight stats, no ailments.</figcaption>
-  </figure>
-  <figure class="diagram">
-    <svg viewBox="0 0 640 316" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Jette's Clone in three stages with example values, even roll: the new seat becomes the 1 HP decoy and the original Jette is unchanged"><text class="dg-label" x="110.0" y="22">Before the cast</text><text class="dg-sub" x="110.0" y="38">example: HP 20000, MP 200</text><text class="dg-label" x="320.0" y="22">New seat built</text><text class="dg-sub" x="320.0" y="38">0x801F7F18, HP 0x801F809C</text><text class="dg-label" x="530.0" y="22">After the coin: even</text><text class="dg-sub" x="530.0" y="38">0x801F8140</text><rect class="dg-node" x="16" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="110.0" y="72">Seat 3: Jette</text><text class="dg-label" x="110.0" y="94">HP 20000</text><text class="dg-label" x="110.0" y="112">MP 200</text><text class="dg-label" x="110.0" y="130">stats cut, ailments</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="16" y="190" width="188" height="110" rx="4"/><text class="dg-sub" x="110.0" y="249">Seat 4: empty</text><rect class="dg-node" x="226" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="72">Seat 3: Jette</text><text class="dg-label" x="320.0" y="94">HP 20000</text><text class="dg-label" x="320.0" y="112">MP 200</text><text class="dg-label" x="320.0" y="130">stats cut, ailments</text><rect class="dg-node-accent" x="226" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="320.0" y="212">Seat 4: new actor</text><text class="dg-label" x="320.0" y="234">HP 20000</text><text class="dg-label" x="320.0" y="252">MP 1000</text><text class="dg-label" x="320.0" y="270">record stats, no ailments</text><text class="dg-sub" x="320.0" y="290">only HP is copied</text><rect class="dg-node-ok" x="436" y="50" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="72">Seat 3: REAL JETTE</text><text class="dg-label" x="530.0" y="94">HP 20000</text><text class="dg-label" x="530.0" y="112">MP 200</text><text class="dg-label" x="530.0" y="130">stats cut, ailments</text><text class="dg-sub" x="530.0" y="150">nothing changed</text><rect class="dg-node-warn" x="436" y="190" width="188" height="110" rx="4"/><text class="dg-label" x="530.0" y="212">Seat 4: DECOY</text><text class="dg-label" x="530.0" y="234">HP 1</text><text class="dg-label" x="530.0" y="252">MP 0</text><text class="dg-label" x="530.0" y="270">ATK 1</text><path class="dg-edge" d="M204 105 H218"/><g class="dg-arrow"><path d="M226 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 105 H428"/><g class="dg-arrow"><path d="M436 105 l-8 -4 v8 z"/></g><path class="dg-edge" d="M204 245 H218"/><g class="dg-arrow"><path d="M226 245 l-8 -4 v8 z"/></g><path class="dg-edge" d="M414 245 H428"/><g class="dg-arrow"><path d="M436 245 l-8 -4 v8 z"/></g></svg>
-    <figcaption>Even roll, same example values. The new seat becomes the decoy and the original Jette keeps everything, including his spent MP.</figcaption>
-  </figure>
-
   <p>The MP refill therefore happens only when the real Jette changes seat, and never on the even roll. There is no separate restore.</p>
 
   <table class="data-table">
@@ -313,7 +408,7 @@
     </tbody>
   </table>
 
-  <h3>When Jette picks Clone</h3>
+  <h4>When Jette picks Clone</h4>
   <p>The choice is made in Jette's arm of the monster AI, <code>FUN_801E9FD4</code> in the battle overlay (PROT entry 0898), at <code>0x801EB894..0x801EB90C</code>. All four must hold:</p>
   <ol class="steps steps-vertical">
     <li><b>It is Jette</b><span>Monster id byte equals <code>0xAA</code> (<code>0x801EB8A0</code>).</span></li>
@@ -322,8 +417,7 @@
     <li><b>MP is not zero</b><span><code>+0x150 != 0</code> (<code>0x801EB8F4..0x801EB8FC</code>) - so a decoy, whose MP is 0, can never Clone.</span></li>
   </ol>
 
-  <details class="disclosure">
-    <summary>Instruction-level walkthrough of the cast</summary>
+    <h4>Instruction-level walkthrough of the cast</h4>
     <p>Clone (<code>0xAE</code>) and Divide (<code>0x50</code>) share <code>FUN_801F78B8</code>. <code>s2</code> is the caster.</p>
 <pre><code>801f7e08  lbu v0,0x1(v1)      ; s3 = ctx[+1], old monster count = new seat index
 801f7e1c  sb v0,0x1(v1)       ; ctx[+1] + 1
@@ -345,9 +439,8 @@
 801f8160  sh v0,0x154(s2)</code></pre>
     <p>The even branch at <code>0x801F8164</code> makes the same five stores on the newcomer (<code>0x801F816C</code>, <code>0x801F8178</code>, <code>0x801F8184</code>, <code>0x801F8190</code>, <code>0x801F819C</code>).</p>
     <p>The new seat starts clean because battle init <code>FUN_80055B6C</code> zero-fills the whole actor arena (<code>0x80055F14..0x80055F24</code>) and seats are only ever appended. That nothing else dirtied the unused record earlier in the fight is inference.</p>
-  </details>
 
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
   <table class="data-table">
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
     <tbody>
@@ -369,17 +462,16 @@
     </tbody>
   </table>
 
-  <h3>What else follows</h3>
+  <h4>What else follows</h4>
   <ul>
     <li>Divide uses the same routine, so every Divide copy is also a fresh actor with record MP and stats carrying the caster's current HP. Divide has no coin and no weakening.</li>
     <li>Clone has exactly one user: no monster record lists <code>0x50</code> or <code>0xAE</code> among its magic-attack bytes; both are chosen by AI code.</li>
     <li>Each Clone has an even chance of refilling MP and shedding stat changes and ailments. Over the two possible casts, the chance of at least one refill is three in four.</li>
   </ul>
-
-  <h3>What the port does</h3>
-  <p>The port reproduces the coin, the seat move and the refill. <code>glare_divide_split_tick</code> throws the same <code>rand() &amp; 1</code> and weakens the loser, and <code>World::apply_glare_divide_split</code> keeps the caster&#x27;s display state for the newcomer but rebuilds its simulation from the monster record through the seat seed battle entry runs (<code>World::seed_monster_seat_stats</code>, the port of <code>FUN_80054CB0</code>&#x27;s stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then the caster&#x27;s current HP. On an odd roll the real Jette in the new seat therefore has his MP back, as on retail.</p>
-
-  <h3>Verifying it</h3>
+<h4>The port</h4>
+  <p>The port reproduces the coin, the seat move and the refill. <code>glare_divide_split_tick</code> throws the same <code>rand() &amp; 1</code> and weakens the loser, and <code>World::apply_glare_divide_split</code> keeps the caster&#x27;s display state for the newcomer but rebuilds its simulation from the monster record through the seat seed battle entry runs (<code>World::seed_monster_seat_stats</code>, the port of <code>FUN_80054CB0</code>&#x27;s stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then the caster&#x27;s current HP.</p>
+  <p>On an odd roll the real Jette in the new seat therefore has his MP back, as on retail.</p>
+  <h4>Verifying it</h4>
   <ul>
     <li>In the Jette fight, break at <code>0x801F8134</code> and step to <code>0x801F8140</code>: <code>v0 = 0</code> makes the new seat the decoy, <code>v0 = 1</code> the caster.</li>
     <li>For seats 3 and 4, read the actor pointer <code>p</code> from <code>0x801C9370 + 4 * seat</code>, then <code>p + 0x14C</code> (HP), <code>p + 0x150</code> (MP), <code>p + 0x158</code> (attack), <code>p + 0x16E</code> (ailments), before and after. Predicted odd result: seat 3 reads 1 / 0 / 1; seat 4 reads the old HP, <code>0x03E8</code>, the boosted record attack, 0.</li>
@@ -388,4 +480,8 @@
   </ul>
   <p>The cast restores Jette's own aim when it ends, and the new seat queues nothing it will act on that round. What still points at the old seat is any party command already queued against it: after an odd roll those strikes hit the 1 HP decoy.</p>
   <p>Open: whether the reset is an intended part of the shell game or a side effect of reusing the monster initialiser (the code reads as the latter, but intent is inference); and the Japanese and PAL releases, which are not examined for this case.</p>
+</div>
+</details>
 </section>
+
+<script src="../../js/moved-ids.js"></script>

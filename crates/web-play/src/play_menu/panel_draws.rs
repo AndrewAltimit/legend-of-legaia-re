@@ -65,10 +65,13 @@ impl LegaiaRuntime {
                 .with_list_columns(cols)
                 .with_goods_slots(world.map_or(3, |w| w.accessory_slots()))
                 .with_layout_placed(placed)
-                .with_notice(legaia_engine_ui::pause_menu::held_notice(
-                    self.menu.spell_level_notice().is_some(),
-                    self.menu.art_learned_notice().is_some(),
-                ));
+                .with_notice(
+                    legaia_engine_ui::pause_menu::held_notice(
+                        self.menu.spell_level_notice().is_some(),
+                        self.menu.art_learned_notice().is_some(),
+                    ),
+                    &world.map_or(Vec::new(), |w| w.menu.widgets.closing_origins()),
+                );
             c
         };
         let ctx = menu_ctx();
@@ -146,14 +149,13 @@ impl LegaiaRuntime {
         };
         let by_window = group == legaia_engine_ui::ui_layout::UiGroup::Menu
             && self.ui_layout_places_windows(group, surface_w, surface_h);
-        let modal = screen.modal;
-        for (c, from) in [
-            (&menu.sprite_carry, modal.map(|m| (m.window, m.sprites))),
-            (&menu.text_carry, modal.map(|m| (m.window, m.texts))),
+        for (c, marks) in [
+            (&menu.sprite_carry, screen.sprite_marks()),
+            (&menu.text_carry, screen.text_marks()),
         ] {
             let mut c = c.borrow_mut();
             c.set_defer_occlusion(by_window);
-            c.set_modal(from);
+            c.set_marks(marks);
         }
         let carry = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                      now: Vec<TextDraw>| {
@@ -182,6 +184,17 @@ impl LegaiaRuntime {
             &carry_ctx,
             spell.is_some(),
             art.is_some(),
+            world.map_or_else(
+                || pause_screens::page_mark_cell(0),
+                |w| {
+                    pause_screens::notice_mark_cell(
+                        w,
+                        &carry_ctx.rects,
+                        spell.is_some(),
+                        art.is_some(),
+                    )
+                },
+            ),
             &mut menu.sprite_carry.borrow_mut(),
             &mut menu_sprites,
         );

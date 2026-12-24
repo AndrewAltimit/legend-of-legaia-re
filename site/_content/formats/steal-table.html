@@ -4,6 +4,24 @@
   <p class="lede">The Evil God Icon accessory lets a character steal from enemies. The chance (in percent) and the item for each monster are in a static table of two bytes per monster in the main executable, <code>SCUS_942.54</code>. The monster's other battle data is in the monster archive.</p>
 </header>
 
+<section class="doc-section" id="gobu-gobu">
+  <h2>Example: stealing from a Gobu Gobu</h2>
+  <p>Vahn wears the Evil God Icon and fells a Gobu Gobu with an attack. When the monster has finished falling, the game draws a number from 0 to 99 and compares it with the chance in the monster&rsquo;s row. Below 30, the party gets a Healing Flower.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 134" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The first four rows of the steal table: monster 1, Evil Fly, 1e 7e, 30% Antidote. Monster 2, Death Wings, 19 7f, 25% Medicine. Monster 3, Demon Fly, 14 f2, 20% Golden Compass. Monster 4, Gobu Gobu, 1e 78, 30% Healing Flower.">
+      <text class="dg-sub" x="114" y="22">monster 1</text><rect class="dg-node" x="14" y="32" width="200" height="86" rx="4"/><text class="dg-label dg-code" x="114" y="56">1e 7e</text><text class="dg-label" x="114" y="80">Evil Fly</text><text class="dg-sub" x="114" y="102">30% Antidote</text><text class="dg-sub" x="322" y="22">monster 2</text><rect class="dg-node" x="222" y="32" width="200" height="86" rx="4"/><text class="dg-label dg-code" x="322" y="56">19 7f</text><text class="dg-label" x="322" y="80">Death Wings</text><text class="dg-sub" x="322" y="102">25% Medicine</text><text class="dg-sub" x="530" y="22">monster 3</text><rect class="dg-node" x="430" y="32" width="200" height="86" rx="4"/><text class="dg-label dg-code" x="530" y="56">14 f2</text><text class="dg-label" x="530" y="80">Demon Fly</text><text class="dg-sub" x="530" y="102">20% Golden Compass</text><text class="dg-sub" x="738" y="22">monster 4</text><rect class="dg-node-accent" x="638" y="32" width="200" height="86" rx="4"/><text class="dg-label dg-code" x="738" y="56">1e 78</text><text class="dg-label" x="738" y="80">Gobu Gobu</text><text class="dg-sub" x="738" y="102">30% Healing Flower</text>
+    </svg>
+    <figcaption>The first four rows, at <code>0x6802A</code> of <code>SCUS_942.54</code>. First byte: the chance in percent. Second byte: the <a href="item-table.html">item id</a>.</figcaption>
+  </figure>
+  <ul class="bullets dg-alt-narrow">
+    <li>Monster 1, Evil Fly: <code>1e 7e</code>, 30% Antidote.</li>
+    <li>Monster 2, Death Wings: <code>19 7f</code>, 25% Medicine.</li>
+    <li>Monster 3, Demon Fly: <code>14 f2</code>, 20% Golden Compass.</li>
+    <li>Monster 4, Gobu Gobu: <code>1e 78</code>, 30% Healing Flower.</li>
+  </ul>
+  <p>The complete list is on the <a href="../monsters.html">enemy page</a>, and <code>asset steal-table</code> prints it from the disc. The rules of the attempt, such as one roll per attack, are under <a href="#when-a-steal-happens">Steal conditions</a>.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
@@ -71,7 +89,7 @@
   </ul>
   <p>The steal is in one arm of <code>FUN_8004AD80</code> (<code>0x8004B29C..0x8004B65C</code>, see <code>ghidra/scripts/funcs/8004ad80.txt</code>; the routine's whole row is in the <a href="../reference/functions.html">function directory</a>). The arm runs when a monster seat (<code>&gt;= 3</code>) commits the end of its <strong>knockdown</strong> clip - the installed entry's tag byte is <code>4</code> (<code>0x8004B0A4</code>) - with live HP <code>+0x14C == 0</code>. The table is therefore read only for a monster that died.</p>
   <p>The arm first checks the monster's cell of the stolen band <code>0x801C8FE0</code> (<a href="#stolen-band">below</a>). With the cell empty it runs the steal attack, as eight tests in this order:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Order</th><th>Test</th><th>Site</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>acting seat <code>ctx[+0x13] &lt; 3</code> (a party member holds the action)</td><td><code>0x8004B3C8</code></td></tr>
@@ -106,7 +124,7 @@
   <p>Record 91 is the full-width bar that slides from <code>(16, 236)</code> up to the active-actor bar's position <code>(16, 194)</code>, width 288 - the bottom bar the <code>player_steal_skeleton_banner</code> capture shows the line in.</p>
   <h3 id="stolen-band">Stolen-item display (PROT 0941)</h3>
   <p>The same arm also returns stolen items. PROT 0941's enemy Steal (<code>0x51</code>, <code>FUN_801F730C</code>) is the band's writer: the item a thief took lands at <code>0x801C8FE0 + (seat - 3) * 4</code>.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>What the thief stole from</th><th>Store site</th><th>Return caption</th></tr></thead>
     <tbody>
       <tr><td>the party's bag</td><td><code>0x801F7960</code></td><td>template <code>0x80077A4C</code> + tail <code>0x8007B694</code></td></tr>
@@ -161,7 +179,7 @@
       <li>The bag: <code>FUN_80042F4C</code> receives the item id and answers <code>0</code> for an item the bag does not hold (not <code>99</code>, so the steal proceeds). <code>FUN_800421D4(0x78, 1)</code> then writes the first empty slot's id byte and count byte (<code>0x800422BC</code>, <code>0x80042300</code>) - slot 1 here, since slot 0 was the only occupied one. The battle's ordinary drop lands in the next slot later, from <code>ra 0x8004F610</code>.</li>
       <li>The caption: HUD element <code>0x5B</code> is raised (<code>FUN_801D8DE8(0x5B, 0)</code>) with its payload pointer <code>0x800774AC</code> aimed at the composed buffer <code>0x80077A08</code>.</li>
       <li>The latch is set first. <code>ctx[+0x27]</code> is set to <code>1</code> at <code>0x8004B3E4</code> before any other gate, so a kill by a killer without the passive also spends it (<code>steal_nobit</code>).</li>
-      <li>The latch is cleared per strike chain: a write-watch on the byte catches <code>sb zero,0x16(s5)</code> at <code>0x801E3A84</code> in the battle-action state machine <code>FUN_801E295C</code> (PROT 0898, <code>s5 = ctx + 0x11</code> from <code>0x801E2994</code>). It is the delay slot of the arm at <code>0x801E3A70</code> that moves an actor's strike loop (<code>0x1E</code>) on to its recovery wait (<code>0x1F</code>), and it fires at the end of every strike chain, the monster's included (twice in each run above before Vahn's kill).</li>
+      <li><p>The latch is cleared per strike chain: a write-watch on the byte catches <code>sb zero,0x16(s5)</code> at <code>0x801E3A84</code> in the battle-action state machine <code>FUN_801E295C</code> (PROT 0898, <code>s5 = ctx + 0x11</code> from <code>0x801E2994</code>).</p><p>It is the delay slot of the arm at <code>0x801E3A70</code> that moves an actor's strike loop (<code>0x1E</code>) on to its recovery wait (<code>0x1F</code>), and it fires at the end of every strike chain, the monster's included (twice in each run above before Vahn's kill).</p></li>
       <li>A second state shows the re-arm. In <code>arts_input_start_gala_nail</code> (two Gobu Gobus at HP <code>1</code>, capture <code>steal_multi</code>) Gala's kill sets the latch at vsync 1037 and the same store clears it - old value <code>1</code>, new <code>0</code> - at vsync 2363, when the next strike chain ends.</li>
     </ul>
   </div></details>

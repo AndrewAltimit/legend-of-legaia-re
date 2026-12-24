@@ -685,12 +685,11 @@ pub(crate) fn tally_retail(
         };
         if split && p.quad {
             use legaia_engine_battle_loop::grounded_cost as gc;
-            t.path_cycles += gc::PRIM_BACK_EDGE_CYCLES
-                + if matches!(fate, Fate::Linked) {
-                    gc::SPLIT_QUAD_LINKED_CYCLES
-                } else {
-                    gc::SPLIT_QUAD_DROPPED_CYCLES
-                };
+            // The leaf's own rejects, the first half's winding and the
+            // off-screen test whatever the word, price the quad; the tally
+            // keeps the kind-19 reading of it.
+            let dropped = (nclip(c[0], c[1], c[2]) < 0) || off().0;
+            t.path_cycles += gc::split_quad_pass_cycles(dropped);
         } else if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
             let half = second_half && !matches!(path, LeafPath::Winding | LeafPath::Near);
             let pass = leaf_pass_cycles(row, path, half);
@@ -1248,6 +1247,7 @@ pub fn battle_link_count(
             units.prims.add(&tally);
         }
     }
+    units.grounded.part_walk_cycles = part_walk_cycles(world, &actor_cam);
     out.effects = count_effects(
         world,
         geom,
@@ -1283,6 +1283,58 @@ pub fn battle_link_count(
     units.floor_clip_prims = out.floor_clip_walk;
     out.units = units;
     out
+}
+
+/// The on-screen probe `FUN_8001B73C` on a battle node at `at` (its radius
+/// `+0x58` is `0` on every part): the box corner it leaves on.
+///
+/// REF: FUN_8001B73C
+fn part_probe(actor_cam: &Mat4, at: [i16; 3]) -> Option<u32> {
+    let [x, y, z] = at.map(f32::from);
+    let (l, r, top) = (x - 64.0, x + 64.0, y - 128.0);
+    let (n, f) = (z - 64.0, z + 64.0);
+    [
+        [l, y, n],
+        [r, y, n],
+        [l, y, f],
+        [l, top, n],
+        [r, top, n],
+        [l, top, f],
+        [r, y, f],
+        [r, top, f],
+        [x, top + 64.0, z],
+    ]
+    .into_iter()
+    .position(|v| {
+        let p = legaia_engine_battle::battle_afterimage::placement_pos(v);
+        let c = *actor_cam * Vec3::from(p).extend(1.0);
+        let (sx, sy, _) = gte_corner([c.x, c.y, c.w]);
+        (0..0x140).contains(&sx) && (0..0xF1).contains(&sy)
+    })
+    .map(|i| i as u32)
+}
+
+/// The live move-VM parts' nodes in the actor render's list walk, each by
+/// its path (`legaia_engine_effects::part_cost::NodePath`).
+fn part_walk_cycles(world: &World, actor_cam: &Mat4) -> u32 {
+    use legaia_engine_effects::part_cost::{NODE_HIDDEN_CYCLES, NodePath};
+    world
+        .battle_live_part_states()
+        .map(|p| {
+            let s = &p.state;
+            let kind4 = s.move_substate == 4;
+            if s.flags & 0xA != 0 || !(kind4 || p.holds_mesh()) {
+                return NODE_HIDDEN_CYCLES;
+            }
+            NodePath {
+                kind4,
+                scaled: s.field_72 != 0x1000,
+                placement: s.field_52,
+                probe: part_probe(actor_cam, [s.world_x, s.world_y, s.world_z]),
+            }
+            .cycles()
+        })
+        .sum()
 }
 
 /// The effects' packets: each part and effect model through the library mesh
@@ -1386,21 +1438,94 @@ fn count_effects(
         units.objects += 1;
         units.prims.groups += 1;
         units.prims.evicting_groups += u32::from(!k.tessellated);
-        {
-            use legaia_engine_battle_loop::grounded_cost as gc;
-            units.prims.path_cycles += if k.tessellated {
-                links / 16 * (gc::SPLIT_QUAD_LINKED_CYCLES + gc::PRIM_BACK_EDGE_CYCLES)
-            } else {
-                links * gc::KIND4_QUAD_CYCLES
-            };
-        }
         if k.tessellated {
             units.prims.tris_linked += links;
         } else {
             units.prims.quads_linked += links;
         }
     }
+    // What those nodes' quads cost, each by the way it leaves its leaf, on
+    // the nodes the dispatcher does not skip whole (their view-depth floor).
+    for k in &fx.kind4 {
+        let faces = if k.single_sided { single } else { Faces::Both };
+        let m = *fx_cam * Mat4::from_cols_array(&k.model);
+        units.prims.path_cycles += kind4_path_cycles(&k.mesh, &m, faces, k.tessellated);
+    }
     n
+}
+
+/// The dispatcher's cycles over a draw-kind-`4` node's quads, each by the
+/// way it leaves its leaf on the GTE's integer corners.
+///
+/// Under the tessellating bank the leaf `0x80045BB4` drops a quad whole on
+/// its first half's winding or with all four corners past one edge, ahead of
+/// the split: a ring round the eye loses more than half its quads there, at
+/// `160` cycles against a kept one's `4890`. The mesh holds a kept-or-not
+/// quad as the split's sixteen triangles, whose second, sixth, tenth and
+/// fourteenth open on the packet corners `0`, `1`, `3` and `2`
+/// (`legaia_render_kernels::sprite_arm::subdivide_quad`). A plain node's
+/// quad runs the kind-`19` leaf: either half's winding, then the near test.
+/// A mesh the far arm or the shatter renderer cut keeps no quads, and each
+/// pair of its triangles counts as one linked.
+///
+/// REF: FUN_80045BB4, FUN_80045584
+fn kind4_path_cycles(
+    mesh: &legaia_tmd::mesh::VramMesh,
+    m: &Mat4,
+    faces: Faces,
+    tessellated: bool,
+) -> u32 {
+    use legaia_engine_battle_loop::grounded_cost as gc;
+    use legaia_render_kernels::prim_near_reject::{nclip, quad_off_screen};
+    let corner = |i: u32| {
+        let c = *m * Vec3::from(mesh.positions[i as usize]).extend(1.0);
+        gte_corner([c.x, c.y, c.w])
+    };
+    let xy = |c: (i32, i32, i32)| [c.0, c.1];
+    // `Faces::Ccw` keeps a negative `NCLIP` on the screen, as `tally_retail`.
+    let turns_back = |v: i64| match faces {
+        Faces::Both => false,
+        Faces::Ccw => v > 0,
+        Faces::Cw => v < 0,
+    };
+    let tris = mesh.indices.as_chunks::<3>().0;
+    if tessellated {
+        return tris
+            .chunks(16)
+            .map(|q| {
+                let dropped = q.len() == 16 && {
+                    let c = [q[1][0], q[5][0], q[13][0], q[9][0]].map(|i| xy(corner(i)));
+                    turns_back(nclip(c[0], c[1], c[2])) || quad_off_screen(c)
+                };
+                gc::split_quad_pass_cycles(dropped)
+            })
+            .sum();
+    }
+    let row = legaia_engine_battle_loop::derived_cost::leaf_row(19, false);
+    tris.chunks(2)
+        .map(|q| {
+            let (Some(row), [a, b]) = (row, q) else {
+                return gc::KIND4_QUAD_CYCLES;
+            };
+            if a[2] != b[0] || a[1] != b[1] {
+                return gc::KIND4_QUAD_CYCLES;
+            }
+            let c = [a[0], a[1], a[2], b[2]].map(corner);
+            let first = !turns_back(nclip(xy(c[0]), xy(c[1]), xy(c[2])));
+            // The second half's turn runs the other way round.
+            let second = !turns_back(-nclip(xy(c[1]), xy(c[2]), xy(c[3])));
+            let sz: i64 = c.iter().map(|x| i64::from(x.2)).sum();
+            let path = if !first && !second {
+                gc::LeafPath::Winding
+            } else if (0x100 * sz) >> 12 < 0x10 {
+                gc::LeafPath::Near
+            } else {
+                gc::LeafPath::Linked { test: None }
+            };
+            let half = !first && matches!(path, gc::LeafPath::Linked { .. });
+            gc::leaf_pass_cycles(row, path, half)
+        })
+        .sum()
 }
 
 /// A draw-kind-`4` node's build, by the emitter its `+0x9E` word picks
@@ -1859,6 +1984,47 @@ mod tests {
             "on a keyframe"
         );
         assert_eq!(draw_pose_units(None, 5), (5, [0; 3], 0));
+    }
+
+    /// A tessellated node's quad past an edge of the screen costs the leaf's
+    /// drop, not its sixteen triangles.
+    #[test]
+    fn a_split_node_prices_the_quads_the_leaf_drops() {
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad_quad_wound};
+        let mut mesh = legaia_tmd::mesh::VramMesh {
+            positions: Vec::new(),
+            uvs: Vec::new(),
+            cba_tsb: Vec::new(),
+            indices: Vec::new(),
+            normals: Vec::new(),
+            colors: Vec::new(),
+        };
+        // One quad on the axis, one wide of the right edge (`x > z`).
+        for x in [0i16, 4000] {
+            let c = [[0, 0], [100, 0], [0, 100], [100, 100]].map(|p: [i16; 2]| SplitVertex {
+                pos: [x + p[0], p[1], 1000],
+                rgb: [0; 3],
+                uv: [0; 2],
+            });
+            for t in subdivide_quad_quad_wound(c) {
+                for v in t {
+                    mesh.indices.push(mesh.positions.len() as u32);
+                    mesh.positions.push(v.pos.map(f32::from));
+                }
+            }
+        }
+        let eye = Mat4::from_cols_array(&EYE);
+        assert_eq!(
+            kind4_path_cycles(&mesh, &eye, Faces::Both, true),
+            gc::split_quad_pass_cycles(false) + gc::split_quad_pass_cycles(true),
+        );
+        let one_side = |f| kind4_path_cycles(&mesh, &eye, f, true);
+        assert_ne!(
+            one_side(Faces::Cw),
+            one_side(Faces::Ccw),
+            "a single-sided word keeps the quad from one side alone"
+        );
     }
 
     /// A sprite-arm node counts its own build, not the ring builder's.

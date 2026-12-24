@@ -18,3 +18,6 @@ legaia-actor-formats.workspace = true
 legaia-disc-audit.workspace = true
 legaia-game-tables.workspace = true
 legaia-ui-formats.workspace = true
+
+[lints]
+workspace = true

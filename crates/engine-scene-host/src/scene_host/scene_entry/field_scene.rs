@@ -137,6 +137,7 @@ impl SceneHost {
 
     pub fn enter_field_scene(&mut self, name: &str, record_index: usize) -> Result<()> {
         self.load_scene(name)?;
+        let ring_before = self.world.queued_sfx_ring_ops();
         // Sparring-tutorial prompt corpus (PROT 0967). Unconditional and
         // scene-independent: the tutorial's trigger is a disc flag any scene's
         // script could raise, so the text has to be resident before the first
@@ -165,6 +166,8 @@ impl SceneHost {
         self.world.field_vm.helper_contexts.clear();
         self.world.field_vm.pending_record_spawns.clear();
         self.world.field_vm.late_record_spawns.clear();
+        self.world.field_vm.load_record_spawns.clear();
+        self.world.field_vm.ambient_emitter_linked = false;
         // So is a conversation or prop record run: the talker or the touched
         // object is an actor of the departing scene's list, which the load
         // retires with the dialog SM context stepping its record. Carried
@@ -178,11 +181,6 @@ impl SceneHost {
         self.world.dialog.inline = None;
         self.world.dialog.current = None;
         self.world.cutscene.card = None;
-        // Drop the previous scene's caption image (only `opdeene` re-decodes one
-        // below); reset its fade + hold so a re-entry starts hidden.
-        self.world.cutscene.caption = None;
-        self.world.cutscene.caption_alpha = 0.0;
-        self.world.cutscene.caption_shown_frames = 0;
         self.world.field_vm.channels.clear();
         self.world.field_vm.object_slot_ramps.clear();
         self.world.field_vm.actor_tints.clear();
@@ -224,24 +222,19 @@ impl SceneHost {
         // The op-0x34 screen effect is scene-scoped (the opening timeline's
         // between-beat black fades); retire its tween and forget the slot.
         // Retail reaches the same state through the transition sweep, which
-        // names the tween's handler among its three retire classes. The
-        // op-0x4C-0x12 global screen tint (`World::presentation.tint`) deliberately
-        // PERSISTS - retail's cross-scene fade continuity: a departure
-        // fade-to-black carries into the next scene, whose `P1[0]` arrival
-        // arm fades back in.
+        // names the tween's handler among its three retire classes.
         self.world.presentation.effect_tween_slot = None;
         self.world.retire_actors_by_handler(
             legaia_engine_field::actor_handler::ActorHandler::ColourTween,
         );
-        // The MAN loader zeroes the clear colour on every scene load
-        // (`FUN_8003AEB0`, `0x8003B470..0x8003B48C`); the scene's own
-        // `4C 13` sets it again.
-        self.world.presentation.clear_rgb = [0; 3];
-        self.world.presentation.clear_ramp = None;
-        // The same loader resets the field light - angle trio and back
-        // colour (`0x8003B4B4..0x8003B4D8`); a scene's own `4C 8A` sets it.
-        self.world.presentation.field_light =
-            legaia_render_kernels::field_light::FieldLight::SCENE_LOAD;
+        // The words every field init puts back: the transient flag word, the
+        // fog multiply colour, the clear colour, the field light, the ripple
+        // and the battle sound set. The scene's own entry script sets them
+        // again.
+        self.world.reset_field_init_globals();
+        // The actor lists are rebuilt: no placement of this scene has been
+        // linked back to a tail yet.
+        self.world.npcs.tail_relinks.clear();
         // Scripted CLUT-cell effects are scene-scoped (their cell operands
         // came from the previous scene's MAN); drop any in flight and re-pin
         // the frame-step factor `dt` (retail `DAT_1F800393`, the adaptive
@@ -252,6 +245,7 @@ impl SceneHost {
         self.world.ambient.clut_fx.clear();
         self.world.ambient.clut_blend_fx.clear();
         self.world.ambient.clut_vsync_accum = 0;
+        self.world.take_clut_walk_steps();
         self.world.ambient.clut_pending_game_ticks = 0;
         // Ambient move-VM effect parts (jou's flesh cyclers / lightning) are
         // per-scene; the auto-spawn below re-seeds the new scene's tree. The
@@ -270,23 +264,11 @@ impl SceneHost {
         // still-queued rect operands belong to the previous scene's MAN.
         self.world.ambient.script_vram_moves.clear();
         self.world.ambient.script_vram_stp.clear();
-        // Retail installs `2` as the frame-step floor `DAT_8007B9D8` on every
-        // field entry, a world map's included (`0x801D6990`), and the
-        // adaptive resolver (`World::resolve_frame_step`) can only raise it.
-        // On a world map it does: a walked map frame costs more than two
-        // fields (`551..671` hblanks on `map01..map03`, past the `0x1FE`
-        // rung), so the measured step there is `3`, which the engine stands
-        // in as the scene's step over the floor of `2`. A scripted shot of
-        // the same map can cost less (the opening's pan over `map01` reads
-        // `406..457` and runs at `2`); a host standing the engine on a
-        // capture hands it the capture's step (`World::seed_frame_step`).
-        // REF: FUN_801D6704, FUN_80016B6C
-        self.world.clock.frame_step_floor = 2;
-        // The same initialiser seeds the camera offset accumulator
-        // `_DAT_8007BCAC` (`li v0,0x3c` / `sw v0,-0x4354(v1)` at
-        // `0x801D67B8`, before its warp test), and the player it allocates
-        // carries no previous footing for the ease's settle test.
-        // REF: FUN_801D6704
+        // The field init re-seats the camera offset accumulator
+        // `_DAT_8007BCAC` (the MAN load it calls zeroes it, `0x8003B4B0`),
+        // and the player it allocates carries no previous footing for the
+        // ease's settle test.
+        // REF: FUN_801D6704, FUN_8003AEB0
         self.world.camera.offset_ease = legaia_engine_field::camera_ease::CAMERA_OFFSET_EASE_SEED;
         self.world.camera.ease_prev_yz = None;
         // The step the departing field's pacer left behind: retail's step
@@ -537,6 +519,7 @@ impl SceneHost {
                 self.world.load_field_object_descriptors(&[]);
             }
         }
+        self.world.terrain.latch_shipped_map();
         // Resolve the provisional cold spawn against the just-loaded collision
         // grid + object cells - but ONLY when this entry carried no
         // destination-entry operand. An operand is a retail-authored arrival
@@ -1410,17 +1393,6 @@ impl SceneHost {
             // confirm press with the hand-off bit armed skips the whole
             // remaining opening to `town01` (retail `FUN_801D1344`).
             self.world.cutscene.opening_chain_active = true;
-            // Decode the "It was the Seru." caption image from the scene's
-            // geometry pack (PROT 0749). It is a baked TIM, not text - the host
-            // blits it, faded, in the gap between the two narration crawls (see
-            // `legaia_engine_scene::cutscene_caption`). `None` when the disc / entry is absent.
-            if let Some(scene) = self.scene.as_ref() {
-                self.world.cutscene.caption =
-                    legaia_engine_scene::cutscene_caption::decode_opdeene_caption(scene);
-                if self.world.cutscene.caption.is_some() {
-                    log::info!("prologue: decoded 'It was the Seru.' caption image (PROT 0749)");
-                }
-            }
             match self
                 .scene
                 .as_ref()
@@ -1542,6 +1514,8 @@ impl SceneHost {
         if matches!(name, "opdeene" | "opstati" | "opurud") {
             self.world.pre_run_entry_script();
         }
+        // What the install's prologues queued has been through the load.
+        self.world.settle_load_cues(ring_before);
         // Drain any pending transition the previous scene left behind.
         self.world.pending_scene_transition = None;
         Ok(())
@@ -1708,13 +1682,7 @@ pub fn field_cost_table(
     };
     // The party heads' live object count (`FUN_8001E890` caps the group
     // count of slots `0..=2` at `10`; the TMDs ship `nobj = 12`).
-    let live = |i: usize| {
-        if i < legaia_actor_formats::character_pack::equipment_swap::ACTIVE_PARTY_SLOTS.len() {
-            legaia_actor_formats::character_pack::PARTY_LIVE_GROUPS
-        } else {
-            usize::MAX
-        }
-    };
+    let live = FieldCostTable::live_head_objects;
     // A party / savepoint head from PROT 0874 \u{a7}0 (model `0xF0 + i`), the
     // player's model at `0xF0`.
     let head = |i: usize| {
@@ -1724,9 +1692,6 @@ pub fn field_cost_table(
             .map(|g| mesh_of(&g.tmd, &g.raw, live(i)))
     };
     let prims_through = legaia_engine_core::world::field_frame_cost::MeshCost::prims_through;
-    let prims_of = |m: &legaia_engine_core::world::field_frame_cost::MeshCost| {
-        clamp16(m.kinds.iter().map(|&k| u32::from(k)).sum())
-    };
     let terrain: Vec<_> = scene
         .field_terrain_tiles(index)
         .ok()
@@ -1752,6 +1717,7 @@ pub fn field_cost_table(
         let mut m = vec![legaia_engine_core::world::field_frame_cost::MeshCost::default(); n];
         let mut at = vec![(0i16, 0i16); n];
         let mut through = vec![Vec::new(); n];
+        let mut heads = Vec::new();
         for p in &placements {
             at[p.index] = (p.world_x, p.world_z);
             if !p.special_model {
@@ -1771,11 +1737,12 @@ pub fn field_cost_table(
                 // The cost table counts a party / savepoint head's mesh as
                 // the actor pass draws it; the NPC catalog's prims count
                 // keeps the scene's own meshes only.
-                v[p.index] = prims_of(&h);
+                v[p.index] = h.prims();
+                heads.push((p.index, usize::from(p.model_index) - 0xF0));
                 m[p.index] = h;
             }
         }
-        (v, m, at, through)
+        (v, m, at, through, heads)
     };
     let (ground_tiers, ground_sorted) = FieldCostTable::ground_tiers_from_map(&map);
     // One leaf-walk geometry per distinct decoration or placed mesh.
@@ -1905,6 +1872,7 @@ pub fn field_cost_table(
                     radius: d.cull_radius,
                     posed: d.anim_id != 0,
                     near_exempt: d.near_reject_exempt,
+                    facing: d.view_skip != 0,
                     window: field_env::placed_window_key(d, binds.as_ref()),
                     object: field_env::placed_object_key(d, binds.as_ref()),
                     bind: binds
@@ -1941,6 +1909,7 @@ pub fn field_cost_table(
         npc_meshes: npc_prims.1,
         npc_spawns: npc_prims.2,
         npc_prims_through: npc_prims.3,
+        npc_heads: npc_prims.4,
         player: head(0),
         part_meshes: legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
             .into_iter()

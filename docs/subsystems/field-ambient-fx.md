@@ -362,9 +362,10 @@ field resumes from a battle - resume word `0x8007B8B8 == 2` and next mode
 `0x8007B83C == 2` (`bne` at `0x8001E308`, `beq` at `0x8001E31C` to
 `0x8001E36C`). The failed-spawn counter is still cleared (`0x8001E304`). In
 capture the pool comes back from the Golem battle on `rikuroa` with every
-pre-battle actor live (33 free against 44 before the trigger). The park of the
-block into VRAM (`FUN_80016230`) and the `0x7B0C`-byte copy back are read from
-the decompiled C only.
+pre-battle actor live (33 free against 44 before the trigger). `FUN_80016230`
+parks the block in VRAM on the way out (`0x800163E0..0x80016430`) and MAIN INIT
+copies it back at `0x801D69FC..0x801D6A48`. A capture of the return from the
+Gimard fight in Rim Elm finds the player object as it went away.
 
 The other side of the same branch is the way **into** a battle: the reseed
 runs, every list sentinel points at itself, and no field part - ambient tree
@@ -1360,7 +1361,8 @@ which crept one unit a vsync there.
 
 The entity tick's node sits behind the player's in the actor walk and ahead of every record slice, so "stand still" means the player's `+0x16` / `+0x18` as the player's tick left them still equal `+0x1E` / `+0x20`, the pair as the previous pass ended.
 A record that walks the player is never motion to the ease: `deroa` `P2[9]`'s retail film creeps one a pass while a record walks the player 8 a pass along Z, and takes the footing's 24-a-pass fall on the passes it lands.
-The port runs the field's ease behind the player's tick and copies the pair at each pass's tail. Ahead of the tick, against its own previous reading, it eased a frame late and stepped twelve a pass under the walk, which lifted the fog sheets' height offset until the spawner kept a sheet retail frees and the `rand()` stream parted.
+The port runs the ease behind the player's tick, in the field and on the overworld alike, and copies the pair at each pass's tail. Ahead of the tick, against its own previous reading, it eased a frame late and stepped twelve a pass under the walk, which lifted the fog sheets' height offset until the spawner kept a sheet retail frees and the `rand()` stream parted.
+The offset is a fog input alone, so a trailing ease shows only in the sheets: a retail `map01` film reads the footing `-48, -49, -51` and the word `108, 109, 110` on the same passes, and an ease one pass behind puts every sheet a unit off its height wherever the ground slopes. Grade `capture` + `disassembly`.
 A scripted arc (op `0x43`, the helper `FUN_801D5C08`) is motion to the ease, because the player's settle `FUN_801D1BA0` still glides `+0x16` toward the floor on each arc frame (the locked arm's `sh v0,0x16(s1)` at `0x801D1D68`) and the helper puts the arc's height back only later in the pass (`0x801D5D18..0x801D5D24`). `deroa` `P2[9]`'s film reads both stores on every frame of its `C3 F8 0A` arc from vsync `1243` (`captures/film-retail/_w83-s1c/deroa_p2_9_arc_writes`), and the ease steps `2, 3, 4, 5` a pass where a settled player creeps one. Grade `capture` + `disassembly`.
 The port runs the glide and the tail on an arc's pass frames and holds the arc's height on the vsync between passes.
 

@@ -560,3 +560,22 @@ fn nova_draws_its_ring_yaws_and_jitters_on_the_world_stream() {
     // Nothing else drew: the world's next word is the stream's.
     assert_eq!(world.next_rand(), draw());
 }
+
+/// Kiss of Death's arm 2 seats its burst ahead of its gate (`0x801F8AB8`) and
+/// halts the whole handle list behind it (`0x801F8B14`), so the burst of the
+/// leaving pass never steps. A record off that list still seats.
+#[test]
+fn an_arms_halt_takes_the_record_its_own_pass_seated() {
+    use legaia_engine_cast::cast_module_camera as cmc;
+    let mut world = World::default();
+    let spawn = |r| cmc::ModuleSpawn {
+        record: cmc::SpawnRecord::Module(r),
+        anchor: cmc::SpawnAnchor::CasterShifted { dy: 0, dz: 0 },
+    };
+    let other = spawn(0x801F_9440);
+    world.casting.module_debris = vec![spawn(cmc::KISS_OF_DEATH_PASS_RECORD), other];
+    world.apply_capture_arm_part_writes(955, 1);
+    assert_eq!(world.casting.module_debris.len(), 2, "arm 1 halts nothing");
+    world.apply_capture_arm_part_writes(955, 2);
+    assert_eq!(world.casting.module_debris, vec![other]);
+}

@@ -43,6 +43,7 @@ impl World {
         self.npcs.glide_legs_handed.clear();
         self.npcs.landed_ticks.clear();
         self.npcs.talk_player_landed = None;
+        self.npcs.talk_handed_at = None;
         self.props.walk_touch.clear();
         self.props.boss_stagers.clear();
         self.props.active_walk_touch = None;
@@ -182,6 +183,8 @@ impl World {
         self.npcs.dialog.clear();
         self.npcs.dialog_prologue.clear();
         self.npcs.talk_proxies.clear();
+        self.npcs.talk_proxy_faces.clear();
+        self.npcs.talk_proxy_gates.clear();
         self.npcs.positions.clear();
         self.npcs.glide_y.clear();
         self.npcs.entry_positions.clear();
@@ -235,6 +238,15 @@ impl World {
                 )
             {
                 self.npcs.dialog_prologue.insert(slot, record);
+                // Its actor is one of the placement list like any other, so it
+                // has a live seat and turns to the player: `koin1` `P1[9]`,
+                // the Colosseum's sign-up clerk, is a person whose record
+                // happens to start a minigame.
+                // REF: FUN_8003A1E4, FUN_801D5B5C (`0x801D5BE4`)
+                self.npcs
+                    .positions
+                    .entry(slot)
+                    .or_insert((placement.world_x, placement.world_z));
             }
             // A **save point** (and any other text-free record whose
             // interaction is a scripted menu press): the same dialog SM runs
@@ -259,12 +271,16 @@ impl World {
             // so the action button at it runs that actor's conversation
             // (`concnow` P1[26] for the gate guard P1[13]).
             // REF: FUN_801D5B5C, FUN_80039B7C
-            if let Some(target) =
-                legaia_engine_field::man_field_scripts::placement_talk_proxy_target(
-                    man_file, man, &placement,
-                )
-                && let Ok(target) = u8::try_from(target)
+            if let Some(proxy) = legaia_engine_field::man_field_scripts::placement_talk_proxy(
+                man_file, man, &placement,
+            ) && let Ok(target) = u8::try_from(proxy.target)
             {
+                if let Some(to) = proxy.player_faces.and_then(|i| u8::try_from(i).ok()) {
+                    self.npcs.talk_proxy_faces.insert(slot, to);
+                }
+                if let Some(gate) = proxy.gate {
+                    self.npcs.talk_proxy_gates.insert(slot, gate);
+                }
                 self.npcs
                     .talk_proxies
                     .insert(slot, (target, (placement.world_x, placement.world_z)));
@@ -426,9 +442,12 @@ impl World {
         // before the Queen Bee ambush).
         // The script runner snaps the talker when its record lands on a text
         // byte, after any prologue ops ([`Self::snap_talker_to_player`]); the
-        // inline runner makes that snap. Without it (the simplified
-        // dialogue) or for a boss stager, the touch snaps.
-        if self.toggles.use_vm_dialogue && !self.props.boss_stagers.contains_key(&slot) {
+        // inline runner makes that snap, and the interaction timeline a boss
+        // stager's record runs as does too. A stager whose record turns its
+        // own actor instead of speaking is never snapped: `cave01`
+        // `P1[3..=7]` ease round with `4C 85 14 00 F8` before the fight.
+        // Without a script runner (the simplified dialogue) the touch snaps.
+        if self.toggles.use_vm_dialogue || self.props.boss_stagers.contains_key(&slot) {
             self.save_talk_facing(slot);
         } else {
             self.face_field_npc_at_player(slot);
@@ -697,7 +716,18 @@ impl World {
             // every talk NPC is (capture-pinned by `rimelm_npc_press_tetsu`).
             Some(crate::world::FieldInteractTarget::Placement { slot, at }) => {
                 self.dialog.input_consumed = true;
+                if !self.talk_proxy_hands_off(slot, at) {
+                    // The touch itself lands: the post's walker kick and
+                    // roll hold, and the turn to the partner. The section
+                    // then ends on its `0x21` and releases the player.
+                    // REF: FUN_801D5B5C, FUN_80039B7C (0x80039E68..0x80039F18)
+                    self.kick_field_npc_motion_pause();
+                    self.encounters.roll_hold = crate::world::TOUCH_ROLL_HOLD;
+                    self.face_field_point(at);
+                    return;
+                }
                 self.trigger_field_interact(0, slot);
+                self.note_talk_hand_off(slot, at);
                 // Toward the actor the probe landed in (the `+0x98`
                 // partner): a talk proxy's own spot, not its speaker's.
                 // `casino`'s ticket counter talk runs a speaker a thousand
@@ -705,6 +735,7 @@ impl World {
                 // player a few degrees, toward the counter's proxy.
                 // REF: FUN_801D5B5C
                 self.face_field_point(at);
+                self.run_talk_proxy_face(slot, at);
                 return;
             }
             // A placed object: its bind record runs through the field VM
@@ -722,6 +753,102 @@ impl World {
         // identity with no pack map active.
         if self.expansion_press_triggers() {
             self.dialog.input_consumed = true;
+        }
+    }
+
+    /// Whether the touch that boxed the actor at `at` for `speaker` runs the
+    /// speaker's talk: `false` only for a talk proxy whose section's tests
+    /// ([`legaia_engine_field::man_field_scripts::TalkProxyGate`]) skip its
+    /// hand-off.
+    fn talk_proxy_hands_off(&self, speaker: u8, at: (i16, i16)) -> bool {
+        let Some(proxy) = self.touched_talk_proxy(speaker, at) else {
+            return true;
+        };
+        let Some(gate) = self.npcs.talk_proxy_gates.get(&proxy) else {
+            return true;
+        };
+        let Some(ms) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(s as usize))
+            .map(|a| &a.move_state)
+        else {
+            return true;
+        };
+        // Op `0x4D`'s tile (`0x801DFADC`).
+        let lead = if self.flags.story_flags & 0x0002_0000 != 0 {
+            0
+        } else {
+            0x40
+        };
+        let tile = |v: i16| (i32::from(v) - lead) >> 7;
+        gate.hands_off(
+            |idx| self.system_flag_test(idx),
+            (tile(ms.world_x), tile(ms.world_z)),
+        )
+    }
+
+    /// The talk proxy standing at `at` that answers for `speaker`, the last
+    /// of them in the actor list as the probe's walk keeps the last hit.
+    fn touched_talk_proxy(&self, speaker: u8, at: (i16, i16)) -> Option<u8> {
+        self.npcs
+            .talk_proxies
+            .iter()
+            .filter(|&(&proxy, &(to, _))| to == speaker && self.talk_proxy_seat(proxy) == Some(at))
+            .map(|(&proxy, _)| proxy)
+            .max()
+    }
+
+    /// Where talk proxy `proxy` stands: its context's live seat, which the
+    /// spawn section moves per story arm, else its placement tile.
+    ///
+    /// REF: FUN_8003A1E4 (the spawn slice), FUN_801CF9F4 (`+0x14` / `+0x18`)
+    pub(crate) fn talk_proxy_seat(&self, proxy: u8) -> Option<(i16, i16)> {
+        let &(_, spawn) = self.npcs.talk_proxies.get(&proxy)?;
+        Some(
+            self.npcs
+                .positions
+                .get(&proxy)
+                .copied()
+                .or_else(|| {
+                    self.channel_view()
+                        .iter()
+                        .find(|c| !c.object_bind && c.placement_index == usize::from(proxy))
+                        .map(|c| (c.ctx.world_x as i16, c.ctx.world_z as i16))
+                })
+                .unwrap_or(spawn),
+        )
+    }
+
+    /// Note a touch on a talk proxy whose speaker ticks ahead of it. The
+    /// proxy's record raises the speaker's run bit (`B1 <id> 08`) on the
+    /// touch's frame; placements tick in list order, so a speaker spawned
+    /// before its proxy has had its visit and starts talking on the next game
+    /// frame. `bubu1`'s Genesis Tree (`P1[33..=36]` hand to flat `55`) and
+    /// `conc`'s shop counters (`P1[43]`..`P1[46]`) open their boxes a frame
+    /// behind a direct touch.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BC08 (0x8003BD10..0x8003BD38)
+    pub(crate) fn note_talk_hand_off(&mut self, speaker: u8, at: (i16, i16)) {
+        let proxy = self
+            .touched_talk_proxy(speaker, at)
+            .filter(|&proxy| self.actor_list_key(speaker) < self.actor_list_key(proxy))
+            .filter(|_| self.clock.game_tick_live);
+        self.npcs.talk_handed_at = proxy.map(|proxy| (self.frame, proxy));
+    }
+
+    /// The player turn a touched talk proxy's section runs ahead of its
+    /// hand-off ([`FieldNpcState::talk_proxy_faces`]), over the touch's own
+    /// turn to the proxy's spot.
+    ///
+    /// REF: FUN_801DE840 (`0x801E2148..0x801E21DC`), FUN_8003774C
+    fn run_talk_proxy_face(&mut self, speaker: u8, at: (i16, i16)) {
+        let to = self
+            .touched_talk_proxy(speaker, at)
+            .and_then(|proxy| self.npcs.talk_proxy_faces.get(&proxy))
+            .and_then(|to| self.npcs.positions.get(to))
+            .copied();
+        if let Some(to) = to {
+            self.face_field_point(to);
         }
     }
 

@@ -30,7 +30,8 @@ its mean:
 | The ground grid | its walk and a visible cell | the grid's gate and cells |
 | The tick pass | the action state's arm, a standing seat, a fallen one, a drawn one, a party seat | the world |
 | The frame driver | the action state's arm, a seat, an ordered pair of drawn bodies (the separation pass), the party's walk back | the world |
-| The list walks, the draw ticks, the part ticks | a part's node and its morph stage's calls and vertices, a body, a ghost, a part spawned, a tick for each part the frame opened on | the world |
+| The list walks, the draw ticks | a part's node by its path and its morph stage's calls and vertices, a body, a ghost, a damage numeral | the census, the world |
+| A part's tick, its seating and its way out | the ops its program runs, its arm, whether it halted | the scenes, as each part runs ([part paths](#a-parts-paths)) |
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
@@ -39,6 +40,7 @@ its mean:
 | A clip's polls | a fixed share of the time from the read's opening to the `Pause` | the clip's window |
 | A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
 | The seek-ahead selector's seek | the pass that sends it, behind a read or behind a seek | the selector's arm |
+| A clip cue's own commands | the pass that cues a clip the drive has to seek to | the shout's or the summon line's cue |
 
 A class mean loses a fight on the first two rows. A primitive off the top of the screen leaves the
 test after `25` instructions and one off the right edge after `45` to `63`, so two stages that
@@ -174,6 +176,17 @@ commands to the first pass no poll loads (`World::charge_selector_seek_ahead`,
 and the port's own arm, stepped a vsync at a time, falls behind that pass's push. Grade `capture`.
 The recordings are in the [case notes](frame-cost-case-notes.md#selector-seek).
 
+### Commands of a clip's cue
+
+A clip the drive has to seek to costs its cue's pass the same three commands. The clip player
+`FUN_8003D53C` sends `CdlSetloc` and waits out its acknowledge in `CdSync`; the interrupt's callback
+sends the second `CdlSetloc` and the `CdlSeekL`. On a `--cd-trace` recording of Pyro Pummel the
+three run `13_932` cycles from the first command to the last acknowledge's return, `6.5` hblanks
+(`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`). The interpreter, which runs no drive, reads that pass at
+`664.3` hblanks of work and the table at `664.6`. Over the arts films, `40` passes that cue such a
+clip stand `6.5` hblanks over their film's level at the median, and `18` that open a polled stretch
+without one stand level with it. Grade `capture`.
+
 <a id="a-shouts-window-counts-sectors"></a>
 ### End of a shout's window
 
@@ -194,15 +207,20 @@ notes](frame-cost-case-notes.md#shout-windows-in-sectors).
 
 A clip's stop watch answers every `CdlGetlocL` and `CdlGetStat` with the next from the interrupt
 path, so its polls take a fixed share of the time and not of the frame. The table stretches the
-frame's own cycles by that share (`grounded_cost::polled_hblanks`, `CLIP_POLL_SHARE_MILLI`), with
-the vertical blanks of the longer frame taking theirs, from where the clip's read opens to where
-its `Pause` lands. It needs no ratio over a frame's work.
+frame's own cycles by that share (`grounded_cost::polled_hblanks`, `CLIP_POLL_SHARE_MILLI`), from
+where the clip's read opens to where its `Pause` lands. It needs no ratio over a frame's work.
+
+Each vertical blank the frame reaches adds its handler where it lands, `252` hblanks in, `514`, then
+every `263`, and the polls stretch the handler as they stretch the work. A frame that ends ahead of
+its first blank pays for none. With the handlers at a mean rate instead, the share reads `.655`; a
+frame holds half a handler less than that rate, so the share is `.658` with each blank in its place.
 
 | Measure | Value |
 |---|---|
-| Share of the time, `397` fully polled frames of sixteen arts recordings | `.655`, quartiles `.653` to `.657` |
+| Share of the time, `397` fully polled frames of sixteen arts recordings, handlers at a mean rate | `.655`, quartiles `.653` to `.657` |
 | The sixteen recordings' own medians | `.653` to `.657` |
-| Frames on retail's vsync count | `.86` (a ratio over the fitted leaves: `.81` at its best) |
+| Those frames on retail's vsync count | `.86` (a ratio over the fitted leaves: `.81` at its best) |
+| Share that puts the most polled passes on retail's vsync count, blanks in their places | `.658` on `1562` passes of `66` arts films (`.89`), `.658` on `454` passes of `12` other films (`.91`) |
 | The same share on `8529` polled frames of the enemy casts' own lines | `.72` (the line's ratio: `.50` at `3.0`) |
 
 A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
@@ -222,15 +240,33 @@ its own opt-in (`WorldToggles::battle_console_twin_cost`).
 <a id="a-battle-ends-reads-and-its-results-frame"></a>
 ### Passes of a battle's end
 
+Behind the end signal (`0x8007BD71` not `0xFF`) a pass runs less code. The frame driver skips the
+action machine `FUN_801E295C` and the separation driver `FUN_80051078` (`0x80047048`,
+`0x80047050`), and the draw tick `FUN_800480D8` skips the effect walker
+(`0x80048114..0x80048128`). The table prices those passes with no walker and with fixed parts of
+their own (`grounded_cost::EndFrame`, `end_fixed_cycles`), medians over `33` interpreter states of
+seven films. The HUD keeps the plaques linked and adds the end's own windows
+([HUD packets](frame-cost-hud.md#the-hud-a-frame-shows)). Grade `disassembly` for the branches,
+`capture` (runner) for the cycles.
+
 Two of the battle end's passes carry work no census count reads, and the table takes both from
 where the fitted leaves already price them. A pass that starts one of the end's data reads (the
 stream request, the teardown staging and its streamer's reads,
 `frame_clock::battle_end_read_starts`) sends `CdlSetloc`, `CdlSetmode`, `CdlReadN`, the three
 commands a side-band slot's issue is, and pays the issue's cycles
 (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) where no slot stands. The results sequencer's heavy
-passes (`World::stage_victory_sequencer_work`: the pose pick, the reward commit) add their own
+passes (`World::stage_victory_sequencer_work`: the voice banks' install, the reward commit) add their own
 work to the pass in flight. Grade `capture`. The end films are in the [case
 notes](frame-cost-case-notes.md#battle-end-films).
+
+### Passes of a summon's opening and tail
+
+States `0x33` and `0x34` ahead of a summon's band and `0x37` and `0x38` behind it hold rows measured
+in one fight under the default table. The grounded table prices them by their own census: over the
+Seru films its entries sit within `25` hblanks of retail's on every pass of `0x33` and `0x34`, where
+the measured rows do on `.48` and `.19`. In another fight the rows leave the ring a rung out for
+sixteen passes (Gaza's second fight steps `2` where retail steps `3`). The bands' own arms keep
+their tables, except Gimard's. Grade `capture`.
 
 <a id="what-a-rung-costs-a-film"></a>
 ## Effect of a single pass
@@ -252,21 +288,40 @@ Terms the recordings show and the table does not hold:
   which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
   through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
   `257` vsyncs for retail's `255`.
-- **A node's own path through the list walk.** `FUN_8001ADA4` branches on a node's kind, its scale,
-  its spin and its billboard bits, and the table prices every node at one mean (`2162` cycles). The
-  scaled parts of Biron Rage's art take `2470` to `2500` each, so with `14` to `26` of them up its
-  frames stand `2` to `7` hblanks short. The fix is a price a path. Grade `capture` for the cycles,
-  `disassembly` for the branches.
-- **A part's own bytecode.** A move-VM part's tick is priced at the mean of its ops. The three
-  parts of Cort's arena run `5900` cycles each against that `1074`, and his fight's frames stand
-  `8` hblanks over the table throughout.
+
+<a id="a-parts-paths"></a>
+## Paths of a part
+
+A move-VM part is priced by what it runs (`legaia_engine_effects::part_cost`), in place of a mean
+a tick, a mean a node and a mean a spawn:
+
+- **Its tick `FUN_80021DF4`.** The arm it takes (waiting, in the move VM, halting), its channel
+  block and morph envelope, and each op its program runs (`op_cycles`). `SummonScene::work` adds
+  them up as the parts run.
+- **Its seating.** `1704` cycles outside the part's own first ops, and about `3500` more in an
+  actor's tick whose effect script asked for the part.
+- **Its node in the list walk `FUN_8001ADA4`.** The branches on kind, scale, spin and billboard
+  bits (`NodePath`), which the census reads off the drawn frame.
+- **Its way out.** A halted part walks two more frames hidden (`61` cycles a node) and is unlinked
+  on the next.
+
+Two more counts come with them: each damage numeral on screen costs `1430` cycles in
+`FUN_801DF6B8`, and the acting member's step onto the edge of its reach costs one commit and a
+range poll for each try (`REACH_SNAP_CYCLES`).
+
+A pass is charged the work done since the pass before it. Where no census counted a frame (a held
+step, or a fight run ahead of its host's draw), the count still closes on the pass, so none of
+that work lands on the next priced one. Every figure is the interpreter's (`retail-exec battle-cost
+--mode nodes`, `258` states of forty frames). Grade `disassembly` for the branches, `capture`
+(runner) for the cycles.
 
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, every set that prices frames scores higher with it, but `12` of `220` films fall past
-`.01`, `21` lose identical frames and the battle-end gate reads `24` rows under its baseline, so the
-table stays opt-in. The scores and what parts each film are in the [case
+Filmed plain, no set scores lower with it, but [`21` of `850`
+films](frame-cost-case-notes.md#films-that-fall-with-the-table) fall past `.01` and the battle-end
+gate reads [`25` rows under its baseline](frame-cost-case-notes.md#battle-end-films) and `8` over
+it, so the table stays opt-in. The scores and what parts each film are in the [case
 notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames
 stand on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
 

@@ -681,6 +681,134 @@ fn a_wait_under_the_talkers_own_turn_speeds_it_and_restarts() {
     assert_eq!(box_at, Some(22));
 }
 
+/// `town0d` `P1[28]+0x77`'s shape (`4C 85 12 00 F8`, `4A 12 00`): the wait
+/// ends on the count's fifth visit and zeroes it with the turn still short,
+/// so the turn spreads the rest over its whole budget again.
+/// The placement keeps its own pose under a box (`31 16`, bit 22).
+#[test]
+fn a_wait_that_ends_under_the_turn_starts_the_turns_budget_over() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut world = World::new();
+    world.field_vm.channels = vec![FieldChannel {
+        placement_index: 4,
+        ctx: FieldCtx {
+            flags: 0x0040_0000,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.actors[0].move_state.world_x = 1000;
+    world.actors[0].move_state.world_z = 1472;
+    world.npcs.positions.insert(4, (2000, 1472));
+    world.npcs.headings.insert(4, 0);
+    world.clock.game_tick_live = true;
+    world.clock.frame_step = 2;
+    world.clock.display_frame_step = 1;
+    let body = vec![
+        0x4C, 0x85, 0x12, 0x00, 0xF8, 0x4A, 0x12, 0x00, 0x1F, b'K', 0x00,
+    ];
+    world.start_inline_dialogue_with_prologue(body, 0, 5);
+    world.dialog.inline.as_mut().unwrap().npc_slot = Some(4);
+    let mut steps = Vec::new();
+    for _ in 0..16 {
+        world.clock.game_tick_fired = true;
+        let before = world.npcs.headings[&4];
+        world.step_inline_dialogue(false, false, false);
+        world.tick_field_npc_motions();
+        let by = (world.npcs.headings[&4] - before + 2048).rem_euclid(4096) - 2048;
+        steps.push(by.abs());
+    }
+    // Retail's heading over the same turn: `128, 149, 186, 280`, then `31` a
+    // frame.
+    assert_eq!(steps[..5], [128, 149, 186, 280, 31]);
+    assert!(
+        steps[5..13].iter().all(|s| (31..=33).contains(s)),
+        "{steps:?}"
+    );
+}
+
+/// The player's node sits on the list walked before the placements', so his
+/// face-at reads a compass-walking bind where it stood before this frame's
+/// step: `town01`'s villager (flat `70`) walks up from `(2240, 3500)` to
+/// `3496` on the frame the turn lands, and retail's heading is `1480`.
+#[test]
+fn the_players_turn_reads_a_walking_bind_before_its_step() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_field::inline_dialogue::TalkFaceRamp;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut world = World::new();
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.actors[0].move_state.world_x = 2368;
+    world.actors[0].move_state.world_z = 3392;
+    world.field_vm.channels = vec![FieldChannel {
+        placement_index: 34,
+        ctx: FieldCtx {
+            script_id: 0x46,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    world.npcs.positions.insert(34, (2240, 3496));
+    let landed = |world: &mut World| {
+        let mut ramp = TalkFaceRamp::from_acquire(&[0xCC, 0xF8, 0x85, 2, 0, 0x46], 0).unwrap();
+        assert!(world.step_player_face_leg_by(&mut ramp, 2));
+        i32::from(world.actors[0].move_state.render_26) & 0xFFF
+    };
+    // Engine headings are retail's plus a half turn.
+    assert_eq!(landed(&mut world), 0x800 + 1468);
+    let frame = world.clock.display_frames;
+    world.npcs.glide_from.insert(34, (frame, 2240, 3500));
+    assert_eq!(landed(&mut world), 0x800 + 1480);
+}
+
+/// A budgeted turn on the player (`B8 F8 85 0F`) advances the record for
+/// every target (`0x801DEF00`): plain ops behind it run in the same frame,
+/// and only an op aimed at the player waits for the leg to land
+/// (`0x801DE90C..0x801DE944`). `doman` `P1[15]` seats its helpers behind
+/// this turn.
+#[test]
+fn a_record_runs_on_under_a_player_turn_until_an_op_aimed_at_the_player() {
+    let mut world = World::new();
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.clock.game_tick_live = true;
+    world.clock.frame_step = 2;
+    world.clock.display_frame_step = 1;
+    let body = vec![
+        0xB8, 0xF8, 0x85, 0x0F, // turn the player over 15 vsyncs
+        0x50, 0x20, // set a flag: plain, runs at once
+        0xB8, 0xF8, 0x82, 0x00, // aimed at the player: waits
+        0x50, 0x21, 0x1F, b'K', 0x00,
+    ];
+    world.start_inline_dialogue_with_prologue(body, 0, 10);
+    world.dialog.inline.as_mut().unwrap().npc_slot = Some(4);
+    world.clock.game_tick_fired = true;
+    world.step_inline_dialogue(false, false, false);
+    let id = world.dialog.inline.as_ref().unwrap();
+    assert!(id.player_turn.is_some(), "the turn is in flight");
+    assert_eq!(id.pc, 6, "the record stands on the op aimed at the player");
+    let mut frames = 0;
+    while world.dialog.inline.as_ref().unwrap().panel.is_none() {
+        world.frame += 1;
+        world.clock.game_tick_fired = true;
+        world.step_inline_dialogue(false, false, false);
+        frames += 1;
+        assert!(frames < 40, "the box never opened");
+    }
+    // Eight visits of two vsyncs cover the budget; the next slice runs on.
+    assert_eq!(frames, 8);
+}
+
 /// An op-`0x49` park that opens a screen under a held `0x24` box takes the
 /// box down: the subsystem actor's installer `FUN_801F1278` rewinds the
 /// pager from its idle `4` to `1` (`0x801F1434..0x801F144C`), and state `1`
@@ -894,4 +1022,40 @@ fn a_talks_second_turn_on_a_placement_waits_for_the_first() {
         Some(0x04),
         "the second turn takes over once the first has landed"
     );
+}
+
+/// A talk proxy raises its speaker's run bit on the touch's frame. A speaker
+/// spawned ahead of the proxy has had that frame's visit, so its record
+/// starts on the next game frame; one behind it starts at once
+/// (`FUN_8002519C`).
+#[test]
+fn a_speaker_ahead_of_its_talk_proxy_starts_a_game_frame_later() {
+    let start_frame = |proxy: u8| {
+        let mut world = World::new();
+        world.clock.game_tick_live = true;
+        world.clock.frame_step = 2;
+        world.clock.display_frame_step = 1;
+        world.clock.game_tick_fired = true;
+        world.toggles.use_vm_dialogue = true;
+        world.frame = 10;
+        world.npcs.talk_proxies.insert(proxy, (5, (64, 64)));
+        world.dialog.current = Some(DialogRequest {
+            text_id: 0,
+            inline: vec![0x1F, b'H', 0x00],
+            world_x: 0,
+            world_z: 0,
+            depth_id: 0,
+        });
+        world.note_talk_hand_off(5, (64, 64));
+        while world.dialog.inline.is_none() && world.frame < 20 {
+            world.drive_inline_dialogue();
+            if world.dialog.inline.is_none() {
+                world.frame += 1;
+                world.clock.game_tick_fired = world.frame.is_multiple_of(2);
+            }
+        }
+        world.frame
+    };
+    assert_eq!(start_frame(7), 12, "the speaker's visit had passed");
+    assert_eq!(start_frame(3), 10, "the speaker's visit was still to come");
 }

@@ -1,32 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; pause menu</div>
   <h1>Pause menu</h1>
-  <p class="lede">The pause menu is the screen the player opens in the field to use items and magic, change equipment, read a character's status, set options, and load or save. The game builds all of its screens from one pool of 52 bordered windows described by a table on the disc. This page describes how a screen is assembled from that table, how the menu moves between screens, and the rules of each screen. Pixel layouts, timing and evidence are on <a href="field-menu-internals.html">pause menu internals</a>.</p>
+  <p class="lede">The pause menu is the screen the player opens in the field to use items and magic, change equipment, read a character&rsquo;s status, set options, and load or save. This page starts with a map of its screens and the rules of each one. The parts they share follow: lists, cursor repeat, sounds and sliding windows. Pixel layouts, timing and evidence are on <a href="field-menu-internals.html">pause menu internals</a>.</p>
 </header>
-
-<section class="doc-section" id="overview">
-  <h2>Overview</h2>
-  <p>The menu runs in the menu <a href="../reference/glossary.html#t-overlay">overlay</a> (PROT 0899), a block of code loaded from the disc when the menu opens. A screen is a list of window ids. Each id names a row in the window table, and the row gives the window's rectangle and the routine that draws its contents (its <em>renderer</em>). A renderer draws contents only; the gold frame is drawn by the code that opened the window.</p>
-  <p>Windows slide in from the edges of the screen and slide back out when closed. The off-screen position a window returns to is its <em>park</em>. Lists, whatever they hold, are paged by one shared routine, the <em>list kernel</em>.</p>
-</section>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Window table</dt><dd>52 records at menu-overlay VA <code>0x801E4738</code> (PROT 0899 file <code>0x15F20</code>); parser <code>legaia_game_tables::menu_windows</code></dd>
-    <dt>Record</dt><dd>0x10 bytes: content id, park edge, window class (2 tab / 3 standard / 4 list), content rect <code>x,y,w,h</code>, renderer VA</dd>
-    <dt>Window motion</dt><dd>Windows slide in and out under the <a href="actor-vm.html">window-widget VM</a>; a closed window rests off screen at its park edge</dd>
-    <dt>Data read</dt><dd>The live <code>0x414</code>-byte character records at <code>0x80084708</code> - the same block the save file copies</dd>
-    <dt>In the port</dt><dd><code>engine-ui</code> draw builders (wgpu-free, shared by native window and browser) over <code>engine-world-views::pause_screens</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - table byte-matched disc-vs-RAM; layouts pinned by GPU-primitive scans of menu captures (<a id="how-we-know" href="field-menu-internals.html#how-we-know">evidence</a>)</dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="screen-tree">
   <h2>Screens</h2>
   <p>The menu button opens the root command list, with a money and play-time box and a party panel beside it. Each of the list's seven rows opens one screen.</p>
   <figure class="diagram fm-tree">
-    <svg viewBox="0 0 860 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The pause menu's screen tree. The menu button (Triangle in retail; the port also accepts Start) opens the root command list in the field, with with seven rows in retail order: Items, Magic, Equip, Status, Options, Load and Save. Each row opens its own screen: Items leads to Use, Throw Out and Arrange; Magic to the spell list and a target; Equip to slot rows, candidates and Best Equipment; Status to the status, skills, magic and moves pages; Options to eight settings with value popups; Load and Save to the memory-card flow, Save only on the overworld.">
+    <svg viewBox="0 0 860 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The pause menu's screen tree. The menu button (Triangle in retail; the port also accepts Start) opens the root command list in the field, with seven rows in retail order: Items, Magic, Equip, Status, Options, Load and Save. Each row opens its own screen: Items leads to Use, Throw Out and Arrange; Magic to the spell list and a target; Equip to slot rows, candidates and Best Equipment; Status to the status, skills, magic and moves pages; Options to eight settings with value popups; Load and Save to the memory-card flow, Save only on the overworld.">
       <defs><marker id="fm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node-accent" x="20" y="180" width="150" height="60" rx="5"/>
       <text class="dg-label" x="95" y="206">Pause menu</text><text class="dg-sub" x="95" y="224">Triangle in the field</text>
@@ -63,54 +45,72 @@
     <figcaption>The menu has two levels. Confirming a row suspends the root list and gives the pad to the chosen screen; the root list resumes when that screen closes. The cursor can rest on a blocked row, which is drawn grey and buzzes on confirm. Click a row for its section.</figcaption>
   </figure>
 
-  <p>The menu opens in any scene the field walk controller runs - which includes the three kingdom overworlds, ordinary field scenes as far as the game is concerned - but not while a dialogue is up. While it is open the game is in the <code>CARD</code> mode, whose handler runs no frame driver, so nothing in the world moves (<a href="boot.html#game-mode">game modes</a>).</p>
+  <p>The menu opens in any scene the field walk controller runs - which includes the three kingdom overworlds, ordinary field scenes as far as the game is concerned - but not while a dialogue is up.</p>
+  <p>While it is open the game is in the <code>CARD</code> mode, whose handler runs no frame driver, so nothing in the world moves (<a href="boot.html#game-mode">game modes</a>).</p>
 </section>
 
-<section class="doc-section" id="window-table">
-  <h2>Window table</h2>
-  <p>Each row of the table gives a window's home rectangle and its renderer. The rectangle covers the contents; the frame extends 8 px past it on every side.</p>
-  <figure class="overlay-strip">
-    <svg viewBox="0 0 640 500" width="100%" style="max-width: 640px; font-family: var(--font-mono); font-size: 11px;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Status screen's four descriptor-table windows placed on the 320 by 240 stage: party list, condition pager and summary down the left, the main status panel filling the right">
-      <rect x="10" y="10" width="608" height="456" fill="var(--bg-raised)" stroke="var(--border)"/>
-      <text x="18" y="30" fill="var(--text-muted)">320 x 240 stage - Status screen</text>
-      <g fill="none" stroke="var(--accent)" stroke-width="1.4">
-        <rect x="37" y="82" width="114" height="72"/>
-        <rect x="37" y="185" width="114" height="19"/>
-        <rect x="37" y="265" width="114" height="133"/>
-        <rect x="181" y="40" width="414" height="357"/>
-      </g>
-      <g fill="currentColor" text-anchor="middle">
-        <text x="94" y="112">id 26</text>
-        <text x="94" y="128" fill="var(--text-muted)">party list</text>
-        <text x="94" y="199">id 27 pager</text>
-        <text x="94" y="322">id 30</text>
-        <text x="94" y="338" fill="var(--text-muted)">summary</text>
-        <text x="388" y="205">id 28 - main panel</text>
-        <text x="388" y="223" fill="var(--text-muted)">FUN_801D33D8</text>
-        <text x="388" y="241" fill="var(--text-muted)">rect (90,16,218,188)</text>
-      </g>
-    </svg>
-    <figcaption>The Status screen as a list of window ids. Each id selects a record of the table, which gives the content rectangle and the renderer. The frame is drawn 8 px outside the rectangle.</figcaption>
-  </figure>
-  <table class="data-table">
-    <thead><tr><th>Screen</th><th>Windows (draw order)</th></tr></thead>
+<section class="doc-section" id="items-use-flows" data-doc-sub="items-screen,command-sub-flows-use--throw-out--arrange">
+  <h2>Items and Magic screens</h2>
+  <p>The Items screen has three commands.</p>
+  <ul class="bullets">
+    <li><strong>Use</strong> dispatches on the item's effect class from the <a href="../formats/item-effect-table.html">item-effect table</a>. Three items have their own routes:
+      <ul class="bullets">
+        <li>Door of Light asks for confirmation (default Yes), consumes one, and exits the menu with the dungeon-escape code.</li>
+        <li>Door of Wind shows a destination list built from the 6-byte quick-travel records and exits with the world-map warp.</li>
+        <li>Incense asks for confirmation, applies encounter suppression, and stays on the screen.</li>
+      </ul>
+    Any other item opens the party target panel, for the whole party or one member according to the effect's flag. It is applied by the executable's item-effect routine, and each use consumes one.</li>
+    <li><strong>Throw Out</strong> re-points the list and confirms (Yes/No seeded to <strong>No</strong>); Yes zeroes both bytes of the bag slot, so the whole stack is discarded, and the bag is not compacted.</li>
+    <li><strong>The Throw Out prompt.</strong> In retail the confirm window shows the item name over "Throw out?". The count and the "You are about to" line are positioned from the name's first byte and fall off screen. The port keeps the retail position, because the line does not fit the window when drawn after the name.</li>
+    <li><strong>Arrange</strong> turns the overlay's display-order table into an id &rarr; rank map and selection-sorts the bag, placing empty slots last. The bag itself is sorted, so the order remains after the screen closes.</li>
+  </ul>
+  <h3>Choosing a target</h3>
+  <p>After a use, Items and Magic stay on the target panel while the stack lasts (or the caster has enough MP) and at least one member would still benefit. They then return to the list.</p>
+  <ul class="bullets">
+    <li>The panel replaces only the list. The command, caster and info windows stay open. For an all-party item or a group spell the hand is shown on every row, and one more confirm is needed.</li>
+    <li>After a cast the panel shows the new HP and MP for one frame before any window moves.</li>
+    <li>The Magic screen's caster picker buzzes and opens no list for a character with no spells or no Ra-Seru. It does not check HP, so a knocked-out member with MP can cast.</li>
+    <li>Up and Down move the caster and target hands (Left and Right do nothing there), and every return to the spell list opens it on its first row.</li>
+  </ul>
+  <p>The Items screen's info window uses the same description routine as the Equip screen, so weapons and armour show their stat line there as well. An item that grants a passive shows a small icon beside the passive's name for one member or the whole party.</p>
+  <h3>Notices</h3>
+  <p>When an item or spell would have no effect (a target at full HP, a caster short of MP), the screen opens a notice window over itself (window 8 for Items, window 7 for Magic), waits for a press, closes the notice and returns to its cursor.</p>
+  <p>A field cast that levels its spell also opens a notice over the target or group screen. The screen checks whether the caster can cast again when the notice closes.</p>
+  <p>The target panel (window 14) draws one block per member; for the permanent-stat Waters it previews the changed maxima or stats instead of the current / maximum pairs. Engine: <code>PauseItemsSession</code>, <code>SpecialUseSession</code>, <code>target_panel_model</code> + their <code>engine-ui</code> draw builders.</p>
+</section>
+
+<section class="doc-section" id="equip-screen">
+  <h2>Equip screen</h2>
+  <p>The screen uses four windows. The main window draws a "Best Equipment" row and seven slot rows (pictogram and item name), a stat comparison while a candidate is previewed, and the item's description when a slot row is focused.</p>
+  <h3 id="best-equipment">Best Equipment</h3>
+  <p>"Best Equipment" starts from what the character wears and scans the bag, keeping the best item found for each armament slot. Items are ranked as follows:</p>
+  <ul class="bullets">
+    <li>Armour is ranked by UDF + LDF. INT and SPD bonuses are not read, so a head accessory with only INT or a boot with only SPD is never chosen over a worn item.</li>
+    <li>A weapon's score is <code>attack + (favored ? 1000 : 0)</code>. The attack value is one byte and cannot reach 1000, so any weapon of the character's favoured category ranks above every other weapon.</li>
+    <li>An empty slot takes the first eligible item in the bag. On a tie the worn item is kept.</li>
+  </ul>
+  <p>The scan equips each item on trial and restores the character before returning. An item is considered only when its record marks it as equipment and its equip-character mask matches the character. Its slot comes from the equipment record's slot bits, permuted weapon-first. Engine port: <code>equip_session::best_equipment_candidates</code>.</p>
+  <h4 id="best-equipment-example">Example</h4>
+  <p>The attack values are invented. The third weapon wins although it is the weakest, because the character favours its category.</p>
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>Item</th><th class="num">Score</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>Top-level pause menu</td><td>50 command list <code>(24,24,104,94)</code>; 49 money / play-time box <code>(24,178,104,24)</code>; 51 right party panel <code>(144,24,152,180)</code></td></tr>
-      <tr><td>Status</td><td>tab 3; 26 party list <code>(14,38,60,38)</code>; 27 "Condition" pager <code>(14,92,60,10)</code>; 30 summary <code>(14,134,60,70)</code>; 28 <strong>main panel</strong> <code>(90,16,218,188)</code></td></tr>
-      <tr><td>Equip</td><td>tab 2; 21 party <code>(14,42,80,38)</code>; 23 item list <code>(174,22,132,182)</code> (renderer-less); 22 main <code>(14,96,292,108)</code></td></tr>
-      <tr><td>Options</td><td>tab 4; 48 settings <code>(24,40,256,148)</code>; 47 value popup <code>(170, *, 128, *)</code> - y/h stamped per open</td></tr>
+      <tr><td>Worn weapon, attack 90, not favoured</td><td class="num">90</td><td>replaced</td></tr>
+      <tr><td>Bag weapon, attack 120, not favoured</td><td class="num">120</td><td>better than the worn one, but not chosen</td></tr>
+      <tr><td>Bag weapon, attack 40, favoured</td><td class="num">40 + 1000 = 1040</td><td>chosen</td></tr>
     </tbody>
   </table>
-  <h3>Window motion</h3>
-  <p>An open window is a struct in a doubly linked list. It holds the descriptor id and a copy of the rectangle that is updated as the window slides. When a screen closes, its windows slide to their park edges and stay off screen. The top-level windows stay parked while a sub-screen is open.</p>
-  <p>The port draws every window at that moving rectangle, in the desktop app and on the play page, so a screen change takes twelve frames as it does in retail. Anything outside the 320x240 game area is clipped. A widescreen UI layout moves each window to its own place in the wide frame. Under such a layout a window is drawn whole while any part of it is on the game area, and windows cover one another where the layout puts them.</p>
-  <p>On the frame of a press that changes the screen, the old screen is still drawn whole. Its windows then slide to their parks with their contents. Where two windows overlap, the one with the lower id is on top, because the game keeps its window list sorted by id and links every window into one ordering-table slot, which draws the last window linked first. For example, the closing item list covers the party panel that is sliding in.</p>
-  <p>The window code also supports a typewriter window, which reveals its text one step per frame and then waits for a press. Nothing in the executable or the mapped overlays creates a window of that kind, so the port does not draw one. Field dialogue uses separate typewriter code.</p>
+  </div>
+  <h3>Candidate preview</h3>
+  <p>The candidate list previews the row under the cursor in the same way. The game writes the candidate into the character record, recomputes the stats, sums the comparison and restores the record, so an accessory&rsquo;s percentage boosts appear in the preview.</p>
+  <p>Recomputing also lowers a current HP or MP that is above the previewed maximum, and the value is not raised again when the preview ends. In retail, moving the cursor over an item that lowers a maximum therefore reduces the character&rsquo;s current HP or MP. The port previews on copies and does not have this side effect.</p>
 </section>
 
 <section class="doc-section" id="submenu-dispatch">
   <h2>Status screen</h2>
   <p>The main panel shows one of several pages, chosen by a submenu index. Raw ids 6..10 alias onto 1..5.</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Id</th><th>Page</th></tr></thead>
     <tbody>
@@ -121,10 +121,33 @@
       <tr><td>4</td><td>Header only</td></tr>
     </tbody>
   </table>
-  <p>Left and Right step through the Condition, Skills, Magic and Moves pages, and Up and Down step through the party. The Magic and Moves pages show up and down arrows when the list is longer than its seven rows. The Magic page lists spells only for a character with a Ra-Seru; without one it draws neither the spell rows nor the down arrow. The port does the same, and a <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> checks both pages' arrows against the retail code.</p>
+  </div>
+  <p>Left and Right step through the Condition, Skills, Magic and Moves pages, and Up and Down step through the party. The Magic and Moves pages show up and down arrows when the list is longer than its seven rows. The Magic page lists spells only for a character with a Ra-Seru; without one it draws neither the spell rows nor the down arrow.</p>
+  <p>The port does the same, and a <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> checks both pages' arrows against the retail code.</p>
   <p>The pages read the live character record and the executable's static tables of item names, spell names, equipment stats, accessory passives and arts (<a id="record-fields" href="field-menu-internals.html#record-fields">record fields</a>). The pixel layout is on <a href="field-menu-internals.html#status-layout">field menu internals</a>.</p>
   <h3 id="the-window-slide-input-lock">Input while windows slide</h3>
   <p>No menu screen reads the pad while a window is moving. Opening and closing a window each take twelve vsyncs, so after a press that changes the screen the pad is next read thirteen frames later: the frame of the request, the frame that starts the windows moving, and eleven frames of motion. The same lock applies in the port. The latch, the window program of each screen and the port's implementation are on <a href="field-menu-internals.html#slide-lock">field menu internals</a>.</p>
+</section>
+
+<section class="doc-section" id="options-screen">
+  <h2>Options screen</h2>
+  <p>The settings rows come from a display-layout table joined to 8-byte row descriptors. Each descriptor names the configuration word the row edits, and the audio and pad code read the same word. Confirm opens a popup of values under the row. A choice is written directly to the word and takes effect at once, so leaving the screen does not undo it.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Row</th><th>Choices</th><th>Config word</th></tr></thead>
+    <tbody>
+      <tr><td>Battle Camera</td><td>Close / Normal / Far</td><td><code>0x800846C0</code></td></tr>
+      <tr><td>Battle Select Attack</td><td>Select / Automatic / Command</td><td><code>0x800846C4</code></td></tr>
+      <tr><td>Battle Command</td><td>Directional Buttons / button glyph</td><td><code>0x800846C8</code></td></tr>
+      <tr><td>Field Move</td><td>Walk / Run</td><td><code>0x800846CC</code></td></tr>
+      <tr><td>Field HP Display</td><td>Immediate / Gradual / Display Off</td><td><code>0x800845C4</code></td></tr>
+      <tr><td>Sound</td><td>Stereo / Monaural</td><td><code>0x800846BC</code></td></tr>
+      <tr><td>Dual Shock: Battles / Events / Encounters</td><td>Vibration On / Off</td><td><code>0x800845C8 / 0x800845A8 / 0x800845CC</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A hidden "Battle Voices" row (<code>0x800845AC</code>) exists in the descriptor list but not in the layout table. Engine port: <code>engine-menus::options</code> + <code>engine-ui::options_draws_for</code>; the Sound row sets libsnd's per-voice monaural mode (movie and voice audio stay stereo, as on the original). A full downmix is a separate setting, Mono output.</p>
+  <p>The popup's geometry and the debug build's flag editor are on <a href="field-menu-internals.html#options-popup">field menu internals</a>.</p>
 </section>
 
 <section class="doc-section" id="list-kernel" data-doc-sub="the-kind-4-list-kernel-scus-fun_80032a44">
@@ -135,7 +158,8 @@
     <li>Left and Right scroll by one whole page.</li>
     <li>Confirming a disabled (grey) row buzzes. While the command window has the pad, the list behind it draws every row white.</li>
   </ul>
-  <p>The menu overlay builds each row as a packed u16 holding a class nibble, a disabled bit, an alternate-ink bit and a 12-bit payload. The kernel reads the rows; mode, selection and scroll position are passed between the two in globals. The class nibble selects how the row is drawn: bag rows with counts, equipment candidates with slot pictograms, shop rows with prices, or plain names. Engine port: <code>engine-menus::pause_screens::list_kernel_navigate</code> + <code>engine-ui::menu::screens</code>.</p>
+  <p>The menu overlay builds each row as a packed u16 holding a class nibble, a disabled bit, an alternate-ink bit and a 12-bit payload. The kernel reads the rows; mode, selection and scroll position are passed between the two in globals.</p>
+  <p>The class nibble selects how the row is drawn: bag rows with counts, equipment candidates with slot pictograms, shop rows with prices, or plain names. Engine port: <code>engine-menus::pause_screens::list_kernel_navigate</code> + <code>engine-ui::menu::screens</code>.</p>
 </section>
 
 <section class="doc-section" id="cursor-repeat">
@@ -168,69 +192,6 @@
   <p>In the port the count restarts only when a list opens: the pause menu, a shop or the prize counter.</p>
 </section>
 
-<section class="doc-section" id="items-use-flows" data-doc-sub="items-screen,command-sub-flows-use--throw-out--arrange">
-  <h2>Items and Magic screens</h2>
-  <p>The Items screen has three commands.</p>
-  <ul class="bullets">
-    <li><strong>Use</strong> dispatches on the item's effect class from the <a href="../formats/item-effect-table.html">item-effect table</a>. Three items have their own routes:
-      <ul class="bullets">
-        <li>Door of Light asks for confirmation (default Yes), consumes one, and exits the menu with the dungeon-escape code.</li>
-      <li>Door of Wind shows a destination list built from the 6-byte quick-travel records and exits with the world-map warp.</li>
-      <li>Incense asks for confirmation, applies encounter suppression, and stays on the screen.</li>
-    </ul>
-    Any other item opens the party target panel, for the whole party or one member according to the effect's flag. It is applied by the executable's item-effect routine, and each use consumes one.</li>
-    <li><strong>Throw Out</strong> re-points the list and confirms (Yes/No seeded to <strong>No</strong>); Yes zeroes both bytes of the bag slot, so the whole stack is discarded, and the bag is not compacted. In retail the confirm window shows the item name over "Throw out?". The count and the "You are about to" line are positioned from the name's first byte and fall off screen. The port keeps the retail position, because the line does not fit the window when drawn after the name.</li>
-    <li><strong>Arrange</strong> turns the overlay's display-order table into an id &rarr; rank map and selection-sorts the bag, placing empty slots last. The bag itself is sorted, so the order remains after the screen closes.</li>
-  </ul>
-  <h3>Choosing a target</h3>
-  <p>After a use, Items and Magic stay on the target panel while the stack lasts (or the caster has enough MP) and at least one member would still benefit. They then return to the list.</p>
-  <ul class="bullets">
-    <li>The panel replaces only the list. The command, caster and info windows stay open. For an all-party item or a group spell the hand is shown on every row, and one more confirm is needed.</li>
-    <li>The Magic screen's caster picker buzzes and opens no list for a character with no spells or no Ra-Seru. It does not check HP, so a knocked-out member with MP can cast.</li>
-    <li>Up and Down move the caster and target hands (Left and Right do nothing there), and every return to the spell list opens it on its first row.</li>
-  </ul>
-  <p>The Items screen's info window uses the same description routine as the Equip screen, so weapons and armour show their stat line there as well. An item that grants a passive shows a small icon beside the passive's name for one member or the whole party.</p>
-  <h3>Notices</h3>
-  <p>When an item or spell would have no effect (a target at full HP, a caster short of MP), the screen opens a notice window over itself (window 8 for Items, window 7 for Magic), waits for a press, closes the notice and returns to its cursor.</p>
-  <p>A field cast that levels its spell also opens a notice over the target or group screen. The screen checks whether the caster can cast again when the notice closes.</p>
-  <p>The target panel (window 14) draws one block per member; for the permanent-stat Waters it previews the changed maxima or stats instead of the current / maximum pairs. Engine: <code>PauseItemsSession</code>, <code>SpecialUseSession</code>, <code>target_panel_model</code> + their <code>engine-ui</code> draw builders.</p>
-  
-</section>
-
-<section class="doc-section" id="equip-screen">
-  <h2>Equip screen</h2>
-  <p>The screen uses four windows. The main window draws a "Best Equipment" row and seven slot rows (pictogram and item name), a stat comparison while a candidate is previewed, and the item's description when a slot row is focused.</p>
-  <h3 id="best-equipment">Best Equipment</h3>
-  <p>"Best Equipment" starts from what the character wears and scans the bag, keeping the best item found for each armament slot. Items are ranked as follows:</p>
-  <ul class="bullets">
-    <li>Armour is ranked by UDF + LDF. INT and SPD bonuses are not read, so a head accessory with only INT or a boot with only SPD is never chosen over a worn item.</li>
-    <li>A weapon's score is <code>attack + (favored ? 1000 : 0)</code>. The attack value is one byte and cannot reach 1000, so any weapon of the character's favoured category ranks above every other weapon.</li>
-    <li>An empty slot takes the first eligible item in the bag. On a tie the worn item is kept.</li>
-  </ul>
-  <p>The scan equips each item on trial and restores the character before returning. An item is considered only when its record marks it as equipment and its equip-character mask matches the character. Its slot comes from the equipment record's slot bits, permuted weapon-first. Engine port: <code>equip_session::best_equipment_candidates</code>.</p>
-  <h3>Candidate preview</h3>
-  <p>The candidate list previews the row under the cursor in the same way. The game writes the candidate into the character record, recomputes the stats, sums the comparison and restores the record, so an accessory&rsquo;s percentage boosts appear in the preview. Recomputing also lowers a current HP or MP that is above the previewed maximum, and the value is not raised again when the preview ends. In retail, moving the cursor over an item that lowers a maximum therefore reduces the character&rsquo;s current HP or MP. The port previews on copies and does not have this side effect.</p>
-</section>
-
-<section class="doc-section" id="options-screen">
-  <h2>Options screen</h2>
-  <p>The settings rows come from a display-layout table joined to 8-byte row descriptors. Each descriptor names the configuration word the row edits, and the audio and pad code read the same word. Confirm opens a popup of values under the row. A choice is written directly to the word and takes effect at once, so leaving the screen does not undo it.</p>
-  <table class="data-table">
-    <thead><tr><th>Row</th><th>Choices</th><th>Config word</th></tr></thead>
-    <tbody>
-      <tr><td>Battle Camera</td><td>Close / Normal / Far</td><td><code>0x800846C0</code></td></tr>
-      <tr><td>Battle Select Attack</td><td>Select / Automatic / Command</td><td><code>0x800846C4</code></td></tr>
-      <tr><td>Battle Command</td><td>Directional Buttons / button glyph</td><td><code>0x800846C8</code></td></tr>
-      <tr><td>Field Move</td><td>Walk / Run</td><td><code>0x800846CC</code></td></tr>
-      <tr><td>Field HP Display</td><td>Immediate / Gradual / Display Off</td><td><code>0x800845C4</code></td></tr>
-      <tr><td>Sound</td><td>Stereo / Monaural</td><td><code>0x800846BC</code></td></tr>
-      <tr><td>Dual Shock: Battles / Events / Encounters</td><td>Vibration On / Off</td><td><code>0x800845C8 / 0x800845A8 / 0x800845CC</code></td></tr>
-    </tbody>
-  </table>
-  <p>A hidden "Battle Voices" row (<code>0x800845AC</code>) exists in the descriptor list but not in the layout table. Engine port: <code>engine-menus::options</code> + <code>engine-ui::options_draws_for</code>; the Sound row sets libsnd's per-voice monaural mode (movie and voice audio stay stereo, as on the original). A full downmix is a separate setting, Mono output.</p>
-  <p>The popup's geometry and the debug build's flag editor are on <a href="field-menu-internals.html#options-popup">field menu internals</a>.</p>
-</section>
-
 <section class="doc-section" id="menu-sounds">
   <h2>Menu sounds</h2>
   <p>The menu queues its sound cues in a ring buffer. The routine that reads the press queues a default cue (Cross <code>0x36</code>, Circle <code>0x37</code>, a cursor step <code>0x21</code>). A screen that accepts or refuses the choice overwrites that entry with its own cue, <code>0x20</code> for most confirms and <code>0x23</code> (the buzz) for a refusal. Content lists confirm with <code>0x20</code> and buzz on a grey row.</p>
@@ -245,13 +206,81 @@
   <p>In retail a cue sounds two or three vsyncs after the press, four when the press opens the menu from the field. The port plays it on the tick of the press by default and reproduces the retail delay in its retail-faithful mode. The measured delays are on <a href="field-menu-internals.html#cue-timing">field menu internals</a>.</p>
 </section>
 
+<section class="doc-section" id="overview">
+  <h2>How a screen is assembled</h2>
+  <p>The menu runs in the menu <a href="../reference/glossary.html#t-overlay">overlay</a> (PROT 0899), a block of code loaded from the disc when the menu opens. A screen is a list of window ids. Each id names a row in the window table, and the row gives the window's rectangle and the routine that draws its contents (its <em>renderer</em>). A renderer draws contents only; the gold frame is drawn by the code that opened the window.</p>
+  <p>Windows slide in from the edges of the screen and slide back out when closed. The off-screen position a window returns to is its <em>park</em>. Lists, whatever they hold, are paged by one shared routine, the <em>list kernel</em>.</p>
+</section>
+
+<section class="doc-section" id="window-table">
+  <h2>The window table</h2>
+  <p>Each row of the table gives a window's home rectangle and its renderer. The rectangle covers the contents; the frame extends 8 px past it on every side.</p>
+  <figure class="overlay-strip">
+    <svg viewBox="0 0 640 500" width="100%" style="max-width: 640px; font-family: var(--font-mono); font-size: 11px;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Status screen's four descriptor-table windows placed on the 320 by 240 stage: party list, condition pager and summary down the left, the main status panel filling the right">
+      <rect x="10" y="10" width="608" height="456" fill="var(--bg-raised)" stroke="var(--border)"/>
+      <text x="18" y="30" fill="var(--text-muted)">320 x 240 stage - Status screen</text>
+      <g fill="none" stroke="var(--accent)" stroke-width="1.4">
+        <rect x="37" y="82" width="114" height="72"/>
+        <rect x="37" y="185" width="114" height="19"/>
+        <rect x="37" y="265" width="114" height="133"/>
+        <rect x="181" y="40" width="414" height="357"/>
+      </g>
+      <g fill="currentColor" text-anchor="middle">
+        <text x="94" y="112">id 26</text>
+        <text x="94" y="128" fill="var(--text-muted)">party list</text>
+        <text x="94" y="199">id 27 pager</text>
+        <text x="94" y="322">id 30</text>
+        <text x="94" y="338" fill="var(--text-muted)">summary</text>
+        <text x="388" y="205">id 28 - main panel</text>
+        <text x="388" y="223" fill="var(--text-muted)">FUN_801D33D8</text>
+        <text x="388" y="241" fill="var(--text-muted)">rect (90,16,218,188)</text>
+      </g>
+    </svg>
+    <figcaption>The Status screen as a list of window ids. Each id selects a record of the table, which gives the content rectangle and the renderer. The frame is drawn 8 px outside the rectangle.</figcaption>
+  </figure>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Screen</th><th>Windows (draw order)</th></tr></thead>
+    <tbody>
+      <tr><td>Top-level pause menu</td><td>50 command list <code>(24,24,104,94)</code>; 49 money / play-time box <code>(24,178,104,24)</code>; 51 right party panel <code>(144,24,152,180)</code></td></tr>
+      <tr><td>Status</td><td>tab 3; 26 party list <code>(14,38,60,38)</code>; 27 "Condition" pager <code>(14,92,60,10)</code>; 30 summary <code>(14,134,60,70)</code>; 28 <strong>main panel</strong> <code>(90,16,218,188)</code></td></tr>
+      <tr><td>Equip</td><td>tab 2; 21 party <code>(14,42,80,38)</code>; 23 item list <code>(174,22,132,182)</code> (renderer-less); 22 main <code>(14,96,292,108)</code></td></tr>
+      <tr><td>Options</td><td>tab 4; 48 settings <code>(24,40,256,148)</code>; 47 value popup <code>(170, *, 128, *)</code> - y/h stamped per open</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="window-motion">
+  <h2>Window motion</h2>
+  <p>An open window is a struct in a doubly linked list. It holds the descriptor id and a copy of the rectangle that is updated as the window slides. When a screen closes, its windows slide to their park edges and stay off screen. The top-level windows stay parked while a sub-screen is open.</p>
+  <p>The port draws every window at that moving rectangle, in the desktop app and on the play page, so a screen change takes twelve frames as it does in retail. Anything outside the 320x240 game area is clipped.</p>
+  <p>A widescreen UI layout moves each window to its own place in the wide frame. Under such a layout a window is drawn whole while any part of it is on the game area, and windows cover one another where the layout puts them.</p>
+  <p>On the frame of a press that changes the screen, the old screen is still drawn whole. Its windows then slide to their parks with their contents. Where two windows overlap, the one with the lower id is on top, because the game keeps its window list sorted by id and links every window into one ordering-table slot, which draws the last window linked first.</p>
+  <p>For example, the closing item list covers the party panel that is sliding in.</p>
+  <p>The window code also supports a typewriter window, which reveals its text one step per frame and then waits for a press. Nothing in the executable or the mapped overlays creates a window of that kind, so the port does not draw one. Field dialogue uses separate typewriter code.</p>
+</section>
+
 <section class="doc-section" id="engine-port">
   <h2>In the port</h2>
   <p>The engine reads the window table from the player's disc at boot. The menu state is part of the session (<code>engine-menus::field_menu</code>, <code>pause_screens</code>), so the native window and the browser page run the same screens. The drawing code is in <code>engine-ui</code>, which does not depend on wgpu and can therefore be used by the browser page. Panels are drawn at the offsets read from the retail code and checked pixel by pixel against menu captures.</p>
-  <p>A menu press goes through the same engine call on the native window, the browser page and a headless run, and is refused wherever retail refuses it, for example during a conversation. As in retail, the field fades toward black for a few frames and the first window appears once the fade is deep enough. On closing, the fade lifts with the field running again. While the menu is opening, both hosts keep drawing the field and send it no input.</p>
+  <p>A menu press goes through the same engine call on the native window, the browser page and a headless run, and is refused wherever retail refuses it, for example during a conversation.</p>
+  <p>As in retail, the field fades toward black for a few frames and the first window appears once the fade is deep enough. On closing, the fade lifts with the field running again. While the menu is opening, both hosts keep drawing the field and send it no input.</p>
   
   <h3 id="expansion-pack-journal-engine-extension">Expansion-pack Journal</h3>
   <p>While an expansion pack is active, <strong>Select</strong> on the root list opens the pack's Journal, which lists its quests, challenges, cards, maps, items and arts. The root list shows <code>SELECT: Journal</code> under the money box. Retail's root list does not read Select, and without a pack the port does not either. The pages and their actions are described on <a href="field-menu-internals.html#journal">field menu internals</a>.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference sheet</h2>
+  <dl class="kv">
+    <dt>Window table</dt><dd>52 records at menu-overlay VA <code>0x801E4738</code> (PROT 0899 file <code>0x15F20</code>); parser <code>legaia_game_tables::menu_windows</code></dd>
+    <dt>Record</dt><dd>0x10 bytes: content id, park edge, window class (2 tab / 3 standard / 4 list), content rect <code>x,y,w,h</code>, renderer VA</dd>
+    <dt>Window motion</dt><dd>Windows slide in and out under the <a href="actor-vm.html">window-widget VM</a>; a closed window rests off screen at its park edge</dd>
+    <dt>Data read</dt><dd>The live <code>0x414</code>-byte character records at <code>0x80084708</code> - the same block the save file copies</dd>
+    <dt>In the port</dt><dd><code>engine-ui</code> draw builders (wgpu-free, shared by native window and browser) over <code>engine-world-views::pause_screens</code></dd>
+    <dt>Confidence</dt><dd>Confirmed - table byte-matched disc-vs-RAM; layouts pinned by GPU-primitive scans of menu captures (<a id="how-we-know" href="field-menu-internals.html#how-we-know">evidence</a>)</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -260,7 +289,7 @@
     <span class="see-also-label">Reference</span>
     <a href="field-menu-internals.html">Pause menu internals</a>
     <a href="save-screen-internals.html#sub-screen-function-pointer-table">Save screen</a>
-    <a href="actor-vm.html">Actor / sprite VM</a>
+    <a href="actor-vm.html">Window-widget VM</a>
     <a href="inventory.html">Inventory</a>
     <a href="shop.html">Shop</a>
     <a href="level-up.html">Level-up</a>

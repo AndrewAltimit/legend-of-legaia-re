@@ -987,9 +987,9 @@ fn minigame_return_warp_runs_the_warp_arm_flag_stores() {
 
 /// The return lands in MAIN INIT's warp arm, the same field-back load a
 /// fight's end makes: the MAN installer's tail leaves its post-load pad hold
-/// and entry fade (`FUN_8003ADAC`), the field initialiser re-seeds the camera
-/// offset (`0x801D67B8`) and re-centres the window, and the host camera is
-/// told to re-seat.
+/// and entry fade (`FUN_8003ADAC`), the MAN load zeroes the camera offset
+/// (`0x8003B4B0`), the field initialiser re-centres the window, and the host
+/// camera is told to re-seat.
 #[test]
 fn minigame_return_warp_comes_back_through_the_field_init() {
     let mut world = World::new();
@@ -997,7 +997,7 @@ fn minigame_return_warp_comes_back_through_the_field_init() {
     world.mode = SceneMode::Field;
     world.arm_minigame_warp();
     world.mode = SceneMode::SlotMachine;
-    world.camera.offset_ease = 0;
+    world.camera.offset_ease = 0x3C;
     world.minigame_return_warp();
     assert_eq!(world.mode, SceneMode::Field);
     assert!(world.post_load_hold() > 0, "the post-load pad hold");
@@ -1335,6 +1335,8 @@ fn the_hall_hook_copies_the_leader_and_sets_v() {
         cycler: Default::default(),
         prev_morph_weights: Vec::new(),
         last_vm_ops: 0,
+        vm_entered: false,
+        last_image_moves: 0,
         scroll_fired: false,
     });
     let mut host = crate::world::vm_hosts::MoveVmHostImpl {

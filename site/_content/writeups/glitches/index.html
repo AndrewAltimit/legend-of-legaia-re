@@ -1,37 +1,117 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; glitches</div>
   <h1>Glitches and oversights, traced</h1>
-  <p class="lede">Legaia players have kept a list of the game's glitches and oversights for years: a flute that erases a boss's turn, an attack name that sits off-centre, an item that walks you through cutscene triggers. These pages follow each one into the North American disc's own code and say what causes it, where, and how to check.</p>
+  <p class="lede">A flute that takes away a boss&rsquo;s turn, a cutscene you can walk through, a fight that never ends. Players have collected the glitches of Legend of Legaia for years. These pages say how to make each one happen, why it happens, and whether it helps you.</p>
 </header>
 
-<div class="notice">
-  <div class="notice-title">How far this goes</div>
-  Every case starts from the disassembly and the disc's data. Many have also been watched in a running game, and several were checked against the Japanese and French discs. Each case says which kind of evidence it rests on, and where a capture used poked values or an edited save instead of ordinary play. Where an outcome is still a prediction from the code, the case names the breakpoint or memory watch that would settle it.
-</div>
+<section class="doc-section" id="cases">
+  <h2>Find a case by what you saw</h2>
+  <p>Start with the part of the game you were in. Each line leads to its case.</p>
+  <h3 id="saw-stops">The game stops, or the story cannot go on</h3>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>What you saw</th><th>Where or when</th><th>Effect</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><a href="field-oddities.html#gaza-2-softlock">The camera circles the party for ever and nobody acts</a></td><td>Second Gaza fight</td><td>Harmful</td><td>Seen in play</td></tr>
+      <tr><td><a href="items-and-equipment.html#enemy-items-aimed-at-an-ally">The battle hangs after a Point Card</a></td><td>You aimed it at one of your own</td><td>Harmful</td><td>Seen in play</td></tr>
+      <tr><td><a href="items-and-equipment.html#stat-boost-overflow">The battle hangs on turns that belong to nobody</a></td><td>After very many Speed Elixirs</td><td>Harmful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="spikefish-freeze.html#spikefish-flute-freeze">The game freezes a while after an escape</a></td><td>You fled with a Spikefish Flute</td><td>Harmful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="field-oddities.html#conkram-mirror-freeze">The picture stops in the Room of Mirrors</a></td><td>Conkram, on an emulator</td><td>Harmful</td><td>Seen in play</td></tr>
+      <tr><td><a href="field-sequence-breaks.html#tetsu-spar-before-measuring">The hunters never come back</a></td><td>Rim Elm, after Mei has measured Vahn</td><td>Harmful</td><td>Set up by hand</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="saw-turns">In battle: turns and attacks</h3>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>What you saw</th><th>Where or when</th><th>Effect</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><a href="turn-order-and-arts.html#spikefish-flute-koru">A boss loses its turn, and Koru never uses Dead End Crisis</a></td><td>You used a Spikefish Flute</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="items-and-equipment.html#stat-boost-overflow">A very fast character gets no turns</a></td><td>Speed raised with many Elixirs</td><td>Harmful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="turn-order-and-arts.html#war-god-icon-single-attack">The War God Icon gives one attack, not two</a></td><td>Mostly in fights one against one</td><td>Harmful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="turn-order-and-arts.html#side-kick-war-god-boots">Side Kick misses, although Gala wears War God Boots</a></td><td>Against floating enemies</td><td>Harmful</td><td>Read from the code</td></tr>
+      <tr><td><a href="status-and-damage.html#tough-love-love-you">Noa&rsquo;s Tough Love or Love You confuses nearly every time</a></td><td>Random battles</td><td>Useful</td><td>Set up by hand</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="saw-magic">In battle: magic, items and bosses</h3>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>What you saw</th><th>Where or when</th><th>Effect</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><a href="status-and-damage.html#jewel-bypass">A jewel does not reduce the damage</a></td><td>Seven attacks of Xain, the Delilas family, Gaza and Cort</td><td>Harmful</td><td>Read from the code</td></tr>
+      <tr><td><a href="status-and-damage.html#usa-boss-debuffs">&ldquo;No effect&rdquo; whenever you lower a boss&rsquo;s ATK, DEF or INT</a></td><td>American release</td><td>Harmful</td><td>Read from the code</td></tr>
+      <tr><td><a href="status-and-damage.html#berserker-instant-death">A single spell kills the Berserker</a></td><td>Aluru or Nighto</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="status-and-damage.html#boss-byte-random">A single spell kills Evil Fly, Gizam, Gilium or Lapis</a></td><td>Aluru or Nighto</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="status-and-damage.html#zenoir-shatter">The dead Golem hangs in the air in pieces</a></td><td>Zenoir gave the last blow</td><td>Cosmetic</td><td>Set up by hand</td></tr>
+      <tr><td><a href="lapis-and-cort.html#lapis-wave-current-mp">Lapis no longer takes your MP</a></td><td>You fled and came back</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="lapis-and-cort.html#lapis-can-be-escaped-from">You can run from a boss</a></td><td>Lapis</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="lapis-and-cort.html#mp-paid-from-zero">Somebody has 65,000 MP</a></td><td>After Lapis Wave or Fatal Decision</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="lapis-and-cort.html#mystic-shield-sweep-summons">Mushura hits dozens of times</a></td><td>Cort, behind his Mystic Shield</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="summons-and-jette.html#ra-seru-summon-level">Meta, Terra or Ozma joins above level 1</a></td><td>Palma was used by the same character</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="summons-and-jette.html#orb-animation">The Orb stays rolled up in its sphere</a></td><td>Now and then</td><td>Cosmetic</td><td>Set up by hand</td></tr>
+      <tr><td><a href="summons-and-jette.html#jette-clone">Jette has all his MP back, or stands elsewhere</a></td><td>After he used Clone</td><td>Harmful</td><td>Read from the code</td></tr>
+      <tr><td><a href="items-and-equipment.html#enemy-items-aimed-at-an-ally">A friend at 0 HP is still standing</a></td><td>Lippian Flute aimed at one of your own</td><td>Harmful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="items-and-equipment.html#terra-only-win">Terra gains no experience, or all of it</a></td><td>She alone survived the battle</td><td>Cosmetic</td><td>Read from the code</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="saw-names">Attack names in the wrong place</h3>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>What you saw</th><th>Where or when</th><th>Effect</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><a href="name-centering.html#ultimate-rave">&ldquo;Ultimate Rave&rdquo; is too far left</a></td><td>A Lippian Flute failed</td><td>Cosmetic</td><td>Set up by hand</td></tr>
+      <tr><td><a href="name-centering.html#sibling-captions">&ldquo;Hell&rsquo;s Music&rdquo;, &ldquo;Dark Eclipse&rdquo; and some summon names are off</a></td><td>Nighto, Juggernaut and others</td><td>Cosmetic</td><td>Set up by hand</td></tr>
+      <tr><td><a href="name-centering.html#finisher-names">&ldquo;Love You&rdquo; is too far left, &ldquo;Neo Static Raising&rdquo; too far right</a></td><td>Super Arts and Miracle Arts</td><td>Cosmetic</td><td>Read from the code</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="saw-menus">In menus, shops and minigames</h3>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>What you saw</th><th>Where or when</th><th>Effect</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><a href="items-and-equipment.html#equip-preview-clips-hp">HP or MP drops while you only look at equipment</a></td><td>Equip menu</td><td>Harmful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="items-and-equipment.html#story-equipment-removal">A bonus stays after its accessory is gone</a></td><td>The story took the accessory</td><td>Useful</td><td>Read from the code</td></tr>
+      <tr><td><a href="items-and-equipment.html#jp-coin-vendor-99">The coins are gone and the item never came</a></td><td>Japanese release, with 99 in the bag</td><td>Harmful</td><td>Read from the code</td></tr>
+      <tr><td><a href="items-and-equipment.html#war-god-icon-missable">The War God Icon was announced, and is not in the bag</a></td><td>Muscle Dome, Master Course</td><td>Harmful</td><td>Read from the code</td></tr>
+      <tr><td><a href="items-and-equipment.html#throw-out-confirm-count">Throw Out does not say how many</a></td><td>Item menu</td><td>Cosmetic</td><td>Read from the code</td></tr>
+      <tr><td><a href="turn-order-and-arts.html#dance-level-3-special">The second dance special does nothing</a></td><td>Dance contest, level 2 or 3</td><td>Harmful</td><td>Seen in play</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="saw-field">Walking around</h3>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>What you saw</th><th>Where or when</th><th>Effect</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><a href="field-sequence-breaks.html#incense-trigger-bypass">A cutscene or boss fight does not start</a></td><td>The Incense wore off on that very step</td><td>Useful</td><td>Read from the code</td></tr>
+      <tr><td><a href="field-sequence-breaks.html#incense-carry-over">No random battles in a new or loaded game</a></td><td>Incense was active before</td><td>Useful</td><td>Read from the code</td></tr>
+      <tr><td><a href="field-oddities.html#fortress-no-encounters">No random battles in Jette&rsquo;s Absolute Fortress</a></td><td>You left Zora&rsquo;s castle at the last minute</td><td>Mixed</td><td>Seen in play</td></tr>
+      <tr><td><a href="field-oddities.html#rogues-tower-water">Battles come more often, or less often</a></td><td>Rogue&rsquo;s Tower, after the green or blue water</td><td>Intended</td><td>Seen in play</td></tr>
+      <tr><td><a href="field-sequence-breaks.html#juggernaut-room-door">The guards stand there, and the door opens</a></td><td>Juggernaut Room, Ratayu castle</td><td>Useful</td><td>Set up by hand</td></tr>
+      <tr><td><a href="field-sequence-breaks.html#noa-sigil-door-of-light">The Door of Light can be used on one spot</a></td><td>Nivora Ravine, the glowing crest</td><td>Useful</td><td>Read from the code</td></tr>
+      <tr><td><a href="work-err.html#work-err-rikuroa">&ldquo;WORK ERR&rdquo; and a number appear</a></td><td>Mt. Rikuroa, after the Golem</td><td>Cosmetic</td><td>Seen in play</td></tr>
+      <tr><td><a href="script-slips.html#dialogue-inconsistencies">A person or thing has two names, or an answer makes no sense</a></td><td>English text</td><td>Cosmetic</td><td>Read from the code</td></tr>
+    </tbody>
+  </table></div>
+</section>
 
 <section class="doc-section" id="reading">
   <h2>How to read a case</h2>
-  <p>A case is one reported glitch or oversight. Each has its own section on one of the eight pages listed under <a href="#cases">The cases</a>, and every section answers the same questions in the same order.</p>
-  <ol class="steps">
-    <li>The report, in the community's words: what a player sees.</li>
-    <li>The cause in one line.</li>
-    <li>The mechanism: the code path that produces it, with the addresses it rests on.</li>
-    <li>What else the same cause affects, and what the project's own engine does about it.</li>
-    <li>How to check it in a debugger: the breakpoint or memory watch that shows it happening.</li>
-  </ol>
-
-  <h3>Status labels</h3>
+  <p>Every case answers the same questions in the same order: what you see, how to make it happen, why it happens, whether it is useful or harmful, and what the port does. Addresses, measurements and open questions are in a fold at the end of the case.</p>
+  <p>The evidence column says how sure you can be.</p>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Evidence</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Seen in play</strong></td><td>It happened in the running game, with nothing in memory changed by hand.</td></tr>
+      <tr><td><strong>Set up by hand</strong></td><td>It was watched in an emulator, but a value, a spell or a fight was put in place first. The case says which.</td></tr>
+      <tr><td><strong>Read from the code</strong></td><td>The program or its data says that it happens. Nobody has watched it for these pages.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each case also has a status.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><span class="tag tag-done">explained</span></td><td>The cause is located in the code and accounts for the report.</td></tr>
       <tr><td><span class="tag tag-partial">partially explained</span></td><td>The mechanism is located but a quantity or a trigger is not.</td></tr>
-      <tr><td>not confirmed</td><td>No cause was found that produces the report as described.</td></tr>
-      <tr><td>intended behaviour</td><td>The code does what its data says and the report describes a design choice.</td></tr>
+      <tr><td><span class="tag tag-stub">not a glitch</span></td><td>The code does what its data says and the report describes a design choice.</td></tr>
     </tbody>
   </table></div>
-
-  <h3>Evidence labels</h3>
+  <details class="disclosure">
+    <summary>Evidence labels and addresses inside the folds</summary>
+    <div class="disclosure-body">
+<h4>Evidence labels</h4>
   <p>Each claim inside a case carries one of these labels (the project's <a href="../../reference/glossary.html#t-evidence-grade">evidence grades</a>).</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Label</th><th>The claim rests on</th></tr></thead>
@@ -45,26 +125,24 @@
     </tbody>
   </table></div>
 
-  <h3>Addresses and game data</h3>
+  <h4>Addresses and game data</h4>
   <ul>
     <li>Addresses are PlayStation virtual addresses for the North American release. Other regional releases use different addresses.</li>
     <li><code>0x8000xxxx</code> is the always-resident executable, <code>SCUS_942.54</code>.</li>
     <li><code>0x801CE818</code> and up is <a href="../../reference/glossary.html#t-overlay">overlay</a> space: code loaded from the disc's main archive when a mode needs it. An address there only holds that code while the named <a href="../../reference/glossary.html#t-prot-dat">PROT entry</a> is loaded.</li>
     <li>No game data appears on these pages, only addresses, offsets, names and the project's own diagrams.</li>
   </ul>
+    </div>
+  </details>
 </section>
 
-<section class="doc-section" id="explorer" data-doc="-">
-  <h2>Browse them interactively</h2>
-  <p>The same cases are collected in a single navigable explainer, with a diagram and an address table per case: <a href="https://claude.ai/artifact/6iFdbAaDrpepojhKRnVuCM">Legaia Glitch Casebook</a>.</p>
-</section>
-
-<section class="doc-section" id="cases">
-  <h2>The cases</h2>
-  <p>The cases fill eight pages, grouped by the part of the game that causes them. The first five are about battle: the caption text, the turn order and attack strings, damage and status effects, two particular bosses, and the summons. The sixth covers items, stats and equipment. The last two cover the field (the maps the party walks around) and the oddities that surface there.</p>
-  <p>Each table row is one case: its name links to the case, the status is one of the four <a href="#reading">defined above</a>, and the last column is the cause in one sentence.</p>
-  <h3><a href="name-centering.html">Off-centre attack names</a></h3>
-  <p>Battle captions drawn at a position worked out for a different string.</p>
+<section class="doc-section" id="causes" data-doc="-">
+  <h2>Every case with its cause</h2>
+  <p>The same cases sorted by page, with the technical cause in one sentence, for readers who know the code.</p>
+  <details class="disclosure">
+    <summary>Show the causes</summary>
+    <div class="disclosure-body">
+  <h4><a href="name-centering.html">Off-centre attack names</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -73,8 +151,7 @@
       <tr><td><a href="name-centering.html#finisher-names">Super Art and Miracle finisher names are off-centre</a></td><td><span class="tag tag-done">explained</span></td><td>The English banner is centred for the fixed name &quot;Vulture Blade&quot; where the Japanese code centred each art&#x27;s own name; finishers have no table row to fix it.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="turn-order-and-arts.html">Turn order, double attacks and kicks</a></h3>
-  <p>The turn cursor, the War God Icon&#x27;s pass counter, kick heights and the dance input lock.</p>
+  <h4><a href="turn-order-and-arts.html">Turn order, double attacks and kicks</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -84,8 +161,7 @@
       <tr><td><a href="turn-order-and-arts.html#dance-level-3-special">Level-3 dance special swallows the next special</a></td><td><span class="tag tag-done">explained</span></td><td>Presses are only judged while the idle or dance loop plays; the level-3 Triangle move runs 6.83 beats, past the next scoring slot and the next combo&#x27;s first note.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="status-and-damage.html">Status rolls, jewels and boss immunities</a></h3>
-  <p>Per-frame status rolls, the physical kernel that skips jewels, what makes a boss a boss, and Zenoir's shatter.</p>
+  <h4><a href="status-and-damage.html">Status rolls, jewels and boss immunities</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -97,8 +173,7 @@
       <tr><td><a href="status-and-damage.html#boss-byte-random">Evil Fly and other boss-byte monsters can be killed outright</a></td><td><span class="tag tag-done">explained</span></td><td>The texture byte is only read in scripted fights; eleven monsters that have it, Lapis among them, are never met in one.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="lapis-and-cort.html">Lapis and Mystic Shield Cort</a></h3>
-  <p>An AI gate on current MP, a formation row with no boss byte, and a shield that removes a flinch.</p>
+  <h4><a href="lapis-and-cort.html">Lapis and Mystic Shield Cort</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -108,8 +183,7 @@
       <tr><td><a href="lapis-and-cort.html#mystic-shield-sweep-summons">Mushura and Theeder against Mystic Shield</a></td><td><span class="tag tag-done">explained</span></td><td>Mystic Shield blanks Cort&#x27;s flinch, the only thing that stops these sweeps re-hitting: Mushura hits on every contact tick, Theeder twice, which just cancels the halving.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="summons-and-jette.html">Ra-Seru levels, Orb and Jette&#x27;s Clone</a></h3>
-  <p>A shared level stash, a summon&#x27;s unchecked spawns, and a coin flip over who is the real boss.</p>
+  <h4><a href="summons-and-jette.html">Ra-Seru levels, Orb and Jette&#x27;s Clone</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -118,8 +192,7 @@
       <tr><td><a href="summons-and-jette.html#jette-clone">Jette&#x27;s Clone refills his MP and moves him</a></td><td><span class="tag tag-done">explained</span></td><td>Clone builds a new monster from Jette&#x27;s record, copies only current HP onto it, then a coin flip picks which of the two becomes the 1 HP decoy.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="items-and-equipment.html">Items, stats and equipment</a></h3>
-  <p>Clamps, a take-item path with no recompute, the Point Card hang and a missable reward.</p>
+  <h4><a href="items-and-equipment.html">Items, stats and equipment</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -133,8 +206,7 @@
       <tr><td><a href="items-and-equipment.html#terra-only-win">A win with only Terra standing pays her all ones</a></td><td><span class="tag tag-done">explained</span></td><td>Terra is left out of the EXP divisor, so a win with every other member down gives her all ones: EXP down by one, or 9,999,999 from 0, and the window reads 0. Not possible in Snowdrift Cave; Drake&#x27;s overworld Hornets are the one open path.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="field-sequence-breaks.html">Incense, doors and the Door of Light</a></h3>
-  <p>A one-frame movement lock, a timer outside the save, and a region box that re-opens a warp.</p>
+  <h4><a href="field-sequence-breaks.html">Incense, doors and the Door of Light</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
@@ -145,20 +217,27 @@
       <tr><td><a href="field-sequence-breaks.html#tetsu-spar-before-measuring">Sparring with Tetsu before the measuring</a></td><td><span class="tag tag-done">explained</span></td><td>The spar counts towards the hunters&#x27; return only if Mei has already measured Vahn, and nothing raises its flag later; the port&#x27;s Tetsu spar order fix lets it count.</td></tr>
     </tbody>
   </table></div>
-  <h3><a href="field-oddities.html">WORK ERR, missing encounters and script slips</a></h3>
-  <p>A debug counter that reaches the screen, silent encounter regions and inconsistent names.</p>
+  <h4>Freezes, encounters and text, on <a href="field-oddities.html">missing encounters, a softlock and a freeze</a>, <a href="spikefish-freeze.html">the Spikefish Flute freeze</a>, <a href="work-err.html">WORK ERR</a> and <a href="script-slips.html">script slips</a></h4>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>Status</th><th>Cause</th></tr></thead>
     <tbody>
-      <tr><td><a href="field-oddities.html#work-err-rikuroa">WORK ERR on Mt. Rikuroa</a></td><td><span class="tag tag-partial">partially explained</span></td><td>The rock and dust burst after the Golem fight fills the fixed 143-slot actor pool; the number is how many requests arrived while it was full.</td></tr>
+      <tr><td><a href="work-err.html#work-err-rikuroa">WORK ERR on Mt. Rikuroa</a></td><td><span class="tag tag-partial">partially explained</span></td><td>The rock and dust burst after the Golem fight fills the fixed 143-slot actor pool; the number is how many requests arrived while it was full.</td></tr>
       <tr><td><a href="field-oddities.html#fortress-no-encounters">No encounters in Jette&#x27;s Absolute Fortress</a></td><td><span class="tag tag-done">explained</span></td><td>Escaping Zora&#x27;s Floating Castle with under a minute on the clock leaves its &quot;no battles&quot; flag set for good, and the Fortress&#x27;s encounter tables still obey it.</td></tr>
       <tr><td><a href="field-oddities.html#rogues-tower-water">Rogue&#x27;s Tower water changes the encounter rate</a></td><td><span class="tag tag-done">explained</span></td><td>Not a glitch: green water doubles the random-battle rate and blue water halves it until the next battle ends, when the game clears both flags again.</td></tr>
-      <tr><td><a href="field-oddities.html#spikefish-flute-freeze">Spikefish Flute escape can freeze the game</a></td><td><span class="tag tag-done">explained</span></td><td>The flute&#x27;s escape skips the end of its attack, so its caption stays up after the battle frees its text; redrawn over field data, the text routine can loop forever.</td></tr>
+      <tr><td><a href="spikefish-freeze.html#spikefish-flute-freeze">Spikefish Flute escape can freeze the game</a></td><td><span class="tag tag-done">explained</span></td><td>The flute&#x27;s escape skips the end of its attack, so its caption stays up after the battle frees its text; redrawn over field data, the text routine can loop forever.</td></tr>
       <tr><td><a href="field-oddities.html#gaza-2-softlock">Gaza 2 softlock</a></td><td><span class="tag tag-done">explained</span></td><td>A walking monster is carried only by its Move animation; a flinch flag Kemaro leaves behind swaps it for idle and the wait for range never ends.</td></tr>
-      <tr><td><a href="field-oddities.html#dialogue-inconsistencies">Dialogue inconsistencies</a></td><td><span class="tag tag-done">explained</span></td><td>The English script renders one thing two ways; in the bath scene it turns a question and answer about the researcher into ones about Vahn.</td></tr>
+      <tr><td><a href="script-slips.html#dialogue-inconsistencies">Dialogue inconsistencies</a></td><td><span class="tag tag-done">explained</span></td><td>The English script renders one thing two ways; in the bath scene it turns a question and answer about the researcher into ones about Vahn.</td></tr>
       <tr><td><a href="field-oddities.html#conkram-mirror-freeze">Conkram mirror freeze (emulators)</a></td><td><span class="tag tag-done">explained</span></td><td>The scene runs on a nearly full heap; an emulated CPU faster than a console&#x27;s keeps more effect parts alive, an allocation fails, and the move VM writes through the NULL pointer over the CPU&#x27;s exception vector. Fixed on disc by <code>--conkram-freeze-fix</code>.</td></tr>
+      <tr><td><a href="field-oddities.html#cursed-book">Cursed Book in the Buma lift station</a></td><td><span class="tag tag-done">explained</span></td><td>The book&#x27;s talk turns an object the scene never creates, and the script waits for it forever.</td></tr>
     </tbody>
   </table></div>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="explorer" data-doc="-">
+  <h2>Browse them interactively</h2>
+  <p>The same cases are collected in a single navigable explainer, with a diagram and an address table per case: <a href="https://claude.ai/artifact/6iFdbAaDrpepojhKRnVuCM">Legaia Glitch Casebook</a>.</p>
 </section>
 
 <section class="doc-section" id="credits">
@@ -176,3 +255,4 @@
     <a href="../../reference/re-settled-threads.html">Settled RE threads</a>
   </div>
 </section>
+<script src="../../js/moved-ids.js"></script>

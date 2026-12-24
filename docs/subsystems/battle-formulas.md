@@ -28,9 +28,11 @@ A normal hit or an Art is computed as follows:
   0.96 for the same element. An Art applies the factor twice.
 - **Defense** is the defender's UDF for high strikes or LDF for low ones, with the
   same random 0-12.5% and a small approach-distance term on the first hit.
-- **Damage = Offense - Defense**, capped at 9999. When the defense is the higher
-  value, the attack is computed again on top of the defense, so a weak attacker
-  still does damage that scales with ATK.
+- **Damage = Offense - Defense**, capped at 9999. When the defense takes away most
+  of the offense, the attack is computed again on top of the defense, so a weak
+  attacker still does damage that scales with ATK. A plain strike (power 20)
+  stands as rolled while the defense is below about two thirds of the offense
+  ([minimum damage](#minimum-damage-and-cap)).
 
 Other rules, covered below: Venom / Toxic scale both sides by 9/10 and 7/10; a
 defender in the **Spirit** stance triples its Defense Value; a petrified

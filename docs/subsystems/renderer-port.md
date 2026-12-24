@@ -75,7 +75,8 @@ See [Port renderer: display filter, texture filtering and SSAO](renderer-port/en
 ## Widescreen (enhancement)
 
 - [Port renderer: widescreen](renderer-port/widescreen.md) - horizontal-plus widescreen, the cull widening and the window framing.
-- [Port renderer: UI layout presets](renderer-port/ui-layout-presets.md) - the data-driven presets that place the HUD, windows and menus.
+- [Port renderer: UI layout presets](renderer-port/ui-layout-presets.md) - the data-driven presets that place the HUD, windows and menus in a widescreen picture, and the `ui_layout.toml` a modder can write.
+- [Port renderer: UI layout internals](renderer-port/ui-layout-internals.md) - how the presets follow windows, slides and glides.
 
 ## Screen-space overlay pass
 
@@ -268,17 +269,24 @@ scene draw list), then the renderer's own `acquire` (swapchain wait),
 With SSAO on, `ssao` banks encoding its pre-pass and passes, which `encode`
 then excludes.
 
-Two companion knobs make it a repeatable benchmark:
+Its companion knobs make it a repeatable benchmark:
 
 | Env var | Effect |
 |---|---|
 | `LEGAIA_PROFILE=1` | Enable the breakdown. |
 | `LEGAIA_PROFILE_FRAMES=N` | Print a final summary and exit after `N` frames. |
 | `LEGAIA_VSYNC=off` | Configure the surface with an uncapped present mode. |
+| `LEGAIA_GPU=low` | Ask for the integrated graphics card where a machine has two; the default is the fast one. |
 | `LEGAIA_PROFILE_SKIP=N` | Leave the first `N` frames out of the closing `[bench]` line. |
 
 `scripts/ci/frame-bench.py` runs these over a fixed scene set
 ([`frame-bench.md`](../tooling/frame-bench.md)).
+
+The stages are the main thread's. `LEGAIA_DIAG_GPU_TIME=1` beside them times the
+graphics card: every render pass stamps its begin and end, and the run ends on a
+`[gpu]` line of JSON with the milliseconds a frame by pass
+([`gpu_time`](../../crates/engine-render/src/renderer/gpu_time.rs)). Each frame is
+read back before the next, so the frame rate of such a run means nothing.
 
 `LEGAIA_VSYNC=off` matters for measurement: with the default `AutoVsync`
 the frame time is pinned to the display refresh interval and the whole cost

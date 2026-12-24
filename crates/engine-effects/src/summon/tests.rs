@@ -801,3 +801,22 @@ fn a_part_seated_behind_the_walk_waits_a_frame_for_its_first_tick() {
         assert_eq!(host.calls.len(), 1, "{after_walk}");
     }
 }
+
+/// What a part's own seat run seats stands right behind that part, ahead of
+/// what the arm placed after it, and a placement mark follows its part.
+#[test]
+fn a_seat_runs_own_seats_link_ahead_of_the_arms_next_records() {
+    let (bytes, ov) = synthetic();
+    let rec = std::slice::from_ref(&ov.parts[0]);
+    let mut scene = SummonScene::spawn_parts(&[], &bytes, 0, [0; 3]);
+    for x in 0..5 {
+        scene.push_parts(rec, &bytes, [x, 0, 0], [0; 3]);
+    }
+    scene.seat_hooked = vec![0, 2];
+    scene.link_seats_at(3, 1);
+    let order: Vec<i16> = scene.parts.iter().map(|p| p.state.world_x).collect();
+    assert_eq!(order, [0, 3, 4, 1, 2]);
+    assert_eq!(scene.seat_hooked, [0, 4]);
+    scene.link_seats_at(5, 1);
+    assert_eq!(scene.parts[1].state.world_x, 3, "nothing new to link");
+}

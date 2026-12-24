@@ -19,13 +19,19 @@ impl World {
 
     /// An arm's writes through the handles of parts it seated earlier: the
     /// records it halts, and the one it carries onto the victim's ground point.
-    fn apply_capture_arm_part_writes(&mut self, entry: u32, arm: u8) {
+    pub(in crate::world) fn apply_capture_arm_part_writes(&mut self, entry: u32, arm: u8) {
         use legaia_engine_cast::cast_module_camera as cmc;
         let halted = cmc::capture_arm_halts_records(entry, arm);
         let moved = cmc::capture_arm_moves_to_victim(entry, arm);
         if halted.is_empty() && moved.is_none() {
             return;
         }
+        // A record the passing pass itself seated is on the handle list by then
+        // (Kiss of Death's arm 2 seats ahead of its gate at `0x801F8AB8` and
+        // walks the list behind it at `0x801F8B14`): halted before it steps.
+        self.casting
+            .module_debris
+            .retain(|s| !matches!(s.record, cmc::SpawnRecord::Module(r) if halted.contains(&r)));
         let victim = self
             .casting
             .module_cam
@@ -863,6 +869,11 @@ impl World {
         let drawn = if self.casting.module_phase == 0 {
             self.open_capture_approach(caster, victim, e, body)
         } else {
+            if legaia_engine_cast::cast_module_camera::capture_approach_turns_victim(e, body) {
+                let facing = self.actors[usize::from(caster)].battle.facing_angle;
+                self.actors[usize::from(victim)].battle.facing_angle =
+                    facing.wrapping_add(0x800) & 0xFFF;
+            }
             None
         };
         // Arm 0 stores phase `1` on its first pass and arm 1 polls the walk

@@ -95,7 +95,8 @@ a single-sample framebuffer of its own
 canvas once: "the screen" is that framebuffer until the frame ends, reads inside
 the frame included. On the canvas itself the fill rule below would not hold, since
 a polygon edge resolves to a blend of partly covered samples. The native renderer
-is single-sample throughout, and the page's enhanced mode keeps its MSAA.
+is single-sample throughout, and the page's enhanced mode keeps its MSAA
+(but for [one driver path](../../tooling/host-drift/host-pair.md#black-copies-of-a-multisampled-canvas)).
 The scene program samples its UV, Gouraud colour and corner weights at the
 centroid (`centroid` on `v_uv_pw`, `v_affine_w`, `v_flat_rgba_pw`,
 `v_prim_bary_pw` in [`webgl-shaders.js`](../../../site/js/webgl-shaders.js)): an
@@ -179,7 +180,15 @@ One row loop keeps a pixel the rule drops: an opaque flat-shaded textured
 triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
 without semi-transparency or the mask test) fills `xmax = right >> 16`, less
 one only where that leaves a pixel, so a row whose edges meet in one pixel
-paints it. A body's edge-on triangles show as hairlines. Every other polygon
+paints it. A body's edge-on triangles show as hairlines, except on column `0`:
+the depth-cued leaves' off-screen test ([`FUN_80044798`](../renderer/dispatch.md#off-screen-reject))
+drops a packet whose every `SX <= 0`, so a cued draw's hairline there is never sent
+(`tri_past_left_edge`). Three kinds of body keep it, because no such leaf writes
+their packets: an uncued one (at cue weight `0` it draws through bank 0), one whose
+object effect is raised (the table renderer `FUN_8002735C`) and a shattered one
+(`FUN_80029888`). The last two carry `TSB_RUNTIME_PACKET_BIT`. `s9E`'s creature is
+the worked case: its triangle `(-18, 175)`, `(-12, 135)`, `(0, 117)` shows its one
+pixel on column `0`. Every other polygon
 path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
 pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
 fills are whole rectangles.
@@ -203,6 +212,26 @@ host never offered the far half of the walk's top row, nor the pixels the walks 
 slices both fill on their shared edge: `battle_item_target_gaza2_retail` lost `58` shadow
 pixels that way.
 
+A sharp corner has to move much further than the margin for its two edges to move by the
+margin. The lone corner of a split quad moves the whole way, up to 8 pixels: held to half a
+pixel, the thin rays of Horn's summon (`s9C`) lose the pixels the stepped edge adds along
+their length. Four kinds of corner are held to half a pixel:
+
+- The two corners a quad's halves share carry the cut between the halves with them.
+- On a folded quad the outside of the outline is the inside of one half, so a longer move
+  shrinks that half. `s8F` read a colour step low at `(44, 194)` that way.
+- A triangle's colours are read back off the host's plane, a step off once its tip moves
+  that far. A quad has its packet's colours (below).
+- A quad closed to a triangle, two of its corners in one place.
+
+A margin only approximates the walk, so a battle frame does not rely on it for a primitive
+the emulator walks as triangles. The vertex stage stretches each half until its host
+triangle holds the whole packet box (`pcsx_half_corner`, `pcsx_halves_apart`), and the
+fragment keeps the pixels of its own half's walk (`tri_span_has`). The host then offers
+every walked pixel once per half, whatever the primitive's shape: a ray closed to a
+triangle, a folded quad, a sliver a pixel wide. A blended pixel that both walks fill takes
+both layers, as the emulator's two triangles do. The margin remains for field frames.
+
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
 `(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's
@@ -218,9 +247,19 @@ the second half's host triangle offers the pixel the first half's walk paints. I
 fragment then has the first half's corners but its own plane, and extrapolated to the
 corner that plane does not hold it read the texel beside retail's. A split quad
 therefore stages its four corner UVs (`quad_split_known`, the normal lane the
-outline-walked `POLY_FT4` uses), and such a fragment takes them whole; a fragment of
-its own half keeps its plane's, which a draw whose vertex stage moves its UVs needs.
+outline-walked `POLY_FT4` uses), and such a fragment takes them whole. A fragment whose
+plane does not read them back keeps its plane's, which a draw whose vertex stage moves
+its UVs needs.
 `battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
+
+A fragment exactly on the shared edge weighs neither lone corner, so its host triangle
+is unknown and it takes the packet's corners too. The packet's values are used only where
+the two shared corners read back from the fragment's plane as the packet holds them, and
+the host snaps a corner to `1/256` of a pixel. On a sliver one pixel wide the plane runs
+tens of texels a pixel, so those corners read back a texel or two off. The guard allows
+that error in proportion to the gradient (`PCSX_EDGE_MARGIN`). Without it, the edge
+of a body's sliver quad takes a texel from outside the quad: a red pixel on a black
+edge in `noaru_songi_genocidal_cannon`.
 
 The packet colour has the same tip. A crossed fragment's own colour plane, extrapolated
 to the corner its host triangle lacks, can land a step off the packet's corner, so a
@@ -229,7 +268,10 @@ which nothing reads on a mesh with no flat refs) and the vertex stage cues each 
 own corner as it cues its vertex's (`split_quad_corner_colours`). The fragment packs them
 beside its winding verdict, the stage having no free location left, and a crossed
 fragment interpolates the walked half from them (`split_quad_colour`), under the same
-guard the UVs take: the two corners both halves share must read back the packet's.
+guard the UVs take. A fragment of the walked half itself takes them too, once its third
+corner passes the guard: a ray's plane runs its whole colour across a pixel, and read off
+that plane the frames of `garmel_zeto_pre_big_wave__56` had a pixel one step bright.
+Its corner UVs take the same rule.
 
 A walk-ground cell can also be bent: simple, but with one corner inside the triangle of
 the other three. PCSX-Redux walks a flat quad's left and right chains
@@ -249,7 +291,11 @@ in turn, the second over the first, so a walk-ground cell's first half gives way
 the second covers it (`folded_cell_covered`); another mesh's folded quad keeps the depth
 test's order there, since its second half can hold clear texels. PCSX-Redux draws the second first, so under its rule
 an opaque pixel both walks fill is the first half's, unless its texel is clear there; a
-blended one takes both, each in its own colour. A pixel of the widened host triangle that neither
+blended one takes both, each in its own colour, the first half's last. The index list
+holds the halves the other way round, so on a folded textured quad drawn apart each host
+triangle stands for the other half (`apart_swapped`): averaged in list order, the edges of
+the rays of `s8B` came out at half their red. An untextured one still blends in list order.
+A pixel of the widened host triangle that neither
 half's walk fills is not drawn, as on an unfolded quad (`winding_dropped`): a battle
 ground's horizon cells fold, and the hair they kept was a pixel or two on most battle stills.
 
@@ -262,6 +308,14 @@ into the same table take the rule too (`blend_out` in the screen overlay): an
 actor's drop shadow is four mode-0 `POLY_FT4` cells, and the last pixel of each
 odd row read a step brighter than the capture where the pair's average stood in
 for `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
+
+A thin Gouraud sliver over black can leave a white or full-channel pixel in a
+capture that no console draws. PCSX-Redux steps the colour from the span's edge, and at a
+sliver's end the interpolated channel can stand a hair under zero; `>> 16` makes it `-1`.
+Over a black background the blend's sum then stays negative, and the saturation test
+(`& 0x7fffff00`) reads it as an overflow and stores `31` (`getTextureTransColShadeXDither`).
+The console starts its colours half a step up. The rule does not copy the pixels: they are
+the remainder of `s9C` and the isolated white dots of the Songi casts.
 
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
@@ -332,7 +386,8 @@ on a half of no area, whichever way the other half faces (`bltz` / `bgtz` at
 (`blez` / `bgez` at `0x80044E78..0x80044EAC`). Both reach the GPU as `POLY_FT4` under
 handler bank 2, which the after-image walk and the near-camera ghosts draw through,
 so a Gouraud group's quad keeps `TSB_GOURAUD_BIT` beside the flat tag there
-(`battle_body_blend::apply_flat_bank`). With the loose test on every flat quad,
+(`battle_body_blend::apply_flat_bank`). On the console's rules both hosts keep it by that
+bit alone (`gt4_half_edge_on`). With the loose test on every flat quad,
 Hurricane Kick's close-up held a sliver of some `700` pixels that retail drops. Super Tempest's ghost frame at vsync `755` differed from retail's in
 `284` pixels without the box and in `7` with it, and Multi Cutter's panel matches.
 

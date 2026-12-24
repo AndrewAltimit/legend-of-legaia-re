@@ -58,6 +58,8 @@ pub(super) struct VenueStreams<'a> {
     pub(super) positions: &'a [[f32; 3]],
     pub(super) uvs: &'a [[u8; 2]],
     pub(super) cba_tsb: &'a [[u16; 2]],
+    /// Both faces of a sheet modelled twice draw ([`venue_words`]).
+    pub(super) keep_twins: bool,
     pub(super) colors: &'a [[u8; 3]],
     pub(super) flat_rgba: &'a [u8],
     /// The ground cells' corners per vertex, or empty.
@@ -67,6 +69,25 @@ pub(super) struct VenueStreams<'a> {
     pub(super) indices: &'a [u32],
     pub(super) textured_indices: &'a [u32],
     pub(super) untextured_indices: &'a [u32],
+}
+
+/// A venue's CBA / TSB words as this frame's look takes them: PSX mode judges
+/// every primitive's winding itself, so its words go up without the clean
+/// frame's double-sided tag (`venue_link::mark_twins`). `keep_twins` (a
+/// `--retail` session) leaves it off too, and draws both faces.
+pub(super) fn venue_words<'a>(
+    r: &legaia_engine_render::Renderer,
+    words: &'a [[u16; 2]],
+    keep_twins: bool,
+) -> std::borrow::Cow<'a, [[u16; 2]]> {
+    if keep_twins || r.psx_mode() {
+        words
+            .iter()
+            .map(|w| legaia_engine_minigame_scenes::venue_link::untagged(*w))
+            .collect()
+    } else {
+        words.into()
+    }
 }
 
 impl VenueStreams<'_> {
@@ -100,7 +121,8 @@ impl VenueStreams<'_> {
             .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect();
-        let blend = legaia_engine_render::psx_blend::blend_words_of_tsb(self.cba_tsb);
+        let cba_tsb = &venue_words(r, self.cba_tsb, self.keep_twins);
+        let blend = legaia_engine_render::psx_blend::blend_words_of_tsb(cba_tsb);
         runs.iter()
             .map(|run| {
                 let whole = &self.indices[run.whole.clone()];
@@ -123,7 +145,7 @@ impl VenueStreams<'_> {
                         r.upload_vram_mesh_with_flat_refs(
                             self.positions,
                             self.uvs,
-                            self.cba_tsb,
+                            cba_tsb,
                             &normals,
                             self.colors,
                             tex,

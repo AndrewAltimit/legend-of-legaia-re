@@ -10,13 +10,13 @@ impl LegaiaRuntime {
     /// Field VRAM (1 MB) - the image every mesh below samples. The engine's own
     /// scene VRAM, not a viewer-side rebuild.
     ///
-    /// While a field-to-battle transition holds a landed capture, this is the
+    /// While a field-to-battle transition draws over a landed capture, this is the
     /// emitter's **cloned** page instead - the scene VRAM with the captured
     /// field frame (and, for the curtain, its per-frame intermediate) blitted
     /// into the texture-page rects the style bodies sample. The pristine page
     /// comes back the moment the transition drops, via the same dirty flag.
     pub fn field_vram_bytes(&self) -> Vec<u8> {
-        if let Some(page) = self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+        if let Some(page) = self.battle_intro.as_ref().and_then(|i| i.shown_vram()) {
             return page.as_bytes().to_vec();
         }
         self.res()
@@ -28,7 +28,7 @@ impl LegaiaRuntime {
     /// per-frame re-upload: valid until the next call into the engine, so the
     /// page hands it straight to GL.
     pub fn field_vram_view(&self) -> js_sys::Uint8Array {
-        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.shown_vram()) {
             Some(page) => page.as_bytes(),
             None => self.res().map(|r| r.vram.as_bytes()).unwrap_or(&[]),
         };
@@ -57,7 +57,7 @@ impl LegaiaRuntime {
         let captured = self
             .battle_intro
             .as_ref()
-            .is_some_and(|i| i.captured_vram().is_some());
+            .is_some_and(|i| i.shown_vram().is_some());
         let swapped = std::mem::take(&mut self.field_vram_full)
             || std::mem::replace(&mut self.field_vram_rows_captured, captured) != captured;
         // Both spans start over on every read: the one not shown now is
@@ -86,7 +86,7 @@ impl LegaiaRuntime {
     /// the span [`Self::field_vram_take_rows`] names. A view of the engine's
     /// own image, valid until the next call into the engine.
     pub fn field_vram_rows_view(&self, lo: u32, hi: u32) -> js_sys::Uint8Array {
-        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.shown_vram()) {
             Some(page) => page.as_bytes(),
             None => self.res().map(|r| r.vram.as_bytes()).unwrap_or(&[]),
         };
@@ -141,6 +141,74 @@ impl LegaiaRuntime {
             .get_or_insert_with(|| ContentKey::of_vram(&res.vram));
         let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
         ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram).to_hex()
+    }
+
+    /// The env slots of the scene's placed sky meshes
+    /// (`scene_assembly::sky_shell`), which [`Self::field_sky_backing`] answers
+    /// for. Constant for a scene build.
+    pub fn field_sky_slots(&mut self) -> Vec<u32> {
+        let (Some(f), Some(host)) = (self.field.as_mut(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(res) = host.resources.as_ref() else {
+            return Vec::new();
+        };
+        if f.sky_shells.is_none() {
+            let slots: std::collections::BTreeSet<usize> =
+                f.placements.iter().map(|d| d.env_slot).collect();
+            f.sky_shells = Some(
+                slots
+                    .into_iter()
+                    .filter_map(|slot| {
+                        let rtmd = res.tmds.get(*f.env_tmds.get(slot)?)?;
+                        let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
+                        let shell = legaia_engine_scene::scene_assembly::sky_shell(&mesh)?;
+                        Some((slot, shell))
+                    })
+                    .collect(),
+            );
+        }
+        let mut slots: Vec<u32> = f
+            .sky_shells
+            .iter()
+            .flat_map(|s| s.keys().map(|&k| k as u32))
+            .collect();
+        slots.sort_unstable();
+        slots
+    }
+
+    /// The copies of the frame's skies that a view wider than 4:3 draws behind
+    /// it (`legaia_render_kernels::sky_fill::sky_backing`, which the native
+    /// window's placed-object pass draws too). `slots` are the env slots of the
+    /// sky draws ([`Self::field_sky_slots`]), `models` their models, `16`
+    /// floats each, and `vp` the view-projection. `[draw, layer, nclip, model *
+    /// 16]` a copy; empty at 4:3 and off the field.
+    pub fn field_sky_backing(&self, slots: &[u32], models: &[f32], vp: &[f32]) -> Vec<f32> {
+        let mode = self
+            .scene_host
+            .session()
+            .map_or(legaia_engine_mode::mode::SceneMode::Title, |s| {
+                s.frame_draw_mode()
+            });
+        if self.page_toggles.view_widen <= 1.0
+            || mode == legaia_engine_mode::mode::SceneMode::WorldMap
+        {
+            return Vec::new();
+        }
+        let shells: Option<Vec<_>> = self
+            .field
+            .as_ref()
+            .and_then(|f| f.sky_shells.as_ref())
+            .and_then(|known| slots.iter().map(|&s| known.get(&(s as usize))).collect());
+        let (Some(shells), Ok(vp)) = (shells, vp.try_into()) else {
+            return Vec::new();
+        };
+        legaia_render_kernels::sky_fill::sky_backing_flat(
+            &shells,
+            models,
+            vp,
+            self.play_render_nclip_mode(),
+        )
     }
 
     /// Select + build environment-pack slot `slot`; subsequent `field_mesh_*`

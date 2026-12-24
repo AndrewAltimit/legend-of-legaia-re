@@ -83,8 +83,11 @@ impl LegaiaRuntime {
             self.fishing_banner_draws.clear();
             return;
         };
-        self.fishing_banner_draws =
-            legaia_engine_screens::fishing_banner_frame(&host.world, &mut self.fishing_banners);
+        if let Some(draws) =
+            legaia_engine_screens::fishing_banner_frame(&host.world, &mut self.fishing_banners)
+        {
+            self.fishing_banner_draws = draws;
+        }
     }
 
     /// The fishing venue's actor-side frame - the browser twin of the native
@@ -186,7 +189,7 @@ fn bar_json(items: &[HudDraw]) -> Vec<serde_json::Value> {
         .iter()
         .filter_map(|d| d.resolve_bar())
         .filter_map(|f| {
-            let (r, g, b) = f.fill_rgb?;
+            let (r, g, b) = f.fill_drawn_rgb()?;
             let (start, span) = match f.axis {
                 // Left-to-right from just past the start cap.
                 BarAxis::Horizontal => (f.positions[1], (f.fill_len.max(0), 8)),

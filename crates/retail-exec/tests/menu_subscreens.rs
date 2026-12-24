@@ -452,6 +452,10 @@ fn the_buy_list_cancels_to_the_mode_select_as_retail_does() {
         )));
         let mut w = World::default();
         w.party.money = 10_000;
+        // The opening curtain closes first.
+        while rt.shop_curtain().is_some() {
+            rt.tick(&mut w, MenuInput::default());
+        }
         rt.tick(
             &mut w,
             MenuInput {

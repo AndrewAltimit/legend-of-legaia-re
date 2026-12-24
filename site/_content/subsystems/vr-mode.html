@@ -1,47 +1,68 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; VR mode</div>
   <h1>VR mode (WebXR)</h1>
-  <p class="lede">Walk around Legaia's world in a VR headset. The site's three WebGL2 scene pages - the <a href="../world-overview.html">world overview</a>, the assembled full-map view and the <a href="../play.html">play page</a> - can present their scene to a headset via WebXR: stereo rendering, head tracking, thumbstick locomotion. Plug in a headset, load a disc, and the <strong>VR</strong> button arms as <strong>Enter VR</strong>. This is an opt-in enhancement retail never had; nothing here changes simulation.</p>
+  <p class="lede">With a VR headset you can stand in Rim Elm beside Vahn, or look down on a whole continent as if it were a model on the floor. Three pages of the site can do this in the browser: the <a href="../world-overview.html">world overview</a>, the assembled full-map view and the <a href="../play.html">play page</a>. Connect a headset, load a disc, and press <strong>Enter VR</strong>. VR is an addition of the port, off until you ask for it, and it does not change how the game plays.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <p>WebXR is the browser API that hands a web page a headset's display and tracking. In this page's terms, the <em>rig</em> is the tracked viewer - the headset and controllers together, placed in the game's world - and a <em>tick</em> is one step of the running game's simulation.</p>
-  <dl class="kv">
-    <dt>Where</dt><dd>The browser's three WebGL2 scene pages; native <code>play-window</code> has no VR path</dd>
-    <dt>What forks</dt><dd>Only the framebuffer / viewport and the view-projection matrix - geometry, shaders and draw order are the flat renderer's, untouched</dd>
-    <dt>Scale</dt><dd>One number, world units per metre: <code>2000</code> for the continent diorama, <code>~76</code> for human scale in a town; grips rescale live</dd>
-    <dt>Modes</dt><dd>Play page: Spectator / First-person (what Vahn sees). World overview: Diorama / On the ground</dd>
-    <dt>Retail</dt><dd>None of this exists on the disc - VR is one of the port's <a href="engine.html#fidelity">enhancements</a>, and unlike enhanced lighting or ground fog it stays off until asked for</dd>
-  </dl>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame VR fork: each XR frame binds the XRWebGLLayer framebuffer, then for each eye scissors to that eye's viewport and swaps the view-projection builder for the eye's projection times inverse view times the world transform W, and calls the page's unchanged draw closure.">
-      <defs><marker id="vr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="10" y="60" width="160" height="58" rx="5"/>
-      <text class="dg-label" x="90" y="85">XR frame</text>
-      <text class="dg-sub" x="90" y="103">bind framebuffer</text>
-      <rect class="dg-group" x="200" y="10" width="230" height="160" rx="6"/>
-      <text class="dg-edge-label" x="315" y="165" text-anchor="middle">per eye</text>
-      <rect class="dg-node" x="215" y="22" width="200" height="54" rx="5"/>
-      <text class="dg-label" x="315" y="45">left eye</text>
-      <text class="dg-sub" x="315" y="63">scissor + viewport</text>
-      <rect class="dg-node" x="215" y="96" width="200" height="54" rx="5"/>
-      <text class="dg-label" x="315" y="119">right eye</text>
-      <text class="dg-sub" x="315" y="137">scissor + viewport</text>
-      <rect class="dg-node-accent" x="465" y="60" width="200" height="58" rx="5"/>
-      <text class="dg-label" x="565" y="85">vp = P &#183; V&#8315;&#185; &#183; W</text>
-      <text class="dg-sub" x="565" y="103">VP builder shadowed</text>
-      <rect class="dg-node-ok" x="700" y="60" width="170" height="58" rx="5"/>
-      <text class="dg-label" x="785" y="85">page draw</text>
-      <text class="dg-sub" x="785" y="103">unchanged closure</text>
-      <path class="dg-edge" d="M170 80 L213 52" marker-end="url(#vr-arrow)"/>
-      <path class="dg-edge" d="M170 98 L213 122" marker-end="url(#vr-arrow)"/>
-      <path class="dg-edge" d="M415 52 L463 80" marker-end="url(#vr-arrow)"/>
-      <path class="dg-edge" d="M415 122 L463 98" marker-end="url(#vr-arrow)"/>
-      <path class="dg-edge" d="M665 89 L698 89" marker-end="url(#vr-arrow)"/>
+<section class="doc-section" id="one-number">
+  <h2>One number sets the size of the world</h2>
+  <p>The game measures its world in units of its own, and a headset measures in metres. How many units make a metre decides how large you are. A character stands about 130 units tall, so at 76 units to the metre Vahn is 1.7 metres tall and you stand in the town as one of its people. At 2000 units to the metre, a continent 16,320 units wide shrinks to eight metres, and you stand over it like a giant.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The same person beside two worlds, drawn to one scale. At 76 world units to the metre, Vahn is 1.7 metres tall, as tall as the player, and a floor tile is 1.7 metres wide. At 2000 units to the metre a whole continent is 8 metres wide and lies at the player’s feet.">
+      <defs><marker id="vr1" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="60" y="140" width="67" height="10"/>
+      <rect class="dg-node" x="127" y="140" width="67" height="10"/>
+      <rect class="dg-node" x="194" y="140" width="67" height="10"/>
+      <rect class="dg-node" x="261" y="140" width="67" height="10"/>
+      <circle class="dg-node-accent" cx="94" cy="80" r="8"/>
+      <rect class="dg-node-accent" x="85" y="90" width="18" height="50" rx="6"/>
+      <circle class="dg-node-ok" cx="228" cy="80" r="8"/>
+      <rect class="dg-node-ok" x="219" y="90" width="18" height="50" rx="6"/>
+      <text class="dg-label" x="94" y="60">you</text>
+      <text class="dg-label" x="228" y="60">Vahn</text>
+      <text class="dg-sub" x="194" y="176">76 units to a metre: a tile is 1.7 m</text>
+      <path class="dg-node-ok" d="M520 140 l20 -5 l50 1 l24 -9 l26 -4 l18 8 l60 2 l24 -7 l30 4 l40 5 l35 5 z"/>
+      <circle class="dg-node-accent" cx="490" cy="80" r="8"/>
+      <rect class="dg-node-accent" x="481" y="90" width="18" height="50" rx="6"/>
+      <text class="dg-label" x="490" y="60">you</text>
+      <text class="dg-sub" x="683" y="176">2000 units to a metre: the continent is 8 m</text>
     </svg>
-    <figcaption>The fork lives <em>around</em> the page's draw, not inside it: per eye, scissor the clear, hand the renderer the device's matrices, call the same closure the flat page calls.</figcaption>
+    <figcaption>The same player in two worlds, drawn to one scale. The relief is a sketch; the widths and heights are to scale.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">  <figure class="diagram dg-lg dg-fit">
+    <svg viewBox="0 0 360 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The same person beside two worlds, drawn to one scale. At 76 world units to the metre, Vahn is 1.7 metres tall, as tall as the player, and a floor tile is 1.7 metres wide. At 2000 units to the metre a whole continent is 8 metres wide and lies at the player’s feet.">
+      <defs><marker id="vr2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="40" y="130" width="67" height="10"/>
+      <rect class="dg-node" x="107" y="130" width="67" height="10"/>
+      <rect class="dg-node" x="174" y="130" width="67" height="10"/>
+      <rect class="dg-node" x="241" y="130" width="67" height="10"/>
+      <circle class="dg-node-accent" cx="74" cy="70" r="8"/>
+      <rect class="dg-node-accent" x="65" y="80" width="18" height="50" rx="6"/>
+      <circle class="dg-node-ok" cx="208" cy="70" r="8"/>
+      <rect class="dg-node-ok" x="199" y="80" width="18" height="50" rx="6"/>
+      <text class="dg-label" x="74" y="50">you</text>
+      <text class="dg-label" x="208" y="50">Vahn</text>
+      <text class="dg-sub" x="174" y="164">76 units to a metre</text>
+      <text class="dg-label" x="27" y="238">you</text>
+      <circle class="dg-node-accent" cx="27" cy="258" r="8"/>
+      <rect class="dg-node-accent" x="18" y="268" width="18" height="50" rx="6"/>
+      <path class="dg-node-ok" d="M46 318 l20 -5 l46 1 l22 -9 l24 -4 l16 8 l54 2 l22 -7 l28 4 l36 5 l36 5 z"/>
+      <text class="dg-sub" x="180" y="350">2000 units to a metre</text>
+    </svg>
+    <figcaption>The same player in two worlds, drawn to one scale. The relief is a sketch; the widths and heights are to scale.</figcaption>
+  </figure></div>
+  <p>The grips on the controllers change this number while you look. The rest of the page covers how to get in, the controls, and how the port draws a picture for each eye.</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>To do this</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>Get past &ldquo;VR unavailable&rdquo;</td><td><a href="#availability">Entering VR</a></td></tr>
+      <tr><td>Choose between flying, walking and first person</td><td><a href="#scale">World scale and viewing modes</a></td></tr>
+      <tr><td>Look up the controls</td><td><a href="#controls">Locomotion and controls</a></td></tr>
+      <tr><td>Understand the drawing code</td><td><a href="#transform">The transform</a>, <a href="#fork">where the render path forks</a></td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="availability">
@@ -71,38 +92,6 @@
   <details class="disclosure">
     <summary>Deep dive: context compatibility</summary>
     <div class="disclosure-body"><p>Only after the support probe answers yes does the module install its <code>getContext</code> hook, adding <code>xrCompatible: true</code> to WebGL context creation from then on - contexts built after the probe never need the retro-fit <code>makeXRCompatible()</code> call, which is allowed to drop the context when it must move to another GPU adapter. Contexts predating the probe get the retro-fit call raced against a timeout, since a runtime-less browser can leave the promise pending forever and a hung await would wedge the button.</p></div>
-  </details>
-</section>
-
-<section class="doc-section" id="fork">
-  <h2>Where the render path forks</h2>
-  <p>Putting on a headset does not load a different renderer; it asks the existing one to draw the same scene twice, once per eye, through matrices the device supplies. <code>TmdRenderer</code> (the pages' mesh renderer) is untouched: VR uploads no mesh, compiles no shader, reorders no draw. A browser with no VR device runs exactly the flat code it always ran.</p>
-  <p>Two things fork, both <em>around</em> the page's draw closure:</p>
-  <ul class="bullets">
-    <li><strong>Framebuffer + viewport.</strong> The XR loop binds the <code>XRWebGLLayer</code> framebuffer and draws once per eye, scissored to that eye's viewport rect - the scissor is what confines the page's unconditional clear, so the second eye does not wipe the first. The viewport is shadowed on the context for the duration of the call; both shadows are removed in a <code>finally</code>.</li>
-    <li><strong>View-projection.</strong> The page's view-projection (VP) builder is a top-level function on the global object, resolved at call time - so VR replaces it with a pass-through that returns <code>P &middot; V&#8315;&#185; &middot; W</code> while an eye is drawing and delegates to the original otherwise. The renderer multiplies by each draw's model matrix exactly as it always has.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="transform">
-  <h2>The world &rarr; XR transform</h2>
-  <p>Legaia measures its world in arbitrary units; a headset measures in metres. One matrix converts, for a viewer at world point <code>p</code> facing <code>yaw</code> with <code>u</code> world units per metre:</p>
-  <ol class="steps">
-    <li><b>Translate(&minus;p)</b><span>Put the viewer's world point at the origin.</span></li>
-    <li><b>Scale(1/u)</b><span>World units to metres.</span></li>
-    <li><b>RotY(&minus;yaw)</b><span>Face the viewer's heading.</span></li>
-    <li><b>MirrorX</b><span>Carry the retail screen-X flip the device matrices cannot.</span></li>
-  </ol>
-  <p>Composed right to left: <code>W = MirrorX &middot; RotY(&minus;yaw) &middot; Scale(1/u) &middot; Translate(&minus;p)</code>.</p>
-  <p>The XR reference space is <code>local-floor</code>, so the headset reports itself ~1.6 m above the physical floor - which becomes <code>1.6 &middot; u</code> world units above the scene's floor.</p>
-  <p>The <em>only</em> thing deciding whether you stand in a town or tower over a continent is <code>u</code>.</p>
-  <details class="disclosure">
-    <summary>Why the world is mirrored</summary>
-    <div class="disclosure-body">
-      <p>Both flat projections mirror screen X - the retail horizontal flip - and the fragment shader compensates with a hardcoded <code>u_normal_sign = -1</code>, because the mirror flips the handedness of the screen-space derivatives it builds its shading normal from.</p>
-      <p>An XR view-projection <em>cannot</em> mirror (the matrices come from the device), so the mirror moves into the world transform. That keeps the net world&rarr;clip determinant sign matching the flat path, and keeps the VR image oriented like the page.</p>
-      <p>Stereo is unaffected: both eyes view the same mirrored scene from their true positions, so depth and parallax are exactly as the device intends.</p>
-    </div>
   </details>
 </section>
 
@@ -160,6 +149,74 @@
   </aside>
 </section>
 
+<section class="doc-section" id="fork">
+  <h2>Where the render path forks</h2>
+  <p>Putting on a headset does not load a different renderer; it asks the existing one to draw the same scene twice, once per eye, through matrices the device supplies. <code>TmdRenderer</code> (the pages' mesh renderer) is untouched: VR uploads no mesh, compiles no shader, reorders no draw. A browser with no VR device runs exactly the flat code it always ran.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame VR fork: each XR frame binds the XRWebGLLayer framebuffer, then for each eye scissors to that eye's viewport and swaps the view-projection builder for the eye's projection times inverse view times the world transform W, and calls the page's unchanged draw closure.">
+      <defs><marker id="vr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="10" y="60" width="160" height="58" rx="5"/>
+      <text class="dg-label" x="90" y="85">XR frame</text>
+      <text class="dg-sub" x="90" y="103">bind framebuffer</text>
+      <rect class="dg-group" x="200" y="10" width="230" height="160" rx="6"/>
+      <text class="dg-edge-label" x="315" y="165" text-anchor="middle">per eye</text>
+      <rect class="dg-node" x="215" y="22" width="200" height="54" rx="5"/>
+      <text class="dg-label" x="315" y="45">left eye</text>
+      <text class="dg-sub" x="315" y="63">scissor + viewport</text>
+      <rect class="dg-node" x="215" y="96" width="200" height="54" rx="5"/>
+      <text class="dg-label" x="315" y="119">right eye</text>
+      <text class="dg-sub" x="315" y="137">scissor + viewport</text>
+      <rect class="dg-node-accent" x="465" y="60" width="200" height="58" rx="5"/>
+      <text class="dg-label" x="565" y="85">vp = P &#183; V&#8315;&#185; &#183; W</text>
+      <text class="dg-sub" x="565" y="103">VP builder shadowed</text>
+      <rect class="dg-node-ok" x="700" y="60" width="170" height="58" rx="5"/>
+      <text class="dg-label" x="785" y="85">page draw</text>
+      <text class="dg-sub" x="785" y="103">unchanged closure</text>
+      <path class="dg-edge" d="M170 80 L213 52" marker-end="url(#vr-arrow)"/>
+      <path class="dg-edge" d="M170 98 L213 122" marker-end="url(#vr-arrow)"/>
+      <path class="dg-edge" d="M415 52 L463 80" marker-end="url(#vr-arrow)"/>
+      <path class="dg-edge" d="M415 122 L463 98" marker-end="url(#vr-arrow)"/>
+      <path class="dg-edge" d="M665 89 L698 89" marker-end="url(#vr-arrow)"/>
+    </svg>
+    <figcaption>The fork lives <em>around</em> the page's draw, not inside it: per eye, scissor the clear, hand the renderer the device's matrices, call the same closure the flat page calls.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+  <ol class="steps steps-vertical">
+    <li><b>XR frame</b><span>Bind the headset's framebuffer.</span></li>
+    <li><b>Each eye, left then right</b><span>Set the scissor and the viewport to that eye's part of it.</span></li>
+    <li><b>vp = P &#183; V&#8315;&#185; &#183; W</b><span>The page's view-projection builder is shadowed and returns the device's matrices.</span></li>
+    <li><b>Page draw</b><span>Call the same closure that the flat page calls.</span></li>
+  </ol>
+  </div>
+  <p>Two things fork, both <em>around</em> the page's draw closure:</p>
+  <ul class="bullets">
+    <li><strong>Framebuffer + viewport.</strong> The XR loop binds the <code>XRWebGLLayer</code> framebuffer and draws once per eye, scissored to that eye's viewport rect - the scissor is what confines the page's unconditional clear, so the second eye does not wipe the first. The viewport is shadowed on the context for the duration of the call; both shadows are removed in a <code>finally</code>.</li>
+    <li><strong>View-projection.</strong> The page's view-projection (VP) builder is a top-level function on the global object, resolved at call time - so VR replaces it with a pass-through that returns <code>P &middot; V&#8315;&#185; &middot; W</code> while an eye is drawing and delegates to the original otherwise. The renderer multiplies by each draw's model matrix exactly as it always has.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="transform">
+  <h2>The world &rarr; XR transform</h2>
+  <p>Legaia measures its world in arbitrary units; a headset measures in metres. One matrix converts, for a viewer at world point <code>p</code> facing <code>yaw</code> with <code>u</code> world units per metre:</p>
+  <ol class="steps">
+    <li><b>Translate(&minus;p)</b><span>Put the viewer's world point at the origin.</span></li>
+    <li><b>Scale(1/u)</b><span>World units to metres.</span></li>
+    <li><b>RotY(&minus;yaw)</b><span>Face the viewer's heading.</span></li>
+    <li><b>MirrorX</b><span>Carry the retail screen-X flip the device matrices cannot.</span></li>
+  </ol>
+  <p>Composed right to left: <code>W = MirrorX &middot; RotY(&minus;yaw) &middot; Scale(1/u) &middot; Translate(&minus;p)</code>.</p>
+  <p>The XR reference space is <code>local-floor</code>, so the headset reports itself ~1.6 m above the physical floor - which becomes <code>1.6 &middot; u</code> world units above the scene's floor.</p>
+  <p>The <em>only</em> thing deciding whether you stand in a town or tower over a continent is <code>u</code>.</p>
+  <details class="disclosure">
+    <summary>Why the world is mirrored</summary>
+    <div class="disclosure-body">
+      <p>Both flat projections mirror screen X - the retail horizontal flip - and the fragment shader compensates with a hardcoded <code>u_normal_sign = -1</code>, because the mirror flips the handedness of the screen-space derivatives it builds its shading normal from.</p>
+      <p>An XR view-projection <em>cannot</em> mirror (the matrices come from the device), so the mirror moves into the world transform. That keeps the net world&rarr;clip determinant sign matching the flat path, and keeps the VR image oriented like the page.</p>
+      <p>Stereo is unaffected: both eyes view the same mirrored scene from their true positions, so depth and parallax are exactly as the device intends.</p>
+    </div>
+  </details>
+</section>
+
 <section class="doc-section" id="verification">
   <h2>How it is verified</h2>
   <p>Headless Chromium has no XR runtime, so the VR path is exercised against an injected mock <code>navigator.xr</code> that hands back synthetic frames with two eye views rasterising side-by-side into the page canvas. The mock pins:</p>
@@ -169,6 +226,18 @@
     <li>The engine keeps ticking under the XR loop; in first-person the rig sits at the player's feet, the scale equals mesh height over 1.7 m, and a stick push moves the <em>engine's</em> player (<code>window.__vrDebug()</code>).</li>
   </ul>
   <p class="hint">Full write-up: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/vr-mode.md" target="_blank" rel="noopener"><code>docs/subsystems/vr-mode.md</code></a>.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>In the code</h2>
+  <p>WebXR is the browser API that hands a web page a headset's display and tracking. In this page's terms, the <em>rig</em> is the tracked viewer - the headset and controllers together, placed in the game's world - and a <em>tick</em> is one step of the running game's simulation.</p>
+  <dl class="kv">
+    <dt>Where</dt><dd>The browser's three WebGL2 scene pages; native <code>play-window</code> has no VR path</dd>
+    <dt>What forks</dt><dd>Only the framebuffer / viewport and the view-projection matrix - geometry, shaders and draw order are the flat renderer's, untouched</dd>
+    <dt>Scale</dt><dd>One number, world units per metre: <code>2000</code> for the continent diorama, <code>~76</code> for human scale in a town; grips rescale live</dd>
+    <dt>Modes</dt><dd>Play page: Spectator / First-person (what Vahn sees). World overview: Diorama / On the ground</dd>
+    <dt>Retail</dt><dd>None of this exists on the disc - VR is one of the port's <a href="engine.html#fidelity">enhancements</a>, and unlike enhanced lighting or ground fog it stays off until asked for</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">

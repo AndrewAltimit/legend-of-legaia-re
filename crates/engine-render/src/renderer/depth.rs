@@ -31,6 +31,15 @@ pub(super) const DEPTH_CLEAR: f32 = 0.0;
 /// untouched, so CPU-side view-depth keys (`psx_blend::prim_depth_key`) and
 /// the shaders' `clip_pos.w` reads are unaffected.
 pub(super) fn reverse_z(mvp: glam::Mat4) -> glam::Mat4 {
+    if let Some(depth) = far_bucket_layer_depth(&mvp) {
+        let mut m = mvp;
+        for c in 0..4 {
+            let col = m.col_mut(c);
+            col.z = depth * col.w;
+        }
+        m.w_axis.z += FAR_BUCKET_LAYER_NEAR;
+        return m;
+    }
     // Rows: x, y unchanged; z' = -z + w; w' = w.  (glam is column-major.)
     glam::Mat4::from_cols(
         glam::Vec4::new(1.0, 0.0, 0.0, 0.0),
@@ -144,6 +153,52 @@ pub fn pin_to_far_bucket(mvp: glam::Mat4) -> glam::Mat4 {
         glam::Vec4::new(0.0, 0.0, 0.0, 0.0),
         glam::Vec4::new(0.0, 0.0, 1.0 - FAR_BUCKET_DEPTH, 1.0),
     ) * mvp
+}
+
+/// How many draws may overlap in the far bucket
+/// ([`pin_to_far_bucket_layer`]).
+pub const FAR_BUCKET_LAYERS: usize = 3;
+
+/// The reversed depth of each layer.
+const FAR_BUCKET_LAYER_DEPTHS: [f32; FAR_BUCKET_LAYERS] = [8.0e-5, 5.0e-5, 2.0e-5];
+
+/// What a layer's depth gains over `w`: a panel is cut where `w` falls to it,
+/// and of two panels of one layer the nearer stands in front. At the distance
+/// of a sky it is less than the step between layers.
+const FAR_BUCKET_LAYER_NEAR: f32 = 2.0e-2;
+
+/// [`pin_to_far_bucket`] for one of up to [`FAR_BUCKET_LAYERS`] draws that
+/// overlap behind the scene (`legaia_render_kernels::sky_fill::sky_backing`):
+/// layer `n` stands behind layer `n - 1`.
+///
+/// The plain bucket will not do for these. Its depth row is a multiple of the
+/// `w` row alone, so no near plane cuts a panel that runs past the eye: the
+/// panel ends on a corner at `w = 0`, the depth there is `0 / 0`, and which of
+/// two such draws wins changes from tile to tile and frame to frame. The
+/// layers stand at [`FAR_BUCKET_LAYER_DEPTHS`], behind a surface `50000` units
+/// off, and carry [`FAR_BUCKET_LAYER_NEAR`]. A layer is staged as a depth row
+/// of `-(n + 1)` times the `w` row, which no camera has, and [`reverse_z`]
+/// writes the row it is drawn with.
+pub fn pin_to_far_bucket_layer(mvp: glam::Mat4, layer: usize) -> glam::Mat4 {
+    let mark = -((layer.min(FAR_BUCKET_LAYERS - 1) + 1) as f32);
+    let mut m = mvp;
+    for c in 0..4 {
+        let col = m.col_mut(c);
+        col.z = mark * col.w;
+    }
+    m
+}
+
+/// The reversed depth of a draw [`pin_to_far_bucket_layer`] staged.
+fn far_bucket_layer_depth(mvp: &glam::Mat4) -> Option<f32> {
+    (1..=FAR_BUCKET_LAYERS)
+        .find(|&n| {
+            (0..4).all(|c| {
+                let col = mvp.col(c);
+                (col.z + n as f32 * col.w).abs() <= 1.0e-5 * col.w.abs()
+            })
+        })
+        .map(|n| FAR_BUCKET_LAYER_DEPTHS[n - 1])
 }
 
 /// Fold a constant screen-row offset into a clip matrix: `rows` PSX stage
@@ -370,6 +425,64 @@ mod reverse_z_tests {
             );
             assert!(depth < wall.z / wall.w, "near {near} {p}");
             assert_eq!((a.x, a.y, a.w), (b.x, b.y, b.w));
+        }
+    }
+
+    /// The mesh shader knows the ground grid's draw by its depth row
+    /// (`draw_far_pinned`): a small multiple of the `w` row, of its own sign, on
+    /// every column; an unpinned camera's runs against it.
+    #[test]
+    fn a_pinned_matrix_is_told_by_its_depth_row() {
+        let told = |m: glam::Mat4| {
+            let (z, w) = (m.row(2), m.row(3));
+            (0..3).all(|i| z[i] * w[i] >= 0.0 && z[i].abs() <= w[i].abs() * 1.0e-4)
+        };
+        let proj = glam::camera::rh::proj::directx::perspective(1.0, 4.0 / 3.0, 4.0, 1_000_000.0);
+        for k in 0..64 {
+            let a = k as f32 * 0.37;
+            let view = glam::camera::rh::view::look_at_mat4(
+                glam::Vec3::new(5000.0 * a.sin(), 90.0 * k as f32, 5000.0 * a.cos()),
+                glam::Vec3::new(37.0, 0.0, 1.0),
+                glam::Vec3::Y,
+            );
+            assert!(told(reverse_z(pin_to_far_bucket(proj * view))), "{k}");
+            assert!(!told(reverse_z(proj * view)), "{k}");
+            // ...on each layer, and no point of one reaches the next.
+            let layers = [0, 1, 2].map(|n| reverse_z(pin_to_far_bucket_layer(proj * view, n)));
+            assert!(layers.iter().all(|&m| told(m)), "{k}");
+            let depths = layers.map(|m| {
+                let mut span = (f32::INFINITY, f32::NEG_INFINITY);
+                for p in [
+                    [0.0, 0.0],
+                    [9000.0, 0.0],
+                    [-7000.0, 5445.0],
+                    [311.0, -846.0],
+                ] {
+                    let c = m * glam::Vec4::new(p[0], p[1], p[0] * 0.7, 1.0);
+                    // Nearer than a sky is seen at, the near plane's share
+                    // of the depth is more than a step.
+                    if c.w < 1000.0 {
+                        continue;
+                    }
+                    span = (span.0.min(c.z / c.w), span.1.max(c.z / c.w));
+                }
+                span
+            });
+            assert!(
+                depths[0].0 > depths[1].1 && depths[1].0 > depths[2].1,
+                "{k}"
+            );
+            assert!(depths[2].0 > DEPTH_CLEAR, "{k}");
+            // ...and the near plane cuts it before the eye.
+            for m in layers {
+                // The depth row where the `w` row is zero.
+                let col = (0..3)
+                    .map(|c| m.col(c))
+                    .max_by(|a, b| a.w.abs().total_cmp(&b.w.abs()))
+                    .unwrap();
+                let at_eye = m.w_axis.z - m.w_axis.w * (col.z / col.w);
+                assert!((at_eye / FAR_BUCKET_LAYER_NEAR - 1.0).abs() < 0.01, "{k}");
+            }
         }
     }
 

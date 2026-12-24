@@ -953,7 +953,7 @@ is disclosed at its tag and is waived by the drift gate.
 
 ## Actor VM bytecode source
 
-`FUN_801D6628` is the actor / sprite VM, the first VM ported and the `Host` trait shape that later
+`FUN_801D6628` is the window-widget VM, the first VM ported and the `Host` trait shape that later
 VM ports follow. Its interpreter is `legaia_engine_vm::run`. To reach its seven tagged addresses a
 host needs a bytecode source, because running the interpreter on invented operands would be a fake
 wire.

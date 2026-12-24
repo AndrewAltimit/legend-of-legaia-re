@@ -282,7 +282,9 @@ pub struct WorldToggles {
     /// (`460` / `462` on every pass). Against the four Mednafen summon
     /// recordings it lifts the step agreement through `0x33..0x35` on Nighto,
     /// Swordie and Theeder and leaves Orb's, and the default ladder seed keeps
-    /// every milestone. On PCSX-Redux's timing the census read those states a
+    /// every milestone. The console table prices that census directly
+    /// (`frame_clock`, the arm [`Self::battle_console_twin_cost`] opens).
+    /// On PCSX-Redux's timing the census read those states a
     /// step over retail's ring, so that timing keeps the row either way.
     /// `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` lowers it on a native session.
     pub battle_summon_opening_census: bool,
@@ -313,8 +315,8 @@ pub struct WorldToggles {
     /// the Super Arts' voiced commit passes over the step-`4` edge as
     /// retail's are (`battle-stage-camera/frame-cost-gpu.md`, an art's keyframe
     /// decode).
-    /// It also prices the results sequencer's two heavy passes, the pose
-    /// pick's and the results frame's (`frame_clock::VICTORY_PICK_PASS_WORK`),
+    /// It also prices the results sequencer's two heavy passes, the
+    /// voice banks' install and the results frame's (`frame_clock::VICTORY_BANK_PASS_WORK`),
     /// so the win pose's commit pass crosses the step-`4` edge as retail's.
     /// The native session sets it either way from `LEGAIA_BATTLE_ME_DECODE`.
     pub battle_me_decode_cost: bool,
@@ -718,6 +720,16 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_EXACT_PATHS=0` / `=1` over the default.
     pub field_cost_exact_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price the actor tick passes by
+    /// what each entry runs, rather than at class means over a count of the
+    /// live channels: every script actor and placed object by its cull,
+    /// height and clip arms, the ambient emitter by its gate, and the pager's
+    /// idle call on a frame with no box
+    /// ([`World::field_tick_path_cycles`](super::World::field_tick_path_cycles)).
+    /// On by default; a timing model like [`Self::field_cost_placed_walk`],
+    /// so [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_TICK_PATHS=0` / `=1` over the default.
+    pub field_cost_tick_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the field party HUD's panel
     /// into the frame whose player tick builds it (`FUN_801D0D38`, a host's
     /// [`World::note_field_hud_drawn`](super::World::note_field_hud_drawn)).
@@ -981,9 +993,8 @@ pub struct WorldToggles {
     /// (draw kind `4`, `+0x9E & 0x6000` clear) as [`Self::field_cost_sprite_vm`]
     /// prices a sprite-arm part's: the waiting tick plus a price a pass of
     /// the move-VM dispatch loop, since both run the one part tick
-    /// `FUN_80021DF4`. Off by default (it moves the `uru` films further from
-    /// retail's steps; `docs/subsystems/engine/decided-defaults.md`); a
-    /// timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// `FUN_80021DF4`. On by default
+    /// (`docs/subsystems/engine/decided-defaults.md`); a timing model, so [`Self::pin_retail`] leaves it alone; the native
     /// session takes `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the
     /// default.
     pub field_cost_default_arm_vm: bool,
@@ -995,6 +1006,28 @@ pub struct WorldToggles {
     /// the native session takes `LEGAIA_FIELD_COST_STATIC_ARM_PATHS=0` /
     /// `=1` over the default.
     pub field_cost_static_arm_paths: bool,
+    /// Under [`Self::field_cost_placed_outcomes`], price a placed object
+    /// off its actor's live words rather than its record's spawn values: the
+    /// render scale `+0x72` its vertices are projected at (`0` links every
+    /// primitive) and the colour word `+0x74` that picks its leaves. A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_PLACED_LIVE=0` / `=1` over the default.
+    pub field_cost_placed_live: bool,
+    /// Under [`Self::field_cost_placed_outcomes`], price a placed object's
+    /// own path by the static arm's branches
+    /// (`field_frame_units::placed_static_arm_cycles`: the on-screen probe's
+    /// exit, the scaled set-up, the camera-relative matrix) rather than one
+    /// mean an object. A timing model, so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_PLACED_STATIC_ARM=0`
+    /// / `=1` over the default.
+    pub field_cost_placed_static_arm: bool,
+    /// Under [`Self::field_cost_exact_paths`], price two more steps by their
+    /// branches: an in-box decoration cell whose record the window drops
+    /// ([`ViewCells::decoration_drop_cycles`](legaia_engine_scene::field_view_window::ViewCells::decoration_drop_cycles))
+    /// and a depth-sorted ground cell's corner maximum. A timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_CELL_BRANCHES=0` / `=1` over the default.
+    pub field_cost_cell_branches: bool,
     /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
     /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
     /// first run to the frame whose tick spawns it, rather than one mean
@@ -1083,7 +1116,9 @@ pub struct WorldToggles {
     /// `legaia_engine_system::pause_wipe`), and while a door's field init
     /// loads the next scene (`World::field_init_hold`,
     /// `legaia_engine_system::mode_entry_init::door_field_init_hold_vsyncs`).
-    /// Off, under `pin_retail`, runs the holds as the captures measure them.
+    /// Off, under `pin_retail`, runs the holds as the captures measure them,
+    /// and with them the black waits around the Load and Save screens
+    /// (`SaveSelectSession::open_from_menu`), which are no loads.
     pub skip_load_holds: bool,
     /// The game reads the pad on the vsync it is pressed (port, on by
     /// default). Retail samples the libpad buffer once a frame, at the end of
@@ -1570,6 +1605,7 @@ impl WorldToggles {
             field_vram_carry: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
+            field_cost_tick_paths: true,
             field_cost_hud: true,
             field_cost_box: true,
             field_cost_crawl: true,
@@ -1598,8 +1634,11 @@ impl WorldToggles {
             field_cost_default_arm_paths: true,
             part_teardown_walk: true,
             field_cost_sprite_vm: true,
-            field_cost_default_arm_vm: false,
+            field_cost_default_arm_vm: true,
             field_cost_static_arm_paths: true,
+            field_cost_placed_live: true,
+            field_cost_placed_static_arm: false,
+            field_cost_cell_branches: false,
             field_cost_plain_part_vm: false,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,

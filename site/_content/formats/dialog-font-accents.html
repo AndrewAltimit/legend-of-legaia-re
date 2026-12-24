@@ -1,0 +1,122 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; dialog font: accented letters</div>
+  <h1>Dialog font: accented letters <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">The font sheet has room for accented letters, and part of that room is filled. The USA and the European discs fill it differently. This page lists the cells of each, how the European versions draw them, and the font that the patcher installs for translations.</p>
+</header>
+
+<section class="doc-section" id="accented-cells">
+  <h2>Accented Latin cells</h2>
+  <p>The sheet indexes every byte <code>0x20..=0xFF</code>, so the cells above <code>0x7E</code> are ordinary glyph cells. Their contents differ per build. A cell is usable only if it has ink and a non-zero entry in the width table.</p>
+
+</section>
+
+<section class="doc-section" id="the-retail-usa-page">
+  <h2>The retail USA page</h2>
+  <p>The USA font TIM (<code>PROT.DAT</code> <code>0x7F40</code>) has ink in 32 of the 128 high cells.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Cells</th><th>Glyphs</th><th>Position</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x80..=0x90</code>, <code>0x95..=0x9A</code></td><td><code>&Ccedil; &uuml; &eacute; &acirc; &auml; &agrave; &aring; &ccedil; &ecirc; &euml; &egrave; &iuml; &icirc; &igrave; &Auml; &Aring; &Eacute; &ograve; &ucirc; &ugrave; &yuml; &Ouml; &Uuml;</code></td><td>IBM CP437</td></tr>
+      <tr><td><code>0x9C</code>, <code>0x9F</code></td><td><code>&oelig;</code>, <code>&Yuml;</code></td><td>the page's own</td></tr>
+      <tr><td><code>0xA0..=0xA4</code></td><td><code>&iacute; &oacute; &uacute; &ntilde; &Ntilde;</code></td><td>one cell below CP437</td></tr>
+      <tr><td><code>0xA7</code>, <code>0xAC</code></td><td><code>&iquest;</code>, <code>&iexcl;</code></td><td>one cell below CP437</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Cells with a zero advance</p>
+    <p>The width table gives 26 of the 32 a zero advance, so such a glyph draws and the next letter lands one pixel to its right, on top of it. Conversely the width table's <code>0xC0..=0xFF</code> entries follow an ISO 8859-1 shape (<code>&Agrave;..&Aring;</code> 8, <code>&AElig;</code> 13, <code>&Igrave;..&Iuml;</code> 4, <code>&agrave;..&aring;</code> 7) over cells that carry no ink at all.</p>
+  </aside>
+  <p>Retail text hardly reaches either half. In the USA text export, high cell bytes occur only in spell-table entries past the named spells (<code>0x81</code>, <code>0xA8..=0xAB</code>) and in three scene-dialog lines. And <code>0xC0..=0xCF</code> are two-byte dialog opcodes, never glyphs, so those cells are unreachable from text.</p>
+  <p>The page is the same byte-for-byte in VRAM <code>(896, 0)</code> across five captured mednafen states from different phases, and the in-RAM width table matches <code>SCUS_942.54</code>, so the game draws the glyphs stored on the disc. The counts are pinned by <code>crates/patcher/tests/translation_accent_font_real.rs</code>.</p>
+
+</section>
+
+<section class="doc-section" id="the-pal-page">
+  <h2>The PAL page</h2>
+  <p>The official French, German and Italian discs carry the font TIM at the same <code>PROT.DAT</code> offset (member 3 of the same boot pack). It is a different, smaller drawing of every glyph, ASCII included.</p>
+  <ul class="bullets">
+    <li>One cell differs between them. The three PAL pages differ from each other only in <code>0x24</code>. That cell is the level mark the monster archive's <code>$N</code> variant suffix draws (<code>Gimard $2</code>): &ldquo;Lv&rdquo; on the USA, German and Italian pages, &ldquo;Nv&rdquo; on the French one.</li>
+    <li>High cells: they follow CP437 for <code>0x80..=0xA5</code>, add <code>&ordf; &ordm; &iquest; &iexcl;</code> at <code>0xA6 0xA7 0xA8 0xAD</code>, and draw accented capitals and <code>&szlig;</code> at <code>0xB5..=0xB7</code> (<code>&Aacute; &Acirc; &Agrave;</code>) and in <code>0xD3..=0xEB</code>, mostly at their CP850 positions (<code>&Euml; &Egrave; &Iacute; &Igrave; &Oacute; &szlig; &Ocirc; &Ograve; &Uacute; &Ucirc; &Ugrave;</code>).</li>
+    <li>Three capitals differ from CP850. <code>&Ecirc;</code>, <code>&Icirc;</code> and <code>&Iuml;</code> sit at <code>0xD5</code>, <code>0xDD</code> and <code>0xDF</code> instead.</li>
+    <li>Ligatures: the page draws <code>&oelig;</code> at <code>0x9C</code> and <code>&OElig;</code> at <code>0x9D</code>.</li>
+  </ul>
+  <aside class="callout callout-warn">
+    <p class="callout-title">PAL placeholder boxes</p>
+    <p>PAL text writes <code>&Icirc;</code> as <code>0xD7</code> and <code>&deg;</code> as <code>0xF8</code>. Both are cells the PAL page leaves as a placeholder box labelled with the cell's own hex, and retail PAL draws that box: no PAL executable remaps either byte.</p>
+  </aside>
+
+</section>
+
+<section class="doc-section" id="the-pal-renderer">
+  <h2>The PAL renderer</h2>
+  <p>The four PAL executables (<code>SCES_019.44</code> French, <code>.45</code> German, <code>.46</code> Italian, <code>.47</code> Spanish) share one text renderer, the sibling of <code>FUN_80036888</code>. The code is the same in each and differs only in data addresses (French entry <code>0x80037088</code>; German / Italian / Spanish glyph emits at <code>0x80037688</code> / <code>0x800378BC</code> / <code>0x800378EC</code>).</p>
+  <p>Every dialog, menu and crawl string reaches it: the French field overlay (PROT 0897) calls it from 41 sites, the menu overlay (0899) from 151.</p>
+  <p>It addresses each glyph cell straight from the byte, <code>u = (b &amp; 0xF) &lt;&lt; 4</code>, <code>v = (b &amp; 0xF0) - 0x20</code> (French <code>0x800373B4..0x800373E0</code>), after one pass through the string preprocessor (French <code>0x80036BB4</code>, the <code>FUN_80036514</code> sibling) into the line buffer <code>0x800749CC</code>.</p>
+  <p>Two differences from the USA path live in the same code:</p>
+  <ul class="bullets">
+    <li>The French ligature fold: only the French preprocessor folds the two-letter sequences <code>oe</code> to <code>0x9C</code> (<code>&oelig;</code>) and <code>OE</code> to <code>0x9D</code> (<code>&OElig;</code>) before drawing (<code>0x80036D14..0x80036D5C</code>, and again inside substituted names). The French script spells <code>coeur</code> with both letters (no lifted French line carries <code>0x9C</code> or <code>0x9D</code>), so the ligature exists only on screen. The fold is unconditional, so it fires inside any word with that letter pair.</li>
+    <li>An x-tab escape: in all four PAL renderers <code>0xC1 n</code> with <code>n &gt;= 8</code> sets the pen to the line's start x plus <code>n</code> (French <code>0x80037138..0x8003714C</code>). The French and Italian preprocessors pass such a pair through unexpanded (French <code>0x80036DD0..0x80036DF8</code>, Italian <code>0x80037374..0x8003739C</code>), where <code>n &lt; 8</code> and <code>n = 0x63</code> still select a name.</li>
+  </ul>
+  <details class="disclosure"><summary>Evidence that nothing remaps <code>0xD7</code> or <code>0xF8</code></summary><div class="disclosure-body">
+    <ul class="bullets">
+      <li>The preprocessor rewrites <code>^x</code> to a <code>0xCE</code> escape and <code>0xFF</code> to <code>0xCF</code>, and expands the <code>0xC1..=0xC7</code> substitutions, exactly as the USA one does.</li>
+      <li>Every <code>0xD7</code> / <code>0xF8</code> immediate in each of the four PAL executables sits at the same instruction shape as in <code>SCUS_942.54</code> (the same sequence of opcode, register and value).</li>
+      <li>The French copies of the field, battle and menu overlays (PROT 0897..0899) add none.</li>
+      <li>None of those images carries a byte-translation table: no 128-byte window over <code>0x80..=0xFF</code> that maps most bytes to themselves and one to another.</li>
+      <li>The width table (French <code>0x80074718</code>) gives <code>0xD7</code> an I's width of 3 and <code>0xF8</code> a width of 5, so the box advances 4 or 6 pixels and the next letter overprints its right edge.</li>
+      <li>A cold-boot capture of the French disc confirms it: <code>autorun_pal_glyph_cells.lua</code> rewrites the first three letters of every string the renderer draws to <code>0xD7</code>, <code>0xF8</code> and <code>0xDD</code>, and the prologue crawl shows the <code>D7</code> and <code>F8</code> boxes beside a correct <code>&Icirc;</code> from <code>0xDD</code>.</li>
+    </ul>
+  </div></details>
+
+</section>
+
+<section class="doc-section" id="the-layout">
+  <h2>Shared tool layout</h2>
+  <p><code>legaia_font::latin::LATIN_CELLS</code> is the one byte-to-character table the <a href="../tooling/translation.html">translation tools</a> share: the importer's accent fold, the lift's <code>--fold-accents</code>, the accent font below, and the translation workbench's palette and fixes all read it.</p>
+  <p>It follows the byte values the PAL discs write - CP437 for the lowercase block and the capitals CP437 has, CP850 for the rest - so text lifted from a <a href="../tooling/pal-localizations.html">PAL disc</a> and text typed by hand land on the same cells.</p>
+  <p>Three cells are chosen by the tools, because CP850&rsquo;s cell for <code>&atilde;</code> / <code>&Atilde;</code> sits in the opcode window and CP850 has no <code>&OElig;</code>:
+  <code>&atilde;</code> is <code>0x9B</code>, <code>&Atilde;</code> is <code>0xD0</code>, <code>&OElig;</code> is <code>0x9E</code>.</p>
+  <p><code>&oelig;</code> and <code>&Yuml;</code> stay where the USA page already draws them. The PAL page's own <code>&OElig;</code> is at <code>0x9D</code>, but no PAL text writes that byte - only the French ligature fold produces it, at draw time. The layout's <code>0x9E</code> therefore conflicts with no lifted text; a lifted French line keeps <code>oe</code> as two letters.</p>
+
+</section>
+
+<section class="doc-section" id="the-accent-font">
+  <h2>The accent font</h2>
+  <p>The <strong>accent font</strong> is a patch-time rebuild of every layout cell on the user's own disc, so accented text draws. For each cell with a recipe it does three things:</p>
+  <ol class="bullets">
+    <li>It copies the base letter out of the same page (<code>e</code> for <code>&eacute;</code>, <code>A</code> for <code>&Aacute;</code>, a dotless <code>i</code> for <code>&iacute;</code>).</li>
+    <li>It paints a small diacritic mask above the letter (below it, for the cedilla).</li>
+    <li>It sets the cell's width-table entry to the base letter's own advance.</li>
+  </ol>
+  <p>The recipes follow the retail glyphs' own conventions:</p>
+  <ul class="bullets">
+    <li>A capital shifts down as far as its mark needs, the way the retail <code>&Eacute;</code> and <code>&Auml;</code> cells do.</li>
+    <li>Ligatures (<code>&aelig; &AElig; &oelig; &OElig;</code>) join two base letters with a one-column overlap.</li>
+    <li><code>&iquest;</code> and <code>&iexcl;</code> are <code>?</code> and <code>!</code> turned half a turn onto the descender line.</li>
+    <li><code>&szlig;</code> and <code>&deg;</code> are drawn from masks.</li>
+    <li>Every mark pixel is drawn in the page&rsquo;s two ink indices, <code>15</code> fill and <code>14</code> shadow, with the shadow as the fill dilated one pixel right, down and diagonally - the rule every retail glyph but three follows.</li>
+  </ul>
+  <p>The result is a function of the input page alone, so no glyph bytes are committed: the patch ships recipes and masks, and the pixels come from the disc being patched.</p>
+  <p>It is written as two same-size in-place edits: the rebuilt image rows of the font TIM in <code>PROT.DAT</code>, and the 256-byte width table in <code>SCUS_942.54</code>. ASCII cells and every other width entry are untouched.</p>
+  <p>A disc carries the font when rebuilding it from the disc's own page reproduces every layout cell and width, which is how an import finds it already present (<code>legaia_font::accent_font::accent_font_state</code>).</p>
+  <p>Not covered: Latin letters with no cell in the layout (Polish <code>&#322; &#261; &#281;</code>, Czech <code>&#269; &#345;</code>) fold to ASCII, and Cyrillic, Greek and CJK need more cells than the 224-cell sheet has - a second glyph bank and a multi-byte encoding in the renderer.</p>
+  <p>How a pack asks for the accent font, and how the tools report characters that will not draw, is on the <a href="../tooling/translation.html">translation pack</a> page.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="mes.html">MES dialog</a>
+    <a href="tim.html">PSX TIM</a>
+    <a href="../subsystems/renderer.html">Renderer</a>
+    <a href="../subsystems/script-vm.html">Field script VM (dialogue)</a>
+    <a href="../subsystems/save-screen.html">Save screen</a>
+  </div>
+  <div class="see-also">
+    <span class="see-also-label">Tooling</span>
+    <a href="../tooling/translation.html">Translation / language packs</a>
+    <a href="../tooling/rom-patcher.html">ROM patcher</a>
+    <a href="../tooling/extraction.html">Extraction pipeline</a>
+  </div>
+</section>

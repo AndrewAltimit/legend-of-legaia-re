@@ -248,7 +248,9 @@ pub struct FlatQuad {
     /// gradient. Everything flat leaves it `None`.
     pub gouraud: Option<[[u8; 4]; 4]>,
     pub semi_transparent: bool,
-    /// ABR blend mode 0..=3 (only consulted when `semi_transparent`).
+    /// ABR blend mode 0..=3 (only consulted when `semi_transparent`), with
+    /// [`ABR_DITHER_DOWN`] added where the quad's draw-mode packet clears the
+    /// dither bit.
     pub abr_mode: u8,
     pub ot_index: u32,
     /// Per-corner scene depth, for the one screen primitive that must hide
@@ -1061,6 +1063,11 @@ pub const FLAG_BLENDED_POLY: u32 = 8;
 /// quad takes [`FLAG_BLENDED_POLY`] as one behind the chrome does; the bit
 /// never reaches a vertex.
 pub const TPAGE_DITHER_UP: u16 = 1 << 9;
+/// A [`FlatQuad::abr_mode`] bit on a semi-transparent Gouraud quad whose own
+/// draw-mode packet leaves the dither bit clear: the pause wipe's bands
+/// (`0xE100005E`, `FUN_8003479C`). The other blended Gouraud fills on record
+/// raise it.
+pub const ABR_DITHER_DOWN: u8 = 4;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
 /// packet that lowers the dither bit: retail's `0` and `1`, and the one the
 /// port stands a window box in to keep it behind its own words.
@@ -1090,6 +1097,13 @@ pub const FLAG_UNDITHERED: u32 = 0x1000;
 /// `flags` bit set when a quad's vertices stand on its packet's box, for the
 /// fragment to keep the pixels the PCSX-Redux walk fills ([`walks_whole`]).
 pub const FLAG_WALK_BOXED: u32 = 0x2000;
+
+/// `flags` bit set when each half of a quad the PCSX-Redux instrument splits
+/// covers its packet's box on its own, for the fragment to keep the pixels
+/// that half's walk fills. A shared edge standing on a whole column opens its
+/// span there under the emulator's truncated slope, a pixel ahead of the host's
+/// fill rule, and a folded quad's halves overlap.
+pub const FLAG_HALVES_BOXED: u32 = 0x4000;
 
 /// The nearest-drawn stretch of a frame's ordering table that a draw-mode
 /// packet with the dither bit down leaves undithered: every entry from `0`
@@ -1157,13 +1171,14 @@ pub fn gpu_draws_quad(q: [(i16, i16); 4], redux: bool) -> bool {
     })
 }
 
-/// The frame's screen packets as the GPU takes them: a quad with a
-/// coordinate outside the signed 11-bit field is wrapped onto it
-/// ([`gpu_vertex_field`]) and then drawn or skipped by the rule the frame
-/// is drawn under ([`gpu_draws_quad`]). Retail's emitters store whole
+/// The frame's screen packets as the GPU takes them: a coordinate outside the
+/// signed 11-bit field is wrapped onto it ([`gpu_vertex_field`]), and every
+/// quad is then drawn or skipped by the rule the frame is drawn under
+/// ([`gpu_draws_quad`]). Retail's emitters store whole
 /// halfwords, so a point the projector clamped to `-1024` and a builder
 /// then offset (Theeder's beam core glow, `x - 2`) reaches the GPU on the
-/// far side of the screen. A quad inside the field is left as it is. PSX
+/// far side of the screen. A quad inside the field can be past the size limit
+/// too: Turning Laser's glow runs from `(183, 130)` to `(-1024, 1023)`. PSX
 /// mode only: the clean frame keeps the geometry the emitter meant.
 pub fn gpu_wrap_packets(prims: &mut Vec<ScreenPrim>, redux: bool) {
     prims.retain_mut(|p| {
@@ -1171,12 +1186,8 @@ pub fn gpu_wrap_packets(prims: &mut Vec<ScreenPrim>, redux: bool) {
             ScreenPrim::Flat(q) => &mut q.xy,
             ScreenPrim::Textured(q) => &mut q.xy,
         };
-        let wrapped = xy.map(|(x, y)| (gpu_vertex_field(x), gpu_vertex_field(y)));
-        if wrapped == *xy {
-            return true;
-        }
-        *xy = wrapped;
-        gpu_draws_quad(wrapped, redux)
+        *xy = xy.map(|(x, y)| (gpu_vertex_field(x), gpu_vertex_field(y)));
+        gpu_draws_quad(*xy, redux)
     });
 }
 
@@ -1433,6 +1444,49 @@ pub fn append_geometry_each_cut(
     }
 }
 
+/// Join each stretch of [`append_geometry_each`]'s primitives that one draw
+/// paints alike: neighbours in the list, at one [`ScreenPrim::scene_key`],
+/// untextured, of one adding or subtracting blend. Such a blend gives the same
+/// pixel in any order, so the stretch is one run at one place in the sort. A
+/// rain streak's line walk is some hundred one-pixel quads, and a host that
+/// orders every sorted primitive against the others takes the streak as one.
+///
+/// `spans` holds each primitive's index and runs, the last of `geo.runs` in
+/// order; a joined stretch keeps its first primitive's index.
+pub fn join_plain_sorted(
+    geo: &mut OverlayGeometry,
+    prims: &[ScreenPrim],
+    spans: &mut Vec<(usize, std::ops::Range<usize>)>,
+) {
+    let Some(first) = spans.first().map(|(_, r)| r.start) else {
+        return;
+    };
+    let plain = |k: usize| match (&prims[k], prims[k].blend_class()) {
+        (ScreenPrim::Flat(_), c @ BlendClass::Semi(1..=3)) => {
+            Some((c, prims[k].scene_key()?.to_bits()))
+        }
+        _ => None,
+    };
+    let tail = geo.runs.split_off(first);
+    let mut open = None;
+    for (k, runs) in std::mem::take(spans) {
+        let own = &tail[runs.start - first..runs.end - first];
+        let state = plain(k).filter(|_| own.len() == 1);
+        if state.is_some()
+            && state == open
+            && let Some(last) = geo.runs.last_mut()
+            && last.index_start + last.index_count == own[0].index_start
+        {
+            last.index_count += own[0].index_count;
+            continue;
+        }
+        open = state;
+        let from = geo.runs.len();
+        geo.runs.extend_from_slice(own);
+        spans.push((k, from..geo.runs.len()));
+    }
+}
+
 /// Which of an untextured primitive's corners are drawn to the display's
 /// edge, so a widened view carries them to its own edge
 /// ([`build_geometry_widened`]): the edge corners of an upright-sided quad
@@ -1671,9 +1725,13 @@ fn push_prim(
                 // its own for the blend, and every Gouraud one on record keeps
                 // the dither up there, in the chrome buckets too: the attached
                 // lights (`0xE100023E`), the credits' fade bands
-                // (`0xE1000255`), the dialog fill.
+                // (`0xE1000255`), the dialog fill. The pause wipe's bands
+                // are the exception ([`ABR_DITHER_DOWN`]).
                 match (q.gouraud.is_some(), q.semi_transparent) {
                     (false, _) => 0,
+                    (true, true) if q.abr_mode & ABR_DITHER_DOWN != 0 => {
+                        FLAG_GOURAUD | FLAG_UNDITHERED
+                    }
                     (true, true) => FLAG_GOURAUD,
                     (true, false) => gouraud_flags(q.ot_index),
                 },
@@ -1738,7 +1796,9 @@ pub type QuadTris = [[f32; 2]; 6];
 /// [`run_tris`]), and - semi-transparent - none of them overlaps a triangle
 /// already in it. A semi run draws in two passes (STP-clear texels, then the
 /// blend), so quads that share no pixel draw the same in one run as in two;
-/// opaque quads draw in order within one draw as across several. Overlap is
+/// opaque quads draw in order within one draw as across several, and so do
+/// untextured semi ones (`true` in the third field), which the first pass
+/// leaves out: a stretch of those joins with no test. Overlap is
 /// the triangles' interiors (a separating axis), so two cells of one drop
 /// shadow that only share an edge merge: the rasteriser's fill rule gives
 /// each pixel on it to one of them either way. A host drawing primitives
@@ -1746,19 +1806,23 @@ pub type QuadTris = [[f32; 2]; 6];
 /// draws a stretch of them with one draw per merged run. `chain` is working
 /// storage.
 pub fn merge_disjoint_runs(
-    runs: impl IntoIterator<Item = (DrawRun, Option<QuadTris>)>,
+    runs: impl IntoIterator<Item = (DrawRun, Option<QuadTris>, bool)>,
     out: &mut Vec<DrawRun>,
     chain: &mut Vec<QuadTris>,
 ) {
     let mut open = false;
-    for (r, tris) in runs {
+    let mut plain = false;
+    for (r, tris, untextured) in runs {
         if open
             && let Some(t) = tris
             && let Some(last) = out.last_mut()
             && last.class == r.class
             && last.index_start + last.index_count == r.index_start
-            && (r.class == BlendClass::Opaque || !chain.iter().any(|c| quads_meet(c, &t)))
+            && (r.class == BlendClass::Opaque
+                || (plain && untextured)
+                || !chain.iter().any(|c| quads_meet(c, &t)))
         {
+            plain &= untextured;
             last.index_count += r.index_count;
             chain.push(t);
             continue;
@@ -1767,6 +1831,7 @@ pub fn merge_disjoint_runs(
         chain.clear();
         chain.extend(tris);
         open = tris.is_some();
+        plain = untextured;
     }
 }
 
@@ -2148,6 +2213,14 @@ mod gpu_wrap_tests {
         gpu_wrap_packets(&mut redux, true);
         assert_eq!(redux.len(), 2);
         assert_eq!(redux[0].corners()[2], (1022, 1023));
+        // Turning Laser's glow lies inside the field and past the limit, its
+        // third corner negative: both skip it.
+        let laser = [(183, 130), (185, 130), (-1024, 1023), (-1022, 1023)];
+        for rule in [false, true] {
+            let mut prims = vec![glow(laser)];
+            gpu_wrap_packets(&mut prims, rule);
+            assert!(prims.is_empty());
+        }
         // A negative second corner past the limit drops it there too.
         assert!(!gpu_draws_quad(
             [(1022, 0), (-10, 0), (1022, 9), (0, 9)],
@@ -2415,6 +2488,44 @@ mod tests {
         }
     }
 
+    /// One key's untextured additive quads join; another key, a textured quad
+    /// and an averaging blend each keep their own run.
+    #[test]
+    fn join_plain_sorted_takes_a_streak_as_one() {
+        let flat = |key: f32, abr_mode: u8| {
+            ScreenPrim::Flat(FlatQuad {
+                xy: [(0, 0), (1, 0), (0, 1), (1, 1)],
+                color: [0x40; 4],
+                gouraud: None,
+                semi_transparent: true,
+                abr_mode,
+                ot_index: 1,
+                depth: Some(CornerDepth::new([0.5; 4]).with_scene_key(key)),
+            })
+        };
+        let prims = [
+            tex(10),
+            flat(7.0, 1),
+            flat(7.0, 1),
+            flat(7.0, 1),
+            flat(9.0, 1),
+            flat(9.0, 0),
+            flat(9.0, 0),
+        ];
+        let mut geo = OverlayGeometry::default();
+        let mut spans = Vec::new();
+        append_geometry_each(&mut geo, &prims, 320, 240, 1.0, |k, r| spans.push((k, r)));
+        let quads = geo.indices.len();
+        join_plain_sorted(&mut geo, &prims, &mut spans);
+        assert_eq!(
+            spans,
+            vec![(0, 0..1), (1, 1..2), (4, 2..3), (5, 3..4), (6, 4..5)]
+        );
+        let counts: Vec<_> = geo.runs.iter().map(|r| r.index_count / 6).collect();
+        assert_eq!(counts, vec![1, 3, 1, 1, 1]);
+        assert_eq!(geo.indices.len(), quads);
+    }
+
     /// Staged one run each, quads that share only an edge or a corner merge
     /// into one run; one that overlaps a quad already merged, a run of
     /// another class, or a run with no triangles starts a new one.
@@ -2437,19 +2548,32 @@ mod tests {
         let mut geo = OverlayGeometry::default();
         let mut spans = Vec::new();
         append_geometry_each(&mut geo, &prims, 320, 240, 1.0, |_, r| spans.push(r));
-        let runs: Vec<_> = geo.runs.iter().map(|r| (*r, run_tris(&geo, r))).collect();
-        assert!(runs.iter().all(|(_, t)| t.is_some()));
+        let runs: Vec<_> = geo
+            .runs
+            .iter()
+            .map(|r| (*r, run_tris(&geo, r), false))
+            .collect();
+        assert!(runs.iter().all(|(_, t, _)| t.is_some()));
         let (mut out, mut chain) = (Vec::new(), Vec::new());
         merge_disjoint_runs(runs.iter().copied(), &mut out, &mut chain);
         assert_eq!(
             out.iter().map(|r| r.index_count / 6).collect::<Vec<_>>(),
             vec![3, 2]
         );
+        // Untextured, the overlapping ones join too.
+        let plain = runs.iter().map(|&(r, t, _)| (r, t, true));
+        out.clear();
+        merge_disjoint_runs(plain, &mut out, &mut chain);
+        assert_eq!(out.len(), 1);
         // Two quads over each other wholly off the screen draw no pixel.
         let off = [quad(400, 0, 8), quad(402, 2, 8)];
         let mut g = OverlayGeometry::default();
         append_geometry_each(&mut g, &off, 320, 240, 1.0, |_, _| {});
-        let r: Vec<_> = g.runs.iter().map(|r| (*r, run_tris(&g, r))).collect();
+        let r: Vec<_> = g
+            .runs
+            .iter()
+            .map(|r| (*r, run_tris(&g, r), false))
+            .collect();
         let mut o = Vec::new();
         merge_disjoint_runs(r, &mut o, &mut chain);
         assert_eq!(o.len(), 1);

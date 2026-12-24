@@ -831,6 +831,16 @@ impl LegaiaRuntime {
             .map_or(0, |m| m.positions.len() as u32)
     }
 
+    /// The rings' link runs in PSX mode (`FishingVenue::ripple_link_runs`),
+    /// over their own index list, as [`Self::play_mg_baka_scene_link_runs`]
+    /// names them.
+    pub fn play_mg_fishing_ripple_link_runs(&self) -> Vec<u32> {
+        self.fishing_ripple_mesh()
+            .and(self.scene_host.host())
+            .map(|h| VenueRunSpan::words(&h.world.minigames.fishing_venue.ripple_link_runs()))
+            .unwrap_or_default()
+    }
+
     /// Ripple vertex positions, `[x, y, z]` raw retail world (Y down).
     pub fn play_mg_fishing_ripple_positions(&self) -> Vec<f32> {
         self.fishing_ripple_mesh()
@@ -1534,6 +1544,13 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// `LegaiaMinigames::dance_env_flat_rgba_cued`: the PSX-mode colours.
+    pub fn play_mg_dance_env_flat_rgba_cued(&self) -> Vec<u8> {
+        self.minigame_art()
+            .map(|a| a.dance_env_flat_rgba_cued())
+            .unwrap_or_default()
+    }
+
     /// `LegaiaMinigames::dance_env_normals`.
     pub fn play_mg_dance_env_normals(&self) -> Vec<f32> {
         self.minigame_art()
@@ -1568,6 +1585,13 @@ impl LegaiaRuntime {
     pub fn play_mg_dance_marker_flat_rgba(&self) -> Vec<u8> {
         self.minigame_art()
             .map(|a| a.dance_marker_flat_rgba())
+            .unwrap_or_default()
+    }
+
+    /// `LegaiaMinigames::dance_marker_flat_rgba_cued`: the PSX-mode colours.
+    pub fn play_mg_dance_marker_flat_rgba_cued(&self) -> Vec<u8> {
+        self.minigame_art()
+            .map(|a| a.dance_marker_flat_rgba_cued())
             .unwrap_or_default()
     }
 

@@ -939,6 +939,11 @@ pub(super) fn plan_key(
     (scene_name(session), goal, h.finish(), f.finish())
 }
 
+thread_local! {
+    /// The next plan is the first after a fight ([`planning_bodies`]).
+    pub(super) static AFTER_FIGHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// The bodies a plan routes round with `npcs.solid` armed: the placements
 /// `World::field_moving_actor_centres` boxes, sorted, keeping one the cull
 /// hides only by the camera's tile window.
@@ -959,15 +964,23 @@ pub(super) fn plan_key(
 /// whose search filled the node budget before it found the door, and the
 /// walk went back and forth along the corridor until its stall clock ran
 /// out.
+///
+/// A fight's return latches the box again where it was fought, and every warp
+/// pad latches it anew, so the first plan after a fight counts the bodies
+/// outside it as well: a fight by the stairs at (112, 15) hid the item in the
+/// gap at (82, 39), and the walk turned back for a gap that shuts again at the
+/// pad on the way to it.
 pub(super) fn planning_bodies(w: &legaia_engine_core::world::World) -> Vec<(i32, i32)> {
     let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
     // `FUN_801D79E8`'s region-box half: world tiles, high edges exclusive.
+    let every = AFTER_FIGHT.with(std::cell::Cell::get);
     let in_region = |x: i16, z: i16| {
-        w.npcs.cull_view.as_ref().is_none_or(|v| {
-            let b = v.attr_box.map(|t| i32::from(t) << 7);
-            let (x, z) = (i32::from(x), i32::from(z));
-            x >= b[0] && x < b[2] && z >= b[1] && z < b[3]
-        })
+        every
+            || w.npcs.cull_view.as_ref().is_none_or(|v| {
+                let b = v.attr_box.map(|t| i32::from(t) << 7);
+                let (x, z) = (i32::from(x), i32::from(z));
+                x >= b[0] && x < b[2] && z >= b[1] && z < b[3]
+            })
     };
     let channels: Vec<_> = w
         .field_vm

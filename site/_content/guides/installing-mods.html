@@ -25,8 +25,8 @@
 
   <h3 id="desktop-packs">Expansion packs</h3>
   <ol>
-    <li>Drop the <code>.lxpack</code> on the launcher, or choose <em>Mods...</em>, then <em>Add a pack...</em>.</li>
-    <li>The launcher checks the pack. If it has errors, the launcher refuses it and lists the first few. Otherwise it copies the pack into the packs folder and turns it on. The <em>Mods...</em> button then shows the pack's name, for example <em>Pack: Sample</em>, or <em>Pack: Sample +1</em> when a second pack is on.</li>
+    <li>Drop the <code>.lxpack</code> on the launcher, or choose <em>Mods</em>, then <em>Add a pack...</em>.</li>
+    <li>The launcher checks the pack. If it has errors, the launcher refuses it and lists the first few. Otherwise it copies the pack into the packs folder and turns it on. The <em>Mods</em> button then shows how many packs are on (<em>Mods: 1 on</em>).</li>
     <li>Press <em>Play</em>. New Game and Continue use the pack, and the launcher remembers the choice.</li>
   </ol>
   <p>To turn one pack off, use the Mods page below. To turn all packs off, press <code>Delete</code> on the <em>Mods</em> button or right-click it.</p>
@@ -37,16 +37,22 @@
       <tr><td>Linux</td><td><code>~/.local/share/legaia-engine</code></td></tr>
       <tr><td>Windows</td><td><code>%APPDATA%\legaia-engine</code></td></tr>
       <tr><td>macOS</td><td><code>~/Library/Application Support/legaia-engine</code></td></tr>
-      <tr><td><a href="desktop-apps.html#portable-mode">Portable mode</a></td><td><code>portable-data/legaia-engine</code> in the game's folder</td></tr>
+      <tr><td><a href="playing-and-viewing.html#portable-mode">Portable mode</a></td><td><code>portable-data/legaia-engine</code> in the game's folder</td></tr>
     </tbody>
   </table>
-  <p>An installed pack is stored there as <code>&lt;id&gt;.lxpack</code>, so you can delete the downloaded file, and installing a newer version replaces the older one. You can also copy an <code>.lxpack</code> or a pack folder into <code>packs/</code> yourself. A pack folder that you drop on the launcher is not copied; it is read from where it is, so later edits to it take effect. <code>legaia-engine packs</code> lists the packs found. The packs included with the release are listed after yours.</p>
-  <p>To change packs while the game runs, drop one on the game window or use the <em>Expansion pack</em> row on the <code>F12</code> Tools page; its <em>None</em> turns the pack off, as the play page&rsquo;s <em>Disable</em> does. This does not work during a fight, a movie or an open menu, or while you stand on one of the pack&rsquo;s own maps.</p>
+  <p>An installed pack is stored there as <code>&lt;id&gt;.lxpack</code>, so you can delete the downloaded file, and installing a newer version replaces the older one. You can also copy an <code>.lxpack</code> or a pack folder into <code>packs/</code> yourself.</p>
+  <p>A pack folder that you drop on the launcher is not copied; it is read from where it is, so later edits to it take effect. <code>legaia-engine packs</code> lists the packs found. The packs included with the release are listed after yours.</p>
+  <p>To change packs while the game runs, drop one on the game window or use the <em>Expansion pack</em> row on the <code>F12</code> Tools page; its <em>None</em> turns the pack off, as the play page&rsquo;s <em>Disable</em> does. Start or continue a game first. A change is refused:</p>
+  <ul class="bullets">
+    <li>during a fight, a movie, an open menu or a scene change;</li>
+    <li>while you stand on one of the pack&rsquo;s own maps, if you choose <em>None</em> or a pack without that map;</li>
+    <li>when the two packs give the heroes different models (<a href="#party">packs that change the party</a>).</li>
+  </ul>
 
   <h3 id="mods-page">The Mods page</h3>
-  <p><em>Mods...</em> on the launcher opens the Mods page:</p>
+  <p><em>Mods</em> on the launcher opens the Mods page:</p>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder." loading="lazy">
+    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The Mods button reads Mods: 2 on, and the help box says Harder Climb was installed in the packs folder." loading="lazy">
     <figcaption>The Mods page with two packs on: the sample pack, and an add-on that requires it and so loads after it.</figcaption>
   </figure>
   <ul class="bullets">
@@ -89,7 +95,7 @@
     <li><em>Remove</em> deletes a pack from the browser.</li>
   </ul>
   <figure class="screenshot">
-    <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and the two settings harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
+    <img src="../img/guides/play-mods-panel.png" width="898" height="601" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
     <figcaption>The Mods panel with two packs on and a randomizer seed applied to the disc.</figcaption>
   </figure>
 
@@ -130,10 +136,10 @@
     <li>A pack needs another that is not on, or lists another in its <code>conflicts</code>.</li>
   </ul>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3, a line under them reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says These packs cannot play together, naming the same clash." loading="lazy">
+    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3 in orange, the line under them starts Clash: sample and, the Mods button reads Mods: error, and the help box says These packs cannot play together: sample and clash both define dialog.toml: lines.guide_intro." loading="lazy">
     <figcaption>A pack that defines a line of the sample pack again. The launcher refuses the set and names the clash.</figcaption>
   </figure>
-  <p>The first two are allowed when the later pack lists the earlier one in <code>requires</code>. Its content and encounters then replace the earlier pack's, and an <em>Override:</em> line says so. Two entrances on the same tiles are both kept. Two arts on the same arrows always clash. <a href="../formats/expansion-pack.html#one-active-pack">How packs are merged</a> has the full rules.</p>
+  <p>The first two are allowed when the later pack lists the earlier one in <code>requires</code>. Its content and encounters then replace the earlier pack's, and an <em>Override:</em> line says so. Two entrances on the same tiles are both kept. Two arts on the same arrows always clash. <a href="../formats/expansion-pack-bundle.html#one-active-pack">How packs are merged</a> has the full rules.</p>
 </section>
 
 <section class="doc-section" id="party" data-doc="packs-that-change-the-party">
@@ -184,7 +190,7 @@
   <table>
     <thead><tr><th></th><th>Desktop launcher</th><th>Browser play page</th></tr></thead>
     <tbody>
-      <tr><td>See and order mods</td><td><em>Mods...</em> page</td><td><em>Mods</em> panel</td></tr>
+      <tr><td>See and order mods</td><td><em>Mods</em> page</td><td><em>Mods</em> panel</td></tr>
       <tr><td>Add a pack</td><td>Drop it, or <em>Add a pack...</em></td><td>Drop it anywhere, or <em>Install another pack</em></td></tr>
       <tr><td>Where packs are kept</td><td><code>packs/</code> in the saves folder</td><td>The browser's pack library</td></tr>
       <tr><td>Turn a pack off</td><td><code>Enter</code> on its Mods row</td><td><em>Disable</em> on its row</td></tr>

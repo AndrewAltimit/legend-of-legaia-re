@@ -422,7 +422,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (!bits) continue;
         /* A mesh with no CPU copy cannot be keyed; it keeps its own draw. */
         if (!forced && !(m.cpuPositions && m.cpuIndices && m.semiTail)) continue;
-        const rect = semiScreenRect(new Float64Array(4), mulMat4Into(mvp, vp, this._placementModel(p, m)), m.aabb);
+        const rect = semiScreenRect(new Float64Array(4), this._clipInto(mvp, vp, p, this._placementModel(p, m)), m.aabb);
         items.push({ p, m, bits, rect, forced, group: items.length, prims: null });
       }
     }
@@ -448,7 +448,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (it.forced) {
         it.prims = { rects: Float32Array.from(it.rect), bits: Uint8Array.of(it.bits) };
       } else {
-        mulMat4Into(mvp, vp, this._placementModel(it.p, it.m));
+        this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
         it.prims = semiPrimRects(it.m.semiTail.prims, it.m.cpuIndices, it.m.cpuPositions, mvp, snap);
       }
       return it.prims;
@@ -583,7 +583,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         at++;
         continue;
       }
-      mulMat4Into(mvp, vp, this._placementModel(it.p, it.m));
+      this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
       const rank = (it.p._semiRank || 0) * SPAN;
       if (it.forced) {
         const b = it.m.aabb;
@@ -718,6 +718,36 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.bindVertexArray(null);
   }
 
+  /* Re-send a registered scene mesh's triangles in another order (the same
+   * vertices), and rebuild what is built from it: the semi tail and the
+   * primitives' link ordinals. A battle body whose model table swaps a
+   * variant into an attach channel links it there. No-op for an unknown
+   * meshId or the order it already holds. */
+  updateSceneMeshIndices(meshId, indices) {
+    const gl = this.gl;
+    const m = this.sceneMeshes.get(meshId);
+    if (!m || !m.baseIndices || !m.uvCt || !indices || indices.length !== m.indexCount) return;
+    m.meshKey = null;
+    const ct = new Uint16Array(m.vertexCount * 2);
+    for (let i = 0; i < m.vertexCount; i++) {
+      ct[i * 2] = m.uvCt[i * 4 + 2];
+      ct[i * 2 + 1] = m.uvCt[i * 4 + 3];
+    }
+    const flat = m.hasFlat ? m.cpuFlat : null;
+    gl.bindVertexArray(m.vao);
+    const tail = buildSemiTail(indices, ct);
+    m.semiRanges = tail ? tail.ranges : null;
+    m.semiOrder = mixedSemiOrder(tail, indices, flat);
+    this._keepSemiTail(m, tail, flat);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tail ? tail.indices : indices, gl.STATIC_DRAW);
+    m.baseIndices = indices;
+    m.cpuIndices = indices;
+    m.normalsDirty = true;
+    this._bindPrimRefs(m, m.cpuPositions, indices);
+    gl.bindVertexArray(null);
+  }
+
   hasSceneMesh(meshId) {
     return this.sceneMeshes.has(meshId);
   }
@@ -743,7 +773,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * over. */
     const last = m.lastPositions;
     if (last && last.length === positions.length && m.cpuPositions && sameFloats(last, positions)) {
-      m.cpuPositions = positions;
+      m.cpuPositions = last;
       return;
     }
     if (!last || last.length !== positions.length) m.lastPositions = new Float32Array(positions.length);
@@ -759,7 +789,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     /* A posed mesh re-derives its normals, as native's posed VRAM mesh
      * build does - lazily, and only while dynamic lighting is on. */
-    m.cpuPositions = positions;
+    /* The copy, not the caller's array: a battle body and its after-images are
+     * posed one after another into one array, and the blend order and the
+     * normals are worked out once all of them are up. */
+    m.cpuPositions = m.lastPositions;
     m.normalsDirty = true;
   }
 
@@ -1083,6 +1116,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * constant. The screen-prim pass reads the flag back. */
     this.lastLogDepth = !!(this.logDepth && cam && cam.yaw != null);
     /* Enhanced lighting (identity unless the play page opted in). */
+    this._ownVp = !!cam && vp === cam.vp;
     this._stageLighting(vp);
     /* The one point of the frame where both this frame's camera and its lights
      * are known: the page settles what it held back until it could tell
@@ -1351,11 +1385,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (!list) { list = []; byMesh.set(p.meshId, list); }
       const b = m.aabb;
       if (cullOff && b) {
-        mulMat4Into(cullMvp, vp, this._placementModel(p, m));
+        this._clipInto(cullMvp, vp, p, this._placementModel(p, m));
         if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve)) continue;
       } else if (cullGte && b) {
         /* The model the draw takes, a coplanar lift included. */
-        mulMat4Into(cullMvp, vp, this._liftedModel(p, this._placementModel(p, m)));
+        this._clipInto(cullMvp, vp, p, this._liftedModel(p, this._placementModel(p, m)));
         if (boxOffScreenGte(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve,
           this.gteSat, PSX_CULL_MARGIN)) continue;
       }
@@ -1373,7 +1407,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * the frame's `nclipCull` until a placement carries its own. */
     let nclipOn = this.nclipCull;
     /* Whether the whole-draw far bucket (`u_far_slice`) is staged. */
-    let farOn = false;
+    let farOn = 0;
     /* The clean frame's coplanar depth lift staged (`_stageDepthLift`). */
     let depthLift = 0;
     /* Whether a placement's forced ABE (`u_force_semi`) is staged. */
@@ -1485,10 +1519,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             forceOn = wantForce;
           }
           /* A far-bucket placement (the battle ground grid) writes its depth
-           * into the far slice, behind everything else on the frame. */
-          const wantFar = !!p.farBucket;
+           * into the far slice, behind everything else on the frame; a sky
+           * copy (`farLayer`, 0 the nearest) into its layer there. */
+          const wantFar = p.farLayer !== undefined ? 2 + p.farLayer : p.farBucket ? 1 : 0;
           if (wantFar !== farOn && this.locFarSlice) {
-            gl.uniform1i(this.locFarSlice, wantFar ? 1 : 0);
+            gl.uniform1i(this.locFarSlice, wantFar);
             farOn = wantFar;
           }
           if (!stageOnly) stageFxLink(p);
@@ -1562,6 +1597,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       gl.bindVertexArray(m.vao);
     };
+    let blendFar = 0;
     const stagePlacement = (p, m) => {
       const model = this._liftedModel(p, this._placementModel(p, m));
       depthLift = this._stageDepthLift(p, depthLift);
@@ -1593,6 +1629,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         blendMean = wantMean;
       }
       eclipOn = this._setEffectClip(p.effectClip, eclipOn);
+      /* A sky copy's blended panels stand in its layer too. */
+      const wantFar = p.farLayer !== undefined ? 2 + p.farLayer : 0;
+      if (wantFar !== blendFar && this.locFarSlice) {
+        gl.uniform1i(this.locFarSlice, wantFar);
+        blendFar = wantFar;
+      }
       stageFxLink(p);
       return model;
     };
@@ -1673,7 +1715,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
            * a mode at a time, Genocidal Cannon's subtractive ground shadow
            * took its amount off the additive rings drawn first, where the
            * window subtracts it from the frame under them. */
-          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, mulMat4Into(semiMvp, vp, model), m.primPlan,
+          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, this._clipInto(semiMvp, vp, p, model), m.primPlan,
             this._linkDraw(p, m));
           /* The tail rewritten in that order, one draw per change of mode. */
           const src = m.cpuIndices, out = o.sorted;
@@ -1800,6 +1842,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.uniform1i(this.locSemiPass, 0);
     }
     if (strictOn) gl.depthFunc(gl.LEQUAL);
+    if (blendFar) gl.uniform1i(this.locFarSlice, 0);
     stageFxLink(null);
     if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
     if (eclipOn) this._setEffectClip(null, true);
@@ -2061,13 +2104,23 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return !m.semiBits || semiCommute(m.semiBits, m.semiBits);
   }
 
+  /* A placement's clip matrix into `out`: `vp * model`, or the ready one it
+   * carries (`clip`, the camera's projection alone over eye-space corners),
+   * which holds for the camera the page staged (`cam.vp`) and no other: a
+   * jittered or per-eye one takes the model. */
+  _clipInto(out, vp, p, model) {
+    if (this._ownVp && p.clip) out.set(p.clip);
+    else mulMat4Into(out, vp, model);
+    return out;
+  }
+
   /* A placement's GTE draw words: a merged part run's rows (`partModels`,
    * 16 words a part, `partVerts` vertices a part) up as u_gte_inst, each
    * part's whole-register matrix (`play_gte_draw_matrix`, the call a lone
    * part made) and its model; any other placement's lone matrix. */
   _stagePlacementGte(vp, p, model) {
     if (!p.partModels) {
-      this._stageGteDraw(vp, model, p.gteCell);
+      this._stageGteDraw(vp, model, p.gteCell, this._ownVp && p.clip);
       return;
     }
     const gl = this.gl;

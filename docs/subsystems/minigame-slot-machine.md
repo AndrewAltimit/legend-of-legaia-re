@@ -221,9 +221,11 @@ Exactly `1000` or `2000` falls in **no** bracket; only the mode-3 roll runs. A *
 
 `DAT_801d3790` is an **input** latch, not a machine setting. State `2` raises it on any face-button edge (`_DAT_8007b874 & 0xF0`) while the spin timer `DAT_801d3c90` is non-zero (`0x801CF6D4..0x801CF704`, `li v0,1` / `sw v0,0x3790(v1)` in the jump's delay slot). State `1` clears it as soon as the next spin's roll has read it (`sw zero,0x3790(v0)` at `0x801CF56C`, straight after `jal 0x801D258C`).
 
-The roll **widens** every feature-entry denominator by `rand % 100 + 200`. Pressing buttons while the reels spin up makes the next spin's reach and hot modes rarer: the mode-1 odds in the lowest bracket go from `1/700` to `1/900..=1/999`. **Confirmed** (disassembly).
+The bet zeroes the timer (`0x801CF58C`) and raises it to `0x18` only for the spins of a bonus round and the first spin after one (`0x801CF594`, `0x801CF5AC`). It stays at `0` while the reels ramp, so on a normal spin only the last frame of the spin-up, the one that takes it below zero, can raise the latch. On a long spin every frame can, except the one where the timer passes through `0`.
 
-Port: `SlotMachine::latch_spin_up`, called by the per-frame kernel `SlotMachine::frame`, which every host runs (`World::tick_slot_machine` on the native window and the play page, `slot_step` on the standalone page). The port's tick leaves the spin-up one frame before retail's test runs on the expiring frame, so an edge on exactly that frame does not latch.
+The roll **widens** every feature-entry denominator by `rand % 100 + 200`. A press that latches makes the next spin's reach and hot modes rarer: the mode-1 odds in the lowest bracket go from `1/700` to `1/900..=1/999`. **Confirmed** (disassembly).
+
+Port: `SlotMachine::latch_spin_up`, called by the per-frame kernel `SlotMachine::frame`, which every host runs (`World::tick_slot_machine` on the native window and the play page, `slot_step` on the standalone page). The expiring frame latches in the port too (`a_spin_up_press_latches_for_exactly_one_roll`).
 
 ### Reel landing - `FUN_801d2114` / `FUN_801d2440`
 
@@ -730,7 +732,9 @@ A negative `msg` id is `FUN_801d069c`'s **clear** command: the `bgez $a0` at its
 
 `counter` is `DAT_801d3ca0`, which the reel renderer's tail advances once a frame (`0x801CFF00..0x801CFF24`, beside the `DAT_801d3c9c` blink counter). `FUN_801d069c` resets it to `100`, and scrolls from column `0` that call, on the frame the message id differs from the last one it drew (`DAT_801d3c88`).
 
-Port: `minigame_slot_scene::attract_legend` plus the reset in `engine-ui::slot_cabinet::SlotMarqueeClock`, with the latch from `SlotMachine::anticipation`.
+The latch, like the payout caption's inputs, is the previous frame's: state `3` clears it at `0x801CF71C` and scans the pairs again at `0x801CF7FC`, both after the composer's call at `0x801CF114`. A reach legend therefore comes up, and goes, one frame after the latch changes.
+
+Port: `minigame_slot_scene::attract_legend` plus the reset in `engine-ui::slot_cabinet::SlotMarqueeClock`, with the latch from `SlotMachine::frame_anticipation`.
 
 <a id="the-two-screen-space-draws---fun_801d2cc0"></a>
 
@@ -900,7 +904,7 @@ The slot machine starts no BGM of its own. The scene's track keeps playing, whic
 | `+0x00E8` | `0x35` id `2024` | spawn inside `(24,4)-(41,18)`: Sol's bar |
 | `+0x00DA` | `0x35` id `2045` | otherwise (also clears system flag `0x4B6`) |
 
-So the Sol machine's track is **`2018`** = `music_01` sound-test slot 18, `M16` "Sub-game" / **Sol casino** ([`music-tracks.md`](../reference/music-tracks.md)). The bank map is piecewise: a slot in this range is extraction `988 + slot`, not `990 + slot`, so id `2018` resolves to extraction **1006** (`legaia_minigame_formats::slot_payout::SLOT_HOST_BGM_PROT_INDEX`). The other two arms are the bar (`2024` = `M23`) and Sol (`2045` = `M100`). The dome and the Baka Fighter cabinet share the floor, so they inherit the same `2018` at their warp.
+So the Sol machine's track is **`2018`** = `music_01` sound-test slot 18, `M16` "Sub-game" / **Sol casino** ([`music-tracks.md`](../reference/music-tracks.md)). The bank map is piecewise: a slot in this range is extraction `988 + slot`, not `990 + slot`, so id `2018` resolves to extraction **1006** (`legaia_minigame_formats::slot_payout::SLOT_HOST_BGM_PROT_INDEX`). The other two arms are the bar (`2024` = `M23`) and Sol (`2045` = `M100`). The dome and the Baka Fighter cabinet share the floor but load tracks of their own ([dome](minigame-muscle-dome.md), [Baka Fighter](minigame-baka-fighter.md)).
 
 **Vidna (`balden` / `balden2`).** The scene is an ordinary town. Its entry script plays `2058` (`M114` "Ordinary town 2" / Vidna) or, on the mist story state (`SysFlag 0x1D4` / `0x1D5`), `2010` (`M10` "Mist outbreak").
 
@@ -933,7 +937,7 @@ A floating-point projection, rounded, puts most reel-face corners one pixel away
 
 ### Still comparisons
 
-In PSX mode against the PCSX-Redux captures the machine's three stills differ at the same 15 pixels each, beside the split diagonal of the cabinet's two side-strip `POLY_G4`s: that emulator draws a Gouraud quad's halves second first, each by its own truncated walk, and the port's cabinet is the TMD's triangles under the fill rule (`slot-cabinet-g4-diagonal` in the [register of pixel reasons](../tooling/pixel-reasons.md)).
+In PSX mode the machine's three stills match the PCSX-Redux captures to the pixel. Two rules of that emulator matter on this screen: it draws a Gouraud quad as two halves, second first, each by its own truncated walk (the cabinet's two side-strip `POLY_G4`s), and its sloped lines stop one column short of the drawing area, which is column 639 on this display, not the field's 319 (the paylines).
 
 ## See also
 

@@ -26,6 +26,9 @@ pub struct ScreenFxState {
     /// [`crate::world::World::seat_map_install_tail`]). Stepped and drawn like
     /// [`Self::fade`], dropped as each lands; cleared with the battle.
     pub(crate) module_fades: Vec<legaia_engine_system::fade::FadeState>,
+    /// The curtain lifting off the field behind a shop or the prize counter
+    /// ([`MenuReturnLift`]).
+    pub(crate) menu_return_lift: Option<super::field_warp::MenuReturnLift>,
     /// Fades a summon part's stager call spawned inside the part tick
     /// (`FUN_80024E80` under the move VM's op `0x20`), joining
     /// [`Self::module_fades`] on the next pass. Retail's part walker runs
@@ -59,8 +62,8 @@ pub struct ScreenFxState {
     /// `0x80`, stored normalized; ramp via `FUN_8003C5F0`). Every field
     /// scene `P1[0]`'s `0x52F` arrival arm drops it to `0` and ramps it back
     /// over 68 frames. Its one retail reader is the fog particle update
-    /// `FUN_8003F3FC`: it fades the fog sheets, not the frame. Persists
-    /// across scene changes (the departure arm's ramp to `0` carries in).
+    /// `FUN_8003F3FC`: it fades the fog sheets, not the frame. Every field
+    /// init stores the neutral `0x80` over it (`0x801D69E0..0x801D69F0`).
     /// Stepped once per [`crate::world::World::tick`]; dropped once neutral.
     pub tint: Option<legaia_engine_system::fade::SceneTintRamp>,
     /// Screen-effect widget host (the PROT-0900 mask / sprite / panel /
@@ -178,6 +181,7 @@ impl ScreenFxState {
             fade: None,
             fade_spawn_step: 0,
             module_fades: Vec::new(),
+            menu_return_lift: None,
             module_fades_next_pass: Vec::new(),
             effect_tween_slot: None,
             effect_target_rgb: [0; 3],

@@ -102,6 +102,18 @@ fn tap(s: &mut NativeSession, b: PadButton) {
     }
 }
 
+/// Idle until the open screen's windows have landed and its list has the pad:
+/// a list stays parked, all white, while they slide.
+fn settle(s: &mut NativeSession) {
+    for _ in 0..96 {
+        let _ = s.tick();
+        if s.field_menu_settled() {
+            break;
+        }
+    }
+    let _ = s.tick();
+}
+
 fn root_cursor(s: &NativeSession) -> Option<u8> {
     match s.field_menu.as_ref()?.phase() {
         FieldMenuPhase::Browsing { cursor } => Some(cursor),
@@ -130,7 +142,8 @@ fn open_row(s: &mut NativeSession, row: FieldMenuRow) {
 }
 
 fn close_to_root(s: &mut NativeSession) {
-    for _ in 0..12 {
+    // Long enough for the `0x14` frames a spent stack's apply screen stays up.
+    for _ in 0..24 {
         if s.field_menu_sub.is_none() {
             return;
         }
@@ -481,7 +494,7 @@ fn using_an_art_book_patches_the_learned_art_notice() {
     assert_eq!(notice.character, 0, "the notice names the wrong character");
     assert_eq!(notice.art_id, tier, "the notice names the wrong art");
     assert!(
-        notice.lines.iter().any(|l| !l.trim().is_empty()),
+        notice.lines.iter().any(|l| !l.trim_ascii().is_empty()),
         "the patched template expanded to nothing"
     );
     eprintln!(
@@ -680,6 +693,7 @@ fn list_rows_take_their_build_time_ink_once_the_hand_is_in_the_list() {
     );
     // Into the list: the heal stays white, the attack greys.
     tap(&mut s, PadButton::Cross);
+    settle(&mut s);
     assert_eq!(
         row_inks(&s, 2),
         [white, grey],
@@ -700,6 +714,7 @@ fn list_rows_take_their_build_time_ink_once_the_hand_is_in_the_list() {
         "a parked bag list is all white"
     );
     tap(&mut s, PadButton::Cross);
+    settle(&mut s);
     let want: Vec<[f32; 4]> = names
         .iter()
         .map(|&id| if id == LEAF { white } else { grey })

@@ -36,7 +36,7 @@ flowchart TD
     BA["battle-action SM<br/>FUN_801E295C"] -->|"every frame until done"| CM["cast-module phase byte<br/>ctx+0x279"]
     M1["motion VM<br/>FUN_8003774C"]
     M2["scripted motion VM<br/>FUN_80038158"]
-    AV["actor VM (window widgets)<br/>FUN_801D6628"]
+    AV["window-widget VM<br/>FUN_801D6628"]
 ```
 
 ## The inventory
@@ -46,14 +46,14 @@ disassembly (`sltiu` immediate before the `jr`), not off the port.
 
 | Subsystem | Driver | Op / state space | RE status | Ported | Live caller |
 |---|---|---|---|---|---|
-| [Actor / sprite VM](actor-vm.md) | `FUN_801D6628` | 13 opcodes, JT `0x801CED70` | resolved | yes - `legaia_engine_vm` root | yes - shop widget choreography (`engine-menus::menu_widget`) |
+| [Window-widget VM](actor-vm.md) | `FUN_801D6628` | 13 opcodes, JT `0x801CED70` | resolved | yes - `legaia_engine_vm` root | yes - shop widget choreography (`engine-menus::menu_widget`) |
 | [Move VM](move-vm.md) | `FUN_80023070` | 71 opcodes `0x00..0x46`, JT `0x80010778` | resolved | yes - `move_vm` | yes |
 | [Move-VM `0x2F` extension](move-vm-overlay-ext.md) | `FUN_801D362C` | 61 sub-opcodes `0x00..0x3C`, JT `0x801CE868` | resolved | yes - `move_vm::ext` | yes |
 | [Motion VM - pursue / patrol](motion-vm.md) | `FUN_8003774C` | 22-slot JT `0x80010EE0`, index `(op & 0x7F) - 0x37` | resolved | yes - `motion_vm` | yes |
 | [Motion VM - scripted](motion-vm.md#the-second-motion-vm---fun_80038158) | `FUN_80038158` | 32-slot JT `0x80010FE8`, ops `0x01..=0x20` | resolved | yes - `ambient_motion` + `ambient_motion_ops` | yes |
 | [Field / event VM](script-vm.md) | `FUN_801DE840` | 43 opcodes `0x21..0x4F` with gaps | resolved | yes - `field` | yes |
 | [Field VM `0x4C` MENU_CTRL](script-vm-menuctrl.md) | inline in `FUN_801DE840` | 16 outer nibbles; `B` and `F` reach retail's error printer, `F` sub-`F` excepted | resolved | yes - `field::step::menu_ctrl` | yes |
-| [Effect VM](effect-vm.md) | `FUN_801E0088` | **none** - see [No opcode space](#the-effect-vm-has-no-opcode-space) | resolved | yes - `effect_vm` | yes |
+| [Effect VM](effect-vm.md) | `FUN_801E0080` | **none** - see [No opcode space](#the-effect-vm-has-no-opcode-space) | resolved | yes - `effect_vm` | yes |
 | [Battle-action SM](battle-action.md) | `FUN_801E295C` | 256-slot JT `0x801CED44`, sparse handled bands, no default arm | partial | yes - `battle_action` | yes |
 | [World-map entity SM](world-map.md) | `FUN_801DA51C` | 5 states | resolved | yes - `engine-field::world_map_entity` | yes |
 | [Tile-board walk SM](tile-board.md) | `overlay_0897_801EF2B0` | 15 states, JT at `0x801CF65C` | resolved | yes - `engine-minigames::tile_board` | yes |
@@ -98,7 +98,7 @@ whose spell-entry array is shorter than the clip the arm stages. Tables in
 ## The effect VM has no opcode space
 
 A low opcode count is not evidence of incomplete RE, and here the count is
-zero by construction. `FUN_801E0088` has no central switch on a per-slot
+zero by construction. `FUN_801E0080` has no central switch on a per-slot
 opcode byte at all: the bytes that look like state tokens are 5.3 fixed-point
 **wait counters**, and the walker is a pair of countdown-driven cursor walks.
 Searching for its opcode table is the documented dead end.
@@ -231,12 +231,12 @@ Still inert:
   VDF-pulse scanner (`engine-field::vdf_pulse`) reads it to skip `0x2F`
   instructions.
 - **`World::run_actor_bytecode` / `FieldDemoHandler`** - a demo-only
-  field-actor host for the actor VM. The interpreter itself is live through
+  field-actor host for the window-widget VM. The interpreter itself is live through
   the menu widgets (below).
 
 Live, and worth knowing why:
 
-- **Actor / sprite VM** (`legaia_engine_vm::run`). Its programs are data
+- **Window-widget VM** (`legaia_engine_vm::run`). Its programs are data
   resident in the menu overlay
   ([`window-script.md`](../formats/window-script.md), parser
   `legaia_game_tables::widget_script`). `MenuRuntime::tick` runs the shop open /

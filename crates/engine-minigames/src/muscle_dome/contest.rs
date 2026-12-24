@@ -8,8 +8,7 @@ use legaia_save::minigame_save::COIN_BANK_MAX;
 /// Bit of the party-standing byte `DAT_8007BD60` the arena reads to decide a
 /// leg was survived (`0x801CEDD8` / `0x801CEE1C`: `lbu` then `andi 0x80`).
 ///
-/// It is neither of the two arms the subsystem doc used to guess at. The
-/// battle's own state-`0x5A` party-wipe scan clears it, and the shared
+/// The battle's own state-`0x5A` party-wipe scan clears it, and the shared
 /// minigame-exit routine `FUN_80026018` re-raises it (`ori 0x80`) on the way
 /// back out - so on arena re-entry the bit reads "the party is still
 /// standing".

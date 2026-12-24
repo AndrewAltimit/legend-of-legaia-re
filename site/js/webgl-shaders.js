@@ -448,15 +448,25 @@ float gteStageNdcX(float sx) {
  * a_prim_c0.w is the primitive's corner count (0 = no single owner, never
  * rejected); unbound, the attributes read the generic default (0,0,0,1). */
 uniform vec4 u_prim_near;
+uniform highp int u_far_slice;
 in vec4 a_prim_c0;
 in vec3 a_prim_c1;
 in vec3 a_prim_c2;
 in vec3 a_prim_c3;
 
+int gteMvmva(ivec3 r, ivec3 v);
+bool gteWholeRow(vec4 row, vec3 v);
+
 int primSz(mat4 m, vec3 c, float szPerW) {
   /* The depth row of gteEyePoint (engine-render's prim_sz). */
-  vec3 r = floor(vec3(m[0].w, m[1].w, m[2].w) * szPerW * 4096.0 + 0.0625) / 4096.0;
-  return clamp(int(floor(dot(r, c) + 0.015625) + floor(m[3].w * szPerW + 0.015625)), 0, 0xFFFF);
+  vec4 row = vec4(m[0].w, m[1].w, m[2].w, m[3].w) * szPerW;
+  float t = floor(row.w + 0.015625);
+  if (gteWholeRow(row, c)) {
+    /* The translation of a register frame is whole: its floor is itself. */
+    return clamp(gteMvmva(ivec3(round(row.xyz * 4096.0)), ivec3(round(c))) + int(t), 0, 0xFFFF);
+  }
+  vec3 r = floor(row.xyz * 4096.0 + 0.0625) / 4096.0;
+  return clamp(int(floor(dot(r, c) + 0.015625) + t), 0, 0xFFFF);
 }
 
 /* The SXY the GPU receives (prim_near_reject::gte_screen_offset): IR1 / IR2
@@ -684,6 +694,10 @@ bool primReachesFront(mat4 m) {
   return front;
 }
 
+/* prim_near_reject::LONG_REACH_SZ. */
+const int PRIM_LONG_REACH = 1024;
+/* prim_near_reject::SKY_REACH_SZ. */
+const int PRIM_SKY_REACH = 8192;
 bool primNearRejected(mat4 m, bool clean) {
   if (u_prim_near.x < 0.5 || a_prim_c0.w < 2.5) return false;
   int shift = int(u_prim_near.z);
@@ -694,17 +708,29 @@ bool primNearRejected(mat4 m, bool clean) {
     sum += primSz(m, a_prim_c3, u_prim_near.y);
     zsf = 0x400 >> shift;
   }
-  if (((zsf * sum) >> 12) < int(u_prim_near.w)) return true;
+  /* The battle ground grid's emitter runs no OTZ test on a tile
+   * (engine-render's draw_far_pinned). */
+  if (((zsf * sum) >> 12) < int(abs(u_prim_near.w)) && u_far_slice == 0) return true;
   /* The GPU polygon-size limit (prim_near_reject::gpu_span_rejected), armed
    * when the enable lane carries the projection's H. A quad is split
    * [0,1,2] / [1,3,2]; it drops only when both halves would. A clean frame
    * (no PSX snap) skips an oversize half only when it is an artefact the
-   * limit keeps off a retail screen (cleanHalfRejected). */
+   * limit keeps off a retail screen (cleanHalfRejected); one that shows more
+   * than retail's picture also keeps a long panel that runs far ahead
+   * (prim_near_reject::keep_long, LONG_REACH_SZ). */
   if (u_prim_near.x < 1.5) return false;
   vec2 s0 = primSxy(m, a_prim_c0.xyz);
   vec2 s1 = primSxy(m, a_prim_c1);
   vec2 s2 = primSxy(m, a_prim_c2);
   if (clean) {
+    if (u_prim_near.w < 0.0) {
+      /* The sky copies behind the frame (render-kernels sky_fill). */
+      if (u_far_slice != 0) return false;
+      int far = max(primSz(m, a_prim_c0.xyz, u_prim_near.y),
+        max(primSz(m, a_prim_c1, u_prim_near.y), primSz(m, a_prim_c2, u_prim_near.y)));
+      if (a_prim_c0.w > 3.5) far = max(far, primSz(m, a_prim_c3, u_prim_near.y));
+      if (far >= (fract(-u_prim_near.w) > 0.25 ? PRIM_SKY_REACH : PRIM_LONG_REACH)) return false;
+    }
     bool g0 = primCornerGarbled(m, a_prim_c0.xyz);
     bool g1 = primCornerGarbled(m, a_prim_c1);
     bool g2 = primCornerGarbled(m, a_prim_c2);
@@ -721,6 +747,18 @@ bool primNearRejected(mat4 m, bool clean) {
   if (!spanTooBig(q0, q1, q2)) return false;
   if (a_prim_c0.w > 3.5) return spanTooBig(q1, packetSxy(m, a_prim_c3), q2);
   return true;
+}
+
+/* Whether retail's flat-textured quad leaf drops this primitive under the
+ * double-sided NCLIP mask - the twin of engine-render's
+ * masked_flat_quad_dropped (prim_near_reject::MASKED_QUAD: a_prim_c0.w holds 5
+ * on such a quad). PSX mode only. */
+bool maskedFlatQuadDropped(mat4 m, uint tsb, bool clean) {
+  if (a_prim_c0.w < 4.5 || clean || (tsb & 0x4400u) != 0x0400u || u_prim_near.x < 1.5) return false;
+  vec2 a = packetSxy(m, a_prim_c0.xyz);
+  vec2 e = packetSxy(m, a_prim_c1) - a;
+  vec2 f = packetSxy(m, a_prim_c2) - a;
+  return e.x * f.y == e.y * f.x;
 }
 
 /* 1 while the scene pass draws upside down into a copy of the frame that is
@@ -1229,7 +1267,7 @@ bool overworldGroundDropped(mat4 m, vec4 fa, vec4 fb) {
  * four off its flat reference (whose far-bucket mark swaps one pair). */
 void primCornerStage(mat4 m, bool ground) {
   v_prim_n = 0;
-  int n = int(a_prim_c0.w + 0.25);
+  int n = min(int(a_prim_c0.w + 0.25), 4);
   vec3 c0 = a_prim_c0.xyz, c1 = a_prim_c1, c2 = a_prim_c2, c3 = a_prim_c3;
   if (ground) {
     vec2 lo = min(a_ground_ref_xz.xy, a_ground_ref_xz.zw);
@@ -1395,7 +1433,7 @@ void main() {
   v_prim_n = 0;
   if (u_psx.z >= 1.5) primCornerStage(drawMvp, groundCell);
   if (u_psx.z >= 0.5) {
-    if (gl_Position.w > 0.0 || primReachesFront(drawMvp)) {
+    if (gl_Position.w > 0.0 || primReachesFront(drawMvp) || (u_far_slice != 0 && a_prim_c0.w > 2.5)) {
       seatedCorner = gl_Position.w <= 0.0 && u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0;
       if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
         /* The GTE's point of the unbent vertex, then the bend's whole rows. */
@@ -1420,7 +1458,8 @@ void main() {
   }
   /* A rejected primitive parks every corner on one point outside the clip
    * volume: no area, nothing rasterised. */
-  if (primNearRejected(drawMvp, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (primNearRejected(drawMvp, u_psx.z < 0.5) || maskedFlatQuadDropped(drawMvp, a_uv_cba_tsb.w, u_psx.z < 0.5))
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   v_wound = overworldUnbentWinding(drawMvp, groundCell);
   if (v_wound == 2 || (groundCell && overworldGroundDropped(drawMvp, a_ground_ref_xz, a_ground_ref_y)))
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -1470,6 +1509,10 @@ void main() {
      * moves every point by the eye times e / (1 - e). */
     v_world += u_light_eye * (liftE / (1.0 - liftE));
   }
+  /* A sky copy takes its layer's depth in the fragment stage; the camera's own
+   * near and far planes do not cut it, only the eye does (its pinned matrix in
+   * engine-render has no camera depth row left). */
+  if (u_far_slice > 1) gl_Position.z = 0.0;
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);
   if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
@@ -1562,8 +1605,8 @@ uniform vec4 u_palette;
  * u_pair_front != 0, the back-facing one otherwise. The value encodes the
  * view chain's reflection parity: the assembled views (Y flip + the retail
  * screen-X mirror) and buildMvp (X + Y flip) are both two reflections, a
- * rotation, so they keep back (0); an engine-built single-mesh override
- * keeps front (1). */
+ * rotation, so they keep back (0); a single-mesh matrix is read for its own
+ * parity (mvpTurnsWinding). 2 keeps both. */
 uniform int u_pair_front;
 /* Retail GTE **NCLIP** winding rejection, as a fragment test. 0 (the GL
  * default) draws both sides - the engine's rasterizer pipelines do the same,
@@ -1787,7 +1830,7 @@ void emit(vec4 c) {
 uniform int u_log_depth_on;
 ${LOG_DEPTH_GLSL}
 /* Whole-draw far bucket (0 = off, the GL default): see main(). */
-uniform int u_far_slice;
+uniform highp int u_far_slice;
 /* Whether the frame's dither cut (u_dither_cut_w) leaves this fragment
  * undithered: its draw links at its primitive (v_depth_w) nearer than the
  * cut. The far-bucket draw (the battle ground grid) links in the farthest
@@ -1880,6 +1923,18 @@ PrimTri fragmentTri(vec2 host) {
  * quad_turn). */
 float quadTurn(vec2 a, vec2 b, vec2 c) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+/* Whether the packet is a Gouraud group's textured quad, either handler bank's,
+ * with a half of no area on the snapped stage (engine-render's
+ * gt4_half_edge_on). The Gouraud quad leaves drop a quad only
+ * when both halves face away (bltz / bgtz), so an edge-on half keeps the
+ * packet whichever way the other faces. */
+bool gt4HalfEdgeOn(uint tsb) {
+  if (u_psx.z < 0.5 || v_prim_n != 4 || (tsb & 0x4000u) == 0u) return false;
+  vec2 a = vec2(v_corner_x.x, v_corner_y.x), b = vec2(v_corner_x.y, v_corner_y.y);
+  vec2 c = vec2(v_corner_x.z, v_corner_y.z), d = vec2(v_corner_x.w, v_corner_y.w);
+  return quadTurn(a, b, c) == 0.0 || quadTurn(b, d, c) == 0.0;
 }
 
 /* Whether a folded walk-ground cell's second half covers this fragment of its
@@ -2471,7 +2526,15 @@ void main() {
    * (engine-render's pin_to_far_bucket / FAR_BUCKET_DEPTH, mirrored for this
    * page's forward depth). The grid is one flat layer with no order of its
    * own to keep. */
-  if (u_far_slice != 0) far_bucket_depth = 1.0 - 1.0e-6;
+  if (u_far_slice == 1) far_bucket_depth = 1.0 - 1.0e-6;
+  /* A sky copy's layer (2 the nearest, 4 the farthest: engine-render's
+   * pin_to_far_bucket_layer, FAR_BUCKET_LAYER_DEPTHS and
+   * FAR_BUCKET_LAYER_NEAR: of two panels of one layer the nearer stands in
+   * front). */
+  else if (u_far_slice > 1) {
+    float layer = u_far_slice == 2 ? 8.0e-5 : u_far_slice == 3 ? 5.0e-5 : 2.0e-5;
+    far_bucket_depth = 1.0 - layer - 2.0e-2 / max(v_depth_w, 2.0e-2);
+  }
   gl_FragDepth = far_bucket_depth;
   /* Facet normal for the dynamic light, taken before any discard so the
    * derivatives sit in uniform control flow. Its sign follows the
@@ -2482,11 +2545,13 @@ void main() {
   /* Double-sided pair copies: draw only the copy facing the camera under
    * this view's parity (see u_pair_front). The CLUT decode below masks the
    * flag bit out ((cba >> 6) & 511 covers CBA bits 6..14 only). */
-  if ((cba & 0x8000u) != 0u && frontFacing() != (u_pair_front != 0)) discard;
+  if ((cba & 0x8000u) != 0u && u_pair_front < 2
+      && frontFacing() != (u_pair_front != 0)) discard;
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
-  if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()) discard;
+  if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()
+      && !gt4HalfEdgeOn(tsb)) discard;
   if (u_semi_pass != 1 && foldedCellCovered(primHostPoint())) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so

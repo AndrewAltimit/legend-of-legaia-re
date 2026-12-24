@@ -113,6 +113,30 @@ impl BattleIntro {
         frame
     }
 
+    /// One of retail's own frames: the style integrates once by the frame's
+    /// step, and its clock takes the step behind the draw
+    /// (`+0x1A += DAT_1F800393` at each tick's tail), so the frame the entity
+    /// opens on stands at clock `0`. The shatter's spins truncate per call
+    /// (`(spin * frame_step) >> 4`), so a frame of three is not three of one:
+    /// stepped by vsync ([`Self::advance_to`]) every shard's turn parts from
+    /// retail's within a few frames.
+    pub fn draw_pass(&mut self, frame_step: u8) -> IntroFrame {
+        let step = frame_step.max(1);
+        let at = self.pass_clock;
+        self.pass_clock = at.saturating_add(i16::from(step));
+        let frame = self.tick(at, step);
+        self.last_frame = Some((at, frame.clone()));
+        frame
+    }
+
+    /// The last frame emitted, for a vsync that opens no frame.
+    pub fn held_frame(&self) -> IntroFrame {
+        self.last_frame
+            .as_ref()
+            .map(|(_, f)| f.clone())
+            .unwrap_or_default()
+    }
+
     /// Advance one frame and emit.
     ///
     /// `elapsed` is the live transition entity's `+0x1A`; the emitter adopts it
@@ -202,8 +226,10 @@ impl BattleIntro {
                 }
                 // Widescreen: the margin columns ride the same clock and draw
                 // only in a view wider than the display. They come after the
-                // display model's share: that model is the 320-pixel page.
+                // column's display model has its share, and land in the
+                // margins' own.
                 let extra = self.view_extra;
+                let margin_from = out.prims.len();
                 for margin in &mut self.margin_particles {
                     let mut c = clock;
                     let shown = emit && extra > 0;
@@ -217,6 +243,10 @@ impl BattleIntro {
                         &mut out.prims,
                     );
                 }
+                self.margin_display.pending.clear();
+                self.margin_display
+                    .pending
+                    .extend_from_slice(&out.prims[margin_from..]);
             }
             WorkingSet::Tiles(grid) => {
                 // Retail's first shatter frame projects through the field
@@ -323,6 +353,7 @@ impl BattleIntro {
             }
         }
 
+        self.style_opened |= out.style_drawn;
         out.fade = styles::intro_fade(
             self.style,
             self.sub_style,

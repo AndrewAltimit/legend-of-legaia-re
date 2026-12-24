@@ -472,6 +472,16 @@ pub struct CutsceneTimeline {
     /// straight to the record, and the crossing is spent under the lock.
     /// REF: FUN_8003BDE0, FUN_80039B7C
     pub held_from_install: bool,
+    /// The scene's load spawned the record, so the ambient emitter stands
+    /// behind it on actor list `0` for the whole visit: `FUN_801D6704` runs
+    /// the entry script's install slice from the MAN loader (`jal` at
+    /// `0x801D6DA8`) and links the emitter (`FUN_801D6058`) after it, at
+    /// `0x801D6FD8`.
+    /// REF: FUN_801D6704, FUN_8003AB2C
+    pub ahead_of_emitter: bool,
+    /// The world tick the record was linked on actor list `0`: a widget
+    /// linked on it or later stands behind the record.
+    pub installed_tick: u64,
     /// The record was spawned past the end of the actor-list walk (its
     /// spawner stood last, `FUN_8002519C`): its first slice is the next
     /// game frame's.
@@ -667,6 +677,8 @@ impl CutsceneTimeline {
             npc_clip_spin_frames: 0,
             stepped: false,
             held_from_install: false,
+            ahead_of_emitter: false,
+            installed_tick: 0,
             waits_next_walk: false,
             tile_dispatch_spawn: false,
             interaction_slot: None,

@@ -1,0 +1,140 @@
+# Arms inside ported routines that no differential takes: development paths a
+# retail session never enters, words the disc only ever writes one way, and
+# actor-list or loader housekeeping the port has no counterpart for.
+
+[[arm]]
+entry = "0x80016230"
+range = "0x8001628C..0x80016294"
+verdict = "unported"
+reason = "SCUS mode transition: the pick between two development messages by the word at gp+0x524, behind the debug-mode word 0x8007B98C (`beqz` at 0x80016284); the port prints no development text."
+
+[[arm]]
+entry = "0x8001E54C"
+range = "0x8001E5C0..0x8001E5F4"
+verdict = "unported"
+reason = "SCUS sound chunk installer: the continuation of a bank uploaded in parts (`a0 >> 16` non-zero at 0x8001E5B8), which feeds the next part through FUN_8002630C and opens the slot when the last is in; the port installs a whole bank at once."
+
+[[arm]]
+entry = "0x80020740"
+range = "0x800207EC..0x800207F8"
+verdict = "unreachable"
+reason = "SCUS morph envelope: the test in front of a development print (FUN_8001A068 at 0x80020804), entered only with bit 0 of the debug word 0x8007B6D0 set (`beqz` at 0x800207E4)."
+
+[[arm]]
+entry = "0x801CEA6C"
+image = "2b065a654e56ccac"
+range = "0x801CEF98..0x801CEFAC"
+verdict = "unported"
+reason = "PROT 0977 contest entry: spins on FUN_8005FB84 until the vsync counter 0x8007B8AC reaches 0x82, a floor under the time the loading picture stays up; the port has no disc wait to pad and starts the contest when its assets are ready."
+
+[[arm]]
+entry = "0x801CF8AC"
+image = "572c6a3e25d15242"
+range = "0x801CF914..0x801CF928"
+verdict = "unported"
+reason = "PROT 0897 ambient player probe: takes back the record's centre offset for a mover without `+0x52 & 8`; every placement the ambient routes move carries that bit, and the port's probe serves placements only."
+
+[[arm]]
+entry = "0x801D0F5C"
+image = "9bb9b04a46b53d0f"
+range = "0x801D13B0..0x801D13BC"
+verdict = "unreachable"
+reason = "PROT 0972 tackle screen: the species-name readout FUN_801D7C84, behind the debug print flag 0x8007B9B0 (`beqz` at 0x801D13A8) that only the PROT 0971 debug menu sets."
+
+[[arm]]
+entry = "0x801D1344"
+image = "d610cbc6c542c21d"
+range = "0x801D14D0..0x801D14E8"
+verdict = "unported"
+reason = "PROT 0897 player tick, prologue skip: clears bit 0x100 on every actor of the list at 0x8007C34C just before the skip's scene change tears that list down; the port posts the change and drops its actors with the scene."
+
+[[arm]]
+entry = "0x801D1344"
+image = "d610cbc6c542c21d"
+range = "0x801D150C..0x801D1524"
+verdict = "unported"
+reason = "PROT 0897 player tick, prologue skip: the same bit 0x100 clear over the list at 0x8007C354, torn down by the scene change that follows."
+
+[[arm]]
+entry = "0x801D1358"
+image = "57b75c18fbf51094"
+range = "0x801D1508..0x801D1574"
+verdict = "unreachable"
+reason = "PROT 0980 dancer tick: plays the clip an override word names; the only stores to those words (base 0x801D55CC) write zero, so the test at 0x801D14F0 always leaves by its other side."
+
+[[arm]]
+entry = "0x801D2050"
+image = "2aedafaf7d11c621"
+range = "0x801D21A0..0x801D21D0"
+verdict = "unported"
+reason = "PROT 0972 landed-fish spawn: species 8's body also takes a one-slot morph (`+0x6C`, `+0xB0`, weight `+0xA0`, envelope `+0xB8` / `+0xC8` = 0x88, bit 0x1000 of `+0x10` and `+0x62`); the port's CatchFish carries the model, clip and scale and no morph."
+
+[[arm]]
+entry = "0x801D4C50"
+image = "2a5cccf167238114"
+range = "0x801D4C9C..0x801D4C9C"
+verdict = "unported"
+reason = "PROT 0976 fighter pack loader: for a fighter past the first two, frees the buffer an earlier load left in the slot's pointer word (FUN_80017B94 at 0x801D4CB8) before the next load; the port's packs are owned and dropped with their holder."
+
+[[arm]]
+entry = "0x801D4FC8"
+image = "48d039babb469adf"
+range = "0x801D525C..0x801D5284"
+verdict = "unreachable"
+reason = "PROT 0976 keyframe editor: acts on the edit flag having changed across the development menu call FUN_8002B984, which the shipped SCUS holds as a bare `jr ra`, so the flag read at 0x801D5244 always equals the one saved before it."
+
+[[arm]]
+entry = "0x801D6E18"
+image = "5664aa5607a5a1e3"
+range = "0x801D6E58..0x801D6E70"
+verdict = "unported"
+reason = "PROT 0899 character-parameter editor: the dispatch to its open and leave phases (0 and 2 of 0x801E46AC), which seat and drop its window; the port runs the editing phase inside the development menu's own page."
+
+[[arm]]
+entry = "0x801D7B50"
+image = "683f2c402cca0cf7"
+range = "0x801D7BC4..0x801D7BF8"
+verdict = "unported"
+reason = "PROT 0897 window rebuild: frees the previous window's actors on the list at 0x8007C36C one by one, with the buffer at `+0x44` of those that own one; the port replaces its spawn list whole."
+
+[[arm]]
+entry = "0x801D7E50"
+image = "42f4e1702031cff4"
+range = "0x801D7E78..0x801D7EE8"
+verdict = "unported"
+reason = "PROT 0899 Use list, phases 0 and 1: opens the window program and waits on the busy word 0x8007BB80 before the phase that reads the pad; the port's window program owns that wait and its list session starts at phase 2."
+
+[[arm]]
+entry = "0x801D9110"
+image = "1f764c83f2da0a77"
+range = "0x801D91C8..0x801D91C8"
+verdict = "unported"
+reason = "PROT 0899 spell list, phase 1: the wait on the busy word 0x8007BB80 for the window program it opened; the port's window program owns that wait and its list session starts at phase 2."
+
+[[arm]]
+entry = "0x801E0FD0"
+image = "bb7be465f3fecdb1"
+range = "0x801E1094..0x801E1094"
+verdict = "unreachable"
+reason = "PROT 0899 save-grid cell painter: the test for cell kind 4, which only cell 0xF is given (0x801E100C..0x801E1018), and the routine's one caller walks fifteen cells, 0..=0xE."
+
+[[arm]]
+entry = "0x801ECA08"
+image = "c2a6ab043d24a848"
+range = "0x801ECC38..0x801ECC60"
+verdict = "unported"
+reason = "PROT 0897 list picker, the leg after a cancel: waits for the window program's busy word 0x8007BB80 to clear, then clears the panel's open word `+0x3E`; the port closes the picker with the cancel."
+
+[[arm]]
+entry = "0x801F03F0"
+image = "e8ac1b2351a1d8bb"
+range = "0x801F04AC..0x801F04D0"
+verdict = "unreachable"
+reason = "PROT 0897 name entry: walks the opening cell up a row while it sits on a `|` separator below cell 0x66; the screen's opening seeds the cursor at 0x74, which the bound at 0x801F049C already turns away."
+
+[[arm]]
+entry = "0x801F78B8"
+image = "aa940337ce1c64a4"
+range = "0x801F7EB0..0x801F7EFC"
+verdict = "unported"
+reason = "PROT 0940 Glare Divide: copies one actor object's per-part pointers (`+0x4C`, `+0x4A` of them) into the object it allocated for the split; the port allocates no actor object there."

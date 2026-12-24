@@ -86,7 +86,7 @@ fn crop_scene(index: &ProtIndex, name: &str) -> Option<SceneCrop> {
             near_reject_exempt: false,
             view_skip: 0,
             angles: [p.rot_x, p.rot_y, p.rot_z],
-            reach: 0,
+            reach: Default::default(),
         })
         .collect();
     // The ground cells, from each quad's lowest vertex.

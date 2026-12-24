@@ -88,6 +88,20 @@ pitch bend (`0xE0`) is present (thousands of events across a handful of
 music banks) and is acted on by the sequencer; channel/poly aftertouch
 (`0xD0` / `0xA0`) never appear.
 
+### A decoded example
+
+An invented one-note track, as `psx_seq::Seq::parse` reads it. Each row is one event; the first bytes are the delta time.
+
+| Bytes | Delta | Event |
+|---|---|---|
+| `00 FF 51 0B 71 B0` | 0 | Set Tempo, `0x0B71B0` = 750000 us per quarter note (80 BPM). No length byte after `51` |
+| `00 C0 05` | 0 | Channel 0, program 5 |
+| `00 90 3C 64` | 0 | Channel 0, Note On, key 60, velocity 100 |
+| `83 60 3C 00` | 3 x 128 + 96 = 480 | Key 60, velocity 0 (Note Off). The status byte `90` is reused |
+| `00 FF 2F` | 0 | End of Track |
+
+At 480 ticks per quarter note the note sounds for 480 ticks, 0.75 s.
+
 ### Variable-length quantity (VLQ)
 
 A VLQ is a big-endian sequence of 7-bit groups; the high bit of each

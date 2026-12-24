@@ -184,6 +184,9 @@ pub fn parse_special_cameras(overlay: &[u8]) -> Vec<[i16; 20]> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DuelCamera {
     globals: RetailCamGlobals,
+    /// The globals the cabinet's epilogue built this frame's view from
+    /// ([`Self::latch`]).
+    drawn: RetailCamGlobals,
     glide: Option<CameraRelGlide>,
     /// The round setup armed the spin and cabinet state `0x35` has not yet
     /// turned it past a full turn.
@@ -194,6 +197,7 @@ impl Default for DuelCamera {
     fn default() -> Self {
         let mut c = Self {
             globals: ROUND_SETUP_CAMERA,
+            drawn: ROUND_SETUP_CAMERA,
             glide: None,
             sweeping: false,
         };
@@ -278,6 +282,7 @@ impl DuelCamera {
     pub fn settled() -> Self {
         Self {
             globals: DUEL_CAMERA,
+            drawn: DUEL_CAMERA,
             glide: None,
             sweeping: false,
         }
@@ -327,6 +332,16 @@ impl DuelCamera {
         }
     }
 
+    /// Build the frame's view off the globals as they stand. The cabinet does
+    /// it in its epilogue (`jal 0x800172C0` at `0x801D2074`), ahead of the
+    /// pool walk whose glide actor ([`Self::tick`]) then moves the globals: a
+    /// glide's step shows on the frame after it.
+    ///
+    /// REF: FUN_801CF388 (`0x801D2074`)
+    pub fn latch(&mut self) {
+        self.drawn = self.globals;
+    }
+
     /// Move the focus X with the damage kernel's push.
     ///
     /// REF: FUN_801CF388 (`0x801D2028..0x801D206C`)
@@ -334,7 +349,8 @@ impl DuelCamera {
         self.globals.0[6] = self.globals.0[6].wrapping_sub(step);
     }
 
-    /// The live ten globals.
+    /// The live ten globals, which a glide has already moved past the drawn
+    /// frame's ([`Self::latch`]).
     pub fn globals(&self) -> RetailCamGlobals {
         self.globals
     }
@@ -344,7 +360,7 @@ impl DuelCamera {
     /// pitch `0x8007B790` under [`FLOOR_MIN_PITCH`]. Noa's and Gala's
     /// special-commit glides go there (`-0xB4` and `-0x8C`).
     pub fn floor_drawn(&self) -> bool {
-        floor_drawn_at(self.globals.0[0] as i16)
+        floor_drawn_at(self.drawn.0[0] as i16)
     }
 
     /// Whether a spin or glide is still moving the camera.
@@ -352,10 +368,24 @@ impl DuelCamera {
         self.sweeping || self.glide.is_some()
     }
 
-    /// The pose a host projects through, at the 1x world scale the duel
+    /// The pose a host projects through ([`Self::latch`]), at the 1x world scale the duel
     /// vertices are in (the eye trio divided by [`DUEL_WORLD_SCALE`]).
     pub fn view(&self) -> FieldCameraView {
-        let g = self.globals;
+        Self::view_of(self.drawn)
+    }
+
+    /// The view the pooled actors draw under. The frame driver walks the
+    /// pools, builds the view again off the globals as the walk left them
+    /// (`jal 0x800172C0` at `0x80016670`) and only then draws the actors, so
+    /// under a glide the fighters stand one step ahead of the arena the
+    /// cabinet drew ([`Self::view`]).
+    ///
+    /// REF: FUN_80016444
+    pub fn actor_view(&self) -> FieldCameraView {
+        Self::view_of(self.globals)
+    }
+
+    fn view_of(g: RetailCamGlobals) -> FieldCameraView {
         let rad = |a: i32| (a as i16) as f32 / 4096.0 * std::f32::consts::TAU;
         let f = g.focus_world();
         let tr = g.tr_eye();
@@ -433,7 +463,17 @@ impl FighterMotion {
         self.cursor = 0;
         self.hold = hold;
         self.ended = false;
-        self.bound = Some(record);
+    }
+
+    /// The action record the pose is drawn from: the clip `+0x4C` the
+    /// selector last bound, not the id a store has since put in `+0x5C`. A
+    /// struck player shows the start of its own attack for the frame of the
+    /// blow, since the round SM's store follows its selector and precedes
+    /// the draw.
+    ///
+    /// REF: FUN_800204F8, FUN_8001B964
+    pub fn drawn_record(&self) -> usize {
+        self.bound.unwrap_or(self.record)
     }
 
     /// Back to the looping idle (the round setup's `base + 1` store).

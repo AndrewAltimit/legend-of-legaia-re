@@ -31,6 +31,17 @@ pub struct BarFrame {
 }
 
 impl BarFrame {
+    /// The fill as it reaches the screen. Both helpers build the fill as a
+    /// `POLY_GT4` (code `0x3C`) sampling `(0..2, 0xF0..0xF2)` of texpage
+    /// `0x1F` through CLUT `0x7F84` (`0x801D198C..0x801D19D0`,
+    /// `0x801D1B50..0x801D1BAC`): the resident system patch of grey `14` the
+    /// Baka VITAL bars sample too. The pond VRAM does not carry that page, so
+    /// the fill draws flat in the modulated colour.
+    pub fn fill_drawn_rgb(&self) -> Option<(u8, u8, u8)> {
+        let m = crate::baka_strips::baka_bar_channel;
+        self.fill_rgb.map(|(r, g, b)| (m(r), m(g), m(b)))
+    }
+
     /// The fill quad's screen rect `(x0, y0, x1, y1)` as the bar helpers write
     /// it into their `POLY_GT4` - or `None` when there is nothing to fill.
     ///

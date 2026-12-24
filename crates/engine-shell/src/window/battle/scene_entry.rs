@@ -51,6 +51,102 @@ pub(super) struct StageShellUpload {
     /// the two differ in their primitives' places in the link order.
     pub spun: Option<[legaia_engine_render::UploadedVramMesh; 2]>,
     pub spun_color: Option<[legaia_engine_render::UploadedColorMesh; 2]>,
+    /// What [`Self::spun`] was uploaded from, for a wide view's fade.
+    pub ribbon: Option<StageRibbon>,
+}
+
+/// The spun slot's geometry, kept to re-colour it while a wide view thins its
+/// mist out (`tick_battle_ribbon_fade`).
+pub(in crate::window) struct StageRibbon {
+    mesh: legaia_tmd::mesh::VramMesh,
+    /// Per copy: its primitives' places in the link walk, and the walk's span
+    /// where this draw carries it.
+    links: [(Vec<u32>, u32); 2],
+    /// The copy on the GPU stands at faded colours.
+    faded: [bool; 2],
+}
+
+impl StageRibbon {
+    /// Upload one copy at `keep` of its light a vertex, all of it for `None`.
+    fn upload(
+        &self,
+        r: &legaia_engine_render::Renderer,
+        copy: usize,
+        keep: Option<&[f32]>,
+    ) -> anyhow::Result<legaia_engine_render::UploadedVramMesh> {
+        let m = &self.mesh;
+        let faded: Vec<[u8; 3]>;
+        let colors = match keep {
+            Some(keep) => {
+                let dim = |(c, k): (&[u8; 3], &f32)| c.map(|v| (f32::from(v) * k) as u8);
+                faded = m.colors.iter().zip(keep).map(dim).collect();
+                &faded
+            }
+            None => &m.colors,
+        };
+        let (places, span) = &self.links[copy];
+        r.upload_vram_mesh_linked(
+            &m.positions,
+            &m.uvs,
+            &m.cba_tsb,
+            &m.normals,
+            colors,
+            &m.indices,
+            Some(legaia_engine_render::LinkWalk::placed(
+                places.clone(),
+                *span,
+            )),
+            &[],
+        )
+    }
+}
+
+impl PlayWindowApp {
+    /// Thin the backdrop's mist ribbon out ahead of the edge it ends on, on a
+    /// clean view wider than 4:3 (`scene_host::backdrop_ribbon_fade`), and
+    /// give it its own colours back otherwise.
+    pub(in crate::window) fn tick_battle_ribbon_fade(&mut self) {
+        let (Some(at), Some((_, second)), Some(ribbon), Some(r)) = (
+            self.battle_stage_spun_mesh,
+            self.battle_stage_shell.as_ref(),
+            self.battle_stage_ribbon.as_ref(),
+            self.win.renderer.as_ref(),
+        ) else {
+            return;
+        };
+        let world = &self.session.host.world;
+        let wide = !self.psx_render && self.view_widen() > 1.0;
+        let (yaw, pose) = (world.battle_backdrop_slot_1_yaw(), world.battle_draw_pose());
+        let mut done = Vec::new();
+        for copy in 0..2 {
+            let m = &ribbon.mesh;
+            let keep = wide
+                .then(|| {
+                    legaia_engine_scene_host::scene_host::backdrop_ribbon_fade(
+                        *second,
+                        yaw,
+                        copy == 1,
+                        &pose,
+                        &m.positions,
+                        &m.cba_tsb,
+                    )
+                })
+                .flatten();
+            if keep.is_none() && !ribbon.faded[copy] {
+                continue;
+            }
+            match ribbon.upload(r, copy, keep.as_deref()) {
+                Ok(mesh) => done.push((copy, mesh, keep.is_some())),
+                Err(e) => log::warn!("play-window: mist ribbon re-colour: {e:#}"),
+            }
+        }
+        for (copy, mesh, faded) in done {
+            self.meshes[at + copy] = mesh;
+            if let Some(ribbon) = self.battle_stage_ribbon.as_mut() {
+                ribbon.faded[copy] = faded;
+            }
+        }
+    }
 }
 
 /// Upload the stage shell of one object list, every primitive at its place in
@@ -115,11 +211,15 @@ pub(super) fn upload_stage_shell(
         )
         .ok()
     };
+    let ribbon_links = [
+        (walk.spun(Half::Textured, false), 0),
+        (walk.spun(Half::Textured, true), span(1)),
+    ];
     StageShellUpload {
         fixed: textured(&vmesh, walk.shell(Half::Textured), span(0)),
         fixed_color: untextured(&cmesh, walk.shell(Half::Untextured), span(2)),
-        spun: textured(&spun, walk.spun(Half::Textured, false), 0)
-            .zip(textured(&spun, walk.spun(Half::Textured, true), span(1)))
+        spun: textured(&spun, ribbon_links[0].0.clone(), 0)
+            .zip(textured(&spun, ribbon_links[1].0.clone(), span(1)))
             .map(|(a, b)| [a, b]),
         spun_color: untextured(&spun_color, walk.spun(Half::Untextured, false), 0)
             .zip(untextured(
@@ -128,6 +228,11 @@ pub(super) fn upload_stage_shell(
                 span(3),
             ))
             .map(|(a, b)| [a, b]),
+        ribbon: (!spun.indices.is_empty()).then_some(StageRibbon {
+            mesh: spun,
+            links: ribbon_links,
+            faded: [false; 2],
+        }),
     }
 }
 
@@ -220,6 +325,7 @@ impl PlayWindowApp {
         self.battle_stage_mesh = None;
         self.battle_stage_color_mesh = None;
         self.battle_stage_spun_mesh = None;
+        self.battle_stage_ribbon = None;
         self.battle_stage_spun_color_mesh = None;
         self.battle_stage_shell = None;
         self.battle_stage_outdoor = false;
@@ -256,6 +362,7 @@ impl PlayWindowApp {
             // a copy, drawn under the frame's angle.
             let up = upload_stage_shell(r, tmd, raw, *second, &objects);
             self.battle_stage_shell = Some((objects, *second));
+            self.battle_stage_ribbon = up.ribbon;
             if let Some(cm) = up.fixed_color {
                 self.battle_stage_color_mesh = Some(self.color_meshes.len());
                 self.color_meshes.push(cm);
@@ -575,6 +682,7 @@ impl PlayWindowApp {
         self.battle_stage_mesh = None;
         self.battle_stage_color_mesh = None;
         self.battle_stage_spun_mesh = None;
+        self.battle_stage_ribbon = None;
         self.battle_stage_spun_color_mesh = None;
         self.battle_stage_shell = None;
         self.battle_ground_mesh = None;

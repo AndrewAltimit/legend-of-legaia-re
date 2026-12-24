@@ -16,7 +16,7 @@ fn wipe(clock: i32, bucket: u32) -> Option<CabinetWipe> {
 /// `FUN_801D657C(kind, from, to, 0, 0x1E, hold)`: a 30-frame full-screen fade.
 ///
 /// PORT: FUN_801D657C
-fn fade(
+pub fn cabinet_fade(
     kind: i16,
     from: i16,
     to: i16,
@@ -51,6 +51,7 @@ impl BakaCabinet {
         f.draw_hud = draws_hud(self.state);
 
         let entry = self.state;
+        self.ran = entry;
         match self.state {
             ST_BOOT => {
                 // `0x801CF694..0x801CF6D0`: the all-clear flag, the scene
@@ -84,7 +85,7 @@ impl BakaCabinet {
                     f.cues.push(crate::baka_fighter::BAKA_CUE_CONFIRM);
                     self.scene_timer = 0;
                     // To white over the card (`0x801CF7B0..0x801CF804`).
-                    f.fade = fade(1, 0, 0xFF, FADE_HOLD);
+                    f.fade = cabinet_fade(1, 0, 0xFF, FADE_HOLD);
                     self.state = ST_ATTRACT_OUT;
                 }
             }
@@ -120,7 +121,7 @@ impl BakaCabinet {
                 self.stage = 2;
                 self.stage_display = 0;
                 self.state = ST_SELECT;
-                f.widgets.push(player_select_banner());
+                f.banners.push(player_select_banner());
             }
             ST_SELECT => {
                 let mask = edge | input.pad_edge_alt;
@@ -135,7 +136,6 @@ impl BakaCabinet {
                 if moved {
                     f.cues.push(crate::baka_fighter::BAKA_CUE_CURSOR);
                 }
-                f.widgets.push(player_select_banner());
                 if edge & CABINET_CONFIRM != 0 {
                     f.cues.push(crate::baka_fighter::BAKA_CUE_CONFIRM);
                     self.state = ST_SELECT_DONE;
@@ -148,7 +148,7 @@ impl BakaCabinet {
             ST_SELECT_DONE => {
                 // The lineup goes to black and stays there through the
                 // install (`0x801CFB30..0x801CFB6C`).
-                f.fade = fade(2, 0, 0xFF, FADE_HOLD);
+                f.fade = cabinet_fade(2, 0, 0xFF, FADE_HOLD);
                 self.match_phase = 1;
                 self.state_timer = 0;
                 self.state = ST_SELECT_WIPE;
@@ -185,7 +185,7 @@ impl BakaCabinet {
                 f.install_opponent = Some((roster, mesh));
                 // The rung opens from black (`0x801CFECC..0x801CFF14`).
                 f.fade_retired = true;
-                f.fade = fade(2, 0xFF, 0, 0);
+                f.fade = cabinet_fade(2, 0xFF, 0, 0);
                 self.match_phase = 2;
                 self.state = ST_ROUND_SETUP;
             }
@@ -343,7 +343,7 @@ impl BakaCabinet {
                 // To white (`0x801D10C8..0x801D1100`).
                 if self.state_timer >= 0x95 && !self.fade_held {
                     self.fade_held = true;
-                    f.fade = fade(1, 0, 0xFF, FADE_HOLD);
+                    f.fade = cabinet_fade(1, 0, 0xFF, FADE_HOLD);
                 }
                 if self.state_timer >= 0x79 {
                     self.wash_gate = 0;
@@ -718,7 +718,7 @@ impl BakaCabinet {
         if self.state_timer >= 0xB3 && !self.fade_held {
             // `0x801D0EF4..0x801D0F38`.
             self.fade_held = true;
-            f.fade = fade(2, 0, 0xFF, FADE_HOLD);
+            f.fade = cabinet_fade(2, 0, 0xFF, FADE_HOLD);
         }
         if self.state_timer >= 0xD3 {
             self.match_phase = 1;

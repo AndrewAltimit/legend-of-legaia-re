@@ -235,7 +235,7 @@ pub fn entry_latches(
         &save,
         legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
     );
-    let _landing = session.resume_save(save, &retail.scene, &opts);
+    crate::retail_compare::resume_state(&mut session, save, &retail.scene, &opts);
     crate::retail_compare::keep_first_scene_flag(&mut session, first_scene);
     let man = session
         .host
@@ -472,7 +472,7 @@ pub fn run_engine_battle(
         &save,
         legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
     );
-    let _landing = session.resume_save(save, &retail.scene, &opts);
+    crate::retail_compare::resume_state(&mut session, save, &retail.scene, &opts);
     crate::retail_compare::keep_first_scene_flag(&mut session, first_scene);
     let mut director = crate::retail_compare::RecordingDirector::default();
     session.host.route_bgm_events(&mut director)?;

@@ -3,7 +3,7 @@
  * modularity; consumed by webgl-tmd.js's TmdRenderer class.
  *
  * Loads as a classic global script - exposes: IDENTITY4, MESH_SCALE,
- * compileProgram, mulMat4, perspective, translate, rotateY, rotateX,
+ * mvpTurnsWinding, compileProgram, mulMat4, perspective, translate, rotateY, rotateX,
  * scaleMat, buildMvp, placementModelScaled, placementModelScaledY,
  * placementModelEuler,
  * placementModelCentered,
@@ -18,6 +18,18 @@ const IDENTITY4 = new Float32Array([
   0, 0, 1, 0,
   0, 0, 0, 1,
 ]);
+
+/* Whether a view-projection turns a retail mesh's winding the other way from
+ * `buildMvp` and the assembled views: which of the two faces of a sheet
+ * modelled twice is the near one (`u_pair_front`). The sign of the screen
+ * rows against depth, read off the W row, or off Z for an orthographic one. */
+function mvpTurnsWinding(m) {
+  const d = Math.hypot(m[3], m[7], m[11]) > 1e-12 ? 3 : 2;
+  const det = m[0] * (m[5] * m[8 + d] - m[9] * m[4 + d])
+    - m[4] * (m[1] * m[8 + d] - m[9] * m[d])
+    + m[8] * (m[1] * m[4 + d] - m[5] * m[d]);
+  return det < 0;
+}
 
 /* A program started ahead of its first use (`startProgram`): compiled and
  * linked with no status query, so the main thread does not wait on it, and
@@ -546,17 +558,67 @@ function placeLinkOrdinals(ordinals, places) {
   }
 }
 
+/* `prim_near_reject::mark_masked_quads`: 1 per vertex of a quad that is
+ * followed by its own reversed twin, and of the twin (the mirrored battle
+ * backdrop, drawn both sides); null for a mesh with none. */
+function maskedQuads(plan, indices, positions) {
+  const same = (v, w) => positions[v * 3] === positions[w * 3]
+    && positions[v * 3 + 1] === positions[w * 3 + 1] && positions[v * 3 + 2] === positions[w * 3 + 2];
+  let masked = null;
+  let i = 0;
+  while (i + 12 <= indices.length) {
+    const q = indices[i] * 5;
+    if (plan[q + 4] !== 4) { i += 3; continue; }
+    const t = indices[i + 6] * 5;
+    const a = plan[q], b = plan[q + 1], c = plan[q + 2], d = plan[q + 3];
+    const step = plan[t] - a;
+    /* The twin's triangles run the other way round; both records are the packet's. */
+    if (plan[t + 4] !== 4 || step === 0 || indices[i + 7] !== indices[i + 2] + step
+        || indices[i + 8] !== indices[i + 1] + step
+        || plan[t + 3] !== d + step || !same(a, a + step) || !same(b, b + step)
+        || !same(c, c + step) || !same(d, d + step)) {
+      i += 6;
+      continue;
+    }
+    if (!masked) masked = new Uint8Array((plan.length / 5) | 0);
+    for (const v of [a, b, c, d]) masked[v] = masked[v + step] = 1;
+    i += 12;
+  }
+  return masked;
+}
+
 /* `prim_near_reject::PRIM_ORDINAL_SCALE`: the count lane of a corner record
- * holds `count + ordinal / PRIM_ORDINAL_SCALE`. */
+ * holds `count + ordinal / PRIM_ORDINAL_SCALE`, the count `5` on a
+ * maskedQuads one. */
 const PRIM_ORDINAL_SCALE = 2097152;
 
-/* `prim_near_reject::ot_entry` for one primitive's corner view depths (`n`
- * of them in `w`): the ordering-table entry its leaf links it at. */
-function otEntry(w, n, farCorner, szPerW, shift) {
+/* `prim_near_reject::corner_sz`: a model vertex's SZ under the depth row
+ * (mx, my, mz, mw), the rotated vertex and the translation floored apart as
+ * the vertex shader's primSz floors them. */
+function cornerSz(mx, my, mz, mw, x, y, z, szPerW) {
+  const qx = Math.fround(mx * szPerW) * 4096, qy = Math.fround(my * szPerW) * 4096;
+  const qz = Math.fround(mz * szPerW) * 4096;
+  const t = Math.floor(mw * szPerW + 1 / 64);
+  const near = (v, slack) => Math.abs(v - Math.round(v)) < slack;
+  let r;
+  if (near(qx, 0.03) && near(qy, 0.03) && near(qz, 0.03)
+      && near(x, 0.002) && near(y, 0.002) && near(z, 0.002)) {
+    r = Math.floor((Math.round(qx) * Math.round(x) + Math.round(qy) * Math.round(y)
+      + Math.round(qz) * Math.round(z)) / 4096);
+  } else {
+    r = Math.floor((Math.floor(qx + 0.0625) * x + Math.floor(qy + 0.0625) * y
+      + Math.floor(qz + 0.0625) * z) / 4096 + 1 / 64);
+  }
+  return Math.min(Math.max(r + t, 0), 0xFFFF) || 0;
+}
+
+/* `prim_near_reject::ot_entry_sz` for one primitive's corner SZs (`n` of them
+ * in `szs`, from `cornerSz`): the ordering-table entry its leaf links it at. */
+function otEntry(szs, n, farCorner, shift) {
   let sum = 0;
   let far = 0;
   for (let k = 0; k < n; k++) {
-    const sz = Math.min(Math.max(Math.floor(w[k] * szPerW + 1 / 64), 0), 0xFFFF);
+    const sz = szs[k];
     sum += sz;
     if (sz > far) far = sz;
   }
@@ -564,7 +626,9 @@ function otEntry(w, n, farCorner, szPerW, shift) {
   return Math.floor(((n === 4 ? 0x400 : 0x555) >> shift) * sum / 16384);
 }
 
-function fillPrimRefs(plan, positions, out, ordinals, from, to) {
+function fillPrimRefs(plan, positions, out, links, from, to) {
+  const ordinals = links && links.ordinals;
+  const masked = links && links.masked;
   const n = (plan.length / 5) | 0;
   const end = to === undefined ? n : Math.min(to, n);
   for (let i = from || 0; i < end; i++) {
@@ -576,7 +640,8 @@ function fillPrimRefs(plan, positions, out, ordinals, from, to) {
     }
     const a = plan[c] * 3, b = plan[c + 1] * 3, d = plan[c + 2] * 3, e = plan[c + 3] * 3;
     out[o] = positions[a]; out[o + 1] = positions[a + 1]; out[o + 2] = positions[a + 2];
-    out[o + 3] = ordinals ? count + Math.min(ordinals[i], 0x7FFFF) / PRIM_ORDINAL_SCALE : count;
+    out[o + 3] = (masked ? count + masked[i] : count)
+      + (ordinals ? Math.min(ordinals[i], 0x7FFFF) / PRIM_ORDINAL_SCALE : 0);
     out[o + 4] = positions[b]; out[o + 5] = positions[b + 1]; out[o + 6] = positions[b + 2];
     out[o + 7] = positions[d]; out[o + 8] = positions[d + 1]; out[o + 9] = positions[d + 2];
     out[o + 10] = positions[e]; out[o + 11] = positions[e + 1]; out[o + 12] = positions[e + 2];

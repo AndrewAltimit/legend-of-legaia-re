@@ -23,6 +23,9 @@ pub struct VenueAmbientRestore {
 /// Field ambient animation state: the CLUT-walk / CLUT-cell cyclers, VDF pulse, script VRAM moves and their vsync accumulators.
 #[derive(Debug)]
 pub struct AmbientFxState {
+    /// The `MoveImage` calls (move-VM op `0x40`) every part has made, for
+    /// [`crate::world::ambient::AmbientPart::last_image_moves`].
+    pub image_moves: u32,
     /// The field's ambient seat (state, stager table and bundle) while the
     /// dance hall's own tree runs in this one
     /// ([`crate::world::World::stage_dance_ambient`]): retail's dance replaces
@@ -166,6 +169,15 @@ pub struct AmbientFxState {
     /// these rects. Empty everywhere but the comparison's `play-window`
     /// child (`LEGAIA_SEAT_VRAM_RECTS`).
     pub vram_rect_seed: Vec<SeededVramRect>,
+    /// A film's scrolled strips for the dance hall, landed once, ahead of the
+    /// last tick the hall is owed at its staging
+    /// ([`crate::world::World::step_dance_ambient`]). A state's RAM stands a
+    /// part tick behind the pass its film opens on: at banner counter `72` the
+    /// cyclers' gate reads `25` where that pass's palettes are gate `26`'s.
+    ///
+    /// A walk film's land on its first field pass
+    /// ([`crate::world::World::step_field_vram_effects`]).
+    pub strip_seed: Vec<SeededVramRect>,
     /// The battle VRAM pass drops [`Self::vram_rect_seed`] on the first pass
     /// an action runs (`ctx[7]` past `0x0A` and the intro timer `0x0B`): a capture taken ahead of a cast
     /// holds the scroller rects where the state stood, and from the cast on
@@ -224,6 +236,7 @@ impl AmbientFxState {
             clut_pending_game_ticks: 0,
             clut_fx: Vec::new(),
             clut_blend_fx: Vec::new(),
+            image_moves: 0,
             script_vram_moves: Vec::new(),
             script_vram_stp: Vec::new(),
             tim_reload: Vec::new(),
@@ -234,6 +247,7 @@ impl AmbientFxState {
             frame_grab: FrameGrab::default(),
             cell_fx_seed: Vec::new(),
             vram_rect_seed: Vec::new(),
+            strip_seed: Vec::new(),
             vram_rect_seed_until_action: false,
             vram_rect_seed_until_state: None,
             vram_rect_seed_lead: 0,

@@ -1,8 +1,77 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; prot.dat / dmy.dat toc</div>
   <h1>PROT.DAT archive <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede"><code>PROT.DAT</code> is the disc's main asset archive. Its 1233 numbered <em>entries</em> hold the textures, models, sound banks, dialogue, animation, scene scripts and on-demand engine code. Only the movies, the streamed voice audio and the main executable are stored outside it. This page describes its table of contents (TOC), the index at the front of the file that gives each entry's position and size.</p>
+  <p class="lede"><code>PROT.DAT</code> is one large file that holds nearly everything in the game: textures, models, sound banks, dialogue, animation, scene scripts and part of the engine's code. It is divided into 1233 numbered <em>entries</em> with no names. This page explains how the game finds an entry from its number, and why the same entry can have two numbers.</p>
 </header>
+
+<section class="doc-section" id="overview">
+  <h2>How an entry is found</h2>
+  <p>The game never opens a file called &ldquo;town map&rdquo;. It asks for an entry by number, reads the entry's sectors into memory and unpacks what is in them. Four pages of this site cover the steps:</p>
+<!--SHARED:disc-path:prot-->
+  <p>The file has no list of names or sizes. It opens with a table of contents (TOC), a flat list of numbers with one number per entry: the <em>sector</em> where that entry starts. A sector is 2048 bytes here, and sectors are counted from the start of <code>PROT.DAT</code>, not from the start of the disc.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the table of contents gives an entry its position and size. Upper row: words of the table, toc[2] = 121, toc[3] = 300, toc[4] = 304, then the last word, 59206. Lower row: the file, with the table in sectors 0 to 2, the boot pictures in 3 to 120, entry 0 from sector 121, entry 1 from 300 to 303, entry 2 from 304, and the end at 59206. Each word points at the start of one entry, and the next word is where that entry stops.">
+      <defs><marker id="ptoc" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="12" y="34">words of the table</text>
+      <rect class="dg-node" x="170" y="14" width="88" height="54" rx="5"/>
+      <text class="dg-label" x="214" y="36.5">toc[0]</text>
+      <text class="dg-sub" x="214" y="56.5">3</text>
+      <rect class="dg-node" x="264" y="14" width="88" height="54" rx="5"/>
+      <text class="dg-label" x="308" y="36.5">toc[1]</text>
+      <text class="dg-sub" x="308" y="56.5">...</text>
+      <rect class="dg-node" x="358" y="14" width="88" height="54" rx="5"/>
+      <text class="dg-label" x="402" y="36.5">toc[2]</text>
+      <text class="dg-sub" x="402" y="56.5">121</text>
+      <rect class="dg-node-accent" x="452" y="14" width="88" height="54" rx="5"/>
+      <text class="dg-label" x="496" y="36.5">toc[3]</text>
+      <text class="dg-sub" x="496" y="56.5">300</text>
+      <rect class="dg-node-accent" x="546" y="14" width="88" height="54" rx="5"/>
+      <text class="dg-label" x="590" y="36.5">toc[4]</text>
+      <text class="dg-sub" x="590" y="56.5">304</text>
+      <rect class="dg-node" x="640" y="14" width="88" height="54" rx="5"/>
+      <text class="dg-label" x="684" y="46.5">...</text>
+      <rect class="dg-node" x="734" y="14" width="112" height="54" rx="5"/>
+      <text class="dg-label" x="790" y="36.5">toc[1235]</text>
+      <text class="dg-sub" x="790" y="56.5">59206</text>
+      <rect class="dg-node" x="170" y="170" width="60" height="54" rx="0"/>
+      <text class="dg-label" x="200" y="202.5">table</text>
+      <rect class="dg-node" x="230" y="170" width="110" height="54" rx="0"/>
+      <text class="dg-label" x="285" y="192.5">boot</text>
+      <text class="dg-sub" x="285" y="212.5">pictures</text>
+      <rect class="dg-node" x="340" y="170" width="170" height="54" rx="0"/>
+      <text class="dg-label" x="425" y="202.5">entry 0</text>
+      <rect class="dg-node-ok" x="510" y="170" width="90" height="54" rx="0"/>
+      <text class="dg-label" x="555" y="202.5">entry 1</text>
+      <rect class="dg-node" x="600" y="170" width="90" height="54" rx="0"/>
+      <text class="dg-label" x="645" y="202.5">entry 2</text>
+      <rect class="dg-node" x="690" y="170" width="156" height="54" rx="0"/>
+      <text class="dg-label" x="768" y="202.5">... 1232</text>
+      <text class="dg-sub dg-start" x="12" y="202">the file, by sector</text>
+      <path class="dg-edge" d="M214 68 V104 L230 166" marker-end="url(#ptoc)"/>
+      <path class="dg-edge" d="M402 68 V104 L340 166" marker-end="url(#ptoc)"/>
+      <path class="dg-edge" d="M496 68 V104 L510 166" marker-end="url(#ptoc)"/>
+      <path class="dg-edge" d="M590 68 V104 L600 166" marker-end="url(#ptoc)"/>
+      <path class="dg-edge" d="M790 68 V104 L846 166" marker-end="url(#ptoc)"/>
+      <text class="dg-sub" x="230" y="246">3</text>
+      <text class="dg-sub" x="340" y="246">121</text>
+      <text class="dg-sub" x="510" y="246">300</text>
+      <text class="dg-sub" x="600" y="246">304</text>
+      <text class="dg-sub" x="846" y="246">59206</text>
+      <rect class="dg-node-ok" x="170" y="272" width="676" height="44" rx="5"/>
+      <text class="dg-label" x="508" y="299.5">entry 1: starts at 300, has 304 - 300 = 4 sectors = 8192 bytes</text>
+    </svg>
+    <figcaption>Each word of the table is the sector where one entry starts, and the entry ends where the next one begins. The values 3, 121 and 59206 are the ones on the disc; 300 and 304 are invented to give a short example. Widths are not to scale.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>Each word of the table is the sector where one entry starts. An example with invented starts for entries 1 and 2:</p>
+  <ul class="bullets">
+    <li><code>toc[2] = 121</code>: entry 0 starts at sector 121.</li>
+    <li><code>toc[3] = 300</code>: entry 1 starts at sector 300, so entry 0 has 300 &minus; 121 = 179 sectors.</li>
+    <li><code>toc[4] = 304</code>: entry 2 starts at sector 304, so entry 1 has 4 sectors, which is 8192 bytes.</li>
+    <li><code>toc[1235] = 59206</code>: the end of the archive, and of the last entry.</li>
+  </ul></div>
+  <p>The entries fill the archive from end to end with no gaps, so an entry's size is the distance to the next entry's start. The game computes it with the same subtraction.</p>
+  <p>The figure also shows why an entry has two numbers. The game counts from <code>toc[0]</code>, so the first entry has the number 2. This project's extracted files count from the first entry, so the same entry is <code>0000</code>. A number taken from game code is always 2 higher than the number in <code>extracted/PROT/NNNN_*.BIN</code>, and <a href="cdname.html">CDNAME.TXT</a> uses the game's numbers. <a href="#two-index-spaces">Raw and extraction indices</a> has the details.</p>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -17,60 +86,9 @@
   </dl>
 </section>
 
-<section class="doc-section" id="overview">
-  <h2>Overview</h2>
-  <p>An <em>entry</em> is one numbered region of the archive. The game loads data by entry. The TOC measures in sectors (2048 bytes) and LBAs, where an LBA here counts sectors from the start of <code>PROT.DAT</code> itself, not from the start of the disc.</p>
-  <ul class="bullets">
-    <li>The TOC stores one word per entry, its start LBA. An entry's size is the distance to the next entry's start, which is also how the game computes it.</li>
-    <li>The entries cover the archive without gaps or overlaps, and their sizes add up to the whole file.</li>
-    <li>There are two index spaces that differ by 2. The game counts TOC rows from the file's first word; this project's extraction counts from the first entry. An index taken from game code is 2 higher than the matching <code>extracted/PROT/NNNN_*.BIN</code>. <a href="cdname.html">CDNAME.TXT</a> uses the game's numbers.</li>
-  </ul>
-</section>
-
 <section class="doc-section" id="toc-immediately-after-header">
   <h2>Layout</h2>
-  <figure class="overlay-strip">
-    <svg viewBox="0 0 880 150" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PROT.DAT header words followed by the TOC: entry p starts at toc[p+2] and its size is toc[p+3] minus toc[p+2]">
-      <style>
-        .ptoc-box  { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.3; }
-        .ptoc-soft { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
-        .ptoc-lab  { font: 12px 'Inter', sans-serif; fill: currentColor; }
-        .ptoc-sub  { font: 10px 'JetBrains Mono', monospace; fill: var(--text-muted); }
-        .ptoc-off  { font: 10px 'JetBrains Mono', monospace; fill: var(--accent); }
-        .ptoc-arr  { fill: none; stroke: var(--accent); stroke-width: 1.2; }
-      </style>
-      <text x="20" y="22" class="ptoc-off">+0x00</text>
-      <rect x="20" y="30" width="80" height="44" class="ptoc-soft"/>
-      <text x="26" y="50" class="ptoc-lab">unused</text>
-      <text x="26" y="66" class="ptoc-sub">u32</text>
-      <text x="100" y="22" class="ptoc-off">+0x04</text>
-      <rect x="100" y="30" width="90" height="44" class="ptoc-soft"/>
-      <text x="106" y="50" class="ptoc-lab">rows - 1</text>
-      <text x="106" y="66" class="ptoc-sub">u32</text>
-      <text x="190" y="22" class="ptoc-off">+0x08</text>
-      <rect x="190" y="30" width="90" height="44" class="ptoc-soft"/>
-      <text x="196" y="50" class="ptoc-lab">toc[0]</text>
-      <text x="196" y="66" class="ptoc-sub">boot UI a</text>
-      <rect x="280" y="30" width="90" height="44" class="ptoc-soft"/>
-      <text x="286" y="50" class="ptoc-lab">toc[1]</text>
-      <text x="286" y="66" class="ptoc-sub">boot UI b</text>
-      <rect x="370" y="30" width="120" height="44" class="ptoc-box"/>
-      <text x="376" y="50" class="ptoc-lab">toc[p+2]</text>
-      <text x="376" y="66" class="ptoc-sub">entry p start</text>
-      <rect x="490" y="30" width="130" height="44" class="ptoc-box"/>
-      <text x="496" y="50" class="ptoc-lab">toc[p+3]</text>
-      <text x="496" y="66" class="ptoc-sub">entry p+1 start</text>
-      <rect x="620" y="30" width="60" height="44" class="ptoc-soft"/>
-      <text x="640" y="56" class="ptoc-lab">...</text>
-      <rect x="680" y="30" width="130" height="44" class="ptoc-soft"/>
-      <text x="686" y="50" class="ptoc-lab">toc[1235]</text>
-      <text x="686" y="66" class="ptoc-sub">end = 59206</text>
-      <path d="M 430 80 L 430 100 L 555 100 L 555 80" class="ptoc-arr"/>
-      <text x="380" y="124" class="ptoc-lab">size_sectors(p) = toc[p+3] - toc[p+2]</text>
-      <text x="20" y="124" class="ptoc-sub">raw TOC index = p + 2 (the game's space)</text>
-    </svg>
-    <figcaption>The first words of <code>PROT.DAT</code>. Word <code>+0x08</code> is both the TOC-size word and <code>toc[0]</code>; the first extracted entry's start LBA is two words later.</figcaption>
-  </figure>
+  <p>The archive opens with two header words. Every word after them belongs to <code>toc[]</code>, up to the end of the third sector:</p>
   <div class="byte-map">
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">unused (0)</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">rows &minus; 1</span><span class="bm-size">u32</span></div>
@@ -84,14 +102,13 @@
     <tbody>
       <tr><td><code>+0x00</code></td><td>u32</td><td>unused</td><td>Zero in both retail archives</td></tr>
       <tr><td><code>+0x04</code></td><td>u32</td><td><code>lba_row_count &minus; 1</code></td><td>TOC row count minus one: <code>PROT.DAT</code> 1235, <code>DMY.DAT</code> 15</td></tr>
-      <tr><td><code>+0x08</code></td><td>u32</td><td><code>toc[0]</code> = <code>header_sectors</code></td><td>Header + TOC size in sectors (3), which is also the first content LBA</td></tr>
+      <tr><td><code>+0x08</code></td><td>u32</td><td><code>toc[0]</code> = <code>header_sectors</code></td><td>Header + TOC size in sectors (3), which is also the first content LBA (sector number)</td></tr>
       <tr><td><code>+0x0C</code></td><td>u32</td><td><code>toc[1]</code></td><td>Start LBA of the second boot-UI region</td></tr>
       <tr><td><code>+0x10 + p&times;4</code></td><td>u32</td><td><code>toc[p+2]</code></td><td>Start LBA of entry <code>p</code>, relative to <code>PROT.DAT</code></td></tr>
       <tr><td>after the last entry</td><td>u32</td><td>end terminator</td><td>The archive's sector count (<code>toc[1235] = 59206</code>)</td></tr>
     </tbody>
   </table></div>
-  <p>Every field in this table is Confirmed.</p>
-  <p><code>toc[]</code> is the <code>u32</code> array that starts at <code>+0x08</code>, so the <code>header_sectors</code> word doubles as <code>toc[0]</code>. The two meanings agree, because the first content sector is the one right after the TOC. The parser's <code>detect_header</code> uses the word as a sector count to size its TOC read; retail's resolver indexes from <code>toc[2]</code> upwards and never reads it as a size.</p>
+  <p>Every field in this table is Confirmed. <code>toc[]</code> is the <code>u32</code> array that starts at <code>+0x08</code>, so the <code>header_sectors</code> word doubles as <code>toc[0]</code>. The two meanings agree, because the first content sector is the one right after the TOC. The parser's <code>detect_header</code> uses the word as a sector count to size its TOC read; retail's resolver indexes from <code>toc[2]</code> upwards and never reads it as a size.</p>
   <p><code>lba_row_count</code> counts TOC rows, not entries. The 1236 rows of <code>PROT.DAT</code> are <code>toc[0]</code> and <code>toc[1]</code> (two boot-UI regions), 1233 entry starts, and one terminator. The 16 rows of <code>DMY.DAT</code> resolve to 13 entries the same way.</p>
   <p><code>p</code> is the 0-based entry index: the extraction index, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>. For entry <code>p</code>:</p>
   <div class="table-wrap"><table>
@@ -117,7 +134,7 @@
 </section>
 
 <section class="doc-section" id="in-ram-toc">
-  <h2>In-RAM TOC and the two index spaces</h2>
+  <h2>The copy in memory and the two numberings</h2>
   <p>At boot the game copies the first three sectors of <code>PROT.DAT</code> into RAM at <code>0x801C70F0</code>, header words included, and resolves every later asset request against that copy (<code>FUN_8003E4E8</code>; byte-verified against a live save state's RAM). The copy is unmodified. The extraction starts its <code>toc[]</code> after the two header words, so the two count from different origins.</p>
   <p>The TOC resolver <code>FUN_8003E8A8</code> reads the copy like this:</p>
   <pre><code>start_lba    = TABLE[(idx + 2) * 4 + 0x801C70F0]
@@ -185,7 +202,10 @@ size_sectors = end_lba - start_lba</code></pre>
       <tr><td>Dual-mode loader</td><td><code>FUN_8003E360</code>; <code>FUN_800608F0</code> / <code>FUN_80060944</code></td><td>Retail TOC branch vs dev <code>h:\</code> trap</td><td><code>funcs/8003e360.txt</code></td></tr>
     </tbody>
   </table></div>
-<h3 id="six-lines-of-evidence">Evidence for the entry size</h3>
+  <h3 id="six-lines-of-evidence">Evidence for the entry size</h3>
+  <details class="disclosure">
+    <summary>Six observations that support the size formula</summary>
+    <div class="disclosure-body">
   <p>Six separate observations support the size formula. None of them assumes that an entry ends where the next one starts.</p>
   <ol class="bullets">
     <li>The sizes add up to the archive's length. The spans of the competing expression <code>toc[p+5] - toc[p+3] + 4</code> (<a href="#a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry">below</a>) total about 2.5&times; the archive.</li>
@@ -195,18 +215,27 @@ size_sectors = end_lba - start_lba</code></pre>
     <li>With these sizes, all 88 scene-asset tables sit at offset 0 of their entry with every descriptor payload inside it.</li>
     <li>PROT 899 fits as well. The competing expression gives it 14 sectors against 74 real ones; the last 60 are the title-screen overlay code (<a href="../subsystems/boot.html#title-overlay-source">boot &sect; title overlay source on disc</a>).</li>
   </ol>
-  
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="deep-dive">
   <h2>Case notes</h2>
   <p>An earlier version of this project computed entry sizes with a different expression, which read past most entries into the ones that follow. Coordinates and readings made with it can still appear in old notes. This section explains how to recognise and correct them.</p>
   <h3 id="toc-p5-is-not-an-entry-size">Superseded size expression</h3>
-  <p>The superseded expression is <code>toc[p+5] - toc[p+3] + 4</code>. <code>toc[p+3]</code> is entry <code>p+1</code>'s start LBA and <code>toc[p+5]</code> is entry <code>p+3</code>'s, so it expands to <code>size(p+1) + size(p+2) + 4</code>: the two entries after <code>p</code>. It exceeds the real size for 931 of the 1233 entries and falls short for the rest.</p>
+  <details class="disclosure">
+    <summary>The expression, what it measured, and where the tools still print it</summary>
+    <div class="disclosure-body">
+<p>The superseded expression is <code>toc[p+5] - toc[p+3] + 4</code>. <code>toc[p+3]</code> is entry <code>p+1</code>'s start LBA and <code>toc[p+5]</code> is entry <code>p+3</code>'s, so it expands to <code>size(p+1) + size(p+2) + 4</code>: the two entries after <code>p</code>. It exceeds the real size for 931 of the 1233 entries and falls short for the rest.</p>
       <p><code>Entry::declared_span_sectors</code> keeps the value for diagnostics, <code>prot-extract list</code> prints it in the <code>decl_span</code> column with an <code>OVR</code> flag where it overshoots, and <code>Archive::read_entry_declared_span</code> reproduces the window. The parsers use <code>Entry::size_sectors</code> / <code>size_bytes</code>, read by <code>Archive::read_entry</code>.</p>
 <p><code>toc[p+5] - toc[p+2]</code> is a size in sectors and not a start LBA. Used as a start LBA it gives a small offset inside the file's first block, and about 80% of entries then read the same few low-LBA byte ranges.</p>
+    </div>
+  </details>
 
 <h3 id="readings-that-only-exist-in-an-over-read-window">Readings caused by the over-read</h3>
+  <details class="disclosure">
+    <summary>Four readings that do not hold on an entry's own sectors</summary>
+    <div class="disclosure-body">
 <p>Data read past the end of an entry belongs to the next entries. The following four readings came from that and do not hold on an entry's own sectors.</p>
       <ul class="bullets">
         <li id="the-prescript-prefixed-asset-table-was-an-over-read"><strong>The prescript-prefixed asset table.</strong> A <code>scene_scripted_asset_table</code> was a descriptor table at a <code>0x800</code>-aligned offset inside an entry that led with an event prescript. Each such offset is a sector boundary that is the next entry's start LBA, so the table is the neighbour's ordinary offset-0 table. On their own sectors there are 88 bare tables and zero scripted ones; the carriers classify as event-script prescripts. The <code>0x1000</code> variant aliases the entry two rows later (<a href="scene-v12-table.html#embedded-man-over-read">scene v12 table</a>).</li>
@@ -214,9 +243,14 @@ size_sectors = end_lba - start_lba</code></pre>
         <li>"Shifted copy" between adjacent entries. <code>0900[0x2800:0x5000] == 0901[0x0:0x2800]</code> does not make PROT 0900 and 0901 shifted images of one library. PROT 0900 is <code>0x2800</code> bytes and 0901 begins exactly <code>0x2800</code> past its start, so the equality compares entry 0901 with itself.</li>
         <li>A length floor calibrated on the window. PROT 0895 (<code>init.pak</code>) is 75 sectors (<code>0x25800</code>), not <code>0x30000</code>; all four publisher-logo TIMs sit inside it.</li>
       </ul>
+    </div>
+  </details>
 
       <span id="a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry"></span>
 <h3 id="re-keying-over-read-coordinates">Correcting old coordinates</h3>
+  <details class="disclosure">
+    <summary>How to re-key a coordinate, and three that were corrected</summary>
+    <div class="disclosure-body">
 <p>Check for this case first when an asset no longer resolves. A constant of the form "asset X lives at PROT <code>N</code> offset <code>K</code>" that was measured inside an over-read window can have <code>K</code> past entry <code>N</code>'s real end. The pair still identifies the right bytes but names the wrong entry. Replacing it with the entry whose own sectors hold those bytes fixes the read.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Over-read coordinate</th><th>Real coordinate</th><th>Parser</th></tr></thead>
@@ -233,6 +267,9 @@ size_sectors = end_lba - start_lba</code></pre>
         <li><strong>Title TIM.</strong> All three expressions resolve to the same absolute offset. A whole-archive byte scan for the TIM header finds one hit.</li>
       </ul>
       <p>The disc-gated tests for those modules check two properties of a corrected coordinate. The offset plus the asset's length must fit inside the entry, and the payload's own framing (a streaming chunk chain, a descriptor count in the header) must end inside the entry. If a constant needs a buffer larger than its entry, it names the wrong entry.</p>
+    </div>
+  </details>
+
 <p>The falsified readings are listed on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </section>
 

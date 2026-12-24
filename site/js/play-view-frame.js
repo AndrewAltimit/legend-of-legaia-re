@@ -111,7 +111,10 @@
        * canvas the stopped view has just handed back: this frame draws
        * nothing more, or its `over` pass would hide that canvas again. */
       if (handedOver) return false;
-      if (r.menu_ticked) this._afterMenuTicks();
+      /* A card Load closed the menu and is being landed: the menu's last
+       * picture stands until the landing draws, or the scene being left
+       * would flash up, lit, for one frame in between. */
+      if (r.menu_ticked && this._afterMenuTicks()) return false;
       return true;
     }
 
@@ -745,6 +748,8 @@
           || !rt.field_placed_near_culled(m[3] * d.x + m[7] * d.y + m[11] * d.z + m[15], d.placeIdx));
       }
 
+      draws = this._pushSkyBacking(rt, draws, fieldVp);
+
       /* Field party-status HUD: retail's decision kernel compares the
        * lead's PROJECTED screen Y against a band (the native window's
        * `field_hud_projected_player_y`). Project the same point the native
@@ -1181,6 +1186,40 @@
         else if (d.effectPlayer) d.linkClass = 0;
         else d.linkClass = EFFECT_RANK;
       }
+    }
+
+    /* A view wider than 4:3 continues the scene's sky past its end
+     * (`field_sky_backing`, render-kernels sky_fill, the native window's
+     * placed-object pass): copies behind everything else on the frame, each
+     * in its own far layer in the engine's order. PSX mode keeps the authored
+     * sky alone.
+     * Guarded against a cached WASM. */
+    _pushSkyBacking(rt, draws, vp) {
+      if (!vp || this.psxRender || typeof rt.field_sky_backing !== 'function') return draws;
+      let sky = this._skySlots;
+      if (!sky || sky.draws !== this.staticDraws) {
+        sky = this._skySlots = { draws: this.staticDraws, slots: new Set(rt.field_sky_slots()) };
+      }
+      if (!sky.slots.size) return draws;
+      const skies = draws.filter((d) => d.placeIdx !== undefined && sky.slots.has(d.meshId)
+        && this.renderer.sceneMeshes.has(d.meshId));
+      if (!skies.length) return draws;
+      const models = new Float32Array(skies.length * 16);
+      skies.forEach((d, i) => models.set(
+        this.renderer._placementModel(d, this.renderer.sceneMeshes.get(d.meshId)), i * 16));
+      const copies = rt.field_sky_backing(Uint32Array.from(skies, (d) => d.meshId), models, vp);
+      const COPY = 19; /* sky_fill::SKY_COPY_FLOATS */
+      const out = [];
+      for (let k = 0; k + COPY <= copies.length; k += COPY) {
+        const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
+        out.push({
+          meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
+          /* The scene's environment, as natively: the see-through fade never
+           * opens it and it takes ambient occlusion like the dome it copies. */
+          x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
+        });
+      }
+      return draws.concat(out);
     }
 
     _settleDraws(rt, placements, vp) {
@@ -1676,7 +1715,10 @@
         }
         const ov = this.menuOverlay;
         if (!this._layersInGl && ov && !ov.hidden && ov.style.visibility !== 'hidden'
-            && ov.width > 0 && ov.height > 0 && this._screenPrims && !this._screenPrimBroken) {
+            && ov.width > 0 && ov.height > 0 && !this._screenPrimBroken) {
+          /* The filter's canvas covers the overlay's, so the overlay has to be in
+           * the frame it reads even where no screen primitive has drawn yet. */
+          if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
           this._screenPrims.drawLayer(ov);
         }
         const ok = this._displayFilter.draw((sw, sh, ow, oh) =>
@@ -1985,8 +2027,10 @@
           rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
       }
       const far = rt.play_field_fx_part_far_corner(i);
+      const clip = typeof rt.play_field_fx_part_clip === 'function' ? rt.play_field_fx_part_clip(i) : null;
       draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
-        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {}));
+        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {},
+        clip && clip.length === 16 ? { clip } : {}));
     }
 
     /* The parts as merged runs: consecutive parts of one vertex count, one

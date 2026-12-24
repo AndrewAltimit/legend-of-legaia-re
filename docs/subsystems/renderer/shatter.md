@@ -155,8 +155,11 @@ each object's GTE state for the drawn pose, measures the sweep through it
 (`shatter::gte_sweep_frame`, with the node's eye translation) and lands every
 corner on `shatter::shard_eye_point` (`shatter::shatter_vram_mesh_placed`);
 the body then draws through the camera alone, as a placed body does. An
-`f32` pose over the local shard stands corners a pixel off the packets:
-A shattering body's ghosts and the browser page keep the `f32` pose.
+`f32` pose over the local shard stands corners a pixel off the packets.
+A shattering body's ghosts are placed the same way about their own ring
+position, and cue at the walk's stored weight `0x1000`: the low bit
+`FUN_80043390` raises under a mode byte is not in `FUN_80029888`. The browser
+page keeps the `f32` pose for its ghosts.
 
 The render scale `+0x72` goes over the shards, not under them: the shatter
 renderer moves the halfwords of the mesh and the node's matrix carries the
@@ -170,13 +173,16 @@ is fourteen such ring nodes at scale `0xE00` falling `0x100` a pass: its
 arm 8 reads `.9997` a pair and arm 9 `.9962`, the film `.9979`. A battle effect part's sweep is
 measured the same way (`effect_draws::part_shatter_sweep`: the camera, the
 node's `Rx * Ry * Rz` and its render scale, from the node's origin), and a
-shattered part or draw-kind-4 node keeps only the shards inside the depth
-window (`shatter::shard_in_depth_window`, through `part_seen_mesh` and the
-kind-4 list both hosts take), drawn both sides. Not modelled: the field's sweep
-view frame (the field hosts hand the kernel the object's own axes,
-`SweepFrame::MODEL`, so `jagaroom`'s `0xC` front crosses the body along model
-Y rather than view Y); a draw-kind-4 node's sweep frame (its own axes); the
-depth window on a battle body or field NPC; and the
+shattered part, draw-kind-4 node or battle body keeps only the shards inside the
+depth window (`shatter::shard_in_depth_window`, on both hosts), drawn both sides.
+
+A field NPC takes both through the frame's retail camera
+(`shatter::FieldShardPlace`): the sweep measures each centroid through the
+object's GTE matrix, so `jagaroom`'s `0xC` front crosses the body along view Y,
+and a shard outside the window covers nothing. A host drawing from a vantage of
+its own (the map viewer, a free camera) measures along the object's axes and
+drops no shard. Not modelled: a draw-kind-4 node's sweep frame (its own axes),
+and the
 `DPCS` colour of the lit rows `0x10..0x17`, whose shards keep the mesh's own
 colours. `LEGAIA_DEBUG_SHATTER=<v>` (with `LEGAIA_DEBUG_SHATTER_FLAGS` for the
 field row) stamps a value onto every monster and placed NPC in the native

@@ -1,8 +1,32 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail comparison corpus</div>
   <h1>Retail comparison corpus</h1>
-  <p class="lede">This check compares the port with a library of save states from the original game ("retail"). For each state, the engine is put into the same situation and left to settle. Then the frame and the values it holds are scored against retail's, per state and per channel (one compared aspect, such as the camera or the music). The report lists the states with the lowest scores first, and the scores are held to a baseline that may only rise.</p>
+  <p class="lede">The project keeps a library of moments from the original game ("retail"), each saved in an emulator. This check puts the port into each moment it can, in turn, and asks how many things are the same: where the player stands, where the camera is, what music plays, what is in the bag, and every pixel of the picture. Each answer is a score, and a score that falls from one version of the port to the next fails the check.</p>
 </header>
+
+<section class="doc-section" id="example" data-doc="-">
+  <h2>One moment in Rim Elm</h2>
+  <p>The state <code>town01_field_card_boot</code> was saved in Rim Elm just after a memory card was loaded. The check reads the original&rsquo;s values out of the saved memory, loads the same save into the port, and compares. These are lines from its report:</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Channel</th><th>Original</th><th>Port</th><th>Score</th><th>Player moved</th></tr></thead>
+    <tbody>
+      <tr><td><code>scene</code>: the town</td><td><code>town01</code></td><td><code>town01</code></td><td>1.0</td><td>1.0</td></tr>
+      <tr><td><code>position</code>: where the player stands</td><td><code>(9690, 8512)</code></td><td><code>(9690, 8512)</code></td><td>1.0</td><td>0.0</td></tr>
+      <tr><td><code>camera</code>: angles, distance, focus</td><td><code>620 / -260 / 768</code>, focus <code>(9690, 8512)</code></td><td>the same</td><td>1.0</td><td>0.75</td></tr>
+      <tr><td><code>facing</code>: which way 22 characters face</td><td></td><td>no misses</td><td>1.0</td><td>0.955</td></tr>
+      <tr><td><code>npcs</code>: where 34 characters stand</td><td></td><td>no misses</td><td>1.0</td><td>1.0</td></tr>
+      <tr><td><code>bgm</code>: the music track</td><td><code>2016</code></td><td><code>2016</code></td><td>1.0</td><td>1.0</td></tr>
+      <tr><td><code>flags</code>: what has happened in the story</td><td>11 bits set</td><td>the same 11</td><td>1.0</td><td>1.0</td></tr>
+      <tr><td><code>party</code>: HP, MP, level, equipment</td><td>24 values</td><td>24 equal</td><td>1.0</td><td>1.0</td></tr>
+      <tr><td><code>inventory</code>: the bag and the gold</td><td>500 gold</td><td>500 gold</td><td>1.0</td><td>1.0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The last column is the same state with the port&rsquo;s player put at <code>(3392, 2776)</code> on purpose, to show what a fault looks like. <code>position</code> falls to 0. <code>camera</code> loses a quarter, because its two focus words out of eight follow the player. <code>facing</code> loses a little, because one heading of the 22 is now wrong. The other channels do not notice. A low score therefore says where to look as well as that something is wrong.</p>
+  <p>The picture has channels of its own. In this state 0.9997 of the pixels are identical to the original&rsquo;s (<a href="#image">the image channel</a>).</p>
+<pre><code>scripts/ci/retail-compare.py --images --filter town01_field_card_boot</code></pre>
+</section>
 
 <section class="doc-section" id="how-it-works" data-doc="how-it-works,contents">
   <h2>How it works</h2>
@@ -42,7 +66,11 @@
   </figure>
   <div class="callout callout-limit" id="cast-sequence"><p class="callout-title">Limits</p><p>A save state is one frame. A cast (a spell, a summon or a monster&rsquo;s special) runs for hundreds of vsyncs, so a high image score on a <code>*_mid_cast</code> state says nothing about the order, timing or length of the rest of the cast. On most summons the captured frame is the white flash, which hides everything under it.</p><p>Before treating a cast as matched, record it with the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> (<a href="#cast-sequence-oracle">summary below</a>).</p></div>
 
-  <h3 id="reading-order">Companion pages</h3>
+</section>
+
+<section class="doc-section" id="companions" data-doc="-">
+  <h2>Companion pages</h2>
+  <span id="reading-order"></span>
   <p>This page explains what the check measures and how, for a reader new to it. Read <a href="#what-a-score-means">what a score means</a> first. The detail is on three kinds of companion page: a reference for running and changing the check, reference pages for each kind of state and for the image channel, and case notes for what one state or capture showed. When a report points to an entry, read that entry.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -60,32 +88,62 @@
   </table>
   </div>
 
-  <h3 id="terms">Terms</h3>
-  <p>The <a href="../reference/glossary.html">glossary</a> has the full list; these are the terms used on this page.</p>
-  <dl class="kv terms">
-    <dt>State, capture</dt><dd>One retail <a href="../reference/glossary.html#t-save-state">save state</a> from the library: an emulator&rsquo;s snapshot of the whole console at one instant. The page says "the capture holds X" for what that snapshot&rsquo;s RAM or VRAM contains.</dd>
-    <dt>Channel</dt><dd>One compared observable (the player&rsquo;s position, the camera, the frame on screen, ...), scored from 0 to 1 against retail. A state&rsquo;s score is the mean of its measured channels.</dd>
-    <dt>Seed</dt><dd>To put the engine into the capture&rsquo;s situation: the same scene, party, flags, player position and camera, loaded through the port&rsquo;s own memory-card path.</dd>
-    <dt>Harness seat</dt><dd>A value the harness copies from the retail capture into the engine before comparing, so that both sides stand on the same history. The game code is not changed, and these pages say so wherever such a value is used. "To seat" is to place the engine on such a value.</dd>
-    <dt>Settle window</dt><dd>The fixed number of ticks, with no input, that a seeded session runs before it is sampled.</dd>
-    <dt>Gate</dt><dd>The game state a seeded run has to reach before it is sampled, for a state that is not sampled after the settle window: a script record on the same instruction, a battle in the same phase, a menu on the same screen.</dd>
-    <dt>Drive</dt><dd>The presses the harness makes on the engine&rsquo;s own command surfaces to bring a battle or a menu to the capture&rsquo;s phase.</dd>
-    <dt>Image child</dt><dd>The <code>play-window</code> process the harness starts to render the engine&rsquo;s frame. It is the real renderer, seeded the same way as the headless session that scores the other channels.</dd>
-    <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the game&rsquo;s per-frame logic. The frame step is how many vsyncs a pass spans, from one to four, picked from recent frame costs. A port tick is one vsync.</dd>
-    <dt>Pacer, frame-time ring</dt><dd>The ring holds the cost of recent frames; the <a href="../reference/glossary.html#t-hblank-frame-cost">pacer</a> is the code at the end of the frame that turns the ring&rsquo;s maximum into the next frame step.</dd>
-    <dt>Display lag</dt><dd>The frame on screen at the capture is older than the capture&rsquo;s RAM: two passes older in most entries of the companion pages. Many entries describe how the engine&rsquo;s frame is taken from the moment that the display showed.</dd>
-    <dt>Action state, band</dt><dd>The value of the battle&rsquo;s <a href="../subsystems/battle-action.html">action state machine</a>, which plays a chosen action out, written in hex. A <a href="../reference/glossary.html#t-band">band</a> is the range of action states that one kind of action uses: Attack <code>0x14..0x20</code>, Magic / Item <code>0x28..0x2E</code>, Summon <code>0x32..0x38</code>, Done <code>0x50..0x52</code>, Capture <code>0x6E..0x71</code>.</dd>
-    <dt>Command-flow state</dt><dd>The state of the battle machine that asks the player what to do: the round prompt, the command ring, the target cursor (<a href="../subsystems/battle-command-flow.html#states">command flow</a>).</dd>
-    <dt>Seat (battle)</dt><dd>A fighter&rsquo;s slot in the battle actor table: the party in <code>0</code>&ndash;<code>2</code>, monsters from <code>3</code>.</dd>
-    <dt>Flat, <code>P1[n]</code></dt><dd>Two ways to name one script record of a scene&rsquo;s MAN file. "Flat 49" is its index counted across the whole file. <code>P1[20]</code> is record 20 of <a href="../reference/glossary.html#t-partition">partition</a> 1: partition 0 holds placed props and doors, partition 1 the NPC and entry records, and partition 2 the named records that walk-on triggers and cutscenes start.</dd>
-  </dl>
-
 </section>
 
 <section class="doc-section" id="what-a-score-means" data-doc="what-a-score-means">
   <h2>What a score means</h2>
   <p>A state&rsquo;s score is the mean of its channels, each between 0 and 1. A channel at 1 means the engine&rsquo;s value equals retail&rsquo;s within that channel&rsquo;s tolerance at the captured instant. For the picture, only a frame whose pixels are all identical to retail&rsquo;s counts as a match.</p>
   <p>A state is not free play. A save does not hold everything that happened before the capture, so the seed copies some of that history from the capture (a <em>harness seat</em>): the phase of an animation, an effect or a palette cycle, the camera&rsquo;s place in a glide, the random-number seed. Each copied value is listed with its reason (<a href="retail-compare-seeding.html">seeding and state kinds</a>). A high score therefore says that the engine draws and holds the same state from the same starting point. It does not say that the engine would have reached that point on its own. <a href="cast-sequence-oracle.html">Films</a> cover stretches of time, and the <a href="full-game-ladder.html">full-game ladder</a> covers play from New Game. The <a href="score-distribution.html">score distribution</a> shows the spread of the picture scores, worst states first.</p>
+</section>
+
+<section class="doc-section" id="channels" data-doc="channels">
+  <h2>Channels</h2>
+  <p>Each channel scores in <code>[0, 1]</code>; a state&rsquo;s score is the mean of its measured channels. A distance scores 1 inside a tolerance and falls linearly to 0 at a cut-off. The table gives each channel&rsquo;s rule, and the notes under it add the details.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Channel</th><th>Only on</th><th>Score</th></tr></thead>
+    <tbody>
+      <tr><td><code>scene</code></td><td></td><td>1 when the engine landed in retail&rsquo;s scene</td></tr>
+      <tr><td><code>mode</code></td><td></td><td>1 when the engine&rsquo;s mode is the class&rsquo;s: <code>Field</code>, <code>WorldMap</code> (overworld class) or <code>Battle</code></td></tr>
+      <tr><td><code>position</code></td><td></td><td>player <code>(X, Z)</code> after settling: 1 within 4 units, linear to 0 at 256</td></tr>
+      <tr><td><code>footing</code></td><td>field, overworld</td><td>engine floor sample at retail&rsquo;s <code>(X, Z)</code> against retail&rsquo;s footing: 1 within 2, 0 at 128</td></tr>
+      <tr><td><code>camera</code></td><td></td><td>mean of eight parts: pitch, yaw, <code>H</code>, three eye words, two focus words</td></tr>
+      <tr><td><code>facing</code></td><td>field</td><td>mean over the player and every placement standing on its retail seat; each heading 1 within 32, 0 at 512, wrapped (<a href="retail-compare-reference.html#the-facing-channel">below</a>)</td></tr>
+      <tr><td><code>npcs</code></td><td>field</td><td>mean over every placement retail draws or parks that no ambient stream walks (<a href="retail-compare-reference.html#the-npcs-channel">below</a>)</td></tr>
+      <tr><td><code>bgm</code></td><td></td><td>1 when the engine&rsquo;s track-select word equals retail&rsquo;s</td></tr>
+      <tr><td><code>fog_gate</code></td><td></td><td>1 when the engine&rsquo;s fog-pool gate equals retail&rsquo;s</td></tr>
+      <tr><td><code>view_window</code></td><td>field</td><td>fraction of the four visible-tile window bytes equal</td></tr>
+      <tr><td><code>party</code></td><td></td><td>fraction of equal fields over retail&rsquo;s roster: HP / MP current and max, level, the eight equipment bytes</td></tr>
+      <tr><td><code>flags</code></td><td></td><td>1 - differing bits / bits set on either side, over the whole story-flag bitmap</td></tr>
+      <tr><td><code>inventory</code></td><td></td><td>fraction of non-empty bag slots equal, slot for slot, plus gold</td></tr>
+      <tr><td><code>enemies</code> / <code>enemy_hp</code> / <code>battle_party</code> / <code>phase</code></td><td>battle</td><td>see <a href="retail-compare-battle-drive.html#battle-channels">battle channels</a></td></tr>
+      <tr><td><code>menu</code></td><td>menu</td><td>1 when the engine&rsquo;s pause menu holds retail&rsquo;s sub-screen (<a href="#menu">menu states</a>)</td></tr>
+      <tr><td><code>minigame</code></td><td>minigame</td><td>fraction of the session&rsquo;s words equal (<a href="#minigame">minigame states</a>)</td></tr>
+      <tr><td><code>card_panel</code></td><td>card screens</td><td>fraction of the info panel&rsquo;s pixels within tolerance (<a href="retail-compare-seeding.html#card-screens">card screens</a>)</td></tr>
+      <tr><td><code>image</code></td><td></td><td>fraction of <code>8 &times; 8</code> blocks within tolerance (<a href="#image">the image channel</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Each channel&rsquo;s tolerances and exceptions, and the facing and npcs channels in detail, are in <a href="retail-compare-reference.html#channel-rules">channel rules</a>.</p>
+</section>
+
+<section class="doc-section" id="image" data-doc="the-image-channel">
+  <h2>The image channel</h2>
+  <p>The image channel compares the frame retail had on screen with the frame the engine draws for the same state. For the score to measure accuracy, the two frames must cover the same rows, follow the same rasteriser rules and show the same instant. The parts below describe how each of these is arranged.</p>
+
+  <h4 id="img-metric">Scores per state</h4>
+  <dl class="kv">
+    <dt><code>within</code> (the <code>image</code> score)</dt><dd>the fraction of <code>8 &times; 8</code> blocks whose mean colour is within <code>24</code> of retail&rsquo;s on every channel</dd>
+    <dt><code>exact</code></dt><dd>the fraction of pixels identical to retail&rsquo;s, compared as the 15-bit words the framebuffer holds</dd>
+    <dt><code>step</code></dt><dd>the fraction of pixels within one 5-bit step on every channel</dd>
+    <dt><code>mae</code></dt><dd>mean absolute error per channel per pixel, in 8-bit units, for reference</dd>
+  </dl>
+  <div class="callout callout-limit" id="image-is-not-identical">
+    <p class="callout-title">An <code>image</code> of 1.000 is not an identical frame</p>
+    <p>It means that no block of the picture has a visibly wrong colour. The block test shows a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, which are the differences a player would notice. It does not show a texture sampled a texel off, an edge a pixel out or a limb a pass early, and a frame can score 1.000 with half its pixels different. Only <code>exact</code> shows that a frame is identical.</p>
+  </div>
+
+    <p>How the two frames are made comparable (the compared rows, the PSX-mode child, the rules of the emulator that drew a state), the repeatability of the pixel scores and the tools for examining one frame are in <a href="retail-compare-reference.html#image-details">image channel details</a>.</p>
 </section>
 
 <section class="doc-section" id="running" data-doc="running-it">
@@ -257,56 +315,6 @@
   </ul>
 </section>
 
-<section class="doc-section" id="channels" data-doc="channels">
-  <h2>Channels</h2>
-  <p>Each channel scores in <code>[0, 1]</code>; a state&rsquo;s score is the mean of its measured channels. A distance scores 1 inside a tolerance and falls linearly to 0 at a cut-off. The table gives each channel&rsquo;s rule, and the notes under it add the details.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Channel</th><th>Only on</th><th>Score</th></tr></thead>
-    <tbody>
-      <tr><td><code>scene</code></td><td></td><td>1 when the engine landed in retail&rsquo;s scene</td></tr>
-      <tr><td><code>mode</code></td><td></td><td>1 when the engine&rsquo;s mode is the class&rsquo;s: <code>Field</code>, <code>WorldMap</code> (overworld class) or <code>Battle</code></td></tr>
-      <tr><td><code>position</code></td><td></td><td>player <code>(X, Z)</code> after settling: 1 within 4 units, linear to 0 at 256</td></tr>
-      <tr><td><code>footing</code></td><td>field, overworld</td><td>engine floor sample at retail&rsquo;s <code>(X, Z)</code> against retail&rsquo;s footing: 1 within 2, 0 at 128</td></tr>
-      <tr><td><code>camera</code></td><td></td><td>mean of eight parts: pitch, yaw, <code>H</code>, three eye words, two focus words</td></tr>
-      <tr><td><code>facing</code></td><td>field</td><td>mean over the player and every placement standing on its retail seat; each heading 1 within 32, 0 at 512, wrapped (<a href="retail-compare-reference.html#the-facing-channel">below</a>)</td></tr>
-      <tr><td><code>npcs</code></td><td>field</td><td>mean over every placement retail draws or parks that no ambient stream walks (<a href="retail-compare-reference.html#the-npcs-channel">below</a>)</td></tr>
-      <tr><td><code>bgm</code></td><td></td><td>1 when the engine&rsquo;s track-select word equals retail&rsquo;s</td></tr>
-      <tr><td><code>fog_gate</code></td><td></td><td>1 when the engine&rsquo;s fog-pool gate equals retail&rsquo;s</td></tr>
-      <tr><td><code>view_window</code></td><td>field</td><td>fraction of the four visible-tile window bytes equal</td></tr>
-      <tr><td><code>party</code></td><td></td><td>fraction of equal fields over retail&rsquo;s roster: HP / MP current and max, level, the eight equipment bytes</td></tr>
-      <tr><td><code>flags</code></td><td></td><td>1 - differing bits / bits set on either side, over the whole story-flag bitmap</td></tr>
-      <tr><td><code>inventory</code></td><td></td><td>fraction of non-empty bag slots equal, slot for slot, plus gold</td></tr>
-      <tr><td><code>enemies</code> / <code>enemy_hp</code> / <code>battle_party</code> / <code>phase</code></td><td>battle</td><td>see <a href="retail-compare-battle-drive.html#battle-channels">battle channels</a></td></tr>
-      <tr><td><code>menu</code></td><td>menu</td><td>1 when the engine&rsquo;s pause menu holds retail&rsquo;s sub-screen (<a href="#menu">menu states</a>)</td></tr>
-      <tr><td><code>minigame</code></td><td>minigame</td><td>fraction of the session&rsquo;s words equal (<a href="#minigame">minigame states</a>)</td></tr>
-      <tr><td><code>card_panel</code></td><td>card screens</td><td>fraction of the info panel&rsquo;s pixels within tolerance (<a href="retail-compare-seeding.html#card-screens">card screens</a>)</td></tr>
-      <tr><td><code>image</code></td><td></td><td>fraction of <code>8 &times; 8</code> blocks within tolerance (<a href="#image">the image channel</a>)</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Each channel&rsquo;s tolerances and exceptions, and the facing and npcs channels in detail, are in <a href="retail-compare-reference.html#channel-rules">channel rules</a>.</p>
-</section>
-
-<section class="doc-section" id="image" data-doc="the-image-channel">
-  <h2>The image channel</h2>
-  <p>The image channel compares the frame retail had on screen with the frame the engine draws for the same state. For the score to measure accuracy, the two frames must cover the same rows, follow the same rasteriser rules and show the same instant. The parts below describe how each of these is arranged.</p>
-
-  <h4 id="img-metric">Scores per state</h4>
-  <dl class="kv">
-    <dt><code>within</code> (the <code>image</code> score)</dt><dd>the fraction of <code>8 &times; 8</code> blocks whose mean colour is within <code>24</code> of retail&rsquo;s on every channel</dd>
-    <dt><code>exact</code></dt><dd>the fraction of pixels identical to retail&rsquo;s, compared as the 15-bit words the framebuffer holds</dd>
-    <dt><code>step</code></dt><dd>the fraction of pixels within one 5-bit step on every channel</dd>
-    <dt><code>mae</code></dt><dd>mean absolute error per channel per pixel, in 8-bit units, for reference</dd>
-  </dl>
-  <div class="callout callout-limit" id="image-is-not-identical">
-    <p class="callout-title">An <code>image</code> of 1.000 is not an identical frame</p>
-    <p>It means that no block of the picture has a visibly wrong colour. The block test shows a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, which are the differences a player would notice. It does not show a texture sampled a texel off, an edge a pixel out or a limb a pass early, and a frame can score 1.000 with half its pixels different. Only <code>exact</code> shows that a frame is identical.</p>
-  </div>
-
-    <p>How the two frames are made comparable (the compared rows, the PSX-mode child, the rules of the emulator that drew a state), the repeatability of the pixel scores and the tools for examining one frame are in <a href="retail-compare-reference.html#image-details">image channel details</a>.</p>
-</section>
-
 <section class="doc-section" id="divergence" data-doc="divergence-shapes">
   <h2>Divergence shapes</h2>
   <p>Low scores fall into a small number of kinds (<em>shapes</em>), and each has a usual cause. The table lists them. The last column links to the details on <a href="retail-compare-divergence.html">Divergence shapes</a>.</p>
@@ -323,13 +331,37 @@
   <p>Two other checks cover what the corpus does not: sequences over time, and how much of the game the corpus holds.</p>
 
   <h3 id="cast-sequence-oracle">The cast-sequence oracle</h3>
-  <p>The corpus scores one moment per state. The cast-sequence oracle records a whole cast on both sides, with a PCSX-Redux probe on retail and the <code>play-window</code> recorder on the engine. The two are paired on the action machine&rsquo;s clock and the cast module&rsquo;s phase, and scored frame by frame. Its own page is <a href="cast-sequence-oracle.html">the cast-sequence oracle</a>, which covers <a href="cast-sequence-oracle.html#cso-runs">repeatability and caching</a> and <a href="cast-sequence-oracle.html#cso-sound">how a sound cue is counted and matched</a>.</p>
+  <p>The corpus scores one moment per state. The cast-sequence oracle records a whole cast on both sides, with a PCSX-Redux probe on retail and the <code>play-window</code> recorder on the engine. The two are paired on the action machine&rsquo;s clock and the cast module&rsquo;s phase, and scored frame by frame. Its own page is <a href="cast-sequence-oracle.html">the cast-sequence oracle</a>, which covers <a href="cast-sequence-oracle.html#cso-runs">repeatability and caching</a> and <a href="cast-sequence-oracle-scores.html#cso-sound">how a sound cue is counted and matched</a>.</p>
   <div class="cli"><code>scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
 scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu --engine-only
 scripts/ci/cast-sequence-batch.py casts.txt --jobs 4</code></div>
   <h3 id="capture-coverage">Capture coverage</h3>
   <p><code>scripts/ci/capture-coverage.py</code> lists every scene, monster, enemy attack, player cast, cast module and screen that the disc defines, and checks which of them a retail state shows. Its output is a ranked worklist of what to capture next (<a href="capture-coverage.html">capture coverage</a>).</p>
   <p>Three probes fill the worklist: <a href="capture-coverage.html#corpus-probes">the battle harvest, the door hop and the movie probe</a>.</p>
+</section>
+
+<section class="doc-section" id="words" data-doc="-">
+  <h2>Terms</h2>
+  <span id="terms"></span>
+  <p>The <a href="../reference/glossary.html">glossary</a> has the full list; these are the terms used on this page.</p>
+  <dl class="kv terms">
+    <dt>State, capture</dt><dd>One retail <a href="../reference/glossary.html#t-save-state">save state</a> from the library: an emulator&rsquo;s snapshot of the whole console at one instant. The page says "the capture holds X" for what that snapshot&rsquo;s RAM or VRAM contains.</dd>
+    <dt>Channel</dt><dd>One compared observable (the player&rsquo;s position, the camera, the frame on screen, ...), scored from 0 to 1 against retail. A state&rsquo;s score is the mean of its measured channels.</dd>
+    <dt>Seed</dt><dd>To put the engine into the capture&rsquo;s situation: the same scene, party, flags, player position and camera, loaded through the port&rsquo;s own memory-card path.</dd>
+    <dt>Harness seat</dt><dd>A value the harness copies from the retail capture into the engine before comparing, so that both sides stand on the same history. The game code is not changed, and these pages say so wherever such a value is used. "To seat" is to place the engine on such a value.</dd>
+    <dt>Settle window</dt><dd>The fixed number of ticks, with no input, that a seeded session runs before it is sampled.</dd>
+    <dt>Gate</dt><dd>The game state a seeded run has to reach before it is sampled, for a state that is not sampled after the settle window: a script record on the same instruction, a battle in the same phase, a menu on the same screen.</dd>
+    <dt>Drive</dt><dd>The presses the harness makes on the engine&rsquo;s own command surfaces to bring a battle or a menu to the capture&rsquo;s phase.</dd>
+    <dt>Image child</dt><dd>The <code>play-window</code> process the harness starts to render the engine&rsquo;s frame. It is the real renderer, seeded the same way as the headless session that scores the other channels.</dd>
+    <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the game&rsquo;s per-frame logic. The frame step is how many vsyncs a pass spans, from one to four, picked from recent frame costs. A port tick is one vsync.</dd>
+    <dt>Pacer, frame-time ring</dt><dd>The ring holds the cost of recent frames; the <a href="../reference/glossary.html#t-hblank-frame-cost">pacer</a> is the code at the end of the frame that turns the ring&rsquo;s maximum into the next frame step.</dd>
+    <dt>Display lag</dt><dd>The frame on screen at the capture is older than the capture&rsquo;s RAM: two passes older in most entries of the companion pages. Many entries describe how the engine&rsquo;s frame is taken from the moment that the display showed.</dd>
+    <dt>Action state, band</dt><dd>The value of the battle&rsquo;s <a href="../subsystems/battle-action.html">action state machine</a>, which plays a chosen action out, written in hex. A <a href="../reference/glossary.html#t-band">band</a> is the range of action states that one kind of action uses: Attack <code>0x14..0x20</code>, Magic / Item <code>0x28..0x2E</code>, Summon <code>0x32..0x38</code>, Done <code>0x50..0x52</code>, Capture <code>0x6E..0x71</code>.</dd>
+    <dt>Command-flow state</dt><dd>The state of the battle machine that asks the player what to do: the round prompt, the command ring, the target cursor (<a href="../subsystems/battle-command-flow.html#states">command flow</a>).</dd>
+    <dt>Seat (battle)</dt><dd>A fighter&rsquo;s slot in the battle actor table: the party in <code>0</code>&ndash;<code>2</code>, monsters from <code>3</code>.</dd>
+    <dt>Flat, <code>P1[n]</code></dt><dd>Two ways to name one script record of a scene&rsquo;s MAN file. "Flat 49" is its index counted across the whole file. <code>P1[20]</code> is record 20 of <a href="../reference/glossary.html#t-partition">partition</a> 1: partition 0 holds placed props and doors, partition 1 the NPC and entry records, and partition 2 the named records that walk-on triggers and cutscenes start.</dd>
+  </dl>
+
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">

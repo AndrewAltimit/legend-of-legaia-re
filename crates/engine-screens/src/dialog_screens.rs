@@ -152,6 +152,41 @@ pub fn dialog_snapshot(
     if let Some(panel) = host_panel {
         return dialog_snapshot_from_panel(world, panel, false);
     }
+    world_dialog_snapshot(world).or_else(|| closing_box_snapshot(world))
+}
+
+/// The box a press closed, folding to its centre line: rows on the press's
+/// own frame, then the empty box at the pager's reset height of three rows.
+/// The battle overlay loads over the pager's, so none folds there.
+fn closing_box_snapshot(world: &World) -> Option<DialogSnapshot> {
+    if world.mode == legaia_engine_mode::mode::SceneMode::Battle {
+        return None;
+    }
+    let ramp = world.dialog.pager_rest.box_ramp()?;
+    let panel = world.dialog.closing_box.as_ref()?;
+    let snap = dialog_snapshot_from_panel(world, panel, false)?;
+    if ramp == 0 {
+        return Some(DialogSnapshot {
+            advance_icon: None,
+            ..snap
+        });
+    }
+    Some(DialogSnapshot {
+        page: String::new(),
+        scroll_px: 0,
+        box_rows: Some(legaia_engine_dialog::dialog_window::WINDOW_ROWS),
+        options: Vec::new(),
+        cursor: 0,
+        picker_rect: None,
+        picker_slide: None,
+        picker_hand: false,
+        advance_icon: None,
+        box_ramp: ramp,
+        ..snap
+    })
+}
+
+fn world_dialog_snapshot(world: &World) -> Option<DialogSnapshot> {
     // A context parked on a title card: the pager's box under its automatic
     // press, which draws no page mark while the press counts
     // (`0x801D9818..0x801D9828`).
@@ -273,7 +308,9 @@ pub fn dialog_box_chrome_draws(
 ) -> Vec<SpriteDraw> {
     let lay = dialog_stage_layout(snap);
     let mut out = match snap.box_skin {
-        Some(skin) if lay.main.3 > 0 => {
+        // The fold's last frame is `-8` tall: its top and bottom borders
+        // meet on the centre line, and the fill between them has no rows.
+        Some(skin) if lay.main.3 >= -8 => {
             reading_box_frame_draws(rects, skin, lay.main, origin, scale)
         }
         _ => Vec::new(),
@@ -408,6 +445,42 @@ pub fn dialog_box_text_draws(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A closed box keeps its rows for the press's frame, folds empty for
+    /// four calls at frame step 2 and is gone on the next, with no talk left
+    /// to own it. The rects are the ones `geremi`'s arts master's box draws.
+    #[test]
+    fn a_closed_box_folds_to_its_centre_line() {
+        let mut world = World::new();
+        world.mode = legaia_engine_mode::mode::SceneMode::Field;
+        let bytes = std::sync::Arc::new(b"\x1FHi\0\x48".to_vec());
+        let mut panel = OwnedDialogPanel::at_segment(bytes, 0);
+        for _ in 0..200 {
+            panel.tick();
+        }
+        let held = legaia_engine_field::inline_dialogue::HeldBox::after_press(&panel, Some(0x48));
+        assert!(dialog_snapshot(&world, None).is_none());
+        world.dialog.close_box(&held);
+        let press = dialog_snapshot(&world, None).expect("the press's own frame draws");
+        assert_eq!((press.page.as_str(), press.advance_icon), ("Hi", None));
+        let mut folds = Vec::new();
+        for _ in 0..4 {
+            world.dialog.step_pager_rest(2);
+            let snap = dialog_snapshot(&world, None).expect("the fold draws");
+            assert!(snap.page.is_empty());
+            let (_, y, _, h) = dialog_stage_layout(&snap).main;
+            folds.push((y - 8, h + 16));
+            let draws = dialog_box_chrome_draws(&test_rects(), &snap, (0, 0), 1);
+            assert!(!draws.is_empty());
+        }
+        assert_eq!(folds, [(14, 45), (20, 33), (26, 20), (33, 8)]);
+        world.dialog.step_pager_rest(2);
+        assert!(dialog_snapshot(&world, None).is_none());
+        // The battle overlay loads over the pager's.
+        world.dialog.close_box(&held);
+        world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        assert!(dialog_snapshot(&world, None).is_none());
+    }
 
     /// Atlas cells with the system-UI skin's tile sizes.
     fn test_rects() -> SaveMenuAtlasRects {

@@ -77,7 +77,7 @@ pub use mem::*;
 mod trig;
 pub use trig::*;
 
-pub mod divide;
+pub use legaia_engine_camera::gte_divide as divide;
 pub mod raster;
 
 #[cfg(test)]

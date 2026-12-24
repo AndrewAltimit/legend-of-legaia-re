@@ -89,6 +89,10 @@ pub struct MenuState {
     /// ([`legaia_engine_menus::menu_slide_lock`]); stepped once per menu frame
     /// by `legaia_engine_menu_runtime::field_menu_dispatch::pause_slide_gate`.
     pub pause_slide_lock: legaia_engine_menus::menu_slide_lock::MenuSlideLock,
+    /// The frame state of the list window the pause menu's screen drives
+    /// ([`legaia_engine_menus::list_frame`]), stepped with
+    /// [`Self::pause_slide_lock`].
+    pub pause_list_frame: legaia_engine_menus::list_frame::ListFrame,
     /// The same lock over the field-overlay screens `MenuRuntime` drives
     /// (the casino prize counter), stepped by
     /// `legaia_engine_menu_runtime::menu_runtime::MenuRuntime::step_field_session`.
@@ -105,6 +109,11 @@ pub struct MenuState {
     /// The spell-level notice a cast raised while the Magic screen stayed up;
     /// the session's finish path hands it to the host.
     pub pending_spell_notice: Option<legaia_engine_battle::magic_xp::SpellLevelNotice>,
+    /// The window-7 / window-8 notice of an apply screen is up: the screen
+    /// stands on `menu_slide_lock::STEP_NOTICE`, whose programs slide the
+    /// window in and out. Raised and lowered by the menu runtime
+    /// (`MenuRuntime::arm_raised_notices`, `dismiss_menu_notice`).
+    pub apply_notice: bool,
     /// The scene mode the pause menu suspended, while its wipe still draws
     /// that scene: from a pressed open until the menu spawns
     /// ([`crate::world::World::draw_mode`]). Set by the session's menu
@@ -143,6 +152,10 @@ pub struct PauseHands {
     /// Timers per kind to take on the next step
     /// (`World::seat_pause_cursor_timers`).
     pub seat: Option<[i32; 4]>,
+    /// The vsync count at the page mark's last step ([`World::pause_page_mark`]).
+    ///
+    /// [`World::pause_page_mark`]: crate::world::World::pause_page_mark
+    pub mark_stepped_at: Option<u32>,
 }
 
 impl MenuState {
@@ -163,10 +176,12 @@ impl MenuState {
             pause_session: None,
             widgets: Default::default(),
             pause_slide_lock: Default::default(),
+            pause_list_frame: Default::default(),
             session_slide_lock: Default::default(),
             notify_template: None,
             pending_art_notice: None,
             pending_spell_notice: None,
+            apply_notice: false,
             suspended_mode: None,
             held_frame_mode: None,
             party_cursor: 0,

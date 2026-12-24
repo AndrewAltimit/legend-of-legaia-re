@@ -1095,7 +1095,10 @@ void main() {
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       c.style.imageRendering = host.psxRender ? 'pixelated' : '';
     });
-    const viewCanvas = engineCanvas(240);
+    /* The widening is the shown canvas's own, whole columns over its 4:3
+     * width: 1280 / 960 on 720 lines, where 240 lines give 426 / 320, which
+     * set every 2D draw up to three quarters of a pixel off its column. */
+    const viewCanvas = engineCanvas(host.psxRender ? 240 : fixedLines || windowSizes.get(host.canvas) || 240);
     host.viewWiden = hires ? 1 : viewCanvas && viewCanvas.length >= 3 ? viewCanvas[2]
       : ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
     /* The canvas column takes the view's shape (`--play-aspect`, read by

@@ -46,18 +46,16 @@ impl World {
     ///
     /// REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
     pub(crate) fn armed_glide_frames(&self, apply: i32) -> i32 {
-        // A fresh mover behind a reached arc pair (live, or landed and still
-        // linked) steps on the arming walk as one behind a dead mover does:
+        // A fresh mover steps on the arming walk too when any node stands
+        // behind the record ([`Self::node_linked_behind_records`]):
         // `deroa_field_route_walk`'s `P2[9]` arms a `220`-frame glide at pass
         // `7028` with flat `23` arcing, and its `4C CD` lets the record on at
-        // `7249`, the pass after the mover's last step.
-        let arc_behind =
-            self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh);
+        // `7249`, the pass after the mover's last step. `opstati` `P2[0]`
+        // arms its `1000`-frame glide ahead of the ambient emitter and moves
+        // on at `5111` of a New Game, not a game frame later.
         let rearm_on_frame = apply > 0
-            && (self.camera.state.glide_frames > 0
-                || self.field_vm.dead_mover_slices > 0
-                || arc_behind)
-            && self.field_vm.in_spawned_record_slice;
+            && self.field_vm.in_spawned_record_slice
+            && (self.camera.state.glide_frames > 0 || self.node_linked_behind_records());
         if rearm_on_frame {
             apply - 1
         } else {
@@ -94,6 +92,12 @@ impl World {
         self.camera.state.glide_frames = frames;
     }
 
+    /// Whether a talk's or a touched object's context is the one stepping: it
+    /// runs on list `2`, which the walk reaches after the whole of list `0`.
+    fn stepping_talk_or_prop(&self) -> bool {
+        self.dialog.inline.is_some() || self.dialog.stepping_inline || self.dialog.stepping_prop
+    }
+
     pub(crate) fn glide_armed_after_walk(&self) -> bool {
         // A placement's or object's record runs on list `2`, walked after
         // the whole of list `0`, so its mover never steps on the arming frame.
@@ -102,9 +106,7 @@ impl World {
         // (`koin1`, `baka_fighter_entry_pretransition`) arms its `45 C0 3C`
         // glide from the talk and retail's focus first moves a game frame
         // after the op.
-        if (self.dialog.inline.is_some() || self.dialog.stepping_inline)
-            && !self.field_vm.in_spawned_record_slice
-        {
+        if self.stepping_talk_or_prop() && !self.field_vm.in_spawned_record_slice {
             return true;
         }
         if !self.field_vm.in_spawned_record_slice {
@@ -133,8 +135,16 @@ impl World {
     /// new record on its opening PC for a frame; `P2[32]` spawns with `85`
     /// frames of its glide to run and `conc2` `P2[11]` behind other nodes,
     /// and theirs is past its first slice on the vsync it appears.
+    ///
+    /// A talk's or a touched object's context runs on list `2`, behind the
+    /// whole of list `0`, so its record always waits: `town0b`'s house door
+    /// `P0[34]` spawns `P2[7]` (`44 66`), and retail holds the record on its
+    /// opening PC for a game frame.
     // REF: FUN_8002519C, FUN_80020DE0, FUN_8003BDE0
     pub(crate) fn record_spawn_waits_a_walk(&self) -> bool {
+        if !self.field_vm.in_spawned_record_slice && self.stepping_talk_or_prop() {
+            return true;
+        }
         // A mover this very slice linked is past the walk's end with the
         // node asked about, as the pool actors of one slice are below.
         let live_mover = (self.camera.state.glide_frames > 0
@@ -163,7 +173,7 @@ impl World {
         if self.field_vm.in_spawned_record_slice {
             return !self.record_spawn_waits_a_walk();
         }
-        self.dialog.inline.is_none() && !self.dialog.stepping_inline
+        !self.stepping_talk_or_prop()
     }
 
     /// Whether a node other than a live camera mover or another record is
@@ -213,6 +223,35 @@ impl World {
                 .terrain
                 .floor_tier_bob_behind_records
                 .is_some_and(|f| f != self.frame)
+        {
+            return true;
+        }
+        // So does the scene's ambient emitter, behind any record the load
+        // itself spawned: `FUN_801D6704` links it after the entry script's
+        // install slice. `juui1` `P2[0]` and `vozz` `P2[17]` stand ahead of
+        // it (`autorun_actor_list_order.lua`), and every glide they arm
+        // first moves on the arming frame.
+        if self.field_vm.emitter_behind_stepping {
+            return true;
+        }
+        // So does a screen-effect widget linked on an earlier frame. The
+        // ending's `edbylon` `P2[19]` holds its mask (`43 11`,
+        // `FUN_801F811C`) behind it for the whole vignette, and each glide it
+        // arms with no mover up moves on the arming frame (vsyncs `68` and
+        // `286` of `credits_edbylon_fullscreen_pcsx`).
+        // REF: FUN_801F811C, FUN_801F8D4C
+        if self.field_vm.widget_behind_stepping {
+            return true;
+        }
+        // And a narration roller linked on an earlier frame: `opdeene`'s
+        // vignette record holds one behind it through each crawl, and its
+        // `45 07 .. C0 12` glide moves on the arming frame (vsync `1576` of
+        // a New Game).
+        // REF: FUN_80037174
+        if self
+            .field_vm
+            .roller_linked_tick
+            .is_some_and(|t| t != self.frame)
         {
             return true;
         }
@@ -309,6 +348,10 @@ impl CameraWorld for World {
 
     fn credited_frames(&self) -> u64 {
         self.clock.credited_frames
+    }
+
+    fn field_load_held(&self) -> bool {
+        self.field_init_hold > 0
     }
 
     fn take_glide_arm_after_walk(&mut self) -> bool {
@@ -830,6 +873,14 @@ mod tests {
             "a live mover steps on the arm"
         );
         assert_eq!(w.armed_glide_frames(0), 0, "a snap leaves no glide");
+        w.camera.state.glide_frames = 0;
+        w.field_vm.widget_behind_stepping = true;
+        assert_eq!(
+            w.armed_glide_frames(60),
+            59,
+            "a fresh mover steps on the arm behind a widget's link"
+        );
+        w.field_vm.widget_behind_stepping = false;
         w.field_vm.in_spawned_record_slice = false;
         assert_eq!(
             w.armed_glide_frames(60),
@@ -862,6 +913,30 @@ mod tests {
         assert!(w.record_spawn_waits_a_walk(), "the mover is gone");
         w.field_vm.record_behind_stepping = true;
         assert!(!w.record_spawn_waits_a_walk(), "another record behind");
+    }
+
+    /// A touched object's script and a talk's run on list `2`, behind the
+    /// whole of list `0`, so what they append first runs a frame later
+    /// whatever stands on list `0`.
+    // REF: FUN_8002519C, FUN_8003BDE0
+    #[test]
+    fn a_touched_objects_or_a_talks_record_waits_for_the_next_walk() {
+        let mut w = World {
+            frame: 10,
+            ..World::default()
+        };
+        w.camera.state.glide_frames = 40;
+        assert!(!w.record_spawn_waits_a_walk(), "the system script's own");
+        assert!(w.appended_actor_ticks_this_walk());
+        w.dialog.stepping_prop = true;
+        assert!(w.record_spawn_waits_a_walk(), "a door's");
+        assert!(!w.appended_actor_ticks_this_walk());
+        w.dialog.stepping_prop = false;
+        w.dialog.stepping_inline = true;
+        assert!(w.record_spawn_waits_a_walk(), "a talk's");
+        // A record's slice inside the same tick keeps the record's own rule.
+        w.field_vm.in_spawned_record_slice = true;
+        assert!(!w.record_spawn_waits_a_walk(), "a live mover stands behind");
     }
 
     /// A snap kills the live mover but leaves its node linked behind the
@@ -1328,6 +1403,30 @@ mod tests {
         assert_ne!([c.globals.0[6], c.globals.0[8]], focus, "let through: pins");
     }
 
+    /// A record that ends in the pass of its last step leaves the focus on
+    /// the player: the player tick pinned it ahead of the slice, and the
+    /// lock's fall later in the pass does not take the pin back.
+    #[test]
+    fn a_walk_that_ends_leaves_the_focus_on_the_player() {
+        let (mut w, mut c) = gated_zone_world();
+        w.actors[0].move_state.flags |= 0x0008_0000;
+        w.flags.story_flags |= CAMERA_LOCKED_EASE_FLAG;
+        let carry = |w: &mut World, c: &mut Camera, dx: i16, release: bool| {
+            w.tick();
+            w.actors[0].move_state.world_x += dx;
+            if release {
+                w.actors[0].move_state.flags &= !0x0008_0000;
+            }
+            c.tick(w);
+        };
+        carry(&mut w, &mut c, 8, false);
+        carry(&mut w, &mut c, 8, false);
+        let x = i32::from(w.actors[0].move_state.world_x);
+        assert_eq!(c.globals.0[6], 8 - x, "carried: a step behind");
+        carry(&mut w, &mut c, 0, true);
+        assert_eq!(c.globals.0[6], -x, "released: on the player");
+    }
+
     /// The focus is written on the ease's legs only: a standing player
     /// keeps a focus that is not on it (`0x801DB5A4` branches past the pin
     /// leg `0x801DB820`), which is what a seat landing a retail state's
@@ -1514,6 +1613,71 @@ mod tests {
             assert_eq!(c.globals, composed, "APPLY snaps to the follow shot");
             assert!(c.zone.active);
         }
+    }
+
+    /// The scene's ambient emitter stands behind a record the load spawned,
+    /// and a narration roller behind the record that opened it: either gives
+    /// the walk a link to follow to a mover the record arms, so the glide
+    /// steps on the arming frame. A roller linked this very frame does not.
+    #[test]
+    fn the_emitter_and_an_earlier_roller_carry_the_walk_to_a_fresh_mover() {
+        let mut w = World::new();
+        w.field_vm.in_spawned_record_slice = true;
+        w.frame = 9;
+        assert!(w.glide_armed_after_walk(), "the record stands last");
+        w.field_vm.emitter_behind_stepping = true;
+        assert!(!w.glide_armed_after_walk());
+        w.field_vm.emitter_behind_stepping = false;
+        w.field_vm.roller_linked_tick = Some(9);
+        assert!(w.glide_armed_after_walk(), "linked behind the read link");
+        w.field_vm.roller_linked_tick = Some(8);
+        assert!(!w.glide_armed_after_walk());
+    }
+
+    /// `[A3 F8 ..][4C 38][45 C0 00 00]` in one free slice cuts to the shot of
+    /// the zone the player was moved into, as `doman`'s entry script does.
+    #[test]
+    fn a_zone_query_ahead_of_an_apply_loads_the_block_the_cut_composes_from() {
+        use legaia_engine_field::field_regions::ZONE_RECORD_STRIDE;
+        let zone = |x: [u8; 2], pitch: i16| {
+            let mut rec = [0u8; ZONE_RECORD_STRIDE];
+            rec[0] = 1;
+            rec[1..5].copy_from_slice(&[x[0], 0, x[1], 0x7F]);
+            rec[5..10].copy_from_slice(&[0x10, 0x10, 0x30, 0, 0x20]);
+            rec[14..16].copy_from_slice(&0x3000i16.to_le_bytes());
+            rec[12..14].copy_from_slice(&pitch.to_le_bytes());
+            rec[16..18].copy_from_slice(&512i16.to_le_bytes());
+            rec
+        };
+        let mut w = World {
+            mode: SceneMode::Field,
+            ..World::default()
+        };
+        // One vsync a pass, so a single tick is a whole ease step.
+        w.clock.frame_step_floor = 1;
+        w.clock.frame_step = 1;
+        w.spawn_actor(0);
+        w.player_actor_slot = Some(0);
+        w.actors[0].move_state.world_x = 0x1040;
+        w.actors[0].move_state.world_z = 0x2040;
+        let mut table = vec![2u8];
+        table.extend_from_slice(&zone([0, 0x3F], 420));
+        table.extend_from_slice(&zone([0x40, 0x7F], 510));
+        w.load_field_region_tables(&[], &table);
+        let mut c = Camera::default();
+        c.reset_globals_for_scene_entry();
+        w.tick();
+        c.tick(&w);
+        assert_eq!(c.globals.angles()[0], 420, "the arrival's zone");
+
+        w.actors[0].move_state.world_x = 0x3040;
+        w.push_camera_zone_request(CameraZoneRequest::QueryAtPlayer);
+        w.pending_field_events.push(FieldEvent::CameraApply {
+            apply_trigger: 0,
+            mode: 0,
+        });
+        c.route_camera_events(&mut w);
+        assert_eq!(c.globals.angles()[0], 510, "the zone he was moved into");
     }
 
     /// A zero-trigger APPLY spends its snap inside the op, and a snap zone arm

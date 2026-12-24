@@ -1,0 +1,303 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; NPCs and props</div>
+  <h1>Expansion packs: NPCs and props on a map</h1>
+  <p class="lede">An NPC on a pack map wears the body of a villager from the retail game and says lines from the pack. A prop is a mesh standing on a tile. Both are entries in the <a href="expansion-pack-maps.html">map file</a>, and both name disc content by coordinate, so the pack holds no models of the game.</p>
+</header>
+
+<section class="doc-section" id="example">
+  <h2>A villager, a crate and a lamp</h2>
+  <p>A villager stands in the room, with a crate in the corner and a lamp on a table. Each is one short entry in the map file.</p>
+<pre><code>[[npcs]]
+id = "keeper"
+model = { kind = "npc", scene = "town01", index = 12 }   # whose body it wears
+tile = [4, 1]
+line = "keeper_hello"                                    # a line in dialog.toml
+
+[[props]]
+id = "crate"
+mesh = { object = 5 }                                    # mesh 5 of the base scene
+tile = [1, 3]
+solid = true                                             # the player stops at it
+
+[[decor]]
+id = "table"
+mesh = { object = 7 }
+tile = [4, 3]
+solid = true
+
+[[decor]]
+mesh = { object = 9 }                                    # the lamp
+tile = [4, 3]
+on = "table"                                             # rests on the table's top</code></pre>
+  <p>A prop has its tile to itself: a decoration on a prop&rsquo;s tile is left out. The table and the lamp share a tile, so both are <a href="expansion-pack-map-dressing.html#decorations">decorations</a>. The mesh and villager numbers here are placeholders; the <a href="../tooling/expansion-workbench.html">workbench</a> shows what each number is.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 660 206" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three side views. First, solid: the player stops beside a crate. Second, top: the player stands on the crate. Third, on: a lamp stands on a table.">
+      <defs><marker id="mo-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-edge-dim" d="M20 150 H210"/>
+      <path class="dg-edge-dim" d="M236 150 H426"/>
+      <path class="dg-edge-dim" d="M452 150 H642"/>
+      <rect class="dg-node-accent" x="110" y="100" width="60" height="50"/>
+      <circle class="dg-node-ok" cx="84" cy="116" r="8"/><rect class="dg-node-ok" x="77" y="125" width="14" height="25" rx="3"/>
+      <rect class="dg-node-accent" x="296" y="110" width="74" height="40"/>
+      <circle class="dg-node-ok" cx="333" cy="76" r="8"/><rect class="dg-node-ok" x="326" y="85" width="14" height="25" rx="3"/>
+      <rect class="dg-node-accent" x="508" y="112" width="84" height="8"/><rect class="dg-node-accent" x="516" y="120" width="8" height="30"/><rect class="dg-node-accent" x="576" y="120" width="8" height="30"/>
+      <rect class="dg-node-warn" x="542" y="86" width="16" height="26" rx="3"/>
+      <text class="dg-edge-label" x="115" y="30" text-anchor="middle">solid = true</text>
+      <text class="dg-edge-label" x="331" y="30" text-anchor="middle">top = 40</text>
+      <text class="dg-edge-label" x="547" y="30" text-anchor="middle">on = "table"</text>
+      <text class="dg-edge-label" x="115" y="182" text-anchor="middle">the player stops</text>
+      <text class="dg-edge-label" x="331" y="182" text-anchor="middle">the player stands on it</text>
+      <text class="dg-edge-label" x="547" y="182" text-anchor="middle">the lamp rests on it</text>
+    </svg>
+    <figcaption>Three things a prop can do besides being drawn. Without any of the three keys it is only scenery on its own tile.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li><code>solid = true</code>: the player stops beside the prop.</li>
+    <li><code>top = 40</code>: the player can stand on it, 40 units up.</li>
+    <li><code>on = "table"</code>: the prop rests on another one.</li>
+  </ol>
+</section>
+
+<section class="doc-section" id="npcs">
+  <h2>NPCs</h2>
+  <p>A pack NPC is a field NPC that wears a retail placement's model and says a pack line.</p>
+<pre><code>[[npcs]]
+id = "tower_guide"                              # the quest talk key
+model = { kind = "npc", scene = "tower", index = 3 }
+tile = [7, 8]
+facing = 0                                      # compass sector, 0..8
+clip = 2                                        # optional idle clip id
+patrol = [[9, 8], [9, 6]]                       # optional loop of tiles
+walk_clip = 4                                   # optional clip a patrol leg plays
+pause = 90                                      # optional ticks it stands at each stop
+line = "tower_guide_hello"                      # a dialog.toml line
+shop = "tower_dealer"                           # optional: an items.toml shop or a cards.toml dealer
+requires = { quests = ["tower_rumour"] }        # optional: silent until it holds
+line_after = "tower_guide_thanks"               # optional: said once after holds
+after = { bosses = ["cinder_warden"] }
+cutscene = "guide_story"                        # optional: played in place of the line
+present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it holds</code></pre>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Pack-unique id. Talking raises the quest event <code>Talked(id)</code>, so a quest's <code>giver</code> and talk objectives name it.</td></tr>
+      <tr><td><code>label</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Workbench label. Carried, not read.</td></tr>
+      <tr><td><code>model</code></td><td data-label="type">NPC ref</td><td data-label="default">unset</td><td>The retail placement whose model and clips the NPC uses: <code>{ kind = "npc", scene, index }</code> (a <code>DiscRef::Npc</code>).</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile the NPC stands on.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Compass sector <code>0..8</code>, as a spawn's.</td></tr>
+      <tr><td><code>clip</code></td><td data-label="type">int</td><td data-label="default">the placement's</td><td>Idle clip id (scene ANM record + 1).</td></tr>
+      <tr><td><code>patrol</code></td><td data-label="type">list of [col, row]</td><td data-label="default">empty</td><td>Waypoints: the NPC walks from its tile to each in turn and back, looping. Empty stands still.</td></tr>
+      <tr><td><code>walk_clip</code></td><td data-label="type">int</td><td data-label="default">the placement's</td><td>The clip id a patrol leg plays.</td></tr>
+      <tr><td><code>pause</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Ticks a patrolling NPC stands at each stop in its idle clip. <code>0</code> walks the loop without stopping.</td></tr>
+      <tr><td><code>line</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The <code>dialog.toml</code> line said when talked to. Empty says nothing (a quest giver whose quest lines do the talking).</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>What must hold for the NPC to say anything or open its shop (<a href="expansion-pack-maps.html#gates">gates</a>).</td></tr>
+      <tr><td><code>line_after</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The line said in place of <code>line</code> once <code>after</code> holds.</td></tr>
+      <tr><td><code>after</code></td><td data-label="type">gate</td><td data-label="default">empty (never)</td><td>When <code>line_after</code> replaces <code>line</code>.</td></tr>
+      <tr><td><code>shop</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>An <code>items.toml</code> <code>[[shops]]</code> id or a <code>cards.toml</code> <code>[[dealers]]</code> id the NPC runs.</td></tr>
+      <tr><td><code>cutscene</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A <code>cutscenes.toml</code> cutscene played in place of the line.</td></tr>
+      <tr><td><code>present</code></td><td data-label="type">gate</td><td data-label="default">empty (present)</td><td>The condition for the NPC to be on the map.</td></tr>
+      <tr><td><code>scenery</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Draw and play the clip only: nothing collides with it or talks to it (<a href="expansion-pack-map-dressing.html#disc-animation-clips">disc animation clips</a>).</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="borrowing-a-placement">Borrowing a placement</h3>
+  <p>An NPC is not an asset. A retail NPC is one record of its scene's MAN actor placement list, whose model byte indexes the scene's model pool and whose clip byte names a record of the scene's ANM bundle (<a href="anm.html">ANM</a>, <a href="../subsystems/script-vm.html">script VM</a>).</p>
+  <p>A pack NPC borrows one by coordinate, <code>DiscRef::Npc { scene, index }</code>, the placement's partition-1 index - the slot the site's <a href="../npcs.html">NPC page</a> lists; <code>0</code> is the scene controller. Its model comes from that record; <code>clip</code> names its idle clip, another record of the same bundle (id = record + 1).</p>
+  <p>Left out, the clips come from the placement's own motion stream where it installs a default-move record (op <code>0x17</code> <code>[move, anim]</code>, <code>legaia_scene_formats::man_motion::placement_default_move</code>). The actor rests in <code>move</code> and walks in <code>anim</code>, so <code>clip</code> takes the first and a patrolling NPC's <code>walk_clip</code> the second (<code>expansion_map::fill_borrowed_npc_clips</code>, at entry).</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The placement's clip byte is not always its rest clip</p>
+    <p>Rim Elm's old man (<code>town01</code> placement 37) is placed on his walk cycle, which his stream replaces on its first tick. A pack map runs no stream, so a borrowed NPC without the default-move fill marks time in place and a patrol glides in its idle pose. A placement whose stream installs nothing keeps its clip byte.</p>
+  </aside>
+  <h3 id="npcs-from-another-scene">NPCs from another scene</h3>
+  <p>A placement's mesh is its model byte's entry of its scene's model pool and its clips are records of that scene's ANM bundle. Where the model comes from decides what the map has to carry:</p>
+  <ul class="bullets">
+    <li>The base scene: the mesh is already in the map's model pool.</li>
+    <li>A party member or save point (model byte <code>0xF0</code> and up) draws from the resident global pool in any scene.</li>
+    <li>Townsfolk of another scene are carried in (<code>expansion_map::detail::NpcBank</code>): each model joins the map's pool right after the base scene's own models, its textures copied into free VRAM the way a <a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">foreign mesh's</a> are.</li>
+  </ul>
+  <p>For carried-in townsfolk the borrowed scene's ANM bundle stands in for the base scene's (<code>npc_catalog::scene_anm_bundle</code>), so the clip ids a pack writes for them are that scene's own.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">One scene's townsfolk per map</p>
+    <p>One bundle poses a map's townsfolk, so they come from one scene - the base, or one other. A map borrowing from another scene cannot also keep the base scene's animated props (<code>base.scenery</code>); entry refuses either mix. The sample pack's Thornwood hermit is Rim Elm's old man over the West Voz Forest, which has no townsfolk of its own.</p>
+  </aside>
+
+  <h3 id="talking-to-an-npc">Talking to an NPC</h3>
+  <p>Talking to an NPC raises the quest event <code>Talked(id)</code> (<code>World::expansion_talked</code>), so a quest naming the NPC as <code>giver</code> or in a <code>talk</code> objective advances (<a href="expansion-pack-quests.html">quests</a>), and runs its <code>line</code> through the pack dialogue runner (<code>World::expansion_say</code>).</p>
+  <p>When the talk starts, completes or reminds a quest that has a line of its own, that line is the answer and the NPC's <code>line</code> is not said before it: one box per talk.</p>
+  <p>Five keys change what the NPC does:</p>
+  <ul class="bullets">
+    <li><code>shop</code> opens that counter instead of the line. An <code>items.toml</code> <code>[[shops]]</code> id opens the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>, the <code>shop</code> trigger's path); a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>, the <code>card_dealer</code> trigger's path); an id that is both opens the item shop. The NPC says its <code>line</code> only when the counter cannot open.</li>
+    <li><code>requires</code> is a gate: while it is shut the NPC says nothing and opens no shop. The talk still counts as <code>Talked(id)</code>.</li>
+    <li><code>line_after</code> is said in place of <code>line</code> once the <code>after</code> gate holds (<code>ActiveMap::talk_gated</code>).</li>
+    <li><code>cutscene</code> plays that <code>cutscenes.toml</code> cutscene in place of the NPC's line (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</li>
+    <li><code>present</code> is a gate: an NPC whose gate is shut is off the map for the visit - parked on retail's off-map hide box (<code>World::expansion_hide_absent_npcs</code>) - until a cutscene's <code>show</code> step brings it on.</li>
+  </ul>
+
+  <h3 id="how-an-npc-runs">Pack NPCs in the engine</h3>
+  <p>At entry the engine reads each NPC's placement off the disc (<code>legaia_engine_scene::expansion_map::resolve_map_npcs</code>) and seats it as an actor placement of its own, slot <code>1 + n</code> for the map's <code>n</code>th NPC (<code>map::npc_slot</code>): the pack map runs no MAN, so nothing else holds those slots.</p>
+  <p>From there the NPC is a field NPC on every path a retail one takes:</p>
+  <table>
+    <thead><tr><th>Path</th><th>What reads the pack NPC</th></tr></thead>
+    <tbody>
+      <tr><td>Draw</td><td>The live-scene placement list (<code>npc_catalog::live_scene_placements</code>, <code>catalog_live_scene_npcs</code>) both hosts build their NPC meshes and clips from, posed by the base scene's ANM bundle.</td></tr>
+      <tr><td>Collision</td><td>Its anchor in <code>World::npcs.positions</code>: the moving-actor box (<code>FUN_801CFC40</code>'s moving arm, &plusmn;40 units) blocks the player as a village NPC does.</td></tr>
+      <tr><td>Talk</td><td>The facing probe (<code>FUN_801CF9F4</code>'s port) picks it on Cross; <code>World::trigger_field_interact</code> turns it to the player and hands the talk to the map.</td></tr>
+      <tr><td>Patrol</td><td>A loop of scripted walk legs through the motion VM (<code>World::start_field_npc_motion</code>); details below.</td></tr>
+    </tbody>
+  </table>
+  <p>A patrol runs tile, each waypoint, back, each leg cueing <code>walk_clip</code> the way a <code>4C 51</code> walk cues its move clip:</p>
+  <ul class="bullets">
+    <li>A leg strolls at base step 4 (<code>PACK_PATROL_SPEED</code>), the pace most of <code>town01</code>'s wandering townsfolk walk at by their own walk-kernel operands. A pack map runs no MAN to give the leg one.</li>
+    <li>At each stop the NPC turns back to <code>clip</code> and stands <code>pause</code> ticks (<code>ActiveMap::patrol_tick</code>).</li>
+    <li>A leg starts only while no dialogue holds the field.</li>
+  </ul>
+
+  <h3 id="npc-clip-postures">NPC clip postures</h3>
+  <p>A clip id says nothing about the pose it plays. A borrowed placement's ANM bundle holds standing idles, gestures, walk cycles and seated poses side by side, and a seated clip on a bare tile draws an NPC sitting on air (the <code>koin1</code> slot players' own clip is one).</p>
+  <p>The posture table (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/npc_postures.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::npc_postures</code></a>, <code>crates/expansion-format/data/npc_postures.toml</code>) lists, for each placement of the scenes it covers, every clip the model can play (bone count equal to the model's object count) under the pose it measures as. It holds disc coordinates and clip ids only.</p>
+  <table>
+    <thead><tr><th>Pose</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td><code>seated</code></td><td>Lowest point at least 20 units above the model's standing floor, height at most 0.85 of the standing height.</td></tr>
+      <tr><td><code>crouched</code></td><td>Height at most 0.8 of the standing height, not lifted.</td></tr>
+      <tr><td><code>walking</code></td><td>Lower body travels at least 25 units.</td></tr>
+      <tr><td><code>standing</code></td><td>Everything else: idles and upper-body gestures.</td></tr>
+    </tbody>
+  </table>
+  <p>The validator reads the table (<a href="expansion-pack-map-running.html#validation">validation</a>), and the workbench's NPC form lists the borrowed placement's clips by pose, measured live off the loaded disc.</p>
+  <p>The table classifies a pose by the shape of the vertices. A placement that is not a figure (<code>town01</code>'s windmill sails) is classed all the same, which is why the validator skips <code>scenery</code> NPCs. A screenshot of the NPC is the final word.</p>
+  <details class="disclosure">
+    <summary>Details: measuring postures</summary>
+    <div class="disclosure-body">
+      <p>The measurement (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-expansion/src/npc_posture.rs" target="_blank" rel="noopener"><code>legaia_web_expansion::npc_posture</code></a>) poses each clip frame by frame through the placement's mesh the way both hosts draw it and reads three numbers off the posed vertices:</p>
+      <ul class="bullets">
+        <li>the clip's mean height;</li>
+        <li>how far its lowest point rises above the model's standing floor;</li>
+        <li>how far the lower body travels from frame 0.</li>
+      </ul>
+      <p>The model's standing height and floor are the upper quartile over its clips. A bundle mixes clips authored for other rigs of the same bone count, whose origins sit at other heights, so the reference is the model's own clips and not the actor origin.</p>
+      <p>A clip authored for another rig of the same bone count poses this model's parts at that rig's joints. On a taller rig the head sinks into the chest, and the shorter outline passes the <code>seated</code> test, so a height test alone lists the clip as a sit.</p>
+      <p>Each clip is therefore also checked against the placement's own clip, the one retail plays on it. The head (the object highest in that pose) and its nearest object are rigid parts meeting at a joint, so their centroids keep their distance in every clip made for the rig: a nod or a bow moves them by about a quarter of it at most.</p>
+      <p>A clip that moves them closer or apart by more than 0.3 of that distance is left out of the table. Clips made for other rigs measure 0.45 and up.</p>
+      <p>The check looks at the head only, so a clip that keeps the head but flings the limbs, or lays the body flat through the floor, still passes. Clips seen broken so in a front render of the posed model are listed in <code>npc_posture::EXCLUDED</code> and left out of the table: <code>koin1</code> clip 56 on every placement (it lays the townsmen flat), and the limb-flinging clips of <code>koin1</code> placements 4 and 14.</p>
+      <p>The example <code>cargo run -p legaia-web-expansion --example npc_postures -- extracted &lt;scene&gt;...</code> regenerates the table, and a disc-gated test checks the committed one against the disc.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="props">
+  <h2>Props</h2>
+  <p>A prop is a mesh placed on one tile. It can close the ground it stands on, carry a <code>top</code> the player stands on, or rest on another prop.</p>
+<pre><code>[[props]]
+mesh = { object = 7 }                       # base geometry pack mesh 7
+tile = [2, 2]
+offset = [0, 0, 0]                          # world units from the tile centre, y up
+rotation = [0.0, 45.0, 0.0]                 # degrees; y is the yaw
+scale = 0.75                                # uniform; 1 when left out
+solid = true                                # close the ground under the mesh
+top = 64                                    # standable: a floor 64 units up
+footprint = [128, 128]                      # the top's extent, world units
+on = "table"                                # rest on that prop's or decoration's top
+hangs = false                               # hung or wall-mounted: not on anything</code></pre>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional id, unique in the map; what <code>on</code> and a chain's <code>items</code> name.</td></tr>
+      <tr><td><code>mesh</code></td><td data-label="type">table</td><td data-label="default"><code>{ object = 0 }</code></td><td>The prop's mesh, in one of four forms (below).</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile the prop stands on. A tile holds at most one prop.</td></tr>
+      <tr><td><code>offset</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>World units from the tile centre, <code>y</code> up. <code>offset[1]</code> is from the floor the player walks on its tile; <code>0</code> stands the mesh's origin on the floor.</td></tr>
+      <tr><td><code>rotation</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>Degrees; <code>y</code> is the yaw.</td></tr>
+      <tr><td><code>scale</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>Uniform scale. It folds into the prop's model matrix after its rotation, where a retail placed object's render scale lands.</td></tr>
+      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Close the ground under the mesh (<a href="#solid-props">solid props</a>).</td></tr>
+      <tr><td><code>top</code></td><td data-label="type">int</td><td data-label="default">unset</td><td>Make the prop standable: a floor <code>top</code> world units up (<a href="#standable-props">standable props</a>).</td></tr>
+      <tr><td><code>footprint</code></td><td data-label="type">[x, z]</td><td data-label="default">the whole tile</td><td>The standable top's extent in world units, <code>1..=1024</code> a side.</td></tr>
+      <tr><td><code>animate</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Procedural animators (<a href="expansion-pack-map-dressing.html#animated-props">animated props</a>).</td></tr>
+      <tr><td><code>light</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>A light the prop carries (<a href="expansion-pack-map-atmosphere.html#lights">lights</a>).</td></tr>
+      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Rest on that prop's or decoration's top (<a href="#resting-placement">resting placement</a>).</td></tr>
+      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Hung or wall-mounted: the resting check passes it over.</td></tr>
+    </tbody>
+  </table>
+  <p><code>mesh</code> takes four forms (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map.rs" target="_blank" rel="noopener"><code>PropMesh</code></a>):</p>
+  <table>
+    <thead><tr><th>Form</th><th>Mesh</th></tr></thead>
+    <tbody>
+      <tr><td><code>{ object = N }</code></td><td>Mesh <code>N</code> of the base scene's geometry pack.</td></tr>
+      <tr><td><code>{ scene = "town01", object = N }</code></td><td>Mesh <code>N</code> of any field scene's geometry pack (<a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">meshes from other scenes</a>).</td></tr>
+      <tr><td><code>{ tmd = { kind = "tmd", prot = P, index = N } }</code></td><td>Mesh <code>N</code> of the geometry pack held in PROT entry <code>P</code>, whichever scene's block holds it.</td></tr>
+      <tr><td><code>{ asset = "models/x.glb", colors = 256 }</code></td><td>A glTF model the pack carries (<a href="expansion-pack-map-dressing.html#model-assets">model assets</a>).</td></tr>
+    </tbody>
+  </table>
+  <p>A prop's <code>offset[1]</code> is measured from the floor the player walks on its tile: its tier, plus in a kept room the retail floor step there (<a href="expansion-pack-maps.html#a-kept-rooms-floor">a kept room's floor</a>).</p>
+
+  <h3 id="solid-props">Solid props</h3>
+  <p><code>solid</code> closes the ground the mesh stands on. The footprint is the convex hull, in the floor plane, of the mesh's vertices in the lower half of its height once rotated and scaled (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/footprint.rs" target="_blank" rel="noopener"><code>footprint</code></a>): a cottage's walls and not its overhanging eaves, a tree's trunk and lower boughs and not its whole canopy.</p>
+  <p>Every <code>64 x 64</code> wall sub-cell whose centre lies inside the hull is closed, and so is the prop's own tile, so a house turned to any angle blocks where it draws without the tile layer having to trace it. The player's wall probe leads it by 47 units, so it stops just short of the walls.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Open large props are logged</p>
+    <p>A prop that stands in the player's way - more than a tile and a half across on an axis, taller than a step, and reaching down to body height - but is neither <code>solid</code> nor standable is logged at entry (<code>FieldImage::open_large_props</code>): drawn buildings nobody closed. The disc-gated <code>expansion_solid_props_disc</code> test holds the sample pack to it, and walks the player at each solid prop from every side.</p>
+  </aside>
+
+  <h3 id="standable-props">Standable props</h3>
+  <p>A prop with a <code>top</code> is a floor box: a flat surface <code>top</code> world units up (the <code>floor_heights</code> convention) over its <code>footprint</code>, centred on the tile centre plus <code>offset</code>, the whole tile when the footprint is left out. It does not close its tile, so <code>solid</code> is unread.</p>
+  <p>The floor sampler (<code>World::sample_field_floor_height</code>, the <code>FUN_80019278</code> port, and its camera-ladder sibling) answers the higher of the grid floor and the top inside the box.</p>
+  <p>The tier grid is untouched: a top is not a corner height, so it neither slopes into its neighbours nor bends the ground mesh around it, which is why it is a separate surface and not a raised tier (<a href="expansion-pack-maps.html#tiers-are-corner-heights">tiers and corner heights</a>). The prop's mesh draws on the tile's floor as before; matching <code>top</code> to the mesh's visible height is the modder's call.</p>
+  <p>Each kind of mover treats a top differently:</p>
+  <table>
+    <thead><tr><th>Mover</th><th>On a standable prop</th></tr></thead>
+    <tbody>
+      <tr><td>Action movement</td><td>Stands, walks across, climbs a rise up to its step height, jumps onto a taller top and lands on it, falls off its edge.</td></tr>
+      <tr><td>The retail walk</td><td>Refused at the edge of any top higher than the one it stands on: the walk climbs nothing. Walking off a top is not refused.</td></tr>
+      <tr><td>NPC patrols</td><td>Walk the sampled floor; route them around a top.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="resting-placement">Resting placement</h3>
+  <p>A prop or a <code>[[decor]]</code> that stands on something names it: <code>on = "&lt;id&gt;"</code>, the id of a prop or a decoration of the same map. Its lowest point is set on the support's top - a standable prop's <code>top</code>, else the highest point of the support's mesh - and <code>offset[1]</code> lifts it from there, so a cup is placed on a table without knowing how tall the table's mesh is.</p>
+  <p>A support may itself rest on another. The engine resolves it when the map loads, from the meshes' vertices (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map_rest.rs" target="_blank" rel="noopener"><code>map_rest::rest_on</code></a>), and builds and runs the map from the resolved offsets. An <code>on</code> naming no item, or resting an item on itself, is a validation error.</p>
+  <p>The placement is also checked (<code>map_rest::rest_issues</code>). An item whose base is more than <code>10</code> units over the highest ground under its footprint must be on the top of a support its footprint is over. A support is one of:</p>
+  <ul class="bullets">
+    <li>a prop or decoration: the floor-plane hull of its mesh, or a standable top's footprint;</li>
+    <li>a tile whose whole area is a wall box (a counter, a ledge).</li>
+  </ul>
+  <p>The support is the one holding the most of the item's footprint (of those holding as much, the one whose top is nearest its base), not the one under its origin, so a mesh built off its origin is judged where it draws. Otherwise the item is reported:</p>
+  <table>
+    <thead><tr><th>Report</th><th>Means</th></tr></thead>
+    <tbody>
+      <tr><td>floats N units over the ground</td><td>Nothing is under it. Rest it with <code>on</code>, or mark it <code>hangs</code> (a lantern on a chain, a banner on a wall).</td></tr>
+      <tr><td>hovers N units over / sinks N units into the top of X</td><td>It stands over X but not on its top. Sunk, it is reported only when X holds at least half its footprint: a rock leaning into the next one of a pile is not a mug sunk into a table.</td></tr>
+      <tr><td>reaches N units past the edge of X</td><td>It rests on X and is wider than X's top by more than <code>12</code> units.</td></tr>
+    </tbody>
+  </table>
+  <p>Three rules decide what is measured:</p>
+  <ul class="bullets">
+    <li>The base is the mesh's lowest point, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
+    <li>A flat card is read from its origin. A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
+    <li>Brush placements are judged, never supports. Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
+  </ul>
+  <p>The check needs the meshes, so it runs where they are:</p>
+  <ul class="bullets">
+    <li>The engine logs each report when it prepares the map (<code>expansion: map '&lt;id&gt;': rest: ...</code>).</li>
+    <li>The disc-gated <code>expansion_rest_sample_disc</code> test lists the sample pack's.</li>
+    <li>The validator warns with a resolver that measures meshes (<code>DiscResolver::mesh_shape</code>, which the workbench's disc catalog implements off each scene's geometry pack); without one it judges nothing.</li>
+    <li>An item or support whose mesh is not measured (a model asset in the workbench) is not judged either.</li>
+  </ul>
+  <p><code>map_rest::rest_report</code> is the editor's side of the same reading: each prop's and decoration's resolved height, base and top, and the surfaces under its footprint, most held first, with the <code>offset[1]</code> that rests it on each.</p>
+
+  <h3 id="where-a-props-record-goes">Prop records</h3>
+  <p>A map cell names one object record, which is why a tile holds at most one prop. A prop whose tile's cell already draws a mesh - a kept retail cell, a wall, a mesh ground - anchors its record on the nearest tile within three whose cell draws none, its offset carrying the draw back to where it was placed (<code>FieldImage::prop_anchors</code>); the mesh keeps drawing.</p>
+  <p>Only with no free tile in reach does the prop replace the mesh, and the entry logs the tiles that happened to. The prop's solid tile is always its own.</p>
+  <p>The prop's record carries its anchor tile's ground texture: the tile style's, or, on a kept map whose style names none, the texture the cell's retail record already drew, so a prop on a kept floor leaves no hole.</p>
+  <p>The builder never writes records <code>1..=3</code>, so its record layout stays where every built map already has it; retail draws a placed record on those ids like any other.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Pack pages</span>
+    <a href="expansion-pack-maps.html">Maps</a>
+    <a href="expansion-pack-map-dressing.html">Map dressing</a>
+    <a href="expansion-pack-map-running.html">Checking and running a map</a>
+    <a href="expansion-pack-quests.html">Quests and dialogue</a>
+    <a href="expansion-pack-modes.html#modes-tables">Card and poker tables on a map</a>
+  </div>
+</section>

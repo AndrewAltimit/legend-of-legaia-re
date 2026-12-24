@@ -114,10 +114,12 @@ fn named_warp_seats_player_at_entry_tile() {
 }
 
 /// Cross-scene persistence: a door warp must not disturb the persistent
-/// state banks - the scratchpad story-flag word (`_DAT_1F800394`), the
-/// per-bit story bank, the system flag bank (`_DAT_80085758`), the bag and
-/// the purse all survive `enter_field_scene` on the far side. Only
-/// `begin_new_game` resets them in retail; a scene load never does.
+/// state banks - the per-bit story bank, the system flag bank
+/// (`_DAT_80085758`), the bag and the purse all survive `enter_field_scene`
+/// on the far side. The scratchpad word `_DAT_1F800394` is the scene's own:
+/// the field init stores it whole from the mode descriptor
+/// (`FUN_8001DCF8` at `0x8001E17C`), so a bit a script raised there ends at
+/// the door.
 #[test]
 fn named_warp_preserves_story_flags_and_bag() {
     let Some(extracted) = extracted_dir() else {
@@ -147,8 +149,8 @@ fn named_warp_preserves_story_flags_and_bag() {
 
     assert_eq!(
         host.world.flags.story_flags & 0x40,
-        0x40,
-        "scratchpad story-flag word must survive the door warp"
+        0,
+        "the scratchpad word is re-stored on the far side"
     );
     assert_eq!(
         host.world.flags.story_flag_bits,

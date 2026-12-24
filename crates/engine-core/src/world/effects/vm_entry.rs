@@ -165,6 +165,7 @@ impl World {
         self.field_vm.system_pass_open = true;
         self.field_vm.system_install_pass = true;
         self.field_vm.load_slice_queues = None;
+        self.field_vm.load_install_cues.clear();
     }
 
     /// Load one event-script record into the field VM, skipping the leading

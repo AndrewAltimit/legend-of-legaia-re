@@ -48,7 +48,37 @@ pub enum LineRule {
     /// The console GPU's.
     Console,
     /// The PCSX-Redux software GPU's (an instrument for its captures).
-    PcsxRedux,
+    PcsxRedux {
+        /// The drawing area's last column and row, `GP0(E4)`'s corner off the
+        /// draw environment's first row (`(319, 227)` under `(0, 4)` in
+        /// battle). The emulator's sloped walks stop short of both
+        /// (`x < drawW`, `y < drawH` in `line_E_SE_Flat` and its siblings), so
+        /// a line loses its pixel there; its axis runs, and either GPU's
+        /// polygons, reach them.
+        last: (i32, i32),
+    },
+}
+
+impl LineRule {
+    /// The emulator's walk on the 320-wide stage.
+    pub const PCSX_STAGE: Self = Self::PcsxRedux { last: (319, 223) };
+    /// The emulator's walk on the slot machine's 640-wide display.
+    pub const PCSX_WIDE: Self = Self::PcsxRedux { last: (639, 223) };
+
+    /// Whether this is the emulator's walk.
+    pub fn is_pcsx(self) -> bool {
+        matches!(self, Self::PcsxRedux { .. })
+    }
+
+    /// Whether the GPU writes a walked pixel of the line `a`-`b`: the
+    /// emulator leaves the drawing area's last column and row out of a sloped
+    /// one.
+    fn writes(self, a: (i32, i32), b: (i32, i32), (x, y): (i32, i32)) -> bool {
+        match self {
+            Self::Console => true,
+            Self::PcsxRedux { last } => a.0 == b.0 || a.1 == b.1 || (x < last.0 && y < last.1),
+        }
+    }
 }
 
 /// The pixels a line from `a` to `b` lights, in stepping order.
@@ -62,7 +92,7 @@ pub fn line_pixels(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i3
     }
     match rule {
         LineRule::Console => console_pixels(a, b),
-        LineRule::PcsxRedux => pcsx_pixels(a, b),
+        LineRule::PcsxRedux { .. } => pcsx_pixels(a, b),
     }
 }
 
@@ -178,7 +208,7 @@ pub fn shaded_line_pixels(
                 (ca, cb)
             }
         }
-        LineRule::PcsxRedux => {
+        LineRule::PcsxRedux { .. } => {
             if dx == 0 {
                 if dy > 0 { (ca, cb) } else { (cb, ca) }
             } else if dy == 0 {
@@ -200,7 +230,7 @@ pub fn shaded_line_pixels(
                     let step = if k == 0 { 0 } else { ((v1 - v0) << 12) / k };
                     (((v0 << 12) | 0x800) + step * i) >> 12
                 }
-                LineRule::PcsxRedux => {
+                LineRule::PcsxRedux { .. } => {
                     let step = if k == 0 {
                         v1 - v0
                     } else {
@@ -214,6 +244,7 @@ pub fn shaded_line_pixels(
     };
     px.into_iter()
         .zip(0..)
+        .filter(|&(p, _)| rule.writes(a, b, p))
         .map(|(p, i)| (p, colour(i)))
         .collect()
 }
@@ -223,6 +254,9 @@ pub fn shaded_line_pixels(
 pub fn line_runs(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i32, i32)> {
     let mut runs: Vec<(i32, i32, i32)> = Vec::new();
     for (x, y) in line_pixels(a, b, rule) {
+        if !rule.writes(a, b, (x, y)) {
+            continue;
+        }
         if let Some(r) = runs.last_mut()
             && r.1 == y
         {
@@ -327,7 +361,7 @@ mod tests {
 
     #[test]
     fn both_endpoints_are_lit_and_axis_lines_run_whole() {
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let h = line_pixels((430, 141), (76, 141), rule);
             assert_eq!(h.len(), 355);
             assert!(h.contains(&(76, 141)) && h.contains(&(430, 141)));
@@ -342,7 +376,7 @@ mod tests {
     #[test]
     fn a_zero_length_line() {
         assert_eq!(line_pixels((7, 7), (7, 7), LineRule::Console), vec![(7, 7)]);
-        assert!(line_pixels((7, 7), (7, 7), LineRule::PcsxRedux).is_empty());
+        assert!(line_pixels((7, 7), (7, 7), LineRule::PCSX_STAGE).is_empty());
     }
 
     /// The slot machine's diagonal paylines cross a row boundary exactly half
@@ -352,7 +386,7 @@ mod tests {
     fn the_rules_part_on_an_exact_half() {
         for (a, b) in [((76, 70), (430, 159)), ((76, 159), (430, 70))] {
             let c = line_pixels(a, b, LineRule::Console);
-            let p = line_pixels(a, b, LineRule::PcsxRedux);
+            let p = line_pixels(a, b, LineRule::PCSX_STAGE);
             assert_eq!(c.len(), 355);
             assert_eq!(p.len(), 355);
             assert_eq!(c[0], a);
@@ -370,7 +404,7 @@ mod tests {
     /// the ideal line.
     #[test]
     fn an_x_major_line_lights_one_pixel_a_column_nearest_the_line() {
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let (a, b) = ((3, 10), (40, 23));
             let px = line_pixels(a, b, rule);
             assert_eq!(px.len(), 38);
@@ -384,7 +418,7 @@ mod tests {
 
     #[test]
     fn runs_cover_the_pixels_once() {
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             for (a, b) in [((0, 0), (17, 5)), ((17, 5), (0, 0)), ((2, 30), (9, 0))] {
                 let px = line_pixels(a, b, rule);
                 let lit: usize = line_runs(a, b, rule).iter().map(|r| r.2 as usize).sum();
@@ -402,7 +436,7 @@ mod tests {
     /// delta divides the steps, and pass through the middle on the way.
     #[test]
     fn a_shaded_line_ramps_from_end_to_end() {
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let px = shaded_line_pixels((0, 0), (16, 4), [0; 3], [0x80; 3], rule);
             assert_eq!(px.len(), 17);
             assert_eq!(px[0].1, [0; 3]);
@@ -420,7 +454,7 @@ mod tests {
         let c = shaded_line_pixels((0, 0), (3, 0), [0; 3], [10; 3], LineRule::Console);
         let v: Vec<u8> = c.iter().map(|p| p.1[0]).collect();
         assert_eq!(v, vec![0, 3, 7, 10]);
-        let p = shaded_line_pixels((0, 0), (3, 0), [0; 3], [10; 3], LineRule::PcsxRedux);
+        let p = shaded_line_pixels((0, 0), (3, 0), [0; 3], [10; 3], LineRule::PCSX_STAGE);
         let v: Vec<u8> = p.iter().map(|p| p.1[0]).collect();
         assert_eq!(v, vec![0, 3, 6, 9]);
         // Right to left, the console walks from `b` with `b`'s colour.
@@ -433,9 +467,9 @@ mod tests {
     /// set to the second point's; an axis line keeps its ramp.
     #[test]
     fn the_emulator_flattens_a_sloped_line_walked_right_to_left() {
-        let p = shaded_line_pixels((20, 5), (0, 0), [0x80; 3], [0x10; 3], LineRule::PcsxRedux);
+        let p = shaded_line_pixels((20, 5), (0, 0), [0x80; 3], [0x10; 3], LineRule::PCSX_STAGE);
         assert!(p.iter().all(|q| q.1 == [0x10; 3]));
-        let h = shaded_line_pixels((20, 5), (0, 5), [0x80; 3], [0x10; 3], LineRule::PcsxRedux);
+        let h = shaded_line_pixels((20, 5), (0, 5), [0x80; 3], [0x10; 3], LineRule::PCSX_STAGE);
         assert_eq!(h[0], ((0, 5), [0x10; 3]));
         // The truncated 8.16 step falls just short of the far value.
         assert_eq!(h[20].1, [0x7F; 3]);
@@ -448,7 +482,7 @@ mod tests {
     /// console's carry their colour as Gouraud corners, the emulator's none.
     #[test]
     fn shaded_runs_cover_the_pixels_once() {
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let (a, b) = ((2, 3), (40, 9));
             let px = shaded_line_pixels(a, b, [0xFF, 0, 0x20], [0, 0x40, 0x20], rule);
             let q =
@@ -465,7 +499,7 @@ mod tests {
             shaded_line_run_quads(
                 ((4, 4), [1; 3]),
                 ((4, 4), [2; 3]),
-                LineRule::PcsxRedux,
+                LineRule::PCSX_STAGE,
                 false,
                 0,
                 0
@@ -474,9 +508,32 @@ mod tests {
         );
     }
 
+    /// The emulator's sloped walk leaves the drawing area's last column and
+    /// row out, its axis runs do not, and the console draws both.
+    #[test]
+    fn the_emulators_sloped_line_stops_short_of_the_last_column() {
+        let lit = |a, b, rule| {
+            let flat: i32 = line_runs(a, b, rule).iter().map(|r| r.2).sum();
+            let shaded = shaded_line_pixels(a, b, [64; 3], [0; 3], rule).len();
+            assert_eq!(flat as usize, shaded);
+            shaded
+        };
+        let sloped = ((310, 10), (325, 40));
+        let past = line_pixels(sloped.0, sloped.1, LineRule::PCSX_STAGE);
+        let kept = past.iter().filter(|p| p.0 < 319).count();
+        assert_eq!(lit(sloped.0, sloped.1, LineRule::PCSX_STAGE), kept);
+        assert_eq!(lit(sloped.0, sloped.1, LineRule::Console), 31);
+        assert_eq!(lit((319, 10), (319, 40), LineRule::PCSX_STAGE), 31);
+        assert_eq!(lit((100, 223), (120, 223), LineRule::PCSX_STAGE), 21);
+        assert_eq!(lit((100, 213), (110, 223), LineRule::PCSX_STAGE), 10);
+        // The slot machine's paylines run over column 319 of a display twice
+        // as wide.
+        assert_eq!(lit((76, 70), (430, 159), LineRule::PCSX_WIDE), 355);
+    }
+
     #[test]
     fn an_overlong_line_draws_nothing() {
         assert!(line_pixels((0, 0), (1024, 0), LineRule::Console).is_empty());
-        assert!(line_pixels((0, 0), (0, 512), LineRule::PcsxRedux).is_empty());
+        assert!(line_pixels((0, 0), (0, 512), LineRule::PCSX_STAGE).is_empty());
     }
 }

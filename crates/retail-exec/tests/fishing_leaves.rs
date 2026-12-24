@@ -862,3 +862,108 @@ fn the_pre_hook_readout_matches_retail() {
     }
     assert!(shown > 500, "only {shown} readouts");
 }
+
+/// The lead's tick `FUN_801D2050` through the spawn counter's first two
+/// steps: at `0` his wander (`FUN_801D2278`) runs only while his `+0x10` bit
+/// `0x80000` is clear, the gate `VenueCamera::cast_press` closes; at `1` it
+/// spawns the landed fish's body with the model, clip and scale `CatchFish`
+/// names, and the counter steps on.
+///
+/// Species `8`'s body also takes a one-slot morph (`+0x6C`, `+0xB0`, `+0xB8`,
+/// `+0xC8`, `0x801D21A4..0x801D21D0`), which the scene kernel holds
+/// (`engine-minigame-scenes::fishing_catch::morph_weight`).
+#[test]
+fn the_leads_tick_wanders_then_spawns_the_landed_fish() {
+    use legaia_engine_fishing::fishing_actors::{
+        CatchFish, CatchFishPlace, FishCamera, VenueCamera,
+    };
+    const TICK: u32 = 0x801D_2050;
+    const SPAWN_COUNT: u32 = 0x801D_9294;
+    const SPECIES: u32 = 0x801D_91CC;
+    const SCALE: u32 = 0x801D_9108;
+    const MODEL_BASE: u32 = 0x8007_B6F8;
+    const BODY_SPAWN: u32 = 0x8002_4C88;
+    const ACTOR: u32 = 0x8012_0000;
+    const BODY: u32 = 0x8012_1000;
+    differential!(prot(972, TICK));
+    let Some(mut cpu) = rig() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let wandered = Rc::new(Cell::new(0u32));
+    let w = wandered.clone();
+    cpu.hook(WANDER, move |_, _| w.set(w.get() + 1));
+    let spawned = Rc::new(Cell::new(None::<u16>));
+    let sp = spawned.clone();
+    cpu.hook(BODY_SPAWN, move |r, m| {
+        sp.set(Some(m.rd16(r.r[A1] + 4)));
+        r.r[V0] = BODY;
+    });
+    // The lead's idle, his clip step and the sky strip.
+    for va in [0x801D_6028, 0x8002_04F8, 0x801D_24EC] {
+        cpu.stub(va, 0);
+    }
+    cpu.mem.wr32(0x8007_B9B0, 0);
+    let mut rng = Rng(0x4C45_4144);
+    let (mut held, mut free) = (0, 0);
+    for case in 0..2000 {
+        cpu.mem.load(BODY, &[0u8; 0x100]);
+        cpu.mem.wr16(ACTOR + 0x1A, 1);
+        let flags = rng.next();
+        cpu.mem.wr32(ACTOR + 0x10, flags);
+        let species = rng.below(10);
+        let scale = 0x400 + rng.below(0x700) as u16;
+        let base = rng.below(0x40) as u16;
+        cpu.mem.wr32(SPECIES, species);
+        cpu.mem.wr32(SCALE, u32::from(scale));
+        cpu.mem.wr16(MODEL_BASE, base);
+
+        cpu.mem.wr32(SPAWN_COUNT, 0);
+        wandered.set(0);
+        assert_eq!(cpu.call(TICK, &[ACTOR]), Stop::Returned, "case {case}");
+        let mut cam = VenueCamera::default();
+        cam.reset();
+        if flags & 0x8_0000 != 0 {
+            cam.cast_press();
+            held += 1;
+        } else {
+            free += 1;
+        }
+        let before = cam.rot[1];
+        cam.lead_publish(FishCamera {
+            yaw: before.wrapping_add(1),
+            translation: (0, 0, 0),
+            pitch_term: 0,
+        });
+        assert_eq!(
+            wandered.get() == 1,
+            cam.rot[1] != before,
+            "case {case}: the wander under flags {flags:#x}"
+        );
+        assert_eq!(cpu.mem.rd32(SPAWN_COUNT), 0, "case {case}");
+
+        cpu.mem.wr32(SPAWN_COUNT, 1);
+        spawned.set(None);
+        assert_eq!(cpu.call(TICK, &[ACTOR]), Stop::Returned, "case {case}");
+        let fish = CatchFish {
+            species: species as usize,
+            scale,
+            place: CatchFishPlace::World([0; 3]),
+        };
+        assert_eq!(
+            (
+                spawned.get(),
+                cpu.mem.rd16(BODY + 0x5C) as usize,
+                cpu.mem.rd16(BODY + 0x72)
+            ),
+            (
+                Some(base + fish.model() as u16),
+                fish.clip_record() + 1,
+                fish.scale
+            ),
+            "case {case}: species {species}'s body"
+        );
+        assert_eq!(cpu.mem.rd32(SPAWN_COUNT), 2, "case {case}: the step");
+    }
+    assert!(held > 500 && free > 500, "{held} {free}");
+}

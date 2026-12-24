@@ -213,10 +213,15 @@ These values are exact, so each has a baseline:
 | Random draws | `walk-film-rand.py --check` ([rand ratchet](walk-film.md#the-rand-ratchet)) | How far each field state's idle film agrees with retail's `rand()` draws |
 | End of battle | `battle-end-films.py --gate` ([battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)) | Cues; and for each battle-end state whether it is reached, its length and its `rand()` value, with `scripts/ci/battle-end-baseline.json`. The image mean has a small tolerance |
 | Field sound | `field-sound-films.py --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | Paired cue and music edges, their widest offset, and edges only the engine makes, with `scripts/ci/field-sound-baseline.json` |
+| Door sound | `field-sound-films.py --set film-sets/door-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over doors, kingdom maps and a fight run from, with `scripts/ci/door-sound-baseline.json` |
+| Cutscene sound | `field-sound-films.py --set film-sets/cutscene-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over the cutscene films' recordings, with `scripts/ci/cutscene-sound-baseline.json` |
+| Played sound | `played-sound-films.py --check` ([played sound](../subsystems/audio/pcm.md#played-sound)) | The level of the whole mix over doors, walks, fights and minigames against mednafen recordings, and windows only one side sounds in. `--check` skips until a baseline is accepted |
+| Pictures in motion | `motion-films.py --check` ([picture films](walk-film.md#picture-films)) | Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass, with `scripts/ci/motion-films-baseline.json` |
 | Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
+| NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is `scripts/ci/npc-talks-baseline.json`; until one is accepted, `--check` skips |
 | Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
 
-In the last four sets, every film has to run. A film that does not record, or
+In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or
 that never reaches the scene or state in its baseline, fails.
 
 ### Finding the cause of a low score
@@ -281,6 +286,8 @@ These checks answer separate questions and do not depend on the six levels.
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's button presses played on retail; a recompilation's trace | Reports only |
 | How long does a run stay with retail with nothing realigned? | [Free-running comparison](free-run.md) | The engine's button presses played on a cold-booted retail from New Game or a card load | Pictures; anything after the first long drift |
 | Does the browser page draw what the window draws? | [Host drift](host-drift.md) checks, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
+| Does the page draw a filmed cast as the window does? | [`film-strict.py --page`](cast-sequence-oracle/page-film.md) | The window's frame of the same game | The page's own tick |
+| Does anything from the last scene, fight or minigame stay behind? | `scene_state_leaks_disc` in `engine-session` (disc-gated, about ten seconds) | A second copy of the game on the same clock and random values that did not have the leftover state | Drawing; state held outside `World`; scenes it does not visit |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |
 | Does a character lose a line, or say one that retail does not? | [Talker sweep](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts) (`field_talker_sweep_disc`) | Each silent record's own bytes, in every scene from every tile the player can stand on | Talks that depend on anything but position and story flags |
 | Does a script op act on the actor it names, whichever runner steps it? | [Routing census](../subsystems/script-vm/scheduling.md#which-context-an-op-runs-on) (`field_route_census_disc`) | The dispatcher's `s5` swap, op family by runner | Ops behind talks and touches that the sweep does not reach |

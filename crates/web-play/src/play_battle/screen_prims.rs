@@ -108,6 +108,7 @@ impl LegaiaRuntime {
             // Read fresh at each composition (`rebuild_screen_geom`): it
             // moves after the tick that builds these.
             cast_curtain: 0.0,
+            card_fade: 0,
             display_w: self.screen_display_w(),
             line_walk: legaia_engine_screens::screen_layers::line_walk(
                 self.page_toggles.psx_render,
@@ -148,7 +149,7 @@ impl LegaiaRuntime {
     pub(crate) fn rebuild_screen_geom(&mut self) {
         use legaia_render_kernels::screen_prim::{
             DitherCut, DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, append_geometry_each_cut,
-            build_geometry_widened_cut, split_backdrop, split_scene_sorted,
+            build_geometry_widened_cut, join_plain_sorted, split_backdrop, split_scene_sorted,
         };
         let widen = self.page_toggles.view_widen;
         // A draw-mode packet part of the way down a battle frame's table
@@ -169,6 +170,7 @@ impl LegaiaRuntime {
             .scene_host
             .session()
             .map_or(0.0, |s| s.cast_pace().curtain());
+        let card_fade = self.play_menu_sub_session().map_or(0, |s| s.card_fade());
         let (mut under, over) = match self.scene_host.host() {
             Some(h) => legaia_engine_screens::screen_layers::compose_screen_prims(
                 &h.world,
@@ -176,6 +178,7 @@ impl LegaiaRuntime {
                 pause_wipe,
                 legaia_engine_screens::screen_layers::HostScreenPrims {
                     cast_curtain,
+                    card_fade,
                     ..self.screen_prims_base.clone()
                 },
             ),
@@ -237,6 +240,7 @@ impl LegaiaRuntime {
         append_geometry_each_cut(&mut geom, &sorted, w, h, widen, cut, |k, runs| {
             spans.push((k, runs))
         });
+        join_plain_sorted(&mut geom, &sorted, &mut spans);
         for (k, runs) in spans {
             let rect = ndc_box(
                 geom.runs[runs.clone()]
@@ -280,6 +284,11 @@ impl LegaiaRuntime {
         // The arming and the clock step are the step both hosts run;
         // `gl.readPixels` hands capture rows bottom-up, so the emitter flips
         // them.
+        let held = |i: &Option<_>| {
+            i.as_ref()
+                .is_some_and(legaia_render_kernels::battle_intro::BattleIntro::field_held)
+        };
+        let was_held = held(&self.battle_intro);
         match step_battle_intro(
             host,
             &mut self.battle_intro,
@@ -308,6 +317,9 @@ impl LegaiaRuntime {
                     .is_some()
                 {
                     self.field_vram_dirty = true;
+                }
+                if was_held != held(&self.battle_intro) {
+                    self.mark_field_vram_swapped();
                 }
                 Some(prims)
             }

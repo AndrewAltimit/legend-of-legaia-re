@@ -1356,3 +1356,14 @@ Partial: GUARD_SWEEP_MASKS is the seven (bit, andi) pairs at 0x8004CEF4..
 status appliers, which write the word this sweep clears and form none of its data.
 """
 
+
+[[waiver]]
+key = "module-orphan:crates/engine-core/src/world/field_xa.rs:8003ee00"
+reason = """
+Read the disassembly: FUN_8003EE00 is the CD-XA stop. It clears the drive word
+(gp+0x908) and, in game mode 3, tests the field's mode switch 0x8007BA3C and
+either zeroes the pre-stage's stage and loader bytes (0x8007BA98, 0x8007B648)
+or stores 0x80 in the loader byte. Its sibling here, the seek-ahead starter
+FUN_80019794, polls and writes that same loader byte 0x8007B648, which too many
+routines form to count as distinctive, and neither calls the other.
+"""

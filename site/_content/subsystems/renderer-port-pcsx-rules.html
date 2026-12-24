@@ -1,0 +1,78 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="renderer-port.html">port renderer</a> &middot; PCSX-Redux rules</div>
+  <h1>Port renderer: PCSX-Redux rules</h1>
+  <p class="lede">PCSX-Redux's software GPU departs from the console in a few rasterisation rules. When a reference picture comes from that emulator, the port can draw by the emulator's rules, so that the comparison measures the port and not the emulator. These rules are never used in play. They change the console's <a href="renderer-port-pixel-rules.html#pixel-and-texel-rules">pixel and texel rules</a>. Scores such as <code>.998</code> are image scores from the <a href="../tooling/retail-compare.html">retail comparison</a>, where <code>1.000</code> is a full match.</p>
+</header>
+
+<section class="doc-section" id="pcsx-redux-rules">
+  <h2>Rows</h2>
+  <figure class="diagram dg-fit" style="max-width: 460px">
+    <svg viewBox="0 0 340 214" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One row of six pixels, crossed by a shape from x 1.25 to x 4.75. The console draws pixels 2, 3 and 4. PCSX-Redux draws pixels 1, 2 and 3.">
+      <text class="dg-label dg-start" x="8" y="24">Console</text>
+      <rect class="dg-node" x="8" y="34" width="54" height="40"/>
+      <text class="dg-label" x="35" y="59">0</text>
+      <rect class="dg-node" x="62" y="34" width="54" height="40"/>
+      <text class="dg-label" x="89" y="59">1</text>
+      <rect class="dg-node-accent" x="116" y="34" width="54" height="40"/>
+      <text class="dg-label" x="143" y="59">2</text>
+      <rect class="dg-node-accent" x="170" y="34" width="54" height="40"/>
+      <text class="dg-label" x="197" y="59">3</text>
+      <rect class="dg-node-accent" x="224" y="34" width="54" height="40"/>
+      <text class="dg-label" x="251" y="59">4</text>
+      <rect class="dg-node" x="278" y="34" width="54" height="40"/>
+      <text class="dg-label" x="305" y="59">5</text>
+      <text class="dg-label dg-start" x="8" y="104">PCSX-Redux</text>
+      <rect class="dg-node" x="8" y="114" width="54" height="40"/>
+      <text class="dg-label" x="35" y="139">0</text>
+      <rect class="dg-node-accent" x="62" y="114" width="54" height="40"/>
+      <text class="dg-label" x="89" y="139">1</text>
+      <rect class="dg-node-accent" x="116" y="114" width="54" height="40"/>
+      <text class="dg-label" x="143" y="139">2</text>
+      <rect class="dg-node-accent" x="170" y="114" width="54" height="40"/>
+      <text class="dg-label" x="197" y="139">3</text>
+      <rect class="dg-node" x="224" y="114" width="54" height="40"/>
+      <text class="dg-label" x="251" y="139">4</text>
+      <rect class="dg-node" x="278" y="114" width="54" height="40"/>
+      <text class="dg-label" x="305" y="139">5</text>
+      <path class="dg-edge" d="M75.5 28 L75.5 80 M75.5 110 L75.5 164"/>
+      <path class="dg-edge" d="M264.5 28 L264.5 80 M264.5 110 L264.5 164"/>
+      <text class="dg-sub" x="75.5" y="184">left = 1.25</text>
+      <text class="dg-sub" x="264.5" y="184">right = 4.75</text>
+    </svg>
+    <figcaption>One row of a shape whose edges cross at <code>1.25</code> and <code>4.75</code>. The highlighted pixels are drawn: both draw three, and PCSX-Redux's are one column further left.</figcaption>
+  </figure>
+  <p><strong>Pixels covered by a row.</strong> PCSX-Redux starts and ends the rows of a slanted edge one pixel further left than the console. It walks each edge in 16.16 from the corner's whole <code>x</code> and fills <code>[left &gt;&gt; 16, (right &gt;&gt; 16) - 1]</code> on every row (<code>src/gpu/soft/soft.cc</code>, the <code>drawPoly*</code> row loops: <code>xmin = m_leftX &gt;&gt; 16</code>, <code>xmax = (m_rightX &gt;&gt; 16) - 1</code>).</p>
+  <p>Pixel <code>j</code> is drawn when <code>left &lt; j + 1 &lt;= right</code>, which is the console's test at the integer point <code>j + 1</code> with the tie on the other side. An edge on a whole pixel covers the same pixels either way. The rows themselves are the console's (<code>m_yMin = y1</code>, <code>m_yMax = y3 - 1</code>). Under this rule the snapped vertex moves slightly less than half a stage pixel left instead of half a pixel right (<code>psx_native_centre_rule</code>), which puts the host's pixel centre on that point.</p>
+  <p><strong>Texel along a row.</strong> The span starts from the left edge's own <code>U</code> / <code>V</code> and steps a whole pixel per pixel (<code>posX = m_leftU</code>, <code>posX += difX</code>), so pixel <code>j</code> takes the value at <code>j + fract(left)</code>.</p>
+  <p>The fragment finds its row's left edge from its barycentric weights (<code>PCSX_SPAN_PROBE</code>) and samples there, stopping <code>PSX_ROW_EDGE_MARGIN</code> inside the triangle, so a left-edge pixel reads the edge's own texel. <code>koin3_disco_king_points_box</code> shows this: a dance-hall beam's left edge maps the bright first row of its strip texture (<code>V = 0x40</code>), which the capture draws as a solid one-pixel line one column left of where the console's rule puts the beam's first pixel.</p>
+  <p><strong>Narrow rows.</strong> One kind of triangle draws a pixel that the row rule would drop. An opaque flat-shaded textured triangle on a 4- or 8-bit page (<code>drawPoly3TEx4</code> / <code>drawPoly3TEx8</code>, the path without semi-transparency or the mask test) fills <code>xmax = right &gt;&gt; 16</code>, less one only when that leaves the span non-empty, so a row narrower than a pixel inside one column still draws that column.</p>
+  <p>Every other polygon path (flat, Gouraud, textured or not, semi-transparent or not, the 15-bit pages, the outline-walked <code>POLY_FT4</code>) fills <code>(right &gt;&gt; 16) - 1</code>; sprites and fills are whole rectangles.</p>
+  <p>The port does not model this exception, because its effect is below the resolution of the block score. The check used that emulator's own frames: a probe dumps RAM at one <code>DrawOTag</code> (<code>0x80058704</code>) and a save state at the next, which holds the table's raster in VRAM.</p>
+  <p>Rasters with and without the exception differ at <code>3</code>, <code>8</code>, <code>25</code> and <code>40</code> pixels of four frames. The exception is nearer the capture at <code>72</code> of them and farther at <code>3</code>. The row-fill rule above changes <code>2797</code> to <code>6386</code> pixels per frame, between half and three quarters of them toward the capture. The affected pixels are a triangle's tip or an edge-on sliver.</p>
+  <p>On a battle frame the comparison mode also limits each primitive to the pixels that emulator&rsquo;s integer edge walk fills, and blends the last pixel of an odd flat span by its single-pixel routine, whose rounding differs from the pairs before it.</p>
+</section>
+
+<section class="doc-section" id="pcsx-flat-quads">
+  <h2>Flat textured quads</h2>
+  <p>PCSX-Redux draws a <code>POLY_FT4</code> whole, where the console splits it into two triangles. It splits a Gouraud quad as the console does (<code>drawPoly4TGEx8</code>), but <code>drawPoly4TEx8</code> walks the flat-shaded quad's left and right outline chains (<code>setupSectionsFlatTextured4</code>) and steps <code>U</code> and <code>V</code> linearly along each row between them. Where the four corners do not lie on one UV plane, the two methods map the texture differently, by many texels on a large quad.</p>
+  <p>Under the PCSX-Redux rule the upload passes the quad's four UVs to the vertex stage on the normal lane, and <code>quad_walk_uv</code> repeats the walk per fragment. Only the TMD builders know a primitive's kind (<code>TSB_FLAT_QUAD_BIT</code>), since a Gouraud quad with four equal colours is common and is split. The effect is largest on <code>noaru_field_card_walk</code>'s ice floor. A raster of the state's own table reads <code>.921</code> against its frame by triangles and <code>.996</code> by the walk, and the port's frame reads <code>.998</code> by the walk (<code>.913</code> by triangles).</p>
+  <p><strong>Folded quads.</strong> The walk also decides which pixels the quad covers. Its chains bound the polygon from the top corner down the right chain to the bottom corner and back up the left; the console's triangles cover the outline <code>0 -&gt; 1 -&gt; 3 -&gt; 2</code>. The two agree unless the GTE's <code>SX</code> / <code>SY</code> clamp folds the quad. Two corners limited to the edge of the coordinate range can twist the outline into a bow-tie, whose triangles overlap where the walk fills the hull of the corners.</p>
+  <p>The far shot of <code>balden_devil_pump_pre_multi_cutter</code> is an example (state <code>0x2E</code>, the camera's <code>TR.z</code> <code>13715</code>). It holds the stage's grass panel as a <code>POLY_FT4</code> with corners <code>(-1024, -146)</code>, <code>(1023, 147)</code>, <code>(291, 66)</code> and <code>(636, 46)</code> in both buffers' tables. Rasterised by triangles, the table draws the panel's top edge from the first corner to the second with sky above it, which is the port's frame to the pixel. The capture's walk fills <code>0 -&gt; 3 -&gt; 1 -&gt; 2</code>, and the grass covers the top tenth of the screen.</p>
+  <p>Under the PCSX-Redux rule each corner of a flat quad is replaced by the one whose place it takes in the walk's outline, wound as the packet's first triangle is (<code>quad_walk_outline_corner</code>). The two triangles then cover the walk's polygon, and the fragment reads the walk's UV. The console draws neither: the first triangle spans <code>2047</code> columns and is skipped by the polygon-size limit.</p>
+</section>
+
+<section class="doc-section" id="pcsx-quad-uses">
+  <h2>Where the quad walk applies</h2>
+  <p><strong>Walk-ground cells.</strong> A walk-ground cell takes the same stand-in on every frame, since its emitter judges the whole cell and not a face. On the overworld a mountain&rsquo;s foot is a row of cells seen near edge-on, and they fold on screen. On the packet&rsquo;s own corners the host never offered part of the pixels the walk fills.</p>
+  <p>The fragment reads the cell&rsquo;s UV plane at the corners the host had (<code>ground_cell_host_at</code>). <code>map01_field_door_hop</code> reads <code>.9985</code> with the rule and <code>.9854</code> without, and <code>map01_tree_revival_cutscene</code> <code>.9917</code> and <code>.9664</code>. Only the capture instrument follows this raster; the play hosts draw the console&rsquo;s two triangles.</p>
+  <p>The replacement is used in battle frames only. On the field it raises <code>map03_field_door_hop</code> (<code>1.000</code>) but opens black holes in <code>concend_field_door_hop</code> and <code>vozz_field_card_boot</code> that the captures do not show, on passes that test the per-face winding. How the walk interacts with the field's winding test is not known yet.</p>
+  <p><strong>Screen quads.</strong> The screen overlay's flat textured quads follow the walk too: lightning, effect ribbons and the other packets a cast builds in screen space. Their vertices cover the packet's box and the fragment keeps the walk's pixels (<code>FLAG_WALK_BOXED</code>). A twisted segment of a bolt, drawn as two triangles, blends twice where they overlap and not at all where neither reaches.</p>
+  <p><strong>Edge-on quads.</strong> A body's small faces often land with one half of no area, or with halves that face opposite ways. The walk fills pixels there that neither triangle holds. On an opaque body another face covers them, but an after-image's faces add, so each lost pixel is a layer too dark. In a battle frame the quad's four vertices therefore cover the packet's box, each pixel once, and the fragment keeps the walk's (<code>pcsx_quad_boxed</code>, <code>quad_walk_covers</code>).</p>
+  <p>Which of these quads retail links at all depends on the leaf: a Gouraud group's keeps a quad on a half of no area, and a flat group's wants a half that faces the eye. Super Tempest's ghost frame at vsync <code>755</code> differs from retail's in <code>7</code> pixels with the box and in <code>284</code> without it.</p>
+</section>
+
+<section class="doc-section" id="pcsx-row-colour">
+  <h2>Colour along a row</h2>
+  <p>The Gouraud colour is interpolated from the same point as the texel. That GPU's row loops start <code>R</code> / <code>G</code> / <code>B</code> from the left edge's own values beside <code>U</code> / <code>V</code> (<code>cR1 = m_leftR</code>, <code>cR1 += difR</code>), so pixel <code>j</code> takes the colour at <code>j + fract(left)</code> too. Under the rule the fragment's packet colour moves back along its row by the same distance (<code>pcsx_span_colour</code>, <code>pcsx_span_back</code>).</p>
+  <p>On a steep ramp the host's own centre is a whole step of colour further right. Rogue Flame's rays show it: each is two <code>GT4</code>s, bright on their shared edge and black on the outer ones, under an additive blend, and at the host's centre every ray was one to two pixels off along both sides (<code>battle_rugi_rogue_rogue_flame_mid_cast</code> <code>.988</code> against <code>.996</code>).</p>
+</section>

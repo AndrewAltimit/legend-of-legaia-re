@@ -593,6 +593,9 @@ pub struct FogPool {
     /// `_DAT_8007B854` - the master gate the render pass and the emitter
     /// both test.
     pub gate: bool,
+    /// Cycles the spawner's calls have cost since the caller last cleared it
+    /// ([`Self::spawn`], [`spawn_cost`]).
+    pub spawn_cycles: u32,
     /// Frame ticks accumulated since the last render step.
     pub pending_dt: u32,
     /// The `dt` the last render step ran with - what the capture harness
@@ -650,6 +653,73 @@ pub const FOG_MARGIN_EXTRA: i32 = 0x140;
 /// The most margin sheets kept at once: a pool's worth for the sheets the
 /// 4:3 screen test frees and one for each side's own.
 pub const FOG_MARGIN_MAX: usize = 3 * FOG_POOL_SLOTS;
+
+/// Cycles `FUN_801D629C` runs between its marks, on PCSX-Redux's clock (two an
+/// instruction, one a data access). Every figure is a path's own: over the
+/// cutscene films' states each stretch between two of its branches costs one
+/// number (`retail-exec marks`), and the instruction count gives the same.
+///
+/// REF: FUN_801D629C
+mod spawn_cost {
+    use super::FogRegion;
+
+    /// The call down to the exit of the box test's first arm
+    /// (`0x801D629C..0x801D62DC`, then `0x801D65B0`).
+    pub const BOX: u32 = 73;
+    /// One more compare of a box, the walk region's or a fog region's.
+    pub const TEST: u32 = 11;
+    /// A call past the box, without its search and what follows it.
+    const INSIDE: u32 = 128;
+    /// What an empty region table spares of the loop's setup
+    /// (`0x801D6330..0x801D633C`).
+    const LOOP_SETUP: u32 = 9;
+    /// A region failed on its first test, less that test; the table's last
+    /// falls out of the loop two cycles sooner.
+    const MISS: u32 = 10;
+    const LAST: u32 = 2;
+    /// A region holding the tile: enabled, and disabled (`0x801D6390`).
+    const HELD: u32 = 57;
+    const DISABLED: u32 = 53;
+    /// The population cap refused it (`0x801D63C0..0x801D63DC`).
+    pub const CAPPED: u32 = 21;
+    /// The cap passed, down to the first draw (`0x801D63C0..0x801D6404`).
+    pub const DRAWS: u32 = 42;
+    /// The overworld's depth transform behind its two draws
+    /// (`0x801D6408..0x801D6468`), and the exits of its limit.
+    pub const DEPTH: u32 = 156 + 29;
+    pub const DEPTH_REFUSED: u32 = 11;
+    pub const DEPTH_KEPT: u32 = 13;
+    /// The field's draws, which run straight to the pop.
+    pub const FIELD: u32 = 158;
+    /// An empty slot stack (`FUN_8001FA34` returns `-1`).
+    pub const NO_SLOT: u32 = 34;
+    /// The slot pop, the record and its three draws.
+    pub const SEATED: u32 = 38 + 17 + 187 + 119;
+    /// The overworld's lift of the sheet (`0x801D6530..0x801D653C`).
+    pub const LIFT: u32 = 10;
+
+    /// The call past its box test, down to the end of the region search.
+    pub fn search(regions: &[FogRegion], x: i32, z: i32) -> u32 {
+        if regions.is_empty() {
+            return INSIDE - LOOP_SETUP;
+        }
+        let mut cycles = INSIDE;
+        for r in regions {
+            let tests = [
+                i32::from(r.x0) >= x,
+                x >= i32::from(r.x1),
+                i32::from(r.z0) >= z,
+                z >= i32::from(r.z1),
+            ];
+            match tests.iter().position(|&t| t) {
+                Some(k) => cycles += MISS + (k as u32 + 1) * TEST,
+                None if r.enabled => return cycles + HELD,
+                None => return cycles + DISABLED,
+            }
+        }
+        cycles - LAST
+    }
+}
 
 impl Default for FogPool {
     fn default() -> Self {
@@ -715,6 +785,7 @@ impl FogPool {
             live: 0,
             regions: Vec::new(),
             gate: false,
+            spawn_cycles: 0,
             pending_dt: 0,
             last_dt: 0,
             quads: Vec::new(),
@@ -832,10 +903,14 @@ impl FogPool {
         rand: &mut dyn FnMut() -> u32,
     ) -> bool {
         // 0x801D62D0..0x801D6318: inside the walk-region box, half-open.
+        // The tests run in this order, each a step dearer to fail.
         let [wx0, wz0, wx1, wz1] = window.map(i32::from);
-        if tile_x < wx0 || tile_x >= wx1 || tile_z < wz0 || tile_z >= wz1 {
+        let outside = [tile_x < wx0, tile_x >= wx1, tile_z < wz0, tile_z >= wz1];
+        if let Some(test) = outside.iter().position(|&o| o) {
+            self.spawn_cycles += spawn_cost::BOX + test as u32 * spawn_cost::TEST;
             return false;
         }
+        self.spawn_cycles += spawn_cost::search(&self.regions, tile_x, tile_z);
         // 0x801D6320..0x801D63B8: first region containing the tile wins;
         // a disabled hit ends the search without a match.
         let Some(region) = self
@@ -853,8 +928,10 @@ impl FogPool {
         // one frame compares the same stale value - `self.live` is written
         // only by `render_step` for the same reason.
         if self.live >= self.cap {
+            self.spawn_cycles += spawn_cost::CAPPED;
             return false;
         }
+        self.spawn_cycles += spawn_cost::DRAWS;
         // 0x801D6404..0x801D6440: angle = base*16 + ((rand & 0xFFF) *
         // spread*16 >> 12), masked to the LUT.
         let r1 = rand() & 0xFFF;
@@ -877,16 +954,24 @@ impl FogPool {
                 [(tile_x << 7) as i16, y, (tile_z << 7) as i16],
             )[2];
             if depth > FOG_OVERWORLD_MAX_DEPTH {
+                self.spawn_cycles += spawn_cost::DEPTH + spawn_cost::DEPTH_REFUSED;
                 return false;
             }
         }
+        self.spawn_cycles += if self.overworld {
+            spawn_cost::DEPTH + spawn_cost::DEPTH_KEPT
+        } else {
+            spawn_cost::FIELD
+        };
         // 0x801D647C..0x801D649C: pop a slot; none -> nothing spawns.
         let Some(slot) = legaia_engine_system::movie::cutscene::sprite_stack_pop(
             &mut self.free_top,
             &self.free_table,
         ) else {
+            self.spawn_cycles += spawn_cost::NO_SLOT;
             return false;
         };
+        self.spawn_cycles += spawn_cost::SEATED + if self.overworld { spawn_cost::LIFT } else { 0 };
         let Some(rec) = self.records.get_mut(slot as usize) else {
             return false;
         };

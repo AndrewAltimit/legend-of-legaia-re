@@ -68,12 +68,13 @@ pub enum PauseWipe {
     /// No menu, no wipe.
     #[default]
     Idle,
-    /// The press's first game frame: the subsystem actor the accept spawned
-    /// runs its default handler, the state pick `FUN_801F1F4C` (slot `7`),
-    /// which installs the session state `0x30` and raises nothing. The
-    /// session's phase `0` runs on the next game frame. A capture over `conc`
-    /// reads the edge at vsync `12` and the level `20` at vsync `16`: two
-    /// game frames at step `2`.
+    /// The rest of the accept's own game frame: the subsystem actor the
+    /// accept spawned runs its default handler in that frame's walk, the
+    /// state pick `FUN_801F1F4C` (slot `7`), which installs the session state
+    /// `0x30` and raises nothing. The session's phase `0` runs on the next
+    /// game frame and draws one step up. `autorun_pause_wipe_step.lua` over
+    /// `town01_field_card_boot` with Triangle down on vsync `30` reads the
+    /// accept's cue at `34`, level `20` at `36` and game mode `0x16` at `50`.
     Picking { vsyncs: u8 },
     /// Phases `1..=3`: the field darkening, then held black under the menu.
     Opening { level: i32, vsyncs: u8 },
@@ -83,7 +84,9 @@ pub enum PauseWipe {
     /// calls - under the curtain one pass darker, and the mode word goes to
     /// `CARD INIT` at its end. A cold-booted PCSX-Redux run over `rikuroa`
     /// reads the field's `79` draws of a frame and game mode `0x16` on the
-    /// same vsync, a frame after the spawning pass.
+    /// same vsync, a frame after the spawning pass. `level` is the spawning
+    /// pass's own (`140`), up for the vsyncs that pass is on; `vsyncs` counts
+    /// from it, and the frame behind it opens once they reach the frame step.
     Spawning { level: i32, vsyncs: u8 },
     /// Phase `4`: the menu has closed and the field is brightening.
     Closing { level: i32, vsyncs: u8 },
@@ -134,29 +137,46 @@ impl PauseWipe {
         }
     }
 
+    /// Harness seat: stretch or cut the overlay's load
+    /// ([`PauseWipe::Loading`]) to a recording's. `ends` is whether the menu's
+    /// first pass has drawn by this vsync there. A no-op outside the load.
+    pub fn seat_load(&mut self, ends: bool) {
+        if let PauseWipe::Loading { held, .. } = self {
+            *held = if ends {
+                LOAD_HOLD_OPEN_VSYNCS - 1
+            } else {
+                (*held).min(LOAD_HOLD_OPEN_VSYNCS - 2)
+            };
+        }
+    }
+
     /// The game frame after the spawning pass has run its field work
     /// ([`PauseWipe::Spawning`]): the menu takes the frames from here. The
     /// session calls it at the end of that frame's tick, so the mode word
     /// moves on the vsync the frame's draws land on; [`Self::tick`] ends the
-    /// frame on its own a vsync later for a host that ticks no field.
-    /// Returns whether the wipe was spawning.
-    pub fn finish_spawn(&mut self, frame_step: u8) -> bool {
-        if let PauseWipe::Spawning { level, .. } = *self {
+    /// frame on its own a vsync later for a host that ticks no field. The
+    /// spawning pass's own tick ends nothing. Returns the vsyncs since that
+    /// pass when the frame ended.
+    pub fn finish_spawn(&mut self, frame_step: u8) -> Option<u8> {
+        if let PauseWipe::Spawning { level, vsyncs } = *self
+            && vsyncs >= frame_step.max(1)
+        {
             *self = PauseWipe::Opening {
                 level: (level + PAUSE_WIPE_STEP * i32::from(frame_step.max(1)))
                     .min(PAUSE_WIPE_FULL),
                 vsyncs: 0,
             };
-            return true;
+            return Some(vsyncs);
         }
-        false
+        None
     }
 
     /// Retail-faithful mode: the menu closed, hold black while the field
-    /// overlay reloads, then lift.
-    pub fn close_with_reload(&mut self) {
+    /// overlay reloads, then lift. `slid` is the vsyncs since the closing
+    /// press, which the menu's windows took to slide out.
+    pub fn close_with_reload(&mut self, slid: u16) {
         *self = PauseWipe::Reloading {
-            left: LOAD_HOLD_CLOSE_VSYNCS,
+            left: LOAD_HOLD_CLOSE_VSYNCS.saturating_sub(slid).max(1),
         };
     }
 
@@ -181,7 +201,7 @@ impl PauseWipe {
                 PauseWipe::Picking { vsyncs: vsyncs + 1 }
             }
             PauseWipe::Picking { .. } => PauseWipe::Opening {
-                level: 0,
+                level: step,
                 vsyncs: 0,
             },
             PauseWipe::Opening { level, vsyncs } if vsyncs + 1 < wait => PauseWipe::Opening {
@@ -202,7 +222,7 @@ impl PauseWipe {
                 level: (level + step).min(PAUSE_WIPE_FULL),
                 vsyncs: 0,
             },
-            PauseWipe::Spawning { level, vsyncs } if vsyncs + 1 < wait => PauseWipe::Spawning {
+            PauseWipe::Spawning { level, vsyncs } if vsyncs < wait => PauseWipe::Spawning {
                 level,
                 vsyncs: vsyncs + 1,
             },
@@ -284,10 +304,11 @@ mod tests {
     }
 
     /// At the field's frame step of `2` the session runs every second vsync:
-    /// the level climbs `20` a pass, the menu spawns on the seventh pass
-    /// (level `140 > 130`, sixteen vsyncs after the press, the state pick's
-    /// game frame first), the opening
-    /// ramp reaches `0xF2` on the thirteenth pass, and the close stands at
+    /// the level climbs `20` a pass from the game frame after the accept's,
+    /// the seventh pass spawns the menu (level `140 > 130`) and the mode word
+    /// moves a frame later. `autorun_pause_wipe_step.lua` over
+    /// `town01_field_card_boot` reads the accept at vsync `34`, `20` at `36`,
+    /// `140` at `48` and game mode `0x16` at `50`. The opening ramp reaches `0xF2` on the thirteenth pass, and the close stands at
     /// `0xF2` one pass and lifts in thirteen - the town01 capture's
     /// `242, 222, .., 2` then `0`.
     #[test]
@@ -299,16 +320,22 @@ mod tests {
         let opening = levels(&mut w, 2, 6);
         assert_eq!(
             opening,
-            vec![Some(0), Some(0), Some(0), Some(20), Some(20), Some(40)]
+            vec![Some(0), Some(20), Some(20), Some(40), Some(40), Some(60)]
         );
-        let mut spawned_at = None;
+        // The session ends the spawn's frame behind each game frame's tick.
+        let (mut at_140, mut spawned_at) = (None, None);
         for v in 7..=42 {
             w.tick(2);
+            if w.curtain_level() == Some(140) {
+                at_140 = at_140.or(Some(v));
+            }
+            let ended = (v % 2 == 0).then(|| w.finish_spawn(2)).flatten();
+            assert!(ended.is_none_or(|since| since == 2));
             if spawned_at.is_none() && w.menu_spawned() {
                 spawned_at = Some(v);
             }
         }
-        assert_eq!(spawned_at, Some(18), "a frame after the spawning pass");
+        assert_eq!((at_140, spawned_at), (Some(48 - 34), Some(50 - 34)));
         assert_eq!(
             w,
             PauseWipe::Opening {
@@ -343,13 +370,13 @@ mod tests {
             vec![
                 Some(0),
                 Some(0),
-                Some(0),
-                Some(0),
-                Some(0),
                 Some(30),
                 Some(30),
                 Some(30),
-                Some(60)
+                Some(60),
+                Some(60),
+                Some(60),
+                Some(90)
             ]
         );
     }
@@ -373,7 +400,7 @@ mod tests {
             n += 1;
         }
         assert_eq!(n, LOAD_HOLD_OPEN_VSYNCS, "from the spawning pass");
-        w.close_with_reload();
+        w.close_with_reload(0);
         assert!(w.reloading());
         assert_eq!(w.curtain_level(), Some(0xF2));
         for _ in 0..LOAD_HOLD_CLOSE_VSYNCS {
@@ -400,7 +427,7 @@ mod tests {
         assert_eq!(
             w,
             PauseWipe::Closing {
-                level: 40,
+                level: 60,
                 vsyncs: 0
             }
         );

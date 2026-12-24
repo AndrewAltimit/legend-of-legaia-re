@@ -21,6 +21,8 @@ adds the walk-out animation's clip sequence and the intro skip's timeline.
 | [Voiced frames](#voiced-frames), [Zeto's lines](#zetos-lines) | Frames under a voice clip take longer | [record pacing](record-pacing.md#frames-under-a-voice-clip) |
 | [Door load times](#door-load-times), [departure reads](#departure-chunk-reads), [battle returns](#battle-return-times) | Duration of a scene change | [scene loads](credits-hold.md) |
 | [Battle transition films](#battle-transition-films) | Look and timing of the transition styles | [field-to-battle transition](battle-intro.md) |
+| [Spawns from a door or a talk](#spawns-from-a-door-or-a-talk) | A record a door or a talk starts first runs a game frame later | [pass order](timeline-port.md#pass-order) |
+| [The attack on Rim Elm](#the-attack-on-rim-elm) | One scene carried over a movie and a scene change | below |
 | [Rim Elm event order](#rim-elm-event-order) | `town01`'s story events run in a fixed order | below |
 
 ## Glide waits
@@ -135,6 +137,23 @@ waits for the floor to fall at `109`.
   the eye and the tick's entries (`autorun_field_walk_film.lua`'s `LEGAIA_WRITES`).
 - `town0e` `P2[6]` opens on a `45` glide, and retail's spawn frame shows the focus on the player
   under the composer's pitch `470` and yaw `0` before the glide's first step leaves from there.
+
+## Spawns from a door or a talk
+
+The per-frame walk of actor list `0` (`FUN_8002519C`) reaches a record on the frame another node
+spawns it, if the spawner has a node behind it. The scripts of a touched object and of a talk run on
+list `2`, after the whole of list `0`, so a record they spawn with op `0x44` first runs on the next
+game frame, and so does an actor or a camera glide they start.
+
+`town0b`'s house door `P0[34]` starts `P2[7]` (`44 66`), the house scene after the
+attack. Retail holds the record on its first byte for a game frame. Run in the same frame, the
+whole scene stood a frame ahead of the film.
+
+In the same scene flat `0x4B` lands his walk while a text box is up, and the record moves him
+(`CC 4B 51`) in the slice after the box. The landing holds him for the rest of that game frame only.
+
+Port: `World::record_spawn_waits_a_walk`, `World::appended_actor_ticks_this_walk`,
+`World::step_legs_under_box`. Grade: `disassembly` + `capture`.
 
 ## `izumi` revisit
 
@@ -331,6 +350,19 @@ median `435` (retail `444`) and run `91` frames at `6.09` vsyncs (retail `90`, `
 | `map03` -> `son` | `185` | `3` | music kept |
 | `kor` -> `koin2`, `balden` -> `balden2` | `184` | `2` | music kept |
 
+A scene change out of a movie reads the field overlay (PROT 0897) back over the movie player's
+before its init runs, so the init's counter zero stands `42` vsyncs into mode `2`, as on a battle
+return, where a door's stands `3` or `4` in. Two PCSX-Redux films agree on it. The rest of those two
+loads is longer than a door's reads account for:
+
+| Movie's scene change | Mode-`2` vsyncs | From the zero |
+|---|---|---|
+| `town01` -> `town0b` (`MV2.STR`) | `339` | `297` |
+| `garmel` -> `map01` | `391` | `349` |
+
+What the extra hundred or so vsyncs are spent on is open. The screen is black through all of it, and play skips the load
+unless the load holds are on.
+
 ## Departure chunk reads
 
 Door hops with [`autorun_door_hop.lua`](../../../scripts/pcsx-redux/autorun_door_hop.lua)'s
@@ -345,6 +377,14 @@ on `ropeway` -> `map02`), behind a `4`-sector read of the battle-mesh assembly `
 after a scene entry. The hop left `map02` inside that window; a departure taken later finds the CD
 idle. On `korout_field_door_hop` retail's state 1 waits from vsync `9` to the chunk read at `17`;
 the engine's spends seven vsyncs there.
+
+`opurud` -> `map01` in the opening (`129` sectors, step `3` then `2`) reads one frame short of the
+rule: retail hands off at vsync `8410` and the port, on retail's own frame steps, at `8412`. The
+rule times the read at `64.04` vsyncs and the port counts whole ones, `65`. State 3's poll `64`
+vsyncs after the read was issued finds one vsync left, so the hand-off waits a frame. Retail's poll
+finds the read done, which it can only do about ten hblanks later in its frame than the frame that
+issued the read. The port does not track where in a frame an actor ticks. Grade `inferred` for the
+position in the frame, `capture` for the rest.
 
 ## Battle return times
 
@@ -482,6 +522,21 @@ logs their state frame by frame, and the packets the film's ordering table holds
 the exit sit where the transition's GTE file puts that state (the eight-ray star's tips 131..133
 pixels out, the tinted rings' 53..59). On the shatter (a film of formation `[33, 68]` from the
 same state), its one part is the fan of thin rays behind the flying tiles. Grade `capture`.
+
+## The attack on Rim Elm
+
+The attack starts at the Wall, with the Elder, and runs over a movie into another scene.
+
+| Step | Where | What starts it |
+|---|---|---|
+| The Elder's talk | `town01` `P1[40]` | the player, once flag `0x146` is up |
+| Zeto appears at the Wall | `town01` `P2[25]` | the talk's `44 72` |
+| The Wall falls | `MV2.STR` | the record's `4C E2 01` |
+| The Mist comes in | `town0b` `P2[26]` | the entry script |
+| Gimard | battle | the end of `P2[26]` |
+
+On a film of the whole scene, with the engine seated on retail's frames, the camera differs on `5`
+of `4084` vsyncs and no actor stands, turns or animates differently.
 
 ## Rim Elm event order
 

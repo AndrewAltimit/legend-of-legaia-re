@@ -7,7 +7,7 @@
 <section class="doc-section" id="mesh-leaf">
   <h2>Primitive handlers used in a frame</h2>
   <p>The mesh-chain walk is a three-way choice, opened at every site by the same test on the drawn actor's <code>+0x42</code> halfword:</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 760 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three-way mesh leaf choice: an actor draw tests +0x42; non-zero goes to the table-driven renderer FUN_8002735C; zero then tests +0x7A, non-zero going to the light-source sibling FUN_80029888, zero to the per-primitive dispatcher FUN_80043390, which is the leaf every sampled frame uses.">
       <defs><marker id="ri-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="85" width="170" height="56" rx="5"/>
@@ -65,18 +65,73 @@
 
 <section class="doc-section" id="prim-dispatch">
   <h2>Per-primitive dispatch table</h2>
-  <p><code>FUN_80043390</code> decodes a kind (<code>0..19</code>) and tail-calls a 20-slot &times; 4-bank jump table: <code>0x8007657C</code> on the SCUS path, <code>0x801F8968</code> when the world-map overlay is paged in. Each handler runs <code>RTPT</code>/<code>RTPS</code> &rarr; <code>NCLIP</code> &rarr; <code>AVSZ3</code>/<code>AVSZ4</code> &rarr; packet into the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. Even kinds are triangles, odd kinds quads.</p>
+  <p><code>FUN_80043390</code> draws the primitives of a model group. It works out what kind of primitive the group holds and calls the routine that draws that kind, called a <em>leaf</em> on these pages. For each primitive a leaf does the same five things:</p>
+  <ol class="steps">
+    <li><b>Project</b><span>the corners (<code>RTPT</code>, and <code>RTPS</code> for a quad's fourth)</span></li>
+    <li><b>Winding test</b><span>drop the primitive if it faces away (<code>NCLIP</code>)</span></li>
+    <li><b>Depth</b><span><code>AVSZ3</code> or <code>AVSZ4</code></span></li>
+    <li><b>Colour</b><span>the kind's colour operation, if it has one</span></li>
+    <li><b>Link</b><span>write a GPU packet and put it in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>, which is drawn later</span></li>
+  </ol>
+  <p>The leaf is looked up in a table of 20 kinds by 4 banks, at <code>0x8007657C</code>, or at <code>0x801F8968</code> when the world-map overlay is loaded. The kind is the group's flags shifted right by one. Even kinds are triangles and odd kinds quads.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Kinds</th><th>Banks</th><th>Colour op</th><th>Reached by</th></tr></thead>
+    <thead><tr><th>Kinds</th><th>Banks</th><th>Colour operation</th><th>Used by</th></tr></thead>
     <tbody>
-      <tr><td>0..7</td><td>-</td><td>-</td><td>NULL slots in every bank</td></tr>
-      <tr><td>8..11</td><td>bank-invariant</td><td><code>NCCS</code> / <code>NCCT</code> (lit)</td><td>the field's light-source rows</td></tr>
-      <tr><td>12..19</td><td>bank 0 opaque; banks 1..3 add the depth cue</td><td><code>DPCS</code> / <code>DPCT</code></td><td>the hot path: field, battle, summons</td></tr>
+      <tr><td>0..7</td><td>-</td><td>-</td><td>nothing (NULL slots in every bank)</td></tr>
+      <tr><td>8..11</td><td>the same in every bank</td><td><code>NCCS</code> / <code>NCCT</code> (lit)</td><td>the field's light-source rows</td></tr>
+      <tr><td>12..19</td><td>bank 0 opaque; banks 1..3 add the depth cue</td><td><code>DPCS</code> / <code>DPCT</code></td><td>almost everything else: field, battle, summons</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The bank is an offset the dispatcher itself writes (<code>0x00</code>, <code>0x50</code>, <code>0xA0</code>, <code>0xF0</code>) from its blend argument and tint bits; it is not the blend equation, which is stored separately. The overworld swaps in eight overlay-resident replacements for kinds 12..19 (PROT 0901), so a sweep bounded to the SCUS span misses them. The body at <code>0x80044798</code>, between the lit set and the fog banks, is a read-back helper, not a table entry.</p>
+  <p>The dispatcher chooses the bank from its blend argument and tint bits, and stores it as an offset (<code>0x00</code>, <code>0x50</code>, <code>0xA0</code> or <code>0xF0</code>). It is not the blend equation, which is stored separately. Bank 2 has leaves of its own for kinds 18 and 19 only, and those write one flat colour a packet; its untextured kinds are bank 1&rsquo;s and keep a colour at each corner. Kind 19 in bank 3 is the <a href="renderer.html#effect-quad-split">leaf that splits a quad into sixteen triangles</a>.</p>
+  <p>The overworld uses eight replacements for kinds 12..19 from its own overlay (PROT 0901), so a search limited to the main executable misses them.</p>
+  <h3 id="winding-test">Winding test of a quad</h3>
+  <p><code>NCLIP</code> gives twice the signed area of a projected triangle: positive when it faces the camera, negative when it faces away, and <code>0</code> when it is seen edge-on. A quad is two triangles, and most quad leaves drop it only when both face away.</p>
+  <figure class="diagram" data-fold="none">
+    <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A quad with corners v0, v1, v2 and v3, cut along v1 to v2 into a first and a second half. The leaf tests the first half; if it faces the camera the quad is drawn. If not, it tests the second half; if that faces the camera the quad is drawn, otherwise it is dropped.">
+      <defs><marker id="ri-wind-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-node-accent" d="M40 40 L170 40 L40 170 Z"/>
+      <path class="dg-node" d="M170 40 L170 170 L40 170 Z"/>
+      <text class="dg-sub" x="28" y="34">v0</text>
+      <text class="dg-sub" x="182" y="34">v1</text>
+      <text class="dg-sub" x="28" y="186">v2</text>
+      <text class="dg-sub" x="182" y="186">v3</text>
+      <text class="dg-sub" x="82" y="88">first half</text>
+      <text class="dg-sub" x="126" y="136">second half</text>
+      <rect class="dg-node-accent" x="250" y="30" width="190" height="50" rx="5"/>
+      <text class="dg-label" x="345" y="52">First half</text>
+      <text class="dg-sub" x="345" y="69">faces the camera?</text>
+      <rect class="dg-node" x="250" y="135" width="190" height="50" rx="5"/>
+      <text class="dg-label" x="345" y="157">Second half</text>
+      <text class="dg-sub" x="345" y="174">faces the camera?</text>
+      <rect class="dg-node-ok" x="560" y="30" width="170" height="50" rx="5"/>
+      <text class="dg-label" x="645" y="60">Draw the quad</text>
+      <rect class="dg-node-warn" x="560" y="135" width="170" height="50" rx="5"/>
+      <text class="dg-label" x="645" y="165">Drop the quad</text>
+      <path class="dg-edge" d="M440 55 L558 55" marker-end="url(#ri-wind-arrow)"/>
+      <path class="dg-edge" d="M345 80 L345 133" marker-end="url(#ri-wind-arrow)"/>
+      <path class="dg-edge" d="M440 148 L558 78" marker-end="url(#ri-wind-arrow)"/>
+      <path class="dg-edge" d="M440 165 L558 165" marker-end="url(#ri-wind-arrow)"/>
+      <text class="dg-edge-label" x="498" y="47" text-anchor="middle">yes</text>
+      <text class="dg-edge-label" x="355" y="111">no</text>
+      <text class="dg-edge-label" x="482" y="108" text-anchor="middle">yes</text>
+      <text class="dg-edge-label" x="498" y="181" text-anchor="middle">no</text>
+    </svg>
+    <figcaption>The test of kinds 13, 15, 17 and 19. The leaves differ in how they answer for a half that is edge-on (area <code>0</code>).</figcaption>
+  </figure>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Leaves</th><th>Halves tested</th><th>A quad with an edge-on half</th></tr></thead>
+    <tbody>
+      <tr><td>Kinds 13, 15, 17</td><td>both</td><td>drawn only when the other half faces the camera</td></tr>
+      <tr><td>Kind 19, banks 0 to 2</td><td>both</td><td>always drawn</td></tr>
+      <tr><td>Kind 19, bank 3; lit quads (kinds 9, 11)</td><td>first only</td><td>drawn when the first half is the edge-on one</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The difference shows on two-faced sheets, whose model holds each quad twice, wound both ways. When a kind-19 quad has an edge-on half, both copies are drawn, and a blended surface gets twice as bright or dark there. In Terra's summon this covers about a hundred pixels. The port follows the same rule in PSX mode.</p>
+  <p>For a double-sided colour word (bit <code>0x08000000</code>) the dispatcher masks the sign off the area, so nothing counts as facing away. The branch addresses, the full table of leaves and the off-screen test (<code>0x80044798</code>, a helper and not a table entry) are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer/dispatch.md">the dispatch tables</a>.</p>
 </section>
 
 <section class="doc-section" id="vram-upload" data-doc-sub="engine-side-targeted-upload--shared-blocks">
@@ -213,6 +268,7 @@
     <li>it runs past the limit from a corner off the screen's top or left edge, as PCSX-Redux's limit measures it. A pillar just beside the camera in one ceremony shot is hidden that way.</li>
   </ul>
   <p>A long polygon drawn wholly in front of the eye and inside those edges stays at any size. The Genesis Tree's burst of light is the case: it throws two rays off the bottom of the screen, 620 and 855 rows tall, which the console's limit removes along with the white centre they add to. The clean frame draws them, as PCSX-Redux does. PSX mode keeps the console's limit.</p>
+  <p>A field frame that shows more than retail's picture (widescreen, a distance preset, a turned or zoomed view) also keeps an oversize polygon that runs far ahead of the eye, with a corner at <code>SZ</code> 1024 or more (<code>prim_near_reject::keep_long</code>). The walls of <code>juui1</code>'s tunnel start behind the eye, so their near corners are garbled. Retail skips them, and the holes fall at or past the edge of its 4:3 picture. A wider view showed them as black wedges that came and went as the camera moved. A pillar beside the lens stands wholly near the eye and is still skipped. A shot that a script stages keeps the limit at every width, because it is framed against it: in <code>edbylon</code> a skipped wall stands between the camera and the room.</p>
   <h3 id="gte-limit-cases">GTE register limits</h3>
   <p>The ice floor in Noa's cavern (<code>noaru</code>) is a bowl twenty thousand units across, and it reaches three of the limits:</p>
   <ul class="bullets">
@@ -243,7 +299,7 @@
   <ul class="bullets">
     <li>A shard has its own depth window. Each shard is averaged to one depth and linked only between <code>0xA1</code> and <code>0x4000</code> on that scale, about ten times the plain near floor, so the shards that fly toward the lens drop out early. The ordinary dispatcher's scale factor is restored before this path runs, which is why its window measures on the base factor <code>0x155</code>. Palma's shell pieces are the case: without the window they painted an orange sheet over half the screen.</li>
     <li>Module code can pick the row. Palma's first arm writes row 1 (a front sweeping up the view's Y axis, with the shrink) and its fourth points the crystal at it as it seats it, so the crystal breaks from below rather than bursting whole.</li>
-    <li>In the port. <code>render-kernels::shatter</code> is the integer kernel, shared by both play hosts for battle bodies, field NPCs and effect parts; a body whose word is zero takes the plain path untouched. A battle effect part measures its sweep along the camera's axes and keeps only the shards inside the window. Not modelled: the field's view-space sweep frame, a ring or ribbon node's sweep frame, the window on battle bodies and field NPCs, and the light-source rows' colour.</li>
+    <li>In the port. <code>render-kernels::shatter</code> is the integer kernel, shared by both play hosts for battle bodies, field NPCs and effect parts; a body whose word is zero takes the plain path untouched. A battle effect part measures its sweep along the camera's axes, and parts and battle bodies keep only the shards inside the window. Not modelled: the field's view-space sweep frame, a ring or ribbon node's sweep frame, the window on field NPCs, and the light-source rows' colour.</li>
   </ul>
 </section>
 
@@ -408,7 +464,7 @@
     <a href="renderer.html">Renderer overview</a>
     <a href="shading.html">Shading and palettes</a>
     <a href="../formats/tmd.html">Legaia TMD</a>
-    <a href="../formats/world-map-overlay.html#disc-side-source-of-04">World-map overlay</a>
+    <a href="../formats/world-map-overlay-draw.html#disc-side-source-of-04">World-map overlay</a>
     <a href="../tooling/mednafen-automation.html">Mednafen save-state oracles</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer.md" target="_blank" rel="noopener">renderer.md</a>
   </div>

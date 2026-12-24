@@ -23,13 +23,18 @@ This walkthrough uses the workbench to make a small harbour map with a
 character who talks, a quest, a monster and a boss, and a trading card, then
 checks, plays and exports the pack. You need a disc image and a browser.
 
-1. **Start from the template.** Pick your disc, then click *New pack ...*.
-   Give the pack an id (`harbor_tales`) and a name, and start from the
-   *minimal template*. The template has a monster based on one from the game,
-   a fight with it, a line of dialogue, a quest to win the fight, and an
-   11 x 6 map with two trigger zones: one shows the line, the other starts the
-   fight. The checks panel on the right lists three warnings (no description,
-   authors or licence), which you clear on the *Manifest* tab.
+1. **Start from the template.** Choose your disc. Under the three starting
+   points, click *a new pack with options*. Give the pack an id
+   (`harbor_tales`) and a name, and start from the *minimal template*. The
+   template has a monster based on one from the game, a fight with it, a line
+   of dialogue, a quest to win the fight, and a map of 14 x 10 tiles with an
+   exit to Rim Elm and two trigger zones: one shows the line, the other starts
+   the fight. The pages are grouped into areas (*Build*, *Story*, *Battle*,
+   *Items & cards*, *Modes & music*, *Pack settings*), and each page edits one
+   file. The button beside *Save .lxpack* shows the result of the checks
+   (*Pack checks out*) and opens the list of problems. The list also says what
+   is worth filling in before you share the pack: a description, authors, a
+   licence and a cover, under *Pack settings*, *Pack details*.
 2. **Place objects, paint the map and add a character.** A map opens in
    *Place objects*, with the 3D view above a palette of pictures of your disc's
    objects. Click a picture, then click the ground to put the object down. `R`
@@ -41,28 +46,32 @@ checks, plays and exports the pack. You need a disc image and a browser.
    floor. Paint with the legend's characters (`#` wall, `.` floor), then pick
    the *NPC* tool and click a tile. In the NPC's form, choose its model from the
    base scene's characters, its line (`welcome`) and its id (`harbor_master`,
-   which a quest's talk objective refers to). The *Dialog* tab edits the line
-   and shows each text-box row as the game draws it.
-3. **Write a quest.** The *Quests* tab holds the template's quest: an
-   objective (win `first_fight`), a reward (100 gold) and whether it starts
-   by itself. Add a talk objective on `harbor_master` to make the player speak
-   to your NPC first.
-4. **Make a monster and a boss.** On the *Battle* tab, a monster is one from
-   the game with new stats. Each stat keeps the original number, takes a new
-   value or takes a multiplier, with the original number shown beside it.
-   *+ Boss* turns a formation into a boss fight that happens once, with its own
-   music, an intro and outro cutscene and rewards. *Boss script* on its monster
-   adds phases. *Fight in 3D* starts the fight in the preview.
-5. **Add a card.** On the *Cards* tab, *+ Card* makes a trading card with four
-   sides, an element, a rarity and a portrait. Add boosters, drops or a dealer
-   so that players can collect it.
+   which a quest's talk objective refers to). The *NPCs* mode of the 3D view
+   places the same characters. *Story*, *Dialogue* edits the line and shows the
+   length of each text-box row.
+3. **Write a quest.** The *Quests* page, under *Story*, holds the template's
+   quest: an objective (win `first_fight`), a reward (100 gold) and whether it
+   starts by itself. Add a talk objective on `harbor_master` to make the player
+   speak to your NPC first.
+4. **Make a monster and a boss.** Under *Battle*, *Monsters & fights*, a
+   monster is one from the game with new stats. Each stat keeps the original
+   number, takes a new value or takes a multiplier, with the original number
+   shown beside it. *+ Boss* turns a formation into a boss fight that happens
+   once, with its own music, an intro and outro cutscene and rewards. *Boss
+   script* on its monster adds phases. *Fight in 3D* starts the fight in the
+   preview.
+5. **Add a card.** Under *Items & cards*, *Trading cards*, *+ Card* makes a
+   card with four sides, an element, a rarity and a portrait. Add boosters,
+   drops or a dealer so that players can collect it. Until you do, a warning
+   says that nothing grants it.
 6. **Read the checks.** The checks run after every edit, against your disc.
-   For example, if you rename the fight on the *Battle* tab, the quest's
-   objective and the map's trigger still use the old name, and two errors
-   appear. Each check names its file and field; click it to open the tab on
-   that field, or press `F8` to step through them. A pack with an error does
-   not export.
-7. **Play it.** *Play this map* opens the play page on the map you are editing.
+   For example, if you delete the fight, the boss, the quest's objective and
+   the map's trigger still name it, and three errors appear. Each check names
+   its file and field; click it to open the page on that field, or press `F8`
+   to step through them. A pack with an error does not export. If you change an
+   id in its own field, the workbench changes every reference to it as well.
+7. **Play it.** *Play this map* (under *More* on the *Build* area) opens the
+   play page on the map you are editing.
    While that page is open, clicking *Play this map* again reloads the pack in
    place, without a fade and with the player where they stand. *Live* does the
    same after every edit. The 3D view draws the map the way the engine builds
@@ -74,10 +83,10 @@ checks, plays and exports the pack. You need a disc image and a browser.
    the checklist for sharing it. *Share* sets a cover image, compares the pack
    with an older `.lxpack` to write a changelog and raise the version,
    downloads the editable sources as a zip, and adds the pack to the play
-   page's library. The *Files* tab downloads each TOML file separately, for a
-   pack kept as a folder.
+   page's library. *Files* opens the *Pack files* page, which downloads
+   each TOML file separately, for a pack kept as a folder.
 
-Each tab and section heading has a *?* that links to the format reference for
+Each page and section heading has a *?* that links to the format reference for
 what it edits.
 
 <a id="on-the-workbench"></a>
@@ -90,8 +99,8 @@ what it edits.
 - **Starting points.** Load the sample pack (the project's example), a
   `.lxpack` or a pack folder of your own, or start a new pack: empty, from the
   minimal template, or as a copy of the sample pack.
-- **Editing.** There is one tab per file. Undo and redo cover the whole pack,
-  and *Find* lists every place an id or a disc number is used.
+- **Editing.** There is one page per file, grouped into areas. Undo and redo
+  cover the whole pack, and *Find* lists every place an id or a disc number is used.
 - **Maps.** Paint tiles, and place spawns, exits, trigger and encounter zones,
   props and NPCs. *Heights* shows which cells the floor slopes across. The
   detail layer under the painter adds decorations, scatter brushes, edge runs,
@@ -109,6 +118,25 @@ included.
 <a id="by-hand"></a>
 
 ## Writing the files by hand
+
+### What is in a pack folder
+
+```text
+harbor_tales/
+  pack.toml                      id, name, version, authors (required)
+  maps/first_map.toml            one file for each new place
+  battle.toml                    monsters, fights and bosses
+  quests.toml                    quests and challenges
+  dialog.toml, cutscenes.toml    what people say, and scripted scenes
+  cards.toml, modes.toml         trading cards and game modes
+  items, arts, spells, audio, progression, party (.toml)
+  assets/                        your own PNG, glTF, Ogg, WAV and text files
+```
+
+*Save .lxpack* on the workbench, or `asset expansion bundle` in a terminal,
+puts them into one file to share.
+
+### The smallest pack
 
 The smallest pack is a manifest, `pack.toml`, with an `id`, a `name` and a
 `version`. Leaving out `description`, `authors` or `license` gives a warning.

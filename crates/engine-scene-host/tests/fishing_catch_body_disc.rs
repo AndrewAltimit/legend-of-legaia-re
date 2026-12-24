@@ -344,3 +344,47 @@ fn the_hook_theme_gives_way_as_the_showcase_opens() {
     eprintln!("hook theme restored {after} vsyncs after the landing");
     assert!((250..=320).contains(&after), "{after}");
 }
+
+/// Species `8`'s body carries the venue's second VDF entry as a morph lane
+/// (`0x801D21A4..0x801D21D0`): the body moves with the lane's weight at one
+/// clip frame, and no other species' body has a lane.
+#[test]
+fn species_eights_body_morphs() {
+    use legaia_engine_minigame_scenes::fishing_catch::{MORPH_SPECIES, morph_weight, pose_body};
+    let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let host = enter(&disc);
+    let scene = legaia_engine_scene::scene::Scene::load(&host.index, FISHING_VENUE_SCENE).unwrap();
+    let anm = legaia_engine_scene::npc_catalog::scene_anm_bundle(&scene);
+    let bodies = CatchBodies::load(&scene, anm.as_ref());
+    for (s, b) in bodies.bodies.iter().enumerate() {
+        let b = b.as_ref().expect("a body");
+        assert_eq!(b.morph.is_some(), s == MORPH_SPECIES, "species {s}");
+    }
+    let mut body = bodies.body(MORPH_SPECIES).expect("the body").clone();
+    let fish = CatchFish {
+        species: MORPH_SPECIES,
+        scale: 0x1000,
+        place: CatchFishPlace::World([0; 3]),
+    };
+    let cam = legaia_engine_fishing::fishing_actors::VenueCamera::default();
+    let view = legaia_engine_minigame_scenes::fishing_venue::venue_camera_globals_view(&cam);
+    let n = body.mesh.positions.len();
+    let (mut with, mut without) = (vec![[0.0f32; 3]; n], vec![[0.0f32; 3]; n]);
+    let frame = 30;
+    assert!(morph_weight(frame) > 0xF00);
+    pose_body(&mut with, &body, &fish, frame, &view);
+    body.morph = None;
+    pose_body(&mut without, &body, &fish, frame, &view);
+    let moved: Vec<f32> = with
+        .iter()
+        .zip(&without)
+        .map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt())
+        .filter(|d| *d > 0.5)
+        .collect();
+    let far = moved.iter().copied().fold(0.0, f32::max);
+    eprintln!("[ran] {} of {n} vertices move, up to {far:.0}", moved.len());
+    assert!(!moved.is_empty() && far > 4.0);
+}

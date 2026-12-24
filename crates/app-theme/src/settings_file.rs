@@ -76,6 +76,18 @@ pub fn set_aside_notice(path: &Path, why: &str, kept: Option<&Path>) -> String {
 /// rename within one folder replaces the old file in one step, on Windows
 /// too). The folder must exist.
 pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
+    replace(path, contents, true)
+}
+
+/// [`write_atomic`] without waiting for the disk, for a file written at
+/// every step of a control: the wait is seconds on a busy disk. A full disk
+/// or a crash of the program still leaves the old file whole; a power cut in
+/// that moment may not.
+pub fn write_whole(path: &Path, contents: &[u8]) -> io::Result<()> {
+    replace(path, contents, false)
+}
+
+fn replace(path: &Path, contents: &[u8], sync: bool) -> io::Result<()> {
     let tmp = with_suffix(path, ".tmp");
     let result = (|| {
         // The file closes at the end of its block, ahead of the rename
@@ -85,7 +97,9 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
         {
             let mut f = fs::File::create(&tmp)?;
             f.write_all(contents)?;
-            f.sync_all()?;
+            if sync {
+                f.sync_all()?;
+            }
         }
         fs::rename(&tmp, path)
     })();
@@ -93,6 +107,49 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+/// Whether a file of `bytes` can be written in `dir`, by writing one there
+/// and removing it: a folder may exist and still refuse (its permissions, a
+/// read-only drive), and a disk may be full. Makes the folder when it is not
+/// there.
+pub fn can_write(dir: &Path, bytes: usize) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let probe = dir.join(format!(".write-test-{}", std::process::id()));
+    let block = [0u8; 4096];
+    let result = (|| {
+        let mut f = fs::File::create(&probe)?;
+        let mut left = bytes;
+        while left > 0 {
+            let n = left.min(block.len());
+            f.write_all(&block[..n])?;
+            left -= n;
+        }
+        // A full disk may say so only once the data has to reach it.
+        f.sync_all()
+    })();
+    let _ = fs::remove_file(&probe);
+    result
+}
+
+/// Why `dir` could not be written to and what to do about it, for a player.
+pub fn write_problem(dir: &Path, error: &io::Error) -> (String, &'static str) {
+    let dir = dir.display();
+    match error.kind() {
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => (
+            format!("The disk is full: {dir}"),
+            "Free some space on it, then try again.",
+        ),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => (
+            format!("This folder is read-only: {dir}"),
+            "Allow writing in the folder's properties, or move the program out of a protected \
+             folder.",
+        ),
+        _ => (
+            format!("This folder cannot be used: {dir} ({error})"),
+            "Check that the drive is connected.",
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -136,6 +193,8 @@ mod tests {
         write_atomic(&path, b"one").unwrap();
         write_atomic(&path, b"two").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"two");
+        write_whole(&path, b"three").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"three");
         let names: Vec<_> = fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name())
@@ -144,6 +203,29 @@ mod tests {
         // A folder that is not there fails cleanly, with nothing left behind.
         assert!(write_atomic(&dir.join("absent").join("x.json"), b"x").is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_is_tried_and_left_as_it_was() {
+        let dir = scratch("probe");
+        let new = dir.join("saves");
+        can_write(&new, 10_000).unwrap();
+        assert_eq!(fs::read_dir(&new).unwrap().count(), 0);
+        // A file where the folder should be: every platform refuses that.
+        let file = dir.join("file");
+        fs::write(&file, "x").unwrap();
+        assert!(can_write(&file, 1).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "x");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_write_problem_says_what_to_do() {
+        let dir = Path::new("/saves");
+        let full = write_problem(dir, &io::ErrorKind::StorageFull.into());
+        assert!(full.0.contains("full") && full.1.contains("space"));
+        let denied = write_problem(dir, &io::ErrorKind::PermissionDenied.into());
+        assert!(denied.0.contains("/saves") && denied.1.contains("Allow writing"));
     }
 
     #[test]

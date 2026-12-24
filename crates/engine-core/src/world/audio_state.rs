@@ -275,6 +275,10 @@ pub struct AudioState {
     /// theme, `N > 0` battle bundle `0x36F + N`
     /// ([`legaia_engine_system::music_labels::battle_bank_bgm_id`]).
     pub battle_sound_set: i32,
+    /// The set the last field init zeroed: what the fight just left ran on,
+    /// which the init's reads and its volume ramp go by
+    /// (`0x801D6B44..0x801D6B50`, ahead of the loader's store).
+    pub sound_set_before_reset: i32,
     /// Field track stashed at battle entry so `World::restore_field_bgm`
     /// can resume it after the encounter. Managed by the swap helpers; not
     /// meant to be set directly.
@@ -321,7 +325,7 @@ pub struct AudioState {
     /// own voice pool - so the port surfaces the *event*, not the teardown.
     pub(crate) pending_sound_release: bool,
     /// How many times the field-BGM slot's occupant has been stopped by the
-    /// slot's stop `FUN_800266E0`: the timed release's expiry, whose arm is
+    /// slot's stop `FUN_800266E0`: op `0x35` sub-op `2`, the timed release's expiry, whose arm is
     /// that stop's body, and the sub-op `0xA` commit's release of a held
     /// occupant (`FUN_800266E0` + `FUN_80026520`). A score counted off the
     /// world ([`Self::bgm_slot_stops`]) falls silent at each until the next
@@ -543,8 +547,9 @@ impl AudioState {
         self.bgm_swap.in_flight()
     }
 
-    /// How many times the field-BGM slot's occupant has been stopped (the
-    /// timed release's expiry and the sub-op `0xA` commit's release): a
+    /// How many times the field-BGM slot's occupant has been stopped (sub-op
+    /// `2`, the timed release's expiry and the sub-op `0xA` commit's
+    /// release): a
     /// score counted off the world is silent from a stop to the next start.
     ///
     /// REF: FUN_800266E0, FUN_800267FC
@@ -553,8 +558,8 @@ impl AudioState {
     }
 
     /// How many times op `0x35` sub-op `4` has replayed the slot's score
-    /// from its top (`FUN_80026478`): a score counted off the world restarts
-    /// at each, paused or stopped before it or not.
+    /// from its top (`FUN_80026478`): a score counted off the world goes back
+    /// to its first event at each, paused or stopped before it or not.
     ///
     /// REF: FUN_80026478
     pub fn bgm_replays(&self) -> u32 {
@@ -601,6 +606,7 @@ impl AudioState {
             bgm_parked_over_track: false,
             battle_bgm: None,
             battle_sound_set: 0,
+            sound_set_before_reset: 0,
             field_bgm_resume: None,
             bgm_keyed_off_for_intro: false,
             intro_audio_silenced: false,
@@ -770,6 +776,56 @@ impl World {
             tap.extend(ops.iter().copied());
         }
         ops
+    }
+
+    /// How many ring ops this frame has queued so far: the mark
+    /// [`Self::settle_load_cues`] takes.
+    pub fn queued_sfx_ring_ops(&self) -> usize {
+        self.audio.sfx_ring_ops.len()
+    }
+
+    /// Put the ring ops queued since `from`, all written inside a scene load,
+    /// through what the load leaves of them: a cue with no countdown is lost,
+    /// one with a countdown stands.
+    ///
+    /// The drainer `FUN_80016B6C` runs at the end of a mode `3` frame and the
+    /// field init's mode `2` runs none, so the ring is next touched by the
+    /// first field frame's begin pass `FUN_8001698C`, whose ager clears every
+    /// slot whose countdown reads zero (`0x80016B14..0x80016B28`) before any
+    /// drain. PCSX-Redux write watch on the ring over `jouind` `P2[4]`'s door:
+    /// the install writes `0x20C` on vsync 2753, the ager clears it on 2961,
+    /// and no voice keys; `map03` to `concnow` the same with `0x205`.
+    ///
+    /// REF: FUN_8001698C, FUN_80016B6C, FUN_801D6704
+    pub fn settle_load_cues(&mut self, from: usize) {
+        let ops = &mut self.audio.sfx_ring_ops;
+        let queued = ops.split_off(from.min(ops.len()));
+        for (at, op) in queued.iter().enumerate() {
+            let stands = match op {
+                SfxRingOp::Push(_)
+                | SfxRingOp::PushUnlessSustained { .. }
+                | SfxRingOp::ReplaceLast(_) => {
+                    matches!(queued.get(at + 1), Some(SfxRingOp::SetLastDelay(d)) if *d > 0)
+                }
+                SfxRingOp::SetLastDelay(d) | SfxRingOp::ArmSlot(_, _, d) => *d > 0,
+                SfxRingOp::WriteSlot(..) => false,
+                SfxRingOp::ReleaseSustained | SfxRingOp::HoldDrain => true,
+            };
+            if stands {
+                ops.push(*op);
+            }
+        }
+    }
+
+    /// Stand the cue ring's four slots (`0x8007B6D8` ids, `0x8007C338`
+    /// countdowns) on a capture's, over whatever the frame has queued. A
+    /// harness seat.
+    pub fn seat_sfx_ring(&mut self, ring: [(i16, i16); 4]) {
+        self.audio.sfx_ring_ops.extend(
+            (0u8..)
+                .zip(ring)
+                .map(|(slot, (id, wait))| SfxRingOp::ArmSlot(slot, id, wait)),
+        );
     }
 
     /// Keep a copy of every op [`Self::take_sfx_ring_ops`] hands out, for a
@@ -959,7 +1015,9 @@ impl World {
         } else if self.audio.sfx_forced_bank.is_some() || pair.requested == SIDE_BAND_PARK {
             self.land_side_band();
         } else if !self.audio.side_band_load.in_flight() {
-            self.audio.side_band_load.start();
+            let slot6 =
+                side_band_bank_for_request(pair.requested).is_some_and(|bank| bank.slot == 6);
+            self.audio.side_band_load.start(slot6);
         }
     }
 
@@ -1024,6 +1082,14 @@ impl World {
     // REF: FUN_800243F0 (0x800244C0..0x800244F0)
     pub fn field_init_side_band_parked(&self) -> bool {
         self.audio.field_init_side_band_park
+    }
+
+    /// Whether the entry script's side-band bank streams into slot `6`, whose
+    /// two reads the field init's loop waits out one after the other
+    /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SLOT6_READ_VSYNCS`]).
+    pub fn field_init_side_band_slot6(&self) -> bool {
+        side_band_bank_for_request(self.audio.sound_stream.requested)
+            .is_some_and(|bank| bank.slot == 6)
     }
 
     /// The side-band bank the driver holds for the current request pair.
@@ -1203,7 +1269,8 @@ mod sfx_ring_op_tests {
         // 36 01 80 E0 07 (request 2016, slot 3): no latch.
         w.load_field_script_at(vec![0x36, 0x01, 0x80, 0xE0, 0x07, 0x21], 0);
         w.step_field();
-        let land = |w: &mut World| (0..80).for_each(|_| w.tick_side_band_load(1));
+        // Long enough for a slot-6 bank's two reads.
+        let land = |w: &mut World| (0..100).for_each(|_| w.tick_side_band_load(1));
         land(&mut w);
         assert_eq!(w.sfx_forced_slot(), None);
         // 36 01 80 1F 0C (request 3103, slot 6): the latch rises as the

@@ -1,12 +1,62 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; cutscenes</div>
   <h1>Cutscenes: movies and scripted scenes</h1>
-  <p class="lede">Legend of Legaia has two kinds of cutscene. The disc holds six pre-rendered movies in STR files, the PlayStation's standard movie container, which interleaves video for the MDEC decompression chip with XA audio played by the CD drive. All other cutscenes, including the opening, run in real time on the field engine under script control, with the controller ignored. This page describes how a movie is started, streamed and decoded, how a scripted scene runs, and the order in which the game updates the parts of a scene. Register-level detail is on <a href="cutscene-internals.html">cutscene internals</a>, and measurements of individual scenes are on <a href="cutscene-case-notes.html">cutscene case notes</a>.</p>
+  <p class="lede">Legend of Legaia tells its story in two ways. Most cutscenes are <strong>scripted scenes</strong>: the ordinary field engine runs a script that moves the camera and the characters while the controller is ignored. A few are <strong>movies</strong>, pre-rendered video files that the game streams from the disc. This page explains how each kind starts, runs and returns to play.</p>
 </header>
 
 <section class="doc-section" id="what-is-this" data-doc="game-modes">
   <h2>Overview</h2>
-  <p>The table lists the three sequences covered here. The battle transition is included because it loads into the same overlay slot as the movie player.</p>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 346" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two kinds of cutscene side by side. A scripted scene: a script starts a timeline record, the record directs the camera, actors, text and fades frame by frame, and it usually ends with a scene change. A movie: a script instruction names the movie, the field script is suspended, the movie player streams video and sound from the disc, and the player continues in a return scene.">
+      <defs><marker id="cs-ov" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="4" y="10" width="872" height="154" rx="6"/>
+      <text class="dg-label dg-start" x="20" y="36">Scripted scene</text>
+      <text class="dg-sub dg-start" x="176" y="36">the field engine keeps running</text>
+      <rect class="dg-node" x="20" y="56" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="116" y="86.5">Start</text>
+      <text class="dg-sub" x="116" y="106.5">entry script, tile</text>
+      <text class="dg-sub" x="116" y="126.5">or conversation</text>
+      <path class="dg-edge" d="M212 101 H234" marker-end="url(#cs-ov)"/>
+      <rect class="dg-node-accent" x="236" y="56" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="332" y="86.5">Timeline record</text>
+      <text class="dg-sub" x="332" y="106.5">one script directs</text>
+      <text class="dg-sub" x="332" y="126.5">the whole scene</text>
+      <path class="dg-edge" d="M428 101 H450" marker-end="url(#cs-ov)"/>
+      <rect class="dg-node-accent" x="452" y="56" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="548" y="86.5">Every frame</text>
+      <text class="dg-sub" x="548" y="106.5">camera, actors,</text>
+      <text class="dg-sub" x="548" y="126.5">text and fades</text>
+      <path class="dg-edge" d="M644 101 H666" marker-end="url(#cs-ov)"/>
+      <rect class="dg-node-ok" x="668" y="56" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="764" y="86.5">End</text>
+      <text class="dg-sub" x="764" y="106.5">scene change, or</text>
+      <text class="dg-sub" x="764" y="126.5">back to play</text>
+      <rect class="dg-group" x="4" y="182" width="872" height="154" rx="6"/>
+      <text class="dg-label dg-start" x="20" y="208">Movie</text>
+      <text class="dg-sub dg-start" x="86" y="208">the field engine is suspended</text>
+      <rect class="dg-node" x="20" y="228" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="116" y="258.5">Start</text>
+      <text class="dg-sub" x="116" y="278.5">script instruction</text>
+      <text class="dg-sub" x="116" y="298.5">or title screen</text>
+      <path class="dg-edge" d="M212 273 H234" marker-end="url(#cs-ov)"/>
+      <rect class="dg-node-accent" x="236" y="228" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="332" y="258.5">Movie player</text>
+      <text class="dg-sub" x="332" y="278.5">loaded over the</text>
+      <text class="dg-sub" x="332" y="298.5">field code</text>
+      <path class="dg-edge" d="M428 273 H450" marker-end="url(#cs-ov)"/>
+      <rect class="dg-node-accent" x="452" y="228" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="548" y="258.5">Every frame</text>
+      <text class="dg-sub" x="548" y="278.5">stream, decode,</text>
+      <text class="dg-sub" x="548" y="298.5">show, play sound</text>
+      <path class="dg-edge" d="M644 273 H666" marker-end="url(#cs-ov)"/>
+      <rect class="dg-node-ok" x="668" y="228" width="192" height="90" rx="5"/>
+      <text class="dg-label" x="764" y="258.5">End</text>
+      <text class="dg-sub" x="764" y="278.5">the return scene</text>
+      <text class="dg-sub" x="764" y="298.5">loads</text>
+    </svg>
+    <figcaption>A scripted scene is ordinary play with a script in charge. A movie replaces the field code until it ends.</figcaption>
+  </figure>
+  <p>The battle transition is covered here too, because it loads into the same memory slot as the movie player.</p>
   <table>
     <thead><tr><th>Kind</th><th>Examples</th><th>Runs in</th><th>Skippable</th></tr></thead>
     <tbody>
@@ -29,182 +79,7 @@
     <dt>Arm</dt><dd>One numbered case of a state machine or jump table.</dd>
     <dt>Retail, port, hosts</dt><dd>Retail is the original game. The port is this project's engine, which runs in two <a href="../reference/glossary.html#t-host">play hosts</a>: the native window and the browser page.</dd>
   </dl>
-</section>
-
-<section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Scripted scenes</dt><dd>Field VM timeline records in the ordinary field mode (3); the port steps them with <code>World::step_cutscene_timeline</code></dd>
-    <dt>Movie player</dt><dd>PROT 0970 (<code>cutscene_str</code>), an overlay loaded at slot A <code>0x801CE818</code>; game modes 26 (<code>StrInit</code>) and 27 (<code>StrMode</code>)</dd>
-    <dt>Movies</dt><dd>Six <code>MOV/MV*.STR</code> files, nine <code>fmv_id</code> slots (<code>MV3.STR</code> is split by frame range); <code>MV1.STR</code> is the title attract reel</dd>
-    <dt>Dispatch table</dt><dd>Overlay data at <code>0x801D0A6C</code>, 23 &times; 32-byte slots; parser <code>legaia_game_tables::fmv_dispatch</code> - <a href="../formats/str-fmv-table.html#runtime-table">STR FMV table</a></dd>
-    <dt>Bitstream</dt><dd>PSX <strong>Iki</strong> variant, not STRv2; 15 fps (10 sectors per frame); decoder <code>crates/mdec</code></dd>
-    <dt>Audio</dt><dd>One XA-ADPCM track per movie at <code>(file 1, channel 0)</code>, stereo 37.8 kHz, interleaved sector by sector; decoder <code>crates/xa</code></dd>
-    <dt>In the port</dt><dd><code>crates/mdec</code> (decoder, and the <code>str_av</code> demuxer both play hosts open a movie through), <code>crates/xa</code>, <code>engine-shell::cutscene_av</code>; opening timeline in <code>engine-core</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - disassembly of PROT 0970 plus RAM captures during playback and a cold-boot pixel capture of the opening (<a href="cutscene-internals.html#how-we-know">evidence</a>)</dd>
-  </dl>
-  <figure class="diagram">
-    <svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="STR playback pipeline. Disc sectors split into video and audio. Video: frame assembly, Iki entropy decode (LZSS DC table and AC VLC), dequantise and IDCT, YCbCr to RGB, then the frame shown. Audio: XA ADPCM decode, then the SPU in retail or the audio cursor in the port, which picks the video frame due.">
-      <defs><marker id="cs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-edge-label" x="170" y="22">video: Mode 2 Form 1, magic 0x0160</text>
-      <text class="dg-edge-label" x="170" y="292">audio: Mode 2 Form 2, XA (file 1, channel 0)</text>
-      <rect class="dg-node" x="10" y="118" width="130" height="64" rx="5"/>
-      <text class="dg-label" x="75" y="143">STR sectors</text>
-      <text class="dg-sub" x="75" y="161">interleaved run</text>
-      <rect class="dg-node" x="170" y="34" width="130" height="64" rx="5"/>
-      <text class="dg-label" x="235" y="59">Frame assembly</text>
-      <text class="dg-sub" x="235" y="77">10 sectors each</text>
-      <rect class="dg-node-accent" x="315" y="34" width="130" height="64" rx="5"/>
-      <text class="dg-label" x="380" y="59">Entropy decode</text>
-      <text class="dg-sub" x="380" y="77">LZSS DC + AC VLC</text>
-      <rect class="dg-node-accent" x="460" y="34" width="130" height="64" rx="5"/>
-      <text class="dg-label" x="525" y="59">Dequant + IDCT</text>
-      <text class="dg-sub" x="525" y="77">8x8 blocks</text>
-      <rect class="dg-node-accent" x="605" y="34" width="130" height="64" rx="5"/>
-      <text class="dg-label" x="670" y="59">YCbCr to RGB</text>
-      <text class="dg-sub" x="670" y="77">4:2:0, BT.601</text>
-      <rect class="dg-node-ok" x="750" y="34" width="140" height="64" rx="5"/>
-      <text class="dg-label" x="820" y="59">Frame shown</text>
-      <text class="dg-sub" x="820" y="77">strips into VRAM</text>
-      <rect class="dg-node" x="170" y="202" width="130" height="64" rx="5"/>
-      <text class="dg-label" x="235" y="227">XA ADPCM</text>
-      <text class="dg-sub" x="235" y="245">stereo 37.8 kHz</text>
-      <rect class="dg-node" x="315" y="202" width="275" height="64" rx="5"/>
-      <text class="dg-label" x="452" y="227">Retail: drive feeds the SPU</text>
-      <text class="dg-sub" x="452" y="245">not decoded by the CPU</text>
-      <rect class="dg-node-warn" x="605" y="202" width="285" height="64" rx="5"/>
-      <text class="dg-label" x="747" y="227">Port: paced by the audio cursor</text>
-      <text class="dg-sub" x="747" y="245">frame due = position / frame period</text>
-      <path class="dg-edge" d="M140 135 L168 72" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge" d="M140 165 L168 228" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge" d="M300 66 L313 66" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge" d="M445 66 L458 66" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge" d="M590 66 L603 66" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge" d="M735 66 L748 66" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge" d="M300 234 L313 234" marker-end="url(#cs-arrow)"/>
-      <path class="dg-edge-dim" d="M820 200 L820 100" marker-end="url(#cs-arrow)"/>
-      <text class="dg-edge-label" x="812" y="155" text-anchor="end">selects the frame</text>
-    </svg>
-    <figcaption>Movie playback. Video and audio sectors are interleaved in one stream. Retail decodes video on the MDEC chip and audio in the drive. The port decodes both in software and selects the video frame from the audio playback position.</figcaption>
-  </figure>
-</section>
-
-<section class="doc-section" id="fmv-trigger-op" data-doc="field-vm-fmv-trigger-op">
-  <h2>Starting a movie</h2>
-  <p>A movie starts when two globals are written: the movie index and the next game mode. On the following frame the main mode dispatcher enters mode 26. A scene script writes them with a 7-byte field VM instruction, shown below, and the title screen writes them when its idle countdown expires.</p>
-  <table class="layout">
-    <thead><tr><th>Byte</th><th>Value</th><th>Meaning</th></tr></thead>
-    <tbody>
-      <tr><td>0</td><td><code>0x4C</code></td><td>Outer opcode <code>MENU_CTRL</code> (high-nibble re-dispatch)</td></tr>
-      <tr><td>1</td><td><code>0xE2</code></td><td>Sub-dispatcher <code>0xE</code>, sub-op <code>2</code> = FMV trigger</td></tr>
-      <tr><td>2..3</td><td><code>i16 LE</code></td><td><code>fmv_id</code>, sign-extended</td></tr>
-      <tr><td>4..6</td><td>-</td><td>Padding the PC math reserves; never read</td></tr>
-    </tbody>
-  </table>
-  <p>The handler stores the id in the FMV-index global and sets the next-game-mode global to 26. On the next frame <code>StrInit</code> loads the overlay and uses the id to select a dispatch slot. The field script is suspended for the duration.</p>
-  <h3 id="seven-mid-game-scenes">Movie assignment by scene</h3>
-  <p>The assignment is stored on the disc. Each triggering scene's MAN (its script-and-data bundle) contains exactly one trigger op, found by decompressing every scene and walking its scripts (<code>man_field_scripts::scene_fmv_triggers</code>). After playback the master dispatch writes a <strong>return scene</strong> from its own label table, which in most cases differs from the triggering scene.</p>
-  <table>
-    <thead><tr><th><code>fmv_id</code></th><th>Trigger scene</th><th>File</th><th>Return scene</th></tr></thead>
-    <tbody>
-      <tr><td>0</td><td>title screen (idle)</td><td><code>MV1.STR</code></td><td>mode 22 (memory-card init)</td></tr>
-      <tr><td>1</td><td><code>town01</code></td><td><code>MV2.STR</code></td><td><code>town0b</code></td></tr>
-      <tr><td>2</td><td><code>garmel</code></td><td><code>MV3.STR</code> segment</td><td><code>map01</code></td></tr>
-      <tr><td>3</td><td><code>deroa</code>, <code>chitei2</code></td><td><code>MV3.STR</code> segment</td><td><code>chitei2</code></td></tr>
-      <tr><td>4</td><td><code>dohaty</code></td><td><code>MV3.STR</code> segment</td><td><code>map02</code></td></tr>
-      <tr><td>5</td><td><code>taiku</code></td><td><code>MV3.STR</code> segment</td><td>stay in current scene</td></tr>
-      <tr><td>6</td><td><code>town0d</code></td><td><code>MV4.STR</code></td><td><code>jou</code></td></tr>
-      <tr><td>7</td><td><code>uru</code></td><td><code>MV5.STR</code></td><td><code>uru2</code></td></tr>
-      <tr><td>8</td><td><code>jouine</code></td><td><code>MV6.STR</code></td><td><code>town0e</code></td></tr>
-    </tbody>
-  </table>
-  <p>Slots 9 and above name development files (<code>MOV15.STR</code>, <code>MV1A.STR</code>, <code>\DATA\MOV.STR</code>) that are not on the disc.</p>
-  <p>Retail writes the return-scene globals whether or not the picture played, so the port also moves the player on when a movie is skipped or cannot be decoded.</p>
-</section>
-
-<section class="doc-section" id="retail-playback" data-doc="retail-playback-engine-str-overlay--scus-st-streaming-library,strmdec-fmv-overlay-residency">
-  <h2>Movie playback in retail</h2>
-  <p>The original player runs a movie in six stages.</p>
-  <ol class="steps">
-    <li><b>Mode 26</b><span>Pick the 32-byte slot <code>0x801D0A6C + fmv_id &times; 0x20</code>, clear the letterbox bands, select the Iki decoder (<code>FUN_801CEA3C</code>).</span></li>
-    <li><b>Seek</b><span><code>CdSearchFile</code> resolves the path; seek <code>(start_frame &minus; 1) &times; 10</code> sectors in and open the SPU CD input (<code>FUN_801CF098</code>).</span></li>
-    <li><b>Stream</b><span><code>CdlReadS</code> with real-time XA on and the sector filter off, into a 32-sector ring.</span></li>
-    <li><b>Demux</b><span>Video sectors gather per frame in ring slots; XA sectors are played directly by the drive.</span></li>
-    <li><b>Decode</b><span>The Iki bitstream becomes MDEC codes, DMA'd to the chip; each 32-px strip is blitted to VRAM as it comes out.</span></li>
-    <li><b>Exit</b><span>End of stream, or a pad press when <code>fmv_id == 0</code>: mute the CD mix, pause, write the return scene.</span></li>
-  </ol>
-  <p>Only the intro movie can be skipped. The mid-game movies ignore the pad (the controller).</p>
-  <p>Every retail movie uses the Iki decoder. The overlay also contains an STRv2/v3 decoder, which only the development slots select. The demux state machine, ring layout and MDEC feed are described on <a href="cutscene-internals.html#demux">cutscene internals</a>.</p>
-  <p>While a movie plays, RAM also holds the CD library&rsquo;s cache of the <code>MOV</code> directory, the overlay&rsquo;s path-string table (including the dev paths that do not ship) and its return-scene label table.</p>
-</section>
-
-<section class="doc-section" id="str-sector" data-doc="str-sector-format,mdec-decoder-iki-bitstream">
-  <h2>STR sectors and the Iki frame</h2>
-  <p>A movie is a run of 2048-byte Mode 2 Form 1 sectors, each tagged with the frame it belongs to and its position within that frame. Concatenating the payloads of one frame's sectors in arrival order gives the demuxed bitstream. Each sector opens with a 32-byte header:</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">magic 0x0160</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">type 0x8001</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">chunk no.</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x06</span><span class="bm-name">chunks / frame</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">frame number</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0C</span><span class="bm-name">frame size (bytes)</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x10</span><span class="bm-name">width, height</span><span class="bm-size">u16 &times; 2</span></div>
-    <div class="bm-cell bm-pad" style="--w:6"><span class="bm-off">+0x14</span><span class="bm-name">header copy, padding</span><span class="bm-size">12 B</span></div>
-  </div>
-  <p>The whole sector is that header followed by the payload:</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">32-byte header</span><span class="bm-size">first map</span></div>
-    <div class="bm-cell bm-accent" style="--w:6"><span class="bm-off">+0x20</span><span class="bm-name">payload chunk - concatenate a frame's chunks in order</span><span class="bm-size">2016 B</span></div>
-  </div>
-  <p id="mdec">The demuxed frame is the PSX <strong>Iki</strong> layout: a 10-byte header, then an LZSS-compressed table holding every block's quantisation scale and DC value, then an AC-only entropy stream.</p>
-  <p>Legaia stores the frame width and height where a strict STRv2 parser expects the version and quantisation scale, so generic tools reject these movies.</p>
-  <p>One frame decodes in six steps:</p>
-  <ol class="steps">
-    <li><b>Header</b><span>10 bytes: code count, magic <code>0x3800</code>, width, height, LZSS size.</span></li>
-    <li><b>DC table</b><span>LZSS inflates to one 6-bit qscale + 10-bit DC per 8&times;8 block.</span></li>
-    <li><b>AC codes</b><span>Run/level VLC per block, ended by EOB; an escape carries a raw 16-bit code.</span></li>
-    <li><b>IDCT</b><span>Dequantise through the zigzag order, then a separable 8&times;8 inverse DCT.</span></li>
-    <li><b>Macroblocks</b><span>Six blocks each - Cr, Cb, Y0..Y3 - laid out column by column.</span></li>
-    <li><b>Colour</b><span>Upsample 4:2:0 chroma, convert BT.601 YCbCr to RGB.</span></li>
-  </ol>
-  <p>Formulas for every step are on <a href="cutscene-internals.html#mdec-steps">cutscene internals</a>; the port's decoder is <code>psx_mdec::MdecDecoder</code>.</p>
-</section>
-
-<section class="doc-section" id="xa" data-doc="xa-audio,xa-channel-selection">
-  <h2>XA audio and synchronisation</h2>
-  <p>In retail the drive decodes the XA-ADPCM sectors as they are read and feeds the SPU (the sound chip) without using the CPU. The port decodes the sectors in software and uses the audio playback position as the clock for the video.</p>
-  <ul class="bullets">
-    <li><strong>Location.</strong> Mode 2 Form 2 sectors with <code>submode &amp; 0x24 == 0x24</code>, sharing the movie's LBA range with the video. Every movie carries exactly one track at <code>(file 1, channel 0)</code>.</li>
-    <li><strong>Extracted files.</strong> The Form-1 extract under <code>extracted/MOV/</code> truncates each audio sector from 2324 to 2048 bytes, so the extracted files have no usable sound. Playback with audio reads the raw 2352-byte sectors from the disc image (<code>cutscene_av::decode_str_av_from_disc</code>).</li>
-    <li><strong>Synchronisation.</strong> The PCM is staged into <code>AudioOut::play_xa</code>. The visible frame is <code>audio_position / frame_period</code> (<code>cutscene_av::due_video_frame</code>). With no audio the same function uses the wall clock.</li>
-    <li><strong>Frame rate.</strong> STR has no rate field. The rate follows from the number of sectors per frame at 2&times; speed (150 sectors/s). All six movies measure 10 sectors per frame, which is 15 fps (<code>analyze_str_timing</code>).</li>
-  </ul>
-  <h3 id="xa-channel-selection">XA channel selection</h3>
-  <p>The disc's <code>XA1.XA..XA34.XA</code> files carry many channels each (voice banks, streamed music), so playing one of them requires choosing a channel. Movies contain a single track and need no selection.</p>
-  <table>
-    <thead><tr><th>Source</th><th>Channel mechanism</th><th>Who selects</th></tr></thead>
-    <tbody>
-      <tr><td>Movie (<code>MV*.STR</code>)</td><td>None: the read runs real-time mode <em>without</em> the sector filter, so the drive plays every ADPCM sector, and each movie interleaves one track</td><td>File + frame range from the dispatch table</td></tr>
-      <tr><td>Clip (<code>XA&lt;n&gt;.XA</code>)</td><td><code>CdlSetfilter {file 1, chan}</code> in the clip starter's CdSync state machine, from a 34-slot <code>[CdlLOC][len]</code> table at <code>0x801C6ED8</code> filled at boot</td><td>Per cue: slot <code>(id &minus; 0x100) &gt;&gt; 3</code>, channel <code>id &amp; 7</code></td></tr>
-    </tbody>
-  </table>
-  <p>The clip-side arithmetic (slot/channel mapping, the duration scale, the end-LBA clamp) is ported in <code>legaia_engine_shell::xa_clip</code>. The CD-control state machines are not ported.</p>
-  <p>Per-channel content can be extracted with <code>xa demux-disc-all</code>. The census of cues is on <a href="audio.html">audio</a>.</p>
-</section>
-
-<section class="doc-section" id="playback" data-doc="playback-loop-play-str,cli-reference,cdname--str-override-map">
-  <h2>Movie playback in the port</h2>
-  <p><code>legaia-engine play-str</code> plays a single movie in a window. It decodes the video (and, from a disc image, the audio) up front, stages the PCM on the first redraw so that sound and picture start together, and on each redraw shows the frame due at the current position. The movie plays at its authored rate, independent of the display refresh rate.</p>
-  <p>Inside a game session <code>play-window</code> uses the same <code>cutscene_av</code> module: it pauses the scene BGM (background music), suspends world ticks, shows one frame per redraw, then calls <code>finish_cutscene()</code>.</p>
-  <pre class="cli"><code># Frame inventory + detected frame rate
-mdec scan-str cutscene.str
-
-# Decode all frames to PPM images
-mdec decode-str cutscene.str --out-dir frames/
-
-# Play a disc movie with its interleaved XA audio, in sync
-legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></pre>
-  <p id="cutscene-map">A TOML map (<code>legaia-engine config dump-cutscene-map</code>, then <code>--cutscene-map</code> on <code>play</code> / <code>play-window</code>) overrides the scene-to-movie resolver per scene; explicit entries win, missing keys fall through to the disc-decoded table.</p>
+  <p>Register-level detail is on <a href="cutscene-internals.html">cutscene internals</a>, and measurements of individual scenes are on <a href="cutscene-case-notes.html">cutscene case notes</a>. The six movie files use the PlayStation's standard STR container, which interleaves video for the MDEC decompression chip with XA audio played by the CD drive.</p>
 </section>
 
 <section class="doc-section" id="opdeene" data-doc="in-engine-3d-opening-the-five-scene-new-game-chain">
@@ -228,11 +103,13 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </tbody>
   </table>
   <p>The first text crawl sets <a href="../reference/glossary.html#t-story-flag">story flag</a> 26. From then on, holding Select issues the scene change to <code>town01</code> and <a href="cutscene-case-notes.html#intro-skip">skips the rest of the intro</a>.</p>
+  <p>A spawned record runs when a game frame walks the actor list, never between two frames. The record of <code>opstati</code> starts on the scene&rsquo;s first field frame and that of <code>opurud</code> on its second. Each starts its opening camera glide there, so a start one vsync off would shift the whole shot.</p>
   <p>The engine plays the sequence by executing the same records (<code>World::step_cutscene_timeline</code>), checked against a cold-boot pixel capture.</p>
   <h3 id="narration-format">Narration</h3>
   <ul class="bullets">
     <li><strong>Text.</strong> Narration is stored as inline ASCII pages inside the timeline record, each framed <code>0x1F &hellip; 0x00</code> and introduced by <code>CC F8 80 N</code> (<code>N</code> = page count). The parser is <code>legaia_scene_formats::cutscene_text</code>. No text is committed.</li>
-    <li><strong>Title cards.</strong> A related op, <code>CC F8 89</code>, shows a title card. It issues the dialog pager&rsquo;s automatic button press. The card&rsquo;s lines are a text box that holds the record that opened it (the modal timeline or a helper) until the press arrives, and the press closes the card unless its page ends on a <code>0x24</code> continuation. A <code>4C E0</code> between the press and the lines formats the box, and a <code>4F</code> there or before the press seats it: the op writes the box&rsquo;s frame style and origin, so the opening&rsquo;s cards (<code>4F 01 38 5A</code>) are frameless rows mid-screen while a card whose record writes none is an ordinary framed box at the top that the script turns.</li>
+    <li><p><strong>Title cards.</strong> A related op, <code>CC F8 89</code>, shows a title card. It issues the dialog pager&rsquo;s automatic button press. The card&rsquo;s lines are a text box that holds the record that opened it (the modal timeline or a helper) until the press arrives, and the press closes the card unless its page ends on a <code>0x24</code> continuation.</p>
+      <p>A <code>4C E0</code> between the press and the lines formats the box, and a <code>4F</code> there or before the press seats it: the op writes the box&rsquo;s frame style and origin, so the opening&rsquo;s cards (<code>4F 01 38 5A</code>) are frameless rows mid-screen while a card whose record writes none is an ordinary framed box at the top that the script turns.</p></li>
     <li><strong>Record contexts.</strong> Any record can open a crawl, including one that the engine runs as a helper beside the field. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record permanently (<a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">script VM</a>).</li>
     <li><strong>Presentation.</strong> The text is drawn by a roller actor (handler <code>FUN_80037174</code>) that scrolls it upward. It is spawned as a child of the record, so camera cuts authored between crawl blocks play while the text scrolls. Lines are centred and move through a clip window one pixel at a time. The geometry for each scene (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>.</li>
     <li><strong>Image captions.</strong> Some captions are images rather than text, such as the <a href="cutscene-case-notes.html#seru-caption">Seru caption</a> in the opening.</li>
@@ -250,7 +127,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
 
 <section class="doc-section" id="frame-order" data-doc="-">
   <h2>Update order within a field frame</h2>
-  <p>Each game frame, retail updates the field by walking three linked lists of actors in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>). List 0 holds the player, the dialogue pager, the running scripts and the camera mover. List 1 holds the ambient parts and list 2 the placements. The order determines whether a change made by one actor is visible to another in the same frame or in the next.</p>
+  <p>Each game frame, retail updates the field by walking linked lists of actors in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>). List 0 holds the player, the dialogue pager, the running scripts and the camera mover. List 1 holds the ambient parts and list 2 the placements. The order determines whether a change made by one actor is visible to another in the same frame or in the next.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three actor lists walked top to bottom. List 0: the player first, then the dialogue pager, the system channel and the scene's record contexts. A camera glide armed by the last record context links a new mover node at the tail of list 0, behind the node the walk is ticking; the walk already read that node's next pointer, which was empty, so the mover's first step is on the next frame. List 1 holds the ambient parts and list 2 the placements.">
       <defs><marker id="cs-fo-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -323,17 +200,24 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
 <section class="doc-section" id="ending-credits" data-doc="-">
   <h2>Ending credits</h2>
   <p>The credits are also scripted field scenes. The entry script of each <code>ed*</code> scene spawns one long record, called a vignette below, and the ending theme plays continuously across the scene changes.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One scene change in the credits, left to right in time. The ending theme runs across the whole span. A vignette plays with the pad held, its record ends in the scene-change packet, the streaming actor's hand-off takes 72 vsyncs, then the field init holds a black screen for 130 vsyncs before the next vignette starts. The port holds the same 130 black vsyncs while the credits theme plays, so the vignettes stay on the music.">
-      <rect class="dg-node-accent" x="20" y="16" width="820" height="30" rx="4"/><text class="dg-label" x="430" y="36">ending theme: one track, playing across every load</text>
-      <rect class="dg-node" x="20" y="70" width="250" height="52" rx="5"/><text class="dg-label" x="145" y="92">vignette</text><text class="dg-sub" x="145" y="110">record runs, pad held</text>
-      <rect class="dg-node" x="280" y="70" width="170" height="52" rx="5"/><text class="dg-label" x="365" y="92">hand-off</text><text class="dg-sub" x="365" y="110">72 vsyncs</text>
-      <rect class="dg-node-warn" x="460" y="70" width="200" height="52" rx="5"/><text class="dg-label" x="560" y="92">black: field init</text><text class="dg-sub" x="560" y="110">130 vsyncs</text>
-      <rect class="dg-node" x="670" y="70" width="170" height="52" rx="5"/><text class="dg-label" x="755" y="92">next vignette</text><text class="dg-sub" x="755" y="110">new scene</text>
-      <text class="dg-edge-label" x="560" y="146" text-anchor="middle">retail: duration of the field init</text>
-      <text class="dg-edge-label" x="560" y="166" text-anchor="middle">port: instant load, then a 130-vsync hold</text>
-    </svg>
-    <figcaption>One of the eight scene changes, from a per-vsync film of retail. Without the hold, the port reaches the last vignette some 17 seconds ahead of the music.</figcaption>
+  <figure class="diagram timing-strip" style="--ticks: 300">
+    <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:48">0</span><span style="--at:120">72</span><span style="--at:250">202</span></div>
+    <div class="ts-lane"><span class="ts-name">Ending theme</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:300">one track, playing across every load</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Original</span>
+      <span class="ts-bar" style="--at:0; --len:48">scene</span>
+      <span class="ts-bar" style="--at:48; --len:72">hand-off, 72</span>
+      <span class="ts-bar ts-warn" style="--at:120; --len:130">black, 130</span>
+      <span class="ts-bar" style="--at:250; --len:50">next</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Port</span>
+      <span class="ts-bar" style="--at:0; --len:48">scene</span>
+      <span class="ts-bar" style="--at:48; --len:72">hand-off, 72</span>
+      <span class="ts-bar ts-warn" style="--at:120; --len:130">instant load, held black for 130</span>
+      <span class="ts-bar" style="--at:250; --len:50">next</span>
+    </div>
+    <figcaption>One of the eight scene changes, from a per-vsync film of retail. Without the hold, the port reaches the last vignette some 17 seconds ahead of the music. Vsyncs are counted from the end of the vignette. The scenes on either side last longer than drawn.</figcaption>
   </figure>
   <h3 id="the-credits-hold-for-each-scene-load">Scene change timing</h3>
   <div class="table-wrap">
@@ -348,12 +232,181 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   </table>
   </div>
   <p>The port loads scenes immediately by default, so while the credits theme plays it holds the screen black for the same 130 vsyncs at each scene change. Elsewhere the default load is instant. The retail-faithful mode (<code>--retail</code>) also holds every door for its measured retail time; see <a href="cutscene-case-notes.html#door-times">door timing</a>.</p>
+  <p>The first credits scene also loads its music inside that black screen. The field init reads the ending theme itself, in three reads that it waits for one after another, so the change from the overworld to the first vignette lasts 307 vsyncs.</p>
+  <p>A scene that follows a movie takes about 110 vsyncs longer to load than one behind a door. The movie player stood where the field overlay goes, and leaving it drops the player pack and the field-menu overlay as well. The scene&rsquo;s main file is also still to be read, where a door reads it during the fade. In the retail-faithful mode the port waits for all four.</p>
   <h3>Requirements on the port</h3>
   <ul class="bullets">
     <li><strong>Controller input.</strong> Retail raises the player&rsquo;s engaged bit while a vignette runs, so no walk input reaches the field. The port&rsquo;s helper pad lock does the same, and the mouse camera controls and the distance preset are ignored while the vignette controls the camera.</li>
     <li><strong>Screen widgets.</strong> The masks, panels and credit sprites are nodes on the scene&rsquo;s actor list, so loading the next scene frees them.</li>
     <li><strong>Additional waits.</strong> Besides waiting for an animation to end, a record can wait on an actor&rsquo;s morph envelope or on an NPC in the middle of an arc (<a href="cutscene-case-notes.html#credits-shots">examples</a>). The port holds the record in both cases, so each shot has its retail length.</li>
   </ul>
+</section>
+
+<section class="doc-section" id="fmv-trigger-op" data-doc="field-vm-fmv-trigger-op">
+  <h2>Starting a movie</h2>
+  <p>A movie starts when two globals are written: the movie index and the next game mode. On the following frame the main mode dispatcher enters mode 26. A scene script writes them with a 7-byte field VM instruction, shown below, and the title screen writes them when its idle countdown expires.</p>
+  <table class="layout">
+    <thead><tr><th>Byte</th><th>Value</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>0x4C</code></td><td>Outer opcode <code>MENU_CTRL</code> (high-nibble re-dispatch)</td></tr>
+      <tr><td>1</td><td><code>0xE2</code></td><td>Sub-dispatcher <code>0xE</code>, sub-op <code>2</code> = FMV trigger</td></tr>
+      <tr><td>2..3</td><td><code>i16 LE</code></td><td><code>fmv_id</code>, sign-extended</td></tr>
+      <tr><td>4..6</td><td>-</td><td>Padding the PC math reserves; never read</td></tr>
+    </tbody>
+  </table>
+  <p>The handler stores the id in the FMV-index global and sets the next-game-mode global to 26. On the next frame <code>StrInit</code> loads the overlay and uses the id to select a dispatch slot. The field script is suspended for the duration.</p>
+  <h3 id="seven-mid-game-scenes">Movie assignment by scene</h3>
+  <p>The assignment is stored on the disc. Each triggering scene's MAN (its script-and-data bundle) contains exactly one trigger op, found by decompressing every scene and walking its scripts (<code>man_field_scripts::scene_fmv_triggers</code>). After playback the master dispatch writes a <strong>return scene</strong> from its own label table, which in most cases differs from the triggering scene.</p>
+  <table>
+    <thead><tr><th><code>fmv_id</code></th><th>Trigger scene</th><th>File</th><th>Return scene</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>title screen (idle)</td><td><code>MV1.STR</code></td><td>mode 22 (memory-card init)</td></tr>
+      <tr><td>1</td><td><code>town01</code></td><td><code>MV2.STR</code></td><td><code>town0b</code></td></tr>
+      <tr><td>2</td><td><code>garmel</code></td><td><code>MV3.STR</code> segment</td><td><code>map01</code></td></tr>
+      <tr><td>3</td><td><code>deroa</code>, <code>chitei2</code></td><td><code>MV3.STR</code> segment</td><td><code>chitei2</code></td></tr>
+      <tr><td>4</td><td><code>dohaty</code></td><td><code>MV3.STR</code> segment</td><td><code>map02</code></td></tr>
+      <tr><td>5</td><td><code>taiku</code></td><td><code>MV3.STR</code> segment</td><td>stay in current scene</td></tr>
+      <tr><td>6</td><td><code>town0d</code></td><td><code>MV4.STR</code></td><td><code>jou</code></td></tr>
+      <tr><td>7</td><td><code>uru</code></td><td><code>MV5.STR</code></td><td><code>uru2</code></td></tr>
+      <tr><td>8</td><td><code>jouine</code></td><td><code>MV6.STR</code></td><td><code>town0e</code></td></tr>
+    </tbody>
+  </table>
+  <p>Slots 9 and above name development files (<code>MOV15.STR</code>, <code>MV1A.STR</code>, <code>\DATA\MOV.STR</code>) that are not on the disc.</p>
+  <p>Retail writes the return-scene globals whether or not the picture played, so the port also moves the player on when a movie is skipped or cannot be decoded.</p>
+</section>
+
+<section class="doc-section" id="retail-playback" data-doc="retail-playback-engine-str-overlay--scus-st-streaming-library,strmdec-fmv-overlay-residency">
+  <h2>Movie playback in retail</h2>
+  <p>The original player runs a movie in six stages. The figure shows how the stream is split, and the list what the player does.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="STR playback pipeline. Disc sectors split into video and audio. Video: frame assembly, Iki entropy decode (LZSS DC table and AC VLC), dequantise and IDCT, YCbCr to RGB, then the frame shown. Audio: XA ADPCM decode, then the SPU in retail or the audio cursor in the port, which picks the video frame due.">
+      <defs><marker id="cs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="170" y="22">video: Mode 2 Form 1, magic 0x0160</text>
+      <text class="dg-edge-label" x="170" y="292">audio: Mode 2 Form 2, XA (file 1, channel 0)</text>
+      <rect class="dg-node" x="10" y="118" width="130" height="64" rx="5"/>
+      <text class="dg-label" x="75" y="143">STR sectors</text>
+      <text class="dg-sub" x="75" y="161">interleaved run</text>
+      <rect class="dg-node" x="170" y="34" width="130" height="64" rx="5"/>
+      <text class="dg-label" x="235" y="59">Frame assembly</text>
+      <text class="dg-sub" x="235" y="77">10 sectors each</text>
+      <rect class="dg-node-accent" x="315" y="34" width="130" height="64" rx="5"/>
+      <text class="dg-label" x="380" y="59">Entropy decode</text>
+      <text class="dg-sub" x="380" y="77">LZSS DC + AC VLC</text>
+      <rect class="dg-node-accent" x="460" y="34" width="130" height="64" rx="5"/>
+      <text class="dg-label" x="525" y="59">Dequant + IDCT</text>
+      <text class="dg-sub" x="525" y="77">8x8 blocks</text>
+      <rect class="dg-node-accent" x="605" y="34" width="130" height="64" rx="5"/>
+      <text class="dg-label" x="670" y="59">YCbCr to RGB</text>
+      <text class="dg-sub" x="670" y="77">4:2:0, BT.601</text>
+      <rect class="dg-node-ok" x="750" y="34" width="140" height="64" rx="5"/>
+      <text class="dg-label" x="820" y="59">Frame shown</text>
+      <text class="dg-sub" x="820" y="77">strips into VRAM</text>
+      <rect class="dg-node" x="170" y="202" width="130" height="64" rx="5"/>
+      <text class="dg-label" x="235" y="227">XA ADPCM</text>
+      <text class="dg-sub" x="235" y="245">stereo 37.8 kHz</text>
+      <rect class="dg-node" x="315" y="202" width="275" height="64" rx="5"/>
+      <text class="dg-label" x="452" y="227">Retail: drive feeds the SPU</text>
+      <text class="dg-sub" x="452" y="245">not decoded by the CPU</text>
+      <rect class="dg-node-warn" x="605" y="202" width="285" height="64" rx="5"/>
+      <text class="dg-label" x="747" y="227">Port: paced by the audio cursor</text>
+      <text class="dg-sub" x="747" y="245">frame due = position / frame period</text>
+      <path class="dg-edge" d="M140 135 L168 72" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge" d="M140 165 L168 228" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge" d="M300 66 L313 66" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge" d="M445 66 L458 66" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge" d="M590 66 L603 66" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge" d="M735 66 L748 66" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge" d="M300 234 L313 234" marker-end="url(#cs-arrow)"/>
+      <path class="dg-edge-dim" d="M820 200 L820 100" marker-end="url(#cs-arrow)"/>
+      <text class="dg-edge-label" x="812" y="155" text-anchor="end">selects the frame</text>
+    </svg>
+    <figcaption>Movie playback. Video and audio sectors are interleaved in one stream. Retail decodes video on the MDEC chip and audio in the drive. The port decodes both in software and selects the video frame from the audio playback position.</figcaption>
+  </figure>
+  <ol class="steps">
+    <li><b>Mode 26</b><span>Pick the 32-byte slot <code>0x801D0A6C + fmv_id &times; 0x20</code>, clear the letterbox bands, select the Iki decoder (<code>FUN_801CEA3C</code>).</span></li>
+    <li><b>Seek</b><span><code>CdSearchFile</code> resolves the path; seek <code>(start_frame &minus; 1) &times; 10</code> sectors in and open the SPU CD input (<code>FUN_801CF098</code>).</span></li>
+    <li><b>Stream</b><span><code>CdlReadS</code> with real-time XA on and the sector filter off, into a 32-sector ring.</span></li>
+    <li><b>Demux</b><span>Video sectors gather per frame in ring slots; XA sectors are played directly by the drive.</span></li>
+    <li><b>Decode</b><span>The Iki bitstream becomes MDEC codes, DMA'd to the chip; each 32-px strip is blitted to VRAM as it comes out.</span></li>
+    <li><b>Exit</b><span>End of stream, or a pad press when <code>fmv_id == 0</code>: mute the CD mix, pause, write the return scene.</span></li>
+  </ol>
+  <p>Only the intro movie can be skipped. The mid-game movies ignore the pad (the controller).</p>
+  <p>Every retail movie uses the Iki decoder. The overlay also contains an STRv2/v3 decoder, which only the development slots select. The demux state machine, ring layout and MDEC feed are described on <a href="cutscene-internals.html#demux">cutscene internals</a>.</p>
+  <p>While a movie plays, RAM also holds the CD library&rsquo;s cache of the <code>MOV</code> directory, the overlay&rsquo;s path-string table (including the dev paths that do not ship) and its return-scene label table.</p>
+</section>
+
+<section class="doc-section" id="str-sector" data-doc="str-sector-format,mdec-decoder-iki-bitstream">
+  <h2>STR sectors and the Iki frame</h2>
+  <p>A movie is a run of 2048-byte Mode 2 Form 1 sectors, each tagged with the frame it belongs to and its position within that frame. Concatenating the payloads of one frame's sectors in arrival order gives the demuxed bitstream. Each sector opens with a 32-byte header:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">magic 0x0160</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">type 0x8001</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">chunk no.</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x06</span><span class="bm-name">chunks / frame</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">frame number</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0C</span><span class="bm-name">frame size (bytes)</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x10</span><span class="bm-name">width, height</span><span class="bm-size">u16 &times; 2</span></div>
+    <div class="bm-cell bm-pad" style="--w:6"><span class="bm-off">+0x14</span><span class="bm-name">header copy, padding</span><span class="bm-size">12 B</span></div>
+  </div>
+  <p>The whole sector is that header followed by the payload:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">32-byte header</span><span class="bm-size">first map</span></div>
+    <div class="bm-cell bm-accent" style="--w:6"><span class="bm-off">+0x20</span><span class="bm-name">payload chunk - concatenate a frame's chunks in order</span><span class="bm-size">2016 B</span></div>
+  </div>
+  <p id="mdec">The demuxed frame is the PSX <strong>Iki</strong> layout: a 10-byte header, then an LZSS-compressed table holding every block's quantisation scale and DC value, then an AC-only entropy stream.</p>
+  <p>Legaia stores the frame width and height where a strict STRv2 parser expects the version and quantisation scale, so generic tools reject these movies.</p>
+  <p>One frame decodes in six steps:</p>
+  <ol class="steps">
+    <li><b>Header</b><span>10 bytes: code count, magic <code>0x3800</code>, width, height, LZSS size.</span></li>
+    <li><b>DC table</b><span>LZSS inflates to one 6-bit qscale + 10-bit DC per 8&times;8 block.</span></li>
+    <li><b>AC codes</b><span>Run/level VLC per block, ended by EOB; an escape carries a raw 16-bit code.</span></li>
+    <li><b>IDCT</b><span>Dequantise through the zigzag order, then a separable 8&times;8 inverse DCT.</span></li>
+    <li><b>Macroblocks</b><span>Six blocks each - Cr, Cb, Y0..Y3 - laid out column by column.</span></li>
+    <li><b>Colour</b><span>Upsample 4:2:0 chroma, convert BT.601 YCbCr to RGB.</span></li>
+  </ol>
+  <p>Formulas for every step are on <a href="cutscene-internals.html#mdec-steps">cutscene internals</a>; the port's decoder is <code>psx_mdec::MdecDecoder</code>.</p>
+</section>
+
+<section class="doc-section" id="xa" data-doc="xa-audio,xa-channel-selection">
+  <h2>XA audio and synchronisation</h2>
+  <p>In retail the drive decodes the XA-ADPCM sectors as they are read and feeds the SPU (the sound chip) without using the CPU. The port decodes the sectors in software and uses the audio playback position as the clock for the video.</p>
+  <ul class="bullets">
+    <li><strong>Location.</strong> Mode 2 Form 2 sectors with <code>submode &amp; 0x24 == 0x24</code>, sharing the movie's LBA range with the video. Every movie carries exactly one track at <code>(file 1, channel 0)</code>.</li>
+    <li><strong>Extracted files.</strong> The Form-1 extract under <code>extracted/MOV/</code> truncates each audio sector from 2324 to 2048 bytes, so the extracted files have no usable sound. Playback with audio reads the raw 2352-byte sectors from the disc image (<code>cutscene_av::decode_str_av_from_disc</code>).</li>
+    <li><strong>Synchronisation.</strong> The PCM is staged into <code>AudioOut::play_xa</code>. The visible frame is <code>audio_position / frame_period</code> (<code>cutscene_av::due_video_frame</code>). With no audio the same function uses the wall clock.</li>
+    <li><strong>Frame rate.</strong> STR has no rate field. The rate follows from the number of sectors per frame at 2&times; speed (150 sectors/s). All six movies measure 10 sectors per frame, which is 15 fps (<code>analyze_str_timing</code>).</li>
+  </ul>
+  <details class="disclosure">
+    <summary>XA channel selection for voice and music files</summary>
+    <div class="disclosure-body">
+  <h3 id="xa-channel-selection">XA channel selection</h3>
+  <p>The disc's <code>XA1.XA..XA34.XA</code> files carry many channels each (voice banks, streamed music), so playing one of them requires choosing a channel. Movies contain a single track and need no selection.</p>
+  <table>
+    <thead><tr><th>Source</th><th>Channel mechanism</th><th>Who selects</th></tr></thead>
+    <tbody>
+      <tr><td>Movie (<code>MV*.STR</code>)</td><td>None: the read runs real-time mode <em>without</em> the sector filter, so the drive plays every ADPCM sector, and each movie interleaves one track</td><td>File + frame range from the dispatch table</td></tr>
+      <tr><td>Clip (<code>XA&lt;n&gt;.XA</code>)</td><td><code>CdlSetfilter {file 1, chan}</code> in the clip starter's CdSync state machine, from a 34-slot <code>[CdlLOC][len]</code> table at <code>0x801C6ED8</code> filled at boot</td><td>Per cue: slot <code>(id &minus; 0x100) &gt;&gt; 3</code>, channel <code>id &amp; 7</code></td></tr>
+    </tbody>
+  </table>
+  <p>The clip-side arithmetic (slot/channel mapping, the duration scale, the end-LBA clamp) is ported in <code>legaia_engine_shell::xa_clip</code>. The CD-control state machines are not ported.</p>
+  <p>Per-channel content can be extracted with <code>xa demux-disc-all</code>. The census of cues is on <a href="audio.html">audio</a>.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="playback" data-doc="playback-loop-play-str,cli-reference,cdname--str-override-map">
+  <h2>Movie playback in the port</h2>
+  <p><code>legaia-engine play-str</code> plays a single movie in a window. It decodes the video (and, from a disc image, the audio) up front, stages the PCM on the first redraw so that sound and picture start together, and on each redraw shows the frame due at the current position. The movie plays at its authored rate, independent of the display refresh rate.</p>
+  <p>Inside a game session <code>play-window</code> uses the same <code>cutscene_av</code> module: it pauses the scene BGM (background music), suspends world ticks, shows one frame per redraw, then calls <code>finish_cutscene()</code>.</p>
+  <pre class="cli"><code># Frame inventory + detected frame rate
+mdec scan-str cutscene.str
+
+# Decode all frames to PPM images
+mdec decode-str cutscene.str --out-dir frames/
+
+# Play a disc movie with its interleaved XA audio, in sync
+legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></pre>
+  <p id="cutscene-map">A TOML map (<code>legaia-engine config dump-cutscene-map</code>, then <code>--cutscene-map</code> on <code>play</code> / <code>play-window</code>) overrides the scene-to-movie resolver per scene; explicit entries win, missing keys fall through to the disc-decoded table.</p>
 </section>
 
 <section class="doc-section" id="battle-transition" data-doc="field-to-battle-transition-the-battle-intro-overlay,script-cutscene-helpers-overlay_cutscene_dialogue">
@@ -406,6 +459,9 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   </table>
   </div>
   <h3>Implementation</h3>
+  <details class="disclosure">
+    <summary>Behaviour a port has to reproduce</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li><strong>Style selection.</strong> The init reads the battle flags byte, the formation's first monster and, for two arms of its selection, the scene index. Three formations use the curtain and one uses the swirl. Two of the stores are in branch delay slots and execute on both arms, so a flagged battle defaults to style 1 instead of 2.</li>
     <li><strong>Background.</strong> The capture is taken once and the frame is cleared to black. A particle at rest reproduces its part of the capture exactly, and a particle that moves away leaves black behind it. Drawing the live field underneath instead would double the brightness of particles at rest and show an animating field at the end of the effect. The port draws an opaque backdrop quad on every frame of the transition in place of the clear.</li>
@@ -421,6 +477,8 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     <li><strong>Double buffering.</strong> The particle styles never clear the screen, and retail alternates between two display buffers, so each buffer accumulates every second frame&rsquo;s particles. The port keeps both buffers (<a href="cutscene-case-notes.html#transition-measured">measurement</a>).</li>
     <li><strong>Sound.</strong> Phase 0 writes the battle-start cue directly into slot 0 of the pending effects ring and, for an ordinary fight, re-applies the live music level to the field track over a ramp. Phase 2 starts the battle track during the effect. The port starts it at the same point.</li>
   </ul>
+    </div>
+  </details>
   <h3>Port status</h3>
   <p>The state machine is the encounter session's transition phase (<code>battle_intro_transition::tick_transition</code>). Both hosts share the per-record simulation of each style and the packet builders.</p>
   <ul class="bullets">
@@ -435,6 +493,20 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   <p>Measurements of individual scenes are collected on <a href="cutscene-case-notes.html">cutscene case notes</a>. They include the <a href="cutscene-case-notes.html#walk-out">walk-out animation</a> in the opening, the films behind the timing rules above, the <a href="cutscene-case-notes.html#seru-caption">Seru caption</a>, the <a href="cutscene-case-notes.html#intro-skip">intro skip</a>, <a href="cutscene-case-notes.html#door-times">door timing</a> and the <a href="cutscene-case-notes.html#rim-elm-day">order of events in Rim Elm</a>.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Scripted scenes</dt><dd>Field VM timeline records in the ordinary field mode (3); the port steps them with <code>World::step_cutscene_timeline</code></dd>
+    <dt>Movie player</dt><dd>PROT 0970 (<code>cutscene_str</code>), an overlay loaded at slot A <code>0x801CE818</code>; game modes 26 (<code>StrInit</code>) and 27 (<code>StrMode</code>)</dd>
+    <dt>Movies</dt><dd>Six <code>MOV/MV*.STR</code> files, nine <code>fmv_id</code> slots (<code>MV3.STR</code> is split by frame range); <code>MV1.STR</code> is the title attract reel</dd>
+    <dt>Dispatch table</dt><dd>Overlay data at <code>0x801D0A6C</code>, 23 &times; 32-byte slots; parser <code>legaia_game_tables::fmv_dispatch</code> - <a href="../formats/str-fmv-table.html#runtime-table">STR FMV table</a></dd>
+    <dt>Bitstream</dt><dd>PSX <strong>Iki</strong> variant, not STRv2; 15 fps (10 sectors per frame); decoder <code>crates/mdec</code></dd>
+    <dt>Audio</dt><dd>One XA-ADPCM track per movie at <code>(file 1, channel 0)</code>, stereo 37.8 kHz, interleaved sector by sector; decoder <code>crates/xa</code></dd>
+    <dt>In the port</dt><dd><code>crates/mdec</code> (decoder, and the <code>str_av</code> demuxer both play hosts open a movie through), <code>crates/xa</code>, <code>engine-shell::cutscene_av</code>; opening timeline in <code>engine-core</code></dd>
+    <dt>Confidence</dt><dd>Confirmed - disassembly of PROT 0970 plus RAM captures during playback and a cold-boot pixel capture of the opening (<a href="cutscene-internals.html#how-we-know">evidence</a>)</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="open-items" data-doc="open-items,provenance">
   <h2>Open items and evidence</h2>
   <p>One difference from retail remains. The engine&rsquo;s cutscene camera starts its glides per component, where retail re-seeds all ten camera axes each time parameters are applied. The XA clip-table writer and the clip-cue census are settled on <a href="audio.html">audio</a>. The development movie paths in the overlay have no files on the disc.</p>
@@ -445,12 +517,10 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="cutscene-internals.html">Cutscene internals</a>
-    <a href="cutscene-case-notes.html">Cutscene case notes</a>
     <a href="../formats/str-fmv-table.html">STR FMV table</a>
     <a href="../formats/xa.html">XA audio</a>
     <a href="audio.html">Audio stack</a>
-    <a href="script-vm.html">Field/event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="boot-internals.html#title-tick">Boot path (title attract)</a>
     <a href="battle.html">Battle</a>
     <a href="renderer.html#view-matrix">Renderer (camera model)</a>

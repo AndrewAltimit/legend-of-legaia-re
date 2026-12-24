@@ -26,7 +26,7 @@ use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_minigames::baka_cabinet::{
     BakaCabinet, CabinetInput, ST_CLEAR_A, ST_CLEAR_B, ST_CLEAR_E, ST_DUEL, ST_EXIT,
     ST_ROUND_BANNER_A, ST_ROUND_BANNER_B, ST_ROUND_BANNER_C, ST_ROUND_SETUP, SecretOpponent,
-    WIDGET_PLAYER_SELECT, cabinet_rumble,
+    cabinet_rumble,
 };
 use legaia_engine_minigames::baka_duel::{DuelCamera, floor_drawn_at};
 use psx_retail_exec::Stop;
@@ -456,12 +456,10 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                 cameos[usize::from(want)] += 1;
             }
             // The cells: the frame's own and the choice sheet, less the
-            // select banner (an effect actor in retail) and the all-clear
-            // captions (the announcer's, stubbed here).
+            // all-clear captions (the announcer's, stubbed here).
             let mut cells: Vec<[i32; 5]> = f
                 .widgets
                 .iter()
-                .filter(|c| c.widget != WIDGET_PLAYER_SELECT)
                 .filter(|_| !(ST_CLEAR_A..=ST_CLEAR_E).contains(&state))
                 .chain(port.choice_sheet().iter().flatten())
                 .map(|c| [c.x, c.y, i32::from(c.widget), c.brightness, 0x1000])
@@ -543,12 +541,10 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                 .map(|&([x, y, w, h], b)| [x, y, w, h, b as i32])
                 .collect();
             assert_eq!(*rects.borrow(), rect, "flat rects, {at}");
-            // The lineup's banner (`0x801CFA44`) is the port's own widget cell.
             let retail_banners: Vec<(u32, u32, u16, u16)> = actors
                 .borrow()
                 .iter()
                 .enumerate()
-                .filter(|(_, b)| b.1 != LINEUP_TEMPLATE)
                 .map(|(k, &(id, template))| {
                     let at = BANNER_ACTORS + 0x100 * k as u32;
                     (
@@ -569,6 +565,7 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                         S::Glyph => 0x801D_BAC0,
                         S::GameOver => 0x801D_BA18,
                         S::Phrase => 0x801D_BB14,
+                        S::Select => LINEUP_TEMPLATE,
                     };
                     (u32::from(b.id), template, b.x as u16, b.y as u16)
                 })

@@ -159,17 +159,21 @@ impl World {
         let mut cycles = 0;
         // A bound object's actor carries its record's cull radius.
         let radius = |c: &legaia_engine_field::field_channels::FieldChannel| {
-            self.field_cost_table
-                .as_ref()
-                .filter(|_| c.object_bind)
-                .and_then(|t| {
-                    t.placed
-                        .iter()
-                        .find(|p| p.object == Some(c.placement_index))
-                })
+            c.object_bind
+                .then(|| self.bound_object_placed(c.placement_index))
+                .flatten()
                 .map_or(0, |p| i16::from(p.radius))
         };
-        for c in self.field_vm.channels.iter().filter(|c| c.is_live()) {
+        // The tick passes walk every context that is not retired
+        // (`0x800251E8`): one whose record has run out still samples.
+        let ticks = |c: &&legaia_engine_field::field_channels::FieldChannel| {
+            if self.toggles.field_cost_tick_paths {
+                c.ctx.flags & legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT == 0
+            } else {
+                c.is_live()
+            }
+        };
+        for c in self.field_vm.channels.iter().filter(ticks) {
             let slot = u8::try_from(c.placement_index).ok();
             let (x, z) = (!c.object_bind)
                 .then(|| slot.and_then(|s| self.npcs.positions.get(&s).copied()))
@@ -200,6 +204,111 @@ impl World {
             cycles += self.floor_scan_at(m.world_x, m.world_z);
         }
         cycles
+    }
+
+    /// Cycles the tick passes spend on the script actors, the ambient
+    /// emitter and the pager's idle call, each by the arms it runs, and how
+    /// many script actors that is.
+    ///
+    /// A script actor is every context that is not retired, whether or not
+    /// its record has run out (`FUN_8002519C` tests `+0x10 & 8` alone,
+    /// `0x800251E8`), and every placed object the window sweep has on the
+    /// list with no context of its own. The count is retail's list to the
+    /// actor (`jouinc` `17 + 75 + 4 = 96`, `bylon` `45 + 36 + 1 = 82`).
+    ///
+    // REF: FUN_8002519C, FUN_8003BC08, FUN_801D79E8, FUN_801D6058, FUN_801D84D0
+    pub(crate) fn field_tick_path_cycles(&self) -> (u32, u32) {
+        use super::field_frame_units::{
+            TickClip, TickHeightArm, script_actor_tick_cycles, standing_system_tick_cycles,
+        };
+        use legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
+        let arm = |x: i16, z: i16, radius: i16, flags: u32| {
+            if self.field_actor_culled_at(x, z, radius)
+                && let Some(test) = self
+                    .npcs
+                    .cull_view
+                    .as_ref()
+                    .and_then(|v| super::field_npc_cull::field_actor_cull_test(x, z, radius, v))
+            {
+                TickHeightArm::Culled(test)
+            } else if flags & 0x2000_0000 != 0 {
+                TickHeightArm::Held
+            } else if flags & 0x0002_0200 != 0 || self.party.scene_save_allowed {
+                TickHeightArm::Sampled
+            } else {
+                TickHeightArm::Bare
+            }
+        };
+        let placed = self
+            .field_cost_table
+            .as_ref()
+            .map_or(&[][..], |t| &t.placed);
+        let mut cycles =
+            standing_system_tick_cycles(self.fog.gate, self.cutscene.element_frame.emitter_cycles);
+        let mut actors = 0;
+        for c in &self.field_vm.channels {
+            let slot = u8::try_from(c.placement_index)
+                .ok()
+                .filter(|_| !c.object_bind);
+            let ambient = slot.and_then(|s| self.npcs.ambient.get(&s));
+            let flags = c.ctx.flags
+                | ambient.map_or(0, |a| a.vm.actor_flags)
+                | if c.object_bind { 0 } else { MOVING_CLASS };
+            if flags & CONTEXT_RETIRE_BIT != 0 {
+                continue;
+            }
+            let (x, z) = slot
+                .and_then(|s| self.npcs.positions.get(&s).copied())
+                .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
+            let object = c
+                .object_bind
+                .then(|| self.bound_object_placed(c.placement_index))
+                .flatten();
+            // Op `0x22` puts an actor it hands a move id on kind `1`, and a
+            // seated one holds its id before the op's kind write reaches the
+            // channel (`World::field_npc_scale0_static`).
+            let posed = object.map_or(c.ctx.move_substate == 1 || c.ctx.move_id != 0, |p| p.posed);
+            let clip = match (posed, c.object_bind) {
+                (true, true) => TickClip::Object,
+                (true, false) if flags & 0x0100_0000 != 0 => TickClip::IdleNpc,
+                (true, false) => TickClip::Npc,
+                (false, _) if flags & 0x1000 != 0 => TickClip::Advance,
+                (false, _) => TickClip::None,
+            };
+            actors += 1;
+            cycles += script_actor_tick_cycles(
+                arm(x, z, object.map_or(0, |p| i16::from(p.radius)), flags),
+                clip,
+            );
+        }
+        // The placed objects no record binds are the window sweep's, on the
+        // list while its last re-centre planned them (`FUN_801D7B50`).
+        let window = &self.terrain.static_window;
+        for p in placed
+            .iter()
+            .filter(|p| p.window.as_ref().is_some_and(|k| window.draws(k)))
+        {
+            actors += 1;
+            cycles += script_actor_tick_cycles(
+                arm(p.x, p.z, i16::from(p.radius), 0),
+                if p.posed {
+                    TickClip::Object
+                } else {
+                    TickClip::None
+                },
+            );
+        }
+        (cycles, actors)
+    }
+
+    /// The placed table's entry for the object the bind channel `key` runs:
+    /// the table is keyed by the object's own cell, a channel by its record
+    /// where it is the first the record binds
+    /// ([`Self::object_draw_keys`]).
+    fn bound_object_placed(&self, key: usize) -> Option<&super::field_frame_cost::CostPlaced> {
+        let placed = &self.field_cost_table.as_ref()?.placed;
+        self.object_draw_keys(key)
+            .find_map(|k| placed.iter().find(|p| p.object == Some(k)))
     }
 
     /// One floor sample's table scan at `(x, z)`, `0` off a stair tile.
@@ -294,6 +403,40 @@ mod tests {
         w.terrain.collision_grid = grid;
         w.terrain.floor_height_lut[1] = rise;
         w
+    }
+
+    /// A script actor's tick is priced by its own arms: a retired context
+    /// is off the list, one whose record has run out is not, and each clip
+    /// class adds its own.
+    #[test]
+    fn the_tick_path_counts_every_context_not_retired() {
+        use crate::world::field_frame_units::{
+            TickClip, TickHeightArm, script_actor_tick_cycles, standing_system_tick_cycles,
+        };
+        use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel};
+        let mut w = stepped_world(-64);
+        let idle = standing_system_tick_cycles(w.fog.gate, None);
+        assert_eq!(w.field_tick_path_cycles(), (idle, 0));
+        for i in 0..3 {
+            let mut c = FieldChannel {
+                placement_index: i,
+                ctx: Default::default(),
+                record_offset: 0,
+                pc: 0,
+                done: i == 1,
+                object_bind: false,
+            };
+            c.ctx.flags |= if i == 2 { CONTEXT_RETIRE_BIT } else { 0 };
+            w.field_vm.channels.push(c);
+        }
+        let (cycles, actors) = w.field_tick_path_cycles();
+        assert_eq!(actors, 2);
+        let each = script_actor_tick_cycles(TickHeightArm::Sampled, TickClip::None);
+        assert_eq!(cycles, idle + 2 * each);
+        assert!(
+            script_actor_tick_cycles(TickHeightArm::Culled(0), TickClip::None)
+                < script_actor_tick_cycles(TickHeightArm::Culled(7), TickClip::None)
+        );
     }
 
     /// A placement channel whose context carries `0x2000` - the glide arm.

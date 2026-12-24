@@ -1,0 +1,242 @@
+# The launcher
+
+The launcher is the window that opens when you double-click *Legend of
+Legaia*. It finds your disc image, holds the settings, keys and mods, lists
+your saves, and starts the game.
+
+## What you can do in it
+
+![The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a gold-ringed Update button; Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its search row and scroll bar, starting with Start here, Window and Graphics](../../site/img/desktop/port-launcher.jpg)
+
+| Button | Does |
+|---|---|
+| *Play* | [Starts the game](#starting-the-game) at its title screen |
+| *Play online* | Starts the game at the [multiplayer screen](playing-online.md) |
+| *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
+| *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |
+| *Options* | Shows [the options](#finding-a-setting) on the right |
+| *Mods* | Turns [expansion packs and disc patches](installing-mods.md#the-mods-page) on and off. Reads *Mods: 1 on* while a pack is on, and *Mods: error* when the packs cannot load together |
+| *Controls* | [Changes the keys and controller buttons](playing-and-viewing.md#change-the-keys-and-buttons) |
+| *Recent*, or *Continue* when you have a save | Lists your [discs, saves and memory cards](#recent-discs-saves-and-cards) |
+| *Saves folder* | Opens the folder with your saves |
+| *Quit* | Closes the launcher |
+
+*Options*, *Mods*, *Controls* and *Recent* change what is on the right, and a
+gold bar marks the one on show.
+
+### Finding a setting
+
+Type a word, such as *volume*, and the list shows only the settings it names,
+or those whose help mentions it. `Esc` shows every setting again.
+
+The line above the list says how many settings you changed. Press `Enter` on
+it, click it or press Cross to list only those. `Delete` or Square puts one
+back on its default, and the last row puts back all of them.
+
+Each option is described on [the options
+page](playing-and-viewing-options.md#options). On a window much taller than
+4:3 (1280x1024, for example), the help box also lists the option sections and
+how many settings you changed in each. Click one to go to it.
+
+### Updates
+
+The version is at the top right, followed by *up to date* when the update
+check finds nothing newer. The update button downloads the release, checks it
+and installs it over the release folder. Settings and saves are kept
+([releases](../tooling/releases.md#updating-in-place)). If the update cannot be
+installed, the help box says why and the button tries again. The button reads
+*Update x.y.z* where there is less room.
+
+## Choosing the disc
+
+On the first start the launcher looks for a disc image. If it finds one, the
+card at the top reads *Found your disc: Legend of Legaia (USA)*. *Play* uses
+it and starts the game. *Use this disc* selects it without starting.
+
+![The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is selected and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right](../../site/img/guides/launcher-first-run.png)
+
+To choose a file yourself, use any of these:
+
+- *Choose disc...* or `Ctrl`+`O` opens a file window. If you see none, press
+  `Esc`: the launcher's own [file finder](#the-file-finder) opens instead.
+- Drag the `.bin` or `.cue` onto the window. The help box says what dropping
+  the file will do.
+- Type or paste (`Ctrl`+`V`) the path and press `Enter`.
+- On Linux and Windows, open the file with `Legend of Legaia`, or drop it on
+  the program's icon.
+
+The launcher remembers the disc. If the file has moved, or no longer opens as
+the game, the launcher searches again and offers a good copy (*Found your disc
+in another folder*).
+
+### Where it looks
+
+It checks the discs you opened in Legaia Explorer, then its own folder,
+Downloads, the Desktop, Documents and your home folder, and the folders
+directly inside those. It looks for a `.bin` or `.cue` that is named for the
+game or is in a folder named for it. When it finds several releases, it offers
+the USA disc.
+
+### Other files you can open
+
+Expansion packs, disc patches, memory cards and `.lgsf` session files can be
+opened in the same ways. A session file starts the game from that point the
+next time you press *Play*; `Delete` on *Play* cancels it.
+
+### Accepted discs
+
+The launcher accepts an image when all of these are true:
+
+- it is a raw Mode 2/2352 image, or a `.cue` that leads to one;
+- its `SYSTEM.CNF` starts `SCUS_942.54`, the USA game (serial `SCUS-94254`),
+  or the French, German, Italian or Spanish one;
+- it contains `PROT.DAT`, the game's main archive.
+
+The check reads the file table and a few sectors. It does not compare the
+whole file with a known fingerprint, as `disc-extract verify` does. If a file
+fails, the launcher says why and keeps the disc you had (*Disc not changed*):
+
+| What you picked | What the launcher says |
+|---|---|
+| A French, German, Italian or Spanish disc | Accepted as experimental: *Legend of Legaia (France) - ready, experimental* ([PAL builds](../reference/pal-builds.md#supported-features)). |
+| The English European or Japanese disc | Refused: *Legend of Legaia (Europe) does not play here*, with its serial and the releases that play. |
+| A disc that boots another executable | Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted. |
+| A disc that is not a PlayStation game (no `SYSTEM.CNF`) | It is not a PlayStation game disc. |
+| An image whose `PROT.DAT` is missing or whose `SCUS_942.54` is damaged | The image is damaged or partial; make it again. |
+| An image shorter than its own file table says | The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early. |
+| A 2048-byte `.iso` | The file leaves out the movie and voice sectors. |
+| A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive, a patch file | The type of file, and that it is not a raw disc image. |
+| A `.cue` whose `.bin` was renamed | The name of the `.bin` beside it, if there is only one. |
+
+### The file finder
+
+With a controller, or on a desktop without a file window, *Choose disc...*
+opens the launcher's own file finder. From the keyboard, open it with *Find a
+disc on this computer...* on the *Recent* page.
+
+- It lists the folders and the `.bin` and `.cue` files, also `.img`, `.iso`
+  and `.mdf`, starting in the folder of your last disc, or in Downloads or
+  your home folder. A `.cue` with its `.bin` beside it is one row, the `.bin`.
+- Below them are your home folder, Downloads, Desktop, Documents, the
+  program's folder and each drive.
+- Cross opens a folder or uses a disc, *Up one folder* or `Backspace` goes up,
+  and Circle or `Esc` closes it.
+- Disc images are checked as they are listed. *In use* is the current disc,
+  *Wrong disc* is another release, and *Not usable* is a damaged or incomplete
+  copy or no PlayStation image; the help box says which. A `.chd`, `.pbp` or `.ecm` shows too, and choosing it says why it
+  cannot be used.
+
+The finder also opens for memory cards (`.mcr` / `.mcd` / `.srm` / `.gme` /
+`.mcs`) and expansion packs (`.lxpack` / `pack.toml`) when you use a
+controller. For cards, it lists the card folders of the emulators you have:
+DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
+`memcards`.
+
+## Recent discs, saves and cards
+
+*Recent* (or *Continue*) lists what you used before:
+
+| Group | Rows | `Enter` | `Delete`, `Shift`+`Enter`, right-click |
+|---|---|---|---|
+| Discs | The last few discs, marked *In use*, *Ready* or *Not found*, and *Find a disc on this computer...* | Switch to it | Forget it |
+| Continue your game / Continue from card 2 | The quick save, then every save on the card, longest played first, with leader, level, place and play time | Start the game on it, without the title screen (`play-window --resume-save`) | - |
+| Memory cards | The last few cards, and *Mount a memory card...* | Mount it as card 2, or take it out | Forget it |
+
+To switch discs without opening the page, right-click *Choose disc...* or
+press `Shift`+`Enter` on it. This goes to the next remembered disc that still
+works.
+
+## Starting the game
+
+*Play* opens the title screen after a second or two. When you quit the game,
+the launcher closes too. If the game stops with an error, the launcher comes
+back and says why
+([troubleshooting](troubleshooting.md#the-game-stopped-with-an-error-or-crashed)).
+
+### Loading bars
+
+The first time on a computer, or after a graphics driver update, the graphics
+have to be prepared, which can take half a minute. The launcher does this while
+it is open and shows *Preparing graphics* with a percentage at the top right.
+You can press *Play* at any time: the game goes on from there behind the logos
+and the title, and shows a loading bar if you start a game or meet the first
+battle before it is done.
+
+Starting a New Game shows a small *Loading* window until the opening is ready,
+with the title music still playing. A save shows one too when its scene takes
+long enough to notice.
+
+### When the game could not save
+
+*Play* first checks that the saves folder can be written to. If it cannot (the
+disk is full, or the folder is read-only), the help box says which folder it is
+and what to do. Press *Play* again to start the game anyway.
+
+### Other ways to start the same game
+
+- *Play* in Legaia Explorer, or `legaia-engine launch --disc <bin>`, starts
+  the game on that disc with the settings from the launcher, without opening
+  it.
+- *Game options* in Explorer (`Shift`+`F5`), or `legaia-engine --open <bin>`,
+  opens the launcher on that disc.
+- With `LEGAIA_LAUNCHER_DIRECT=1` set, the launcher starts the remembered disc
+  at once.
+
+### Window position and size
+
+The launcher and the game open where you last closed them, at the size you
+last gave the game window. A fullscreen game opens fullscreen on the monitor
+it was last on. If the position is no longer on a connected monitor, the
+desktop chooses one, and on Wayland the desktop always chooses. Neither window
+opens larger than 90% of the monitor. On Wayland with several monitors, the size
+is judged against the first one the desktop lists.
+
+Changing *Window size* in the launcher, or passing `--window-scale`, replaces
+the remembered size. Changing *Aspect* reshapes the window if you have not
+dragged, maximized or made it fullscreen.
+
+The launcher draws in whole steps (2x in its 960x720 window) so that it stays
+sharp. A window slightly too short for a step keeps the step and uses a
+slimmer header. A window under two steps, such as 640x480, uses a step of 3/2,
+4/3 or 5/4. A taller window shows more options, and a wider one widens both
+columns, up to a 16:9 layout.
+
+## Keys and buttons in the launcher
+
+You can use the mouse, the keyboard or a controller. The on-screen hints show
+the labels of the controller you last used, or the keys if you last pressed a
+key.
+
+| Key or mouse | Does |
+|---|---|
+| `Up` / `Down` | Move between every control |
+| `Tab`, or `Right` on a button | Jump between the buttons and the option list, back to where you were in the other column |
+| `Left` / `Right` on an option | Change it: a switch flips, a list steps, a volume moves a step |
+| `Enter`, `Space`, click | Press the focused button, or step an option forward |
+| `Shift`+`Enter`, right-click, a click on the `<` beside a value | Change an option back, or switch to the next remembered disc, pack or card |
+| `Page Up` / `Page Down`, `Home` / `End` | Move through the option list a page at a time, or to its ends |
+| `Shift`+`Up` / `Shift`+`Down` | Go to the previous or next section |
+| Typing a word | [List only the settings](#finding-a-setting) it names. `Esc` shows them all |
+| `Delete` (`Backspace` with nothing typed), middle-click an option | Reset it |
+| `Shift`+`Delete` on an option | Reset its section |
+| `Enter` twice on *All options back to default* (the list's last row) | Reset every option. Keys, the disc and saves are not changed |
+| `Enter` or click on a *Controls* row | Wait for a new key for that button (`Esc` or a click cancels) |
+| `Ctrl`+`O` | Open the file dialog |
+| `Ctrl`+`V`; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | Enter a disc path (`Enter` uses it, `Esc` clears it) |
+| `Ctrl`+`C`, a click on the help box | Copy the report of a game that stopped with an error, for a bug report |
+| `Shift`+`Up` / `Shift`+`Down` on the *Mods* page | Move a pack up or down in the order |
+| `Ctrl`+`L` | After a crash, open the crash report, or the log if there is none |
+| `Esc` | Go back a level (the disc finder to its page, a page or a search to the options), or quit from the options |
+
+With a controller:
+
+| Controller | Does |
+|---|---|
+| D-pad or left stick | Move the focus and step an option |
+| Cross | Press |
+| Triangle | Change an option back, or switch to the previous disc on *Choose disc...* |
+| Square | Reset an option, or forget a remembered disc or card |
+| Circle | Leave the *Controls* or *Recent* page |
+| Start | Play a ready disc |
+| L1 / R1 | Scroll the option list by a page |
+| L2 / R2 | Go to the previous or next section; on the *Mods* page, move a pack up or down |

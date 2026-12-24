@@ -57,7 +57,11 @@ A tristate state machine on `_DAT_8007B450`, with sub-cases 0..0xD:
 - **Armed** (`!= 0, != 1`): `return param_2` - re-enters the SAME PC each frame until the actor writes `_DAT_8007B450 = 1` (the Done writer is field-overlay `FUN_801F159C`-class).
 - **Done** (`== 1`): clears it and advances the PC.
 
-A talk that reaches the op parks on it like any other context, and runs on from the Done edge when the screen closes. The Done edge is read a pass late: the submode driver node `FUN_801F159C` sits behind the record contexts in the walk `FUN_8002519C`, so a parked record reads the `1` the driver wrote on the next pass. `bubu1` `P2[1]`'s Ra-Seru notice (`49 08 07 06 05`) retires on the pass from vsync `278` and the record leaves the op on the pass from `280` *(disassembly + capture)*; the port holds the park Armed for that pass (`SubmodeScreen::retired_this_pass`). `doman` P1[18] acts on its `49 02` code lock in the same pass: it raises `0x36E` and `0x371` and sends Dr. Usha's assistants off.
+A talk that reaches the op parks on it like any other context, and runs on from the Done edge when the screen closes.
+
+A partition-2 record reads the Done edge a pass late: the op links the submode driver `FUN_801F159C` at the tail of list `0x8007C34C`, behind the record contexts in the walk `FUN_8002519C`, so a parked record reads the `1` the driver wrote on the next pass. A talk runs from its placement's node on a later list and reads it on the same pass: across `doman` `P1[18]`'s code lock `_DAT_8007B450` goes from the operand pointer to `0` in one vsync, and the next line opens there *(disassembly + capture)*. `bubu1` `P2[1]`'s Ra-Seru notice (`49 08 07 06 05`) retires on the pass from vsync `278` and the record leaves the op on the pass from `280` *(disassembly + capture)*; the port holds a record's park Armed for that pass (`SubmodeScreen::retired_this_pass`).
+
+`doman` P1[18] acts on its `49 02` code lock in the same pass: it raises `0x36E` and `0x371` and sends Dr. Usha's assistants off.
 
 Done sub-6/8/9/C/D jump through `LAB_801df898` (PC += 5). Done sub-0
 (`0x801E08DC..0x801E0910`) reads its length from the **third** operand byte:

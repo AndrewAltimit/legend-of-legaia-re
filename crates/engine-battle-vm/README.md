@@ -207,6 +207,8 @@ The crate's remaining modules are leaf kernels; by family:
   bodies and their camera are
   [`legaia-engine-cast`](../engine-cast/README.md)'s. See
   [`cast-module.md`](../../docs/subsystems/cast-module.md).
+- **`short_list`** - a list with a small fixed bound held inline, for the draw
+  kernels' per-body answers (draw steps, after-image plans).
 - **Battle rules leaves** - `seru_side_effect` (the Seru-magic side-effect
   stager), `nested_record_copy`, `rgb_wash_scale` and `bgr555_grey` (the nested
   record copy, the RGB modulate and the petrify grey), `mes_escape_append` (the caption's item-name token

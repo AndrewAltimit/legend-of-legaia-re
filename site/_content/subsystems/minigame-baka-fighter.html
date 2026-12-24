@@ -1,54 +1,344 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; Baka Fighter</div>
   <h1>Baka Fighter minigame</h1>
-  <p class="lede">Baka Fighter is a one-on-one fighting cabinet in the Sol casino. You play as Vahn, Noa or Gala against a series of CPU opponents in best-of-three matches. Each exchange is rock-paper-scissors between three attacks. Damage depends on each fighter&rsquo;s stats, HP and combo, and an opponent at 0 HP is finished by an automatic special attack. Each win adds coins to a pot that you can take or risk on the next match. This page describes the cabinet&rsquo;s states, the exchange and damage rules, the CPU&rsquo;s choices, the scoring and the drawing.</p>
+  <p class="lede">Baka Fighter is a fighting cabinet in the Sol casino. Each exchange is rock-paper-scissors between three attacks, and each match you win adds coins to a pot that you can take or risk. This page explains how a match goes, what a hit takes, how the opponents choose, and how the prizes and the secret opponents work.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
-  <h2>At a glance</h2>
-  <ul class="bullets">
-    <li><strong>Buttons:</strong> Square, Circle and Cross are the three attacks. Circle beats Square, Cross beats Circle, Square beats Cross; the same button on both sides is a draw.</li>
-    <li><strong>A match</strong> is best of three rounds. Both fighters start every round on <code>0xC80</code> (3200) HP.</li>
-    <li><strong>Damage</strong> grows with the winner&rsquo;s attack, the loser&rsquo;s defence, both picked by HP tier, plus <code>0x40</code> per extra hit in a streak. Below <code>0x280</code> HP a fighter can roll a critical.</li>
-    <li><strong>The special</strong> has no button. The fighter who brings the other to 0 HP performs it automatically, and its last strike wins the round.</li>
-    <li><strong>The ladder</strong> is the order of opponents: twelve, with rising prizes. A rung is one opponent on it. Two secret opponents appear only if your running score is above 250,000 or 700,000 at a certain rung.</li>
-    <li><strong>The pot</strong> pays into the casino coin bank when you choose PAY OUT. Losing a match forfeits all of it.</li>
-  </ul>
-  <dl class="kv">
-    <dt>Overlay</dt><dd>PROT 0976, <code>0xE000</code> bytes at base <code>0x801CE818</code>; init <code>FUN_801CF00C</code>. An <a href="../reference/glossary.html#t-overlay">overlay</a> is a chunk of code the game streams into RAM on demand.</dd>
-    <dt>Cabinet state machine</dt><dd><code>FUN_801CF388</code>, state word <code>DAT_801DBF44</code>, 37 states</dd>
-    <dt>Round state machine</dt><dd><code>FUN_801D3468</code>, phase <code>DAT_801DBF78</code></dd>
-    <dt>Exchange / damage / critical</dt><dd><code>FUN_801D3A14</code> / <code>FUN_801D3B18</code> / <code>FUN_801D6660</code></dd>
-    <dt>Combat tick / CPU pick</dt><dd><code>FUN_801D3F44</code> / <code>FUN_801D487C</code></dd>
-    <dt>Fighter data</dt><dd>Roster table <code>0x801D769C</code>, 17 records, stride <code>0x6C</code>; action tables <code>PTR_DAT_801DB8B8[char]</code></dd>
-    <dt>Art and sound</dt><dd>Party pack PROT 1204 / 1205, ladder fighters 1206..=1219, HUD + stage 1203; SFX bank 0869, BGM 1043</dd>
-    <dt>Pot</dt><dd>Prize accumulator <code>_DAT_80084440</code>, banked into the coin bank <code>0x800845A4</code></dd>
-    <dt>Port</dt><dd><code>engine-minigames</code> (<code>baka_fighter</code>, <code>baka_cabinet</code>, <code>baka_fighter_chrome</code>, <code>baka_impact_fx</code>, <code>baka_duel</code>); 3D duel <code>engine-minigame-scenes::baka_duel_scene</code></dd>
-  </dl>
-  <p class="dg-note">Every rule on this page comes from the overlay&rsquo;s disassembly, in <code>ghidra/scripts/funcs/overlay_baka_fighter_&lt;addr&gt;.txt</code>. For the two dispatchers the decompiled C is not reliable, because it shows most of the cabinet&rsquo;s exits (jumps inside the function) as calls to other functions.</p>
+<section class="doc-section" id="how-it-goes" data-doc="-">
+  <h2>How a match goes</h2>
+  <p>You play Vahn, Noa or Gala against one opponent after another. An exchange is rock-paper-scissors: you press an attack, the opponent answers on the same frame without knowing your choice, and the loser is hit.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: which attack beats which. Square beats Cross, Cross beats Circle, and Circle beats Square. Right: three exchanges in a row, all won by the player. The opponent starts with 3200 HP. Square against Cross takes 281, Circle against Square takes 345, and Cross against Circle takes 409, which leaves 2165.">
+      <defs><marker id="bkf-ex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="20" y="24">An arrow points at the attack that loses</text>
+      <rect class="dg-node-accent" x="125" y="50" width="110" height="46" rx="5"/>
+      <text class="dg-label" x="180" y="78.5">Square</text>
+      <rect class="dg-node-accent" x="20" y="220" width="110" height="46" rx="5"/>
+      <text class="dg-label" x="75" y="248.5">Circle</text>
+      <rect class="dg-node-accent" x="230" y="220" width="110" height="46" rx="5"/>
+      <text class="dg-label" x="285" y="248.5">Cross</text>
+      <path class="dg-edge" d="M205 98 L265 217" marker-end="url(#bkf-ex)"/>
+      <path class="dg-edge" d="M228 243 L133 243" marker-end="url(#bkf-ex)"/>
+      <path class="dg-edge" d="M95 217 L155 99" marker-end="url(#bkf-ex)"/>
+      <text class="dg-sub dg-start" x="20" y="300">Same button on both sides: a draw, and both are hit</text>
+      <text class="dg-edge-label" x="400" y="24">Three exchanges in a row, all won</text>
+      <text class="dg-sub dg-start" x="400" y="54">You</text>
+      <text class="dg-sub dg-start" x="490" y="54">Opponent</text>
+      <text class="dg-sub dg-start" x="610" y="54">Opponent’s HP</text>
+      <rect class="dg-node-ok" x="400" y="70" width="78" height="40" rx="5"/>
+      <text class="dg-label" x="439" y="95.5">Square</text>
+      <rect class="dg-node" x="490" y="70" width="90" height="40" rx="5"/>
+      <text class="dg-label" x="535" y="95.5">Cross</text>
+      <rect class="dg-node" x="610" y="76" width="230" height="14" rx="2" style="fill:none"/>
+      <rect class="dg-node-accent" x="610" y="76" width="209.8" height="14" rx="2"/><rect class="dg-node-warn" x="819.8" y="76" width="20.2" height="14" rx="1"/>
+      <text class="dg-label dg-start" x="610" y="110">− 281</text>
+      <text class="dg-sub" x="840" y="110" style="text-anchor:end">2919 left</text>
+      <rect class="dg-node-ok" x="400" y="148" width="78" height="40" rx="5"/>
+      <text class="dg-label" x="439" y="173.5">Circle</text>
+      <rect class="dg-node" x="490" y="148" width="90" height="40" rx="5"/>
+      <text class="dg-label" x="535" y="173.5">Square</text>
+      <rect class="dg-node" x="610" y="154" width="230" height="14" rx="2" style="fill:none"/>
+      <rect class="dg-node-accent" x="610" y="154" width="185.0" height="14" rx="2"/><rect class="dg-node-warn" x="795.0" y="154" width="24.8" height="14" rx="1"/>
+      <text class="dg-label dg-start" x="610" y="188">− 345</text>
+      <text class="dg-sub" x="840" y="188" style="text-anchor:end">2574 left</text>
+      <rect class="dg-node-ok" x="400" y="226" width="78" height="40" rx="5"/>
+      <text class="dg-label" x="439" y="251.5">Cross</text>
+      <rect class="dg-node" x="490" y="226" width="90" height="40" rx="5"/>
+      <text class="dg-label" x="535" y="251.5">Circle</text>
+      <rect class="dg-node" x="610" y="232" width="230" height="14" rx="2" style="fill:none"/>
+      <rect class="dg-node-accent" x="610" y="232" width="155.6" height="14" rx="2"/><rect class="dg-node-warn" x="765.6" y="232" width="29.4" height="14" rx="1"/>
+      <text class="dg-label dg-start" x="610" y="266">− 409</text>
+      <text class="dg-sub" x="840" y="266" style="text-anchor:end">2165 left</text>
+      <text class="dg-sub dg-start" x="400" y="312">Each hit of a streak does 64 more than the one before</text>
+    </svg>
+    <figcaption>Which attack beats which, and a streak of three wins. The damage is worked out with invented numbers: attack power 10, ATK +20%, a defence modifier of 100 and DEF +10%.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ul class="bullets"><li><strong>Square</strong> beats Cross.</li><li><strong>Cross</strong> beats Circle.</li><li><strong>Circle</strong> beats Square.</li><li>The same button on both sides is a draw, and both are hit.</li></ul><p>Three wins in a row with invented stats take 281, then 345, then 409 from the opponent&rsquo;s 3200 HP.</p></div>
+  <ol class="steps steps-vertical">
+    <li><b>Exchange</b><span>The opponent attacks only when you do. If you wait, nothing happens.</span></li>
+    <li><b>Round</b><span>Both fighters start with 3200 HP. At 0 HP the other fighter performs a special attack by itself, and that ends the round.</span></li>
+    <li><b>Match</b><span>The first to win two rounds wins the match and adds the opponent&rsquo;s coin prize to a pot.</span></li>
+    <li><b>Pot</b><span>After each match you take the pot and leave, or play on. Losing a match loses the whole pot.</span></li>
+  </ol>
 </section>
 
-<section class="doc-section" id="entry" data-doc="entry-from-the-field">
-  <h2>Entering and leaving</h2>
-  <p>The three Baka Fighter cabinets in the Sol casino (<code>koin1</code>) all start the same game. Each cabinet&rsquo;s script first makes an inventory comparison and charges a fee of one coin, then fades the screen and warps. If the comparison fails, the warp is skipped. The warp is field-VM op <code>0x3E</code> with <code>op0 = 104</code> (sub-id 4), which sets game mode <code>0x18</code> and loads the overlay. The scene is backed up before the overlay is loaded and restored on return (described on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page).</p>
-  <p>A disc-wide walk of every scene finds a fourth site, on an overworld map. It is left over from development: a record that contains only the warp, in a slot that no reachable script spawns.</p>
-  <h3 id="the-seat-and-the-return-pass">Sitting down and standing up</h3>
-  <p>Each cabinet is a script record in the casino scene. All six casino cabinet records (three Baka Fighter, three <a href="minigame-slot-machine.html#entry">slot machine</a>) use the same script sequence to seat the player:</p>
-  <ol class="steps">
-    <li><b>Seat flag</b><span>one per cabinet: <code>0x433..0x435</code> for Baka Fighter</span></li>
-    <li><b>Walk</b><span>the player walks onto the stool tile and the record waits until they land</span></li>
-    <li><b>Turn</b><span>the player turns to the machine over 23 frames</span></li>
-    <li><b>Sit + fee</b><span>the sit clip, then the coin gate and the fee</span></li>
-    <li><b>Fade</b><span>a subtractive white at full strength, which turns the screen black</span></li>
-    <li><b>Warp</b><span>the door warp into mode 24</span></li>
+<section class="doc-section" id="damage-example" data-doc="-">
+  <h2>What decides a hit</h2>
+  <p>Against a random answer, any button wins, draws or loses one time in three. An opponent is not always random: half the time it starts a fixed pattern and plays it to the end, and a pattern you recognise can be countered button by button.</p>
+  <p>How much a hit takes depends on both fighters and on the streak. This is the first hit of the figure:</p>
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>Step</th><th>Rule</th><th class="num">Result</th></tr></thead>
+    <tbody>
+      <tr><td>Attack</td><td>power 10, raised by the winner&rsquo;s ATK of 20%</td><td class="num">12</td></tr>
+      <tr><td>Defence</td><td>200 minus the loser&rsquo;s modifier of 100, itself raised by DEF of 10%</td><td class="num">90</td></tr>
+      <tr><td>Hit</td><td>12 &times; 90 &times; 32 / 100</td><td class="num">345</td></tr>
+      <tr><td>Streak</td><td>first hit &minus;64, second 0, third +64, and so on</td><td class="num">281</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A fighter low on HP can also land a <em>critical</em>, which ignores all of this and takes 128 times the attack&rsquo;s power, 1280 here. It becomes possible below 640 HP, a fifth of the bar.</p>
+  <p class="provenance">The formula and its inputs are under <a href="#damage">damage</a>. The three numbers are invented but lie in the range of the disc&rsquo;s fighters.</p>
+</section>
+
+<section class="doc-section" id="round" data-doc="round-state-machine-fun_801d3468">
+  <h2>Rounds, results and damage</h2>
+  <p>A match is won by the first fighter to win two rounds. A round is a series of exchanges. In an exchange each fighter commits at most one attack. The exchange stays undecided until both have committed, and its damage is applied (booked) on the frame the winner&rsquo;s strike lands.</p>
+  <figure class="diagram">
+    <svg viewBox="200 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The round state machine: setup, banners, open, committed, finisher, round over.">
+      <defs><marker id="bkf-a2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="430" y="16" width="190" height="48" rx="4"/>
+      <text class="dg-label" x="525" y="37">Setup</text>
+      <text class="dg-sub" x="525" y="53">HP 0xC80, seated</text>
+      <rect class="dg-node" x="430" y="82" width="190" height="48" rx="4"/>
+      <text class="dg-label" x="525" y="103">Banners</text>
+      <text class="dg-sub" x="525" y="119">ROUND / READY / FIGHT</text>
+      <path class="dg-edge" d="M525 64 L525 80" marker-end="url(#bkf-a2)"/>
+      <rect class="dg-node-accent" x="430" y="148" width="190" height="48" rx="4"/>
+      <text class="dg-label" x="525" y="169">Open</text>
+      <text class="dg-sub" x="525" y="185">you throw, it answers</text>
+      <path class="dg-edge" d="M525 130 L525 146" marker-end="url(#bkf-a2)"/>
+      <rect class="dg-node" x="430" y="214" width="190" height="48" rx="4"/>
+      <text class="dg-label" x="525" y="235">Committed</text>
+      <text class="dg-sub" x="525" y="251">waits for the strike</text>
+      <path class="dg-edge" d="M525 196 L525 212" marker-end="url(#bkf-a2)"/>
+      <path class="dg-edge-dim" d="M430 238 L408 238 L408 172 L428 172" marker-end="url(#bkf-a2)"/>
+      <rect class="dg-node-warn" x="670" y="82" width="190" height="48" rx="4"/>
+      <text class="dg-label" x="765" y="103">Finisher</text>
+      <text class="dg-sub" x="765" y="119">one HP at 0: auto special</text>
+      <rect class="dg-node-ok" x="670" y="148" width="190" height="48" rx="4"/>
+      <text class="dg-label" x="765" y="169">Round over</text>
+      <text class="dg-sub" x="765" y="185">hold 0xB5 frames</text>
+      <path class="dg-edge" d="M620 160 L645 160 L645 106 L668 106" marker-end="url(#bkf-a2)"/>
+      <path class="dg-edge" d="M765 130 L765 146" marker-end="url(#bkf-a2)"/>
+      <path class="dg-edge-dim" d="M620 184 L668 184" marker-end="url(#bkf-a2)"/>
+      <text class="dg-edge-label" x="626" y="204">both HP at 0</text>
+      <path class="dg-edge-dim" d="M765 196 L765 280 L400 280 L400 40 L428 40" marker-end="url(#bkf-a2)"/>
+      <text class="dg-edge-label" x="580" y="274">match open: next round</text>
+    </svg>
+    <figcaption>A committed exchange returns to Open once its damage is booked. A round does not end when HP reaches zero. The other fighter then commits the special automatically, and its last keyframe credits the round. The round-over hold runs <code>0xB5</code> frames from the deciding exchange; during it, HP and the result banner do not change. After a double KO neither fighter is knocked down, so exchanges continue during the hold: both fighters keep exchanging attacks under the DRAW banner until the next round&rsquo;s setup, in retail and in both play hosts. The pause menu (Select or Triangle) is not drawn.</figcaption>
+  </figure>
+  <h3>Exchange result</h3>
+  <p>The resolver tests in a fixed order: a special on either side wins (P1 checked first); both idle, or either side still mid-commit, is undecided; equal types draw; otherwise the beats relation.</p>
+  <p>In a draw both fighters take damage. An attack cannot hit a fighter who has not committed one.</p>
+  <p>The resolver also has a settle timer, but the overlay never stores a positive value to it, so the timing of exchanges depends only on the clips.</p>
+
+  <details class="disclosure">
+    <summary>Every pairing, idle and special included</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>P1 \ P2</th><th><code>0</code> idle</th><th><code>1</code> Square</th><th><code>2</code> Circle</th><th><code>3</code> Cross</th><th><code>4</code> special</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code> idle</td><td>undecided</td><td>undecided</td><td>undecided</td><td>undecided</td><td><strong>P2</strong></td></tr>
+      <tr><td><code>1</code> Square</td><td>undecided</td><td>draw</td><td><strong>P2</strong></td><td><strong>P1</strong></td><td><strong>P2</strong></td></tr>
+      <tr><td><code>2</code> Circle</td><td>undecided</td><td><strong>P1</strong></td><td>draw</td><td><strong>P2</strong></td><td><strong>P2</strong></td></tr>
+      <tr><td><code>3</code> Cross</td><td>undecided</td><td><strong>P2</strong></td><td><strong>P1</strong></td><td>draw</td><td><strong>P2</strong></td></tr>
+      <tr><td><code>4</code> special</td><td><strong>P1</strong></td><td><strong>P1</strong></td><td><strong>P1</strong></td><td><strong>P1</strong></td><td><strong>P1</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <h3 id="damage">Damage</h3>
+  <p>The winner&rsquo;s attack power is raised by the winner&rsquo;s ATK and reduced by the loser&rsquo;s DEF and damage modifier. A term for consecutive hits is then added:</p>
+<pre><code>hit = power + power * ATK / 100
+dmg = (hit * (200 - (mod + mod * DEF / 100)) * 0x20) / 100  +  (combo - 1) * 0x40
+
+critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Input</th><th>Where it comes from</th></tr></thead>
+    <tbody>
+      <tr><td><code>power</code></td><td>the winning attack&rsquo;s action record <code>+0x18</code></td></tr>
+      <tr><td><code>ATK</code></td><td>the <strong>winner&rsquo;s</strong> roster record, one of three values picked by the winner&rsquo;s HP tier</td></tr>
+      <tr><td><code>DEF</code></td><td>the <strong>loser&rsquo;s</strong> roster record, one of three values picked by the loser&rsquo;s HP tier</td></tr>
+      <tr><td><code>mod</code></td><td>the loser&rsquo;s roster damage modifier <code>+0x24</code></td></tr>
+      <tr><td><code>combo</code></td><td>the loser&rsquo;s count of consecutive hits taken; it starts at 0, rises after every hit, and clears when that fighter wins an exchange or finishes a clip</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="diagram">
+    <svg viewBox="-110 0 860 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HP from 0 to 0xC80 (3200). ATK and DEF tier 2 below 0x3C1, tier 1 from 0x3C1 to 0x8C0, tier 0 from 0x8C1 up. The critical roll is armed only above 0 and below 0x280.">
+      <text class="dg-sub dg-start" x="40" y="22">stat tier (ATK and DEF)</text>
+      <rect class="dg-node-warn" x="40" y="30" width="168" height="32" rx="2"/>
+      <text class="dg-label" x="124" y="51">tier [2]</text>
+      <rect class="dg-node" x="208" y="30" width="224" height="32" rx="2"/>
+      <text class="dg-label" x="320" y="51">tier [1]</text>
+      <rect class="dg-node-accent" x="432" y="30" width="168" height="32" rx="2"/>
+      <text class="dg-label" x="516" y="51">tier [0]</text>
+      <text class="dg-sub dg-start" x="40" y="90">critical roll</text>
+      <rect class="dg-node-warn" x="40" y="98" width="112" height="32" rx="2"/>
+      <text class="dg-label" x="96" y="119">armed</text>
+      <rect class="dg-group" x="152" y="98" width="448" height="32" rx="2"/>
+      <text class="dg-sub" x="376" y="119">no roll</text>
+      <path class="dg-edge-dim" d="M40 142 L600 142"/>
+      <path class="dg-edge" d="M40 136 L40 150 M152 136 L152 150 M208 136 L208 150 M432 136 L432 150 M600 136 L600 150"/>
+      <text class="dg-sub" x="40" y="166">0</text>
+      <text class="dg-sub" x="152" y="166">0x280</text>
+      <text class="dg-sub" x="208" y="182">0x3C1</text>
+      <text class="dg-sub" x="432" y="166">0x8C1</text>
+      <text class="dg-sub" x="600" y="166">0xC80</text>
+      <text class="dg-sub" x="40" y="182">KO</text>
+      <text class="dg-sub" x="600" y="182">full HP</text>
+    </svg>
+    <figcaption>Both scales are the same fighter&rsquo;s own HP, drawn to scale. The VITAL bar on the HUD is one pixel per 32 HP, so a full bar is 100 pixels and the critical band is its last 20.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><strong>Critical hits.</strong> A fighter whose HP is above 0 and below <code>0x280</code> rolls <code>rand() % 100</code> against the chance in its roster record at <code>+0x34</code>. A success sets a critical-pending flag. The next exchange that fighter wins does <code>power &lt;&lt; 7</code> instead of the formula.</li>
+    <li><strong>Consecutive hits.</strong> Each hit on the same loser does <code>0x40</code> (64) more than the one before. The count is read before it is raised, so the first hit of a streak gets <code>-0x40</code>, the second nothing and the third <code>+0x40</code>.</li>
+    <li><strong>Hit reactions.</strong> A hit reduces HP (floored at 0, and only while HP is above 0), pushes the loser back <code>0x20</code> world units and plays their hit clip, or the knockdown when the landed keyframe is the special&rsquo;s last.</li>
+    <li><strong>The special does no damage.</strong> Its power is 0 for all seventeen fighters, and it runs only against a fighter already at 0 HP, so the combo term has no effect either. It only credits the round win, on its final keyframe. The port applies 0 damage for an exchange won by a special.</li>
+  </ul>
+  <p class="provenance">Damage <code>FUN_801D3B18</code>, critical <code>FUN_801D6660</code>, resolver <code>FUN_801D3A14</code>. The constants (<code>0x20</code>, <code>0x40</code>, <code>&lt;&lt; 7</code>, the HP thresholds) are immediates in the dump; a debug printf labels the <code>+0x38</code> family <code>atk</code>, which identifies ATK and DEF.</p>
+</section>
+
+<section class="doc-section" id="combat-tick" data-doc="combat-tick-fun_801d3f44">
+  <h2>The opponents and the timing of attacks</h2>
+  <h3>CPU timing</h3>
+  <p>The opponent attacks only when you do, on the same frame and without knowledge of your choice. If you do not press anything, nothing happens and you are not attacked.</p>
+  <p>The opponent can attack out of its own hit reaction, but the player cannot: your buttons are ignored until the reaction clip ends. You can start an attack from the idle clip, or straight after a hit of yours has been booked, so winning attacks can be chained. The two committed attacks are kept after a booking, so an attack with a second strike frame can hit twice in one exchange.</p>
+  <h3>CPU attack choice</h3>
+  <p>Each opponent mixes random attacks with a stored pattern: a NUL-terminated byte list in its roster record at <code>+0x4C</code>. Every pick:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Roll</b><span><code>roll = rand() % 6</code></span></li>
+    <li><b>Pattern running?</b><span>if the pattern cursor is not zero, step it back one and throw <code>(pattern[cursor] - 1) % 3 + 1</code>, whatever the roll</span></li>
+    <li><b>Random</b><span>otherwise, a roll below 3 throws <code>roll % 3 + 1</code>: one of the three attacks, uniformly</span></li>
+    <li><b>Start the pattern</b><span>otherwise, if the pattern is not empty, set the cursor to its length and throw from its <strong>last</strong> byte; an empty pattern falls back to random</span></li>
   </ol>
-  <p>When the game returns from the cabinet, the same record runs a second time. This return pass fades the screen back in, makes the player stand up and moves them off the stool. The scene&rsquo;s system script starts it: it checks the six seat flags, clears the one that is set and runs that cabinet&rsquo;s record again once the field is loaded.</p>
-  <p>The port runs both passes on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page) through the field-VM talk runner. It draws no field colour fade while a minigame is running, so the fade does not cover the duel.</p>
+  <p>When no pattern is running, there is a three-in-six chance of a random attack and a three-in-six chance of starting the pattern. The pattern then plays from its last byte to its first whatever the later rolls are. The CPU&rsquo;s specials are automatic, as the player&rsquo;s are. A developer branch, unreachable on retail, can instead remap the opponent to counter the player&rsquo;s committed input.</p>
+  <p>Three buttons start the three attacks. The fourth type, the special, starts automatically.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Button</th><th>Type</th><th>Beats</th><th>Loses to</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Square</strong></td><td class="num">1</td><td>Cross</td><td>Circle</td></tr>
+      <tr><td><strong>Circle</strong></td><td class="num">2</td><td>Square</td><td>Cross</td></tr>
+      <tr><td><strong>Cross</strong></td><td class="num">3</td><td>Circle</td><td>Square</td></tr>
+      <tr><td>(automatic)</td><td class="num">4</td><td>everything</td><td>-</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The player&rsquo;s throw responds to a button press and ignores a held button. The special starts for a fighter whose HP is above zero while the opponent&rsquo;s is zero, if the round is not already decided. It plays its clip, creates the afterimage and slows the duel down.</p>
+  <h3>Strike timing</h3>
+  <p>An exchange is booked on the frame the winner&rsquo;s clip passes its <strong>strike keyframe</strong>. Every attack and special in the action tables carries at least one strike frame, each in <code>0..=64</code> clip frames, in order. Each tick the clip cursor advances by the action&rsquo;s speed; the range it covered is checked against the strike frames, and a match triggers the booking. A slower attack therefore lands later even when it wins.</p>
+  <ul class="bullets">
+    <li><strong>Slow motion.</strong> A special commit lowers the rate divisor from 8 to 4, which halves both fighters&rsquo; steps for the rest of the round. The impact effects use the same divisor and slow down too.</li>
+    <li><strong>Display clips.</strong> The clip a fighter shows is separate from the exchange logic. An attack plays to its last frame even after its exchange is booked, then drops to the idle; a hit reaction plays out, holds one tick and idles; a knockdown holds until the next round setup.</li>
+  </ul>
+  <details class="disclosure">
+    <summary>Frame rate</summary>
+    <div class="disclosure-body">
+  <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (display refreshes, a sixtieth of a second each) one game frame lasts.</p>
+  <p id="frame-pacing">The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so without speech the duel runs one game frame per vsync.</p>
+  <p>The announcer slows it down. Every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>While this plays</th><th>One game frame every</th></tr></thead>
+    <tbody>
+      <tr><td>the round&rsquo;s intro and the first second of the duel</td><td>three vsyncs</td></tr>
+      <tr><td>the finishing special&rsquo;s KO line</td><td>four or five vsyncs</td></tr>
+      <tr><td>the special&rsquo;s afterimages</td><td>two vsyncs</td></tr>
+    </tbody>
+  </table>
+  <p>The game advances by the frame step each time, so a round lasts about as long either way. The step does change when frames occur, and therefore whether a press arrives in time to chain the next attack.</p>
+  <p>The port applies the same rule to an estimated cost of each frame, made from a count of the duel&rsquo;s instructions and the times at which the announcer speaks. The cost of the CD polls follows the battle&rsquo;s CD timing setting. In play it is that of a console, where the polls take a sixteenth of the CPU and the cabinet stays at one vsync per frame. In comparisons with emulator recordings it is that of PCSX-Redux.</p>
+    </div>
+  </details>
+  <p class="provenance">Combat tick <code>FUN_801D3F44</code> (slot-0 branch for the buttons), keyframe lookup <code>FUN_801D6E5C</code>, CPU pick <code>FUN_801D487C</code>; port <code>BakaFight::ai_pick</code> on a BIOS-<code>rand</code> stream.</p>
+</section>
+
+<section class="doc-section" id="ladder" data-doc="-">
+  <h2>Opponents, secret opponents and the pot</h2>
+  <p>Opponents come in a fixed order. Each win adds the opponent&rsquo;s prize to the pot.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The ladder. Stages 2 to 13 serve roster ids 5 to 16, prize gold rising. Clearing stage 5 with a running score above 250,000 inserts roster 3; clearing stage 13 above 700,000 inserts roster 4. After stage 13 the counter sets the all-clear flag and wraps to 0, so a second lap serves roster 3 and 4.">
+      <defs><marker id="bkf-a3" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="30" y="18">stage</text>
+      <text class="dg-sub dg-start" x="30" y="100">roster id</text>
+      <g>
+        <rect class="dg-node" x="30" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="60" y="46">2</text><text class="dg-label" x="60" y="72">5</text>
+        <rect class="dg-node" x="98" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="128" y="46">3</text><text class="dg-label" x="128" y="72">6</text>
+        <rect class="dg-node" x="166" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="196" y="46">4</text><text class="dg-label" x="196" y="72">7</text>
+        <rect class="dg-node-accent" x="234" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="264" y="46">5</text><text class="dg-label" x="264" y="72">8</text>
+        <rect class="dg-node" x="302" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="332" y="46">6</text><text class="dg-label" x="332" y="72">9</text>
+        <rect class="dg-node" x="370" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="400" y="46">7</text><text class="dg-label" x="400" y="72">10</text>
+        <rect class="dg-node" x="438" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="468" y="46">8</text><text class="dg-label" x="468" y="72">11</text>
+        <rect class="dg-node" x="506" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="536" y="46">9</text><text class="dg-label" x="536" y="72">12</text>
+        <rect class="dg-node" x="574" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="604" y="46">10</text><text class="dg-label" x="604" y="72">13</text>
+        <rect class="dg-node" x="642" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="672" y="46">11</text><text class="dg-label" x="672" y="72">14</text>
+        <rect class="dg-node" x="710" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="740" y="46">12</text><text class="dg-label" x="740" y="72">15</text>
+        <rect class="dg-node-accent" x="778" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="808" y="46">13</text><text class="dg-label" x="808" y="72">16</text>
+      </g>
+      <path class="dg-edge-dim" d="M30 110 L830 110" marker-end="url(#bkf-a3)"/>
+      <text class="dg-edge-label" x="430" y="104" text-anchor="middle">prize gold strictly rising across the first lap</text>
+      <path class="dg-edge" d="M264 84 L264 148" marker-end="url(#bkf-a3)"/>
+      <rect class="dg-node-warn" x="184" y="150" width="160" height="48" rx="4"/>
+      <text class="dg-label" x="264" y="171">secret: roster 3</text>
+      <text class="dg-sub" x="264" y="187">score &gt; 250,000</text>
+      <path class="dg-edge" d="M808 84 L808 148" marker-end="url(#bkf-a3)"/>
+      <rect class="dg-node-warn" x="700" y="150" width="160" height="48" rx="4"/>
+      <text class="dg-label" x="780" y="171">secret: roster 4</text>
+      <text class="dg-sub" x="780" y="187">score &gt; 700,000</text>
+      <rect class="dg-node-ok" x="400" y="150" width="240" height="48" rx="4"/>
+      <text class="dg-label" x="520" y="171">past stage 13: all stage clear</text>
+      <text class="dg-sub" x="520" y="187">wraps to 0: lap 2 opens on 3, 4</text>
+      <text class="dg-sub dg-start" x="30" y="228">the stage counter is seeded to 2 each visit; roster = stage + 3</text>
+    </svg>
+    <figcaption>The twelve rungs served first are roster ids 5 to 16. Roster ids 0 to 2 are the party; 3 and 4 are the two secret opponents announced by the victory screen (&ldquo;ALL STAGE CLEAR! ... IT&rsquo;S NOT OVER YET&rdquo;). They appear through the score test during a run or on a second lap.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><strong>Start.</strong> Every visit starts at roster 5. The stage counter is seeded to 2, steps once per cleared stage, and on reaching <code>0xE</code> raises the all-clear flag and wraps to 0.</li>
+    <li><strong>All-clear sequence.</strong> States <code>0xFA</code>..<code>0xFE</code> remove both fighters and place roster 4 in the player&rsquo;s position in its idle clip (tick <code>FUN_801D6F18</code>), darkened by a full-screen subtractive quad behind &ldquo;IT&rsquo;S NOT OVER YET.&rdquo; If both secret opponents have already been fought, the arena is empty instead. The timing is under <a href="minigame-baka-fighter-presentation.html#case-notes">case notes</a>.</li>
+    <li><strong>Secret opponents.</strong> After a won match the cabinet tests the running high score for the stage just cleared: stage 5 above 250,000 arms roster 3, stage 13 above 700,000 arms roster 4. Both comparisons are strict, so a score exactly on the threshold does not qualify. When a secret opponent is selected, the stage counter does not advance, so the secret match is inserted between two ordinary ones. The selection is cleared when the opponent is loaded.</li>
+    <li><strong>Screen wash.</strong> While a flag is set, the cabinet does not clear the frame: a subtractive full-screen quad darkens what the buffer still holds, so anything that moves leaves a trail. It is up during the challenger&rsquo;s announcement and from the loading of the secret match until its opening camera move. The port draws it in PSX mode; with the default renderer the frame is cleared and the trail is missing.</li>
+    <li><strong>Adding to the pot.</strong> After a won match the opponent&rsquo;s coin prize (roster record <code>+0x20</code>) goes to the tally, which moves it into the pot. No other state adds to the pot.</li>
+    <li><strong>Losing.</strong> GAME OVER sets the pot to zero on its first frame, before its banner appears.</li>
+    <li><strong>Payment.</strong> The exit adds the pot to the casino coin bank. The pot is in casino coins. Nothing else from a visit is kept.</li>
+  </ul>
+  <p>The fighters&rsquo; names, prizes, stats and patterns decode from the disc (roster parser <code>legaia_minigame_formats::baka_opponents</code>) and are not reproduced here; the <a href="../minigames.html#baka-fighter">minigames page</a> reads them from your disc.</p>
+</section>
+
+<section class="doc-section" id="scoring" data-doc="-">
+  <h2>Score and the tally</h2>
+  <p>A won match ends on a tally of four counters. Three are added to the running high score, which the test for secret opponents reads. The fourth is the coin prize, which is added to the pot.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Row</th><th>What it adds</th><th>Drains into</th></tr></thead>
+    <tbody>
+      <tr><td>Match bonus</td><td><strong>30,000</strong> when the opponent won no round (a shutout), else <strong>20,000</strong></td><td>high score</td></tr>
+      <tr><td>Combo bonus</td><td>per resolved hit, a table cell keyed by the longest streak you have landed, clamped at <code>0x13</code> (20 rows)</td><td>high score</td></tr>
+      <tr><td>HP clear bonus</td><td>per resolved hit, <strong>50,000</strong> at full HP <code>0xC80</code>, else a table cell keyed by <code>hp / 0x140</code> (11 rows)</td><td>high score</td></tr>
+      <tr><td>Coin prize</td><td>the rung&rsquo;s prize, roster record <code>+0x20</code></td><td>the pot</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The rows are counted one after another, with a tick sound for every step. A row fades in once the row above it is empty, so a row of zero lets the next one appear early. A row moves a fifth of what is left per frame while more than 5 remain, half while 3 to 5 remain, and one below that. Pressing any face button moves the whole remainder at once.</p>
+  <p>The combo row reads the running maximum of the opponent&rsquo;s hits-taken counter, which the HUD stores once a frame. It is the longest streak you have landed.</p>
+  <p class="provenance">Tally <code>FUN_801D239C</code>, drain step <code>FUN_801D6710</code>, per-exchange accumulator <code>FUN_801D2A28</code>, combo / HP tables <code>DAT_801D70C4</code> / <code>DAT_801D711C</code> (overlay rodata, no terminators). The same drain step is linked into the <a href="minigame-muscle-dome.html">Muscle Dome</a> hub.</p>
+</section>
+
+<section class="doc-section" id="tips" data-doc="-">
+  <h2>Playing tips</h2>
+  
+  <ul class="bullets">
+    <li>Circle beats Square, Cross beats Circle and Square beats Cross. In a draw both fighters take damage.</li>
+    <li>Half the time, a CPU with no pattern running starts its pattern and then plays all of it. A sequence that an opponent repeats is its pattern, so counter each attack in order until it ends.</li>
+    <li>Each hit of a streak does <code>0x40</code> more than the one before, and the longest streak you land also feeds the combo score row. The streak ends when the opponent wins an exchange or finishes a clip.</li>
+    <li>Below <code>0x280</code> HP a fighter, including the opponent, can roll a critical hit. Finish an opponent in that range quickly.</li>
+    <li>A match where the opponent won no round tallies 30,000 instead of 20,000, and a round in which you take no damage raises PERFECT!!.</li>
+    <li>NEXT GAME puts the whole pot at stake, and one lost match forfeits it. Coins reach the bank only through PAY OUT.</li>
+    <li>To meet the secret opponents, the running high score must be above 250,000 when you clear stage 5 (the fourth opponent) and above 700,000 when you clear stage 13.</li>
+    <li>Hold any face button during the tally to skip the count.</li>
+    <li>Hold Triangle while a round is being set up and a ring girl walks on, poses with a wink and walks off.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="cabinet" data-doc="cabinet-state-machine-fun_801cf388">
-  <h2>Cabinet states</h2>
+  <h2>Screens and menus</h2>
   <p>The cabinet is a state machine with one state word and 37 branch targets. It covers the attract screen, player select, the set-up for each opponent, the round banners, the duel, the win, lose and all-clear sequences, the NEXT GAME / PAY OUT menu, the pause menu and an unreachable developer menu. A round is in progress only in state <code>0x64</code>.</p>
+  <details class="disclosure">
+    <summary>The states and their order</summary>
+    <div class="disclosure-body">
   <figure class="diagram">
     <svg viewBox="0 0 930 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The cabinet's flow. Attract, player select, install opponent, round setup and READY / FIGHT lead into the duel. The duel loops back to round setup for the next round and can open the pause menu. A won match goes to the flourish and tally, then the NEXT GAME / PAY OUT menu: NEXT GAME reloads and installs the next opponent, PAY OUT exits and banks the pot. A lost match goes to GAME OVER, which zeroes the pot before exiting. The all-clear sequence also exits.">
       <defs><marker id="bkf-a1" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -65,7 +355,7 @@
       <text class="dg-label" x="645" y="41">Round setup</text>
       <text class="dg-sub" x="645" y="57">0x32: HP to 0xC80</text>
       <rect class="dg-node" x="750" y="20" width="160" height="48" rx="4"/>
-      <text class="dg-label" x="830" y="41">ROUND / READY / FIGHT</text>
+      <text class="dg-label" x="830" y="41">Round banners</text>
       <text class="dg-sub" x="830" y="57">0x33..0x38</text>
       <path class="dg-edge" d="M170 44 L193 44" marker-end="url(#bkf-a1)"/>
       <path class="dg-edge" d="M355 44 L378 44" marker-end="url(#bkf-a1)"/>
@@ -120,15 +410,17 @@
     </svg>
     <figcaption>Every exit runs through <code>0x1F4</code>, the only state that banks the pot. GAME OVER zeroes the pot on its first frame, before its banner spawns, so a lost match exits with nothing. Not drawn: the secret opponent&rsquo;s own tally (<code>0x6D</code>), which replaces the ordinary tally exit when a secret rung was armed and also leads to the reload, and the How to Play screen (<code>0xC0</code>) under the pause menu.</figcaption>
   </figure>
+    </div>
+  </details>
   <h3>Front end</h3>
   <ul class="bullets">
     <li><strong>Attract.</strong> The title card has its own animation clock, and PRESS START blinks. Start, Cross or L1 leaves it.</li>
     <li><strong>Player select.</strong> Vahn, Noa and Gala stand in the walled arena; left / right moves the cursor (wrapping both ways) and the two fighters not under it dim halfway toward black. Left and Right respond to a press and also to a direction held for 32 vsyncs (<code>_DAT_8007B938</code>), after which the cursor moves every frame with a sound for each step. Confirm is Cross or L1, and responds only to a press.</li>
     <li><strong>Effect of the choice.</strong> Each party member has their own roster record, with their own stats, action table, strike clips and special camera.</li>
   </ul>
-  <p>The player select draws one random number for a line-up highlight that is never shown. It still affects the duel, because it moves the random sequence on by one step. The port makes the same draw (<a href="#case-notes">case notes</a>).</p>
+  <p>The player select draws one random number for a line-up highlight that is never shown. It still affects the duel, because it moves the random sequence on by one step. The port makes the same draw (<a href="minigame-baka-fighter-presentation.html#case-notes">case notes</a>).</p>
   <h3>Before each round</h3>
-  <p>Before every round, state <code>0x38</code> flashes the &ldquo;FIGHT!&rdquo; card at the screen centre with its announcer line, fading in over 32 steps and out over the next 16. The ROUND banner and the round-result banners are under <a href="#duel-hud">HUD and banners</a>.</p>
+  <p>Before every round, state <code>0x38</code> flashes the &ldquo;FIGHT!&rdquo; card at the screen centre with its announcer line, fading in over 32 steps and out over the next 16. The ROUND banner and the round-result banners are under <a href="minigame-baka-fighter-presentation.html#duel-hud">HUD and banners</a>.</p>
   <h3>NEXT GAME / PAY OUT</h3>
   <p>After a won match and its tally, a two-way menu offers NEXT GAME (fight the next rung, with the pot at stake) or PAY OUT (bank the pot and leave). The pot shows under it as a GET COIN readout. The menu&rsquo;s cursor wraps both ways, and the menu disappears one frame after NEXT GAME is chosen.</p>
   <h3>Pause menu</h3>
@@ -158,440 +450,63 @@
   </details>
 </section>
 
-<section class="doc-section" id="round" data-doc="round-state-machine-fun_801d3468">
-  <h2>Rounds and exchanges</h2>
-  <p>A match is won by the first fighter to win two rounds. A round is a series of exchanges. In an exchange each fighter commits at most one attack. The exchange stays undecided until both have committed, and its damage is applied (booked) on the frame the winner&rsquo;s strike lands.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: the exchange cycle. Square is type 1, Circle type 2, Cross type 3. Circle beats Square, Cross beats Circle, Square beats Cross; equal types draw. Type 4, the special, wins against anything. Right: the round state machine: setup, banners, open, committed, finisher, round over.">
-      <defs><marker id="bkf-a2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="135" y="15" width="110" height="50" rx="4"/>
-      <text class="dg-label" x="190" y="37">Square</text>
-      <text class="dg-sub" x="190" y="53">type 1</text>
-      <rect class="dg-node-accent" x="5" y="225" width="110" height="50" rx="4"/>
-      <text class="dg-label" x="60" y="247">Circle</text>
-      <text class="dg-sub" x="60" y="263">type 2</text>
-      <rect class="dg-node-accent" x="265" y="225" width="110" height="50" rx="4"/>
-      <text class="dg-label" x="320" y="247">Cross</text>
-      <text class="dg-sub" x="320" y="263">type 3</text>
-      <path class="dg-edge" d="M80 223 L170 67" marker-end="url(#bkf-a2)"/>
-      <text class="dg-edge-label" x="104" y="140" text-anchor="end">beats</text>
-      <path class="dg-edge" d="M210 67 L300 223" marker-end="url(#bkf-a2)"/>
-      <text class="dg-edge-label" x="276" y="140">beats</text>
-      <path class="dg-edge" d="M263 250 L117 250" marker-end="url(#bkf-a2)"/>
-      <text class="dg-edge-label" x="190" y="272" text-anchor="middle">beats</text>
-      <rect class="dg-node-warn" x="135" y="140" width="110" height="46" rx="4"/>
-      <text class="dg-label" x="190" y="160">type 4</text>
-      <text class="dg-sub" x="190" y="176">special: wins</text>
-      <rect class="dg-node" x="430" y="16" width="190" height="48" rx="4"/>
-      <text class="dg-label" x="525" y="37">Setup</text>
-      <text class="dg-sub" x="525" y="53">HP 0xC80, seated</text>
-      <rect class="dg-node" x="430" y="82" width="190" height="48" rx="4"/>
-      <text class="dg-label" x="525" y="103">Banners</text>
-      <text class="dg-sub" x="525" y="119">ROUND / READY / FIGHT</text>
-      <path class="dg-edge" d="M525 64 L525 80" marker-end="url(#bkf-a2)"/>
-      <rect class="dg-node-accent" x="430" y="148" width="190" height="48" rx="4"/>
-      <text class="dg-label" x="525" y="169">Open</text>
-      <text class="dg-sub" x="525" y="185">you throw, it answers</text>
-      <path class="dg-edge" d="M525 130 L525 146" marker-end="url(#bkf-a2)"/>
-      <rect class="dg-node" x="430" y="214" width="190" height="48" rx="4"/>
-      <text class="dg-label" x="525" y="235">Committed</text>
-      <text class="dg-sub" x="525" y="251">waits for the strike</text>
-      <path class="dg-edge" d="M525 196 L525 212" marker-end="url(#bkf-a2)"/>
-      <path class="dg-edge-dim" d="M430 238 L408 238 L408 172 L428 172" marker-end="url(#bkf-a2)"/>
-      <rect class="dg-node-warn" x="670" y="82" width="190" height="48" rx="4"/>
-      <text class="dg-label" x="765" y="103">Finisher</text>
-      <text class="dg-sub" x="765" y="119">one HP at 0: auto special</text>
-      <rect class="dg-node-ok" x="670" y="148" width="190" height="48" rx="4"/>
-      <text class="dg-label" x="765" y="169">Round over</text>
-      <text class="dg-sub" x="765" y="185">hold 0xB5 frames</text>
-      <path class="dg-edge" d="M620 160 L645 160 L645 106 L668 106" marker-end="url(#bkf-a2)"/>
-      <path class="dg-edge" d="M765 130 L765 146" marker-end="url(#bkf-a2)"/>
-      <path class="dg-edge-dim" d="M620 184 L668 184" marker-end="url(#bkf-a2)"/>
-      <text class="dg-edge-label" x="626" y="204">both HP at 0</text>
-      <path class="dg-edge-dim" d="M765 196 L765 280 L400 280 L400 40 L428 40" marker-end="url(#bkf-a2)"/>
-      <text class="dg-edge-label" x="580" y="274">match open: next round</text>
-    </svg>
-    <figcaption>A committed exchange returns to Open once its damage is booked. A round does not end when HP reaches zero. The other fighter then commits the special automatically, and its last keyframe credits the round. The round-over hold runs <code>0xB5</code> frames from the deciding exchange; during it, HP and the result banner do not change. After a double KO neither fighter is knocked down, so exchanges continue during the hold: both fighters keep exchanging attacks under the DRAW banner until the next round&rsquo;s setup, in retail and in both play hosts. The pause menu (Select or Triangle) is not drawn.</figcaption>
-  </figure>
-  <h3>Exchange result</h3>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>P1 \ P2</th><th><code>0</code> idle</th><th><code>1</code> Square</th><th><code>2</code> Circle</th><th><code>3</code> Cross</th><th><code>4</code> special</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code> idle</td><td>undecided</td><td>undecided</td><td>undecided</td><td>undecided</td><td><strong>P2</strong></td></tr>
-      <tr><td><code>1</code> Square</td><td>undecided</td><td>draw</td><td><strong>P2</strong></td><td><strong>P1</strong></td><td><strong>P2</strong></td></tr>
-      <tr><td><code>2</code> Circle</td><td>undecided</td><td><strong>P1</strong></td><td>draw</td><td><strong>P2</strong></td><td><strong>P2</strong></td></tr>
-      <tr><td><code>3</code> Cross</td><td>undecided</td><td><strong>P2</strong></td><td><strong>P1</strong></td><td>draw</td><td><strong>P2</strong></td></tr>
-      <tr><td><code>4</code> special</td><td><strong>P1</strong></td><td><strong>P1</strong></td><td><strong>P1</strong></td><td><strong>P1</strong></td><td><strong>P1</strong></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The resolver tests in a fixed order: a special on either side wins (P1 checked first); both idle, or either side still mid-commit, is undecided; equal types draw; otherwise the beats relation.</p>
-  <p>In a draw both fighters take damage. An attack cannot hit a fighter who has not committed one.</p>
-  <p>The resolver also has a settle timer, but the overlay never stores a positive value to it, so the timing of exchanges depends only on the clips.</p>
-
-  <h3>Damage</h3>
-  <p>The winner&rsquo;s attack power is raised by the winner&rsquo;s ATK and reduced by the loser&rsquo;s DEF and damage modifier. A term for consecutive hits is then added:</p>
-<pre><code>hit = power + power * ATK / 100
-dmg = (hit * (200 - (mod + mod * DEF / 100)) * 0x20) / 100  +  (combo - 1) * 0x40
-
-critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Input</th><th>Where it comes from</th></tr></thead>
-    <tbody>
-      <tr><td><code>power</code></td><td>the winning attack&rsquo;s action record <code>+0x18</code></td></tr>
-      <tr><td><code>ATK</code></td><td>the <strong>winner&rsquo;s</strong> roster record, one of three values picked by the winner&rsquo;s HP tier</td></tr>
-      <tr><td><code>DEF</code></td><td>the <strong>loser&rsquo;s</strong> roster record, one of three values picked by the loser&rsquo;s HP tier</td></tr>
-      <tr><td><code>mod</code></td><td>the loser&rsquo;s roster damage modifier <code>+0x24</code></td></tr>
-      <tr><td><code>combo</code></td><td>the loser&rsquo;s count of consecutive hits taken; it rises after every hit and clears when that fighter wins an exchange</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <figure class="diagram">
-    <svg viewBox="0 0 640 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HP from 0 to 0xC80 (3200). ATK and DEF tier 2 below 0x3C1, tier 1 from 0x3C1 to 0x8C0, tier 0 from 0x8C1 up. The critical roll is armed only above 0 and below 0x280.">
-      <text class="dg-sub dg-start" x="40" y="22">stat tier (ATK and DEF)</text>
-      <rect class="dg-node-warn" x="40" y="30" width="168" height="32" rx="2"/>
-      <text class="dg-label" x="124" y="51">tier [2]</text>
-      <rect class="dg-node" x="208" y="30" width="224" height="32" rx="2"/>
-      <text class="dg-label" x="320" y="51">tier [1]</text>
-      <rect class="dg-node-accent" x="432" y="30" width="168" height="32" rx="2"/>
-      <text class="dg-label" x="516" y="51">tier [0]</text>
-      <text class="dg-sub dg-start" x="40" y="90">critical roll</text>
-      <rect class="dg-node-warn" x="40" y="98" width="112" height="32" rx="2"/>
-      <text class="dg-label" x="96" y="119">armed</text>
-      <rect class="dg-group" x="152" y="98" width="448" height="32" rx="2"/>
-      <text class="dg-sub" x="376" y="119">no roll</text>
-      <path class="dg-edge-dim" d="M40 142 L600 142"/>
-      <path class="dg-edge" d="M40 136 L40 150 M152 136 L152 150 M208 136 L208 150 M432 136 L432 150 M600 136 L600 150"/>
-      <text class="dg-sub" x="40" y="166">0</text>
-      <text class="dg-sub" x="152" y="166">0x280</text>
-      <text class="dg-sub" x="208" y="182">0x3C1</text>
-      <text class="dg-sub" x="432" y="166">0x8C1</text>
-      <text class="dg-sub" x="600" y="166">0xC80</text>
-      <text class="dg-sub" x="40" y="182">KO</text>
-      <text class="dg-sub" x="600" y="182">full HP</text>
-    </svg>
-    <figcaption>Both scales are the same fighter&rsquo;s own HP, drawn to scale. The VITAL bar on the HUD is one pixel per 32 HP, so a full bar is 100 pixels and the critical band is its last 20.</figcaption>
-  </figure>
-  <ul class="bullets">
-    <li><strong>Critical hits.</strong> A fighter whose HP is above 0 and below <code>0x280</code> rolls <code>rand() % 100</code> against the chance in its roster record at <code>+0x34</code>. A success sets a critical-pending flag. The next exchange that fighter wins does <code>power &lt;&lt; 7</code> instead of the formula.</li>
-    <li><strong>Consecutive hits.</strong> Each extra consecutive hit on the same loser adds <code>0x40</code> (64) on top: the second hit of a streak gets <code>+0x40</code>, the third <code>+0x80</code>.</li>
-    <li><strong>Hit reactions.</strong> A hit reduces HP (floored at 0, and only while HP is above 0), pushes the loser back <code>0x20</code> world units and plays their hit clip, or the knockdown when the landed keyframe is the special&rsquo;s last.</li>
-    <li><strong>The special does no damage.</strong> Its power is 0 for all seventeen fighters, and it runs only against a fighter already at 0 HP, so the combo term has no effect either. It only credits the round win, on its final keyframe. The port applies 0 damage for an exchange won by a special.</li>
-  </ul>
-  <p class="dg-note">Damage <code>FUN_801D3B18</code>, critical <code>FUN_801D6660</code>, resolver <code>FUN_801D3A14</code>. The constants (<code>0x20</code>, <code>0x40</code>, <code>&lt;&lt; 7</code>, the HP thresholds) are immediates in the dump; a debug printf labels the <code>+0x38</code> family <code>atk</code>, which identifies ATK and DEF.</p>
-</section>
-
-<section class="doc-section" id="combat-tick" data-doc="combat-tick-fun_801d3f44">
-  <h2>Attacks, timing and the CPU</h2>
-  <p>Three buttons start the three attacks. The fourth type, the special, starts automatically.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Button</th><th>Type</th><th>Beats</th><th>Loses to</th></tr></thead>
-    <tbody>
-      <tr><td><strong>Square</strong></td><td class="num">1</td><td>Cross</td><td>Circle</td></tr>
-      <tr><td><strong>Circle</strong></td><td class="num">2</td><td>Square</td><td>Cross</td></tr>
-      <tr><td><strong>Cross</strong></td><td class="num">3</td><td>Circle</td><td>Square</td></tr>
-      <tr><td>(automatic)</td><td class="num">4</td><td>everything</td><td>-</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The player&rsquo;s throw responds to a button press and ignores a held button. The special starts for a fighter whose HP is above zero while the opponent&rsquo;s is zero, if the round is not already decided. It plays its clip, creates the afterimage and slows the duel down.</p>
-  <h3>Strike timing</h3>
-  <p>An exchange is booked on the frame the winner&rsquo;s clip passes its <strong>strike keyframe</strong>. Every attack and special in the action tables carries at least one strike frame, each in <code>0..=64</code> clip frames, in order. Each tick the clip cursor advances by the action&rsquo;s speed; the range it covered is checked against the strike frames, and a match triggers the booking. A slower attack therefore lands later even when it wins.</p>
-  <ul class="bullets">
-    <li><strong>Slow motion.</strong> A special commit lowers the rate divisor from 8 to 4, which halves both fighters&rsquo; steps for the rest of the round. The impact effects use the same divisor and slow down too.</li>
-    <li><strong>Display clips.</strong> The clip a fighter shows is separate from the exchange logic. An attack plays to its last frame even after its exchange is booked, then drops to the idle; a hit reaction plays out, holds one tick and idles; a knockdown holds until the next round setup.</li>
-  </ul>
-  <h3>Frame rate</h3>
-  <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (display refreshes, a sixtieth of a second each) one game frame lasts.</p>
-  <p id="frame-pacing">The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so without speech the duel runs one game frame per vsync.</p>
-  <p>The announcer slows it down. Every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux:</p>
-  <table class="data-table compact narrow">
-    <thead><tr><th>While this plays</th><th>One game frame every</th></tr></thead>
-    <tbody>
-      <tr><td>the round&rsquo;s intro and the first second of the duel</td><td>three vsyncs</td></tr>
-      <tr><td>the finishing special&rsquo;s KO line</td><td>four or five vsyncs</td></tr>
-      <tr><td>the special&rsquo;s afterimages</td><td>two vsyncs</td></tr>
-    </tbody>
-  </table>
-  <p>The game advances by the frame step each time, so a round lasts about as long either way. The step does change when frames occur, and therefore whether a press arrives in time to chain the next attack.</p>
-  <p>The port applies the same rule to an estimated cost of each frame, made from a count of the duel&rsquo;s instructions and the times at which the announcer speaks. The cost of the CD polls follows the battle&rsquo;s CD timing setting. In play it is that of a console, where the polls take a sixteenth of the CPU and the cabinet stays at one vsync per frame. In comparisons with emulator recordings it is that of PCSX-Redux.</p>
-  <h3>CPU timing</h3>
-  <p>The opponent attacks only when you do, on the same frame and without knowledge of your choice. If you do not press anything, nothing happens and you are not attacked.</p>
-  <p>The opponent can attack out of its own hit reaction, but the player cannot: your buttons are ignored until the reaction clip ends. You can start an attack from the idle clip, or straight after a hit of yours has been booked, so winning attacks can be chained. The two committed attacks are kept after a booking, so an attack with a second strike frame can hit twice in one exchange.</p>
-  <h3>CPU attack choice</h3>
-  <p>Each opponent mixes random attacks with a stored pattern: a NUL-terminated byte list in its roster record at <code>+0x4C</code>. Every pick:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Roll</b><span><code>roll = rand() % 6</code></span></li>
-    <li><b>Pattern running?</b><span>if the pattern cursor is not zero, step it back one and throw <code>(pattern[cursor] - 1) % 3 + 1</code>, whatever the roll</span></li>
-    <li><b>Random</b><span>otherwise, a roll below 3 throws <code>roll % 3 + 1</code>: one of the three attacks, uniformly</span></li>
-    <li><b>Start the pattern</b><span>otherwise, if the pattern is not empty, set the cursor to its length and throw from its <strong>last</strong> byte; an empty pattern falls back to random</span></li>
+<section class="doc-section" id="entry" data-doc="entry-from-the-field">
+  <h2>Entering and leaving</h2>
+  <p>The three Baka Fighter cabinets in the Sol casino (<code>koin1</code>) all start the same game. Each cabinet&rsquo;s script first makes an inventory comparison and charges a fee of one coin, then fades the screen and warps. If the comparison fails, the warp is skipped. The warp is field-VM op <code>0x3E</code> with <code>op0 = 104</code> (sub-id 4), which sets game mode <code>0x18</code> and loads the overlay. The scene is backed up before the overlay is loaded and restored on return (described on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field VM</a> page).</p>
+  <p>A disc-wide walk of every scene finds a fourth site, on an overworld map. It is left over from development: a record that contains only the warp, in a slot that no reachable script spawns.</p>
+  <h3 id="the-seat-and-the-return-pass">Sitting down and standing up</h3>
+  <p>Each cabinet is a script record in the casino scene. All six casino cabinet records (three Baka Fighter, three <a href="minigame-slot-machine.html#entry">slot machine</a>) use the same script sequence to seat the player:</p>
+  <ol class="steps">
+    <li><b>Seat flag</b><span>one per cabinet: <code>0x433..0x435</code> for Baka Fighter</span></li>
+    <li><b>Walk</b><span>the player walks onto the stool tile and the record waits until they land</span></li>
+    <li><b>Turn</b><span>the player turns to the machine over 23 frames</span></li>
+    <li><b>Sit + fee</b><span>the sit clip, then the coin gate and the fee</span></li>
+    <li><b>Fade</b><span>a subtractive white at full strength, which turns the screen black</span></li>
+    <li><b>Warp</b><span>the door warp into mode 24</span></li>
   </ol>
-  <p>When no pattern is running, there is a three-in-six chance of a random attack and a three-in-six chance of starting the pattern. The pattern then plays from its last byte to its first whatever the later rolls are. The CPU&rsquo;s specials are automatic, as the player&rsquo;s are. A developer branch, unreachable on retail, can instead remap the opponent to counter the player&rsquo;s committed input.</p>
-  <p class="dg-note">Combat tick <code>FUN_801D3F44</code> (slot-0 branch for the buttons), keyframe lookup <code>FUN_801D6E5C</code>, CPU pick <code>FUN_801D487C</code>; port <code>BakaFight::ai_pick</code> on a BIOS-<code>rand</code> stream.</p>
+  <p>When the game returns from the cabinet, the same record runs a second time. This return pass fades the screen back in, makes the player stand up and moves them off the stool. The scene&rsquo;s system script starts it: it checks the six seat flags, clears the one that is set and runs that cabinet&rsquo;s record again once the field is loaded.</p>
+  <p>The port runs both passes on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page) through the field-VM talk runner. It draws no field colour fade while a minigame is running, so the fade does not cover the duel.</p>
 </section>
 
-<section class="doc-section" id="ladder" data-doc="-">
-  <h2>Ladder, secret opponents and pot</h2>
-  <p>Opponents come in a fixed order. Each win adds the opponent&rsquo;s prize to the pot.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The ladder. Stages 2 to 13 serve roster ids 5 to 16, prize gold rising. Clearing stage 5 with a running score above 250,000 inserts roster 3; clearing stage 13 above 700,000 inserts roster 4. After stage 13 the counter sets the all-clear flag and wraps to 0, so a second lap serves roster 3 and 4.">
-      <defs><marker id="bkf-a3" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub dg-start" x="30" y="18">stage</text>
-      <text class="dg-sub dg-start" x="30" y="100">roster id</text>
-      <g>
-        <rect class="dg-node" x="30" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="60" y="46">2</text><text class="dg-label" x="60" y="72">5</text>
-        <rect class="dg-node" x="98" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="128" y="46">3</text><text class="dg-label" x="128" y="72">6</text>
-        <rect class="dg-node" x="166" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="196" y="46">4</text><text class="dg-label" x="196" y="72">7</text>
-        <rect class="dg-node-accent" x="234" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="264" y="46">5</text><text class="dg-label" x="264" y="72">8</text>
-        <rect class="dg-node" x="302" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="332" y="46">6</text><text class="dg-label" x="332" y="72">9</text>
-        <rect class="dg-node" x="370" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="400" y="46">7</text><text class="dg-label" x="400" y="72">10</text>
-        <rect class="dg-node" x="438" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="468" y="46">8</text><text class="dg-label" x="468" y="72">11</text>
-        <rect class="dg-node" x="506" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="536" y="46">9</text><text class="dg-label" x="536" y="72">12</text>
-        <rect class="dg-node" x="574" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="604" y="46">10</text><text class="dg-label" x="604" y="72">13</text>
-        <rect class="dg-node" x="642" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="672" y="46">11</text><text class="dg-label" x="672" y="72">14</text>
-        <rect class="dg-node" x="710" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="740" y="46">12</text><text class="dg-label" x="740" y="72">15</text>
-        <rect class="dg-node-accent" x="778" y="28" width="60" height="56" rx="3"/><text class="dg-sub" x="808" y="46">13</text><text class="dg-label" x="808" y="72">16</text>
-      </g>
-      <path class="dg-edge-dim" d="M30 110 L830 110" marker-end="url(#bkf-a3)"/>
-      <text class="dg-edge-label" x="430" y="104" text-anchor="middle">prize gold strictly rising across the first lap</text>
-      <path class="dg-edge" d="M264 84 L264 148" marker-end="url(#bkf-a3)"/>
-      <rect class="dg-node-warn" x="184" y="150" width="160" height="48" rx="4"/>
-      <text class="dg-label" x="264" y="171">secret: roster 3</text>
-      <text class="dg-sub" x="264" y="187">score &gt; 250,000</text>
-      <path class="dg-edge" d="M808 84 L808 148" marker-end="url(#bkf-a3)"/>
-      <rect class="dg-node-warn" x="700" y="150" width="160" height="48" rx="4"/>
-      <text class="dg-label" x="780" y="171">secret: roster 4</text>
-      <text class="dg-sub" x="780" y="187">score &gt; 700,000</text>
-      <rect class="dg-node-ok" x="400" y="150" width="240" height="48" rx="4"/>
-      <text class="dg-label" x="520" y="171">past stage 13: all stage clear</text>
-      <text class="dg-sub" x="520" y="187">wraps to 0: lap 2 opens on 3, 4</text>
-      <text class="dg-sub dg-start" x="30" y="228">the stage counter is seeded to 2 each visit; roster = stage + 3</text>
-    </svg>
-    <figcaption>The twelve rungs served first are roster ids 5 to 16. Roster ids 0 to 2 are the party; 3 and 4 are the two secret opponents announced by the victory screen (&ldquo;ALL STAGE CLEAR! ... IT&rsquo;S NOT OVER YET&rdquo;). They appear through the score test during a run or on a second lap.</figcaption>
-  </figure>
+<section class="doc-section" id="code" data-doc="arena-in-3d,effects,hud-and-chrome,sound,engine-port,assets,developer-screens,ram-state,key-functions,shared-code-outside-this-overlay,case-notes">
+  <h2>Stage, sound and code</h2>
+  <span id="arena"></span><span id="case-notes"></span><span id="duel-hud"></span><span id="effects"></span><span id="internals"></span><span id="port"></span><span id="sound"></span>
+  <p>How the cabinet is drawn and what the port does are on <a href="minigame-baka-fighter-presentation.html">Baka Fighter: presentation and code</a>:</p>
   <ul class="bullets">
-    <li><strong>Start.</strong> Every visit starts at roster 5. The stage counter is seeded to 2, steps once per cleared stage, and on reaching <code>0xE</code> raises the all-clear flag and wraps to 0.</li>
-    <li><strong>All-clear sequence.</strong> States <code>0xFA</code>..<code>0xFE</code> remove both fighters and place roster 4 in the player&rsquo;s position in its idle clip (tick <code>FUN_801D6F18</code>), darkened by a full-screen subtractive quad behind &ldquo;IT&rsquo;S NOT OVER YET.&rdquo; If both secret opponents have already been fought, the arena is empty instead. The timing is under <a href="#case-notes">case notes</a>.</li>
-    <li><strong>Secret opponents.</strong> After a won match the cabinet tests the running high score for the stage just cleared: stage 5 above 250,000 arms roster 3, stage 13 above 700,000 arms roster 4. Both comparisons are strict, so a score exactly on the threshold does not qualify. When a secret opponent is selected, the stage counter does not advance, so the secret match is inserted between two ordinary ones. The selection is cleared when the opponent is loaded.</li>
-    <li><strong>Screen wash.</strong> While a flag is set, the cabinet does not clear the frame: a subtractive full-screen quad darkens what the buffer still holds, so anything that moves leaves a trail. It is up during the challenger&rsquo;s announcement and from the loading of the secret match until its opening camera move. The port draws it in PSX mode; with the default renderer the frame is cleared and the trail is missing.</li>
-    <li><strong>Adding to the pot.</strong> After a won match the opponent&rsquo;s coin prize (roster record <code>+0x20</code>) goes to the tally, which moves it into the pot. No other state adds to the pot.</li>
-    <li><strong>Losing.</strong> GAME OVER sets the pot to zero on its first frame, before its banner appears.</li>
-    <li><strong>Payment.</strong> The exit adds the pot to the casino coin bank. The pot is in casino coins. Nothing else from a visit is kept.</li>
+    <li><a href="minigame-baka-fighter-presentation.html#arena">the 3D arena and its camera</a>, and <a href="minigame-baka-fighter-presentation.html#effects">the hit effects</a>;</li>
+    <li><a href="minigame-baka-fighter-presentation.html#duel-hud">the HUD and banners</a> and <a href="minigame-baka-fighter-presentation.html#sound">the sound</a>;</li>
+    <li><a href="minigame-baka-fighter-presentation.html#port">the port</a>, with <a href="minigame-baka-fighter-presentation.html#internals">assets, RAM and functions</a>, and <a href="minigame-baka-fighter-presentation.html#case-notes">comparisons with recordings</a>.</li>
   </ul>
-  <p>The fighters&rsquo; names, prizes, stats and patterns decode from the disc (roster parser <code>legaia_minigame_formats::baka_opponents</code>) and are not reproduced here; the <a href="../minigames.html#baka-fighter">minigames page</a> reads them from your disc.</p>
+  <p>To play it, open the <a href="../minigames.html#play">minigames page</a>, which runs the cabinet in the browser from your own disc.</p>
 </section>
 
-<section class="doc-section" id="scoring" data-doc="-">
-  <h2>Score and the tally</h2>
-  <p>A won match ends on a tally of four counters. Three are added to the running high score, which the test for secret opponents reads. The fourth is the coin prize, which is added to the pot.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Row</th><th>What it adds</th><th>Drains into</th></tr></thead>
-    <tbody>
-      <tr><td>Match bonus</td><td><strong>30,000</strong> when the opponent won no round (a shutout), else <strong>20,000</strong></td><td>high score</td></tr>
-      <tr><td>Combo bonus</td><td>per resolved hit, a table cell keyed by the longest streak you have landed, clamped at <code>0x13</code> (20 rows)</td><td>high score</td></tr>
-      <tr><td>HP clear bonus</td><td>per resolved hit, <strong>50,000</strong> at full HP <code>0xC80</code>, else a table cell keyed by <code>hp / 0x140</code> (11 rows)</td><td>high score</td></tr>
-      <tr><td>Coin prize</td><td>the rung&rsquo;s prize, roster record <code>+0x20</code></td><td>the pot</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The rows are counted one after another, with a tick sound for every step. A row fades in once the row above it is empty, so a row of zero lets the next one appear early. A row moves a fifth of what is left per frame while more than 5 remain, half while 3 to 5 remain, and one below that. Pressing any face button moves the whole remainder at once.</p>
-  <p>The combo row reads the running maximum of the opponent&rsquo;s hits-taken counter, which the HUD stores once a frame. It is the longest streak you have landed.</p>
-  <p class="dg-note">Tally <code>FUN_801D239C</code>, drain step <code>FUN_801D6710</code>, per-exchange accumulator <code>FUN_801D2A28</code>, combo / HP tables <code>DAT_801D70C4</code> / <code>DAT_801D711C</code> (overlay rodata, no terminators). The same drain step is linked into the <a href="minigame-muscle-dome.html">Muscle Dome</a> hub.</p>
-</section>
-
-<section class="doc-section" id="tips" data-doc="-">
-  <h2>Playing tips</h2>
-  
-  <ul class="bullets">
-    <li>Circle beats Square, Cross beats Circle and Square beats Cross. In a draw both fighters take damage.</li>
-    <li>Half the time, a CPU with no pattern running starts its pattern and then plays all of it. A sequence that an opponent repeats is its pattern, so counter each attack in order until it ends.</li>
-    <li>Every consecutive hit on the same fighter adds another <code>0x40</code>, and the longest streak you land also feeds the combo score row. The streak ends when the opponent wins an exchange or finishes a clip.</li>
-    <li>Below <code>0x280</code> HP a fighter, including the opponent, can roll a critical hit. Finish an opponent in that range quickly.</li>
-    <li>A match where the opponent won no round tallies 30,000 instead of 20,000, and a round in which you take no damage raises PERFECT!!.</li>
-    <li>NEXT GAME puts the whole pot at stake, and one lost match forfeits it. Coins reach the bank only through PAY OUT.</li>
-    <li>To meet the secret opponents, the running high score must be above 250,000 when you clear stage 5 (the fourth opponent) and above 700,000 when you clear stage 13.</li>
-    <li>Hold any face button during the tally to skip the count.</li>
-    <li>Hold Triangle while a round is being set up and a ring girl walks on, poses with a wink and walks off.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="arena" data-doc="arena-in-3d">
-  <h2>Arena and camera</h2>
-  <p>The positions of everything the duel draws in 3D are constants in the overlay&rsquo;s code. The fighters are full battle-form meshes: the party&rsquo;s are the same high-detail TMDs the turn-based battle uses, and each ladder opponent ships its own mesh, 256x256 atlas and 8-clip animation bank.</p>
-  <ul class="bullets">
-    <li><strong>The camera.</strong> Every round opens with an oblique shot that makes a full turn while moving back, then stops side-on. During the round only a special moves it, to that fighter&rsquo;s special framing. The player&rsquo;s framing comes from a table with one entry per party member, and every opponent uses the same fixed record.</li>
-    <li><strong>Positions.</strong> The player is on the left of the screen. The settled camera rotation is the identity and the projection is unmirrored; the player stands at <code>X = -(stand_off + 200)</code>, the opponent at <code>+(stand_off + 200)</code>, where <code>stand_off</code> is the roster record&rsquo;s <code>+0x44</code> (<code>0</code> for the first three ladder rungs, up to <code>140</code>).</li>
-    <li><strong>The room.</strong> One wall model is drawn four times as a closed room; a wall draws only when it lies past depth <code>0x2710</code>, so the wall between the camera and the fighters is not drawn. The floor uses a copy of the battle ground-grid routine in this overlay. Its <a href="../reference/glossary.html#t-depth-cue">depth cue</a> fades toward black. The cabinet&rsquo;s epilogue (the last part of its per-frame tick) sets another far colour, but the warm pool of light is drawn first and its routine leaves black in the GTE&rsquo;s far-colour registers.</li>
-  </ul>
-  <p>In the port, one 3D surface (<code>engine-minigame-scenes::baka_duel_scene</code>) draws the duel on all three hosts: fighters, ghosts, walls, floor, impact parts and the round-start cameo, plus the cabinet&rsquo;s front-end lineup. The floor carries the epilogue&rsquo;s warm pool of light and, in the duel alone, each fighter&rsquo;s subtractive drop shadow: the combat tick is the only caller that draws one, so the title card and the lineup show none.</p>
-</section>
-
-<section class="doc-section" id="effects" data-doc="effects">
-  <h2>Effects</h2>
-  <h3>Impacts</h3>
-  <p>When an exchange books, two effects appear at the winner&rsquo;s fist on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. A draw spawns both fighters&rsquo; pairs.</p>
-  <h3>Afterimage of the special</h3>
-  <p>The special draws two ghosts of its thrower, three and six frames behind the body. They are translucent: the colour word&rsquo;s mode byte raises the semi-transparency bit with additive blending, so each ghost is the fighter&rsquo;s texture at half, then a quarter, of its weight added over the frame. The ghost farther from the body is the fainter one.</p>
-  <ul class="bullets">
-    <li>The afterimage is a separate actor that runs every frame, whatever the state of the round. The special&rsquo;s last strike decides the round while the ghosts are still in the middle of the clip. They keep playing through the round-over hold until each passes the end of the clip, the nearer one first, and the actor is removed on the next frame. The impact effects finish the same way.</li>
-    <li>The port steps them in the same way and draws them additively on every host: the native window blends the untextured prims through the same colour-mesh blend word it uses for the other minigame surfaces, and the minigames page&rsquo;s fallback builds its ghosts from the same colour word.</li>
-  </ul>
-  <h3>Ring girl</h3>
-  <p>If Triangle is held while a round is being set up, the stage pack&rsquo;s fourth model, a ring girl, walks in, turns to the camera, poses, turns back and walks off. During the pose a VRAM copy replaces her open eye with a closed one, which makes her wink. A capture with and without Triangle held confirms that she appears only when it is held.</p>
-  <p class="dg-note">Impact pair <code>FUN_801D4DF8</code>, afterimage <code>FUN_801D49E8</code>, cameo <code>FUN_801D6310</code> + blit <code>FUN_801D65F8</code>; ports in <code>baka_fighter_chrome</code> and <code>baka_impact_fx</code>.</p>
-</section>
-
-<section class="doc-section" id="duel-hud" data-doc="hud-and-chrome">
-  <h2>HUD and banners</h2>
-  <p>One routine draws the duel HUD every frame, one layer below the round banners.</p>
-  <ul class="bullets">
-    <li><strong>VITAL bars.</strong> One pixel per 32 HP, the player&rsquo;s filling leftward from the centre, the opponent&rsquo;s rightward, inside a three-cell frame (116 pixels round the 100-pixel bar). The bars are textured: each samples a tiny grey patch of a system texture page, so a vertex red of 188 appears as 160, which matches a retail capture.</li>
-    <li><strong>Round-win pips</strong>, filled one per round won.</li>
-    <li><strong>Combo counters</strong> show the other fighter&rsquo;s hits-taken count with &ldquo;HIT!&rdquo;, which is the streak that side is landing.</li>
-    <li><strong>Attack-icon columns.</strong> The row of the attack a fighter just chose brightens, dims for three frames, then brightens again, using a timer that starts when the attack is committed.</li>
-    <li><strong>Top strip:</strong> STAGE and its number, the blinking PRESS SELECT TO MENU prompt, and the running high score.</li>
-  </ul>
-  <h3>Round-result banners</h3>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Round ended with</th><th>Banner</th></tr></thead>
-    <tbody>
-      <tr><td>both HPs down</td><td>DRAW</td></tr>
-      <tr><td>player down</td><td>YOU LOSE...</td></tr>
-      <tr><td>foe down, player hit</td><td>YOU WIN!</td></tr>
-      <tr><td>foe down, player untouched</td><td>PERFECT!!</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Each banner comes with an announcer line. The two halves of the round banner move together, hold, and move apart again; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced.</p>
-  <p>The cabinet's banner states <code>0x33..0x36</code> run the banner on their own clock. The title card and the round banner depend only on frame counters.</p>
-  <aside class="callout callout-trap">
-    <p class="callout-title">All-clear announcer</p>
-    <p>A third timeline looks like a READY / FIGHT countdown for each round, but only the five all-clear states <code>0xFA..0xFE</code> call it. If it runs together with the round banner, its <code>XA33</code> line cuts off the spoken round number.</p>
-  </aside>
-  <p>The all-clear announcer&rsquo;s lines play one after another. Starting a line sets a word that stays set while the drive is playing it. The announcer waits for that word to clear, and so does the all-clear state that holds the screen black.</p>
-  <p>Both play hosts draw the duel HUD through one shared builder, whether the duel opened from a casino cabinet seat or from the launcher.  </p>
-  <p class="dg-note">HUD renderer <code>FUN_801D2AFC</code> over the 51-record widget table <code>DAT_801D7160</code>; banner draw hook <code>FUN_801D67F0</code>; title card <code>FUN_801D59D4</code>, round banner <code>FUN_801D5C7C</code>, all-clear announcer <code>FUN_801D21FC</code>.</p>
-</section>
-
-<section class="doc-section" id="sound" data-doc="sound">
-  <h2>Sound</h2>
-  <p>The cabinet uses four sound-effect cues, all static descriptors written straight to the cue ring:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Event</th><th>Cue</th></tr></thead>
-    <tbody>
-      <tr><td>hit: an exchange&rsquo;s damage lands</td><td class="hex">0x09</td></tr>
-      <tr><td>confirm / cursor / cancel</td><td class="hex">0x20 / 0x21 / 0x37</td></tr>
-      <tr><td>score-tally tick</td><td class="hex">0x21</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The hit is the only fight sound effect; a draw, which applies damage twice in one frame, stores it into the same ring slot twice and plays it once. All other sounds in the duel are announcer lines streamed as CD-XA: thirteen call sites, ten in the chrome timelines and three in the cabinet itself (the FIGHT! flash, NEXT GAME, GAME OVER). The SFX bank is the shared battle / minigame bank; the BGM is &ldquo;Sol disco fever&rdquo; (sound-test #55), see <a href="../reference/music-tracks.html">music tracks</a>.</p>
-</section>
-
-<section class="doc-section" id="port" data-doc="engine-port">
-  <h2>In the port</h2>
-  <p>The rules crates are written from scratch in Rust and do not depend on a world, scene or renderer. The same cabinet, chrome and 3D duel run on all three hosts. <a href="../minigames.html#play">Play it on the minigames page</a> with your own disc.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Host</th><th>How you get in</th></tr></thead>
-    <tbody>
-      <tr><td>native play window</td><td>the casino door warp, or the <kbd>Ctrl</kbd>+<kbd>B</kbd> chord (the same mode-24 warp; <kbd>Ctrl</kbd>+<kbd>B</kbd> again aborts with no coins)</td></tr>
-      <tr><td>browser play page</td><td>the casino door warp</td></tr>
-      <tr><td>minigames page</td><td>opens the same cabinet directly; the page keeps the winnings accumulator the play hosts keep on the world</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The play hosts run the full ladder in one visit. NEXT GAME loads the next opponent by the same rule as retail, the tally moves the prize into the same accumulator, and the return warp on exit pays it into the coin bank. Leaving the duel before the tally finishes also pays the remainder.</p>
-  <h3>Known differences from retail</h3>
-  <ul class="bullets">
-    <li>The result banners last as long as the round-over hold. Retail takes their duration from a spawn template, which no available capture shows.</li>
-    <li>The play hosts draw the tally&rsquo;s digit strips as font glyphs, and the VITAL bars untextured with the system texel&rsquo;s grey folded into their colour.</li>
-    <li>The minigames page has its own code to draw the duel HUD.</li>
-    <li>The keyframe editor&rsquo;s tick, its slot helpers, the developer menu and the action-table dump are ported, but the editor cannot be opened in normal play.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="internals" data-doc="assets,developer-screens,ram-state,key-functions,shared-code-outside-this-overlay">
-  <h2>Internals</h2>
-  <p>This section summarises the data layouts and RAM state. The full tables are in the document linked below.</p>
+<section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
+  <h2>Reference sheet</h2>
   <details class="disclosure">
-    <summary>Assets: fighter packs, HUD pack, action and roster records</summary>
+    <summary>Rules in short, state machines and tables</summary>
     <div class="disclosure-body">
-      <ul class="bullets">
-        <li><strong>Party pack</strong>: retail loads PROT 1205 raw (1204 is the LZS twin a dev flag would pick). The cabinet has no party meshes of its own and uses the battle-form character pack.</li>
-        <li><strong>Ladder fighters</strong>: PROT 1206..=1219, one per fighter (roster id <code>3 + n</code> is entry <code>1206 + n</code>), each a chain of a 256x256 4bpp TIM, a TMD and an 8-record ANM bank. Entry 1220 is not a fighter pack.</li>
-        <li><strong>HUD and stage</strong>: PROT 1203, a pack of 9 TIMs (banners, digit fonts, icons, logo), 4 stage TMDs (the wall, two impact props, the cameo figure) and a 30-record ANM bank.</li>
-        <li><strong>Action table</strong>: 17 tables of 9 actions, <code>0x60</code> bytes each - idle, three attacks, special, hit, knockdown, win flourish - with clip speed at <code>+0x04</code>, power at <code>+0x18</code> and up to 8 strike keyframes.</li>
-      </ul>
-      <div class="table-wrap">
-      <table class="byte-layout">
-        <thead><tr><th>Roster <code>+</code></th><th>Field</th></tr></thead>
-        <tbody>
-          <tr><td class="hex">0x00</td><td>fighter name, 32 bytes</td></tr>
-          <tr><td class="hex">0x20</td><td>coin prize</td></tr>
-          <tr><td class="hex">0x24</td><td>damage modifier <code>mod</code></td></tr>
-          <tr><td class="hex">0x28 / 0x2C / 0x30</td><td>DEF tiers</td></tr>
-          <tr><td class="hex">0x34</td><td>critical chance, percent</td></tr>
-          <tr><td class="hex">0x38 / 0x3C / 0x40</td><td>ATK tiers</td></tr>
-          <tr><td class="hex">0x44</td><td>duel stand-off</td></tr>
-          <tr><td class="hex">0x4C</td><td>CPU pattern, NUL-terminated bytes</td></tr>
-        </tbody>
-      </table>
-      </div>
-      <p>The roster table is <code>0x801D769C</code>, 17 records of <code>0x6C</code>: ids 0..=2 are Vahn, Noa and Gala, 3..=16 the ladder. Parsers: <code>legaia_minigame_formats::baka_opponents</code> (<code>parse</code>, <code>parse_actions</code>, <code>parse_fighter_pack</code>, <code>parse_baka_hud</code>).</p>
+  <ul class="bullets">
+    <li><strong>Buttons:</strong> Square, Circle and Cross are the three attacks. Circle beats Square, Cross beats Circle, Square beats Cross; the same button on both sides is a draw.</li>
+    <li><strong>A match</strong> is best of three rounds. Both fighters start every round on <code>0xC80</code> (3200) HP.</li>
+    <li><strong>Damage</strong> grows with the winner&rsquo;s attack, the loser&rsquo;s defence, both picked by HP tier, with <code>0x40</code> more for each further hit in a streak. Below <code>0x280</code> HP a fighter can roll a critical.</li>
+    <li><strong>The special</strong> has no button. The fighter who brings the other to 0 HP performs it automatically, and its last strike wins the round.</li>
+    <li><strong>The ladder</strong> is the order of opponents: twelve, with rising prizes. A rung is one opponent on it. Two secret opponents appear only if your running score is above 250,000 or 700,000 at a certain rung.</li>
+    <li><strong>The pot</strong> pays into the casino coin bank when you choose PAY OUT. Losing a match forfeits all of it.</li>
+  </ul>
+  <dl class="kv">
+    <dt>Overlay</dt><dd>PROT 0976, <code>0xE000</code> bytes at base <code>0x801CE818</code>; init <code>FUN_801CF00C</code>. An <a href="../reference/glossary.html#t-overlay">overlay</a> is a chunk of code the game streams into RAM on demand.</dd>
+    <dt>Cabinet state machine</dt><dd><code>FUN_801CF388</code>, state word <code>DAT_801DBF44</code>, 37 states</dd>
+    <dt>Round state machine</dt><dd><code>FUN_801D3468</code>, phase <code>DAT_801DBF78</code></dd>
+    <dt>Exchange / damage / critical</dt><dd><code>FUN_801D3A14</code> / <code>FUN_801D3B18</code> / <code>FUN_801D6660</code></dd>
+    <dt>Combat tick / CPU pick</dt><dd><code>FUN_801D3F44</code> / <code>FUN_801D487C</code></dd>
+    <dt>Fighter data</dt><dd>Roster table <code>0x801D769C</code>, 17 records, stride <code>0x6C</code>; action tables <code>PTR_DAT_801DB8B8[char]</code></dd>
+    <dt>Art and sound</dt><dd>Party pack PROT 1204 / 1205, ladder fighters 1206..=1219, HUD + stage 1203; SFX bank 0869, BGM 1043</dd>
+    <dt>Pot</dt><dd>Prize accumulator <code>_DAT_80084440</code>, banked into the coin bank <code>0x800845A4</code></dd>
+    <dt>Port</dt><dd><code>engine-minigames</code> (<code>baka_fighter</code>, <code>baka_cabinet</code>, <code>baka_fighter_chrome</code>, <code>baka_impact_fx</code>, <code>baka_duel</code>); 3D duel <code>engine-minigame-scenes::baka_duel_scene</code></dd>
+  </dl>
+  <p class="provenance">Every rule on this page comes from the overlay&rsquo;s disassembly, in <code>ghidra/scripts/funcs/overlay_baka_fighter_&lt;addr&gt;.txt</code>. For the two dispatchers the decompiled C is not reliable, because it shows most of the cabinet&rsquo;s exits (jumps inside the function) as calls to other functions.</p>
     </div>
   </details>
-  <details class="disclosure">
-    <summary>Developer screens (unreachable on retail)</summary>
-    <div class="disclosure-body">
-      <p>Retail carries a developer menu (<code>0xC8</code>), an in-game action-table keyframe editor (<code>0x190</code> / <code>0x191</code>) and an action-table dump to <code>ot5stat.txt</code>. The pause-menu edge routes to the developer menu only when a word that boots to zero and is only ever cleared is non-zero, so none of them can be opened. The editor is still linked: it is the callback of one of the overlay&rsquo;s eight actor prototypes.</p>
-      <p>The developer menu has five rows: resume (or, with a new stage picked, reload onto that rung), reboot the cabinet, a debug-mode word, the stage pick, and the keyframe editor. Circle confirms a row; Cross resumes from any row. Every pause edge seeds the stage pick from the current stage.</p>
-    </div>
-  </details>
-  <details class="disclosure">
-    <summary>RAM state and key functions</summary>
-    <div class="disclosure-body">
-      <p>All overlay-resident; per-fighter blocks are <code>0xA8</code> bytes per slot (0 = player, 1 = opponent) from <code>DAT_801DBFBC</code>.</p>
-      <div class="table-wrap">
-      <table class="compact">
-        <thead><tr><th>Global</th><th>Role</th></tr></thead>
-        <tbody>
-          <tr><td><code>DAT_801DBF44</code></td><td>cabinet state; <code>100</code> is a live round</td></tr>
-          <tr><td><code>DAT_801DBF78</code></td><td>match phase (0 teardown / 1 paused / 2 active)</td></tr>
-          <tr><td><code>DAT_801DC10C</code></td><td>stage counter (seeded 2, wraps at <code>0xE</code>)</td></tr>
-          <tr><td><code>DAT_801DBF06</code></td><td>secret-opponent override (0 / 1 / 2)</td></tr>
-          <tr><td><code>DAT_801DBED0</code></td><td>round-win target, 2</td></tr>
-          <tr><td><code>DAT_801DBEE4</code></td><td>running high score</td></tr>
-          <tr><td><code>DAT_801DBFC4</code> (block <code>+0x08</code>)</td><td>HP</td></tr>
-          <tr><td><code>DAT_801DBFEC</code> (block <code>+0x30</code>)</td><td>consecutive hits taken</td></tr>
-          <tr><td><code>DAT_801DC05C</code> (block <code>+0xA0</code>)</td><td>critical pending</td></tr>
-          <tr><td><code>_DAT_80084440</code></td><td>casino prize accumulator (the pot)</td></tr>
-        </tbody>
-      </table>
-      </div>
-      <p>The two state machines have no <code>jal</code> callers: the init spawns an actor whose tick is the cabinet, which spawns the actor whose tick is the round, and both run through the actor pool walk.</p>
-    </div>
-  </details>
-  <details class="disclosure">
-    <summary>Shared code outside this overlay</summary>
-    <div class="disclosure-body">
-      <p>The 24-instruction tally drain step here and the one in the <a href="minigame-muscle-dome.html">Muscle Dome</a> hub are the same routine linked into two overlays; only the pair of instructions that loads its bypass flag differs. Dumps named <code>overlay_baka_fighter_801f....</code> do not belong to this overlay: those addresses hold resident field-overlay code, including the casino coin counter (which credits coins and debits 100 gold per coin) and the op-<code>0x49</code> submode family.</p>
-    </div>
-  </details>
-</section>
-
-<section class="doc-section" id="case-notes" data-doc="case-notes">
-  <h2>Case notes</h2>
-  <h3>Recorded duels</h3>
-  <p>A retail duel recorded from the title card matches the port exchange for exchange through both rounds, including every damage roll, when the port makes the unused random draw of the player select. Against a PCSX-Redux recording of two rounds, every exchange of the first round lands on retail&rsquo;s vsync.</p>
-  <h3>All-clear timing</h3>
-  <p>In a retail capture the announcer&rsquo;s two opening lines play one after the other, and the screen stays black until the second ends. Loading the fighter shown behind &ldquo;IT&rsquo;S NOT OVER YET&rdquo; then stalls the cabinet about half a second before the closing line.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
@@ -600,7 +515,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../minigames.html">Minigames page</a>
-    <a href="script-vm.html">Field / event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="battle.html">Battle</a>
     <a href="../formats/character-mesh.html">Character mesh</a>
     <a href="../formats/battle-data-pack.html">Battle data pack</a>

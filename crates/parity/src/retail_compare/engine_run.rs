@@ -89,6 +89,9 @@ impl BgmDirector for RecordingDirector {
     fn pause(&mut self) {
         self.held = true;
     }
+    fn stop_source(&mut self) {
+        self.held = true;
+    }
     fn resume(&mut self) {
         self.held = false;
     }
@@ -348,7 +351,7 @@ fn seed_through_door(
     mut listen: Option<&mut crate::audio_sweep::EngineAudio>,
 ) -> Result<()> {
     use legaia_engine_system::input::PadButton;
-    let _landing = session.resume_save(save, &door.from, opts);
+    super::save_flags::resume_state(session, save, &door.from, opts);
     let here = session.host.scene.as_ref().map(|s| s.name.clone());
     anyhow::ensure!(
         here.as_deref() == Some(door.from.as_str()),
@@ -524,7 +527,7 @@ fn seed_and_settle_cut(
         // The engine's own card-load path: flags, landing, whole save.
         SeedOrder::Resume => match door {
             None => {
-                let _landing = session.resume_save(save, &retail.scene, &opts);
+                super::save_flags::resume_state(&mut session, save, &retail.scene, &opts);
             }
             Some(door) => seed_through_door(
                 &mut session,
@@ -908,7 +911,10 @@ fn seed_and_settle_cut(
             settle_overlay_screen(&mut session, menu, &mut overlay);
         }
         session.host.world.toggles.field_frame_cost = field_cost_model;
-        film.run(&mut session, retail, &mut overlay)?;
+        // The play window's film trades its own session for this one.
+        if !super::film_window::hand_over_walk(&mut session, &film, retail, &mut overlay) {
+            film.run(&mut session, retail, &mut overlay)?;
+        }
     }
     if let Some(after) = after {
         after(&mut session)?;

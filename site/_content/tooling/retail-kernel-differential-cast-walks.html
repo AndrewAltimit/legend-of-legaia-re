@@ -4,23 +4,8 @@
   <p class="lede">A cast walk runs one of the original game&rsquo;s cast modules, the small overlays that each hold one summon or special attack, pass by pass in a MIPS interpreter, beside the port&rsquo;s code for the same cast. This page describes the walks, what they compare and the differences they found. Read the <a href="retail-kernel-differential.html">retail kernel differential</a> first.</p>
 </header>
 
-<section class="doc-section" id="pages">
-  <h2>The pages of this section</h2>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="retail-kernel-differential.html">Retail kernel differential</a></td><td>What the differential answers, what the interpreter can run, how to add a routine, and how coverage is measured.</td></tr>
-      <tr><td><a id="battle-records"></a><a id="battle-cue-router"></a><a id="anim-cue-walk"></a><a id="defeat-credit"></a><a id="combo-records"></a><a id="escape-timer"></a><a id="coin-counter"></a><a id="field-and-fades"></a><a id="camera-follow"></a><a id="colour-tween"></a><a id="fade-ramp"></a><a id="battle-actors-cameras"></a><a id="spell-list-scans"></a><a id="separation"></a><a id="anim-rate-restore"></a><a id="hp-bar-settle"></a><a id="spell-cam"></a><a id="auto-command"></a><a id="attack-camera"></a><a id="battle-framing"></a><a id="anim-cursor"></a><a id="battle-matches"></a><a id="auto-assembler-noa"></a><a href="retail-kernel-differential-findings.html">Battle and minigame findings</a></td><td>Battle rules, casts, effects, cues and cameras, and the minigames.</td></tr>
-      <tr><td><a id="field-ctx"></a><a id="field-ctx-host-globals"></a><a id="field-ctx-tile-warp"></a><a id="seat-4c-51"></a><a id="tint-4c-81"></a><a id="intro-skip"></a><a id="field-ctx-left-to-host"></a><a id="gte-kernels"></a><a id="camera-view-rotation"></a><a id="register-file-gte"></a><a id="gte-matches"></a><a id="scale-stage"></a><a id="object-sweep-draw-kind"></a><a id="tmd-renderer-clip"></a><a href="retail-kernel-differential-findings-field.html">Field, menu and system findings</a></td><td>Field movement and scripts, menus, text, saves, loading, sound and rendering.</td></tr>
-      <tr><td><strong>The cast walks</strong> (this page)</td><td>Whole cast modules run pass by pass, with an engine <code>World</code> stepped beside each.</td></tr>
-      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td>The walk over the summons&rsquo; tick bodies, and the rules for battle frames longer than one vsync.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="terms">
+  <a id="pages"></a>
   <h2>Terms</h2>
   <p>These are the battle code&rsquo;s terms. The differential&rsquo;s page defines <a href="retail-kernel-differential.html#terms">its own</a>, and the <a href="../reference/glossary.html">glossary</a> has the full list.</p>
   <dl class="kv terms">
@@ -361,3 +346,7 @@
     <a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a>
   </div>
 </section>
+
+<span class="moved-ids" data-moved="retail-kernel-differential-findings.html"><span id="battle-records"></span><span id="battle-cue-router"></span><span id="anim-cue-walk"></span><span id="defeat-credit"></span><span id="combo-records"></span><span id="escape-timer"></span><span id="coin-counter"></span><span id="field-and-fades"></span><span id="camera-follow"></span><span id="colour-tween"></span><span id="fade-ramp"></span><span id="battle-actors-cameras"></span><span id="spell-list-scans"></span><span id="separation"></span><span id="anim-rate-restore"></span><span id="hp-bar-settle"></span><span id="spell-cam"></span><span id="auto-command"></span><span id="attack-camera"></span><span id="battle-framing"></span><span id="anim-cursor"></span><span id="battle-matches"></span><span id="auto-assembler-noa"></span></span>
+<span class="moved-ids" data-moved="retail-kernel-differential-findings-field.html"><span id="field-ctx"></span><span id="field-ctx-host-globals"></span><span id="field-ctx-tile-warp"></span><span id="seat-4c-51"></span><span id="tint-4c-81"></span><span id="intro-skip"></span><span id="field-ctx-left-to-host"></span><span id="gte-kernels"></span><span id="camera-view-rotation"></span><span id="register-file-gte"></span><span id="gte-matches"></span><span id="scale-stage"></span><span id="object-sweep-draw-kind"></span><span id="tmd-renderer-clip"></span></span>
+<script src="../js/moved-ids.js"></script>

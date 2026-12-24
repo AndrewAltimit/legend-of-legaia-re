@@ -77,6 +77,15 @@ Every kernel reads the **packed** pad words `FUN_8001822C` builds and not the ra
 confirm mask is packed `0x40` where the raw Cross bit is `0x4000`, and the party HUD's suppress
 mask is the packed d-pad. The port's host converts once, in `packed_pad`.
 
+The scripted panels (the coin counter, the lift's floor list, the prize counter) move their cursor on
+a second word, `_DAT_8007BB84`, which the window walk `FUN_80031D00` builds after the panel's handler
+has run. It holds the edges, and a held direction again after `0x14` frames and every third frame
+from then on. The handler therefore reads the word of the pass before, while confirm and cancel read
+the edge word at once. `PanelRepeat` is the port's copy: a held direction repeats on both hosts, and
+the one-pass delay is kept only where the pad is retail's (`WorldToggles::immediate_pad` off).
+`_DAT_8007BB80` counts the windows still sliding, and holds the floor list's input until they rest
+(`0x801EF18C..0x801EF198`).
+
 ### Writes to game state
 
 Two arms write game state. `FUN_801EE90C`'s confirm arm is a **full party HP/MP restore**:

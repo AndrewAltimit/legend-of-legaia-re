@@ -348,25 +348,6 @@ pub struct VertexShading {
     pub textured: Vec<u8>,
 }
 
-/// Give a hybrid mesh's **untextured Gouraud packets** the colour-mesh packet
-/// tag ([`super::BLEND_GOURAUD_BIT`]) in their TSB lane, for a host that draws
-/// the whole hybrid mesh through one shader and reads an untextured prim's
-/// TSB as its blend word (the browser renderer). The GPU dithers a `POLY_G3`
-/// / `POLY_G4` whatever its corners hold, and one whose corners agree looks
-/// flat to a shader's derivative test: untagged, a field character's
-/// one-colour Gouraud trousers were written truncated where the window's
-/// colour mesh ([`super::tmd_to_color_mesh`], tagged by its builder) dithers
-/// them. The walk marks a Gouraud group with [`super::TSB_GOURAUD_BIT`]; this
-/// carries it to the bit the fill reads. Textured vertices are left alone:
-/// bit 12 of a textured prim is the lit-window tag.
-pub fn tag_hybrid_fill_packets(mesh: &mut VramMesh, shading: &VertexShading) {
-    for (ct, &textured) in mesh.cba_tsb.iter_mut().zip(&shading.textured) {
-        if textured == 0 && ct[1] & super::TSB_GOURAUD_BIT != 0 {
-            ct[1] |= super::BLEND_GOURAUD_BIT;
-        }
-    }
-}
-
 /// Like [`tmd_to_vram_mesh_with_object_ids_lenient`] but also returns the
 /// per-vertex [`VertexShading`] (flat/gouraud RGB + a textured flag) the
 /// field-character hybrid renderer needs. The mesh + object-id arrays are
@@ -378,6 +359,14 @@ pub fn tag_hybrid_fill_packets(mesh: &mut VramMesh, shading: &VertexShading) {
 /// (`G3`/`G4`) carries one RGB per corner at a 4-byte stride. The colour block
 /// ends exactly where the texture block would begin for a textured prim (the
 /// descriptor's `vertex_offset`).
+///
+/// An untextured Gouraud prim's TSB lane carries the colour-mesh packet tag
+/// ([`super::BLEND_GOURAUD_BIT`]) that [`super::tmd_to_color_mesh`] writes: a
+/// host that draws the whole mesh through one shader (the browser renderer)
+/// reads the lane as the fill's blend word. The GPU dithers a `POLY_G3` /
+/// `POLY_G4` whatever its corners hold, and one whose corners agree looks flat
+/// to a shader's derivative test. A textured prim's word has no such tag: its
+/// bit 12 is the lit-window tag.
 pub fn tmd_to_vram_mesh_field_hybrid(tmd: &Tmd, buf: &[u8]) -> (VramMesh, Vec<u32>, VertexShading) {
     use crate::descriptor::Descriptor;
 
@@ -401,6 +390,10 @@ pub fn tmd_to_vram_mesh_field_hybrid(tmd: &Tmd, buf: &[u8]) -> (VramMesh, Vec<u3
         for g in groups {
             let desc = Descriptor::for_flags(g.header.flags);
             let is_textured = desc.is_some_and(|d| d.packet_shape.is_textured());
+            let fill_tag = match desc {
+                Some(d) if !is_textured && d.packet_shape.is_gouraud() => super::BLEND_GOURAUD_BIT,
+                _ => 0,
+            };
             // Per-vertex colour comes from the walker's decoded `Prim::colors`
             // (untextured F*/G* prims only; textured prims render white here and
             // sample their atlas via `cba_tsb`).
@@ -416,7 +409,7 @@ pub fn tmd_to_vram_mesh_field_hybrid(tmd: &Tmd, buf: &[u8]) -> (VramMesh, Vec<u3
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
                 }
-                let ct = [prim.cba, prim_tsb_word(prim, &g.header)];
+                let ct = [prim.cba, prim_tsb_word(prim, &g.header) | fill_tag];
                 let tex_flag = if is_textured { 1u8 } else { 0u8 };
                 let mut push_vert = |vidx: u16, uv_idx: usize, corner: usize| -> u32 {
                     let v = &o.vertices[vidx as usize];

@@ -81,6 +81,9 @@ pub const LIST_WINDOW: (i32, i32, i32, i32) = (166, 28, 147, 136);
 /// The item window's composition at rest, stage `[x, y, w, h]`: the list and
 /// the description beside it, for the widescreen UI layout.
 pub const ITEM_SCREEN: [i32; 4] = [8, 28, 305, 136];
+/// [`ITEM_SCREEN`] with the row a sparring prompt stands on above it: the
+/// seat the UI layout places the window by while one is up.
+pub const PROMPTED_ITEM_SCREEN: [i32; 4] = [8, 6, 305, 158];
 /// Description window stage rect - packet-pinned.
 pub const DESC_WINDOW: (i32, i32, i32, i32) = (8, 122, 159, 42);
 /// How far right of its seat the list window waits: records `0x16` / `0x18`

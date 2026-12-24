@@ -207,16 +207,20 @@ impl PlayWindowApp {
         let Some(sc) = self.screenshot.as_ref() else {
             return;
         };
-        if !sc.leadin_span_law && !sc.leadin_table_cost {
+        if !sc.leadin_span_law && !sc.leadin_table_cost && !sc.leadin_seek {
             return;
         }
         let met = self.capture_gate_met()
             || self.capture_band_opened()
             || super::redraw_present::CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed);
-        let toggles = &mut self.session.host.world.toggles;
         let Some(sc) = self.screenshot.as_mut() else {
             return;
         };
+        if sc.leadin_seek {
+            self.session.host.world.battle.leadin_seek_unparked = !met;
+            sc.leadin_seek = !met;
+        }
+        let toggles = &mut self.session.host.world.toggles;
         if sc.leadin_span_law {
             let wanted = *sc
                 .leadin_span_wanted
@@ -306,7 +310,10 @@ impl PlayWindowApp {
     /// (`LEGAIA_FILM_COIN`), the action yaw counter and framing depth the
     /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
     /// (`LEGAIA_DIAG_FILM_APPROACH`), the monster picker's recent-target
-    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the make-way step's countdown
+    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the turn keys
+    /// (`LEGAIA_DIAG_FILM_TURN_KEYS`), the monsters' elements and stolen items
+    /// (`LEGAIA_DIAG_FILM_MONSTERS`), the sound cue ring
+    /// (`LEGAIA_DIAG_FILM_CUE_RING`), the make-way step's countdown
     /// and headings (`LEGAIA_DIAG_FILM_MAKE_WAY`), the flash blends still
     /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
     /// carry (`bar_seeds::reseat_bar_status`).
@@ -319,6 +326,9 @@ impl PlayWindowApp {
                 && sc.film_yaw.is_none()
                 && sc.film_approach.is_none()
                 && sc.film_target_ring.is_none()
+                && sc.film_turn_keys.is_none()
+                && sc.film_monsters.is_empty()
+                && sc.film_cue_ring.is_none()
                 && sc.film_make_way.is_none()
                 && sc.film_tint.is_empty()
         }) || !self.capture_gate_met()
@@ -334,6 +344,9 @@ impl PlayWindowApp {
         let approach = sc.film_approach.take();
         let ring = sc.film_target_ring.take();
         let make_way = sc.film_make_way.take();
+        let keys = sc.film_turn_keys.take();
+        let monsters = std::mem::take(&mut sc.film_monsters);
+        let cue_ring = sc.film_cue_ring.take();
         let tint = std::mem::take(&mut sc.film_tint);
         let world = &mut self.session.host.world;
         if !tint.is_empty() {
@@ -347,6 +360,18 @@ impl PlayWindowApp {
         legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
         // ... and the turns it had still to play.
         legaia_engine_capture::bar_seeds::reseat_bar_keys(world, &sc.battle_bars);
+        if let Some(keys) = keys {
+            eprintln!("film turn keys: {keys:?}");
+            legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+        }
+        if let Some(ring) = cue_ring {
+            eprintln!("film cue ring: {ring:?}");
+            world.seat_sfx_ring(ring);
+        }
+        if !monsters.is_empty() {
+            eprintln!("film monsters: {monsters:?}");
+            legaia_engine_capture::bar_seeds::seat_monster_states(world, &monsters);
+        }
         if let Some((left, angles)) = make_way {
             let ctx = &mut world.battle_ctx;
             eprintln!(
@@ -453,6 +478,8 @@ impl PlayWindowApp {
         if self.win.renderer.is_some() && self.uploaded_vram.is_some() && self.font_atlas.is_some()
         {
             self.render_scene_frame(prep, &mut battle_intro, view_cells, cutscene_cam);
+            #[cfg(feature = "oracles")]
+            self.run_film_hook();
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
             crate::launcher::announce_window_up(self.from_launcher);
@@ -503,8 +530,8 @@ impl PlayWindowApp {
     /// the text pipeline the warm-up builds first. The front end's 2D
     /// screens (logos, title, save list) wait only for the 2D tier
     /// ([`PipelineTier::Ui`], which the warm-up builds first); any other
-    /// screen draws the 3D scene and waits for every pipeline, which go on
-    /// building behind the logos.
+    /// screen draws the 3D scene and waits for its tier, which goes on
+    /// building behind the logos, and a battle for its own after that.
     ///
     /// A frame waits rather than building what it lacks inside its draw: no
     /// tick runs and the tick clock is held, so every game frame is drawn,
@@ -544,7 +571,8 @@ impl PlayWindowApp {
         if self.pipelines_ready || self.scripted_run() {
             return false;
         }
-        let tier = loading_tier(&self.boot_ui);
+        let battle = self.session.frame_draw_mode() == SceneMode::Battle;
+        let tier = loading_tier(&self.boot_ui, battle);
         let Some(((built, total), (all, all_total))) = self
             .win
             .renderer
@@ -555,6 +583,7 @@ impl PlayWindowApp {
         };
         if all >= all_total || self.font_atlas.is_none() {
             self.pipelines_ready = true;
+            log_loading_picture();
             legaia_engine_render::profile::startup("game: all pipelines ready");
             return false;
         }
@@ -562,6 +591,7 @@ impl PlayWindowApp {
             static UI_READY: std::sync::Once = std::sync::Once::new();
             UI_READY
                 .call_once(|| legaia_engine_render::profile::startup("game: 2D pipelines ready"));
+            log_loading_picture();
             return false;
         }
         // The time spent here is not play time.
@@ -1233,13 +1263,17 @@ pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Durati
 );
 
 /// The pipelines a frame on `boot_ui` waits for: the 2D tier on the front
-/// end's screens, every pipeline elsewhere. The scene upload's loading frame
-/// (`upload_assets`) counts the same tier, so the bar never
-/// jumps between two totals.
-pub(in crate::window) fn loading_tier(boot_ui: &BootUiState) -> legaia_engine_render::PipelineTier {
+/// end's screens, the scene's elsewhere, and in a `battle` the battle's own
+/// too. The scene upload's loading frame (`upload_assets`) counts the same
+/// tier, so the bar never jumps between two totals.
+pub(in crate::window) fn loading_tier(
+    boot_ui: &BootUiState,
+    battle: bool,
+) -> legaia_engine_render::PipelineTier {
     use legaia_engine_render::PipelineTier;
     match boot_ui {
         BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
+        _ if battle => PipelineTier::Battle,
         _ => PipelineTier::Scene,
     }
 }
@@ -1261,12 +1295,48 @@ pub(in crate::window) fn loading_atlas<'a>(
 
 /// Why a loading screen is still up, under its bar: the graphics driver keeps
 /// what it built, so only the first start on a card (or after a driver
-/// update) has all of it to build, which can take half a minute.
+/// update) has all of it to build, which takes some ten to twenty-five seconds.
 const LOADING_NOTE: &str = "Preparing graphics. Only the first start takes this long.";
 
 /// How long the loading screen stands before [`LOADING_NOTE`]: a start whose
 /// graphics are already built is past it sooner.
 const LOADING_NOTE_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The loading picture's frames so far: how many, when the last one was shown
+/// and the longest the picture stood still between two.
+#[derive(Default)]
+struct LoadingPicture {
+    frames: u32,
+    last: Option<std::time::Instant>,
+    longest: std::time::Duration,
+}
+
+static LOADING_PICTURE: std::sync::Mutex<Option<LoadingPicture>> = std::sync::Mutex::new(None);
+
+fn note_loading_picture() {
+    let now = std::time::Instant::now();
+    if let Ok(mut l) = LOADING_PICTURE.lock() {
+        let p = l.get_or_insert_default();
+        if let Some(last) = p.last {
+            p.longest = p.longest.max(now - last);
+        }
+        p.last = Some(now);
+        p.frames += 1;
+    }
+}
+
+/// What a wait at the loading screen looked like, in the log a bug report
+/// carries: nothing when none was shown since the last call.
+fn log_loading_picture() {
+    let Some(p) = LOADING_PICTURE.lock().ok().and_then(|mut l| l.take()) else {
+        return;
+    };
+    log::info!(
+        "play-window: loading screen done after {} frames, the longest still {:.0} ms",
+        p.frames,
+        p.longest.as_secs_f64() * 1e3
+    );
+}
 
 /// One loading-screen frame, in the launcher's palette (`dark` or light) so
 /// the press of *Play* hands from one window to the next without a change of
@@ -1358,4 +1428,5 @@ pub(in crate::window) fn draw_loading_frame(
     if let Err(e) = r.render(legaia_engine_render::RenderTarget::TextOnly(&overlay)) {
         log::warn!("loading screen: {e:#}");
     }
+    note_loading_picture();
 }

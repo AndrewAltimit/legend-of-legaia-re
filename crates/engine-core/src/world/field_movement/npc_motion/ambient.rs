@@ -344,6 +344,16 @@ impl World {
         }
     }
 
+    /// Start placement `slot`'s parked ambient wait over, as every seat op
+    /// does (`AmbientMotion::restart_wait`). `bubu1`'s shopkeepers re-seat
+    /// the villagers around the shop with `CC <id> C3`, and retail leaves
+    /// each standing there for its whole wait.
+    pub(crate) fn restart_ambient_wait(&mut self, slot: u8) {
+        if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
+            chan.vm.restart_wait();
+        }
+    }
+
     /// The `0x23` / `4C 51` NPC arm's list relink: `FUN_801D81E0` unlinks the
     /// actor (`FUN_800204A4`) and links it back at the tail of the placement
     /// list (`FUN_80020454`, the head `_DAT_8007C354`), at `0x801DECD0` and
@@ -354,6 +364,7 @@ impl World {
     ///
     /// PORT: FUN_801D81E0
     pub fn relink_placement_for_seat(&mut self, slot: u8) {
+        self.restart_ambient_wait(slot);
         let Some(running) = self.field_vm.prerun_running_slot else {
             self.relink_ambient_at_tail(slot);
             return;
@@ -453,6 +464,9 @@ impl World {
                 }
                 return true;
             }
+            // The same placement stood on a tile by a beat: `urudre1`
+            // `P2[0]` brings flat `34` in with `A3 22 25 16`.
+            None => {}
             _ => return false,
         }
         self.npcs.positions.insert(slot, (x, z));
@@ -1086,6 +1100,7 @@ impl World {
     }
 
     fn tick_field_npc_streams(&mut self) {
+        use crate::world::AmbientEngageOwner as Owner;
         self.tick_object_ambient();
         if self.npcs.ambient.is_empty() {
             return;
@@ -1129,8 +1144,14 @@ impl World {
         // so every deferring stream stands for the whole conversation, not
         // only the talker (`town01_npc16_dialogue_first_page`: retail's
         // wanderers hold their seats for a 300-vsync film under an open box).
+        // A record spawned this pass (op `0x44`) has raised the count for
+        // itself inside the spawner's slice (`0x8003C0C0..0x8003C0CC`), so
+        // the spawner's own `0x21` leaves the bit up and no stream is
+        // released between the two; the host installs it behind this tick.
+        // REF: FUN_8003BDE0
         let player_engaged = self.script_context_engages_player()
             || self.dialog.inline.is_some()
+            || !self.field_vm.pending_record_spawns.is_empty()
             || self
                 .player_actor_slot
                 .and_then(|s| self.actors.get(usize::from(s)))
@@ -1146,6 +1167,27 @@ impl World {
             .and(self.npcs.ambient_engage_owner);
         let release_held = self.ambient_engage_release_held(player_engaged);
         let handed_free = self.ambient_engage_handed_free(owner_before, player_engaged);
+        // A touch on a talk proxy engages the player ahead of the walk, and
+        // the proxy's record drops the bit at its own node when it ends on
+        // its `21`; the speaker raises it again on its own visit
+        // (`World::note_talk_hand_off`). So on the touch pass the streams
+        // ahead of the proxy stand and those behind it run: `koin1`'s flat
+        // `17`, pacing ahead of its counter's proxies, stops on the touch,
+        // and `bubu1`'s flat `44`, behind the Genesis Tree's, takes its step.
+        let handing = self
+            .npcs
+            .talk_handed_at
+            .filter(|&(at, _)| at == self.frame)
+            .map(|(_, proxy)| self.ambient_channels_ahead_of(Some(Owner::Placement(proxy))));
+        if handing.is_some() {
+            // The proxy's record is over, as a handing object's is, so the
+            // next pass frees the streams ahead of the speaker
+            // (`Self::ambient_engage_handed_free`): behind `bubu1`'s flat
+            // `57`, flat `44` stands on the touch and steps on that pass.
+            self.npcs.ambient_engaged = true;
+            self.npcs.ambient_engage_owner = Some(Owner::Object);
+        }
+        let handing = handing.unwrap_or_default();
         for slot in slots {
             // A retired actor is off the list `FUN_8002519C` walks: no driver
             // tick, no stream. Its tail-section-1 record restarts if `4C D2`
@@ -1238,6 +1280,7 @@ impl World {
                 *defers,
                 (player_engaged && !handed_free.contains(&slot))
                     || release_held.contains(&slot)
+                    || handing.contains(&slot)
                     || talker == Some(slot),
                 chan_flags,
                 seat,

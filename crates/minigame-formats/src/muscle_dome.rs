@@ -216,6 +216,9 @@ pub const HUB_CONTAINER_PROT_INDEX: u32 = 1220;
 /// selects (`clut + 1`, e.g. 7 under 6, 9 under 8) are STP-clear on the disc,
 /// and drawn from the file they would be opaque white plates instead of the
 /// subtractive (`B - F`) under-layer retail draws.
+///
+/// The Baka Fighter duel's entry routine raises the same flag
+/// (`FUN_801CF00C` at `0x801CF060..0x801CF068`) for its fighters and pages.
 pub fn apply_upload_stp(tim: &mut psx_tim::Tim) {
     if let Some(clut) = tim.clut.as_mut() {
         for e in clut.entries.iter_mut() {

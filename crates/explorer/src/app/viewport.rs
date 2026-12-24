@@ -22,19 +22,32 @@ pub(crate) struct Viewport {
     tex: Option<TextureHandle>,
     /// The camera *Reset* and a double click go back to.
     home: Camera,
+    /// What `home` was framed for: the model's centre and radius, and the
+    /// view's pixel size.
+    framed: Option<([f32; 3], f32, [usize; 2])>,
     /// A place to move over, not an object to turn: the right button (or
     /// Shift) slides the view along the ground.
     over: bool,
+    /// *Copy* was pressed: the next picture drawn goes to the clipboard too.
+    copy: bool,
+    /// When a picture was last copied, for the button to say so.
+    copied: Option<std::time::Instant>,
 }
 
-/// How a place is first seen: from the south, well above it, near enough to
-/// tell its houses apart.
+/// How a place is first seen: from the south, well above it (the distance
+/// is `raster::fit`'s).
 const PLACE_CAM: Camera = Camera {
     yaw: 0.0,
     pitch: 0.85,
     zoom: 0.5,
     target: [0.0; 3],
 };
+
+/// How much of the view a model fills at first: a clip moves it past its
+/// first pose, and the notes stand in the corners.
+const MODEL_SHARE: f32 = 0.8;
+/// The same for a place, which stands still.
+const PLACE_SHARE: f32 = 0.94;
 
 impl Viewport {
     pub fn new(shading: Shading) -> Self {
@@ -45,7 +58,10 @@ impl Viewport {
             rendered: None,
             tex: None,
             home: Camera::default(),
+            framed: None,
             over: false,
+            copy: false,
+            copied: None,
         }
     }
 
@@ -71,6 +87,26 @@ impl Viewport {
             over: true,
             ..Self::new(Shading::Textured)
         }
+    }
+
+    /// Frame `model` whole at the view's starting angle. A view the user has
+    /// turned or zoomed stays; *Reset* then goes to the new framing.
+    fn fit(&mut self, model: &Model, px: [usize; 2]) {
+        let framed = (model.center, model.radius, px);
+        if self.framed == Some(framed) {
+            return;
+        }
+        self.framed = Some(framed);
+        let share = if self.over { PLACE_SHARE } else { MODEL_SHARE };
+        let start = Camera {
+            target: [0.0; 3],
+            ..self.home
+        };
+        let home = raster::fit(model, start, px[0], px[1], share, self.over);
+        if self.cam == self.home {
+            self.cam = home;
+        }
+        self.home = home;
     }
 
     /// Fill the rest of `ui` with the view of `model` sampling `vram`;
@@ -131,19 +167,25 @@ impl Viewport {
             }
         }
         let ppp = ui.ctx().pixels_per_point();
-        let px = [
+        let px: [usize; 2] = [
             ((rect.width() * ppp) as usize).clamp(16, 1600),
             ((rect.height() * ppp) as usize).clamp(16, 1200),
         ];
+        self.fit(model, px);
         // Semi-transparent prims blend over the backdrop where nothing else
         // is under them, so the frame follows the theme's stage colour.
         let stage = crate::theme::palette(ui).stage;
         let backdrop = [stage.0, stage.1, stage.2];
         let state = (self.cam, self.shading, px, self.version, backdrop);
-        if self.rendered != Some(state) || self.tex.is_none() {
+        let copy = std::mem::take(&mut self.copy);
+        if self.rendered != Some(state) || self.tex.is_none() || copy {
             let rgba =
                 raster::render_on(model, vram, self.cam, self.shading, px[0], px[1], backdrop);
             let img = ColorImage::from_rgba_unmultiplied(px, &rgba);
+            if copy {
+                ui.ctx().copy_image(img.clone());
+                self.copied = Some(std::time::Instant::now());
+            }
             match &mut self.tex {
                 Some(t) => t.set(img, TextureOptions::LINEAR),
                 None => {
@@ -192,11 +234,11 @@ impl Viewport {
                 ui.selectable_value(
                     &mut self.shading,
                     Shading::Textured,
-                    "Textured (retail shading)",
+                    "Textured, as in the game",
                 )
                 .on_hover_text(textured_hint);
                 ui.selectable_value(&mut self.shading, Shading::Wireframe, "Wireframe");
-                ui.selectable_value(&mut self.shading, Shading::Lit, "Untextured + viewer light")
+                ui.selectable_value(&mut self.shading, Shading::Lit, "Shape only, lit")
                     .on_hover_text(LIT_HINT);
             })
             .response
@@ -212,8 +254,34 @@ impl Viewport {
         {
             self.cam = self.home;
         }
+        if copy_button(ui, &mut self.copied).clicked() {
+            self.copy = true;
+        }
     }
 }
+
+/// How long a copy button says that it copied.
+const COPIED_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The button that puts the picture on show on the clipboard; it says
+/// *Copied* for a moment after `copied`, which the caller sets.
+pub(crate) fn copy_button(
+    ui: &mut egui::Ui,
+    copied: &mut Option<std::time::Instant>,
+) -> egui::Response {
+    let left = copied.and_then(|at| COPIED_FOR.checked_sub(at.elapsed()));
+    match left {
+        Some(left) => ui.ctx().request_repaint_after(left),
+        None => *copied = None,
+    }
+    // Both labels take the longer one's width: the row does not shift.
+    let label = if copied.is_some() { "Copied" } else { "Copy" };
+    ui.add(egui::Button::new(label).min_size(egui::vec2(COPY_BUTTON_W, 0.0)))
+        .on_hover_text("Copy this picture to the clipboard")
+}
+
+/// The copy button's width, with *Copied* on it.
+const COPY_BUTTON_W: f32 = 58.0;
 
 /// The interaction hint drawn in the view's bottom-left corner.
 pub(crate) const VIEW_HINT: &str = "Drag to orbit, scroll to zoom, double-click to reset";
@@ -299,13 +367,14 @@ fn key_slide(i: &egui::InputState) -> (f32, f32) {
     (n(ArrowLeft) - n(ArrowRight), n(ArrowUp) - n(ArrowDown))
 }
 
-const LIT_HINT: &str = "A viewer aid with a fixed light - not how retail shades";
+const LIT_HINT: &str =
+    "A fixed light on the bare shape, to see it clearly. The game does not draw it this way.";
 
 /// The picker's short name for a shading mode.
 fn shading_name(s: Shading) -> &'static str {
     match s {
-        Shading::Textured => "Textured (retail)",
-        Shading::Lit => "Untextured + light",
+        Shading::Textured => "Textured",
+        Shading::Lit => "Shape only, lit",
         Shading::Wireframe => "Wireframe",
     }
 }

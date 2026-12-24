@@ -6,6 +6,59 @@
 
 <section class="doc-section" id="how-it-works">
   <h2>Overview</h2>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four stages of a cold boot from left to right, with three rows. On screen: nothing yet, publisher logos, title screen, opening and play. Mode word: none yet, 16 then 17, 22 then 23, 2 then 3. Overlay slot A: the boot logo image 0895 during hardware init and the logos, the menu and title image 0899 during the title, the field image 0897 from New Game on. A bar underneath shows the executable and the archive directory resident for the whole session.">
+      <defs><marker id="boot-ov" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="150" y="8" width="170" height="56" rx="5"/>
+      <text class="dg-label" x="235" y="31.5">Hardware init</text>
+      <text class="dg-sub" x="235" y="51.5">main() starts</text>
+      <rect class="dg-node-accent" x="332" y="8" width="170" height="56" rx="5"/>
+      <text class="dg-label" x="417" y="31.5">Logos</text>
+      <text class="dg-sub" x="417" y="51.5">three publishers</text>
+      <rect class="dg-node-accent" x="514" y="8" width="170" height="56" rx="5"/>
+      <text class="dg-label" x="599" y="31.5">Title</text>
+      <text class="dg-sub" x="599" y="51.5">waits for input</text>
+      <rect class="dg-node-accent" x="696" y="8" width="170" height="56" rx="5"/>
+      <text class="dg-label" x="781" y="31.5">New Game</text>
+      <text class="dg-sub" x="781" y="51.5">the opening</text>
+      <path class="dg-edge" d="M320 36 H330" marker-end="url(#boot-ov)"/>
+      <path class="dg-edge" d="M502 36 H512" marker-end="url(#boot-ov)"/>
+      <path class="dg-edge" d="M684 36 H694" marker-end="url(#boot-ov)"/>
+      <text class="dg-label dg-start" x="8" y="109">On screen</text>
+      <text class="dg-label dg-start" x="8" y="168">Mode word</text>
+      <text class="dg-sub dg-start" x="8" y="188">which handler</text>
+      <text class="dg-label dg-start" x="8" y="234">Slot A</text>
+      <text class="dg-sub dg-start" x="8" y="254">which code</text>
+      <text class="dg-label dg-start" x="8" y="304">Resident</text>
+      <text class="dg-sub dg-start" x="8" y="324">for good</text>
+      <rect class="dg-node" x="150" y="80" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="235" y="109.5">nothing yet</text>
+      <rect class="dg-node" x="332" y="80" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="417" y="109.5">logo textures</text>
+      <rect class="dg-node" x="514" y="80" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="599" y="109.5">title sheet</text>
+      <rect class="dg-node" x="696" y="80" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="781" y="109.5">field scene</text>
+      <rect class="dg-node" x="150" y="146" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="235" y="175.5">not in use yet</text>
+      <rect class="dg-node" x="332" y="146" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="417" y="175.5">16, then 17</text>
+      <rect class="dg-node" x="514" y="146" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="599" y="175.5">22, then 23</text>
+      <rect class="dg-node" x="696" y="146" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="781" y="175.5">2, then 3</text>
+      <rect class="dg-node-warn" x="150" y="212" width="352" height="48" rx="5"/>
+      <text class="dg-label" x="326" y="241.5">0895 boot logos</text>
+      <rect class="dg-node-warn" x="514" y="212" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="599" y="241.5">0899 menu, title</text>
+      <rect class="dg-node-warn" x="696" y="212" width="170" height="48" rx="5"/>
+      <text class="dg-label" x="781" y="241.5">0897 field</text>
+      <rect class="dg-node-ok" x="150" y="282" width="716" height="48" rx="5"/>
+      <text class="dg-label" x="508" y="311.5">the executable, and the archive directory read at start-up</text>
+      <text class="dg-sub dg-start" x="150" y="358">Slot A numbers are entries of the disc archive PROT.DAT.</text>
+    </svg>
+    <figcaption>A cold boot from left to right. Each stage has its own mode numbers and its own code in the shared memory window.</figcaption>
+  </figure>
   <p>Legaia keeps nearly all of its data and code in one archive, <code>PROT.DAT</code>, whose table of contents (TOC) gives the start sector of each numbered entry. Boot reads that table into memory, because every later load is a lookup in it. It then enters the <em>mode loop</em>: one variable, the <em>mode word</em>, names the current screen or activity, and <a href="#main-loop">the main loop</a> runs the handler registered for it.</p>
   <p>Loaded assets are routed by type. Each asset&rsquo;s size word carries a type byte, and a routine called the <em>asset-type dispatcher</em> passes the data to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</p>
   <p>A cold boot passes through the following stages. Each stage ends by writing the next mode number into the mode word.</p>
@@ -19,21 +72,6 @@
     <li><b>Mode 3 &middot; MAIN</b><span>the field loop, where normal play takes place</span></li>
   </ol>
   <p>An <em>overlay</em> is a block of code streamed from the disc into RAM on demand, and <em>slot A</em> is the fixed window of RAM that most of them load into (<a href="#overlay-slots">overlay slots</a>). The mode names are the labels the developers left in the mode table. Several of them do not describe the screen they run, so the order above is taken from the six store instructions that write the mode word.</p>
-</section>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>Key addresses</h2>
-  <p>The rest of the page uses the names and addresses below. <code>FUN_80xxxxxx</code> and <code>_DAT_80xxxxxx</code> are a routine and a variable at that RAM address in the original executable, <code>SCUS_942.54</code>; &ldquo;PROT <em>nnnn</em>&rdquo; is a numbered entry of <code>PROT.DAT</code>.</p>
-  <dl class="kv">
-    <dt>Entry point</dt><dd><code>main()</code> = <code>FUN_80015E90</code>; it never returns in normal play</dd>
-    <dt>Archive directory</dt><dd>The first three sectors of <code>PROT.DAT</code> (6 KB) land at <code>0x801C70F0</code>; every later load is a table lookup</dd>
-    <dt>Mode machine</dt><dd>14 modes, each an INIT / per-frame pair, in a table at <code>0x8007078C</code>; the current mode is the word <code>_DAT_8007B83C</code></dd>
-    <dt>Overlay window</dt><dd>Slot A at <code>0x801CE818</code> holds one of field / battle / menu / cutscene / minigame code at a time</dd>
-    <dt>Title screen</dt><dd>Runs under <code>CARD</code> (modes 22/23), the same pair as the pause menu, from code at the tail of PROT 0899; it has no mode of its own</dd>
-    <dt>NEW GAME</dt><dd>Writes mode 2 (field) and opens the prologue scene <code>opdeene</code>; name entry comes later, in <code>town01</code></dd>
-    <dt>In the port</dt><dd>The port is this project&rsquo;s engine. <code>engine-session::BootSession</code> runs the per-frame order; <code>engine-mode::mode::ModeSeat</code> holds the mode word; <code>engine-title::title_overlay</code> is the title tick</dd>
-    <dt>Confidence</dt><dd>Confirmed - mode table read off the disc; title tick and launch write pinned by live watchpoints</dd>
-  </dl>
 </section>
 
 <section class="doc-section" id="main-loop">
@@ -171,7 +209,7 @@
   <h2>New Game and the opening</h2>
   <p>New Game starts a scripted opening: the creation-myth text crawl, the introduction of the Seru, the story of the Mist, and a fly-in over Rim Elm. Name entry opens at the end of it, in Rim Elm. Each part is an ordinary field scene that its own script chains to the next, not a movie (<a href="cutscene.html#opdeene">how the opening is built</a>).</p>
   <figure class="diagram">
-    <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The opening chain: opdeene creation myth, opstati Seru intro, opurud Mist story, map01 world-map fly-in, town01 Rim Elm where name entry opens. A confirm press from opdeene onward skips straight to town01.">
+    <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The opening chain: opdeene creation myth, opstati Seru intro, opurud Mist story, map01 world-map fly-in, town01 Rim Elm where name entry opens. Holding Select from opdeene onward skips straight to town01.">
       <defs><marker id="ng-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="30" width="150" height="56" rx="5"/>
       <text class="dg-label" x="85" y="54">opdeene</text><text class="dg-sub" x="85" y="72">creation-myth crawl</text>
@@ -188,7 +226,7 @@
       <path class="dg-edge" d="M510 58 L533 58" marker-end="url(#ng-arrow)"/>
       <path class="dg-edge" d="M685 58 L708 58" marker-end="url(#ng-arrow)"/>
       <path class="dg-edge-dim" d="M85 86 L85 130 L780 130 L780 90" marker-end="url(#ng-arrow)"/>
-      <text class="dg-edge-label" x="430" y="150" text-anchor="middle">confirm press: skip straight to town01 (armed once opdeene's timeline sets flag bit 26)</text>
+      <text class="dg-edge-label" x="430" y="150" text-anchor="middle">hold Select: skip straight to town01 (armed once opdeene's timeline sets flag bit 26)</text>
     </svg>
     <figcaption>The five field scenes of the opening. Each scene&rsquo;s script ends in a scene change to the next. The skip clears its own flag bit when it fires, so it works once.</figcaption>
   </figure>
@@ -198,6 +236,9 @@
   <p>Once <code>opdeene</code>&rsquo;s timeline sets a flag bit in the <a href="../reference/glossary.html#t-scratchpad">scratchpad</a>, holding Select fades the screen out, sets the <code>town01</code> entry coordinates and requests a scene change to <code>town01</code> by name. The name is a literal in the field overlay, so <code>opdeene</code>&rsquo;s own data contains no <code>town01</code> string.</p>
   <h3>Name entry</h3>
   <p><code>town01</code>&rsquo;s opening timeline opens the name-entry screen with field-VM op <code>0x49</code> sub-op 3 (the field VM is the interpreter for scene scripts). The screen has a 6&times;17 letter grid, a row with Backspace, Default and End, and a Yes/No confirmation. A name holds at most nine letters and 57 pixels, and is stored in the character record at <code>+0x2A7</code>.</p>
+  <details class="disclosure">
+    <summary>Name-entry controls and sounds</summary>
+    <div class="disclosure-body">
   <p>The controls behave as follows:</p>
   <ul class="bullets">
     <li>Left and right wrap within the current row and step over the <code>|</code> separators.</li>
@@ -207,6 +248,8 @@
     <li>Yes stores the name as typed, including trailing blanks.</li>
     <li>Each press has its sound: cue <code>0x21</code> for a step, <code>0x20</code> for a letter, a deletion, Start, End or Yes, <code>0x37</code> for No, and <code>0x23</code> for End on an empty name.</li>
   </ul>
+    </div>
+  </details>
   <p>The skip conditions, the scene-change packet and the addresses behind the name-entry grid are on <a href="boot-internals.html#new-game-detail">internals</a>.</p>
 </section>
 
@@ -225,20 +268,39 @@
   <p>The loader selector is read as a halfword at 40 sites. A non-zero value loads by PROT index; zero opens a host path that ends in <code>break 0x103</code>.</p>
   <p>The debug-mode word is tested by the input dispatcher and by about 14 checks in the field overlay. Writing 1 to its top byte, <code>_DAT_8007B98F</code>, makes every check read as active, and SELECT+&#9651; then opens the debug menu. How the two flags were identified is on <a href="boot-internals.html#debug-flag-notes">internals</a>.</p>
   <h3>Debug-menu entries that fail on a console</h3>
+  <details class="disclosure">
+    <summary>TMD TEST, TEST and READ</summary>
+    <div class="disclosure-body">
   <p>Three debug-menu entries do not work on a retail console:</p>
   <ul class="bullets">
     <li>TMD TEST (mode 6) stores its two draw buffers at the fixed addresses <code>0x80400040</code> and <code>0x80419040</code> instead of allocating them from the heap. A 2 MB console has no RAM there, so the addresses wrap onto the BIOS area and the game&rsquo;s own code, and the console crashes. The branch is the <code>beq</code> at <code>0x8001F6D8</code>; replacing it with a <code>nop</code> should send the mode down the heap path, but that has not been tested.</li>
     <li>TEST (mode 10) has an empty INIT handler, so it hangs.</li>
     <li>READ (mode 16) jumps into the boot overlay <code>init.pak</code>, which is no longer loaded once the debug menu has replaced it.</li>
   </ul>
+    </div>
+  </details>
   <p>The mode table these entries come from is on <a href="boot-internals.html#mode-table">internals</a>. Found by Stann0x.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Key addresses</h2>
+  <p>These are the names and addresses used on this page. <code>FUN_80xxxxxx</code> and <code>_DAT_80xxxxxx</code> are a routine and a variable at that RAM address in the original executable, <code>SCUS_942.54</code>; &ldquo;PROT <em>nnnn</em>&rdquo; is a numbered entry of <code>PROT.DAT</code>.</p>
+  <dl class="kv">
+    <dt>Entry point</dt><dd><code>main()</code> = <code>FUN_80015E90</code>; it never returns in normal play</dd>
+    <dt>Archive directory</dt><dd>The first three sectors of <code>PROT.DAT</code> (6 KB) land at <code>0x801C70F0</code>; every later load is a table lookup</dd>
+    <dt>Mode machine</dt><dd>14 modes, each an INIT / per-frame pair, in a table at <code>0x8007078C</code>; the current mode is the word <code>_DAT_8007B83C</code></dd>
+    <dt>Overlay window</dt><dd>Slot A at <code>0x801CE818</code> holds one of field / battle / menu / cutscene / minigame code at a time</dd>
+    <dt>Title screen</dt><dd>Runs under <code>CARD</code> (modes 22/23), the same pair as the pause menu, from code at the tail of PROT 0899; it has no mode of its own</dd>
+    <dt>NEW GAME</dt><dd>Writes mode 2 (field) and opens the prologue scene <code>opdeene</code>; name entry comes later, in <code>town01</code></dd>
+    <dt>In the port</dt><dd>The port is this project&rsquo;s engine. <code>engine-session::BootSession</code> runs the per-frame order; <code>engine-mode::mode::ModeSeat</code> holds the mode word; <code>engine-title::title_overlay</code> is the title tick</dd>
+    <dt>Confidence</dt><dd>Confirmed - mode table read off the disc; title tick and launch write pinned by live watchpoints</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="boot-internals.html">Boot internals</a>
     <a href="../formats/prot.html">PROT.DAT TOC</a>
     <a href="../formats/cdname.html">CDNAME name map</a>
     <a href="../formats/asset-type.html">Asset-type dispatch</a>

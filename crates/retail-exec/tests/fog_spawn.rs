@@ -35,6 +35,32 @@ const SIN_PTR: u32 = 0x8007_B81C;
 const COS_PTR: u32 = 0x8007_B7F8;
 const RECORD_STRIDE: u32 = 0x18;
 
+/// The spawner's time against `FogPool::spawn_cycles`, call by call. The
+/// port's figure counts the BIOS `rand()` a call draws, which a hook stands
+/// in for here at no cost; what a call and a draw are short of it is one
+/// number each over every path.
+#[derive(Default)]
+struct SpawnCosts {
+    /// By draws used: the port's cycles over retail's.
+    over: std::collections::BTreeMap<usize, i64>,
+}
+
+impl SpawnCosts {
+    fn note(&mut self, label: &str, retail: u64, port: u32, draws: usize) {
+        let d = i64::from(port) - retail as i64;
+        let first = *self.over.entry(draws).or_insert(d);
+        assert_eq!(
+            d, first,
+            "{label}: {draws} draws, port {port} retail {retail}"
+        );
+        if let (Some(none), Some(two), Some(five)) =
+            (self.over.get(&0), self.over.get(&2), self.over.get(&5))
+        {
+            assert_eq!((two - none) * 5, (five - none) * 2, "{label}: a draw");
+        }
+    }
+}
+
 fn retail_cpu() -> Option<Cpu> {
     let mut cpu = scus_cpu()?;
     cpu.mem
@@ -85,6 +111,7 @@ fn a_fog_spawn_fills_what_retail_fills() {
     cpu.mem.wr32(POOL_PTR, POOL);
     let mut rng = Rng(0x464F_4753);
     let (mut spawned, mut refused, mut exhausted) = (0, 0, 0);
+    let mut costs = SpawnCosts::default();
     for scene in 0..200 {
         let window = [
             rng.below(0x20) as u8,
@@ -140,7 +167,10 @@ fn a_fog_spawn_fills_what_retail_fills() {
             };
             let draws: Vec<u32> = (0..5).map(|_| rng.next() & 0x7FFF).collect();
             *stream.borrow_mut() = draws.clone();
+            let clock = cpu.mem.clock;
             assert_eq!(cpu.call(SPAWN, &[tx as u32, tz as u32]), Stop::Returned);
+            let retail_cycles = cpu.mem.clock - clock;
+            pool.spawn_cycles = 0;
             let left = stream.borrow().len();
             let mut port_draws = draws.into_iter();
             let mut used = 0;
@@ -150,6 +180,7 @@ fn a_fog_spawn_fills_what_retail_fills() {
             });
             let label = format!("scene {scene} op {op} tile ({tx}, {tz})");
             assert_eq!(5 - left, used, "{label}: draws");
+            costs.note(&label, retail_cycles, pool.spawn_cycles, used);
             if ok {
                 spawned += 1;
             } else if used == 2 {
@@ -229,6 +260,7 @@ fn an_overworld_fog_spawn_keeps_the_depths_retail_keeps() {
     cpu.mem.wr32(POOL_PTR, POOL);
     let mut rng = Rng(0x4F56_4552);
     let (mut spawned, mut far, mut exhausted, mut edge) = (0, 0, 0, 0);
+    let mut costs = SpawnCosts::default();
     for scene in 0..400 {
         let window = [0u8, 0, 0x7F, 0x7F];
         cpu.mem.load(WINDOW, &window);
@@ -317,7 +349,10 @@ fn an_overworld_fog_spawn_keeps_the_depths_retail_keeps() {
             let (tx, tz) = (near(&mut rng, view.focus[0]), near(&mut rng, view.focus[2]));
             let draws: Vec<u32> = (0..5).map(|_| rng.next() & 0x7FFF).collect();
             *stream.borrow_mut() = draws.clone();
+            let clock = cpu.mem.clock;
             assert_eq!(cpu.call(SPAWN, &[tx as u32, tz as u32]), Stop::Returned);
+            let retail_cycles = cpu.mem.clock - clock;
+            pool.spawn_cycles = 0;
             let left = stream.borrow().len();
             let y = -((draws[1] & 0x7F) as i16);
             let depth = legaia_render_kernels::gte::mvmva(
@@ -333,6 +368,7 @@ fn an_overworld_fog_spawn_keeps_the_depths_retail_keeps() {
             });
             let label = format!("scene {scene} op {op} tile ({tx}, {tz}) depth {depth:#x}");
             assert_eq!(5 - left, used, "{label}: draws");
+            costs.note(&label, retail_cycles, pool.spawn_cycles, used);
             edge += u32::from((depth - 0x4000).abs() < 0x40);
             if ok {
                 assert!(depth <= 0x4000, "{label}: spawned past the limit");

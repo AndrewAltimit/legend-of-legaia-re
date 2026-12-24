@@ -9,20 +9,13 @@
   Walk each script record instruction by instruction from its true entry point, skipping inline dialogue, until the target opcode is reached; overwrite its operand at the same size; recompress the whole script and confirm it still fits the space it came from. A raw byte scan is not enough, because it takes dialogue bytes for instructions.
 </div>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+<section class="doc-section" id="what-for">
+  <h2>What it is for</h2>
+  <p>This is tier C, number 3 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 3 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
     <dt>Lets you change</dt><dd>What a scene's script hands out or points at: a chest's item, a shop's stock, the monsters in a zone's encounters, where a house door leads</dd>
-    <dt>Costs first</dt><dd>A field-VM disassembler, so an operand can be found by decoding instructions and not by scanning bytes, plus tier B's encoder under a stricter bound: a scene script has no padding after it, so the recompressed stream must fit the original footprint</dd>
+    <dt>Needs first</dt><dd>A field-VM disassembler, so an operand can be found by decoding instructions and not by scanning bytes, plus tier B's encoder under a stricter bound: a scene script has no padding after it, so the recompressed stream must fit the original footprint</dd>
     <dt>Beyond tier B</dt><dd><a href="b-lzs-slots.html">Tier B</a> edits a field at a known offset in a fixed-layout record. Here the target has no fixed offset: it is the argument of a variable-width instruction, interleaved with dialogue text</dd>
-    <dt>Target</dt><dd>An opcode's inline operand in a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (the per-scene script-and-data bundle, compressed with <a href="../../reference/glossary.html#t-lzs">LZS</a>, the game's compression scheme)</dd>
-    <dt>Find</dt><dd>Opcode-aware, dialogue-skipping walk with the field-VM disassembler (<code>legaia_scene_formats::field_disasm</code>)</dd>
-    <dt>Write</dt><dd>Same-size operand overwrite &rarr; recompress &rarr; must fit the footprint budget</dd>
-    <dt>Budget</dt><dd>Distance from the MAN's <code>data_offset</code> to the next descriptor's (the scene bundle lists each asset as a descriptor holding the offset of its compressed stream) - read from the boundary, never from a rewritten stream</dd>
-    <dt>Mods</dt><dd><code>--chests</code> &middot; <code>--shops</code> &middot; <code>--encounters</code> &middot; <code>--house-doors</code></dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - opcode encodings from the dispatcher; oracles re-decode every patched scene</dd>
-    <dt>Oracles</dt><dd><code>chest_patch_real.rs</code> &middot; <code>shop_patch_real.rs</code> &middot; <code>encounter_patch_real.rs</code> &middot; <code>house_door_patch_real.rs</code></dd>
   </dl>
 </section>
 
@@ -54,12 +47,12 @@
     <svg viewBox="0 0 880 150" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original MAN stream with headroom before the next descriptor, and the re-packed stream, shorter, with more headroom; the budget is the fixed distance from data_offset to the descriptor boundary">
       <title>MAN recompression must fit within the descriptor-boundary footprint</title>
       <style>
-        .mb-lab  { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
-        .mb-addr { font: 11px var(--font-mono), monospace; fill: var(--accent); }
+        .mb-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .mb-addr { font: 12.5px var(--font-mono), monospace; fill: var(--accent); }
         .mb-man  { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.3; }
         .mb-head { fill: none; stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
-        .mb-seg  { font: 11px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .mb-hl   { font: 10px var(--font-body), sans-serif; fill: var(--text-muted); text-anchor: middle; dominant-baseline: middle; }
+        .mb-seg  { font: 12.5px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
+        .mb-hl   { font: 12px var(--font-body), sans-serif; fill: var(--text-muted); text-anchor: middle; dominant-baseline: middle; }
       </style>
       <text x="20" y="44" class="mb-lab">original</text>
       <rect x="120" y="24" width="540" height="36" class="mb-man"/>
@@ -85,6 +78,19 @@
 <section class="doc-section" id="composition">
   <h2>Composition</h2>
   <p>Tier-C edits are same-size at the operand level, but several target the same scene. They compose under one rule: every pass reads the footprint budget from the descriptor boundary. The variable-length cousin - an edit that must change a byte count - is <a href="d-man-relocation.html">tier D</a>.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Facts and tests</h2>
+  <dl class="kv">
+    <dt>Target</dt><dd>An opcode's inline operand in a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (the per-scene script-and-data bundle, compressed with <a href="../../reference/glossary.html#t-lzs">LZS</a>, the game's compression scheme)</dd>
+    <dt>Find</dt><dd>Opcode-aware, dialogue-skipping walk with the field-VM disassembler (<code>legaia_scene_formats::field_disasm</code>)</dd>
+    <dt>Write</dt><dd>Same-size operand overwrite &rarr; recompress &rarr; must fit the footprint budget</dd>
+    <dt>Budget</dt><dd>Distance from the MAN's <code>data_offset</code> to the next descriptor's (the scene bundle lists each asset as a descriptor holding the offset of its compressed stream) - read from the boundary, never from a rewritten stream</dd>
+    <dt>Mods</dt><dd><code>--chests</code> &middot; <code>--shops</code> &middot; <code>--encounters</code> &middot; <code>--house-doors</code></dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - opcode encodings from the dispatcher; oracles re-decode every patched scene</dd>
+    <dt>Oracles</dt><dd><code>chest_patch_real.rs</code> &middot; <code>shop_patch_real.rs</code> &middot; <code>encounter_patch_real.rs</code> &middot; <code>house_door_patch_real.rs</code></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -123,8 +129,8 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="index.html">Series index &middot; the ladder</a>
-    <a href="../../subsystems/script-vm.html">Field / event script VM</a>
+    <a href="index.html">All seven tiers</a>
+    <a href="../../subsystems/script-vm.html">Field VM</a>
     <a href="../../formats/encounter.html">Encounter record</a>
     <a href="d-man-relocation.html">Tier D &middot; MAN relocation</a>
     <a href="b-lzs-slots.html">Tier B &middot; editing inside LZS</a>

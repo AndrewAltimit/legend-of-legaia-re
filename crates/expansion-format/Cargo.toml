@@ -24,3 +24,6 @@ schemars = { workspace = true, optional = true }
 # `schemars::JsonSchema` on every source type, for the mod SDK's `schema`
 # command. Off by default: the engine and the wasm bundle never need it.
 schema = ["dep:schemars"]
+
+[lints]
+workspace = true

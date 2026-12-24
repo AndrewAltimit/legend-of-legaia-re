@@ -14,8 +14,8 @@
 //! ```
 //!
 //! `FUN_8003C83C` resolves the `0xF8` target byte to the player, so both legs
-//! move and turn the **player**, and only a player target parks the calling
-//! record (`0x801DF034..0x801DF044`, `0x801DEEFC`). The talk runner used to
+//! move and turn the **player**, and the record's next op aimed at the player
+//! waits for each to land (`0x801DE90C..0x801DE944`). The talk runner used to
 //! step both ops on the talker's own context: the player stayed wherever the
 //! action button found them and played the sit clip there, off the stool.
 //!

@@ -31,15 +31,26 @@ hidden members' ticks are in those costs. Of `28` arms, sixteen read the step th
 holds and seven straddle a rung. Swordie's arms `2`, `4` and `5` and Orb's `5` stood a rung off and
 take the recording's step. The other modules have no such recording. Grade `capture`.
 
-### Next step for the party's cost
+<a id="next-step-for-the-partys-cost"></a>
+### The party's cost as a price
 
-The engine has the counts, but its summon arm tables hold steps and not costs. Tables that hold each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) would give the term a base: the bodies' work over the arm's poll share. Over the `29` lone films, `381` of `15841` band frames stand within `9` hblanks under a step threshold and `1435` within `27` (the bodies' work, and the same work at the polls' stretch), across some sixty arms, so the base is needed on most of the band. The full-party Barra and Gimard films are the only ones to check it on.
+The port does not add the hidden members' work on PCSX-Redux's timing. Tables with the lone caster's costs were built from the lone recordings and the term added to them: `8` to `9` hblanks, about `25` under a voice line, on every pass that stands that close under a threshold. Five full-party recordings do not support it: Barra, Zenoir and Iota on `battle_tower_swordie_strike`, and the lippian and spikefish flutes. *Change* is an arm's median cost in the full party's recording less the lone one's.
+
+| Arms | Change | What moves it |
+|---|---|---|
+| The stage hidden, a voice line playing (Barra `3`, `4`; lippian `3` to `6`; spikefish `3`, `4`) | `+31` to `+61` | the ticks, about `25` of it |
+| The stage shown (Barra `5` to `11`; Zenoir `6`, `7`; lippian `9`, `10`) | `-32` to `-62` | the fight's stage and enemies |
+| Iota's `3` and `11` | `+33` and `+78` | untraced |
+
+The recordings are of other fights than the lone ones, so the stage's share outweighs the party's. Barra's share of passes on retail's step falls from `.908` to `.870` with the unvoiced term, and to `.734` with the voiced one. Added only where the stage is hidden, the term corrects `3` of `2311` passes. Pricing each arm on the port's own census, with the lone recording's remainder added, lifts the spikefish flute (`.908` to `.980`) and lowers the other four (Zenoir most, `.924` to `.838`). A summon with its own price ([Gimard's](frame-cost-cd.md)) counts the bodies as every other frame does. Grade `capture`.
+
+What would settle it is one stage recorded twice, with a lone caster and with a full party.
 
 ## A summon's opening on Mednafen
 
 The opening states of a summon are `0x33` (the close-up), `0x34` (the flash) and `0x35` after it. Mednafen models the CPU's cache, load and GTE timing, so its openings test the port's price on a clock PCSX-Redux does not have. A wrong step here also moves everything after it in the cast.
 
-The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. On Theeder it prices the end of the close-up low, and the flash runs one pass short.
+The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. The opening is priced on the [console table](frame-cost-console.md#pricing-on-the-console-table-alone) itself, which carries the end of Theeder's close-up over the second vertical blank as retail's does.
 
 ### Retail's frames
 
@@ -121,14 +132,31 @@ cycles, `5.5` hblanks
 time over every sector of the pass, those that land in its wait included.
 
 With the sectors the fitted price reads the last close-up passes `504` to `507`, a hblank or two
-under the `508` at which the second blank opens, and the flash still falls early. The console table
-crosses it: Theeder's film scores `.748` on it and `.660` on the fitted price, with `186` passes and
-`193` against retail's `175`. What is left is the fitted price's level. Grade `capture`.
+under the `508` at which the second blank opens, and the flash falls early. The fitted price's level
+was fitted on strike frames, and a close-up is not one: three bodies fill the view. The port
+therefore prices `0x33` and `0x34` on the console table, whose units are the routines' own cycles.
+Theeder's film reads `.915` of vsyncs on retail's step against `.617` on the fitted price, with
+the flash at retail's `23` passes (`28` before) and the camera on retail's throughout. A second,
+longer recording of the cast gains `.07` on either timing, and no other play-clock film moves. What is left is the arrival arm behind the flash, three vsyncs
+short. Grade `capture`.
 
 ## Frames that outlast their step
 
-A pass can last longer than the step it drains by. Retail's `VSync` waits on the step the frame before stored (`0x8001719C..0x800171D8`), so a pass whose own cost lifts the step takes one more vsync than it counts.
+A frame lasts longer than its step when its work is not done by the step's last vertical blank. `VSync` waits on the step the frame before stored (`0x8001719C..0x800171D8`), so this happens on the first frame of a costlier run: its own cost lifts the step, and that step applies to the next frame. The length is the [span law](frame-step.md#frame-span)'s, `max(step, (cost + 6) / 263 + 1)`. Grade `disassembly`.
 
-Nighto's Eye Beam is the film that shows it. It matches retail on retail's steps and words (a homing hit's turn draws from the pass after it lands). Its state `0x2B` runs `113` vsyncs on retail and `111` on the port, with no side-band read up. Two passes make the difference, the ones whose cost lifts the step: `537` hblanks at step `2` and `814` at step `3`. Grade `disassembly` + `capture`.
+Two films show it on an ordinary frame. Costs are in hblanks. Grade `capture`.
 
-A step track can mark such a pass with `over=n`. Written for every pass under step `4` that outlasts its step, the marks lower Genocidal Cannon to `.988`, so its two marked frames have to be told apart from Eye Beam's by their own time.
+| Film | State | Step | Cost | Vsyncs |
+|---|---|---|---|---|
+| Nighto's Eye Beam | `0x2B` | `2` | `537` | `3` |
+| | `0x2B` | `3` | `814` | `4` |
+| Songi's Genocidal Cannon | the pass that leaves `0x70` | `1` | `532` | `3` |
+| | the pass that leaves `0x71` | `2` | `545` | `3` |
+
+A step track names each such frame with `over=n`. `cast-sequence.py` writes the word (`over_vsyncs`) where the frame's cost and its length on the recording agree. The length has to be timed off the frame driver's `rand()` draw, which follows the wait: the frame counter moves ahead of the wait, so a length read off the counter shows a vsync long and then a vsync short at every change of step. The ring clamps an entry of `0x2D0` or more to `0x2BC`, which hides its cost. Such a frame is marked where it ran one vsync over a step under `4`, as Eye Beam's second does.
+
+With the marks, Eye Beam's `0x2B` runs retail's `113` vsyncs, every pass of Genocidal Cannon from `0x71` on starts on retail's vsync, and both films read `1.0000`. None of the `148` gate films that gain a mark falls.
+
+The camera counter `ctx[+0x6DA]` steps once in a frame however long the frame lasts: over the three vsyncs of Genocidal Cannon's `532` it holds `1920`, and the next pass stores `1924`. The port holds it on a step-`1` frame's later vsyncs too (`BattleCamera::sync_step_phase`).
+
+When the pass is priced by the port, the length depends on the price. A frame that the [per-fight offset](frame-cost-fight-offset.md) puts on the other side of `520` or `783` hblanks gets the wrong number of vsyncs.

@@ -295,15 +295,20 @@ pub fn grid_ir0(sz: i32) -> f32 {
 /// (`GRID_IR0_ONE << GRID_IR0_SZ_SHIFT`).
 pub const GRID_IR0_FULL_DEPTH: i32 = GRID_IR0_ONE << GRID_IR0_SZ_SHIFT;
 
-/// The deepest unbiased view depth a drawn cell can have - the far cull is
-/// on the biased depth ([`classify_cell`]), so the world-space cutoff is
-/// `FAR_LIMIT - NEAR_BIAS`.
-pub const GRID_CUE_FAR_Z: i32 = FAR_LIMIT - NEAR_BIAS;
+/// End point of the linear ramp a host stages for the grid's cue: one past the
+/// `SZ` FIFO's saturation (`0xFFFF`). The ramp clamps at its end, and nothing
+/// clamps retail's `IR0`, so the end stands past any depth a vertex can
+/// project to.
+///
+/// It is not the far cull's depth. The cull tests a cell's probe point
+/// ([`classify_cell`]), and a kept cell's far corners stand up to a cell
+/// beyond it: a ramp that stopped at `FAR_LIMIT - NEAR_BIAS` left the horizon
+/// row's far corners at colour `0x2A` where the packets read `0x28`.
+pub const GRID_CUE_FAR_Z: i32 = 0x1_0000;
 
-/// End point of the equivalent linear ramp a host stages: the ramp's far
-/// depth. With [`grid_cue_max_ir0`] at this depth, `ir0(z) = z / 0x4000`
-/// holds across the whole drawable range `0..=GRID_CUE_FAR_Z` - i.e. the
-/// per-vertex `SZ >> 2` law expressed as `(near_z, far_z, max_ir0) =
+/// The ramp's far depth. With [`grid_cue_max_ir0`] at this depth,
+/// `ir0(z) = z / 0x4000` holds for every `SZ` - i.e. the per-vertex `SZ >> 2`
+/// law expressed as `(near_z, far_z, max_ir0) =
 /// (0, GRID_CUE_FAR_Z, GRID_CUE_FAR_Z / 0x4000)`.
 pub fn grid_cue_far_z() -> f32 {
     GRID_CUE_FAR_Z as f32
@@ -624,41 +629,85 @@ impl GroundGrid {
     }
 }
 
-/// One grid point (`x`, `z`, with the emitter's implied `VY`) through the
-/// battle camera at retail's `320 x 240` framing: the clip position under
-/// [`legaia_engine_camera::projection::battle_vp`] composed with the stage's
-/// `(s, -s, s)` world scale, the model every battle draw class rides, for a
-/// grid the camera's focus moved by `shift` ([`grid_focus_shift`]): the
-/// lattice words, and so the implied `VY`, stay grid-local; the shift rides
-/// the translation.
-fn grid_clip_shifted(
-    vp: &[f32; 16],
+/// The camera the grid's two culls run under: `IR1` / `IR2` / `IR3` of a grid
+/// point, before their saturation, at retail's `320 x 240` framing, for a grid
+/// the camera's focus moved by `shift` ([`grid_focus_shift`]). The lattice
+/// words, and so the implied `VY`, stay grid-local; the shift rides the
+/// translation.
+struct GridCamera {
+    /// The matrix `FUN_80026F50` sets for the grid, its translation floored
+    /// with the shift in it: a probe point within a unit of the far bracket
+    /// keeps or drops its cell on that floor.
+    own: Option<legaia_engine_camera::psx_camera::GteOwnMatrix>,
+    /// [`legaia_engine_camera::projection::battle_vp`], for a pose between two
+    /// ticks or a camera off the GTE's precision.
+    vp: [f32; 16],
     world_scale: f32,
     shift: (i32, i32, i32),
-    x: i32,
-    z: i32,
-) -> [f32; 4] {
-    let p = [
-        (x + shift.0) as f32 * world_scale,
-        (i32::from(implied_y(x)) + shift.1) as f32 * -world_scale,
-        (z + shift.2) as f32 * world_scale,
-        1.0,
-    ];
-    std::array::from_fn(|r| (0..4).map(|c| vp[c * 4 + r] * p[c]).sum())
 }
 
-/// A clip corner as `RTPT` writes its `SXY`: `IR1` / `IR2` saturated, the
-/// divide's quotient capped at `H / SZ = 2` (`SZ` saturated at `0`, so a
-/// corner behind the eye lands at `OF + 2 * IR`), `SX` / `SY` saturated.
-fn grid_sxy(clip: [f32; 4]) -> (i16, i16) {
-    use legaia_engine_camera::projection::{GTE_H, GTE_OFY_NDC_BIAS as B};
-    let w = clip[3];
-    let ir_x = (clip[0] * 160.0 / GTE_H).clamp(-32768.0, 32767.0);
-    let ir_y = (-(clip[1] - B * w) * 120.0 / GTE_H).clamp(-32768.0, 32767.0);
-    let d = w.clamp(0.0, 65535.0).max(GTE_H * 0.5);
-    let sx = (160.0 + GTE_H * ir_x / d).clamp(-1024.0, 1023.0);
-    let sy = (120.0 * (1.0 - B) + GTE_H * ir_y / d).clamp(-1024.0, 1023.0);
-    (sx.floor() as i16, sy.floor() as i16)
+impl GridCamera {
+    fn new(
+        pose: &legaia_engine_camera::projection::BattleCamPose,
+        world_scale: f32,
+        shift: (i32, i32, i32),
+    ) -> Self {
+        Self {
+            own: legaia_engine_camera::psx_camera::gte_own_matrix(
+                [pose.pitch, pose.yaw, pose.roll].map(|u| u / 4096.0 * std::f32::consts::TAU),
+                pose.tr,
+                pose.focus,
+                world_scale as i32,
+                [shift.0, shift.1, shift.2],
+            ),
+            vp: legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0),
+            world_scale,
+            shift,
+        }
+    }
+
+    fn view(&self, x: i32, z: i32) -> [f32; 3] {
+        if let Some(own) = &self.own {
+            return own.view([x, i32::from(implied_y(x)), z]).map(|m| m as f32);
+        }
+        use legaia_engine_camera::projection::{GTE_H, GTE_OFY_NDC_BIAS as B};
+        let p = [
+            (x + self.shift.0) as f32 * self.world_scale,
+            (i32::from(implied_y(x)) + self.shift.1) as f32 * -self.world_scale,
+            (z + self.shift.2) as f32 * self.world_scale,
+            1.0,
+        ];
+        let clip: [f32; 4] =
+            std::array::from_fn(|r| (0..4).map(|c| self.vp[c * 4 + r] * p[c]).sum());
+        [
+            clip[0] * 160.0 / GTE_H,
+            -(clip[1] - B * clip[3]) * 120.0 / GTE_H,
+            clip[3],
+        ]
+    }
+
+    /// Pass 1's class of the cell whose probe point is (`x`, `z`).
+    fn class(&self, (x, z): (i32, i32)) -> CellVis {
+        let ir3 = self.view(x, z)[2].clamp(-32768.0, 32767.0);
+        classify_cell(ir3.floor() as i32)
+    }
+
+    /// A grid point as `RTPT` writes its `SXY`: `IR1` / `IR2` saturated, the
+    /// divide's quotient capped at `H / SZ = 2` (`SZ` saturated at `0`, so a
+    /// corner behind the eye lands at `OF + 2 * IR`), `SX` / `SY` saturated.
+    fn sxy(&self, (x, z): (i32, i32)) -> (i16, i16) {
+        if let Some(own) = &self.own {
+            return own.sxy([x, i32::from(implied_y(x)), z]);
+        }
+        use legaia_engine_camera::projection::{GTE_H, GTE_OFY_NDC_BIAS as B};
+        let [mx, my, w] = self.view(x, z);
+        let ir_x = mx.clamp(-32768.0, 32767.0);
+        let ir_y = my.clamp(-32768.0, 32767.0);
+        let d = w.clamp(0.0, 65535.0).max(GTE_H * 0.5);
+        let sx = (160.0 + GTE_H * ir_x / d).clamp(-1024.0, 1023.0);
+        let sy = (120.0 * (1.0 - B) + GTE_H * ir_y / d).clamp(-1024.0, 1023.0);
+        (sx.floor() as i16, sy.floor() as i16)
+    }
 }
 
 /// Where the battle camera's focus puts the grid in the world: whole cells
@@ -748,20 +797,16 @@ fn mask_cells(
     extra: i16,
     shift: (i32, i32, i32),
 ) -> Vec<bool> {
-    let vp = legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0);
+    let camera = GridCamera::new(pose, world_scale, shift);
     let mut mask = Vec::with_capacity(usize::from(width as u16) * usize::from(height as u16));
     for row in 0..i32::from(height) {
         for col in 0..i32::from(width) {
-            let (px, pz) = probe_point(width, height, col, row);
-            let ir3 =
-                grid_clip_shifted(&vp, world_scale, shift, px, pz)[3].clamp(-32768.0, 32767.0);
-            if classify_cell(ir3.floor() as i32) != CellVis::Visible {
+            if camera.class(probe_point(width, height, col, row)) != CellVis::Visible {
                 mask.push(false);
                 continue;
             }
             let l = cell_lattice(width, height, col, row);
-            let corners = [l[0][0], l[0][2], l[2][0], l[2][2]]
-                .map(|(x, z)| grid_sxy(grid_clip_shifted(&vp, world_scale, shift, x, z)));
+            let corners = [l[0][0], l[0][2], l[2][0], l[2][2]].map(|p| camera.sxy(p));
             mask.push(if extra > 0 {
                 quad_on_screen(corners.map(|(x, y)| {
                     (
@@ -889,17 +934,13 @@ pub fn grid_walk(
     width: i16,
     height: i16,
 ) -> GridWalk {
-    let vp = legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0);
-    let shift = grid_focus_shift(pose.focus);
-    let clip = |x, z| grid_clip_shifted(&vp, world_scale, shift, x, z);
+    let camera = GridCamera::new(pose, world_scale, grid_focus_shift(pose.focus));
     let mut out = GridWalk::open(height);
     for row in 0..i32::from(height) {
         for col in 0..i32::from(width) {
-            let (px, pz) = probe_point(width, height, col, row);
-            let ir3 = clip(px, pz)[3].clamp(-32768.0, 32767.0);
-            out.cell(classify_cell(ir3.floor() as i32), || {
+            out.cell(camera.class(probe_point(width, height, col, row)), || {
                 let l = cell_lattice(width, height, col, row);
-                [l[0][0], l[0][2], l[2][0], l[2][2]].map(|(x, z)| grid_sxy(clip(x, z)))
+                [l[0][0], l[0][2], l[2][0], l[2][2]].map(|p| camera.sxy(p))
             });
         }
     }

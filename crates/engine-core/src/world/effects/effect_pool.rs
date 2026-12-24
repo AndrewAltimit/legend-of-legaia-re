@@ -107,6 +107,25 @@ impl World {
         self.effect_pool.install_child_snapshot(&children);
     }
 
+    /// Stand the pool on a state's children and masters `sweeps` walker
+    /// sweeps on: the opening of a spell film, whose recording begins on the
+    /// cast's begin and not on the state. A cast film's seat; the world's
+    /// `rand()` stream is left where it stood.
+    pub fn seat_film_effect_pool(
+        &mut self,
+        children: &[EffectChildSeed],
+        masters: &[EffectMasterSeed],
+        sweeps: u8,
+    ) {
+        self.install_effect_child_snapshot(children);
+        self.install_effect_master_snapshot(masters);
+        let word = self.rng_state;
+        for _ in 0..sweeps {
+            self.with_effect_pool(|pool, host, catalog| pool.tick_retail(host, catalog, 1));
+        }
+        self.rng_state = word;
+    }
+
     /// Whether the pool's spawn API and walker run this frame. Both entries
     /// open on the same two tests (`0x801DFDF0..0x801DFE30`,
     /// `0x801E0080..0x801E00C4`): the pool-ready byte `0x8007BD58` and the
@@ -295,12 +314,14 @@ impl World {
     /// tree of its own) has re-seeded them (`FUN_8001E1B4`,
     /// `0x8001E324..0x8001E364`). The parked pool comes back whole on the
     /// return (`0x8001E308` / `0x8001E31C`), so a field-list handler stands
-    /// still until then.
+    /// still until then. The overworld's map display walks no list either:
+    /// its handler `FUN_80025F2C` calls the render tick with `a0 = 0`.
     ///
-    /// REF: FUN_8001E1B4
+    /// REF: FUN_8001E1B4, FUN_80025F2C
     pub fn field_lists_walk(&self) -> bool {
         self.field_pool_drawn()
             && !(self.in_minigame() && self.mode != legaia_engine_mode::mode::SceneMode::Dance)
+            && self.world_map.map_display.is_none()
     }
 
     /// The battle frame's draw takes its `rand()` words from the game's one
@@ -490,6 +511,14 @@ impl World {
         );
         self.diag_rand_span(self.rng_state, state, "effect_pool:442");
         self.rng_state = state;
+        // The emitters hand `AddPrim` their projector's depth for the anchor
+        // (`FUN_800195A8`), which the single afterimage lowers by `0x120`.
+        let mut anchor = point;
+        if quads.len() == 1 {
+            anchor[1] = anchor[1].wrapping_add(legaia_render_kernels::afterimage::SCREEN_Y_OFFSET);
+        }
+        self.battle.move_fx_streak_link =
+            legaia_render_kernels::gte::mvmva(&view.rot, view.tr, anchor)[2] as f32;
         self.battle.move_fx_streak_quads = Some(quads);
     }
 
@@ -523,8 +552,9 @@ impl World {
         let view = self.battle.clip_ribbon_view.unwrap_or_else(|| {
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose())
         });
-        let (_, mut quads, _) = self.deal_ribbon_rands_through(&ring, &view);
+        let (_, mut quads, links) = self.deal_ribbon_rands_through(&ring, &view);
         self.battle.clip_ribbon_quads = quads.pop();
+        self.battle.clip_ribbon_link = links[0];
     }
 
     /// Each ribbon's start word and the packets the call built, the stream
@@ -738,6 +768,7 @@ impl World {
         if !self.effect_pool_live() {
             return None;
         }
+        self.diag_fx_spawn(ui_id, world_pos, angle);
         let mut master = None;
         self.with_effect_pool(|pool, host, catalog| {
             master = pool.spawn_by_ui_id(host, ui_id, world_pos, angle, catalog);

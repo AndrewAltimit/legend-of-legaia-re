@@ -72,6 +72,10 @@ pub struct ChromeDraw {
     /// How far this half of the round banner stands from its landing seat
     /// (negative to the left); `0` for every draw that does not slide.
     pub slide: i16,
+    /// The emitter's record carries no semi-transparency bit (`+0x0F` clear)
+    /// for this draw: the landed round banner, which paints over the arena
+    /// where every other chrome cell adds to it.
+    pub opaque: bool,
 }
 
 impl ChromeDraw {
@@ -84,6 +88,7 @@ impl ChromeDraw {
             size,
             glyph: None,
             slide: 0,
+            opaque: false,
         }
     }
 }

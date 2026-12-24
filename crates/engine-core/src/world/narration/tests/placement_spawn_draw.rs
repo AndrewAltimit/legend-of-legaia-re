@@ -57,3 +57,40 @@ fn each_placement_with_a_move_draws_once_in_spawn_order() {
         "the controller is not spawned"
     );
 }
+
+/// A prologue's `4C 51 <x> <z> <depth> 00` stops the clip the spawner bound:
+/// `+0x5C = 0` returns the consumer at `0x8002052C`, so the actor stands on
+/// the header clip at the frame the spawn draw picked until a script names a
+/// move.
+#[test]
+fn a_seat_on_move_zero_stands_on_the_spawn_frame() {
+    use legaia_engine_field::field_anim::{FieldClipPlayer, synth_anm_bundle};
+    use legaia_engine_mode::mode::SceneMode;
+    let (man_file, mut man) = man_with_placements(&[9, 3]);
+    man.truncate(man.len() - 1);
+    man.extend_from_slice(&[0x25, 0x4C, 0x51, 0x07, 0x08, 0x00, 0x00, 0x21]);
+    let mut w = World::new();
+    w.mode = SceneMode::Field;
+    w.seed_field_channels(&man_file, &man);
+    w.draw_placement_spawn_phases(&man_file, &man);
+    let (draw, _) = w.npcs.phase_draws[&1];
+    w.pre_run_field_channel_prologues();
+    assert!(w.npcs.clip_held.contains(&1));
+    assert_eq!(w.npcs.positions.get(&1), Some(&(0x3C0, 0x440)));
+
+    let bundle = synth_anm_bundle(&[(10, 2), (10, 2), (10, 7)]);
+    let player = FieldClipPlayer::from_record(&bundle, 2).unwrap();
+    w.bind_npc_clip_cursor(1, 3, &player);
+    let c = w.npcs.clip_cursors[&1];
+    let at = ((draw % u32::from(c.frames)) << 4) as i16;
+    assert_eq!(c.cursor, at, "the spawn draw's frame survives the seat");
+    for _ in 0..5 {
+        w.tick_npc_clips();
+    }
+    assert_eq!(w.npcs.clip_cursors[&1].cursor, at, "and stands there");
+
+    w.seat_npc_run_anim(1, 3);
+    w.drain_field_anim_cues(Some(&bundle), None, |_| Some(false));
+    w.tick_npc_clips();
+    assert_ne!(w.npcs.clip_cursors[&1].cursor, at, "a move releases it");
+}

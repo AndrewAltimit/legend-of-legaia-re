@@ -365,7 +365,23 @@ SCENES.overworld_castle = { scene: 'map03', viaTown: true, seat: [8256, 2900], t
 /* A catch: Vahn with Meta (a retail card) against a Nighto of East Voz Forest, the catch tweak
  * at 100%, fought to its results. A level: a New Game's Vahn under the EXP tweak's x5. */
 SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz' }, ticks: 3480, every: 30, battle: 30, row: 2, tweaks: { native: ['--seru-catch-rate', '100'], page: [['set_seru_catch_rate', 100]] }, taps: every(300, 3470, 20, 'Cross') };
-SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [] }, ticks: 2850, every: 30, battle: 30, tweaks: { native: ['--exp-rate', '5'], page: [['set_exp_rate_permille', 5000]] }, taps: every(300, 2840, 20, 'Cross') };
+SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [] }, ticks: 3900, every: 30, battle: 30, tweaks: { native: ['--exp-rate', '5'], page: [['set_exp_rate_permille', 5000]] }, taps: every(300, 3890, 20, 'Cross') };
+/* A save written on the overworld and loaded back from the same menu, one row up. */
+SCENES.save_load = { scene: 'map01', ticks: 2000, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [...savePause(), [1050, 'Up'], [1080, 'Cross'], [1170, 'Cross'], [1470, 'Cross'], [1530, 'Up'], [1560, 'Cross']] };
+/* An Art keyed in arrow by arrow and an item used on its holder, by a New Game's Vahn alone:
+ * Spirit for the AP, a Healing Leaf, then Hyper Elbow (Left Right Left) under Command. */
+SCENES.art_item = { make: { scene: 'map01', rules: [], cheats: [['level', 20], ['item', 3, 'Healing Leaf']] }, ticks: 3200, every: 20, battle: 30, taps: [
+  [380, 'Left'], [430, 'Down'], [500, 'Left'],
+  [1000, 'Left'], [1050, 'Up'], [1100, 'Cross'], [1150, 'Cross'], [1210, 'Left'],
+  [1900, 'Left'], [1950, 'Left'], [2000, 'Right'], [2050, 'Left'], [2070, 'Right'], [2090, 'Left'], [2130, 'Cross'], [2180, 'Cross'], [2240, 'Left'], [3100, 'Cross']] };
+/* Doors: Vahn's front door in and out, and Rim Elm's gate off the overworld and back onto it. */
+SCENES.door_house = { scene: 'town01', seat: [4824, 3110], ticks: 500, every: 5, hold: [[30, 130, 'Up'], [260, 400, 'Down']] };
+SCENES.door_gate = { scene: 'map01', ticks: 700, every: 5, hold: [[30, 200, 'Down'], [420, 560, 'Up']] };
+/* Mt. Rikuroa's arena, whose mist ribbon a wide view thins out before its edge. */
+SCENES.battle_rikuroa = { scene: 'rikuroa', ticks: 1500, every: 15, battle: 30, taps: every(380, 1490, 40, 'Left') };
+/* The crowd in late Rim Elm: `town0d` P2[31] gathers the village round Songi. The arrival's
+ * narration (flag 0x3AE) and the night before (0x3B9) are behind it. */
+SCENES.rim_elm_crowd = { scene: 'town0d', viaTown: true, flags: [0x3AE, 0x3B9], record: [2, 31], ticks: 5820, every: 60, taps: every(100, 5820, 20, 'Cross') };
 /* A seeded rhythm of presses over the whole pad: both hosts reach whichever screens it reaches,
  * and agreeing is the point, not where it goes. */
 const monkey = (seed, from, to, step) => {
@@ -407,6 +423,11 @@ SCENES.ed_walkaway = { scene: 'map01', viaTown: true, record: [2, 40], ticks: 90
 SCENES.ed_doman = { scene: 'eddoman', viaTown: true, ticks: 900, every: 30 };
 /* Sol Tower's rooms E, whose placed objects turn to the camera too; up and along, since the door
  * is a step down from the arrival. */
+/* Down Sol Tower's stairwell, where the Far distance preset holds its eye out of the flight behind
+ * retail's lens; and juui1's tunnel, whose long wall panels a widened view keeps (`--mode wide219`). */
+const loop = [[130, 210, 'Down'], [215, 295, 'Left'], [300, 380, 'Up'], [385, 465, 'Right']];
+SCENES.koin6_stairs = { scene: 'koin6', viaTown: true, ticks: 480, every: 20, hold: loop };
+SCENES.juui1_tunnel = { scene: 'juui1', seat: [4768, 672], ticks: 480, every: 20, hold: loop };
 SCENES.koin6_walk = { scene: 'koin6', viaTown: true, ticks: 300, every: 10, hold: [[30, 130, 'Up'], [140, 210, 'Left'], [220, 290, 'Right']] };
 /* East Voz Forest's Genesis Tree: the trunk before its revival, and with the revival's flags up
  * the grown tree, whose crown turns to the camera. */
@@ -440,6 +461,9 @@ const bakaPlay = (pick, throws, last) => {
   }
   return t;
 };
+/* The overworld's map display: L1 fades to it, the d-pad pans it, Square steps the place
+ * cursor, Circle leaves. Each press is held past a display frame, which reads the pad once. */
+SCENES.map_display = { scene: 'map01', ticks: 620, every: 10, hold: [[60, 80, 'L1'], [240, 300, 'Left'], [320, 360, 'Up'], [400, 407, 'Square'], [460, 470, 'Circle']] };
 const baka = (ticks, taps, more) => ({ scene: 'town01', ticks, every: 30, warp: { tick: 20, sub: 4, key: 'B' }, coins: 300, taps, ...more });
 SCENES.baka_lost = baka(3000, bakaPlay(null, 'Circle', 2600));
 SCENES.baka_noa = baka(3000, bakaPlay('Right', 'Square', 3000));
@@ -761,8 +785,10 @@ async function pageRun(cfg) {
       pc.drawImage(canvas, 0, 0, page.width, page.height);
       /* Every layer stacked over it, in stacking order: the menu overlay and a minigame's hub layer. */
       for (const c of canvas.parentNode.querySelectorAll('canvas')) {
-        /* A frame that composites its layers into GL hides their canvases by visibility. */
-        if (c !== canvas && !c.hidden && c.style.visibility !== 'hidden') pc.drawImage(c, 0, 0, page.width, page.height);
+        /* A frame that composites its layers into GL hides their canvases by visibility. The display
+         * filter's canvas is the frame as shown, not a layer of it: a PSX frame between two whole
+         * scales is magnified through it, which mixed neighbouring columns of a 640-wide one. */
+        if (c !== canvas && !c.dataset.displayFilter && !c.hidden && c.style.visibility !== 'hidden' && c.style.display !== 'none') pc.drawImage(c, 0, 0, page.width, page.height);
       }
       const trace = rt.debug_host_trace_text();
       const nativeB64 = await window.__pairNative(at + 1);

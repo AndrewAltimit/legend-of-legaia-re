@@ -3,10 +3,11 @@
 # `map03_flee` steps into a random fight, runs from it and returns to the overworld (--fight).
 # `map03_son` stands on a tile that is walled in: retail runs the boat ride there, the port its scene
 # change, so its cues are two different scenes'.
-# Report only, against its own cache:
+# Held to scripts/ci/door-sound-baseline.json, against its own cache:
 #
 #   scripts/ci/field-sound-films.py --set scripts/ci/film-sets/door-sound.txt \
-#       --cache captures/film-retail/door-sound --no-retail --out target/door-sound
+#       --cache captures/film-retail/door-sound --baseline scripts/ci/door-sound-baseline.json \
+#       --check --out target/door-sound
 vozz_out vozz_field_card_boot 800 790-791:L2 --poke 20:8000:320
 map01_bylon map01_field_door_hop 800 790-791:L2 --poke 20:11968:8896
 map01_dolk2 map01_field_door_hop 800 790-791:L2 --poke 20:6976:9152

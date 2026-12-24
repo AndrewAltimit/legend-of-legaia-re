@@ -77,7 +77,7 @@ pub const CURTAIN_TRAIL_OT: u32 = 0x300;
 /// at zero and preserving the mask bit - one application of an ABR-2
 /// (`B - F`) full-rect quad with `step` in every channel. A whole-word zero
 /// (the overlay shader's hole) stays a hole.
-fn decay_15bpp(buf: &mut [u16], step: u16) {
+pub(super) fn decay_15bpp(buf: &mut [u16], step: u16) {
     for p in buf.iter_mut() {
         let v = *p;
         if v == 0 {
@@ -264,9 +264,9 @@ impl BattleIntro {
         if frames % 2 == 1 {
             std::mem::swap(&mut self.display_accum, &mut self.display_accum_back);
         }
-        let wash = std::mem::take(&mut self.pending_wash_5);
+        let wash = std::mem::take(&mut self.pending_wash_5).saturating_mul(2);
         if wash != 0 {
-            decay_15bpp(&mut self.display_accum, wash.saturating_mul(2));
+            decay_15bpp(&mut self.display_accum, wash);
         }
         let r = CURTAIN_TRAIL_RECT;
         page.write_block(
@@ -277,6 +277,10 @@ impl BattleIntro {
             bytemuck::cast_slice(&self.display_accum),
         );
         let prims = std::mem::take(&mut self.pending_particles);
+        if self.view_extra > 0 && !self.margin_particles.is_empty() {
+            self.margin_display
+                .step(page, frames % 2 == 1, wash, &prims);
+        }
         crate::screen_prim_raster::rasterize_onto_15bpp(
             &prims,
             page.as_u16(),
@@ -284,46 +288,6 @@ impl BattleIntro {
             u32::from(PSX_SCREEN_WIDTH),
             u32::from(PSX_SCREEN_HEIGHT),
         );
-    }
-
-    /// The captured picture beside the display under a particle style's
-    /// margin columns (widescreen, draw-only): what the display model is to
-    /// the retail grid, so a patch that flies off the margin uncovers the
-    /// frame there as it does in the 4:3 column. The scatter's wash dims it.
-    pub(super) fn margin_backdrop_prims(&self, prims: &mut Vec<ScreenPrim>) {
-        if self.view_extra <= 0 || self.margin_particles.is_empty() || self.captured.is_none() {
-            return;
-        }
-        let grey = 0x80 * u32::from(31 - self.margin_wash_5.min(31)) / 31;
-        let width = PSX_SCREEN_WIDTH as i16;
-        for (side, x0) in [
-            (crate::battle_intro_tiles::MarginSide::Left, -240),
-            (crate::battle_intro_tiles::MarginSide::Right, width),
-        ] {
-            let tpage = crate::battle_intro_particles::margin_particle_tpage(side) as u16;
-            let (v0, h) = (FIELD_CAPTURE_V_OFFSET as u8, PSX_SCREEN_HEIGHT as i16);
-            // Four pages of 64 texels, the last one 48 wide.
-            for k in 0..4 {
-                let x = x0 + k * 64;
-                let w = 64.min(240 - k * 64);
-                prims.push(ScreenPrim::Textured(ScreenQuad {
-                    xy: [(x, 0), (x + w, 0), (x, h), (x + w, h)],
-                    uv: [
-                        (0, v0),
-                        (w as u8, v0),
-                        (0, v0 + h as u8),
-                        (w as u8, v0 + h as u8),
-                    ],
-                    clut: 0,
-                    tpage: tpage + k as u16,
-                    color: grey << 16 | grey << 8 | grey,
-                    gouraud: None,
-                    semi_transparent: false,
-                    ot_index: CURTAIN_TRAIL_OT,
-                    depth: None,
-                }));
-            }
-        }
     }
 
     /// The five textured backdrop quads that put [`CURTAIN_TRAIL_RECT`] on

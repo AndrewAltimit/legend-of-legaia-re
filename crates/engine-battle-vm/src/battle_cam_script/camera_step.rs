@@ -86,6 +86,7 @@ impl BattleCamera {
             yaw_frac: 0,
             frame_step: DEFAULT_CAMERA_FRAME_STEP,
             pass_granular: false,
+            overrun_tick: false,
             results_sequencer: false,
             results_yaw_held: false,
             actor,
@@ -115,6 +116,7 @@ impl BattleCamera {
             rand_state: STANDALONE_RAND_SEED,
             module_glide: None,
             module_end_frame_fresh: false,
+            pre_walk_pose: None,
             end_frame_owns_pass: false,
             escape_shot: false,
             framing_held: false,
@@ -1357,6 +1359,20 @@ impl BattleCamera {
         p
     }
 
+    /// The pose the frame driver reads ahead of the walker task. The builder
+    /// `FUN_801D829C` only arms a cut, and the walker `FUN_8002149C` lands it
+    /// later in the same frame; the port lands it on the arm, so until this
+    /// pass's camera step the globals retail still holds are kept beside the
+    /// pose. The near-camera ghost pass `FUN_8004DC68` reads them there.
+    pub fn pose_before_walker(&self) -> BattleCamPose {
+        self.pre_walk_pose.unwrap_or_else(|| self.pose())
+    }
+
+    /// The walker has run: the cut it landed is the live pose.
+    pub fn settle_walker(&mut self) {
+        self.pre_walk_pose = None;
+    }
+
     /// The framing pose without the shake - the value the phase script's
     /// glides converge on, and the one a test asserts a framing against.
     /// The roll is the held global's ([`Self::roll`]).
@@ -1646,6 +1662,11 @@ impl BattleCamera {
         self.last_frames = frames_now;
         let step = u64::from(self.frame_step.max(1));
         if self.pass_granular {
+            // A vsync the frame runs past its step opens no pass.
+            if std::mem::take(&mut self.overrun_tick) {
+                self.land_yaw_seed();
+                return;
+            }
             // Retail's cadence: the counters move on the pass, a frame's
             // worth at once, and hold between passes.
             self.frame_accum += elapsed;
@@ -1775,10 +1796,15 @@ impl BattleCamera {
     /// phase framed every pass's arm one step late. A frame can run past its
     /// step (an overrun, the frame clock's span): the walker still steps
     /// once, on the frame's first tick, so the walker scales by the step, not
-    /// the span.
+    /// the span. At step `1` the accumulator has no value that holds a tick,
+    /// so an overrun's later ticks are marked instead.
     pub fn sync_step_phase(&mut self, ticks_into_frame: u64) {
         let step = u64::from(self.frame_step.max(1));
         self.frame_accum = (ticks_into_frame.min(step - 1) + step - 1) % step;
+        // At step `1` the remainder cannot tell an overrun's tick from the
+        // one that opens the frame. Genocidal Cannon's step-`1` pass of `532`
+        // hblanks spans three vsyncs and steps retail's `ctx[+0x6DA]` once.
+        self.overrun_tick = ticks_into_frame >= step;
     }
 
     /// Run the camera on a frame step of `vsyncs` from here on: a step every

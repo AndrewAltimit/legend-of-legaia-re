@@ -23,3 +23,6 @@ legaia-overlay-images.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -6,7 +6,7 @@ Implementation: [`crates/iso`](../../crates/iso/README.md) - `raw.rs` (sector re
 
 ## Sector layout
 
-A sector's logical block address (LBA) is its index in the image: sector `lba` starts at image byte `lba * 2352`.
+A sector's logical block address (LBA) is its index in the image: sector `lba` starts at image byte `lba * 2352`. So byte 5000 of a file that starts at sector 100 (invented numbers) is 904 bytes into the content of sector 102, at image byte `102 * 2352 + 24 + 904 = 240832`.
 
 ```
 Mode 2 Form 1 (data files)                         2352 bytes

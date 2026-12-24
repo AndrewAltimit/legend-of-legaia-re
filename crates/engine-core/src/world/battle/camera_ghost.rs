@@ -132,7 +132,13 @@ impl World {
             }
             self.battle.ghost_pass_frame = Some(frame);
         }
-        let pose = self.battle_cam_pose();
+        // A cut a module arm built on this pass is the walker's to land, after
+        // this read (PROT 0946's arm 6 on `noaru_slippery_v2_pre_big_wave`:
+        // the ally the pan ghosted stays a ghost for the cut's first frame).
+        let pose = match self.battle.camera.as_ref() {
+            Some(cam) if self.battle.stage_camera.is_none() => cam.pose_before_walker(),
+            _ => self.battle_cam_pose(),
+        };
         self.camera_ghost_pass_on(pose);
     }
 

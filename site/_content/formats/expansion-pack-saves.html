@@ -1,0 +1,175 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; saves</div>
+  <h1>Expansion packs: saves</h1>
+  <p class="lede">A saved game remembers how far the player is in a pack: quests, flags, counters, challenge scores, beaten bosses, cards and pack items. It is one string of bytes, the <strong>expansion block</strong>, stored beside the game&rsquo;s own save data. This page is its layout and the rules for when it is written, kept and dropped.</p>
+</header>
+
+<section class="doc-section" id="example">
+  <h2>One saved quest</h2>
+  <p>The player has taken the <a href="expansion-pack-quests.html#example">Road Watch</a> quest and won two of its three battles. The save then carries these 57 bytes:</p>
+  <div class="table-wrap">
+  <table class="data-table compact byte-layout">
+    <thead><tr><th>Offset</th><th>Bytes</th><th>What they say</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td><code>4C 58 50 31</code></td><td>"LXP1"</td></tr>
+      <tr><td><code>+0x04</code></td><td><code>05 00 77 61 74 63 68</code></td><td>pack id "watch"</td></tr>
+      <tr><td><code>+0x0B</code></td><td><code>05 00 30 2E 31 2E 30</code></td><td>version "0.1.0"</td></tr>
+      <tr><td><code>+0x12</code></td><td><code>01 00</code></td><td>one quest</td></tr>
+      <tr><td><code>+0x14</code></td><td><code>0A 00 72 6F 61 64 5F 77 61 74 63 68</code></td><td>id "road_watch"</td></tr>
+      <tr><td><code>+0x20</code></td><td><code>00</code></td><td>status: active</td></tr>
+      <tr><td><code>+0x21</code></td><td><code>00 00 00 00 00 00 00 00</code></td><td>completions, last completed at</td></tr>
+      <tr><td><code>+0x29</code></td><td><code>02 00</code></td><td>two objectives</td></tr>
+      <tr><td><code>+0x2B</code></td><td><code>02 00 00 00</code></td><td>progress 2 (of 3 battles)</td></tr>
+      <tr><td><code>+0x2F</code></td><td><code>00 00 00 00</code></td><td>progress 0 (the talk)</td></tr>
+      <tr><td><code>+0x33</code></td><td><code>00 00 00 00 00 00</code></td><td>no flags, no counters, no challenges</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The block names no quest text and no goals. It holds ids and numbers, and the pack supplies the rest when the save is loaded.</p>
+  <p>An armed challenge, queued notices and the line on screen are not saved. The layout is owned by <code>quest_save</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/quest_save.rs" target="_blank" rel="noopener">quest_save.rs</a>).</p>
+</section>
+
+<section class="doc-section" id="block-body">
+  <h2>The block</h2>
+  <p>The encoding has three conventions:</p>
+  <ul class="bullets">
+    <li><code>str</code> is a <code>u16</code> byte length then UTF-8;</li>
+    <li>integers are little-endian;</li>
+    <li>maps are written in key order, so equal progress encodes to equal bytes.</li>
+  </ul>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0</span><span class="bm-name">"LXP1"</span><span class="bm-size">4 B</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">pack id</span><span class="bm-size">str</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">pack version</span><span class="bm-size">str</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">quests</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">flags</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">counters</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">challenges</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">tail records</span><span class="bm-size">zero or more</span></div>
+  </div>
+  <p>The pack version is the version the progress was last written under.</p>
+  <p>Each of the four lists is a <code>u16</code> count and then that many entries:</p>
+  <table>
+    <thead><tr><th>Field</th><th>Per entry</th></tr></thead>
+    <tbody>
+      <tr><td>quests</td><td><code>str</code> id, <code>u8</code> status (0 active, 1 completed), <code>u32</code> completions, <code>u32</code> last_completed_at, <code>u16</code> objective count, <code>u32</code> progress each</td></tr>
+      <tr><td>flags</td><td><code>str</code></td></tr>
+      <tr><td>counters</td><td><code>str</code> id, <code>i64</code> value</td></tr>
+      <tr><td>challenges</td><td><code>str</code> id, <code>u32</code> best, <code>u32</code> clears</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="doc-section" id="tail-records">
+  <h2>Tail records</h2>
+  <p>Zero or more tagged records follow the challenges, each a <code>u8</code> tag and its body. Each is written only when it carries something, so a block with none of them is the layout an older writer made, and such a block loads with an empty list, no map and no cards.</p>
+  <table>
+    <thead><tr><th>Tag</th><th>Record</th><th>Written when</th><th>Owner</th></tr></thead>
+    <tbody>
+      <tr><td><code>1</code></td><td>Cleared bosses</td><td>A once-only <code>battle.toml</code> boss is beaten</td><td>The battle runtime's <code>cleared_bosses</code></td></tr>
+      <tr><td><code>2</code></td><td>Map</td><td>The save is made on a pack map</td><td><code>map::MapLocation</code></td></tr>
+      <tr><td><code>3</code></td><td>Cards</td><td>The player has any card state</td><td><code>CardProgress</code></td></tr>
+      <tr><td><code>4</code></td><td>Pack items</td><td>The player holds or wears a pack item</td><td><code>ItemProgress</code> (<a href="expansion-pack-items.html#saves">items</a>)</td></tr>
+      <tr><td><code>5</code></td><td>Pack arts and spells</td><td>A pack art or spell is known</td><td>The arts and spells runtimes (<a href="expansion-pack-arts.html#saves">arts</a>)</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-trap">
+    <p class="callout-title">An unknown tag rejects the whole block</p>
+    <p>The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (<code>ExpansionProgress::decode</code> answers <code>None</code>), so a new record kind needs a tag the reader learns at the same time.</p>
+  </div>
+
+  <details class="disclosure">
+    <summary>The body of each tail record</summary>
+    <div class="disclosure-body">
+  <p>Tag 1 - cleared bosses (a once-only <code>battle.toml</code> boss is beaten; the battle runtime's <code>cleared_bosses</code>):</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">01</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">count</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+3</span><span class="bm-name">boss keys</span><span class="bm-size">count &times; str</span></div>
+  </div>
+  <p>Tag 2 - map (the save is made on a pack map; <code>map::MapLocation</code>, <a href="expansion-pack-map-running.html#saving-on-a-map">saving on a map</a>):</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">02</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+1</span><span class="bm-name">map id</span><span class="bm-size">str</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">x</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">z</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">facing</span><span class="bm-size">u16</span></div>
+  </div>
+  <p>Tag 3 - cards (the player has any card state; <code>CardProgress</code>, <a href="../subsystems/expansion-modes-tables.html#the-card-economy">card economy</a>):</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">03</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+2</span><span class="bm-name">card stream</span><span class="bm-size">u64</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+10</span><span class="bm-name">collection</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">boosters</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">deck</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">seen</span><span class="bm-size">list</span></div>
+  </div>
+  <p>Each list in a tail record is, like the four above, a <code>u16</code> count and then that many entries:</p>
+  <table>
+    <thead><tr><th>Card field</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td>flags</td><td>bit 0 says the starter cards were handed over</td></tr>
+      <tr><td>card stream</td><td>the card-stream state</td></tr>
+      <tr><td>collection</td><td><code>str</code> id + <code>u32</code> copies each, in binder order</td></tr>
+      <tr><td>boosters</td><td><code>str</code> id + <code>u32</code> unopened each</td></tr>
+      <tr><td>deck, seen</td><td><code>str</code> each</td></tr>
+    </tbody>
+  </table>
+  <p>Tag 4 - pack items (the player holds or wears a pack item; <code>ItemProgress</code>, <a href="expansion-pack-items.html#saves">items</a>):</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">04</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">the bag</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">the worn gear</span><span class="bm-size">list</span></div>
+  </div>
+  <table>
+    <thead><tr><th>Item field</th><th>Per entry</th></tr></thead>
+    <tbody>
+      <tr><td>the bag</td><td><code>str</code> key + <code>u8</code> count</td></tr>
+      <tr><td>the worn gear</td><td><code>u8</code> roster slot + <code>u8</code> equipment byte + <code>str</code> key</td></tr>
+    </tbody>
+  </table>
+  <p>Tag 5 - pack arts and spells (a pack art or spell is known; <a href="expansion-pack-arts.html#saves">arts and spells</a>):</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">05</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">learned arts</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">known spells</span><span class="bm-size">list</span></div>
+  </div>
+  <table>
+    <thead><tr><th>Arts field</th><th>Per entry</th></tr></thead>
+    <tbody>
+      <tr><td>learned arts</td><td><code>str</code> key</td></tr>
+      <tr><td>known spells</td><td><code>u8</code> roster slot + <code>str</code> key + <code>u8</code> magic level + <code>u32</code> spell XP</td></tr>
+    </tbody>
+  </table>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="where-the-block-lives">
+  <h2>Where the block is stored</h2>
+  <p><code>legaia_save</code> stores the block opaquely as <code>SaveExtV2::expansion</code>. Each of the two save containers has a place for it:</p>
+  <ul class="bullets">
+    <li>An <code>LGSF</code> file carries it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>
+    <li>A retail SC block carries it as a third <code>u16</code>-length segment of the <code>LGXE</code> engine-ext tail, written only when it fits whole after the <code>LGX2</code> and <code>LGX4</code> bodies (<a href="../subsystems/save-screen.html">save screen</a>).</li>
+  </ul>
+  <p>A save made with no pack writes neither, so its bytes are the bytes the engine wrote before the block existed.</p>
+</section>
+
+<section class="doc-section" id="keeping-progress">
+  <h2>When progress is kept, adopted and dropped</h2>
+  <p>The rules a player notices are in the middle of this list: progress survives playing without the pack, and it survives an update of the pack.</p>
+  <ul class="bullets">
+    <li>Activation: <code>World::activate_expansion</code> compiles the battle tables and brings the quest runtime onto the pack, adopting a dormant block saved for it and handing its cleared bosses to the battle runtime.</li>
+    <li>Deactivation: <code>World::deactivate_expansion</code> folds the cleared bosses into the progress and parks it as the dormant block, so a re-activation picks it up.</li>
+    <li>Save and load: <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. A save without a block loads under a pack as fresh progress.</li>
+    <li>Another pack's block: a block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back verbatim on the next save, so playing a session without the pack does not erase its progress; activating that pack later adopts the dormant block.</li>
+    <li>A renamed pack: such a pack keeps its old saves: decoding maps a block's pack id through <code>quest_save::RENAMED_PACK_IDS</code> (the sample pack was <code>rebirth</code>), so the block matches the pack under its current id.</li>
+    <li>Another version of the pack: a block adopted under a different version of its pack - or one naming content the pack no longer defines - is reconciled as it is adopted (<code>legaia_engine_expansion::save_compat</code>): vanished quests, challenges, bosses, cards, boosters, items, arts and spells are dropped, kept quests' objective progress is resized, and one toast says what went (<a href="expansion-pack-bundle.html#save-compatibility">save compatibility</a>).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also"><span class="see-also-label">Pack pages</span> <a href="expansion-pack-quests.html">Quests and dialogue</a> &middot; <a href="expansion-pack-bundle.html#save-compatibility">Save compatibility across versions</a> &middot; <a href="expansion-pack-items.html#saves">Items in a save</a> &middot; <a href="expansion-pack-arts.html#saves">Arts and spells in a save</a> &middot; <a href="expansion-pack-map-running.html#saving-on-a-map">Saving on a map</a></div>
+</section>

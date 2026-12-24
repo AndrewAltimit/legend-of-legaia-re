@@ -292,6 +292,13 @@ pub trait AudioSink {
         self.with_core(|s| s.attach_sequencer(seq));
     }
 
+    /// Close a score its field-init ramp has already brought to silence,
+    /// every voice reset with it and the reverb left to ring out. See
+    /// `StreamResampler::close_ramped_down`.
+    fn close_ramped_down(&self) {
+        self.with_core(|s| s.close_ramped_down());
+    }
+
     /// Detach the active sequencer (if any), closed (`Sequencer::close`: its
     /// notes keyed off, its voices silenced), and cancel any in-progress
     /// crossfade.
@@ -306,12 +313,20 @@ pub trait AudioSink {
         self.with_core(|s| s.set_sequencer_paused(paused));
     }
 
-    /// Rewind the attached sequencer to its first event (no-op with none).
-    /// Op-`0x35` sub-op `4` replays the slot's sequence from its start
-    /// (`FUN_80026478` -> `FUN_80062880(id, 1, 1)` -> `FUN_800628F0`), so a
-    /// director's resume rewinds before it reopens the gate.
-    fn rewind_sequencer(&self) {
-        self.with_core(|s| s.rewind_sequencer());
+    /// Stop the attached sequencer without detaching it: its notes cut, its
+    /// record back at the score's start (tempo and channels included) and the
+    /// gate closed. Op-`0x35` sub-op `2` and a timed release's expiry
+    /// (`FUN_800266E0` -> `FUN_80064370` -> `FUN_800641EC`).
+    fn stop_sequencer(&self) {
+        self.with_core(|s| s.stop_sequencer());
+    }
+
+    /// Put the attached sequencer's read position back on its first event
+    /// (no-op with none), leaving its clock, tempo, channels and notes alone.
+    /// Op-`0x35` sub-op `4` (`FUN_80026478` -> `FUN_80062880(id, 1, 1)` ->
+    /// `FUN_800628F0`); a director's resume calls it before it opens the gate.
+    fn replay_sequencer(&self) {
+        self.with_core(|s| s.replay_sequencer());
     }
 
     /// Whether the sequencer gate is closed ([`Self::set_sequencer_paused`]).

@@ -23,13 +23,16 @@ mod dlss;
 mod field_ripple;
 mod fog_volume;
 mod gpu_guard;
+pub(crate) mod gpu_time;
 mod letterbox;
+mod look;
 mod native_target;
 #[cfg(test)]
 pub(crate) use gpu_guard::guarded_source;
 pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice, note_app_suspended};
 mod pipeline_probe;
 pub(crate) mod pipes;
+use look::{Look, PerLook, look_source};
 pub use pipeline_probe::{ShaderWorkaround, run_pipeline_probe};
 use pipes::{Module, Pipe, PipeKeeper, Pipes};
 pub use pipes::{
@@ -37,6 +40,8 @@ pub use pipes::{
 };
 pub mod post_fx;
 mod render;
+#[cfg(test)]
+pub(crate) use render::texel_tie_nudge;
 #[cfg(test)]
 pub(crate) use render::{OVERLAY_VERTEX_STRIDE, TEXT_VERTEX_STRIDE, overlay_vertices};
 pub mod ssao;
@@ -55,7 +60,7 @@ mod window_overlay;
 #[cfg(test)]
 pub(crate) use construct::choose_surface_format;
 use depth::*;
-pub use depth::{FAR_BUCKET_DEPTH, pin_to_far_bucket};
+pub use depth::{FAR_BUCKET_DEPTH, pin_to_far_bucket, pin_to_far_bucket_layer};
 #[cfg(test)]
 pub(crate) use depth::{SHADOW_COMPARE_BIAS, SHADOW_MAP_DIM};
 pub use fog_volume::{FogGroundTexture, FogVolumeDraw};

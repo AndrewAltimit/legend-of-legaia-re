@@ -115,6 +115,10 @@ pub struct SaveScreenFlow {
     /// Cursor over the previewed port's 5x3 block grid. Only meaningful
     /// while the session is past the pill row in card-ports mode.
     grid_cursor: u8,
+    /// The cell this frame's grid draws: retail hands the drawers the block
+    /// cursor (`0x801DFD94`) ahead of the d-pad's step, so a
+    /// move shows on the next frame.
+    drawn_cursor: u8,
     /// `(port, blocks)` - the result of the card read, held for as long as
     /// its grid is up.
     ///
@@ -178,6 +182,8 @@ pub struct SaveScreenFlow {
     grid_refused: bool,
     /// This frame's press put a [`CardNotice`] away ([`Self::blip_edge`]).
     notice_dismissed: bool,
+    /// This frame's press makes no sound ([`Self::blip_edge`]).
+    silent_press: bool,
 }
 
 /// What a card with nothing to show for the screen's direction says over its
@@ -203,8 +209,9 @@ impl CardNotice {
     }
 }
 
-/// The buttons that dismiss a [`CardNotice`] (`andi v0,v0,0xf5` on the packed
-/// edge word, `0x801DE6C8`): the face buttons, `L1` and `L2`.
+/// The buttons that dismiss a [`CardNotice`] or cut a result line's hold
+/// (`andi v0,v0,0xf5` on the packed edge word, `0x801DE6C8` and
+/// `0x801DF8EC`): the face buttons, `L1` and `L2`.
 const NOTICE_BUTTONS: u16 = 0xF000 | 0x0400 | 0x0100;
 
 /// Why a finished save-screen commit did not happen.
@@ -337,6 +344,7 @@ impl SaveScreenFlow {
     /// fresh screen so a second visit does not draw the previous card.
     pub fn reset(&mut self) {
         self.grid_cursor = 0;
+        self.drawn_cursor = 0;
         self.blocks = None;
         self.io = CardIoMachine::new();
         self.io_poll = 0;
@@ -492,6 +500,8 @@ impl SaveScreenFlow {
     pub fn before_tick(&mut self, session: &mut SaveSelectSession, edge: u16) -> u16 {
         self.grid_refused = false;
         self.notice_dismissed = false;
+        self.silent_press = false;
+        self.drawn_cursor = self.grid_cursor;
         // Sub-mode `0x14`'s store of the pre-roll (`0x801DDF54`), from the
         // screen's second frame on: its first frame drew before any tick.
         if self.pause_preroll {
@@ -570,6 +580,26 @@ impl SaveScreenFlow {
             .machine
             .as_ref()
             .is_some_and(SaveScreenMachine::input_active);
+        if session.backing_out() {
+            // Sub-mode `0x14` steps two timers and reads no pad.
+            self.grid_cursor = 0;
+            self.drawn_cursor = 0;
+            return 0;
+        }
+        if !session.pills_read_pad() {
+            return 0;
+        }
+        if session.leaving() {
+            // The result line's arm with no line: a button cuts the hold,
+            // and only a line's press sounds (`0x801DF904..0x801DF91C`), so
+            // the edge is kept from [`Self::blip_edge`].
+            self.silent_press = true;
+            return if edge & NOTICE_BUTTONS != 0 {
+                PadButton::Cross.mask()
+            } else {
+                0
+            };
+        }
         if self.card_notice(session).is_some() {
             // The grid is not walked under a notice, and any of its buttons
             // leaves for the pills (sub-mode `0x14`).
@@ -590,10 +620,12 @@ impl SaveScreenFlow {
             // the other port.
             SelectPhase::Browsing { .. } => {
                 self.grid_cursor = 0;
+                self.drawn_cursor = 0;
                 self.blocks = None;
             }
             SelectPhase::NowChecking { .. } => {
                 self.grid_cursor = 0;
+                self.drawn_cursor = 0;
                 // The card under check, once lifted, sets the block scan's
                 // length: retail's scan walks the card's Legaia saves.
                 if let Some((p, blocks)) = self.blocks.as_ref()
@@ -606,7 +638,7 @@ impl SaveScreenFlow {
             _ => {}
         }
         // The commit beat: the write panel takes no input; on the result
-        // line any face button cuts the hold short, and retail sounds the
+        // line a button cuts the hold short, and retail sounds the
         // confirm cue `0x20` for it (`sh 0x20` to `0x8007B6D8` at
         // `0x801DF91C`) - so the edge is narrowed to one Cross, which the
         // shared menu-cue rule turns into exactly that cue.
@@ -624,8 +656,7 @@ impl SaveScreenFlow {
             {
                 session.report_load_damaged();
             }
-            const FACE: u16 = 0xF000;
-            return if session.committing_work() == Some(false) && edge & FACE != 0 {
+            return if session.committing_work() == Some(false) && edge & NOTICE_BUTTONS != 0 {
                 PadButton::Cross.mask()
             } else {
                 0
@@ -677,6 +708,7 @@ impl SaveScreenFlow {
     /// as the block scan ends with no save counted (`0x801DE934`).
     pub fn card_notice(&self, session: &SaveSelectSession) -> Option<CardNotice> {
         if !session.card_slots_mode()
+            || session.backing_out()
             || !matches!(session.phase(), SelectPhase::SlotPreview { .. })
             || self.read_port() != Some(session.current_slot())
         {
@@ -706,6 +738,9 @@ impl SaveScreenFlow {
     ///
     /// REF: FUN_801DD35C
     pub fn blip_edge(&self, filtered: u16) -> u16 {
+        if self.silent_press {
+            return 0;
+        }
         if self.notice_dismissed {
             // The notice's way out writes the confirm cue (`0x801DE6E0`).
             return PadButton::Cross.mask();
@@ -1030,6 +1065,9 @@ impl SaveScreenFlow {
         &'a self,
         session: &'a SaveSelectSession,
     ) -> Option<SaveOverlayModel<'a>> {
+        if !session.drawn() {
+            return None;
+        }
         let phase = session.phase();
         let cursor = match phase {
             SelectPhase::Browsing { cursor } => cursor as usize,
@@ -1060,7 +1098,10 @@ impl SaveScreenFlow {
         let checking = matches!(phase, SelectPhase::NowChecking { .. });
         let notice = self.card_notice(session);
         let preview = (layout.preview || (checking && session.card_answered())).then(|| {
-            let (blocks, cell) = self.preview(session);
+            let (blocks, mut cell) = self.preview(session);
+            if session.card_slots_mode() {
+                cell = self.drawn_cursor;
+            }
             // Cells the block walk has not flagged yet draw `USED`.
             let flagged = if checking {
                 let saves: Vec<bool> = blocks.iter().map(|b| b.present).collect();
@@ -1462,7 +1503,7 @@ mod tests {
         assert!(!m.now_checking && m.now_checking_t == 0);
         // A second check in the same screen holds the plain 0x78 grace.
         frame(&mut flow, &mut s, PadButton::Circle.mask());
-        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+        slide_back(&mut flow, &mut s);
         frame(&mut flow, &mut s, cross());
         while s.card_scan_elapsed().is_none() {
             frame(&mut flow, &mut s, 0);
@@ -1573,8 +1614,12 @@ mod tests {
         let out = flow.before_tick(&mut s, PadButton::Square.mask());
         assert_eq!(flow.blip_edge(out), PadButton::Cross.mask(), "cue 0x20");
         s.tick(SelectInput::from_pad_edge(out));
-        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
         assert_eq!(flow.card_notice(&s), None);
+        while s.backing_out() {
+            let edge = flow.before_tick(&mut s, 0);
+            s.tick(SelectInput::from_pad_edge(edge));
+        }
+        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
     }
 
     #[test]
@@ -1935,6 +1980,87 @@ mod tests {
         );
     }
 
+    /// The grid's way out (sub-mode `0x14`): the fade falls over sixteen
+    /// frames, the pill's timer from the frame it is spent on, and a press
+    /// on the way does nothing.
+    fn slide_back(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+        assert!(s.backing_out());
+        for n in 1..=31u16 {
+            let edge = flow.before_tick(s, cross());
+            assert_eq!(edge, 0);
+            s.tick(SelectInput::from_pad_edge(edge));
+            assert_eq!(
+                s.info_panel_slide_anim_t(),
+                0x1000 - 0x100 * n.min(16),
+                "{n}"
+            );
+            assert_eq!(s.slide_anim_t(), 0x1000 - 0x100 * n.saturating_sub(15));
+        }
+        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+    }
+
+    /// Backing out of the pill row with retail's waits kept: the pills stand
+    /// on the press's frame, then black for the result line's length, a press
+    /// spends the hold without a sound, and nothing is committed.
+    #[test]
+    fn a_kept_exit_hold_stands_black_and_a_press_cuts_it() {
+        for (press_at, frames) in [(None, 110), (Some(10), 10 + 19)] {
+            let mut flow = SaveScreenFlow::new();
+            let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true]));
+            s.open_from_menu(false, true);
+            while s.open_fade() > 0 {
+                let edge = flow.before_tick(&mut s, 0);
+                s.tick(SelectInput::from_pad_edge(edge));
+            }
+            let edge = flow.before_tick(&mut s, PadButton::Circle.mask());
+            assert_eq!(flow.blip_edge(edge), PadButton::Circle.mask());
+            s.tick(SelectInput::from_pad_edge(edge));
+            assert!(flow.overlay_model(&s).is_some());
+            let mut n = 0;
+            while !s.is_done() {
+                n += 1;
+                let press = if Some(n) == press_at { cross() } else { 0 };
+                let edge = flow.before_tick(&mut s, press);
+                assert_eq!(flow.blip_edge(edge), 0);
+                s.tick(SelectInput::from_pad_edge(edge));
+                assert!(flow.overlay_model(&s).is_none());
+            }
+            assert_eq!(n, frames);
+            assert_eq!(flow.commit(&s), None);
+        }
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true]));
+        s.tick(SelectInput::from_pad_edge(PadButton::Circle.mask()));
+        assert!(s.is_done(), "no hold unless a host asks for it");
+    }
+
+    /// A root row's screen draws once the list is off, washed from black over
+    /// the fade; with retail's waits kept the fade's presses go nowhere.
+    #[test]
+    fn the_pills_fade_in_behind_the_root_list() {
+        for waits in [false, true] {
+            let mut flow = SaveScreenFlow::new();
+            let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true]));
+            s.open_from_menu(true, waits);
+            let mut washes = Vec::new();
+            let mut n = 0;
+            while !s.drawn() || s.open_fade() > 0 {
+                assert_eq!(flow.overlay_model(&s).is_some(), s.drawn());
+                if s.drawn() {
+                    washes.push(s.open_fade());
+                }
+                n += 1;
+                let press = if n < 29 && waits { cross() } else { 0 };
+                let edge = flow.before_tick(&mut s, press);
+                s.tick(SelectInput::from_pad_edge(edge));
+                assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+            }
+            assert_eq!(n, 31);
+            assert_eq!(washes.len(), 18);
+            assert_eq!(washes[..4], [255, 255, 255, 240]);
+            assert_eq!(washes[17], 16);
+        }
+    }
+
     /// Backing out to the pill row drops the read, so picking the other port
     /// cannot draw the previous card's blocks.
     #[test]
@@ -1956,7 +2082,7 @@ mod tests {
             circle: true,
             ..Default::default()
         });
-        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+        slide_back(&mut flow, &mut s);
         flow.before_tick(&mut s, 0);
         assert!(flow.blocks().is_empty(), "the card read went with the grid");
         assert_eq!(flow.grid_cursor(), 0);

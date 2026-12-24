@@ -450,3 +450,78 @@ fn a_player_seat_writes_the_party_bank_bit_from_its_depth_byte() {
         Some(1)
     );
 }
+
+/// A return puts the old player object back, clamp and all, and seats the
+/// clip base, bank and rate; the clamp comes down on his first free game
+/// frame (`0x801D1694..0x801D16D4`), not while a record holds him. `town0b`
+/// `P2[26]` starts the first fight of the Seru attack with the clamp up and
+/// never takes it down.
+#[test]
+fn a_battle_return_rests_the_clip_and_the_free_player_drops_the_clamp() {
+    use legaia_engine_vm::actor_tick::CLIP_CLAMP;
+    let mut w = world_with_anim();
+    w.actors[0].move_state.local_flags |= CLIP_CLAMP;
+    w.actors[0].move_state.field_72 = 0x800;
+    w.locomotion.player_party_bank = false;
+    w.locomotion.player_clip_rate = 4;
+    w.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_RUN;
+    w.locomotion.clip_override = 0x24;
+    w.seat_warp_field_return();
+    assert_ne!(w.actors[0].move_state.local_flags & CLIP_CLAMP, 0);
+    assert_eq!(w.actors[0].move_state.field_72, 0x1000);
+    assert!(w.locomotion.player_party_bank);
+    assert_eq!(w.locomotion.player_clip_rate, 8);
+    assert_eq!(
+        w.locomotion.clip_base,
+        legaia_engine_field::field_player_clip::BASE_IDLE
+    );
+    // The loader's back-from-battle arm skips the override's clear.
+    assert_eq!(w.locomotion.clip_override, 0x24);
+
+    w.actors[0].move_state.flags |= 0x0008_0000;
+    w.step_field_locomotion();
+    assert_ne!(w.actors[0].move_state.local_flags & CLIP_CLAMP, 0);
+    w.actors[0].move_state.flags &= !0x0008_0000;
+    w.step_field_locomotion();
+    assert_eq!(w.actors[0].move_state.local_flags & CLIP_CLAMP, 0);
+}
+
+/// What a script left in the words every field init resets does not ride
+/// through a return, and neither do the walls it painted.
+#[test]
+fn a_field_return_resets_what_the_field_init_resets() {
+    let mut w = world_with_anim();
+    w.load_field_collision_grid(&[0x05; 0x4000]);
+    w.terrain.latch_shipped_map();
+    w.paint_field_collision(1, (0, 4), (0, 4), 0);
+    assert_eq!(w.terrain.collision_grid[0], 0xF5);
+    w.flags.story_flags = 0x0800_0000 | 0x400;
+    w.presentation.tint = Some(legaia_engine_system::fade::SceneTintRamp::to_target(
+        None, [0.0; 3], 0,
+    ));
+    w.presentation.clear_rgb = [72; 3];
+    w.field_ripple.words = [4, 5, 6];
+    w.camera.shake_amplitude = 9;
+    w.audio.battle_sound_set = -1;
+    w.seat_warp_field_return();
+    assert_eq!(w.terrain.collision_grid[0], 0x05);
+    assert_eq!(w.flags.story_flags, 0);
+    assert!(w.presentation.tint.is_none());
+    assert_eq!(w.presentation.clear_rgb, [0; 3]);
+    assert_eq!(w.field_ripple.words, [0; 3]);
+    assert_eq!(w.camera.shake_amplitude, 0);
+    assert_eq!(w.audio.battle_sound_set, 0);
+    assert_eq!(w.audio.sound_set_before_reset, -1);
+}
+
+/// The next scene's player is a new object too.
+#[test]
+fn a_scene_entry_spawns_the_player_with_a_looping_clip() {
+    let mut w = world_with_anim();
+    w.actors[0].move_state.local_flags |= legaia_engine_vm::actor_tick::CLIP_CLAMP;
+    w.install_field_player(0);
+    assert_eq!(
+        w.actors[0].move_state.local_flags,
+        crate::world::PLAYER_SPAWN_CLIP_WORD
+    );
+}

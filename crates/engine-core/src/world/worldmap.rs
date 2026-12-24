@@ -63,6 +63,15 @@ impl World {
         if let Some(ctrl) = &mut self.world_map.ctrl {
             ctrl.player_engaged = player_engaged;
             ctrl.dev_panel_chords = dev_panel_chords;
+            // The ramp steps on the game frame. The smooth display spreads the
+            // frame's worth over the vsyncs of its step.
+            ctrl.entry_fade_vsyncs = if self.toggles.smooth_map_display {
+                u8::from(self.clock.actor_vsync_accum < self.clock.frame_step.max(1))
+            } else if self.clock.game_tick_fired {
+                self.clock.frame_step.max(1)
+            } else {
+                0
+            };
             ctrl.tick(pad, pad_held);
             // Retail runs the top-view screen-dim pass (`FUN_801E75DC`)
             // immediately after the toggle/camera block, gated on
@@ -133,7 +142,9 @@ impl World {
         // Move the player first, then auto-engage any portal the player just
         // walked onto (sets its SM to Transitioning), so the entity SM step
         // below fires the portal's transition the *same* tick.
+        let before_walk = self.fog_player_world_pos();
         self.step_world_map_locomotion();
+        self.step_owed_element_pass(before_walk);
         self.auto_engage_world_map_portals();
         // The overworld runs the field overlay's walk tick too (the frame
         // driver `FUN_801D1344` calls `FUN_801D0B90` right before the
@@ -184,6 +195,7 @@ impl World {
         // the entity-SM countdown path and the region-roll path.
         if let Some(formation_id) = self.world_map.pending_encounter.take() {
             self.begin_world_map_encounter(formation_id);
+            self.keep_stride_into_battle();
         }
     }
 
@@ -229,14 +241,10 @@ impl World {
     }
 
     /// One vsync under the map display: its frame clock. The display runs a
-    /// frame every [`MAP_DISPLAY_FRAME_VSYNCS`] vsyncs, not every vsync: the
-    /// survey view draws the whole kingdom, and a PCSX-Redux film of
-    /// `map02_field_door_hop` holds the frame-pacer ring cursor `0x8007B758`
-    /// for five vsyncs a frame (each at the `0x2BC` cost cap), with the fade
-    /// timer `0x801CF778` and the one-tile pan (`0x801CEDC8..0x801CEE44`)
-    /// stepping once a frame on it - a held d-pad pans `0x80` every five
-    /// vsyncs. Ticked once a vsync, the port's display panned five tiles to
-    /// retail's one and ran its opening and closing fades in a vsync a step.
+    /// frame every five or six vsyncs ([`map_display_frame_vsyncs`]), not
+    /// every vsync: the survey view draws the whole kingdom. The fade timer
+    /// `0x801CF778` and the one-tile pan (`0x801CEDC8..0x801CEE44`) step once
+    /// a frame on that clock.
     ///
     /// The smooth display ([`WorldToggles::smooth_map_display`], the port's
     /// default) keeps that clock for everything that steps on it - the
@@ -259,13 +267,42 @@ impl World {
             if self.toggles.smooth_map_display && self.map_display_interactive() {
                 self.step_map_display(false);
                 if !self.map_display_interactive() {
-                    self.world_map.map_display_wait = MAP_DISPLAY_FRAME_VSYNCS - 1;
+                    self.world_map.map_display_wait = self.map_display_frame_vsyncs() - 1;
                 }
             }
             return;
         }
-        self.world_map.map_display_wait = MAP_DISPLAY_FRAME_VSYNCS - 1;
+        self.world_map.map_display_wait = self.map_display_frame_vsyncs() - 1;
+        let step = map_display_frame_step(self.map_display_mode());
         self.tick_map_display();
+        self.owe_clut_walk_step(step);
+    }
+
+    /// Vsyncs the map-display frame about to run spans on this kingdom
+    /// ([`map_display_frame_vsyncs`]).
+    pub(crate) fn map_display_frame_vsyncs(&self) -> u8 {
+        map_display_frame_vsyncs(self.world_map_kingdom_index(), self.map_display_mode())
+    }
+
+    /// The display's mode word, `0` with none up.
+    fn map_display_mode(&self) -> u32 {
+        self.world_map.map_display.as_ref().map_or(0, |d| d.mode)
+    }
+
+    /// Whether the open display runs a frame on the next tick, from a retail
+    /// recording's own passes: how long a frame of the survey takes is
+    /// retail's drawing cost, and how long its overlay's load is the drive's.
+    /// `loaded` is whether the display has drawn there. A harness seat.
+    pub fn seat_map_display_frame(&mut self, opens: bool, loaded: bool) {
+        if self.world_map.map_display.is_none() {
+            return;
+        }
+        if self.world_map.map_display_load_hold > 0 {
+            // `2` holds through the next tick, `1` ends the load on it.
+            self.world_map.map_display_load_hold = if loaded { 1 } else { 2 };
+        } else {
+            self.world_map.map_display_wait = u8::from(!opens);
+        }
     }
 
     /// The display is up and in its interactive mode (`0x32`).
@@ -289,8 +326,8 @@ impl World {
         self.step_map_display(true);
     }
 
-    /// The display tick on a vsync: `frame` is a display frame (every
-    /// [`MAP_DISPLAY_FRAME_VSYNCS`] vsyncs), and only a frame runs the
+    /// The display tick on a vsync: `frame` is a display frame
+    /// ([`Self::map_display_frame_vsyncs`]), and only a frame runs the
     /// pointer's handler. Between frames only the smooth display calls this,
     /// in the interactive mode, whose arm steps no timer.
     fn step_map_display(&mut self, frame: bool) {
@@ -302,6 +339,7 @@ impl World {
         self.world_map.map_display_pad = raw_held;
         let player = self.world_map_player_xz();
         let kingdom = self.world_map_kingdom_index().map_or(u32::MAX, u32::from);
+        let vsyncs = self.map_display_frame_vsyncs();
         let Some(mut display) = self.world_map.map_display.take() else {
             return;
         };
@@ -316,7 +354,7 @@ impl World {
             kingdom,
         );
         if smooth {
-            display.pan_smooth(held, MAP_DISPLAY_FRAME_VSYNCS);
+            display.pan_smooth(held, vsyncs);
         }
         for id in tick.sfx {
             self.audio
@@ -404,7 +442,8 @@ impl World {
         };
         let m = &actor.move_state;
         let pos = [m.world_x, m.world_y, m.world_z];
-        let rot = [m.render_24, m.render_26, m.render_28];
+        // The port keeps the leader's `+0x26` half a turn on.
+        let rot = [m.render_24, m.render_26.wrapping_sub(0x800), m.render_28];
         let Ok(model_sel) = i16::try_from(src.pack_slot) else {
             return;
         };
@@ -432,7 +471,9 @@ impl World {
         let Some(mut scene) = self.world_map.pointer.take() else {
             return;
         };
-        scene.channel_delta = self.effect_channel_delta();
+        // One handler call covers the whole frame, by the display's own step.
+        let step = map_display_frame_step(1);
+        scene.channel_delta = u16::from(step) * legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA;
         let mut host = super::vm_hosts::MoveVmHostImpl {
             world: self,
             current_slot: None,
@@ -440,7 +481,7 @@ impl World {
             field_record_words: None,
             child_spawns: Vec::new(),
         };
-        scene.tick(&mut host, EFFECT_SCENE_GRAPH_STEP);
+        scene.tick(&mut host, EFFECT_SCENE_GRAPH_STEP * u16::from(step));
         self.world_map.pointer = Some(scene);
     }
 
@@ -564,9 +605,9 @@ impl World {
         } else if let Some(grey) = self.world_map.map_display.as_ref().and_then(|d| {
             if self.toggles.smooth_map_display {
                 // The vsyncs since the display's last frame.
-                let phase =
-                    (MAP_DISPLAY_FRAME_VSYNCS - 1).saturating_sub(self.world_map.map_display_wait);
-                d.fade_grey_between(phase, MAP_DISPLAY_FRAME_VSYNCS)
+                let vsyncs = self.map_display_frame_vsyncs();
+                let phase = (vsyncs - 1).saturating_sub(self.world_map.map_display_wait);
+                d.fade_grey_between(phase, vsyncs)
             } else {
                 d.fade_grey()
             }
@@ -624,10 +665,10 @@ impl World {
             self.move_vm.ramp_ratio.max(1),
         );
         self.drain_touch_hold(self.move_vm.ramp_ratio.max(1));
-        if self.dialogue_owns_input() {
-            return;
+        if self.pad_controller_runs() {
+            self.locomotion.cost_walk = Default::default();
         }
-        if legaia_engine_field::field_warp_tile::pad_suppressed(&self.locomotion.warp) {
+        if self.dialogue_owns_input() {
             return;
         }
         // The map-display fade-up owns the walk frame: while its ramp is live
@@ -681,6 +722,14 @@ impl World {
         // A committed fight holds the player from the rolling step on, as
         // retail's trigger raises the engaged bit (`0x801DA2C0..0x801DA2D8`).
         if self.actors[slot].move_state.flags & 0x0008_0000 != 0 || self.encounter_owns_player() {
+            return;
+        }
+        // Free from here on: the clamp comes off his clip word ahead of the
+        // warp pair (`0x801D16C4..0x801D16E4`).
+        if !self.clock.game_tick_live || self.clock.game_tick_fired {
+            self.release_free_player_clamp(slot);
+        }
+        if legaia_engine_field::field_warp_tile::pad_suppressed(&self.locomotion.warp) {
             return;
         }
         // The walk-regen tick, ahead of the pad controller and behind the
@@ -807,6 +856,13 @@ impl World {
         // for, so the displacement over time is retail's - `10` units every
         // `3` vsyncs, `130` per `39` - rather than `4` every vsync.
         let frame_units = (speed + FIELD_STEP_UNIT - 1) / FIELD_STEP_UNIT * FIELD_STEP_UNIT;
+        if self.pad_controller_runs() {
+            self.locomotion.cost_walk = super::field_locomotion::CostWalk {
+                dirs: dir_bits,
+                units: frame_units,
+                moved: false,
+            };
+        }
         let speed = if self.toggles.smooth_walk {
             let per_sub_step = FIELD_STEP_UNIT * dt;
             let carry = self.world_map.walk_carry + frame_units;
@@ -838,6 +894,7 @@ impl World {
         {
             let ms = &self.actors[slot].move_state;
             if (ms.world_x, ms.world_z) != before {
+                self.locomotion.cost_walk.moved = true;
                 self.locomotion.walk_regen_steps = self
                     .locomotion
                     .walk_regen_steps

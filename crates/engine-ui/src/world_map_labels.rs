@@ -1,4 +1,4 @@
-//! The overworld map display's **place labels** and compass letters - the
+//! The overworld map display's **place labels** - the
 //! draw half of PROT 0981's label pass, shared by both hosts.
 //!
 //! The gate and the projection live in `engine-screens`
@@ -80,22 +80,6 @@ pub fn map_label_text_draws_for(
     out
 }
 
-/// The mini-map panel's compass letters, each at its pen, in stage pixels.
-pub fn map_compass_text_draws_for(
-    font: &legaia_font::Font,
-    marks: &[(u8, (i32, i32))],
-) -> Vec<TextDraw> {
-    let mut out = Vec::new();
-    for &(letter, pen) in marks {
-        out.extend(text_draws_for(
-            &font.layout(&[letter]),
-            pen,
-            MENU_TEXT_WHITE,
-        ));
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,7 +102,5 @@ mod tests {
         let f = font();
         assert!(map_label_text_width(&f, b"Sol Tower") > map_label_text_width(&f, b"Sol"));
         assert!(map_label_text_draws_for(&f, &[(b"", 1, 1)]).is_empty());
-        assert_eq!(map_compass_text_draws_for(&f, &[]).len(), 0);
-        assert!(!map_compass_text_draws_for(&f, &[(b'N', (0x98, 0x0A))]).is_empty());
     }
 }

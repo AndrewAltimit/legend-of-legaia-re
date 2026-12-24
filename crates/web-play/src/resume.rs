@@ -82,6 +82,10 @@ impl LegaiaRuntime {
         // kernel's - `resume_card_load`, which the native
         // `BootSession::resume_save` runs too.
         let landing = resume_card_load(&mut PageCardLoad(self), parked.save, &parked.scene);
+        // The entry bound the lead ahead of the saved party. The window
+        // builds its scene after the landing, so its first tick finds the
+        // saved lead bound: bind it here too.
+        self.follow_player_rig_change();
         crate::console_log(&format!(
             "resume: landed {} ({:?})",
             landing.kind(),

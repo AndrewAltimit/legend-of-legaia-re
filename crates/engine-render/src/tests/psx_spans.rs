@@ -126,6 +126,31 @@ fn the_triangle_spans_are_the_emulators() {
     assert!(met > 0 && tied > 0, "{met} met rows, {tied} span pixels");
 }
 
+/// `FUN_80044798`'s left edge counts a corner on column `0` as off the frame, so
+/// an edge-on packet with a corner there is not sent; its pixel is one the walk
+/// would paint. One corner on column `1` keeps the packet.
+#[test]
+fn a_triangle_on_the_left_edge_is_not_sent() {
+    let module = parse_wgsl(&crate::shaders::screen_overlay_shader_src());
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let sliver: Tri = [(0, 161), (0, 167), (-2, 167)];
+    assert!(covers(&mut m, "pcsx_tri_covers", sliver, (0, 161)));
+    let mut past = |x: [f32; 3], left: f32| {
+        let f = m.function("tri_past_left_edge");
+        let args = vec![Val::f(&[x[0], x[1], x[2], x[2]]), Val::f(&[left])];
+        match m.call(f, args).expect("no discard") {
+            Some(Val::B(b)) => b[0],
+            other => panic!("answers {other:?}"),
+        }
+    };
+    assert!(past([0.0, 0.0, -2.0], 0.0));
+    assert!(!past([0.0, 1.0, -2.0], 0.0));
+    assert!(
+        past([40.0, 40.0, 38.0], 40.0),
+        "a stage inset in its target"
+    );
+}
+
 /// `getTextureTransColShade`'s result on one 15-bit background word.
 fn odd_pixel(mode: u32, back: i32, texel: i32, c: i32) -> i32 {
     const LANES: [i32; 3] = [0x1F, 0x3E0, 0x7C00];
@@ -416,5 +441,259 @@ fn a_fans_doubled_apex_widens_as_one_corner() {
                 "pixel ({x}, {y}) is the walk's and the host does not offer it"
             );
         }
+    }
+}
+
+/// A sharp corner's two edges move out by the margin only when the corner
+/// moves much further. The lone corner of an unfolded quad does (a ray's
+/// tip: the host offers the pixels the stepped edge adds along it); a
+/// triangle's, a folded quad's, a closed quad's and a cut's stay within half a
+/// pixel.
+#[test]
+fn a_rays_lone_corner_widens_in_full() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let mut margin = |q: [(i32, i32); 4], n: u32, k: i32| -> (f64, f64) {
+        let f = m.function("pcsx_edge_margin");
+        let qx = Val::f(&q.map(|c| c.0 as f32));
+        let qy = Val::f(&q.map(|c| c.1 as f32));
+        let o = m
+            .call(f, vec![qx, qy, Val::u(&[n]), Val::I(vec![k])])
+            .expect("no discard")
+            .expect("a margin");
+        (f64::from(o.floats()[0]), f64::from(o.floats()[1]))
+    };
+    let len = |o: (f64, f64)| o.0.hypot(o.1);
+    // How far `o` carries the line through `a` and `b` sideways.
+    let sideways = |o: (f64, f64), a: (i32, i32), b: (i32, i32)| {
+        let d = (f64::from(b.0 - a.0), f64::from(b.1 - a.1));
+        ((d.0 * o.1 - d.1 * o.0) / d.0.hypot(d.1)).abs()
+    };
+    let ray = [(0, 0), (200, 1), (200, 0), (210, 1)];
+    let tip = margin(ray, 4, 0);
+    for edge in [ray[1], ray[2]] {
+        let by = sideways(tip, ray[0], edge);
+        assert!((by - 1.0 / 128.0).abs() < 1e-4, "edge to {edge:?}: {by}");
+    }
+    assert!(len(tip) > 2.0, "the tip moves {}", len(tip));
+    // The same tip as a triangle's.
+    assert!(len(margin(ray, 3, 0)) <= 0.5);
+    // The ray closed to a triangle: its tip is two of the packet's corners.
+    let closed = [ray[0], ray[0], ray[1], ray[2]];
+    assert!((0..4).all(|k| len(margin(closed, 4, k)) <= 0.5));
+    // The ray with its tip on the cut.
+    let cut = [ray[1], ray[0], ray[3], ray[2]];
+    assert!(len(margin(cut, 4, 1)) <= 0.5);
+    // A folded quad: its halves lie on one side of the shared edge.
+    let folded = [(82, 245), (23, 164), (71, 229), (16, 155)];
+    assert!((0..4).all(|k| len(margin(folded, 4, k)) <= 0.5));
+}
+
+/// A battle packet's halves stand apart under the PCSX-Redux instrument
+/// (`pcsx_half_corner`): each half with an area gets a host triangle that holds
+/// every pixel its walk fills, whatever the packet's shape, and the corners the
+/// fragment stage reads its varyings back at are the ones the vertex stage took.
+/// The shapes are the ones a margin past the outline cannot cover: a ray closed
+/// to a triangle whose tip is a ten thousandth of a radian wide (Orb's beams,
+/// `s91` retail vsync 1377, pixel (134, 46)), a folded quad, a fan's doubled
+/// apex and a triangle given as a quad.
+#[test]
+fn a_packets_halves_each_cover_their_own_walk() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let mut quads: Vec<[(i32, i32); 4]> = vec![
+        [(133, -55), (137, 147), (133, -56), (137, 147)],
+        [(204, 144), (425, -51), (205, 143), (419, -43)],
+        [(191, 146), (185, 147), (219, 143), (207, 144)],
+        [(169, 222), (169, 222), (66, 235), (72, 222)],
+        [(317, 75), (324, 76), (304, 75), (311, 75)],
+        [(10, 10), (60, 14), (20, 50), (10, 10)],
+        [(10, 10), (60, 14), (20, 50), (20, 50)],
+        [(10, 10), (60, 14), (10, 10), (20, 50)],
+    ];
+    let mut s = 0x51_u32;
+    let mut r = |lo: i32, hi: i32| {
+        s = s.wrapping_mul(0x41C6_4E6D).wrapping_add(12345);
+        lo + ((s >> 16) as i32) % (hi - lo)
+    };
+    for _ in 0..60 {
+        quads.push([0; 4].map(|_| (r(-40, 380), r(-60, 280))));
+        let (x, y) = (r(0, 300), r(0, 200));
+        quads.push([0; 4].map(|_| (x + r(0, 9), y + r(0, 9))));
+    }
+    let turn = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+        (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+    };
+    let mut pixels = 0;
+    for q in quads {
+        let qx = Val::f(&q.map(|c| c.0 as f32));
+        let qy = Val::f(&q.map(|c| c.1 as f32));
+        // A vertex takes the first corner standing where it stands.
+        let at: Vec<(f64, f64)> = (0..4)
+            .map(|k| {
+                let slot = (0..4).find(|&j| q[j] == q[k]).unwrap() as i32;
+                let mut corner = |k: i32| {
+                    let f = m.function("pcsx_half_corner");
+                    let o = m
+                        .call(f, vec![qx.clone(), qy.clone(), Val::I(vec![k])])
+                        .expect("no discard")
+                        .expect("a corner");
+                    (f64::from(o.floats()[0]), f64::from(o.floats()[1]))
+                };
+                let by_slot = corner(slot);
+                assert_eq!(by_slot, corner(k as i32), "{q:?} corner {k}");
+                by_slot
+            })
+            .collect();
+        let p = q.map(|c| (f64::from(c.0), f64::from(c.1)));
+        let packet = match turn(p[0], p[1], p[2]) {
+            0.0 => turn(p[1], p[3], p[2]),
+            t => t,
+        };
+        for (second, walked, host) in [
+            (false, [q[0], q[1], q[2]], [at[0], at[1], at[2]]),
+            (true, [q[1], q[2], q[3]], [at[1], at[3], at[2]]),
+        ] {
+            let area = turn(host[0], host[1], host[2]);
+            for (y, l, r) in walk(walked) {
+                if !(0..240).contains(&y) {
+                    continue;
+                }
+                for x in l.max(0)..r.min(320) {
+                    pixels += 1;
+                    let s = (f64::from(x) + 1.0 - 1.0 / 256.0, f64::from(y));
+                    let e = [
+                        turn(host[0], host[1], s),
+                        turn(host[1], host[2], s),
+                        turn(host[2], host[0], s),
+                    ];
+                    assert!(
+                        e.iter().all(|v| v * area.signum() > 0.0),
+                        "{q:?} second {second}: ({x}, {y}) is not offered"
+                    );
+                }
+            }
+            // A quad whose last corner is its first draws one triangle twice, a
+            // fold whose facing no draw asks for.
+            if area != 0.0 && q[0] != q[3] {
+                assert_eq!(
+                    area > 0.0,
+                    (packet > 0.0) != second,
+                    "{q:?} second {second}"
+                );
+            }
+        }
+    }
+    assert!(pixels > 10_000);
+}
+
+/// A flat quad with a corner on the chord its outline is told apart by. The
+/// emulator tests the side in 16.16 with the quotient truncated, so such a
+/// corner opens a chain of its own or not by which way the edge leans. The
+/// texels are what the emulator's own `drawPoly4TEx4` samples
+/// (`scripts/pcsx-redux/ot-soft/quad-probe.cpp`, `FLAT=1`).
+#[test]
+fn a_flat_quads_corner_on_the_chord_takes_the_emulators_side() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    type Texels = &'static [[i32; 4]];
+    let quads: [([[i32; 4]; 4], Texels); 2] = [
+        (
+            [
+                [139, 111, 83, 14],
+                [137, 110, 88, 10],
+                [143, 113, 70, 18],
+                [142, 110, 69, 12],
+            ],
+            &[
+                [137, 110, 88, 10],
+                [138, 110, 84, 10],
+                [139, 110, 80, 10],
+                [140, 110, 76, 11],
+                [141, 110, 72, 11],
+                [139, 111, 82, 12],
+                [140, 111, 77, 13],
+                [141, 111, 73, 13],
+                [141, 112, 76, 15],
+            ],
+        ),
+        (
+            [
+                [63, 92, 77, 5],
+                [64, 91, 74, 5],
+                [57, 96, 94, 10],
+                [59, 96, 88, 10],
+            ],
+            &[
+                [62, 92, 78, 6],
+                [61, 93, 82, 7],
+                [59, 94, 86, 8],
+                [60, 94, 84, 8],
+                [58, 95, 90, 9],
+                [59, 95, 87, 9],
+            ],
+        ),
+    ];
+    for (q, texels) in quads {
+        let lane = |k: usize| Val::f(&q.map(|c| c[k] as f32));
+        let mut drawn = Vec::new();
+        for y in 88..116 {
+            for x in 50..150 {
+                let p = Val::f(&[x as f32, y as f32]);
+                let f = m.function("quad_walk_covers");
+                let covers = m.call(f, vec![p.clone(), lane(0), lane(1)]);
+                if !matches!(covers, Ok(Some(Val::B(b))) if b[0]) {
+                    continue;
+                }
+                let f = m.function("quad_walk_uv");
+                let uv = m
+                    .call(f, vec![p, lane(0), lane(1), lane(2), lane(3)])
+                    .expect("no discard")
+                    .expect("a texel");
+                drawn.push([x, y, uv.floats()[0] as i32, uv.floats()[1] as i32]);
+            }
+        }
+        assert_eq!(drawn, texels, "{q:?}");
+    }
+}
+
+/// A ground tile with two corners on the ends of the GTE's range, 1955 pixels
+/// wide: its span in 16.16 takes 27 bits, and the gradient's quotient has to
+/// carry a remainder of that size. The texels are the emulator's own
+/// (`quad-probe 0 -932 217 224 224 697 233 255 224 182 126 224 255 ..`).
+#[test]
+fn a_tile_across_the_whole_screen_range_steps_its_texels_as_the_emulator() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let tile = [
+        [-932, 217, 224, 224],
+        [697, 233, 255, 224],
+        [182, 126, 224, 255],
+    ];
+    let lane = |k: usize| Val::I(tile.iter().map(|c| c[k]).collect());
+    for (x, y, u, v) in [
+        (194, 130, 225, 253),
+        (180, 131, 225, 253),
+        (100, 150, 227, 247),
+        (20, 215, 239, 227),
+    ] {
+        let mut at = |k: usize| {
+            let f = m.function("pcsx_interp");
+            let t = Val::Struct(vec![lane(0), lane(1)]);
+            let args = vec![t, lane(k), Val::I(vec![x, y]), Val::B(vec![false])];
+            match m.call(f, args).expect("no discard") {
+                Some(Val::I(i)) => i[0] & 255,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!((at(2), at(3)), (u, v), "({x}, {y})");
     }
 }

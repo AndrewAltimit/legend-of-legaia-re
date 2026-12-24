@@ -126,8 +126,8 @@ skips the flag, the item and the cue. The talk also leaves the cursor where it
 ended, so the next touch runs what follows. A chest ends its talk on
 `39 <item>`, `50 <flag>`, `21`, with a `26` to its "The treasure chest is
 empty!" loop behind it, and a pickup spot ends on `21`, `21`, `26 FE FF`, so the
-second touch is silent. Restarting every talk at the scan's entry re-ran the
-grant. Engine port: the spawn pre-run hands a clean stop (an executed raw
+second touch is silent. A port that restarts every talk at the scan's entry
+gives the item again on each touch. Engine port: the spawn pre-run hands a clean stop (an executed raw
 `0x21`, or a text lead) to the talk as its entry, a talk that ends on an
 executed `0x21` writes its cursor back, and a talk run from either cursor
 ends on an executed `0x21` before any box, as the SM does, rather than falling
@@ -297,9 +297,9 @@ next byte parks, the runner ends the talk with the cursor recorded
 the placement's interaction entry, so the next talk on the same actor resumes
 there - through the loop-back, the selectors and the acquire, which is not an
 end. `crates/engine-core/tests/inn_stay_field_vm_disc.rs` pins the innkeeper: the
-stay parks at `+0x18A` and the second talk opens at the greeting again. Not
-modelled: a talk that ends on a raw `0x21` keeps its entry (retail's cursor
-moves past the `0x21`).
+stay parks at `+0x18A` and the second talk opens at the greeting again. A talk
+that ends on an executed raw `0x21` leaves the cursor past it, in the talk record
+and in the placement's channel, as retail does.
 
 The rule is the dialog SM's, so it is every touched context's, and the port
 applies it on all three of its runners. The verdict call sits on the SM's one
@@ -326,6 +326,18 @@ actor it belongs to.
   "Nothing in particular." branch with a box, then `26 02 00` and the `26`
   loop-back to his greeting; his other branches lead back to a picker, so
   this branch is the only way out of the conversation.
+
+A touched placement turns to the player when its record lands on text, not when
+it is touched (`0x80039F38..0x80039F80`), and a `31 16` in the record keeps the
+new heading at the end (`0x80039EAC..0x80039EB4`). `cave01` `P1[3..=7]`, the
+enemies who start a fight when touched, have no text at all: `31 16`, then
+`4C 85 14 00 F8`, an eased turn on their own actor, then `4A 1E`. The turn and
+the wait share the actor's `+0x54`, so each frame takes two steps off the turn,
+and its landing zeroes the word (`0x80038020`), which starts the wait over.
+
+A talk proxy (`B1 <id> 08`) raises its speaker's `+0x10 & 0x100`. The placements
+tick in list order, so a speaker linked ahead of its proxy has had that frame's
+tick and starts its record on the next game frame (`World::note_talk_hand_off`).
 
 A spawned cutscene record keeps running past its boxes: it is not a touched
 context, and its boxes are followed by `0x48` or `0x24`.

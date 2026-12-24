@@ -4,31 +4,6 @@
   <p class="lede">A language pack is a YAML file with a translation of the game's text: item and spell names, menus and dialogue. You edit it in any text editor and apply it to your own USA disc. This page is the reference for the pack format, the commands and the space limits. If you are new to this, start with the guide, <a href="../guides/translating.html">translating the game</a>.</p>
 </header>
 
-<section class="doc-section" id="glance">
-  <h2>Summary</h2>
-  <dl class="kv">
-    <dt>What you get</dt><dd>A translated game on your own disc, applied in the <a href="rom-patcher.html">browser patcher</a> or with <code>legaia-patcher translate</code>. Works with every randomizer option.</dd>
-    <dt>Covered</dt><dd>Names (items, spells, arts, accessory passives, party, enemies), the dialogue of NPCs, cutscenes and narration, and the labels of the pause menu, shops and battles.</dd>
-    <dt>Not covered</dt><dd>Text baked into textures; non-Latin scripts. Accented Latin draws with the accent font (<code>accents: font</code>).</dd>
-    <dt>Length limit</dt><dd>An edit keeps the size of the text it replaces, unless you turn on the relayout. Each line has a <em>budget</em> in bytes. A line over its budget is reported and stays in English. A name that is too long is moved, and a monster's record is made larger, when there is room.</dd>
-    <dt>Sharing</dt><dd>You can publish a pack after its <code>source:</code> text is removed. It then holds your text and its positions on the disc.</dd>
-    <dt>Code</dt><dd><code>crates/translate/src/</code>; writes go through <code>DiscPatcher</code> (EDC/ECC re-encoded, no LBA moves).</dd>
-    <dt>Other discs</dt><dd>The text of an official European disc or a fan-translated disc can be <a href="#official-pal">copied onto the USA disc</a>, from your own two discs.</dd>
-  </dl>
-  <h3 id="terms">Terms</h3>
-  <dl class="kv terms">
-    <dt>Pack</dt><dd>One YAML file holding a translation: a list of entries, each a line of the game's text and where it lives on the disc.</dd>
-    <dt>Key</dt><dd>An entry's address on the disc (a <em>disc coordinate</em>), such as <code>scus:str:0x80012260</code>. It is a position and not the text, so a pack can be shared without the game's script.</dd>
-    <dt>Budget</dt><dd>The number of bytes a line may take. The game's text is packed tightly, so a translation usually has to fit in the room the English took.</dd>
-    <dt>Same-size</dt><dd>An edit that changes bytes without moving anything else on the disc. A translation made this way can be shared as a small patch.</dd>
-    <dt><code>SCUS</code>, overlay</dt><dd>The game's executable, <code>SCUS_942.54</code>, and the other pieces of code it loads from the disc. Names and menu labels are in them.</dd>
-    <dt>MAN</dt><dd>A scene's compressed bundle of scripts and dialogue. Dialogue lines are inside it.</dd>
-    <dt>PPF</dt><dd>A patch file holding only the bytes that changed. It contains none of the game, so it can be shared.</dd>
-    <dt>Relayout</dt><dd>The opt-in mode that gives a scene whole extra disc sectors and shifts the rest of the disc along, so long lines fit. It produces a full disc image, not a PPF.</dd>
-    <dt>PAL disc</dt><dd>A European release of the game. The USA disc is the one this tool patches.</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="workflow">
   <h2>Workflow</h2>
   <p>The steps are the same in the browser and on the command line. You export the text from your disc into a pack, fill the pack in, and apply it to a copy of the disc.</p>
@@ -82,6 +57,31 @@
     </tbody>
   </table>
   <p class="hint"><a href="../guides/translating.html#browser">The translating guide</a> has the steps in detail and explains each skip message.</p>
+</section>
+
+<section class="doc-section" id="glance">
+  <h2>Summary</h2>
+  <dl class="kv">
+    <dt>What you get</dt><dd>A translated game on your own disc, applied in the <a href="rom-patcher.html">browser patcher</a> or with <code>legaia-patcher translate</code>. Works with every randomizer option.</dd>
+    <dt>Covered</dt><dd>Names (items, spells, arts, accessory passives, party, enemies), the dialogue of NPCs, cutscenes and narration, and the labels of the pause menu, shops and battles.</dd>
+    <dt>Not covered</dt><dd>Text baked into textures; non-Latin scripts. Accented Latin draws with the accent font (<code>accents: font</code>).</dd>
+    <dt>Length limit</dt><dd>An edit keeps the size of the text it replaces, unless you turn on the relayout. Each line has a <em>budget</em> in bytes. A line over its budget is reported and stays in English. A name that is too long is moved, and a monster's record is made larger, when there is room.</dd>
+    <dt>Sharing</dt><dd>You can publish a pack after its <code>source:</code> text is removed. It then holds your text and its positions on the disc.</dd>
+    <dt>Code</dt><dd><code>crates/translate/src/</code>; writes go through <code>DiscPatcher</code> (EDC/ECC re-encoded, no LBA moves).</dd>
+    <dt>Other discs</dt><dd>The text of an official European disc or a fan-translated disc can be <a href="#official-pal">copied onto the USA disc</a>, from your own two discs.</dd>
+  </dl>
+  <h3 id="terms">Terms</h3>
+  <dl class="kv terms">
+    <dt>Pack</dt><dd>One YAML file holding a translation: a list of entries, each a line of the game's text and where it lives on the disc.</dd>
+    <dt>Key</dt><dd>An entry's address on the disc (a <em>disc coordinate</em>), such as <code>scus:str:0x80012260</code>. It is a position and not the text, so a pack can be shared without the game's script.</dd>
+    <dt>Budget</dt><dd>The number of bytes a line may take. The game's text is packed tightly, so a translation usually has to fit in the room the English took.</dd>
+    <dt>Same-size</dt><dd>An edit that changes bytes without moving anything else on the disc. A translation made this way can be shared as a small patch.</dd>
+    <dt><code>SCUS</code>, overlay</dt><dd>The game's executable, <code>SCUS_942.54</code>, and the other pieces of code it loads from the disc. Names and menu labels are in them.</dd>
+    <dt>MAN</dt><dd>A scene's compressed bundle of scripts and dialogue. Dialogue lines are inside it.</dd>
+    <dt>PPF</dt><dd>A patch file holding only the bytes that changed. It contains none of the game, so it can be shared.</dd>
+    <dt>Relayout</dt><dd>The opt-in mode that gives a scene whole extra disc sectors and shifts the rest of the disc along, so long lines fit. It produces a full disc image, not a PPF.</dd>
+    <dt>PAL disc</dt><dd>A European release of the game. The USA disc is the one this tool patches.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="cli">
@@ -219,13 +219,14 @@ sections:
   <h3 id="budget-scenes">When a scene's dialogue is too long</h3>
   <p>When a scene does not fit, import puts its longest lines back into English one at a time and reports each key. Shorten those lines and run it again.</p>
   <p>The CLI's <code>import --allow-relayout</code>, or <em>Give translated dialog more room</em> on the patcher page, adds whole sectors to the scene instead. It writes an <code>--output</code> image and cannot write a PPF.</p>
-  <p>Each target is also checked against the pack's <code>source</code>; and an entry that does not match is skipped.</p>
+  <p>Each target is also checked against the pack's <code>source</code>, and an entry that does not match is skipped.</p>
   <h3 id="budget-see">Seeing how much room there is</h3>
   <p><code>legaia-patcher translate space --input DISC.bin [--pack PACK.yaml]</code> reports every name region, monster record, label pool and scene with what uses it, and the <a href="translation-workbench.html">translation workbench</a> shows the same numbers in the browser while you edit, with each line's width on screen drawn in the game's font.</p>
   <details class="disclosure">
     <summary>The check on <code>raw:</code> writes</summary>
     <div class="disclosure-body">
-      <p>The <code>0x1F &lt;text&gt; 0x00</code> dialogue framing is short enough to occur by chance in binary data such as music, sample banks, mesh packs, monster archives and animation slots. A write into one would pass every budget check and freeze the game. Both export and import therefore accept a <code>raw:</code> target only when its PROT entry carries at least <code>MIN_CARRIER_PROSE</code> multi-word segments; real carriers and binary banks separate by a wide margin. <code>scus:</code>, <code>man:</code> and <code>ui:</code> targets are structurally addressed and unaffected.</p>
+      <p>The <code>0x1F &lt;text&gt; 0x00</code> dialogue framing is short enough to occur by chance in binary data such as music, sample banks, mesh packs, monster archives and animation slots. A write into one would pass every budget check and freeze the game.</p>
+      <p>Both export and import therefore accept a <code>raw:</code> target only when its PROT entry carries at least <code>MIN_CARRIER_PROSE</code> multi-word segments; real carriers and binary banks separate by a wide margin. <code>scus:</code>, <code>man:</code> and <code>ui:</code> targets are structurally addressed and unaffected.</p>
     </div>
   </details>
   <details class="disclosure">
@@ -247,8 +248,10 @@ sections:
 
 <section class="doc-section" id="official-pal">
   <h2>Translations from another disc</h2>
-  <p>Sony shipped French, German and Italian discs (<code>SCES_019.44</code> / <code>.45</code> / <code>.46</code>), plus Spanish (<code>.47</code>) and an English European release (<code>SCES_017.52</code>). They are structurally 1:1 with the USA disc, so their text can be copied to the USA disc id for id and line for line, from your own two discs, in the browser or on the command line. The official text is never bundled with this site. The three measured discs have their name tables pinned; the others are found by search at run time.</p>
-  <p>A community translation published as a binary patch (xdelta, PPF) becomes an editable pack the same way: apply the patch to the disc it was made for, then lift from the result with <code>--language</code> naming the language (the disc does not say). A patched USA disc works as well as a patched PAL one. Lines that the patch did not change come out as the underlying disc's text. Japanese discs cannot be read this way.</p>
+  <p>Sony shipped French, German and Italian discs (<code>SCES_019.44</code> / <code>.45</code> / <code>.46</code>), plus Spanish (<code>.47</code>) and an English European release (<code>SCES_017.52</code>).</p>
+  <p>They are structurally 1:1 with the USA disc, so their text can be copied to the USA disc id for id and line for line, from your own two discs, in the browser or on the command line. The official text is never bundled with this site. The three measured discs have their name tables pinned; the others are found by search at run time.</p>
+  <p>A community translation published as a binary patch (xdelta, PPF) becomes an editable pack the same way: apply the patch to the disc it was made for, then lift from the result with <code>--language</code> naming the language (the disc does not say).</p>
+  <p>A patched USA disc works as well as a patched PAL one. Lines that the patch did not change come out as the underlying disc's text. Japanese discs cannot be read this way.</p>
   <table>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
     <tbody>
@@ -261,7 +264,8 @@ sections:
   <details class="disclosure">
     <summary>Fit numbers and the recommended steps</summary>
     <div class="disclosure-body">
-      <p>The PAL discs gave most scene entries one extra sector at mastering. Without the relayout, 36-60% of the name tables fit, and about half of the dialogue when counted per string. Overlay and executable labels are lifted by the code and data that point at them (the PAL builds lay their string pools out differently); an opening crawl the PAL build reflowed into more pages pairs its text pages in order. Recommended path: lift &rarr; <code>fit-report</code> &rarr; import with relayout &rarr; font patch &rarr; <code>strip</code> to <code>site/lang/&lt;lang&gt;.yaml</code>. Full layout, accent map and fit numbers: <a href="pal-localizations.html"><code>pal-localizations.md</code></a>.</p>
+      <p>The PAL discs gave most scene entries one extra sector at mastering. Without the relayout, 36-60% of the name tables fit, and about half of the dialogue when counted per string.</p>
+      <p>Overlay and executable labels are lifted by the code and data that point at them (the PAL builds lay their string pools out differently); an opening crawl the PAL build reflowed into more pages pairs its text pages in order. Recommended path: lift &rarr; <code>fit-report</code> &rarr; import with relayout &rarr; font patch &rarr; <code>strip</code> to <code>site/lang/&lt;lang&gt;.yaml</code>. Full layout, accent map and fit numbers: <a href="pal-localizations.html"><code>pal-localizations.md</code></a>.</p>
     </div>
   </details>
 </section>

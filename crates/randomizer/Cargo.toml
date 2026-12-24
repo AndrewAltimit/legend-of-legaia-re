@@ -9,3 +9,6 @@ name = "legaia_randomizer"
 path = "src/lib.rs"
 
 [dependencies]
+
+[lints]
+workspace = true

@@ -34,6 +34,11 @@ none of the scene and both hosts draw the frame black (`screen_layers`). The tic
 scene's first game frame, as behind a door, and the `rand()` words of `edkorout`'s and `eddoman`'s
 first frames then fall on retail's vsyncs.
 
+The first credits scene also loads its music. A scene that asks for track `0x814` for the first
+time makes the field init read the ending theme itself (`0x801D7190..0x801D72D0`), in three reads
+it waits for one after another. `map01` to `edteien` holds a black screen for `307` vsyncs: the
+usual floor and `174` for the reads (`ENDING_THEME_LOAD_VSYNCS`).
+
 ## Doors
 
 An ordinary door holds the black screen too, and the length depends on what the outgoing scene
@@ -130,6 +135,22 @@ town01's `180` sectors read `85.9` vsyncs from `FUN_8002541C`'s entry to its ret
 `84.8` from the read command.
 
 <a id="a-door-on-a-seeking-drive"></a>
+## Doors out of a movie
+
+A load behind a movie is about `110` vsyncs longer than one behind a door, because the init makes
+four reads that a door has already made or does not need:
+
+| Read | Vsyncs | Why it is due |
+|---|---|---|
+| field overlay | `42` | the movie player stood in its place |
+| player pack | `45` | the mode pass `FUN_80016230` zeroes its residency word `_DAT_8007B9C4` on every step to a mode outside `2` / `3` (`0x800163B4`) |
+| the scene's main entry | `64` for `map01`, `57` for `town0b` | `FUN_80020118` reads it when `_DAT_8007B768` is negative; a door's streaming actor reads it during the fade |
+| field-menu overlay | `15` | loader A's read marks loader B's overlay as gone (`FUN_8003EBE4`, `0x8003EC48`) |
+
+The first three come ahead of the counter zero, so the `126`-vsync floor starts behind them.
+`garmel` to `map01` holds mode `2` for `391` vsyncs and `town01` to `town0b` for `339`; the model
+gives `390` and `341`.
+
 ## Doors on a seeking drive
 
 On a drive that takes time to seek, a door takes longer than on PCSX-Redux. Two doors

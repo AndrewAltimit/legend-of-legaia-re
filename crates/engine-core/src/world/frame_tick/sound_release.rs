@@ -39,9 +39,9 @@ impl World {
         ));
     }
 
-    /// Vsyncs from a start to the swap poller's stage-4 pass on retail:
-    /// stages `0..=2` (three game frames) and the payload read stage 3 waits
-    /// on. `autorun_bgm_swap_latency.lua` measures 62 (`retock`, word `2001`,
+    /// Vsyncs from the swap poller's stage-2 pass, three game frames behind a
+    /// start, to its stage-4 pass on retail: the payload read stage 3 waits
+    /// on. From the start itself `autorun_bgm_swap_latency.lua` measures 62 (`retock`, word `2001`,
     /// entry 989 of 78 sectors) and 63 (`town01`, word `2045`, entry 1033 of
     /// 74 sectors) at frame step 2, and 62 again for words `2022` (27 sectors)
     /// and `2044` (101 sectors) from `retock`: the read takes 56 vsyncs
@@ -55,7 +55,7 @@ impl World {
     /// `4` on `93`, bit 3 on `95`, and its sub-op `0xA` commits on that frame
     /// (`walk_film.csv`'s `sflags` and `stage`); timed to the word, the
     /// port's commit ran a frame early.
-    pub const BGM_SWAP_READ_VSYNCS: u16 = 62;
+    pub const BGM_SWAP_READ_VSYNCS: u16 = 56;
 
     /// One vsync of the swap poller's clock (`FUN_800243F0`, see
     /// [`legaia_engine_system::sound_state::BgmSwapPoller`]): stages `4..=6`
@@ -74,13 +74,7 @@ impl World {
             self.audio.bgm_swap.installing(),
             self.audio.bgm_swap.stalled_on_commit(),
         );
-        // The walk's read runs to the stage-4 pass that raises bit 3
-        // (`0x800246D0`), so stages 5 and 6 are two passes on. A commit lands
-        // in the field VM after that frame's poller call, and the pass that
-        // reads its release-ack bit 4 is the next frame's: three passes.
-        let frames = if was_stalled { 3 } else { 2 };
-        let install = frames * u16::from(self.clock.frame_step.max(1));
-        let tick = self.audio.bgm_swap.tick(vsyncs, commit_owed, install);
+        self.audio.bgm_swap.tick(vsyncs, commit_owed);
         // The walk leaves stage 4: stage 5's install (`FUN_8001E54C` at
         // `0x80024788`) runs on the next game frame's tick, one stage a
         // frame. Behind a commit the poller's stage-4 pass that sees the
@@ -99,7 +93,28 @@ impl World {
         if !was_installing && self.audio.bgm_swap.installing() && self.toggles.field_frame_cost {
             self.audio.bgm_install_price_frames = if was_stalled { 2 } else { 1 };
         }
-        if tick == legaia_engine_system::sound_state::BgmSwapTick::Install {
+    }
+
+    /// The BGM slot's poller pass on this tick's game frame: stage `6`'s
+    /// re-attach once the walk has counted out, and stages `0` and `1` of a
+    /// swap in flight wait on `FUN_8003DE7C(1)`, which the battle
+    /// pre-stage's read in flight holds busy
+    /// ([`legaia_engine_system::sound_state::BgmSwapPoller::drive_pass`]).
+    /// The poller runs it ahead of the frame's scripts, from the same call
+    /// as the second slot and the pre-stage.
+    pub(crate) fn bgm_swap_drive_pass(&mut self) {
+        let opens = if self.clock.game_tick_live {
+            self.clock.game_tick_fired
+        } else {
+            self.clock
+                .display_frames
+                .is_multiple_of(u64::from(self.clock.frame_step.max(1)))
+        };
+        if !opens {
+            return;
+        }
+        let busy = self.battle_prestage_reading();
+        if self.audio.bgm_swap.drive_pass(busy) {
             self.audio.bgm_install_due = true;
             // Stage 6 re-arms the battle pre-stage (`0x800247E4..0x800247EC`).
             self.rearm_battle_prestage();
@@ -111,19 +126,12 @@ impl World {
         }
     }
 
-    /// The BGM slot's drive test on this tick's game frame: stages `0` and
-    /// `1` of a swap in flight wait on `FUN_8003DE7C(1)`, which the battle
-    /// pre-stage's read in flight holds busy
-    /// ([`legaia_engine_system::sound_state::BgmSwapPoller::drive_pass`]).
-    /// The poller runs it ahead of the frame's scripts, from the same call
-    /// as the second slot and the pre-stage.
-    pub(crate) fn bgm_swap_drive_pass(&mut self) {
-        if self.clock.game_tick_live && !self.clock.game_tick_fired {
-            return;
-        }
-        let busy = self.battle_prestage_reading();
-        let step = u16::from(self.clock.frame_step.max(1));
-        self.audio.bgm_swap.drive_pass(busy, step);
+    /// A vsync of the swap poller alone, for tests that run no world tick.
+    #[cfg(test)]
+    pub(crate) fn step_bgm_swap_vsync(&mut self) {
+        self.clock.display_frames += 1;
+        self.tick_bgm_swap(1);
+        self.bgm_swap_drive_pass();
     }
 
     /// Disarm the timed release, as the BGM slot's stop `FUN_800266E0`

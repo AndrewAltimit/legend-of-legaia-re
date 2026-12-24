@@ -105,6 +105,17 @@ pub const CRIT_HP_BAND: i32 = 0x280;
 /// Per-consecutive-hit damage bonus step (`(combo - 1) * 0x40`).
 pub const COMBO_DAMAGE_STEP: i32 = 0x40;
 
+/// A game frame a harness opens ([`BakaFight::seat_frame`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SeatedFrame {
+    /// The step it runs on (`DAT_1F800393`), and the vsyncs it spans.
+    pub step: i32,
+    pub span: i32,
+    /// Its packed pad words (`_DAT_8007B850`, `_DAT_8007B874`).
+    pub held: u16,
+    pub edge: u16,
+}
+
 /// The clip a host that staged no clip bank plays: nothing else ends a clip.
 pub(crate) const FALLBACK_CLIP: ClipHeader = ClipHeader {
     frames: 32,

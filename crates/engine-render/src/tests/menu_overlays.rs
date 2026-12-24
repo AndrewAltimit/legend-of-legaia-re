@@ -390,7 +390,7 @@ fn options_draws_render_rows() {
             advance: 14,
         },
     ];
-    let draws = options_draws_for(&font, &rows, 0, None, (24, 40));
+    let draws = options_draws_for(&font, &rows, 0, None, false, (24, 40));
     assert!(!draws.is_empty());
     // Teal ink present (the Dual Shock sub-row label), gold value column,
     // and nothing below the last row (no footer hint).
@@ -423,7 +423,7 @@ fn options_draws_popup_lists_choices() {
         choices: &["Close", "Normal", "Far"],
         cursor: 1,
     };
-    let draws = options_draws_for(&font, &rows, 0, Some(&popup), (24, 40));
+    let draws = options_draws_for(&font, &rows, 0, Some(&popup), false, (24, 40));
     // Popup choice text starts at the retail +0x14 inset with a 13-px
     // pitch (three choices: rows at y = 62 / 75 / 88).
     assert!(
@@ -463,8 +463,8 @@ fn options_popup_hides_the_settings_text_under_it() {
         choices: &["Close", "Normal", "Far"],
         cursor: 1,
     };
-    let bare = options_draws_for(&font, &rows, 0, None, (24, 40));
-    let with = options_draws_for(&font, &rows, 0, Some(&popup), (24, 40));
+    let bare = options_draws_for(&font, &rows, 0, None, false, (24, 40));
+    let with = options_draws_for(&font, &rows, 0, Some(&popup), false, (24, 40));
     let (fx, fy, fw, fh) = legaia_engine_ui::options_popup_frame(popup.rect);
     let inside = |d: &TextDraw| {
         let (x, y, w, h) = d.dst;

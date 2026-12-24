@@ -73,3 +73,88 @@ fn concnow_gate_guard_is_talked_to_through_its_proxy() {
     host.world.npcs.talk_proxies.clear();
     assert_eq!(host.world.field_interact_probe_slot(), None);
 }
+
+/// `koin4`'s bakery counter: the proxy the press reaches turns the player to
+/// the baker (`CC F8 85 00 00 09`), not to its own spot on the counter.
+#[test]
+fn koin4_bakery_counter_turns_the_player_to_the_baker() {
+    let Some(extracted) = extracted_dir() else {
+        return;
+    };
+    let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    host.enter_field_scene("koin4", 0).expect("enter koin4");
+    for _ in 0..120 {
+        let _ = host.tick();
+    }
+    assert_eq!(host.world.npcs.talk_proxy_faces.get(&9), Some(&3));
+    if host.world.player_actor_slot.is_none() {
+        host.world.install_field_player(0);
+    }
+    let s = host.world.player_actor_slot.expect("player slot") as usize;
+    let ms = &mut host.world.actors[s].move_state;
+    (ms.world_x, ms.world_z) = (6104, 12736);
+    // Facing X+ at the counter.
+    ms.render_26 = 1024;
+    assert_eq!(host.world.field_interact_probe_slot(), Some(3));
+    host.world.set_pad(0);
+    let _ = host.tick();
+    host.world
+        .set_pad(legaia_engine_system::input::PadButton::Cross.mask());
+    for _ in 0..4 {
+        let _ = host.tick();
+    }
+    let ms = &host.world.actors[s].move_state;
+    let heading = ms.render_26 & 0xFFF;
+    eprintln!("[ran] koin4 counter press leaves the player at heading {heading}");
+    // Retail's film of the same press: the renderer yaw `2713`.
+    assert_eq!((heading + 0x800) & 0xFFF, 2713);
+}
+
+/// `ropeway`'s cage guards `P1[24]` / `P1[28]` are talked to through two
+/// proxies each, whose sections test the player first
+/// (`CD F8 05 71 0B 72 05 00`: tiles `(5..=11, 113..=114)`). Their spawn
+/// sections seat them there only while `0x1D4` is up and on the off-map tile
+/// otherwise.
+#[test]
+fn ropeway_guards_answer_from_inside_the_box_alone() {
+    let Some(extracted) = extracted_dir() else {
+        return;
+    };
+    // The player on `at` facing the proxy at `(1216, 14656)` presses Cross.
+    // Returns the actor the probe answered with and whether a talk ran.
+    let press = |flag: bool, at: (i16, i16), facing: i16| {
+        let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+        if flag {
+            host.world.system_flag_set(0x1D4);
+        }
+        host.enter_field_scene("ropeway", 0).expect("enter ropeway");
+        for _ in 0..120 {
+            let _ = host.tick();
+        }
+        if host.world.player_actor_slot.is_none() {
+            host.world.install_field_player(0);
+        }
+        let s = host.world.player_actor_slot.expect("player slot") as usize;
+        let ms = &mut host.world.actors[s].move_state;
+        (ms.world_x, ms.world_z) = at;
+        ms.render_26 = facing;
+        let hit = host.world.field_interact_probe_slot();
+        host.world.dialog.last_field_interact = None;
+        host.world.set_pad(0);
+        let _ = host.tick();
+        host.world
+            .set_pad(legaia_engine_system::input::PadButton::Cross.mask());
+        for _ in 0..4 {
+            let _ = host.tick();
+        }
+        (hit, host.world.dialog.last_field_interact.map(|(_, s)| s))
+    };
+    // North of it on row 113, facing Z+, and south of it on row 115.
+    let north = press(true, (1216, 14528), 0);
+    let south = press(true, (1216, 14784), 2048);
+    let away = press(false, (1216, 14528), 0);
+    eprintln!("[ran] ropeway P1[22]: north {north:?}, south {south:?}, flag clear {away:?}");
+    assert_eq!(north, (Some(24), Some(24)));
+    assert_eq!(south, (Some(24), None), "the box test skips the hand-off");
+    assert_eq!(away, (None, None), "the proxy is parked off the map");
+}

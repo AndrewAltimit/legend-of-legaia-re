@@ -103,6 +103,7 @@ The topic pages under `docs/subsystems/renderer/`:
 |---|---|
 | [Which mesh leaf a frame enters](renderer/mesh-leaf.md) | The mesh leaves, the `+0x42` writers and what a raised `+0x42` draws. |
 | [The TMD dispatch tables](renderer/dispatch.md) | The per-mode descriptor table, the per-prim dispatch table and the per-primitive helpers. |
+| [The tessellating quad leaf](renderer/tessellating-quad.md) | `FUN_80045BB4`, which splits a textured quad into sixteen triangles. |
 | [The shatter renderer](renderer/shatter.md) | `FUN_80029888` and `FUN_80029DD8`, the screen shatter. |
 | [Lighting](renderer/lighting.md) | What issues a colour op, the light-source rows, the baked colour word and depth cue, and the same shading in a `.glb`. |
 | [Other emitters, probes and the TMD pointer table](renderer/other-emitters.md) | The other SCUS-band emitters, the billboard projector, the on-screen probes, the 2D and HUD emitters and the TMD pointer table. |

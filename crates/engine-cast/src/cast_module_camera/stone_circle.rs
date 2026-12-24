@@ -40,9 +40,10 @@ const BLAST: [u32; 6] = [
 /// | 3 (`0x801F7154`) | on its pass the pool halted, TR `(0, 0x500, 0xC00)`, `0x40` frames | `+= scalar << 6` |
 /// | 4 (`0x801F72A0`) | the wait; on its pass the body's exit | - |
 ///
-/// The damage is `steal_sweep_tick`'s. Not ported: the shuffled `+0x54` each ring
-/// record takes off its `rand() % 8` slot (the draws are made), and the row's
-/// rate `2` on arm 3.
+/// The damage is `steal_sweep_tick`'s. The ring's shuffled `+0x54` (the
+/// `rand() % 8` slot times `0x40`) and its `+0x42 = 1` are poked where the
+/// records spawn (`cast_band::caster_stages`). Not ported: the row's rate `2` on
+/// arm 3.
 ///
 /// PORT: overlay_cast_steal_0941_801f6a04 (PROT 0941 `0xB9`; the camera arms, the hide and the records)
 pub fn stone_circle_camera(

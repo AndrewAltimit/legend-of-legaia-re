@@ -180,7 +180,7 @@ impl LegaiaRuntime {
         };
         let mut view = name_entry_view(
             entry,
-            h.world.frame,
+            u64::from(h.world.play_vsync_counter()),
             h.world.tables.name_entry_prompts.as_ref(),
         );
         // The hand's mode-1 bob, off the shared cursor timer (the window's

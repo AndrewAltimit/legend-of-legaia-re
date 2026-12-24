@@ -128,7 +128,7 @@ folder in the four folders above the running program, the same walk as
 `find_engine`, which reaches the archive's top level from
 `command-line-tools/` and from inside a `.app`. A `cargo build` in
 `target/<profile>/` reaches the checkout's `packs/` the same way. The
-launcher's *Mods...* page lists the packs it finds there
+launcher's *Mods* page lists the packs it finds there
 and in the per-user packs folder (an installed copy of a pack id hides the
 bundled one), `legaia-engine packs` lists both folders, and
 `play-window --expansion sample` resolves the id in the same order.
@@ -476,7 +476,7 @@ project is `MIT OR Unlicense`), and three generated text files:
   restates that no game data is included and where
   settings and saves live, and lists the keyboard controls (every pad
   button, the Escape-twice quit) and the display toggles. The launcher itself is described in
-  [`playing-and-viewing.md`](../guides/playing-and-viewing.md#0-the-launcher).
+  [`launcher.md`](../guides/launcher.md).
   It also points asset users at Legaia Explorer and the extraction guide, and
   says how to play the bundled sample pack.
 - `command-line-tools/README.txt`: the target, every command-line program

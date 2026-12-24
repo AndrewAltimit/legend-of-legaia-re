@@ -639,6 +639,14 @@ impl FieldApp {
         let mut out = Vec::new();
         let white = [1.0, 1.0, 1.0, 1.0];
         let dim = [0.7, 0.85, 1.0, 1.0];
+        let surface = self
+            .win
+            .renderer()
+            .map(|r| r.surface_size())
+            .unwrap_or((960, 720));
+        // Laid out at the font's own size, enlarged at the end.
+        let k = crate::text::scale(surface);
+        let (sw, h) = (surface.0 / k as u32, surface.1 / k as u32);
 
         let line1 = format!(
             "scene {}  prot[{}..{})  actors {}",
@@ -769,15 +777,17 @@ impl FieldApp {
             pad_str.push(' ');
         }
         let layout3 = self.font.layout_ascii(&pad_str);
-        let (sw, h) = self
-            .win
-            .renderer()
-            .map(|r| r.surface_size())
-            .unwrap_or((960, 720));
         out.extend(text_draws_for(
             &layout3,
             (8, (h as i32) - 24),
             [0.95, 0.95, 0.6, 1.0],
+        ));
+        out.extend(text_draws_for(
+            &self
+                .font
+                .layout_ascii("Arrow keys: move    Z: next page    Esc: quit"),
+            (8, (h as i32) - 42),
+            dim,
         ));
 
         // Dialog overlay - when a panel is active, lay the page glyphs out
@@ -807,9 +817,9 @@ impl FieldApp {
                 (pen_x, pen_y),
                 [1.0, 1.0, 1.0, 1.0],
             ));
-            // Tiny "press X to advance" hint when paused.
+            // The key onward when paused.
             if panel.is_waiting_for_input() {
-                let layout = self.font.layout_ascii(">> X");
+                let layout = self.font.layout_ascii(">> Z");
                 out.extend(text_draws_for(
                     &layout,
                     (pen_x, pen_y + 22),
@@ -818,7 +828,7 @@ impl FieldApp {
             }
         }
 
-        out
+        crate::text::enlarge(out, k)
     }
 }
 
@@ -868,8 +878,13 @@ impl ApplicationHandler for FieldApp {
             }
             WindowEvent::RedrawRequested => {
                 let dt = self.win.advance_tick(1000);
+                let text = self.uploaded_vram.as_ref().zip(self.font_atlas.as_ref());
+                let text = text.map(|(vram, atlas)| (&self.font, atlas, vram));
+                if crate::loading::waiting(&self.win, &self.title, text) {
+                    return;
+                }
                 self.last_dt_ms = dt.as_millis().min(1000) as u32;
-                let target_frames = EngineWindow::frames_for(dt, 8);
+                let target_frames = self.win.drain_ticks(dt, 8);
                 for _ in 0..target_frames {
                     self.tick_field_frame();
                 }

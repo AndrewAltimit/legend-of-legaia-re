@@ -1491,6 +1491,28 @@ fn the_catch_hud_goes_the_frame_after_the_landing() {
     assert!(!p.catch_hud().visible, "gone through the close-up");
 }
 
+/// The shore's arm clears the word ahead of its press test (`0x801CF9A4`), so
+/// the frame the wind-up is pressed on draws no catch HUD and the wind-up's
+/// first frame does; the frame that hands back to the shore still draws it.
+#[test]
+fn the_catch_hud_follows_the_state_a_frame_opened_in() {
+    let mut p = pond();
+    let press = PondInput {
+        cast_edge: true,
+        ..Default::default()
+    };
+    p.tick(press, 1, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::WindUp);
+    assert!(!p.catch_hud().visible, "the press frame");
+    p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    assert!(p.catch_hud().visible, "the wind-up's own frame");
+    p.phase = PondPhase::Idle;
+    p.tick_entry = PondPhase::Snapped;
+    assert!(p.catch_hud().visible, "the frame that leaves for the shore");
+    p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    assert!(!p.catch_hud().visible, "the shore's own frame");
+}
+
 /// The pond runs a game frame on the step the frame driver's law gives its
 /// cost: the shore's frames run on `3`, as every retail film of the venue
 /// reads them. A press on a vsync between two game frames is held for the
@@ -1687,4 +1709,55 @@ fn a_return_to_the_shore_fades_in_before_it_takes_the_pad() {
     );
     p.tick(cast, 3, CAST_POWER_STEP);
     assert_eq!(p.phase(), PondPhase::WindUp, "the shore takes the press");
+}
+
+/// The driver's tail draws the catch HUD ahead of the actor list
+/// (`0x801D0304`), so a frame the lure's tick moves the line on still shows
+/// the record and the height it found; the camera's in-water pose reads the
+/// same words. The power word is the driver's own and is current.
+#[test]
+fn the_catch_hud_shows_the_words_the_frame_found() {
+    let mut p = pond();
+    let press = PondInput {
+        cast_edge: true,
+        ..Default::default()
+    };
+    p.tick(press, 3, CAST_POWER_STEP);
+    for _ in 0..40 {
+        p.tick(PondInput::default(), 3, CAST_POWER_STEP);
+        assert_eq!(p.catch_hud().cast_power, p.cast_power());
+        assert_eq!(p.in_water_from(), None);
+    }
+    p.tick(press, 3, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::Flight);
+    // The driver spawned the rod before the list ran.
+    assert!(p.rod_actor().is_some());
+    let (mut moved, mut posed) = (false, false);
+    for _ in 0..400 {
+        let entry = p.phase();
+        let found = (p.line_record(), p.cast_power());
+        p.tick(PondInput::default(), 3, CAST_POWER_STEP);
+        if entry == PondPhase::Flight {
+            assert_eq!((p.catch_hud().record, p.catch_hud().cast_power), found);
+            moved |= p.line_record() != found.0;
+            assert_eq!(p.in_water_from(), None, "the landing frame poses nothing");
+        } else if entry == PondPhase::Waiting && p.phase() == PondPhase::Waiting {
+            assert_eq!(p.in_water_from().map(|f| f.record), Some(found.0));
+            posed = true;
+        }
+    }
+    assert!(moved && posed);
+}
+
+/// A harness's frame word replaces the pacer's: a held vsync runs nothing, an
+/// opened one runs on the step it names.
+#[test]
+fn a_seated_frame_opens_on_its_own_step() {
+    let mut p = pond();
+    p.seat_frame(None);
+    assert_eq!(p.vsync(PondInput::default(), 0x20), 0);
+    p.seat_frame(Some(5));
+    assert_eq!(p.vsync(PondInput::default(), 0x20), 5);
+    p.seat_frame(None);
+    assert_eq!(p.vsync(PondInput::default(), 0x20), 0);
 }

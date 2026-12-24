@@ -13,8 +13,8 @@ use crate::screen_prim::{ScreenPrim, ScreenQuad, display_rect_flat_quad};
 /// OT bucket a particle quad links at, in the raw-OTZ scale the dispatcher
 /// buckets use (a dispatcher word index is `otz >> 2`, and both particle
 /// ticks link at OT byte offset `400` - word `100` - so the equivalent OTZ is
-/// `400`). Nearer than the spin-up ring's projected depth (`~0x200` at view z
-/// `0x800`), farther than the fade quad's `1..=2`.
+/// `400`). Farther than the spin-up ring's projected depth (`~0x80` at view z
+/// `0x800` under [`INTRO_OT_SHIFT`]), farther than the fade quad's `1..=2`.
 pub const PARTICLE_OT: u32 = 400;
 /// `FUN_801D0370` links a particle that moved this frame **one OT word
 /// nearer** (`s6 = -1`, `OT + 400 + s6 * 4`).

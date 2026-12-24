@@ -199,9 +199,11 @@ impl Renderer {
         // model differently, by enough at field coordinates to sink a whole
         // draw under its own shadow depth on some frames (a ground tile
         // blinking dark under a lamp).
-        let Some(inv_vp) = self.scene_view_proj.get().map(|vp| vp.inverse()) else {
+        // A coplanar lift comes out first (`without_depth_lift`).
+        let Some(vp) = self.scene_view_proj.get() else {
             return;
         };
+        let inv_vp = vp.inverse();
         let n_draws = scene.draws.len() + scene.color_draws.len();
         if n_draws == 0 {
             return;
@@ -217,7 +219,8 @@ impl Renderer {
         let su_size = std::mem::size_of::<ShadowUniforms>();
         for (li, lvp) in light_vps.iter().enumerate() {
             let mut stage = |di: usize, mvp: Mat4, bounds: &([f32; 3], [f32; 3])| {
-                let smvp = *lvp * (inv_vp * mvp);
+                let caster = crate::scene_lights::without_depth_lift(mvp, &vp);
+                let smvp = *lvp * (inv_vp * caster);
                 if !crate::scene_lights::bounds_touch_frustum(&smvp, bounds) {
                     return;
                 }
@@ -295,7 +298,7 @@ impl Renderer {
                 }),
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::super::gpu_time::pass("scene light shadow pass"),
             });
             // `slots` runs light by light, VRAM draws ahead of colour draws.
             let n_vram = scene.draws.len() as u32;
@@ -330,7 +333,7 @@ impl Renderer {
             drop(rp);
         }
         drop(bg_borrow);
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
         crate::profile::mark("shadow");
     }
 

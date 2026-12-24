@@ -72,7 +72,57 @@ struct VsOut {
     // The overworld's winding verdict on the unbent corners
     // (`overworld_unbent_winding`).
     @location(7) @interpolate(flat) wound: u32,
+    // Whether the primitive's halves are drawn apart (`pcsx_drawn_apart`), and
+    // the last corner's weight, which is zero on the first half.
+    @location(8) @interpolate(flat) apart: u32,
+    @location(9) @interpolate(linear) second: f32,
 };
+
+// Whether the fragment is of the second half of a quad drawn apart.
+fn fill_apart_second(in: VsOut) -> bool {
+    return in.apart != 0u && in.second != 0.0;
+}
+
+// Retail's winding rejection of a fragment, and under the PCSX-Redux instrument
+// the pixels its half's walk leaves out.
+fn fill_dropped(in: VsOut, facing: bool) -> bool {
+    if in.apart != 0u {
+        let x = vec4<i32>(in.corner_x);
+        let y = vec4<i32>(in.corner_y);
+        var half = PrimTri(x.xyz, y.xyz);
+        if fill_apart_second(in) {
+            half = PrimTri(x.yzw, y.yzw);
+        }
+        if !tri_span_has(half, vec2<i32>(floor(in.clip_pos.xy))) {
+            return true;
+        }
+    }
+    return in.wound != WOUND_KEPT && !quad_folded(in.corner_x, in.corner_y, in.prim_n)
+        && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !facing)
+            || (u.flags.x >= 1.5 && facing));
+}
+
+// A fill's colour in whole bytes across its primitive (`prim_colour`); one drawn
+// apart takes its own half's.
+fn fill_colour(in: VsOut, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
+    let z = u.psx_params.z;
+    if in.apart == 0u {
+        return prim_colour(
+            in.color.rgb * 255.0, dx, dy, in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, z,
+            DRAWN_AT_PACKET,
+        );
+    }
+    let x = vec4<i32>(in.corner_x);
+    let y = vec4<i32>(in.corner_y);
+    var half = PrimTri(x.xyz, y.xyz);
+    if fill_apart_second(in) {
+        half = PrimTri(x.yzw, y.yzw);
+    }
+    return prim_colour_on(
+        half, in.color.rgb * 255.0, dx, dy, in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, z,
+        DRAWN_APART,
+    );
+}
 
 // One corner on the snapped stage; `z < 0` for one with no screen position.
 fn fill_corner_stage(c: vec3<f32>) -> vec3<f32> {
@@ -114,11 +164,11 @@ fn vs_main(
     if u.psx_params.z >= 1.5 {
         out.clip_pos = psx_native_centre_stage(out.clip_pos, u.psx_params.z);
     }
-    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
-        out.clip_pos = PRIM_REJECTED_CLIP;
-    }
     out.wound = overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, false);
-    if out.wound == WOUND_DROPPED {
+    let rejected = prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) || out.wound == WOUND_DROPPED;
+    out.apart = 0u;
+    out.second = 0.0;
+    if rejected {
         out.clip_pos = PRIM_REJECTED_CLIP;
     }
     out.prim_n = 0u;
@@ -137,6 +187,24 @@ fn vs_main(
             out.corner_x = vec4<f32>(a.x, b.x, c.x, d.x) + o.x;
             out.corner_y = vec4<f32>(a.y, b.y, c.y, d.y) + o.y;
             out.prim_n = n;
+            if pcsx_drawn_apart() && out.clip_pos.w > 0.0 {
+                let k = max(quad_corner_slot(
+                    position, prim_c0.xyz, prim_c1, prim_c2, select(prim_c2, prim_c3, n == 4u),
+                ), 0);
+                let p = pcsx_half_corner(out.corner_x, out.corner_y, k) - o;
+                let at = psx_native_centre_stage(
+                    vec4<f32>(
+                        p.x / psx_stage_w() * 2.0 - 1.0, 1.0 - p.y / PSX_STAGE_H * 2.0,
+                        out.clip_pos.z / out.clip_pos.w, 1.0,
+                    ),
+                    u.psx_params.z,
+                );
+                out.apart = 1u;
+                out.second = select(0.0, 1.0, k == 3);
+                if !rejected {
+                    out.clip_pos = at;
+                }
+            }
         }
     }
     out.world_pos = position;
@@ -192,7 +260,8 @@ fn fill_bytes(rgb: vec3<f32>) -> vec3<f32> {
 }
 
 @fragment
-fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32> {
+    let front_facing = host_facing != fill_apart_second(in);
     // Taken ahead of any discard, in uniform control flow.
     let color_dx = dpdx(in.color);
     let color_dy = dpdy(in.color);
@@ -202,9 +271,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         discard;
     }
     // Retail GTE NCLIP winding rejection (see MeshUniforms.flags).
-    if in.wound != WOUND_KEPT && !quad_folded(in.corner_x, in.corner_y, in.prim_n)
-        && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
-            || (u.flags.x >= 1.5 && front_facing)) {
+    if fill_dropped(in, front_facing) {
         discard;
     }
     // Double-sided pair copies (blend bit 14, set by
@@ -239,10 +306,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     let palette_on = u.palette.w > 0.5;
     var base = in.color.rgb;
     if u.psx_params.z >= 0.5 {
-        base = prim_colour(
-            in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
-            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z, false,
-        ) / 255.0;
+        base = fill_colour(in, color_dx.rgb * 255.0, color_dy.rgb * 255.0) / 255.0;
     }
     let geo_n = cross(dpdx(in.world_pos), dpdy(in.world_pos));
     let pg = scene_point_gain(in.world_w, vec3<f32>(0.0), geo_n);
@@ -283,7 +347,8 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
 // arithmetic output, which retail dithers down to 15-bit before the blend
 // math - so the dither stage applies to F here, before mode 3's 0.25
 // pre-scale (retail folds that scale into the blend itself).
-fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
+fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
+    let front_facing = host_facing != fill_apart_second(in);
     let color_dx = dpdx(in.color);
     let color_dy = dpdy(in.color);
     let color_w = fwidth(in.color);
@@ -294,9 +359,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // retail's prim leaves cull a semi prim's back face exactly as they cull
     // an opaque one, so without it an open translucent strand blends twice
     // wherever its far side faces the camera.
-    if in.wound != WOUND_KEPT && !quad_folded(in.corner_x, in.corner_y, in.prim_n)
-        && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
-            || (u.flags.x >= 1.5 && front_facing)) {
+    if fill_dropped(in, front_facing) {
         discard;
     }
     // Double-sided pair copies: same facing discard as the opaque entry
@@ -315,10 +378,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     let palette_on = u.palette.w > 0.5;
     var base = in.color.rgb;
     if u.psx_params.z >= 0.5 {
-        base = prim_colour(
-            in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
-            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z, false,
-        ) / 255.0;
+        base = fill_colour(in, color_dx.rgb * 255.0, color_dy.rgb * 255.0) / 255.0;
     }
     let geo_n = cross(dpdx(in.world_pos), dpdy(in.world_pos));
     let pg = scene_point_gain(in.world_w, vec3<f32>(0.0), geo_n);

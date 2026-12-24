@@ -69,6 +69,15 @@ pub fn notice_mark_sprite(
     }
 }
 
+/// Push a painter's page mark `d` ([`notice_mark_sprite`]): a `FUN_8002B994`
+/// call's quad shows 15 texels over 16 pixels
+/// ([`crate::cursor_prim_texel_span`]).
+pub fn push_page_mark(out: &mut Vec<SpriteDraw>, d: SpriteDraw) {
+    let (body, edge) = crate::cursor_prim_texel_span(d);
+    out.push(body);
+    out.extend(edge);
+}
+
 /// The notice line at `pen`, in stage pixels (the host scales it with
 /// [`scale_stage_text_draws`]), from ink `7`; a `0xCF n` pair restages the ink
 /// for the glyphs behind it (the Genesis Tree notice names each Ra-Seru in its

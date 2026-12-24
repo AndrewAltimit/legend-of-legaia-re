@@ -8,3 +8,6 @@ description = "The release number every shipped program reports, baked in at com
 [lib]
 name = "legaia_release_version"
 path = "src/lib.rs"
+
+[lints]
+workspace = true

@@ -47,7 +47,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::venue_link::{VenueLink, VenueRunSpan};
-use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation, camera_rotation_inverse};
+use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation_inverse};
 use legaia_engine_minigames::baka_fighter::BakaFight;
 use legaia_minigame_formats::baka_opponents as bo;
 
@@ -99,6 +99,9 @@ pub struct BakaDuelAssets {
     /// The stage pack's TMDs `1` and `2` - the impact pair's mesh parts
     /// ([`legaia_engine_minigames::baka_impact_fx`] template B), by `model - 1`.
     pub impact_models: [Option<(legaia_tmd::Tmd, Vec<u8>)>; 2],
+    /// PROT 1203's VDF pack (asset type `7`), whose morph records the
+    /// impact meshes' lanes name.
+    pub impact_vdf: Option<legaia_scene_formats::scene_vdf::SceneVdf>,
 }
 
 impl BakaDuelAssets {
@@ -121,6 +124,8 @@ impl BakaDuelAssets {
                 usize::from(legaia_engine_minigames::baka_fighter_chrome::CAMEO_SCENE_MODEL),
             );
             out.impact_models = [stage_tmd(e, 1), stage_tmd(e, 2)];
+            out.impact_vdf =
+                legaia_scene_formats::scene_vdf::from_scene_bundle(e).and_then(Result::ok);
         }
         let party_bank = art_entry.as_deref().and_then(|e| {
             legaia_actor_formats::player_anm::find_in_entry(e, 4)
@@ -188,7 +193,48 @@ impl BakaDuelAssets {
                 }
             }
         }
+        // The duel's entry routine raises the upload's STP flag ahead of its
+        // loads (`0x801CF060..0x801CF068`), as the arena's does, so every
+        // colour reaches VRAM blendable: a ghost adds its hair and jacket to
+        // the frame, whose colours the files store with the bit clear.
+        // REF: FUN_801CF00C, FUN_800198E0
+        let tims = out.fighter_tims.iter_mut().flatten();
+        for tim in out.art.iter_mut().chain(&mut out.party_atlases).chain(tims) {
+            legaia_minigame_formats::muscle_dome::apply_upload_stp(tim);
+        }
         out
+    }
+
+    /// The vertex stream of impact mesh `model` under its armed morph
+    /// `lanes`, in the order [`BakaDuelScene`] laid the rest pose out in.
+    /// `None` with no lane armed or no pack.
+    ///
+    /// REF: FUN_8001ADA4 (`0x8001B434..0x8001B44C`), FUN_8001C604
+    fn morphed_impact(&self, model: usize, lanes: &[(u8, u16)]) -> Option<Vec<[f32; 3]>> {
+        let vdf = self.impact_vdf.as_ref()?;
+        let (tmd, raw) = self.impact_models.get(model.checked_sub(1)?)?.as_ref()?;
+        let slots: Vec<(&[u8], i16)> = lanes
+            .iter()
+            .filter_map(|&(i, w)| Some((vdf.sub_entry(usize::from(i))?, w as i16)))
+            .collect();
+        if slots.is_empty() {
+            return None;
+        }
+        let mut tmd = tmd.clone();
+        for (group, obj) in tmd.objects.iter_mut().enumerate() {
+            let deltas = legaia_scene_formats::vdf_morph::sum_group_deltas(
+                obj.vertices.len(),
+                group as u32,
+                &slots,
+            );
+            for (v, d) in obj.vertices.iter_mut().zip(deltas) {
+                v.x = v.x.wrapping_add(d[0]);
+                v.y = v.y.wrapping_add(d[1]);
+                v.z = v.z.wrapping_add(d[2]);
+            }
+        }
+        let (mesh, ..) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, raw);
+        Some(mesh.positions)
     }
 
     /// The duel's VRAM with `opponent` seated: the art pages, the party
@@ -345,10 +391,16 @@ fn ghost_colour(pass: usize) -> legaia_render_kernels::sprite_arm::ColourWord {
     )
 }
 
-/// World units a ghost pass sits behind its thrower per pass. Retail sorts
-/// the ghosts `0x40` deeper in the ordering table; a depth-tested renderer
-/// gets the same by setting each a little further from the eye.
-const GHOST_SETBACK: f32 = 6.0;
+/// How much deeper than its corners a ghost links, in GTE eye units: the
+/// afterimage tick moves the ordering table's base `0x40` bytes up around its
+/// draws (`0x801D4B68..0x801D4B70`, put back at `0x801D4C0C`), sixteen
+/// entries of `4 << 2` `SZ` each. The body then covers its ghosts wherever
+/// they overlap; a ghost's opaque texels are its dark copy, so one drawn at
+/// its own depth blackens the parts of the body it stands in front of.
+///
+/// REF: FUN_801D49E8
+const GHOST_LINK_DEPTH: i32 =
+    (0x40 / 4) * (4 << legaia_engine_field::camera_frame::BATTLE_OT_SHIFT);
 
 /// The duel's combined vertex buffers and their per-frame pose.
 ///
@@ -396,6 +448,9 @@ pub struct BakaDuelScene {
     glow: Range<usize>,
     /// PSX mode's placement through this frame's camera.
     gte: Option<legaia_render_kernels::gte::ActorGtePlace>,
+    /// The view the pooled actors draw under and what carries it onto the
+    /// frame's one camera.
+    actor_stage: ActorStage,
     /// Each fighter's drop shadow (`FUN_801D6BB8` mode `0`).
     shadows: [Range<usize>; 2],
     walls: Vec<(Range<usize>, StagePlacement)>,
@@ -443,6 +498,7 @@ impl BakaDuelScene {
             floor: 0..0,
             glow: 0..0,
             gte: None,
+            actor_stage: ActorStage::default(),
             shadows: [0..0, 0..0],
             walls: Vec::new(),
             impact_sprites: Vec::new(),
@@ -590,7 +646,7 @@ impl BakaDuelScene {
     /// bit forced on, the ABR mode ORed into the tpage, and the packet colour
     /// depth-cued toward the word's far colour
     /// ([`legaia_render_kernels::sprite_arm::ColourWord::cue`]).
-    fn pose_impact(&mut self, fight: &BakaFight) {
+    fn pose_impact(&mut self, assets: &BakaDuelAssets, fight: &BakaFight) {
         use legaia_engine_minigames::baka_impact_fx::ImpactDraw;
         let draws = fight.impact_fx().draws();
         let mut sprite_used = 0;
@@ -609,17 +665,11 @@ impl BakaDuelScene {
                         continue;
                     };
                     sprite_used += 1;
-                    let (sy, cy) = angle(i32::from(rot[1])).sin_cos();
-                    let k = f32::from(scale) / 4096.0;
+                    let verts = quad.verts.map(|v| v.map(f32::from));
+                    self.place_part(range.clone(), verts.into_iter(), pos, rot, scale);
                     let rgb = colour.cue(quad.rgb);
                     let tsb = impact_tsb(quad.tpage, colour);
                     for (j, i) in range.enumerate() {
-                        let v = quad.verts[j].map(|c| f32::from(c) * k);
-                        self.positions[i] = [
-                            v[0] * cy + v[2] * sy + f32::from(pos[0]),
-                            v[1] + f32::from(pos[1]),
-                            -v[0] * sy + v[2] * cy + f32::from(pos[2]),
-                        ];
                         changed |= set(&mut self.uvs[i], quad.uvs[j]);
                         changed |= set(&mut self.cba_tsb[i], [quad.clut, tsb]);
                         changed |= set(&mut self.colors[i], rgb);
@@ -636,6 +686,7 @@ impl BakaDuelScene {
                     rot,
                     scale,
                     colour,
+                    morph,
                 } => {
                     let Some(slot) = self
                         .impact_meshes
@@ -647,15 +698,11 @@ impl BakaDuelScene {
                     };
                     mesh_used[slot] = true;
                     let range = self.impact_meshes[slot].1.clone();
-                    let (sy, cy) = angle(i32::from(rot[1])).sin_cos();
-                    let k = f32::from(scale) / 4096.0;
+                    let verts = assets
+                        .morphed_impact(model, morph.lanes())
+                        .unwrap_or_else(|| self.base[range.clone()].to_vec());
+                    self.place_part(range.clone(), verts.into_iter(), pos, rot, scale);
                     for i in range {
-                        let v = self.base[i].map(|c| c * k);
-                        self.positions[i] = [
-                            v[0] * cy + v[2] * sy + f32::from(pos[0]),
-                            v[1] + f32::from(pos[1]),
-                            -v[0] * sy + v[2] * cy + f32::from(pos[2]),
-                        ];
                         let [cba, tsb] = self.base_cba_tsb[i];
                         changed |= set(&mut self.cba_tsb[i], [cba, impact_tsb(tsb, colour)]);
                         changed |= set(&mut self.colors[i], colour.cue(self.base_colors[i]));
@@ -686,7 +733,8 @@ impl BakaDuelScene {
 
     /// Append one TMD's hybrid mesh with its packet colours scaled by `keep`.
     fn push_tmd(&mut self, tmd: &legaia_tmd::Tmd, raw: &[u8], keep: f32) -> Range<usize> {
-        let (mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw);
+        let (mut mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw);
+        crate::venue_link::mark_twins(&mut mesh);
         let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
         let start = self.base.len();
         let scale = |c: u8| (f32::from(c) * keep).round().clamp(0.0, 255.0) as u8;
@@ -793,6 +841,7 @@ impl BakaDuelScene {
         let arena = fight.cabinet_frame().draw_arena;
         self.gte = legaia_engine_camera::psx_camera::fixed_point()
             .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&fight.duel_camera().view()));
+        self.actor_stage = ActorStage::new(fight.duel_camera(), self.gte.as_ref());
         let floor = self.floor.clone();
         if arena {
             if fight.duel_camera().floor_drawn() {
@@ -901,6 +950,7 @@ impl BakaDuelScene {
                 range.clone(),
                 origin,
                 SELECT_YAW,
+                PosePass::Draw,
             );
             let tick = legaia_engine_minigames::baka_cabinet::lineup_tick(
                 roster as i32,
@@ -1125,9 +1175,6 @@ impl BakaDuelScene {
     fn pose_duel(&mut self, assets: &BakaDuelAssets, fight: &BakaFight, arena: bool) {
         let camera = fight.duel_camera();
         let view = camera.view();
-        // Eye-forward in world space, for the ghost setback.
-        let r = camera_rotation(view.pitch, view.yaw, view.roll);
-        let fwd = [r[2], r[6], r[10]];
         for slot in 0..2 {
             let shadow = self.shadows[slot].clone();
             let suppressed = slot == 0 && fight.scene_suppressed();
@@ -1157,7 +1204,7 @@ impl BakaDuelScene {
             let origin = fight.fighter_position(slot);
             let yaw = fight.fighter_yaw(slot);
             let range = self.fighter[slot].clone();
-            let rec = asset.first_record + m.record;
+            let rec = asset.first_record + m.drawn_record();
             self.pose_range(
                 &asset.tmd,
                 &asset.bank,
@@ -1166,6 +1213,7 @@ impl BakaDuelScene {
                 range.clone(),
                 origin,
                 yaw,
+                PosePass::Draw,
             );
             self.tint_fighter(range, fight.fighter_colour(slot));
             let mut drawn = [false; 2];
@@ -1175,16 +1223,19 @@ impl BakaDuelScene {
                 }
                 for pass in frame.passes.iter().filter(|p| p.drawn) {
                     let k = (pass.bit & 1) as usize;
-                    let back = GHOST_SETBACK * (k + 1) as f32;
-                    let o = [
-                        origin[0] + fwd[0] * back,
-                        origin[1] + fwd[1] * back,
-                        origin[2] + fwd[2] * back,
-                    ];
                     let f = (i32::from(pass.cursor), m.hold);
                     let range = self.ghost[slot][k].clone();
                     let rec = asset.first_record + bo::ACTION_SPECIAL;
-                    self.pose_range(&asset.tmd, &asset.bank, rec, f, range, o, yaw);
+                    self.pose_range(
+                        &asset.tmd,
+                        &asset.bank,
+                        rec,
+                        f,
+                        range,
+                        origin,
+                        yaw,
+                        PosePass::Ghost,
+                    );
                     drawn[k] = true;
                 }
             }
@@ -1214,7 +1265,7 @@ impl BakaDuelScene {
                 self.collapse(range);
             }
         }
-        self.pose_impact(fight);
+        self.pose_impact(assets, fight);
     }
 
     /// PSX mode: a wall's colour word has a bit in its top byte, so
@@ -1297,6 +1348,7 @@ impl BakaDuelScene {
             range,
             origin,
             chrome::CLEAR_FIGHTER_YAW,
+            PosePass::Draw,
         );
     }
 
@@ -1341,6 +1393,8 @@ impl BakaDuelScene {
             range.clone(),
             origin,
             yaw,
+            // Its points are eye points until the map below, whatever the view.
+            PosePass::Tick,
         );
         // eye/6 -> world: p = focus + R^-1 (q - tr/6).
         let inv = camera_rotation_inverse(view.pitch, view.yaw, view.roll);
@@ -1376,6 +1430,7 @@ impl BakaDuelScene {
         range: Range<usize>,
         origin: [f32; 3],
         yaw: i32,
+        pass: PosePass,
     ) {
         let frames = bank
             .record(record)
@@ -1405,7 +1460,11 @@ impl BakaDuelScene {
             })
             .collect();
         // PSX mode poses the fighter as the GTE does.
-        if let Some(g) = &self.gte {
+        let gte = match pass {
+            PosePass::Tick | PosePass::Ghost => &self.gte,
+            PosePass::Draw => &self.actor_stage.gte,
+        };
+        if let Some(g) = gte {
             let bones: Vec<_> = (0..parts)
                 .map_while(|p| bank.sample_bone(record, cursor, hold, p))
                 .map(|t| {
@@ -1420,13 +1479,18 @@ impl BakaDuelScene {
                 let bones = g.bones_at(origin, [0, yaw as u16, 0], 1.0, &bones);
                 for i in range {
                     let v = self.base[i].map(|c| c.round() as i16);
-                    self.positions[i] = g.world(bones.get(self.object_ids[i] as usize), v);
+                    let bone = bones.get(self.object_ids[i] as usize);
+                    self.positions[i] = if pass == PosePass::Ghost {
+                        g.world_pushed(bone, v, GHOST_LINK_DEPTH)
+                    } else {
+                        g.world(bone, v)
+                    };
                 }
                 return;
             }
         }
         let (wsy, wcy) = angle(yaw).sin_cos();
-        for i in range {
+        for i in range.clone() {
             let [mut x, mut y, mut z] = self.base[i];
             if let Some(Some(t)) = xf.get(self.object_ids[i] as usize) {
                 let [cx, sx, cy, sy, cz, sz, tx, ty, tz] = *t;
@@ -1449,6 +1513,116 @@ impl BakaDuelScene {
                 y + origin[1],
                 -x * wsy + z * wcy + origin[2],
             ];
+        }
+        let points = &mut self.positions[range];
+        match pass {
+            PosePass::Tick => {}
+            PosePass::Ghost => self.actor_stage.push(
+                points,
+                GHOST_LINK_DEPTH as f32 / legaia_engine_field::camera::CUTSCENE_WORLD_SCALE,
+            ),
+            PosePass::Draw => self.actor_stage.carry(points),
+        }
+    }
+
+    /// Place one impact part's object-local vertices: turned by the part's
+    /// yaw bank, scaled by `+0x72` and stood at its position, under the
+    /// actors' view.
+    fn place_part(
+        &mut self,
+        range: Range<usize>,
+        verts: impl Iterator<Item = [f32; 3]>,
+        pos: [i16; 3],
+        rot: [i16; 3],
+        scale: u16,
+    ) {
+        let k = f32::from(scale) / 4096.0;
+        let origin = pos.map(f32::from);
+        if let Some(g) = &self.actor_stage.gte {
+            let bone = g.bones_at(origin, [0, rot[1] as u16, 0], k, &[([0; 3], [0; 3])]);
+            for (p, v) in self.positions[range].iter_mut().zip(verts) {
+                *p = g.world(bone.first(), v.map(|c| c.round() as i16));
+            }
+            return;
+        }
+        let (sy, cy) = angle(i32::from(rot[1])).sin_cos();
+        for (p, v) in self.positions[range.clone()].iter_mut().zip(verts) {
+            let v = v.map(|c| c * k);
+            *p = [
+                v[0] * cy + v[2] * sy + origin[0],
+                v[1] + origin[1],
+                -v[0] * sy + v[2] * cy + origin[2],
+            ];
+        }
+        self.actor_stage.carry(&mut self.positions[range]);
+    }
+}
+
+/// Where a posed body is drawn from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PosePass {
+    /// In its own tick, under the view the cabinet built.
+    Tick,
+    /// The afterimage's ghosts (`jal 0x8001B964` at `0x801D4BE4`): in their
+    /// tick too, and [`GHOST_LINK_DEPTH`] deeper.
+    Ghost,
+    /// By the frame driver's draw walk, under the view it rebuilt.
+    Draw,
+}
+
+/// The pooled actors' view against the arena's
+/// ([`DuelCamera::actor_view`] / [`DuelCamera::view`]). The surface is one
+/// buffer under one camera, the arena's, so an actor's vertices are put
+/// where that camera shows them on the eye points its own view gives them.
+#[derive(Debug, Clone, Default)]
+struct ActorStage {
+    /// PSX mode's placement.
+    gte: Option<legaia_render_kernels::gte::ActorGtePlace>,
+    /// `(actors' view, frame's view)`, while a glide holds them apart.
+    apart: Option<(FieldCameraView, FieldCameraView)>,
+    /// The frame's view.
+    frame: Option<FieldCameraView>,
+}
+
+impl ActorStage {
+    fn new(camera: &DuelCamera, shown: Option<&legaia_render_kernels::gte::ActorGtePlace>) -> Self {
+        let (own, frame) = (camera.actor_view(), camera.view());
+        Self {
+            gte: shown
+                .map(|g| legaia_render_kernels::gte::ActorGtePlace::new(&own).shown_through(g)),
+            apart: (own != frame).then_some((own, frame)),
+            frame: Some(frame),
+        }
+    }
+
+    /// Take world points `depth` world units deeper in the frame's view, each
+    /// along its own ray from the eye, so none moves on screen.
+    fn push(&self, points: &mut [[f32; 3]], depth: f32) {
+        let Some(view) = self.frame.as_ref() else {
+            return;
+        };
+        let eye = view.eye();
+        for p in points {
+            let z = view.eye_space(*p)[2];
+            if z > 0.0 {
+                let k = (z + depth) / z;
+                *p = std::array::from_fn(|i| eye[i] + (p[i] - eye[i]) * k);
+            }
+        }
+    }
+
+    /// Carry world points posed for the actors' view into the frame's.
+    fn carry(&self, points: &mut [[f32; 3]]) {
+        let Some((own, frame)) = self.apart.as_ref() else {
+            return;
+        };
+        let inv = camera_rotation_inverse(frame.pitch, frame.yaw, frame.roll);
+        for p in points {
+            let e = own.eye_space(*p);
+            let d: [f32; 3] = std::array::from_fn(|i| e[i] - frame.tr_eye[i]);
+            *p = std::array::from_fn(|i| {
+                frame.focus[i] + (0..3).map(|j| inv[i][j] * d[j]).sum::<f32>()
+            });
         }
     }
 }

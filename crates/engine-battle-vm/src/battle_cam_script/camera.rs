@@ -275,6 +275,9 @@ pub struct BattleCamera {
     /// pass, a whole step at once, rather than a vsync at a time
     /// ([`BattleCamera::set_pass_granular`]).
     pub(super) pass_granular: bool,
+    /// This tick is a vsync the battle frame runs past its step
+    /// ([`BattleCamera::sync_step_phase`]): no pass, so no walker step.
+    pub(super) overrun_tick: bool,
     /// Whether the battle-end results sequencer `FUN_8004E568` runs in the
     /// action SM's place, and so steps the yaw counter `ctx[+0x6DA]`
     /// ([`BattleCamera::set_results_sequencer`]).
@@ -359,6 +362,10 @@ pub struct BattleCamera {
     /// `FUN_8002149C` runs in the frame the builder armed it, so a pass that
     /// also leaves the module's states still takes that step.
     pub(super) module_end_frame_fresh: bool,
+    /// The pose the walker left on the pass before, while a cut a module arm
+    /// built this pass already stands on its endpoint
+    /// ([`BattleCamera::pose_before_walker`]).
+    pub(super) pre_walk_pose: Option<BattleCamPose>,
     /// The release walked that frame on this pass: the pass is the module's,
     /// and the next state's framing arms from the walked pose on the pass
     /// after.

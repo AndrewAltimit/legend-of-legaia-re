@@ -1,0 +1,161 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; move effects</div>
+  <h1>Move effects <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">A special attack in the <a href="move-power.html">move-power table</a> names the effects that go with it by number. A number stands for a small 3D effect, for a 2D sprite effect, or for a flash of the screen. This page describes the lists, the tables the numbers index, and how a 3D effect is started.</p>
+</header>
+
+<section class="doc-section" id="effect-lists">
+  <h2>Effect-id lists (<code>+0x12</code> / <code>+0x16</code>)</h2>
+  <p id="effect-lists-effect-id-list-semantics-0x12-0x16">Each list is up to 4 ids, read up to the first zero, and each plays at a different moment of the attack:</p>
+  <ul class="bullets">
+    <li>The <code>+0x12</code> list is the <strong>flight's</strong>: spawned at the head of a phase-2 slot each time its counter runs out (<code>0x801E116C..0x801E125C</code>).</li>
+    <li>The <code>+0x16</code> list is the <strong>landing's</strong>: spawned on the target (<code>0x801E0E00..0x801E0F60</code> on the hand-over and <code>0x801E1400..0x801E155C</code> on arrival).</li>
+  </ul>
+  <p>Bit 7 of each byte selects one of two id spaces, and the two walks do not test the low range alike:</p>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Entry</th><th><code>+0x16</code> (landing)</th><th><code>+0x12</code> (flight)</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td>terminator</td><td>terminator</td></tr>
+      <tr><td><code>0x01..=0x63</code></td><td><strong>move-FX space</strong>: spawn the 3D prototype <code>0x801f6324[id]</code> via <code>FUN_80050ED4</code> &rarr; <code>FUN_80021B04</code>, and copy the effect's CLUT row from source x <code>0x801f6418[id]</code> when non-zero</td><td>the same</td></tr>
+      <tr><td><code>0x64</code> (100)</td><td>a screen flash, black to a dim red: the template at <code>0x801C9070</code> (kind <code>1</code>, <code>0x78</code> frames, black to <code>(0x80, 0x40, 0x40)</code>, hold <code>1</code>) through <code>FUN_80024E80(0x801C9070, 2)</code></td><td>a prototype spawn like any other byte: the flight walk has no <code>sltiu 0x64</code> test</td></tr>
+      <tr><td><code>0x65..=0x7F</code></td><td>nothing</td><td>a prototype spawn, read past the table's end</td></tr>
+      <tr><td>bit 7 set, <code>!= 0xFF</code></td><td><strong>2D-sprite space</strong>: <code>id &amp; 0x7F</code> to <code>FUN_801dfdf0</code> &rarr; the <a href="effect.html"><code>efect.dat</code></a> <code>pack1</code> billboard</td><td>the same</td></tr>
+      <tr><td><code>0xFF</code></td><td>no spawn; on each pass of the landed countdown, one streak ribbon at the slot</td><td>no spawn; on each pass of the flight, one streak ribbon at the slot's head (<code>0x801E1284..0x801E12D8</code>)</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="bullets">
+    <li>No shipped flight list holds a byte in <code>0x64..=0x7F</code>; record 3's landing list (<code>0x28, 0x64, 0x9D</code>) is the one flash.</li>
+    <li>The two ribbon walks read all four bytes whatever their order, so a list of four <code>0xFF</code> (records <code>0x11</code>, <code>0x18</code>, <code>0x1F</code>, <code>0x28</code>) draws four ribbons a pass, trailing from caster to target.</li>
+    <li>Ids <code>0x0A</code>, <code>0x2D</code> and <code>0x2E</code> also latch the spawned handle into <code>ctx+0x1028</code> and seed the per-frame delta triple at <code>ctx+0x1184</code>, which makes their effect follow the actor.</li>
+    <li>On the 2D path, <code>FUN_801DFDF8</code> special-cases pack1 <code>0x04</code> &rarr; <code>0x801F5D90</code> and <code>0x13</code> &rarr; <code>0x801F5CF8</code>, which are burst-arm move-VM trigger programs, not pack1 scripts.</li>
+  </ul>
+  <p>Engine: <code>game-tables::move_power::EffectListEntry::classify</code> - <code>Spawn</code> (<code>0x01..=0x63</code>), <code>AltEffect</code> (bit 7), <code>FixedFlash</code> (<code>0x64</code>), <code>Skip</code>, <code>Terminator</code>.</p>
+
+  <h3 id="effect-list-framing">Effect-list framing</h3>
+  <p id="effect-lists-effect-list-framing">The setup and the tick read the same bytes with different list boundaries, so a parser must say which it models.</p>
+  <ul class="bullets">
+    <li><code>FUN_801DEA50</code> (action setup) walks one contiguous run from <code>+0x0E</code>, stopping only on a zero byte. <code>0xFF</code> is <em>not</em> a terminator there: bit 7 is set, so it routes to the 2D sprite path with id <code>0x7F</code>.</li>
+    <li><code>FUN_801E09F8</code> (per-frame tick) reads <code>+0x12</code> and <code>+0x16</code> as two separate 4-byte lists and treats <code>+0x0E == 0xFF</code> as a broadcast to all four party arms.</li>
+  </ul>
+  <p>The setup's walk runs on the terminator's pass, before the flight's first phase (<code>0x801DF3E0..0x801DF508</code>). A table id spawns at slot <code>0</code>'s position and rotation trio and becomes slot <code>k</code>'s handle; a bit-7 id goes to <code>FUN_801DFDF0</code> at slot <code>k</code>'s position and heading. Aluru Cannon's <code>2C 29</code> is the muzzle's charge and ring. Port: <code>World::spawn_launch_run</code>.</p>
+
+  <h3 id="effect-lists-the-aux-tables">Side tables</h3>
+  <p>Both lists index the same tables, which follow the power table in PROT 0898. <code>legaia_game_tables::move_power::EffectAuxTables</code> parses all three.</p>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>VA</th><th>File</th><th>Table</th><th>Contents</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801f6324</code></td><td><code>0x27B0C</code></td><td>effect-prototype pointers</td><td>61 &times; <code>u32</code> overlay VA, one per id, each pointing at a variable-length move-VM scene-graph record</td></tr>
+      <tr><td><code>0x801f6418</code></td><td><code>0x27C00</code></td><td>per-effect CLUT source x</td><td>61 &times; <code>u8</code>, <code>0</code> = no palette copy</td></tr>
+      <tr><td><code>0x801f6470</code></td><td><code>0x27C58</code></td><td>cue-group table</td><td>13 records &times; 5 bytes, indexed by group id (<a href="#cue-groups">below</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="bullets">
+    <li>The prototype records are packed, not a fixed <code>0x20</code> stride (ids <code>0x27</code> / <code>0x28</code> &rarr; <code>0x801F5BBC</code> / <code>0x801F5BDC</code>). How one becomes a running actor: <a href="#spawn-path">the spawn path</a>.</li>
+    <li><code>(0x6418 - 0x6324) / 4 = 61</code> entries bound both tables; the runtime's <code>&lt; 100</code> spawn guard is looser than the table.</li>
+    <li>The CLUT source-x byte is <strong>not a sound id</strong>; its readers end in <code>MoveImage</code> (<a href="art-data-cues.html#the-cue-tables">art data</a>).</li>
+  </ul>
+
+  <h3 id="cue-groups">The cue-group table <code>0x801F6470</code></h3>
+  <p id="effect-lists-the-cue-group-table-0x801f6470">The table is indexed by <strong>group id</strong>, not effect id. The cue expander <code>FUN_801E22C8</code> reads it at <code>addiu v1, v0, 0x6470</code> (<code>0x801E2374</code>), one 5-byte record per call:</p>
+  <div class="byte-map" role="img" aria-label="Cue-group record, 5 bytes: count at 0, four cue ids at 1">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">count</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:8"><span class="bm-off">+0x01</span><span class="bm-name">cue ids</span><span class="bm-size">u8 &times; 4</span></div>
+  </div>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>u8</td><td>count</td><td><code>0..=4</code>; zero spawns nothing</td></tr>
+      <tr><td><code>+0x01</code></td><td>u8 &times; 4</td><td>cue ids</td><td>only the first <code>count</code> are read</td></tr>
+    </tbody>
+  </table></div>
+  <p>A cue id with bit <code>0x80</code> set is an <strong>actor</strong> cue: <code>FUN_801DFDF0(id &amp; 0x7F, pos, yaw)</code>, the strike pose. Any other id indexes both effect tables with the same value: <code>0x801F6418[id]</code> for the CLUT row, <code>0x801F6324[id]</code> for the prototype.</p>
+  <p>The table holds <strong>13 records</strong>, by two independent bounds:</p>
+  <ul class="bullets">
+    <li>On disc the records fill <code>0x801F6470..0x801F64B5</code>, followed by three padding bytes and the <code>data\battle\summon.DAT</code> path literal at <code>0x801F64B8</code>.</li>
+    <li>Retail's callers never index past <code>0xC</code>.</li>
+  </ul>
+  <p>All thirteen pass the parser's shape check (count within the record, every non-actor id inside the 61-entry space).</p>
+  <p>The table has one consumer. A reference scan of <code>SCUS_942.54</code> plus every base-mapped overlay image (literal word at any alignment, <code>lui</code> pairs, <code>jal</code> / <code>j</code>) finds <code>0x801F6470</code> materialised once, at <code>0x801E2370</code>. Its two sibling tables are reached from five sites each, always in pairs.</p>
+  <p>The caller is the damage-application primitive <code>FUN_800402F4</code>, which reaches <code>jal 0x801e22c8</code> from eleven branches: eight literal group ids (<code>5..0xC</code>), two computed, one forwarding its own <code>param_2</code>.</p>
+  <p>Port: <code>legaia_engine_battle_vm::battle_cue_group::expand_cue_group</code>. <code>cue_group_for</code> maps the committed <code>(class, tier)</code> to the branch site, and the battle-action applier (<code>battle_action::spirit</code>) places the group once on the target, or once per occupied slot on the class-<code>1</code> arm.</p>
+
+  <h3 id="effect-lists-effect-id-triggering-move-inverse-index">Effect-id &rarr; triggering-move inverse index</h3>
+  <p>The join from an effect back to the moves that trigger it derives from the disc alone: walk every mapped record, classify each <code>+0x12</code> / <code>+0x16</code> byte, and invert.</p>
+  <ul class="bullets">
+    <li>The key is <code>(space, id)</code>: <code>Proto3D(id)</code>, <code>Efect2D(id)</code> or <code>Flash</code>.</li>
+    <li>The <code>+0x0a</code> impact selector is a separate <code>1..5</code> config index and is not part of the key space.</li>
+    <li>There is no symbolic effect-name table, so an effect is named only by its key.</li>
+  </ul>
+  <p><code>legaia_game_tables::move_power::effect_trigger_index</code> builds the map; <code>asset move-power --effect-index</code> prints it.</p>
+</section>
+
+<section class="doc-section" id="spawn-path">
+  <h2>Effect-prototype records</h2>
+  <p>A <code>0x01..=0x63</code> list byte spawns the move-VM record <code>0x801f6324[id]</code> points at. The record is <strong>the summon part-record format</strong>, and it goes through the same stager, <a href="../subsystems/move-vm.html">move VM</a> and <code>DAT_8007C018</code> TMD-pool bridge the summon renderer uses (<code>legaia_overlay_images::summon_overlay</code>).</p>
+  <div class="byte-map" role="img" aria-label="Effect-prototype record: model_sel at 0, reserved at 2, move-VM bytecode from 4 to the end of the record">
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">model_sel</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">+0x02</span><span class="bm-name">reserved</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">+0x04</span><span class="bm-name">move-VM bytecode</span><span class="bm-size">variable length</span></div>
+  </div>
+  <p>A list byte turns into a running move-VM actor in five steps:</p>
+  <ol class="bullets">
+    <li><code>FUN_801e09f8</code> calls <code>FUN_80050ed4(world_pos, src_pos, 0x801f6324[id], 0x1000)</code>, a 0x60-slot allocator.</li>
+    <li>The allocator tail-calls the shared stager <code>FUN_80021B04</code> with <code>a0..a3</code> intact (visible in the disassembly; the decompiled C drops them).</li>
+    <li>The stager reads the record's <code>+0x00</code> <code>model_sel</code> (<code>lh</code> / <code>lhu</code> at <code>80021b2c</code> / <code>b30</code>). <code>&lt; 0</code>, <code>0x4000</code> and <code>0x4001</code> are transform-node / render-mode sentinels; otherwise the mesh is <code>DAT_8007C018[model_sel + gp[0x754]]</code>.</li>
+    <li>It allocates an actor (<code>FUN_80020de0</code>, <code>jal 0x80020de0</code>), stores the record pointer as the actor's move-VM buffer base (<code>*(actor+0x48) = record</code>, <code>80021c80</code>), and sets the move-VM PC to u16-index 2 (<code>*(actor+0x70) = 2</code>, <code>80021c78</code>), i.e. bytecode at <code>record+4</code>.</li>
+    <li>It drives the actor through the move VM (<code>FUN_80023070</code>, <code>jal 0x80023070</code>, <code>80021dc0</code>).</li>
+  </ol>
+  <p><code>move_power::parse_effect_proto_records</code> decodes the table to part records (VA &rarr; file offset via <code>BATTLE_OVERLAY_BASE</code> / <code>EffectAuxTables::proto_record_offset</code>). All 54 unique records run through the ported move VM, seeded at PC = 2 under the same <code>wait_timer</code> gate and per-frame budget, with no unimplemented opcode (disc-gated <code>move_fx_records_vm_exec_disc</code>; about 20 distinct move-VM ops).</p>
+  <p>A live capture seats one: the enemy Gimard "Fire Tail" mid-cast holds a part actor whose <code>+0x48</code> record pointer is <code>0x801F5484</code> - proto entries <code>0</code> / <code>0x30</code> / <code>0x31</code> (<code>model_sel</code> 5), the record <code>move_fx_records_real</code> pins statically (<code>firetail_movefx_liveness</code>; <a href="../subsystems/battle-action.html">battle action &sect; Enemy "Fire Tail"</a>).</p>
+
+  <h3 id="prototype-the-model-base-gp-0x754">The model base <code>gp[0x754]</code></h3>
+  <p><code>gp[0x754]</code> (global <code>0x8007BA6C</code>, <code>gp = 0x8007B318</code>) is where the battle effect-model library starts in the TMD pool. Across the mednafen save corpus it takes two kinds of value:</p>
+  <ul class="bullets">
+    <li><code>0</code> whenever no battle effect library is resident (field, town, menu, minigame, cutscene, battle loading);</li>
+    <li><code>party_count + 2</code> in battle: <code>3</code> for the 1-member training party, <code>5</code> for the 3-member party.</li>
+  </ul>
+  <p>The two fixed pool slots plus the live party meshes precede the library (PROT 0871). <code>model_sel</code> is therefore library-relative, and move-FX and summon-part spawns share the one per-battle base. The <code>+2</code> is pinned on those two party sizes; no 2-member capture is in the corpus.</p>
+  <details class="disclosure" id="prototype-detail">
+    <summary>Provenance: the spawn chain under an exec breakpoint</summary>
+    <div class="disclosure-body">
+      <p>A PCSX-Redux exec breakpoint on <code>FUN_80021B04</code> (probe <code>autorun_summon_model_base</code>) confirms the chain <code>FUN_801e09f8 → FUN_80050ed4 → FUN_80021B04</code> (<code>ra = 0x80050F08</code>, <code>a3 = 0x1000</code>, table base <code>0x801F6324</code>, list id <code>0x22</code> in registers). Test: <code>crates/mednafen/tests/summon_model_base.rs</code> (<code>model_library_base_tracks_party_size</code>).</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="effects-in-the-port">
+  <h2>In the port</h2>
+  <h3 id="port-scene-graph">Scene graph</h3>
+  <p><code>World::spawn_move_fx(move_id, origin)</code> parses the move's <code>Spawn</code> records with the summon-record reader and stages them as a <code>SummonScene</code>, ticked by <code>World::tick_move_fx</code> and drawn from <code>active_move_fx_part_draws</code>.</p>
+  <p>The engine registers the PROT 0871 effect-model library at a fixed pool base 3 (<code>global_tmd_pool[3..=32]</code>) rather than <code>party_count + 2</code>; <code>model_sel</code> is library-relative, so the same models resolve. The per-part transform composition is shared with the summon path (<code>FUN_801F811C</code> / PROT 0900).</p>
+  <h3 id="port-trigger">Trigger</h3>
+  <p>The shared cast path <code>World::cast_spell_on_slots</code> (player spells and monster-AI specials) calls <code>World::request_move_fx_spawn</code> for any non-summon move with a spawnable entry (<code>MovePowerCatalog::move_has_spawn_fx</code>), at the target's battle position. The host drains <code>World::take_pending_move_fx_spawn()</code>.</p>
+  <p>Player Seru-magic ids <code>0x81..=0x8b</code> go to the summon path; plain physical attacks carry no move id. In <code>play-window</code>, <code>H</code> cycles the renderable moves (<code>MovePowerCatalog::spawnable_move_ids()</code>).</p>
+  <h3 id="port-outputs">2D effects, trail, sound cue and cue groups</h3>
+  <ul class="bullets">
+    <li>2D effects: <code>AltEffect</code> entries spawn through the <code>efect.dat</code> pool: <code>World::try_spawn_effect</code> (<code>spawn_by_ui_id</code>, <code>FUN_801dfdf0</code>) by 7-bit id, a no-op when <code>efect.dat</code> is not loaded. They fire whether or not a 3D scene stages.</li>
+    <li>Trail: <code>+0x0b</code> surfaces as <code>World::active_move_fx_trail_texpage()</code>. <code>FUN_801e1ab0</code> is ported as <code>legaia_render_kernels::afterimage::build_afterimage_quad</code> (the jittered semi-transparent <code>POLY_FT4</code>); the GTE projection of its corners stays caller-side.</li>
+    <li>Sound cue: <code>+0x0d</code> surfaces as <code>World::take_pending_move_fx_cue()</code>, routed through the ported <code>FUN_8004fcc8</code> decode (<code>legaia_engine_audio::classify_cue</code> &rarr; <code>CueDispatch::Ring</code> / <code>Voice</code>). A ring cue resolves through the <a href="sfx-table.html">SFX descriptor table</a> and keys the bank its category names.</li>
+    <li>Cue groups: Placed by <code>engine-battle-vm::battle_cue_group</code> from the battle-action applier (<a href="#cue-groups">above</a>).</li>
+  </ul>
+  <p>The trail texpage and sound cue surface only when a scene-graph spawn stages.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="spell-table.html">Spell table</a>
+    <a href="art-data.html">Art records</a>
+    <a href="mdt.html">MDT move tables</a>
+    <a href="sfx-table.html">SFX descriptor table</a>
+    <a href="effect.html">Effect bundles</a>
+    <a href="../subsystems/battle-formulas.html">Battle formulas</a>
+    <a href="../subsystems/battle-action.html">Battle action SM</a>
+    <a href="../subsystems/move-vm.html">Move VM</a>
+    <a href="../arts.html">Arts</a>
+    <a href="../magic.html">Magic</a>
+    <a href="../tooling/randomizer.html">Randomizer</a>
+    <a href="../reference/re-do-not-re-walk.html">Do not re-walk</a>
+  </div>
+</section>

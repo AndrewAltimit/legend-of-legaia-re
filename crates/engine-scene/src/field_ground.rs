@@ -360,7 +360,9 @@ pub fn crop_indices(
     // Under a widescreen guard, each cell with a quad and whether it draws:
     // a grown one draws only on an unbroken run of drawn cells from the 4:3
     // window ([`crate::field_view_window::ViewCells::ground_toward_window`]).
-    // A cell the map has no quad for breaks no run. The list is cropped again
+    // Level floor needs no run: it stands behind what is left out, and
+    // cannot hang over it as a cliff face does. A cell the map has no quad
+    // for breaks no run. The list is cropped again
     // on every frame the camera moves, so the cells stand in a flat table.
     let guarded = cells.column.is_some();
     let mut grid = if guarded {
@@ -393,7 +395,9 @@ pub fn crop_indices(
             continue;
         }
         if let Some(slot) = cell_slot((col, row)) {
-            grid[slot] = if drawn {
+            grid[slot] = if drawn && crate::field_view_window::level_cell(&corners[..n]) {
+                RunCell::OnRun
+            } else if drawn {
                 RunCell::Drawn
             } else {
                 RunCell::Hidden

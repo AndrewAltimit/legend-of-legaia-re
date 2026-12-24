@@ -47,6 +47,7 @@
 //! its own bytecode, so the stager-bundle half of the ambient runtime has
 //! nothing to do here.
 
+use legaia_engine_effects::summon::PartMorph;
 use legaia_engine_vm::move_vm::{self, ActorState, ActorTickOutcome, MoveHost};
 use legaia_render_kernels::sprite_arm::{ColourWord, SpriteArmQuad, sprite_arm_quad};
 
@@ -120,13 +121,20 @@ impl ImpactTemplates {
     }
 }
 
-/// The move-VM host a duel part runs under. Every hook keeps its default:
-/// the templates reach none of them (no spawn, no extension op, no
-/// bytecode write), and a hook a malformed record reached would have no
-/// duel-side meaning.
-struct PartHost;
+/// The move-VM host a duel part runs under. Op `0x0A` scales its morph
+/// lanes' ramps by the duel's rate byte `DAT_1F80037D`; every other hook
+/// keeps its default: the templates reach none of them (no spawn, no
+/// extension op, no bytecode write), and a hook a malformed record reached
+/// would have no duel-side meaning.
+struct PartHost {
+    rate: u8,
+}
 
-impl MoveHost for PartHost {}
+impl MoveHost for PartHost {
+    fn keyframe_curve_multiplier(&self) -> u8 {
+        self.rate
+    }
+}
 
 /// One live impact part: the actor record the VM mutates, and the template
 /// it runs.
@@ -147,12 +155,13 @@ pub struct ImpactPart {
 
 impl ImpactPart {
     /// Seat `template` at `pos` / `rot` with render scale `scale` and run
-    /// its first VM slice immediately.
+    /// its first VM slice immediately, under the rate byte `rate`.
     ///
     /// PORT: FUN_80021B04 - the stager's seat for the two record shapes the
     /// duel uses (`0x80021B94..0x80021DD0`): world position into `+0x14`, a
     /// transform node (`model_sel < 0`) takes draw kind `+0x56 = 0` and
-    /// mode `+0x5A = 0` with `+0x10 |= 2`, a mesh node takes `+0x5A = 1` and
+    /// mode `+0x5A = 0` with `+0x10 |= 2`, a mesh node keeps the spawn
+    /// descriptor's draw kind `5` and takes `+0x5A = 1` and
     /// `+0x10 |= 0x08000000` (the model binding, `+0x64 = model_sel +
     /// gp[+0x754]`, is the draw's business - [`ImpactDraw::Mesh::model`]),
     /// then PC `+0x70 = 2`, `+0xC4 = +0xC6 = 0`, `+0x10 |=
@@ -161,17 +170,22 @@ impl ImpactPart {
     /// (`jal 0x80023070` at `0x80021DC0`, not gated on the wait timer).
     /// The `0x4000` / `0x4001` render-node arms are not reached by these
     /// templates and are not modelled.
-    pub fn spawn(template: &ImpactTemplate, pos: [i16; 3], rot: [i16; 3], scale: u16) -> Self {
+    pub fn spawn(
+        template: &ImpactTemplate,
+        pos: [i16; 3],
+        rot: [i16; 3],
+        scale: u16,
+        rate: u8,
+    ) -> Self {
         let mut st = ActorState::new();
         st.world_x = pos[0];
         st.world_y = pos[1];
         st.world_z = pos[2];
+        (st.move_substate, st.move_submode) =
+            move_vm::SpawnSubmode::classify(template.model_sel as u16).draw_kind_and_mode();
         if template.model_sel < 0 {
-            st.move_substate = 0;
-            st.move_submode = 0;
             st.flags |= 0x2;
         } else {
-            st.move_submode = 1;
             st.flags |= 0x0800_0000;
         }
         st.pc = 2;
@@ -189,7 +203,7 @@ impl ImpactPart {
         st.render_28 = rot[2];
         st.field_72 = scale;
         let words: std::sync::Arc<[u16]> = template.words.clone().into();
-        let _ = move_vm::run_until_break(&mut PartHost, &mut st, &words, PART_BUDGET);
+        let _ = move_vm::run_until_break(&mut PartHost { rate }, &mut st, &words, PART_BUDGET);
         st.world_y_mirror = st.world_y;
         let halted = st.flags & 0x8 != 0;
         ImpactPart {
@@ -201,31 +215,34 @@ impl ImpactPart {
         }
     }
 
-    /// One part tick at `delta = DAT_1F800393 * DAT_1F80037D` (the duel's
-    /// frame step times its rate divisor - the special's slow motion slows
-    /// the effect too).
+    /// One part tick: its channels and its waits run at
+    /// `DAT_1F800393 * DAT_1F80037D` (the duel's frame step times its rate
+    /// divisor - the special's slow motion slows the effect too), its morph
+    /// lanes' ramps at the frame step alone.
     ///
     /// PORT: FUN_80021DF4 (`0x80021E2C..0x80021E4C` the wait drain,
     /// `0x80021E78..0x80021FA0` the mode-2 channel block, `0x800228B8..
     /// 0x80022B90` the motion block every mode but `3` / `5` runs,
     /// `0x80022B94..0x80022BBC` the VM gate, `0x80022BC0..0x80022C1C` the
-    /// `+0x78` / `+0x72` clamps). What is left out: the `+0x22` spin
+    /// `+0x78` / `+0x72` clamps, `0x80022EE4..0x80022EF8` the clip tail that
+    /// ramps the lanes). What is left out: the `+0x22` spin
     /// (`+0xD0` rate - op `0x3F`, which no template issues), the heading
     /// term of the position integrator (`+0x96` / `+0x98` through the sin
     /// tables at `0x8007B81C` / `0x8007B7F8` - no template writes `+0x98`,
     /// so it is zero) and the `+0x86 & 0x2000` field cull call
     /// (`FUN_801D79E8`, a field-overlay routine; no template sets the bit).
-    pub fn tick(&mut self, delta: u16) {
+    pub fn tick(&mut self, frame_step: u8, rate: u8) {
         if self.halted {
             return;
         }
+        let delta = u16::from(frame_step) * u16::from(rate);
         let st = &mut self.state;
         move_vm::decrement_wait_timer(st, delta);
         move_vm::integrate_draw_channels(st, delta);
         if st.move_submode != 3 && st.move_submode != 5 {
             motion_block(st, delta);
         }
-        let outcome = move_vm::actor_tick(&mut PartHost, st, &self.words, PART_BUDGET);
+        let outcome = move_vm::actor_tick(&mut PartHost { rate }, st, &self.words, PART_BUDGET);
         if matches!(
             outcome,
             ActorTickOutcome::Halted | ActorTickOutcome::EndOfBuffer { .. }
@@ -244,6 +261,7 @@ impl ImpactPart {
         if st.field_72 > 0x3A98 {
             st.field_72 = 0x3A98;
         }
+        legaia_engine_vm::vdf_morph::part_clip_tick(st, frame_step);
     }
 
     /// The part's draw for this tick, or `None` for a part that draws
@@ -258,6 +276,7 @@ impl ImpactPart {
                 rot: [st.render_24, st.render_26, st.render_28],
                 scale: st.field_72,
                 colour,
+                morph: PartMorph::of(st),
             });
         }
         if st.move_substate != 4 || st.field_9e & 0x4000 == 0 {
@@ -326,6 +345,9 @@ pub enum ImpactDraw {
         rot: [i16; 3],
         scale: u16,
         colour: ColourWord,
+        /// The armed vertex-morph lanes, over PROT 1203's VDF pack: at rest
+        /// the burst's spokes lie inside the flash, the lane throws them out.
+        morph: PartMorph,
     },
 }
 
@@ -354,7 +376,11 @@ impl ImpactFx {
     /// Seat the impact pair's two spawns
     /// ([`crate::baka_fighter_chrome::impact_effect_pair`]). Returns how many
     /// parts were seated.
-    pub fn spawn_pair(&mut self, spawns: &[crate::baka_fighter_chrome::ImpactSpawn; 2]) -> usize {
+    pub fn spawn_pair(
+        &mut self,
+        spawns: &[crate::baka_fighter_chrome::ImpactSpawn; 2],
+        rate: u8,
+    ) -> usize {
         let Some(t) = self.templates.clone() else {
             return 0;
         };
@@ -369,18 +395,18 @@ impl ImpactFx {
             let pos = [s.pos.0, s.pos.1, s.pos.2];
             let rot = [s.rot.0, s.rot.1, s.rot.2];
             self.parts
-                .push(ImpactPart::spawn(tpl, pos, rot, s.scale as u16));
+                .push(ImpactPart::spawn(tpl, pos, rot, s.scale as u16, rate));
             n += 1;
         }
         n
     }
 
     /// One duel tick: free the parts that halted on an earlier tick, then
-    /// step the rest at `delta`.
-    pub fn tick(&mut self, delta: u16) {
+    /// step the rest ([`ImpactPart::tick`]).
+    pub fn tick(&mut self, frame_step: u8, rate: u8) {
         self.parts.retain(|p| !p.halted);
         for p in &mut self.parts {
-            p.tick(delta);
+            p.tick(frame_step, rate);
         }
     }
 
@@ -428,7 +454,7 @@ mod tests {
     #[test]
     fn a_sprite_template_draws_a_quad_and_steps_its_cell() {
         let t = sprite_template();
-        let mut p = ImpactPart::spawn(&t, [10, -20, 30], [0; 3], 0x1000);
+        let mut p = ImpactPart::spawn(&t, [10, -20, 30], [0; 3], 0x1000, 8);
         let Some(ImpactDraw::Sprite {
             quad, pos, colour, ..
         }) = p.draw()
@@ -446,7 +472,7 @@ mod tests {
         let first_u = quad.uvs[0][0];
         let mut stepped = false;
         for _ in 0..64 {
-            p.tick(8);
+            p.tick(1, 8);
             if let Some(ImpactDraw::Sprite { quad, .. }) = p.draw()
                 && quad.uvs[0][0] != first_u
             {
@@ -477,7 +503,7 @@ mod tests {
             model_sel: 1,
             words: w,
         };
-        let mut p = ImpactPart::spawn(&t, [0; 3], [0, -0x400, 0], 0x1000);
+        let mut p = ImpactPart::spawn(&t, [0; 3], [0, -0x400, 0], 0x1000, 8);
         let cue = |p: &ImpactPart| match p.draw() {
             Some(ImpactDraw::Mesh { colour, model, .. }) => {
                 assert_eq!(model, 1);
@@ -490,7 +516,7 @@ mod tests {
         let mut lowest = 0x1001;
         let mut rose_after = false;
         for _ in 0..200 {
-            p.tick(8);
+            p.tick(1, 8);
             if p.halted {
                 break;
             }

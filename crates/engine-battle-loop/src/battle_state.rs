@@ -1044,11 +1044,10 @@ pub struct BattleState {
     /// (`World::tick_battle_camera_ghost`): once a pass, as the controller
     /// node runs it.
     pub ghost_pass_frame: Option<u64>,
-    /// The battle frame a successful escape was staged on, which raises the
-    /// survived bit `0x8007BD60 & 0x80`. From the next frame on every seat
-    /// past the party is off the stage (`FUN_80047430`, `0x80047484..
-    /// 0x800474C0`).
-    pub flee_frame: Option<u64>,
+    /// A successful escape is staged, which raises the survived bit
+    /// `0x8007BD60 & 0x80`: every seat past the party is off the stage
+    /// (`FUN_80047430`, `0x80047484..0x800474C0`).
+    pub stage_fled: bool,
     /// The monster seats the flee halted (`World::clear_fled_stage`), a bit a
     /// slot, whose colour word was lit: the halt sets `+0x10` bit `3` on the
     /// node and leaves the seat's `+0x04`, so the separation pass still reads
@@ -1205,7 +1204,7 @@ pub struct BattleState {
     /// pass's push.
     pub me_decode_work: u16,
     /// The hblanks the results sequencer's own work adds to the pass in
-    /// flight on its two heavy passes (`frame_clock::VICTORY_PICK_PASS_WORK`,
+    /// flight on its two heavy passes (`frame_clock::VICTORY_BANK_PASS_WORK`,
     /// `frame_clock::VICTORY_RESULTS_PASS_WORK`), taken by the pass's push.
     pub sequencer_work: u16,
     /// An art commit's own work beside its decode, in hblanks
@@ -1215,6 +1214,18 @@ pub struct BattleState {
     /// walking onto the edge of their reach (`FUN_8004AD80`'s loop), taken by
     /// the pass's push (`console_cost::REACH_SNAP_POLL_CYCLES`).
     pub reach_snap_polls: u32,
+    /// The move-VM parts' work and the commits' polls, running totals of the
+    /// fight ([`legaia_engine_effects::part_cost`]), and where the last priced
+    /// pass left them.
+    pub part_work: legaia_engine_effects::part_cost::PartWork,
+    /// See [`Self::part_work`].
+    pub part_work_priced: legaia_engine_effects::part_cost::PartWork,
+    /// Halted parts whose nodes the walk still holds: those that halted on
+    /// the last priced pass, and on the one before it.
+    pub parts_dying: [u32; 2],
+    /// The damage numerals the battle frame drew, as the host's presentation
+    /// step left them.
+    pub numerals_drawn: u32,
     /// The action state the pass being priced opened on, `None` on a fight's
     /// first.
     pub pass_opened_on: Option<u8>,
@@ -1232,10 +1243,17 @@ pub struct BattleState {
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
     pub selector_seek_cycles: u64,
+    /// Cycles the commands of a clip cued this pass block it for
+    /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`), until the push takes them.
+    pub clip_issue_cycles: u64,
     /// The pass whose own selector sends the seek has paid for it ahead of
     /// the port's arm (`World::charge_selector_seek_ahead`), which then
     /// charges no other.
     pub selector_seek_charged: bool,
+    /// A film's lead-in leaves the selector's seek to state `0x0A` where a
+    /// capture drive lands the command band's read
+    /// (`LEGAIA_LEADIN_SEEK`, a harness seat; `false` in play).
+    pub leadin_seek_unparked: bool,
     /// The drive has read (a battle clip, a side-band slot) since the
     /// selector last sent a seek: its next seek's commands take the longer
     /// of their two times.
@@ -1534,6 +1552,12 @@ pub struct BattleState {
     /// in. Taken at the head of each battle-cadence anim pass; empty on the
     /// per-vsync cadence, where the readout reads the live trio.
     pub readout_trios: Vec<Option<[f32; 3]>>,
+    /// Each seat's status word as its node tick last copied it to the
+    /// character record (`FUN_80047430`, `lhu 0x16E` / `sh 0x6F6` at
+    /// `0x80048038..0x80048040`), which the panel's status element reads. A
+    /// status the pass's draw lands (an enemy special's proc in
+    /// `FUN_801E09F8`) shows on the next pass. Empty where no pass has run.
+    pub record_status: Vec<u16>,
     /// Each actor's body pair `+0x3C` / `+0x40` as the previous pass's draw
     /// stored it, taken with [`Self::readout_trios`]: what a routine in the
     /// tick passes reads of a body, since only the draw's pose decode
@@ -1668,6 +1692,11 @@ pub struct BattleState {
     /// The sweep passes left up to the stage loader's, and the hold that pass
     /// takes.
     pub loader_pass: Option<(u8, u16)>,
+    /// The loader's reads behind its pass
+    /// (`legaia_engine_battle_vm::battle_load::LoaderWalk`), stepped once a
+    /// pass from the one after [`Self::loader_pass`] runs out. Up while they
+    /// run: the side-band applier waits for them. `None` with instant loads.
+    pub loader_walk: Option<legaia_engine_battle_vm::battle_load::LoaderWalk>,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -1864,6 +1893,9 @@ pub struct BattleState {
     /// (`World::deal_clip_ribbon`, on the game's stream through the battle
     /// view), drawn as built. `None` on a pass without the call.
     pub clip_ribbon_quads: Option<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+    /// [`Self::cast_ribbon_links`] for [`Self::clip_ribbon_quads`]: the
+    /// seat's view depth through [`Self::clip_ribbon_view`].
+    pub clip_ribbon_link: f32,
     /// This tick's streak ribbons from a cast module arm
     /// (`legaia_engine_cast::cast_module_camera::CaptureCamArm::ribbons`,
     /// PROT 0962 `0xA3`'s arm-4 ring): retail calls `FUN_801E1D98` once per
@@ -1912,6 +1944,9 @@ pub struct BattleState {
     /// the game's stream), dealt by `World::deal_move_fx_streak` and drawn as
     /// built. `None` on a pass the emitter did not run.
     pub move_fx_streak_quads: Option<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+    /// [`Self::cast_ribbon_links`] for [`Self::move_fx_streak_quads`]: the
+    /// launch point's view depth, the afterimage's `+0x120` drop included.
+    pub move_fx_streak_link: f32,
     /// The part-emit accumulator `ctx[+0x328]`: the frame driver keeps its
     /// low nibble and adds `DAT_1F800393 << 3` every battle frame
     /// (`FUN_80046A20`, `0x8004713C..0x80047160`), and every body the anim
@@ -2002,6 +2037,11 @@ pub struct BattleState {
     /// and `0x65` (magic level increased) carry, from the raise to the
     /// matching unload - see `world::battle::message_banner`.
     pub message_banner: Option<crate::message_banner::BattleMessageBanner>,
+    /// The line of a message banner whose unload has landed at seat A. It is
+    /// off the screen and still a record of the element list, so the
+    /// template tick links its packets until the list is wiped
+    /// (`FUN_801D99BC`): the frame price reads it, no draw does.
+    pub landed_banner: Option<String>,
     /// Bumped by every `World::enter_battle`: the identity of
     /// the fight in progress. Per-battle work that lives outside the world -
     /// the scene host's party battle-form install
@@ -2487,7 +2527,7 @@ impl BattleState {
             backdrop_slot_1_yaw: 0,
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
-            flee_frame: None,
+            stage_fled: false,
             flee_halted: 0,
             separation_frame: None,
             separation_tint_zero: [false; 7],
@@ -2525,7 +2565,9 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             selector_seek_cycles: 0,
+            clip_issue_cycles: 0,
             selector_seek_charged: false,
+            leadin_seek_unparked: false,
             selector_seek_after_read: false,
             derived_units: None,
             hud_surfaces: None,
@@ -2541,6 +2583,10 @@ impl BattleState {
             sequencer_work: 0,
             art_commit_work: 0,
             reach_snap_polls: 0,
+            part_work: Default::default(),
+            part_work_priced: Default::default(),
+            parts_dying: [0; 2],
+            numerals_drawn: 0,
             pass_opened_on: None,
             part_births: 0,
             queue_build: None,
@@ -2595,6 +2641,7 @@ impl BattleState {
             anim_slice_skipped: Vec::new(),
             node_yaw_hold: Vec::new(),
             readout_trios: Vec::new(),
+            record_status: Vec::new(),
             readout_pairs: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
@@ -2620,6 +2667,7 @@ impl BattleState {
             opening_first_step: None,
             load_hold: 0,
             loader_pass: None,
+            loader_walk: None,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,
@@ -2644,6 +2692,7 @@ impl BattleState {
             clip_ribbon: None,
             clip_ribbon_view: None,
             clip_ribbon_quads: None,
+            clip_ribbon_link: 0.0,
             cast_ribbons: None,
             cast_ribbon_seeds: None,
             cast_ribbon_quads: None,
@@ -2653,6 +2702,7 @@ impl BattleState {
             flight_ribbon_quads: None,
             flight_ribbon_links: [0.0; 16],
             move_fx_streak_quads: None,
+            move_fx_streak_link: 0.0,
             burn_emit_accum: 0,
             ambient_latch_hold: None,
             dim_sweep_hold: 0,
@@ -2667,6 +2717,7 @@ impl BattleState {
             entry_fade: None,
             stage_outdoor: false,
             message_banner: None,
+            landed_banner: None,
             entry_serial: 0,
             empty_seat_ground: [(0, 0); 7],
             seed_recentre_held: false,
@@ -2719,11 +2770,14 @@ impl BattleState {
 }
 
 /// Seat A / seat B rows of the level-up window (records `0x45..=0x4B`:
-/// `y = -24` -> `14`) and of the report / loss window (`0x41` / `0x42`:
-/// `236` -> `160`), off the placement table.
+/// `y = -24` -> `14`) and of the report / loss window (`0x41` / `0x42`),
+/// off the placement table. The spawner's default tail takes two rows off
+/// both seats of every record (`addiu v0,v0,-0x2` at `0x801D92F4`,
+/// `0x801D9368` and `0x801D93CC`): the report's `236` -> `162` glides
+/// `234` -> `160`, as a running fight's glide record holds it.
 const LEVEL_UP_WINDOW_SEATS_Y: (i32, i32) = (-24, 14);
 
-const REPORT_WINDOW_SEATS_Y: (i32, i32) = (236, 160);
+const REPORT_WINDOW_SEATS_Y: (i32, i32) = (234, 160);
 
 impl Default for BattleState {
     fn default() -> Self {
@@ -2834,6 +2888,7 @@ impl BattleState {
         self.spirit_gauge_glide = None;
         self.message_bar_glide = None;
         self.message_banner = None;
+        self.landed_banner = None;
     }
 
     /// The battle-end presentation is up: the scene is still in

@@ -165,6 +165,9 @@ pub(super) enum Segment {
 /// pad stream is what the replay file carries.
 pub(super) struct Policy {
     pub(super) rng: Rng,
+    /// Display frames each pad word is held for: segments are drawn in
+    /// display frames, so a longer hold takes fewer words, not a longer walk.
+    pub(super) hold: u32,
     pub(super) seg: Segment,
     pub(super) seg_left: u32,
     /// Frames the pause menu has been open this visit.
@@ -188,9 +191,10 @@ pub(super) struct Policy {
 }
 
 impl Policy {
-    pub(super) fn new(seed: u64) -> Self {
+    pub(super) fn new(seed: u64, hold: u32) -> Self {
         Self {
             rng: Rng::new(seed),
+            hold,
             seg: Segment::Idle,
             seg_left: 0,
             menu_frames: 0,
@@ -256,7 +260,12 @@ impl Policy {
             (Segment::Chaos, self.rng.range(20, 120))
         };
         self.seg = seg;
-        self.seg_left = len;
+        // Opening the menu is a press and its release, whatever the hold.
+        self.seg_left = if matches!(self.seg, Segment::OpenMenu) {
+            len
+        } else {
+            len.div_ceil(self.hold)
+        };
     }
 
     pub(super) fn pad(&mut self, s: &NativeSession, frame: u64) -> u16 {
@@ -272,7 +281,7 @@ impl Policy {
             if self.menu_frames == 0 {
                 self.menu_budget = self.rng.range(30, 420);
             }
-            self.menu_frames += 1;
+            self.menu_frames += self.hold;
             if self.menu_frames > self.menu_budget {
                 return self.tap(b(PadButton::Circle));
             }

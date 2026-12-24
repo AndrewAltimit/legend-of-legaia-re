@@ -228,7 +228,7 @@ function semiPrimKey(indices, i, positions, plan, mx, my, mz, mw) {
 
 /* `psx_blend::SemiPrim::link_entry`: the entry the primitive of the triangle
  * at `indices[i]` links at, its corners found as `semiPrimKey` finds them. */
-const linkW = new Float32Array(4);
+const linkSz = new Int32Array(4);
 function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
   const a = indices[i], b = indices[i + 1], c = indices[i + 2];
   let n = 3, v0 = a, v1 = b, v2 = c, v3 = c;
@@ -239,12 +239,12 @@ function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
       n = 4; v0 = plan[r]; v1 = plan[r + 1]; v2 = plan[r + 2]; v3 = plan[r + 3];
     }
   }
-  const w = (v) => {
+  const sz = (v) => {
     const o = v * 3;
-    return mx * positions[o] + my * positions[o + 1] + mz * positions[o + 2] + mw;
+    return cornerSz(mx, my, mz, mw, positions[o], positions[o + 1], positions[o + 2], link.szPerW);
   };
-  linkW[0] = w(v0); linkW[1] = w(v1); linkW[2] = w(v2); linkW[3] = w(v3);
-  return otEntry(linkW, n, link.farCorner, link.szPerW, link.shift) + link.deeper;
+  linkSz[0] = sz(v0); linkSz[1] = sz(v1); linkSz[2] = sz(v2); linkSz[3] = sz(v3);
+  return otEntry(linkSz, n, link.farCorner, link.shift) + link.deeper;
 }
 
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
@@ -436,6 +436,31 @@ function elideSameUniforms(gl) {
   });
 }
 
+/* The attributes of a context the scene renderer draws on. Multisampled, but
+ * for one driver path that shows some of those frames as black: Chromium's
+ * GLES backend resolves a multisampled canvas through
+ * EXT_multisampled_render_to_texture, and NVIDIA's GLES driver loses the
+ * picture there on a few frames in a hundred
+ * (docs/tooling/host-drift/host-pair.md#black-copies-of-a-multisampled-canvas).
+ * A context's samples are fixed at creation, so the driver is asked for
+ * through a context of its own, once, and only where that path exists. */
+let nvidiaGles;
+function sceneContextAttributes() {
+  if (nvidiaGles === undefined) {
+    nvidiaGles = false;
+    if (/Linux|CrOS/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+      try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+        nvidiaGles = !!info && /NVIDIA.*OpenGL ES/.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+        const lose = gl && gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      } catch (e) { /* keep the multisampled context */ }
+    }
+  }
+  return { antialias: !nvidiaGles, alpha: false };
+}
+
 class TmdRenderer {
   /* The renderer's slow first steps, started ahead of the constructor on
    * `canvas` and left to finish off the main thread: the context, and the
@@ -447,7 +472,7 @@ class TmdRenderer {
    * the same. `passes` are pass classes whose programs the first frame needs
    * as well (each a `static start(gl)`). */
   static startPrewarm(canvas, passes) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    const gl = canvas.getContext('webgl2', sceneContextAttributes());
     if (!gl) return null;
     if (gl.__parallelCompile === undefined) {
       gl.__parallelCompile = gl.getExtension('KHR_parallel_shader_compile') || null;
@@ -491,7 +516,7 @@ class TmdRenderer {
   }
 
   constructor(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    const gl = canvas.getContext('webgl2', sceneContextAttributes());
     /* Still a throw, so every existing caller behaves exactly as before - but
      * routed through the shared notice, which puts the real cause on screen
      * first. Of the twelve construction sites only viewer.html catches this,
@@ -1209,6 +1234,10 @@ class TmdRenderer {
     if (this._singleGteOn) this._stageGteDraw(this._singleMvp, model, !!(d && d.cell));
     if (this._singleLinkOn && this.locPrimMeanDepth) {
       gl.uniform1f(this.locPrimMeanDepth, (d && d.word ? d.word : 1) + (this._singleLinkTotal ? 64 : 0));
+    } else if (this.locPrimMeanDepth) {
+      /* A clean frame keeps per-pixel depth but for a run marked with the
+       * near shift (DRAW_ORDER_NEAR_CLEAN, `cleanWord` 5). */
+      gl.uniform1f(this.locPrimMeanDepth, d && d.cleanWord ? d.cleanWord : 0);
     }
     /* A run at the table's deep end, behind everything else on the frame (the
      * native window's draw under `pin_to_far_bucket`). */
@@ -1480,7 +1509,9 @@ class TmdRenderer {
      * `lastLogDepth` tells the passes over this frame which scale it wrote:
      * left at the field's, the dancers' drop shadows tested log depths
      * against rasterised ones and lay over their shoes. */
-    this.lastLogDepth = !!(this._singleLinkOn && this.logDepth && this.locPrimMeanDepth);
+    const cleanNear = !this._singleLinkOn && !!this.singleDraws
+      && this.singleDraws.some((d) => d.cleanWord);
+    this.lastLogDepth = !!((this._singleLinkOn || cleanNear) && this.logDepth && this.locPrimMeanDepth);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* The GTE's register limits (the same scene-pass staging): only a draw
      * under an engine view-projection takes the frame's word - the play
@@ -1508,10 +1539,12 @@ class TmdRenderer {
     if (this.locGrade) gl.uniform4f(this.locGrade, 1, 1, 1, 0);
     if (this.locPalette) gl.uniform4f(this.locPalette, 1, 1, 1, 0);
     this._setCue(null);
-    /* buildMvp is a rotation (X and Y flipped), the same parity as
-     * renderAssembled's Y flip + screen-X mirror, so it takes that pass's
-     * pair flag. An engine-built override keeps the flag it always had. */
-    gl.uniform1i(this.locPairFront, this.mvpOverride ? 1 : 0);
+    /* The far face of a sheet modelled twice goes by this matrix's own
+     * parity. An engine view-projection under PSX mode judges every
+     * primitive's winding itself, and `keepTwins` (the play page's
+     * No enhancements) draws both faces. */
+    gl.uniform1i(this.locPairFront, this.mvpOverride && (this.psxMode || this.keepTwins)
+      ? 2 : mvpTurnsWinding(mvp) ? 1 : 0);
     gl.uniform1i(this.locNoDisc, 0);  /* per-mesh inspector: keep cutout discard */
     /* Single-mesh inspector: legacy single pass (no semi-transparency defer,
      * ABE prims draw opaque) - only renderAssembled runs the blend pass. */
@@ -1557,11 +1590,16 @@ class TmdRenderer {
     if (flipped && this.cullBackfaces) gl.cullFace(gl.FRONT);
 
     gl.bindVertexArray(this.vao);
+    /* The opaque pass tests strictly, as renderAssembled's does: on an exact
+     * tie the primitive drawn first keeps the pixel, so a venue body's two
+     * coplanar faces (a Baka fighter's crest) resolve as on the window. */
+    gl.depthFunc(gl.LESS);
     if (this.semiTwoPass) {
       /* Pass 0: opaque prims only. */
       gl.uniform1i(this.locSemiPass, 0);
       gl.disable(gl.BLEND);
       this._drawSingleOpaque();
+      gl.depthFunc(gl.LEQUAL);
       /* Pass 1: each ABR mode's run of ABE prims under that mode's blend
        * equation, depth-tested but not depth-written - engine-render's
        * per-mode blend pipelines (`psx_blend::blend_state`). */
@@ -1627,6 +1665,7 @@ class TmdRenderer {
     } else {
       gl.uniform1i(this.locSemiPass, -1);
       this._drawSingleOpaque();
+      gl.depthFunc(gl.LEQUAL);
     }
 
     /* After-image trail: re-draw the mesh at each delayed pose, tinted and

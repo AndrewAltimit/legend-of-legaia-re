@@ -75,7 +75,16 @@ mirrors = _load("mirrors", "scripts/ci/check-site-doc-mirrors.py")
 # split, so the whole group restates it and the whole group is its target. A
 # `<key>-internals` page joins its tour without a row here.
 SPLITS = {
-    "subsystems/battle": ["subsystems/history-battle"],
+    "formats/world-map-overlay": ["formats/world-map-overlay-draw"],
+    "formats/dialog-font": ["formats/dialog-font-lines", "formats/dialog-font-accents"],
+    "formats/sfx-table": ["formats/sfx-table-playback"],
+    "formats/summon-readef": ["formats/summon-readef-playback"],
+    "formats/move-power": ["formats/move-power-effects"],
+    "formats/effect": ["formats/effect-textures"],
+    "formats/art-data": ["formats/art-data-cues"],
+    "formats/monster-animation": ["formats/monster-animation-playback"],
+    "formats/character-mesh": ["formats/character-mesh-battle"],
+    "subsystems/battle": ["subsystems/battle-frame-step", "subsystems/history-battle"],
     "subsystems/world-map": ["subsystems/history-world-map"],
     "tooling/retail-compare": [
         "tooling/retail-compare-seeding", "tooling/retail-compare-battle-seed",
@@ -85,19 +94,26 @@ SPLITS = {
         "formats/expansion-pack-map-terrain", "formats/expansion-pack-map-dressing"],
     "subsystems/field-locomotion": ["subsystems/field-locomotion-internals"],
     "tooling/rom-patcher": ["tooling/rom-patcher-options"],
-    "guides/playing-and-viewing": ["guides/playing-and-viewing-options"],
-    "formats/battle-data-pack": ["formats/battle-data-pack-animations"],
-    "subsystems/cast-module": [
+    "guides/playing-and-viewing": ["guides/playing-and-viewing-options", "guides/launcher",
+                                    "guides/troubleshooting", "guides/playing-from-a-terminal"],
+    "formats/battle-data-pack": ["formats/battle-data-pack-faces", "formats/battle-data-pack-items", "formats/battle-data-pack-textures", "formats/battle-data-pack-animations"],
+    "subsystems/cast-module": ["subsystems/cast-module-enemy-casts-other", "subsystems/cast-module-voice", "subsystems/cast-module-port-rules", "subsystems/cast-module-port-creature", "subsystems/cast-module-port-screen", "subsystems/cast-module-port-timing", "subsystems/cast-module-effects", 
         "subsystems/cast-module-summons", "subsystems/cast-module-enemy-casts",
         "subsystems/cast-module-camera", "subsystems/cast-module-damage",
         "subsystems/cast-module-routines", "subsystems/cast-module-port",
-        "subsystems/cast-module-notes", "subsystems/cast-module-notes-later"],
+        "subsystems/cast-module-notes", "subsystems/cast-module-notes-later",
+        "subsystems/cast-module-notes-gizam", "subsystems/cast-module-notes-swordie", "subsystems/cast-module-evolved",
+        "subsystems/cast-module-rules", "subsystems/cast-module-summon-directors",
+        "subsystems/cast-module-enemy-casts-later", "subsystems/cast-module-enemy-casts-last"],
     "subsystems/script-vm": [
         "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes-2",
         "subsystems/script-vm-dialogue", "subsystems/script-vm-flag-bank",
         "subsystems/script-vm-overlay-0897"],
-    "subsystems/engine": ["subsystems/engine-knobs", "subsystems/engine-runtime"],
-    "subsystems/battle-hud": ["subsystems/battle-hud-chrome", "subsystems/battle-hud-tables"],
+    "subsystems/engine": [
+        "subsystems/engine-knobs", "subsystems/engine-frame-pacing", "subsystems/engine-view-window",
+        "subsystems/engine-scene-picker", "subsystems/engine-runtime", "subsystems/engine-field-frame-cost",
+        "subsystems/engine-derived-frame-cost", "subsystems/engine-frame-cost-terms"],
+    "subsystems/battle-hud": ["subsystems/battle-hud-windows", "subsystems/battle-hud-phases", "subsystems/battle-hud-action", "subsystems/battle-hud-chrome", "subsystems/battle-hud-tables"],
 }
 
 FENCE_RE = re.compile(r"^(```|~~~)")

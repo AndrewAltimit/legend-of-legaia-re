@@ -388,8 +388,30 @@ read `.80`. The one-offset `cast` row reads less of it: `0.7964`, where the reco
 The port runs the seek-ahead selector on every battle frame (`World::tick_voice_seek_selector`,
 over `legaia_engine_battle_vm::battle_voice`), and its `0x0A` waits on the seek ([the pre-action
 wait](pcm-drive.md#the-pre-action-wait-polls-the-selectors-seek)). The seek leaves from where the
-head is: `summon.dat` after each initiative pick's side-band read, since the selector declines
+head is: the end of the last side-band slot the initiative pick read, since the selector declines
 while that stage is up, or the file of the last battle CD-XA clip.
+
+The wait ends on the first pass a vsync or so past the head's arrival. Counted from the first
+vertical blank after the selector sends its command, four frame-stepped Mednafen seeks read:
+
+| Recording | Seek, vsyncs | `0x0A` leaves |
+|---|---:|---:|
+| `battle_gimard_tail_fire_a`, `noa_levelup_fight_pre`, `overworld_gobu_gobu_strike_pre` | `20.67` | `+22` |
+| `tetsu_spar_vahn_string_pre` | `22.48` | `+24` |
+
+The port's selector runs a vsync behind the pass that reads the stage down, and its drive counts
+two vsyncs of logical seek, so it takes two off (`SELECTOR_SEEK_LEAD_VSYNCS`). Grade `capture`.
+
+Terra's turn has no such wait. The seed pass `0x0C` rolls the companion's action (`FUN_801EED1C`,
+called at `0x801E2C7C`), and `0x0A` polls the drive before it (`0x801E2B78`). Her category reads `0`
+until then, the selector seeks nothing, and `0x0A` leaves on its first pass. The state
+`terra_party_battle_terra_string_pre` holds the latch at `-1` and category `0` in `0x0A`. Grade
+`disassembly`.
+
+A replay that starts past the command band parks the head on the acting seat's file
+(`World::park_voice_seek_head`), where the recordings have it. On
+`party_battle_vahn_hyper_elbow_pre` that raises `cast_core_steps` to `0.9835` from `0.9806` and lowers
+`cast_core` to `0.9845` from `0.9907`.
 
 `WorldToggles::battle_cd_timing` selects the drive that times it. A console's and Mednafen's take
 the drive model. On PCSX-Redux each retail `0x0A` of `battle_item_target_gaza2_retail`'s round

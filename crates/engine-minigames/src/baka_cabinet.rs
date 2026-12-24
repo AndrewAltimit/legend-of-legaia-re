@@ -53,6 +53,7 @@ pub use ladder::*;
 pub use machine::*;
 pub use sheet::*;
 pub use states::*;
+pub use tick::cabinet_fade;
 
 // --------------------------------------------------------------- pad masks
 

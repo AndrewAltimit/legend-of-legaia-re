@@ -114,6 +114,7 @@ impl World {
                         if (step || self.encounters.scripted_formation_pending)
                             && self.on_field_step()
                         {
+                            self.keep_stride_into_battle();
                             self.encounters.intro_store_lead =
                                 super::encounters::INTRO_STORE_LEAD_TICKS;
                         }
@@ -674,6 +675,7 @@ impl World {
             self.set_player_engaged(false);
         }
         self.dialog.inline = None;
+        self.dialog.closing_box = None;
         self.dialog.current = None;
         self.carriers.menu = None;
         self.carriers.pending_engage = None;
@@ -1085,6 +1087,7 @@ impl World {
             actor.move_state.render_24 = 0;
             actor.move_state.render_28 = 0;
         }
+        self.spawn_player_clip();
         // Every side buffer is fresh on a scene entry (`+0x9A = -1`).
         self.npcs.looks.clear();
         if self.move_vm.ramp_ratio == 0 {
@@ -1214,10 +1217,27 @@ impl World {
         }
     }
 
+    /// The warp arm's heading store: `_DAT_80073EFC` takes the player's own
+    /// `+0x26`, so the entry script a battle's or a minigame's return re-runs
+    /// applies the heading the player left with. Without it the `4C 3A`
+    /// turned the player to the last door's sector after every fight.
+    ///
+    /// PORT: FUN_8003AEB0 (`0x8003B628..0x8003B638`)
+    pub fn store_arrival_facing_from_player(&mut self) {
+        let Some(actor) = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get(usize::from(slot)))
+        else {
+            return;
+        };
+        let retail = actor.move_state.render_26.wrapping_sub(0x800) & 0x0FFF;
+        self.locomotion.arrival_facing = retail;
+    }
+
     /// Capture alignment: stand the player in a retail heading (`+0x26`,
-    /// `0` = -Z) and leave the arrival facing alone, so an entry script's
-    /// `4C 3A` still hands over the scene's own. The battle-end film's
-    /// child only.
+    /// `0` = -Z), with the arrival facing the battle return's loader stored
+    /// from it ([`Self::store_arrival_facing_from_player`]), which the
+    /// re-run entry script applies. The battle-end film's child only.
     pub fn seed_player_heading(&mut self, heading: i16) {
         if let Some(actor) = self
             .player_actor_slot
@@ -1225,6 +1245,7 @@ impl World {
         {
             actor.move_state.render_26 = heading.wrapping_add(0x800) & 0x0FFF;
         }
+        self.store_arrival_facing_from_player();
     }
 
     /// Face the player along a warp-arrival compass sector: arm the arrival
@@ -1712,6 +1733,7 @@ impl World {
             legaia_engine_field::field_warp_tile::clear_landed_sentinel(&mut self.locomotion.warp);
         }
         self.field_vm.system_install_pass = false;
+        self.field_vm.ambient_emitter_linked = true;
         self.audio.bgm_entry_latch = false;
         self.audio.bgm_field_init_open = false;
         last
@@ -1870,7 +1892,9 @@ impl World {
         {
             return false;
         }
+        let before = self.queued_sfx_ring_ops();
         self.step_field_frame_slice();
+        self.settle_load_cues(before);
         true
     }
 
@@ -1898,7 +1922,15 @@ impl World {
         }
         let (bgm, events) = std::mem::take(&mut self.pending_field_events)
             .into_iter()
-            .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+            .partition(|e| {
+                // The ending theme is no poller's track: the init reads it
+                // and starts it as the last thing it does (`0x801D72BC`), so
+                // it waits for the field with the rest.
+                // REF: FUN_801D6704 (0x801D71A0..0x801D72D0)
+                matches!(e, FieldEvent::Bgm { text_id, .. }
+                    if u32::from(*text_id)
+                        != legaia_engine_system::mode_entry_init::FIELD_BGM_TWO_PART_ID)
+            });
         self.pending_field_events = bgm;
         self.field_vm.load_slice_queues = Some(Box::new(crate::world::LoadSliceQueues {
             events,
@@ -1911,14 +1943,34 @@ impl World {
         true
     }
 
+    /// Park the cues the scene's install left on the ring
+    /// ([`Self::settle_load_cues`]) for the first field frame: nothing drains
+    /// or ages the ring inside a held load. The mode init's sustained
+    /// teardown (`FUN_80017910`) is not a ring write and stays where it is.
+    /// The host calls this as it arms the hold.
+    ///
+    // REF: FUN_801D6704, FUN_8003AEB0
+    pub fn park_load_install_cues(&mut self) {
+        use legaia_engine_system::sound_state::SfxRingOp;
+        let (now, cues) = std::mem::take(&mut self.audio.sfx_ring_ops)
+            .into_iter()
+            .partition(|op| matches!(op, SfxRingOp::ReleaseSustained));
+        self.audio.sfx_ring_ops = now;
+        self.field_vm.load_install_cues = cues;
+    }
+
     /// Hand the first field frame what [`Self::run_install_slice_in_load`]
-    /// parked, ahead of what the frame queues itself.
+    /// and [`Self::park_load_install_cues`] parked, ahead of what the frame
+    /// queues itself.
     pub fn release_load_slice_queues(&mut self) {
+        let mut cues = std::mem::take(&mut self.field_vm.load_install_cues);
         let Some(parked) = self.field_vm.load_slice_queues.take() else {
+            self.audio.sfx_ring_ops.splice(0..0, cues);
             return;
         };
+        cues.extend(parked.ring_ops);
+        self.audio.sfx_ring_ops.splice(0..0, cues);
         self.pending_field_events.splice(0..0, parked.events);
-        self.audio.sfx_ring_ops.splice(0..0, parked.ring_ops);
         self.audio.field_xa_cues.splice(0..0, parked.xa_cues);
         self.camera.zone_requests.splice(0..0, parked.zone_requests);
     }
@@ -1995,6 +2047,11 @@ impl World {
             let result = self.step_field();
             if op == Some(0x44) {
                 spawned = true;
+                if passes == 0
+                    && let Some(tl) = self.cutscene.timeline.as_mut()
+                {
+                    tl.ahead_of_emitter = true;
+                }
             }
             if op == Some(0x21) {
                 // The executed `0x21` ends the pass - and the first pass is
@@ -2003,6 +2060,7 @@ impl World {
                 self.audio.bgm_entry_latch = false;
                 self.audio.bgm_field_init_open = false;
                 passes += 1;
+                self.field_vm.ambient_emitter_linked = true;
                 if spawned || passes >= ENTRY_SCRIPT_PASS_LIMIT {
                     break;
                 }
@@ -2080,6 +2138,17 @@ mod cross_context_cflag_tests {
         w.drain_field_events();
         // The install gate's op, an op-0x35 start of 2005, the boundary.
         w.load_field_script_at(vec![0x24, 0x35, 0xD5, 0x07, 0x01, 0x21, 0x21], 0);
+        use legaia_engine_system::sound_state::SfxRingOp;
+        // The scene's install: a teardown, a cue with no countdown (lost to
+        // the first frame's ager) and one with a countdown.
+        w.release_sustained_sfx();
+        w.push_sfx_cue(0x20C);
+        w.push_sfx_cue(0x20D);
+        w.audio.sfx_ring_ops.push(SfxRingOp::SetLastDelay(30));
+        w.settle_load_cues(0);
+        w.park_load_install_cues();
+        assert_eq!(w.audio.sfx_ring_ops, [SfxRingOp::ReleaseSustained]);
+        w.audio.sfx_ring_ops.clear();
         w.push_sfx_cue(0x21);
         w.pending_field_events.push(FieldEvent::ActorSpawned {
             slot: 3,
@@ -2097,7 +2166,15 @@ mod cross_context_cflag_tests {
         assert!(w.audio.sfx_ring_ops.is_empty());
         assert!(!w.run_install_slice_in_load(), "one install a load");
         w.release_load_slice_queues();
-        assert_eq!(w.audio.sfx_ring_ops.len(), 1);
+        assert_eq!(
+            w.audio.sfx_ring_ops,
+            [
+                SfxRingOp::Push(0x20D),
+                SfxRingOp::SetLastDelay(30),
+                SfxRingOp::Push(0x21)
+            ],
+            "the install's cue, then the slice's"
+        );
         assert!(matches!(
             w.pending_field_events.first(),
             Some(FieldEvent::ActorSpawned { slot: 3, .. })
@@ -2214,6 +2291,22 @@ mod arrival_facing_tests {
         w.load_field_script_at(vec![0x4C, 0x3A, 0x21], 0);
         w.step_field();
         assert_eq!(w.actors[0].move_state.render_26, 0x800);
+    }
+
+    /// A battle's return stores the player's own heading ahead of the
+    /// entry script's `4C 3A` (`gimard_solo`'s recording: `-0x200` in both
+    /// words), so the script leaves the player as they stood rather than
+    /// turned to the last door's sector.
+    #[test]
+    fn a_battle_return_keeps_the_players_heading_through_4c_3a() {
+        let mut w = world_with_player();
+        w.face_player_sector(6);
+        w.actors[0].move_state.render_26 = 0x600;
+        w.seat_warp_field_return();
+        assert_eq!(w.locomotion.arrival_facing, 0xE00);
+        w.load_field_script_at(vec![0x4C, 0x3A, 0x21], 0);
+        w.step_field();
+        assert_eq!(w.actors[0].move_state.render_26, 0x600);
     }
 
     /// A door's `dir` sector arms the word through the compass table; the

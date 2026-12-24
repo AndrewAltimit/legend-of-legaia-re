@@ -23,7 +23,8 @@
 --      LEGAIA_SHOT_EVERY (0: none), LEGAIA_SHOT_FROM / LEGAIA_SHOT_TO counted from
 --      the first vsync out of the field mode.
 -- Output: entry.csv, one row a vsync: game mode, frame step 0x1F800393, the pacer's
--- cursor and newest entry, the intro's style, clock and phase, the entry counter
+-- cursor and newest entry, the intro's style, its clock (the transition entity's
+-- +0x1A as its last tick FUN_801CF5BC found it, -1 before the first), the entry counter
 -- gp+0x330 (0x8007B648), the driver's read (state gp+0x988, sectors left gp+0x968,
 -- its LBA gp+0x8F0), the seed word and the round flow's state ctx[+0x06].
 -- Interpreter mode required (exec breakpoints on the init).
@@ -41,7 +42,8 @@ local TO = probe.getenv_num("LEGAIA_SHOT_TO", 9999)
 
 local GP = 0x8007B318
 local GMODE, SEED = 0x8007B83C, 0x80009010
-local INIT, INIT_RET = 0x801CE8CC, 0x801CF1A8
+local INIT, INIT_RET, TICK = 0x801CE8CC, 0x801CF1A8, 0x801CF5BC
+local clock = -1
 local FORMATION, BATTLE_FLAGS = 0x8007BD0C, 0x8007BD60
 local CURSOR, RING = 0x8007B758, 0x80084098
 
@@ -86,6 +88,10 @@ probe.run({
     capture_frames = FRAMES,
     on_arm = function()
         probe.write_manifest("autorun_battle_entry_timeline.lua", { sstate = SSTATE, frames = FRAMES })
+        probe.arm_breakpoint(TICK, "Exec", 4, "tick", function()
+            if probe.read_u32(TICK) ~= 0x27BDFFD8 then return end
+            clock = probe.read_u16(PCSX.getRegisters().GPR.n.a0 + 0x1A) or -1
+        end)
         if SLOT0 or FLAGS then
             probe.arm_breakpoint(INIT, "Exec", 4, "init", function()
                 if probe.read_u32(INIT) ~= 0x27BDFFB8 then return end
@@ -118,7 +124,7 @@ probe.run({
         csv:row("%d,0x%02X,%d,%d,%d,%d,%d,%d,0x%02X,%d,%d,%d,0x%08X,0x%02X", vsync, mode,
             probe.read_scratch_u8(0x1F800393) or 0, cur, probe.read_u16(RING + 2 * ((cur + 15) % 16)) or 0,
             intro and probe.read_u32(0x801D2460) or 0, intro and probe.read_u32(0x801D2464) or 0,
-            intro and probe.read_u32(0x801D245C) or 0, probe.read_u8(0x8007B648) or 0,
+            clock, probe.read_u8(0x8007B648) or 0,
             probe.read_u32(GP + 0x988) or 0, probe.read_u32(GP + 0x968) or 0,
             probe.read_u32(GP + 0x8F0) or 0, probe.read_u32(SEED) or 0,
             (mode == 0x15 and ctx >= 0x80000000) and probe.read_u8(ctx + 6) or 0)

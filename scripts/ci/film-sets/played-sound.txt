@@ -1,0 +1,25 @@
+# The played sound film set: whole stretches of play heard in retail and in the port, a pad script on.
+#
+#   name, state, seconds, how the engine side plays (film: the walk film's session, child: the still's
+#   child with a pad script), the pad (`A-B:BTN` in vsyncs of the recording, B exclusive, or
+#   `BTN@FROM+EVERY` for a tap of three vsyncs)
+#
+# Record one with scripts/mednafen/play-record.py. See docs/subsystems/audio/pcm.md, "Played sound".
+house_in door_warp_rim_elm_to_mei_house 30 film 5-120:UP
+town_to_map door_warp_town01_to_map01 45 film 5-200:UP
+ravine_in keikoku_chest_preload 45 film 5-200:UP
+karisto_walk karisto_overworld_resident 60 film 5-400:UP,410-800:DOWN,810-1200:UP,1210-1600:DOWN,1610-2000:UP
+tetsu_talk v0_1_pre_battle_tetsu 60 film 5-60:UP,CROSS@80+40
+tetsu_held_left v0_1_tetsu_dialogue_accept 21 film 20-23:CROSS,500-503:CROSS,540-543:CROSS,580-583:CROSS,620-623:CROSS,660-1200:LEFT
+tetsu_fight v0_1_tetsu_dialogue_accept 90 film CROSS@20+40
+chest keikoku_chest_pre 30 film CROSS@60+40
+menu_close menu_status_town 30 film 80-84:CIRCLE,120-124:CIRCLE,180-184:CIRCLE,260-264:TRIANGLE,320-324:DOWN,350-354:DOWN,380-384:CROSS,440-444:CIRCLE,500-504:CIRCLE
+levelup_field noa_levelup_field_pre 60 film 5-400:UP,410-800:DOWN,810-1200:UP,1210-1600:DOWN
+credits ending_vignette_rimelm_walkaway 120 film 900-901:L2
+party_fight party_battle_gobu_gobu 120 child CROSS@30+30
+map_fight overworld_battle_bg_angle_a 120 child CROSS@30+30
+gimard_capture rim_elm_gimard_seru_capture_before 60 child CROSS@60+40
+levelup noa_levelup_fight_pre 60 child CROSS@60+40
+fishing minigame_fishing 60 child CROSS@60+90
+baka minigame_baka_fighter 60 child CROSS@60+30
+dome minigame_muscle_dome 90 child CROSS@60+40

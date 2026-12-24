@@ -67,10 +67,14 @@ velocity, delay and `v` by the retail grid's rules, its `texel_page` word
 pointing into margin pages of their own: the shatter's right one, and
 `(320, 0)` on the left, since the shatter's left page lies in the rect the
 particle styles keep their display model in), integrate them on the retail
-grid's clock and draw them only in a widened view; they stay out of the
-display model the trails draw from, which is the 320-pixel page; the captured
-margin stands under them instead (`BattleIntro::margin_backdrop_prims`), so a
-patch that flies off uncovers the frame there as it does in the column. The curtain
+grid's clock and draw them only in a widened view. The trails draw from a
+model of the display nothing clears, which is the 320-pixel column, so each
+margin keeps a display of its own beside it (`battle_intro::margin_display`):
+the captured margin at first, then the same buffer pair, wash and patches as
+the column's. Without it the trails stopped on the column's edge in a hard
+vertical line. A margin's display is `160` pixels wide, which covers a view up
+to twice the width of 4:3; past it stands the captured picture, dimmed by the
+wash. The column's own model takes none of the margin patches. The curtain
 and the swirl draw over the 4:3 column only.
 
 The view, the resolution and the target. The aspect (`4:3`, `16:9`,
@@ -163,7 +167,11 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   the widened screen (`FogQuad::reproject`); against the 4:3 one the margins'
   fog blinked out on every other vsync of a walk. A sheet standing over the
   old edge keeps the half the 4:3 test leaves out (`FogPool::beside_quads`),
-  drawn whole, so it does not end in a straight cut.
+  drawn whole, so it does not end in a straight cut. After a camera cut the
+  sheets are still the last shot's until the next pass, and such a half can
+  stand anywhere in the new one: past 32 stage pixels into the column it draws
+  as a margin sheet does (`screen_passes::FOG_BESIDE_REACH`). Drawn whole, it
+  put a white band across `retona` `P2[10]`'s sky on the first frame of a shot.
 - Fog on the ground the view gains. The emitter names tiles of the 4:3
   view's window alone, so past the old edge the fog thinned to a tenth. Each
   sheet the spawner seats therefore seats a margin sheet on either side, one
@@ -201,13 +209,21 @@ draws only when its box, from two tiles below the focus to six above, lies
 wholly to one side of the 4:3 column (`EyeProjection::beside_column`); a
 ground quad is tested on its own corners (`ViewCells::ground_quad_visible`),
 since a heightfield cell whose corner heights part is a cliff face. A
-decoration or placed object is tested over its whole mesh, not its cell and
-cull radius alone (`CellKey::reach`, `field_env::draw_reach`: the tiles its
-placed vertices reach past the cell): `edbalden`'s hedge runs are placed
-objects whose radius-3 box stood beside the column while the hedge reached
-into it, and the credits' wide frame drew a hedge the 4:3 frame does not. The
+decoration or placed object is tested over the tiles its placed vertices stand
+on, not its cell and cull radius (`CellKey::reach`, `field_env::draw_reach`):
+`edbalden`'s hedge runs are placed objects whose radius-3 box stood beside the
+column while the hedge reached into it, and the credits' wide frame drew a hedge
+the 4:3 frame does not. The
 margins fill and the column is the 4:3 frame; a cell that straddles the
 column's edge stays out, as it does at 4:3.
+
+Growth by whole tiles along two axes falls short of a wide view's corners when
+the camera is turned off them. `bubu1` `P2[2]` had holes in its margins: a cliff,
+a wedge of grass and a cell of water. So the guard also admits a cell or actor
+past the grown window that is level with the picture's edge: moved sideways across
+the shot, at its own depth, to the column's edge (`EyeProjection::at_column_edge`),
+it stands on a cell the 4:3 window holds. A window that ends short of the column's
+edge, as the ones that hide do, admits nothing this way.
 
 The floor runs on past an edge the window holds
 (`wide_ground_window`), under the same guard. A grown ground cell draws only
@@ -215,7 +231,10 @@ where every cell from it to the 4:3 window draws
 (`field_ground::crop_indices`, `ViewCells::ground_toward_window`). The guard
 leaves out a cell that straddles the column's edge, and a cliff behind such a
 cell hung in `retona` `P2[10]`'s sky as a slab with a strip of sky under it.
-A cell the map has no quad for breaks no run. The overworld keeps the even
+A cell the map has no quad for breaks no run, and level floor needs none.
+A level cell across the column's edge draws too where it adjoins the 4:3 window
+and stands no higher than the focus: left out, it is a hole at the 4:3 edge that a
+wide view shows whole. The overworld keeps the even
 growth with retail's far edge.
 
 ## Other passes
@@ -224,6 +243,51 @@ growth with retail's far edge.
 ([the field ripple](../renderer-port.md#the-field-ripple)) carries each row's
 two slopes on to the view's edges. Held to the column, the column swayed
 between two still margins with black slivers where a row fell short.
+
+**Skies that end inside the wide view.** `opurud`'s sky is a dome round the
+village, and its opening shot films from outside it, about `8800` units off
+the dome's centre against a radius of `6900`. The dome's outline then falls
+inside the widened picture, with the clear colour past it. The kernel
+`render-kernels::sky_fill` continues the picture there: it reflects the frame's
+sky shells in the vertical plane through the eye and the outline, so the part
+past the outline mirrors the part before it and the two meet without a step.
+
+- All the shells of a frame share one plane a side. `opurud` hangs one dome in
+  front of another, and two planes left a tile of horizon between them.
+- The outline is where most rows of the picture's edge end. A row that crosses
+  the dome's lower rim ends anywhere, and is left out.
+- The reflections draw behind the whole frame, then the unreflected shells
+  behind those, each in its own far layer
+  (`pin_to_far_bucket_layer`, the page's `farLayer`). The last back the panels
+  the polygon-size limit skips past the 4:3 picture.
+- A 4:3 view, the PSX mode and the overworld draw none of it.
+
+The empty space under the dome's rim, left of the cliff in the first seconds of
+that shot, has no sky to mirror and stays black. So do the corners of
+`opdeene`'s forest shot at 21:9, where the authored floor ends in a stepped edge.
+
+**A battle's mist ribbon.** The mist round an arena is a ring of upright panels
+that face inward. A camera backed out past the ring sees the near ones from
+behind, and retail's `NCLIP` drops them, so the mist ends in a hard vertical
+edge that a 4:3 picture leaves outside and a wide one shows (`rikuroa`). On a
+clean view wider than 4:3 `scene_host::backdrop_ribbon_fade` thins each panel
+out by how squarely it faces the eye, to nothing where the next one drops. A
+camera inside the ring changes nothing, and neither does a mirrored second copy,
+which draws both its sides.
+
+**A cast's screen wash.** Some casts wash the picture with a flat ring of one
+colour, square to the lens and only a little larger than the 4:3 picture. Jedo's
+flash spans columns `-21..341`, and a wide view showed its edges as a bar on each
+side. On a clean wide view `effect_draws::widen_screen_washes` grows such a ring
+about its own centre on both hosts. It takes only a ring of a single colour that
+covers every corner of the 4:3 picture: anything smaller, tilted or shaded is a
+thing in the scene. Zora's tunnel (Dark Typhoon) is one, and its rim shows at 21:9.
+
+**The overworld's sea.** A kingdom's ground ends with its `128 x 128` cells,
+and a 21:9 map display reaches past them at the eastern coast. Where a line's
+outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last
+four cells outward for 24 more, so the sea runs on. The mesh takes the extra
+cells when the scene loads, unless the session is held to the original game.
 
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
@@ -257,3 +321,11 @@ cull widening, the screen-reject margin and the tile framing equal for every
 aspect. One framing differs by design: a fixed shape wider than the window
 stops at the window's edges natively and is letterboxed on the page.
 *Match window* stops at 32:9 on both.
+
+## When the view is 4:3
+
+`OptionsState::pin_retail` (`--retail`, the page's No enhancements box) pins 4:3. A scripted run (`--screenshot`, and every retail-compare, film and capture child) draws 4:3 unless `--aspect` names a ratio, and an automated browser holds the page at 4:3 unless its URL names `?aspect=`. The simulation never reads the view: the same pad script yields the same world traces at 4:3 and 21:9.
+
+## Cost
+
+The view is one wider viewport: more fragments, and the widened culls draw the geometry that falls in the margins. Per frame on the host, the rect and the widening are a few float operations, and the screen-primitive pass divides each vertex's `x` once. The battle intro ticks up to 384 margin tiles beside the retail grid's 256 and lands the two margin pages once. The fog pool steps its margin sheets (at most 80) after its own walk.

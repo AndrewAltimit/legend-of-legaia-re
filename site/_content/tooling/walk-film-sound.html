@@ -1,0 +1,172 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="walk-film.html">field walk film</a> &middot; sound and menus</div>
+  <h1>Walk film: sound and menus</h1>
+  <p class="lede">With <code>--audio</code>, a <a href="walk-film.html">walk film</a> also compares what the sound driver does. This page covers the music&rsquo;s columns, how their edges are paired, the committed sound set with its results, and how menu and shop states are filmed. The words used are defined under <a href="walk-film.html#terms">terms</a>.</p>
+</header>
+
+<section class="doc-section" id="the-musics-columns">
+  <h2>The music&rsquo;s columns</h2>
+  <p><code>--audio</code> also compares the music. The cue ring shows what a script asked for; these columns show what the sound driver did: the steps of a track swap, a door's close and re-attach, the first note of the new track, a side-band bank load.</p>
+<pre><code>scripts/ci/walk-film.py korout_field_door_hop --pad 5-200:UP --frames 700 --audio
+scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/field-sound   # the committed set</code></pre>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Side</th><th>Columns</th><th>Read from</th></tr></thead>
+    <tbody>
+      <tr><td>Retail</td><td><code>scene</code>, <code>word</code>, <code>req</code>, <code>loaded</code>, <code>sflags</code>, <code>stage</code></td><td>the scene name <code>0x8007050C</code>, the track word <code>0x8007BAC8</code>, the swap poller's pair <code>0x8007BAB8</code> / <code>0x8007BA9C</code>, the sound flags <code>0x8007B750</code>, the poller's stage <code>gp+0x744</code></td></tr>
+      <tr><td>Retail</td><td><code>f_open</code>, <code>f_flags</code>, <code>f_off</code>, <code>f_vol</code></td><td>the field-BGM source <code>0x8007052C</code> <code>+0x8</code>, and its libsnd sequence's play flags <code>+0x98</code>, read offset and volume <code>+0x58</code></td></tr>
+      <tr><td>Retail</td><td><code>mv</code>, <code>cv</code></td><td>the sounding voice records (<code>0x801CDB50 + i * 0x36</code>, <code>+0x6</code> non-zero) as two 24-bit masks, the score's and the cue slot's (owner <code>+0x10 == 0x21</code>)</td></tr>
+      <tr><td>Retail</td><td><code>side_req</code>, <code>side_ack</code>, <code>side_stage</code></td><td>the side-band pair <code>0x8007BABC</code> / <code>0x8007BAA0</code> and its stage <code>gp+0x748</code></td></tr>
+      <tr><td>Retail</td><td><code>pager</code></td><td>the field pager's state word <code>_DAT_801F2734</code></td></tr>
+      <tr><td>Engine</td><td><code>word</code>, <code>track</code>, <code>playing</code>, <code>swap</code>, <code>vol</code></td><td>the host's track word, the director's attached track and its sequence's volume, the swap walk in flight</td></tr>
+      <tr><td>Engine</td><td><code>mk</code>, <code>ck</code>, <code>mv</code>, <code>cv</code>, <code>fired</code></td><td>the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed</td></tr>
+      <tr><td>Engine</td><td><code>side_req</code>, <code>side_ack</code></td><td><code>World::side_band_pair</code></td></tr>
+      <tr><td>Engine</td><td><code>pager</code></td><td>the typing box's window phase as that state (<code>WindowPhase::retail_state</code>), <code>1</code> with no box</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The engine side opens its session with the hosts' audio director behind a detached output (<code>LEGAIA_RC_WALK_AUDIO</code>), settles it as the audio sweep settles one, and steps the audio frame once a tick (<code>audio_sweep::film_frame</code>), pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before and the engine's music columns read <code>-1</code>.</p>
+  <a id="music-edges"></a>
+  <h3 id="edges-that-are-paired">Edges that are paired</h3>
+  <p>The report pairs each retail edge with the engine's nearest edge of the same kind:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Edge</th><th>Retail</th><th>Engine</th></tr></thead>
+    <tbody>
+      <tr><td><code>word</code></td><td>the track word changes</td><td>the host's word changes</td></tr>
+      <tr><td><code>swap</code></td><td>requested and loaded part</td><td>the swap walk opens</td></tr>
+      <tr><td><code>close</code></td><td>the source's open word falls</td><td>the attached track goes</td></tr>
+      <tr><td><code>attach</code></td><td>the source open with its sequence's play flag up</td><td>the attached track changes</td></tr>
+      <tr><td><code>key</code></td><td>the first new score voice after an attach, on the vsync its KON is flushed</td><td>the first key-on on the score's bus after one, a row on</td></tr>
+      <tr><td><code>stop</code></td><td>the source stays open and its sequence stops</td><td>the attached track stops playing</td></tr>
+      <tr><td><code>side</code> / <code>ack</code></td><td>the side-band pair parts and levels</td><td>the same pair</td></tr>
+      <tr><td><code>amb_on</code> / <code>amb_off</code></td><td>any of cue voices <code>16..21</code> sounding for six vsyncs, a placed emitter's loop: the voice record's <code>+0x06</code>, the envelope the flush read last</td><td>the same voices on the cue bus, each held sounding two rows past its envelope's zero (the driver's view)</td></tr>
+      <tr><td><code>cuekey</code></td><td>a cue-slot voice record newly sounding</td><td>key-ons on the cue bus</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The two <code>key</code> columns describe the same flush and differ by one row. Retail's calc stages the note-on, raising the voice record's <code>+0x6</code>, and the next calc's head flush writes the KON (<code>jal 0x80065BAC</code> at <code>0x80062FDC</code>); the film samples ahead of each vsync's calc, so the record shows on the flush's vsync. The port writes its KON at the end of the vsync on which the note-on fired, so its key-on row is a vsync before it (<a href="../reference/open-rev-eng-threads.html">open threads</a>).</p>
+  <p>Other pairing rules:</p>
+  <ul class="bullets">
+    <li>Retail's <code>attach</code> is the play flag and not the open word, because the poller opens the source on its install pass and plays it on the next (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio/bgm-swap.md#the-swap-takes-a-settle-and-a-read" target="_blank" rel="noopener">audio</a>). Pairing the open with the engine's attach would hide a frame.</li>
+    <li>A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows counts as the same key.</li>
+    <li>A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id.</li>
+    <li>The cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.</li>
+  </ul>
+  <p>Two stretches are left out of the pairing:</p>
+  <ul class="bullets">
+    <li><strong>The load of the field init</strong> (all in game mode <code>2</code>). Its entry slice stores the word and the side-band request, and the poller's pairs part and level, all behind one black screen. Only the close, the attach and the first key are paired there, on both sides.</li>
+    <li><strong>The fight</strong>, for a film that runs on into one. It is scored up to the vsync on which retail leaves the field's modes (<code>2</code>, <code>3</code>, the menu overlay's <code>0x17</code>), because the battle's own cues use another queue.</li>
+  </ul>
+  <p>A film that pages its dialogue by mashing Cross also measures the dialogue's pace. A box that the engine closes a few vsyncs sooner takes an earlier press of the mash, so the offset of every later cue moves by the mash period. In such a film read the cue order and count first, and the offsets relative to the last box.</p>
+  <a id="music-set"></a>
+  <h3 id="score-position-and-emitter-levels">Score position and emitter levels</h3>
+  <p>Two checks compare values and not edges:</p>
+  <ul class="bullets">
+    <li><strong>Score position.</strong> For every vsync on which retail's read cursor moves on, the report takes the nearest engine row that waits on the same event. The lag shows whether a menu, a box, a door or a fight's start held the music back, skipped it or started it over.</li>
+    <li><strong>Emitter levels.</strong> For every vsync on which retail sounds a placed emitter, each voice's left and right volume registers are compared with the engine's within six vsyncs. The two sides' passes open up to a frame step apart, and a level changes once a pass.</li>
+  </ul>
+  <h3 id="a-fight-in-a-film">A fight in a film</h3>
+  <p><code>--audio</code> stops scoring at the vsync on which retail leaves the field. <code>--fight</code> goes on through the fight and the return: the battle-start cue, the silence behind it, the battle score's first voice, every cue pushed in the fight, and the field's track and first key-on on the way back.</p>
+<pre><code>scripts/ci/walk-film.py karisto_sol_pre_encounter --audio --fight --frames 1400 \
+    --pad 5-200:UP,520-524:RIGHT,560-564:LEFT    # a step into a random fight, Run, Yes</code></pre>
+  <p>In a listening film the engine's fight waits on the pad and takes the hosts' battle step (<code>BootSession::step_battle_presentation</code>), so what leaves the world off the ring sounds too. On that film, with the first field frame past the fight on vsync <code>1268</code>:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Edge</th><th>Retail</th><th>Engine</th></tr></thead>
+    <tbody>
+      <tr><td>battle-start cue <code>0x1F</code></td><td><code>46</code></td><td><code>46</code></td></tr>
+      <tr><td>the field's last voice ends</td><td><code>61</code></td><td><code>57</code></td></tr>
+      <tr><td>the battle score's first voice</td><td><code>179</code></td><td><code>179</code></td></tr>
+      <tr><td>the round prompt's Run and its confirm, <code>0x20</code> each</td><td><code>522</code>, <code>564</code></td><td>the same</td></tr>
+      <tr><td>the field's track plays from its head</td><td><code>1213</code></td><td><code>1209</code></td></tr>
+      <tr><td>its first key-on</td><td><code>1229</code></td><td><code>1225</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The return itself runs at retail's length: the track plays <code>55</code> vsyncs ahead of the first field frame on both sides. The flee waits twice on the drive:</p>
+  <ul class="bullets">
+    <li><strong>In action state <code>0x0B</code>.</strong> The round start's pick raises the side-band stage <code>ctx[+0x276]</code> on vsync <code>501</code>, but the drive is still on the fight's opening reads (<code>DAT_8007BD71</code> reaches <code>0xFF</code> on <code>543</code>). The two slots land by <code>615</code>, so a player who runs from the first prompt within a second waits for them. The port's walk of the two slots steps once a battle pass and holds the state the same <code>33</code> vsyncs.</li>
+    <li><strong>In the teardown read.</strong> <code>ctx[+0xB]</code> stays set for <code>207</code> vsyncs here, at three a pass, and for <code>190</code> on <code>rugi</code>, at two: the loader steps a state a pass, and so does the port's. Its last read fills the largest free heap block, up to <code>197</code> sectors (<code>FUN_8002B790</code> at <code>0x801F6F08</code> of PROT 0978; <code>145</code> on <code>rugi</code>, <code>144</code> here).</li>
+  </ul>
+  <p>What is left of the offset comes from the fight's opening, where the port steps <code>3</code> on passes retail steps <code>2</code> (vsyncs <code>435</code> to <code>502</code>).</p>
+  <h3 id="the-film-set">The film set</h3>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/field-sound.txt" target="_blank" rel="noopener"><code>film-sets/field-sound.txt</code></a> names the set and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-sound-films.py" target="_blank" rel="noopener"><code>field-sound-films.py</code></a> runs it, the retail side cached under <code>captures/film-retail/_w69-field-sound/</code>. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (<code>close</code>, <code>stop</code>, <code>attach</code>, <code>key</code>), the script-side ones (<code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code>) and the emitter's (<code>amb_on</code>, <code>amb_off</code>) the same way.</p>
+  <h3 id="results-of-the-set">Results of the set</h3>
+  <p>Offsets are engine minus retail, in vsyncs. <code>0</code> is the same vsync.</p>
+  <ul class="bullets">
+    <li><strong>Track swap.</strong> A committed swap plays three passes after its commit. <code>kor5</code> <code>P2[5]</code> closes the old track on vsync <code>41</code>, opens the source on <code>47</code> and plays on <code>50</code> at frame step <code>3</code>; <code>garmel</code>'s pre-Songi commit closes on <code>32</code> and plays on <code>38</code> at step <code>2</code>. The engine's attach and first key-on read <code>0</code> on both.</li>
+    <li><strong>Side-band load in mid-scene.</strong> It is counted in game frames. <code>nilboa</code>'s Delilas intro requests <code>2093</code> on vsync <code>313</code>: its opening passes fall on frames of <code>4</code>, <code>3</code> and <code>3</code> vsyncs, the read runs <code>323..379</code>, and the acknowledge lands on <code>383</code>, <code>70</code> vsyncs after the store. The record behind its barrier then stores the track word on <code>395</code> and rings its hop cues on <code>603</code> and <code>605</code>. The engine reads <code>-1</code>, <code>0</code>, <code>0</code> and <code>0</code>.</li>
+    <li><p><strong>A door that restarts the music</strong> fades it during the load. <code>korout</code> into <code>kor</code>: mode <code>2</code> on <code>105</code>, the sequence's volume stepping <code>107 -&gt; 1</code> from <code>108</code> to <code>214</code>, the source closed on <code>235</code>, the new track playing on <code>291</code>, its first key on <code>307</code>, the side-band bank acknowledged on <code>345</code> and mode <code>3</code> on <code>346</code>.</p><p>The engine's volume walks the same steps; its close, attach and first key read <code>-2</code>, which is the offset of the door's own walk-out. <code>korb2</code> into <code>doman</code>, <code>juui1</code> into <code>rugi</code> and <code>dolk</code> into <code>map01</code> have the same <code>55</code> vsyncs from the attach to mode <code>3</code>, and the engine's attach is within three of each.</p></li>
+    <li><strong>A door behind sub-op 6</strong> changes no sound. <code>map01</code>'s Genesis Tree record into <code>vozz</code> and <code>koin2</code>'s door into <code>kor</code> cross their load with the source open and playing, and neither side closes, attaches or keys.</li>
+    <li><strong>Paged dialogue</strong> keeps the pager's pace, given the pager's rest and press rules (<a href="../formats/mes.html#between-two-boxes">mes</a>). <code>garmel</code>'s pre-Zeto cue rings on retail's vsync and its commit three off, <code>kor5</code>'s late cues ring on it too, and a three-page town talk reaches every page wait within a vsync over three talks. A mash amplifies any difference in phase before a box, so these films also test the field frame-cost model: <code>nilboa</code>'s intro pairs its thirteen cues within two vsyncs.</li>
+    <li><p><strong>Inn stay.</strong> It stops and replays the track. <code>retock</code>'s stay arms the timed release on vsync <code>142</code>: the volume walks <code>107 -&gt; 16</code>, the sequence stops on <code>240</code>, replays on <code>356</code> and keys its first chord on <code>372</code>. The frames during the rest clip's read run four vsyncs each.</p><p>The last of them is the frame that its <code>Pause</code> falls in (<code>734</code> hblanks on a <code>--cd-trace</code> recording, the <code>Pause</code> <code>2.5</code> vsyncs in), so the replay's own frame runs four as well. The engine prices that frame from where the read stood when the frame opened, on the re-price too (<code>World::field_cost_open_xa_left</code>), and both stays' stops, replays, chords and confirm cues read <code>0</code>.</p></li>
+    <li><strong>Placed emitter at a door.</strong> Rim Elm's shore loop (cue voices <code>18..20</code>) falls silent on vsync <code>32</code> as the player walks into a house, and the engine's within a vsync of it.</li>
+    <li><strong>Start of a random fight.</strong> The start cue is stored during the battle intro. <code>karisto_sol_pre_encounter</code> leaves mode <code>3</code> on vsync <code>39</code> and stores <code>0x1F</code> on <code>46</code>; the engine's intro stores it on <code>43</code>. The film reads the engine's battle cue queue while the intro runs the frame, because the cue goes through that queue and not through the ring.</li>
+    <li><strong>A chest, a picker confirm and a shop's cancel</strong> read <code>0</code> each (<code>chest_open_trace_pcsx</code> <code>0x2D</code> and <code>0x2C</code>, <code>retock_inn_stay_prompt</code> <code>0x20</code>, <code>shop_arms_root_retock_retail</code> <code>0x37</code>). The shop's cancel is Circle; Triangle closes it in the port only.</li>
+  </ul>
+  <h4 id="garmel-the-pre-songi-box"><code>garmel</code>: the pre-Songi box</h4>
+  <p>Both cues of this box ring eight vsyncs late in the engine. Retail's box opens on vsync <code>118</code> under a press, and its frames there cost <code>263</code> to <code>269</code> hblanks. The opening call (state <code>2</code>) therefore spends that press, the page skips on the next (<code>0x0D</code> on <code>126</code>) and turns on the one after (<code>0x19</code> on <code>132</code>, the collapse from <code>134</code>).</p>
+  <p>The engine's pass grid is retail's through the film, but it reads the first press a frame later, types the page through (<code>0x0D</code> on <code>128</code>, the wait on <code>134</code>) and turns on the press at <code>140</code>.</p>
+  <p><a href="../formats/mes.html#between-two-boxes">Which call reads a press</a> depends on the cost of the frame before, against <code>263</code>, and retail's two frames there read <code>263</code> exactly. The engine prices those frames <code>250..251</code>, a hblank under the <code>252</code> that takes the vblank; the interpreter's work for them is <code>252..254</code> (<code>captures/film-retail/_w80-s1/songi_box</code>). With the work outside the passes at its measured figure (<code>LEGAIA_FIELD_COST_OTHER_MEASURED=1</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/engine/derived-frame-cost.md" target="_blank" rel="noopener">the derived model</a>) both cues ring on retail's vsync.</p>
+  <h4 id="the-end-of-an-emitters-loop">The end of an emitter's loop</h4>
+  <p>The engine's <code>cv</code> column holds each cue voice sounding for two rows after its envelope reaches zero, to match what retail's column reads. Retail's <code>cv</code> is the voice record's <code>+0x06</code>, the <code>ENVX</code> that the flush read last (<code>FUN_80065BAC</code>). A key-on raises it as it is staged, a key-off leaves it (<code>FUN_80067480</code> clears <code>+0x00</code>, <code>+0x04</code> and the held mark), and the release that the key-off stages is written at the next blank's flush.</p>
+  <p>Example: <code>map01</code>'s revival frees its emitter's part on the pass at vsync <code>556</code>. The tone's linear release (<code>ADSR2</code> <code>0x5FCD</code>) runs <code>22.3</code> vsyncs, and the record reads zero on <code>580</code>, the pass plus <code>24</code>. The engine's voice reads zero <code>22</code> rows past the same pass.</p>
+  <p>The two rows are the flush's read and the one flush by which the port's voice writes run ahead of retail's. That lead applies to the whole driver: a ring cue, an emitter and a score note key in one flush, as retail's do, so a cue keeps its place against the score.</p>
+  <p>What remains on the emitter rows is pass phase: <code>kor5</code>'s two off edges read <code>-3</code> and <code>-4</code> at step <code>3</code>, and <code>map01</code>'s <code>-2</code> is behind retail's four-vsync frame at <code>543</code>.</p>
+</section>
+
+<section class="doc-section" id="the-field-sound-ratchet">
+  <h2>The field sound ratchet</h2>
+  <a id="field-sound-check"></a>
+  <p>The sound set is checked against <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-sound-baseline.json" target="_blank" rel="noopener"><code>field-sound-baseline.json</code></a>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>field-sound-films</code>:</p>
+<pre><code>scripts/ci/field-sound-films.py --check --out target/field-sound   # engine side against the cache, then the baseline
+scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate baseline
+scripts/ci/field-sound-films.py --self-test</code></pre>
+  <p>A film's row has the four groups below. Each group holds the edges that retail made, how many the engine paired (<code>paired</code>, which may not fall), the widest offset of a pair in vsyncs, and the edges that only the engine makes (<code>widest</code> and <code>engine_only</code>, which may not rise).</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Group</th><th>Edges</th></tr></thead>
+    <tbody>
+      <tr><td><code>cues</code></td><td>the ring's pushes</td></tr>
+      <tr><td><code>heard</code></td><td><code>close</code>, <code>stop</code>, <code>attach</code>, <code>key</code></td></tr>
+      <tr><td><code>word</code></td><td><code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code></td></tr>
+      <tr><td><code>emitter</code></td><td><code>amb_on</code>, <code>amb_off</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Two more sets run the same command with their own <code>--set</code>, <code>--cache</code> and <code>--baseline</code>: the doors' (<code>door-sound.txt</code>) and the cutscenes' (<code>cutscene-sound.txt</code>, on the recordings the <a href="walk-film-sets.html#the-cutscene-ratchet">cutscene ratchet</a> keeps). The cutscenes' set hears a beat whose program counter keeps retail's time over the wrong track.</p>
+  <p>The films run headless, <code>--jobs</code> at once, and read the same from run to run.</p>
+  <p><code>--check</code> never records, and it needs every film of the set. It fails on:</p>
+  <ul class="bullets">
+    <li>a film with no cached recording or no engine film;</li>
+    <li>an engine film shorter than the set's length;</li>
+    <li>an engine film that never reaches a scene that the retail film reaches (retail's scene sequence must be contained in the engine's);</li>
+    <li>a film scored against another recording than the baseline's (a digest of the retail <code>walk_film.csv</code>).</li>
+  </ul>
+  <p>It prints <code>[skip]</code> when no recording of the set is on the machine. <code>--propose</code> writes a candidate, each group at the better of baseline and measurement, and <code>--bless</code> writes the same into the committed file. A lower value needs a <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/baseline-loosenings.toml" target="_blank" rel="noopener"><code>baseline-loosenings.toml</code></a> entry (<a href="ratchet-integrity.html">ratchet integrity</a>).</p>
+</section>
+
+<section class="doc-section" id="menus-and-shops-in-a-film">
+  <h2>Menus and shops in a film</h2>
+  <p>Menu and shop states are filmed as a play host runs them. The differences from a walking film, all in the harness:</p>
+  <ul class="bullets">
+    <li><strong>Select opens the menu.</strong> Retail's menu accept opens the menu on Select as on Triangle (<code>FUN_801D01B0</code>, <code>0x801D0258..0x801D0284</code>). The hosts leave Select to their settings chord, so the film's session takes retail's mask (<code>RETAIL_MENU_BUTTONS</code>; <code>LEGAIA_RC_NO_SELECT_MENU=1</code> keeps the hosts').</li>
+    <li><strong>The menu overlay runs.</strong> A shop or prize-counter state opens its screen on a menu-overlay runtime that the film steps: the field is frozen under a suspending screen, the pad is pumped for the screen's edges, and a screen that the field VM opens takes its first step on no edge. <code>LEGAIA_RC_NO_OVERLAY=1</code> ticks the field alone.</li>
+    <li><strong>The screen is settled before the film starts.</strong> A shop state's screen is run past its fade and the menu overlay's load hold before the first vsync, as retail's film opens on the settled screen. Its sounds go to the film's <code>cues</code> column. The pause menu's own sounds come from the host and follow <a href="walk-film.html#sound-cues">the hosts' rule</a>.</li>
+    <li><strong>The merchant's talk stays open.</strong> A shop state is saved during the merchant's talk, with its record parked on the op <code>0x49</code> that opened the shop (<code>retock</code>'s Arms Shop keeper, flat <code>59</code>, cursor <code>91</code>). The film restores that talk (<code>retail_engaged_talk</code>, <code>World::seed_engaged_talk</code>), so the record resumes past the op when the shop closes and keeps the scene's wanderers standing, as retail's does.</li>
+  </ul>
+  <p>Without the talk, <code>shop_leave</code>'s ten wanderers walk off at vsync <code>122</code> and the keeper never turns into his closing line. With it, one row of the keeper's turn is off, because of the film's game-frame phase.</p>
+  <p>Camera and position rows off retail: the <code>conc</code> menu film opened on Select reads <code>0</code> (<code>556</code> without these steps), and the <code>retock</code> shop film <code>0</code> (<code>336</code>) with its seven cues paired.</p>
+  <p><code>LEGAIA_RC_WALK_FADES=1</code> writes <code>engine.fades.csv</code>, a row a tick: whether a menu-overlay screen holds the field black (<code>covered</code>), and each full-screen fade quad as <code>abr:RRGGBB</code>. Retail's side of the same question is the film's screenshots (<code>LEGAIA_SHOT_EVERY=1</code> with <code>LEGAIA_SHOT_FROM</code> / <code>LEGAIA_SHOT_TO</code>), whose mean level dates each step of a ramp. On <code>shop_leave</code> retail's screen is black through vsync <code>136</code> and all but black on <code>137</code> and <code>138</code>, takes a step every second vsync from <code>139</code> and stands clear on <code>151</code>; the engine's rows are uncovered from tick <code>138</code> and read <code>0</code> on <code>150</code>.</p>
+  <a id="what-the-menu-sound-set-reads"></a>
+  <h3 id="menu-sound-set">Menu sound set</h3>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/menu-sound.txt" target="_blank" rel="noopener"><code>film-sets/menu-sound.txt</code></a> films shops, the prize counter, item and spell use, a picker and the doors that a menu leads to. It is a report and not a gate. The shop films (buy, sell, equip, back), the prize counter, the quiz, the town's pause menu and a walked door after a menu visit pair every cue on retail's vsync. Notes on the others:</p>
+  <ul class="bullets">
+    <li><p><strong>Item and spell use.</strong> Retail's column shows a cue <code>0</code> beside each use. The apply screens call <code>FUN_80035BD0(0)</code> on the slot that the picker's <code>0x36</code> went to and push <code>0x25</code> (or the refusal <code>0x23</code>) into the next, and descriptor <code>0</code> is silent outside a battle (<a href="../formats/sfx-table-playback.html#ring">the closed slot</a>). The port drops the pick instead of rewriting it, so these rows read retail-only (<code>menu_use</code> <code>1</code>, <code>menu_incense</code> <code>4</code>, <code>menu_heal</code> <code>7</code>) and nothing sounds different.</p><p>An item's two applies (<code>FUN_801D8308</code>, <code>FUN_801D7FF8</code>) overwrite on the confirm's call and push <code>0x25</code> from the next call's sub-state (<code>0x801D84B8</code>, <code>0x801D8120</code>), one vsync later at the menu's step <code>1</code>. The port keys it there too (<code>PauseItemsSession::use_cue_pending</code>, both hosts), and <code>menu_use</code> pairs its <code>0x25</code> at <code>0</code>. A spell's cast and the Incense Yes push theirs on the confirm's call.</p></li>
+    <li><strong>Picker answer.</strong> It rings on the confirm's vsync. <code>doman</code>'s quiz pushes its confirm <code>0x20</code> and the record's <code>0x206</code> on one vsync: the commit stores the pager's <code>0</code> / <code>3</code> / <code>6</code> / <code>9</code> as a page's press does, so the dialog SM takes the option's jump (<code>FUN_80038050</code>, <code>0x27..0x2A</code>) and runs the branch in the same call (<code>FUN_80039B7C</code>, <code>0x80039BB4..0x80039C8C</code>). The port's talk and prop runners also continue into the branch on the commit's call, and the film pairs all seven cues at <code>0</code>.</li>
+    <li><strong>Door of Light.</strong> The engine is three vsyncs early from the load on. The old score's ramp, the close, the attach and the new score's first key all read <code>-3</code> (retail's close on vsync <code>609</code>), which is the film's offset when mode <code>2</code> opens.</li>
+    <li><strong>Door of Wind.</strong> The lift is priced one rung low. Of the forty-four game frames between the door's cue and the wind's loop, retail runs nine at four vsyncs and the port runs every one at three, so the loop, the close, the attach and the first key read <code>-9</code>. The frames are otherwise the same; the missing cost is the overworld's during the lift.</li>
+  </ul>
+</section>
+

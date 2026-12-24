@@ -1537,8 +1537,9 @@ pub use blade_breath::{
     THUNDER_NEEDLE_RING_SPAN, THUNDER_NEEDLE_RING_STREAKS, THUNDER_NEEDLE_RING_TRAIL,
     THUNDER_NEEDLE_STRIKE_CURSOR, THUNDER_NEEDLE_TAIL_CURSOR, WIND_UP_SHOT_FRAMES,
     blade_breath_camera, capture_approach_follows, capture_approach_reach,
-    capture_approach_yaw_base, capture_victim_settle, gigaton_press_camera, gigaton_press_debris,
-    gigaton_press_jump_height, thunder_needle_camera, thunder_needle_ring,
+    capture_approach_turns_victim, capture_approach_yaw_base, capture_victim_settle,
+    gigaton_press_camera, gigaton_press_debris, gigaton_press_jump_height, thunder_needle_camera,
+    thunder_needle_ring,
 };
 pub use blazing_slash::{
     BLAZING_SLASH_BODY, BLAZING_SLASH_COUNTDOWN, BLAZING_SLASH_READOUT_ARM, blazing_slash_camera,

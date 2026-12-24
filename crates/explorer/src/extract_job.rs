@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use legaia_app_theme::settings_file;
 use legaia_extract::{Cancelled, Options, Reporter, STEP_COUNT, Summary};
 
 /// Lines kept in the log pane; older ones are dropped (verbose runs write
@@ -109,6 +110,26 @@ impl OutDir {
         }
     }
 }
+
+/// Whether an extraction can write to `out`, asked of the nearest folder
+/// that exists so nothing is created. The error is the reason and what to do.
+pub fn check_out_dir(out: &Path) -> Result<(), (String, &'static str)> {
+    let Some(dir) = out.ancestors().find(|d| d.exists()) else {
+        // A relative path with no folder of its own: the run will say.
+        return Ok(());
+    };
+    if !dir.is_dir() {
+        return Err((
+            format!("This is a file, not a folder: {}", dir.display()),
+            "Choose another output folder.",
+        ));
+    }
+    settings_file::can_write(dir, 1)
+        .map_err(|e| (settings_file::write_problem(dir, &e).0, OUT_DIR_FIX))
+}
+
+/// What to do about an output folder that refuses.
+const OUT_DIR_FIX: &str = "Choose an output folder you can write to, such as one in Documents.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {

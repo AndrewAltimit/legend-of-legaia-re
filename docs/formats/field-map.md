@@ -25,6 +25,10 @@ does to the player - live in
 is the container: what regions exist, where they start, and how the format is
 recognised from bytes alone.
 
+## One tile's byte
+
+The collision and floor grid gives each tile one byte. In the byte `0xA2`, the high nibble `A` is `2 + 8`: walls in the two right-hand quarters of the tile (the bits `1, 2, 4, 8` are top left, top right, bottom left, bottom right, with row 0 at the top). The low nibble `2` is the floor tier, a line number in the 16-entry height list of the scene's MAN; the heights are not in this file.
+
 ## Region map
 
 ```text

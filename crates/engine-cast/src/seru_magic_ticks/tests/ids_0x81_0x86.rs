@@ -566,6 +566,21 @@ fn vera_heal_reproduces_the_curated_per_level_table() {
     }
 }
 
+/// Vera's arm 1 stores the neutral word on the target it shows again
+/// (`0x801F6DA0`), over the zero the band's hide left.
+#[test]
+fn vera_shows_its_target_in_its_own_colours() {
+    let mut seats = row();
+    seats[3].present_04 = 0;
+    let mut ctx = CastModuleCtx {
+        phase: VERA_SHOW_ARM,
+        ..Default::default()
+    };
+    vera_tick(&mut ctx, &mut seats, WHO, None);
+    assert_eq!(seats[3].present_04, 0x2008_0200);
+    assert_eq!(seats[3].render_flag, 0);
+}
+
 #[test]
 fn vera_writes_a_negative_hp_bar_delta_rather_than_accumulating() {
     let mut seats = row();

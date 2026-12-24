@@ -144,10 +144,10 @@ impl ApplicationHandler for PlayWindowApp {
         // default-on see-through walls; inert until the field redraw pass
         // stages a player focus, so staging the toggle here is safe too.
         if let Some(r) = self.win.renderer.as_ref() {
-            r.set_dyn_shadows(self.options_state.light_shadows);
+            r.set_dyn_shadows(self.light_shadows_wanted());
             r.set_occlusion_fade(self.options_state.occlusion_fade);
             r.set_bloom(self.options_state.bloom);
-            r.set_ssao(self.options_state.ssao);
+            r.set_ssao(self.ssao_wanted());
             r.set_temporal_aa(self.options_state.temporal_aa);
             r.set_temporal_aa_quality(
                 self.window_launch
@@ -438,7 +438,9 @@ impl ApplicationHandler for PlayWindowApp {
             }
             WindowEvent::RedrawRequested => {
                 self.name_prompt_buttons();
+                let began = std::time::Instant::now();
                 self.handle_redraw();
+                self.sample_quality(began);
             }
             _ => {}
         }

@@ -1097,6 +1097,9 @@ impl World {
             tracks.as_ref(),
             &mut self.rng_state,
         );
+        if let Some(cam) = self.battle.camera.as_mut() {
+            cam.settle_walker();
+        }
         // The per-art arms write their target's additive fade `+0x226`.
         let fades = self
             .battle

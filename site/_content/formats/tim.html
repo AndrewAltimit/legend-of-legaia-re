@@ -1,65 +1,247 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; psx tim (texture)</div>
   <h1>PSX TIM textures <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">TIM is the standard PlayStation texture format: a small header, an optional palette, and a block of pixels that is copied into video memory. Legend of Legaia stores its textures as TIMs, from character skins and floors to menu borders and the dialogue font. This page describes the file layout, how Legaia uploads palettes, how the tools find every TIM on the disc, and how an edited texture is written back.</p>
+  <p class="lede">TIM is the standard PlayStation picture format. A file holds a small header, usually a list of colours, and the pixels, together with the place in video memory where each part goes. Legend of Legaia stores its textures as TIMs, from character skins and floors to menu borders and the dialogue font. This page shows one small picture byte by byte, then covers how Legaia uploads palettes, how the tools find every TIM on the disc, and how an edited texture is written back.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>In the game</dt><dd>Every texture: character skins, floors and walls, the world map, UI panels and cursors, menu glyphs and the dialog font.</dd>
-    <dt>Where</dt><dd>Inside <a href="prot.html">PROT.DAT</a> entries (usually behind <a href="lzs.html">LZS</a>), inside <a href="pack.html">packs</a> - bare, or behind the <a href="field-pack.html">chunk header</a> the <a href="tim-pack.html">TIM-pack reader</a> steps past - and two in the unindexed head gap of <code>PROT.DAT</code> before the first entry (<code>0x018E0</code>, <code>0x11218</code>)</dd>
-    <dt>Magic</dt><dd><code>0x00000010</code> as the first u32</dd>
-    <dt>Size / stride</dt><dd>8-byte file header, then one or two blocks, each a 12-byte header plus <code>w*h*2</code> data bytes</dd>
-    <dt>Parser</dt><dd><code>crates/tim</code> (<code>parse</code>, <code>parse_strict</code>, PNG export, <code>encode</code> PNG-to-TIM); catalogs <code>legaia_disc_audit::tim_catalog</code> / <code>tim_deep_catalog</code> / <code>tim_labels</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - public format; Legaia's upload rules are checked byte for byte against retail VRAM dumps.</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/renderer.html">Renderer</a>, <a href="../viewer.html">Asset viewer</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="overview">
-  <h2>Overview</h2>
-  <p>The PSX has 1&nbsp;MB of video memory (VRAM), one 1024&times;512 grid of 16-bit pixels. A TIM is a &ldquo;VRAM-ready&rdquo; image: a rectangle of pixel data plus the VRAM coordinates it uploads to. Most textures are palettised - 4-bit (16 colours) or 8-bit (256 colours) indices - and the palette, the <strong>CLUT</strong> (colour look-up table), is itself just another small rectangle of VRAM pixels, usually one row of 16 or 256 entries.</p>
-
-  <h3 id="tim-header">File header</h3>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">id = 0x10</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">flags</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell bm-dim bm-var" style="--w:8"><span class="bm-off">+0x08</span><span class="bm-name">CLUT block (if flags bit 3)</span><span class="bm-size">12 + w&middot;h&middot;2</span></div>
-    <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">after CLUT</span><span class="bm-name">image block</span><span class="bm-size">12 + w&middot;h&middot;2</span></div>
-  </div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x00</code></td><td>u32</td><td><code>id</code></td><td>Magic <code>0x00000010</code></td><td>Confirmed</td></tr>
-      <tr><td><code>0x04</code></td><td>u32</td><td><code>flags</code></td><td>Bits 0..2 = pixel mode (<code>0</code> 4bpp, <code>1</code> 8bpp, <code>2</code> 16bpp, <code>3</code> 24bpp); bit 3 = CLUT block present</td><td>Confirmed</td></tr>
-      <tr><td><code>0x08</code></td><td>block</td><td>CLUT block</td><td>Present only when flag bit 3 is set</td><td>Confirmed</td></tr>
-      <tr><td>after it</td><td>block</td><td>image block</td><td>Always present</td><td>Confirmed</td></tr>
-    </tbody>
-  </table></div>
-  <p>Bits 4 and up of <code>flags</code> are zero on a real TIM. The streaming-file TIMs all carry <code>flags = 8</code>: 4bpp indexed with a CLUT.</p>
-  <h3 id="tim-block">Block header</h3>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">size</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">fb_x</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x06</span><span class="bm-name">fb_y</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x08</span><span class="bm-name">w</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0A</span><span class="bm-name">h</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell bm-dim bm-var" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">data</span><span class="bm-size">w&middot;h&middot;2 B</span></div>
-  </div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
-    <tbody>
-      <tr><td><code>+0x00</code></td><td>u32</td><td><code>size</code></td><td>Block length in bytes including this 12-byte header: <code>12 + w*h*2</code></td><td>Confirmed</td></tr>
-      <tr><td><code>+0x04</code></td><td>u16</td><td><code>fb_x</code></td><td>VRAM x of the block's top-left, in 16-bit VRAM words</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x06</code></td><td>u16</td><td><code>fb_y</code></td><td>VRAM y</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x08</code></td><td>u16</td><td><code>w</code></td><td>Width in 16-bit VRAM words, not pixels</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x0A</code></td><td>u16</td><td><code>h</code></td><td>Height in rows</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x0C</code></td><td><code>w*h*2</code></td><td>data</td><td>CLUT: BGR555 entries. Image: packed indices or 16-bit texels</td><td>Confirmed</td></tr>
-    </tbody>
-  </table></div>
-  <p><code>(fb_x, fb_y)</code> is the VRAM position the rectangle uploads to. An image block's pixel width is <code>w * 4</code> at 4bpp and <code>w * 2</code> at 8bpp, because one VRAM word holds four or two indices: a 4bpp image 256 texels wide has <code>w = 64</code>.</p>
-  <p>A CLUT entry is BGR555 with the top bit as the semi-transparency (STP) flag. A CLUT block with <code>h &gt; 1</code> holds several palette rows.</p>
+  <h2>One picture, byte by byte</h2>
+  <p>Most textures do not store colours in the pixels. Each pixel is a small number, and a separate list, the palette, gives the colour for each number. With 16 colours a pixel takes 4 bits. The PlayStation calls the palette a <strong>CLUT</strong> (colour look-up table).</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An 8 by 8 picture stored as a TIM of 96 bytes. The file is an 8-byte header, a 44-byte palette block holding 16 colours, and a 44-byte image block. The image block holds one number per pixel, 0 to 3 here. Each number picks a colour from the palette: 0 transparent, 1 blue, 2 yellow, 3 red. The result is a small smiling face.">
+      <defs><marker id="timex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="34">The file</text>
+      <text class="dg-sub dg-start" x="8" y="54">96 bytes</text>
+      <rect class="dg-node" x="150.0" y="10" width="60.0" height="52" rx="0"/>
+      <text class="dg-label" x="180" y="31.5">id</text>
+      <text class="dg-sub" x="180" y="51.5">8</text>
+      <rect class="dg-node-accent" x="210.0" y="10" width="90.0" height="52" rx="0"/>
+      <text class="dg-label" x="255" y="31.5">where</text>
+      <text class="dg-sub" x="255" y="51.5">12</text>
+      <rect class="dg-node-accent" x="300.0" y="10" width="240.0" height="52" rx="0"/>
+      <text class="dg-label" x="420" y="31.5">16 colours</text>
+      <text class="dg-sub" x="420" y="51.5">32 bytes</text>
+      <rect class="dg-node-ok" x="540.0" y="10" width="90.0" height="52" rx="0"/>
+      <text class="dg-label" x="585" y="31.5">where</text>
+      <text class="dg-sub" x="585" y="51.5">12</text>
+      <rect class="dg-node-ok" x="630.0" y="10" width="240.0" height="52" rx="0"/>
+      <text class="dg-label" x="750" y="31.5">64 pixel numbers</text>
+      <text class="dg-sub" x="750" y="51.5">32 bytes</text>
+      <text class="dg-sub" x="375" y="84">palette block</text>
+      <text class="dg-sub" x="705" y="84">image block</text>
+      <text class="dg-label dg-start" x="8" y="150">Pixel numbers</text>
+      <text class="dg-sub dg-start" x="8" y="170">4 bits each</text>
+      <rect class="dg-node" x="150" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="152">0</text>
+      <rect class="dg-node" x="176" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="152">0</text>
+      <rect class="dg-node" x="202" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="152">1</text>
+      <rect class="dg-node" x="228" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="152">1</text>
+      <rect class="dg-node" x="254" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="152">1</text>
+      <rect class="dg-node" x="280" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="152">1</text>
+      <rect class="dg-node" x="306" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="152">0</text>
+      <rect class="dg-node" x="332" y="134" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="152">0</text>
+      <rect class="dg-node-ok" x="150" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="178">0</text>
+      <rect class="dg-node-ok" x="176" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="178">1</text>
+      <rect class="dg-node-ok" x="202" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="178">2</text>
+      <rect class="dg-node-ok" x="228" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="178">2</text>
+      <rect class="dg-node-ok" x="254" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="178">2</text>
+      <rect class="dg-node-ok" x="280" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="178">2</text>
+      <rect class="dg-node-ok" x="306" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="178">1</text>
+      <rect class="dg-node-ok" x="332" y="160" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="178">0</text>
+      <rect class="dg-node" x="150" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="204">1</text>
+      <rect class="dg-node" x="176" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="204">2</text>
+      <rect class="dg-node" x="202" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="204">3</text>
+      <rect class="dg-node" x="228" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="204">2</text>
+      <rect class="dg-node" x="254" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="204">2</text>
+      <rect class="dg-node" x="280" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="204">3</text>
+      <rect class="dg-node" x="306" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="204">2</text>
+      <rect class="dg-node" x="332" y="186" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="204">1</text>
+      <rect class="dg-node" x="150" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="230">1</text>
+      <rect class="dg-node" x="176" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="230">2</text>
+      <rect class="dg-node" x="202" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="230">2</text>
+      <rect class="dg-node" x="228" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="230">2</text>
+      <rect class="dg-node" x="254" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="230">2</text>
+      <rect class="dg-node" x="280" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="230">2</text>
+      <rect class="dg-node" x="306" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="230">2</text>
+      <rect class="dg-node" x="332" y="212" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="230">1</text>
+      <rect class="dg-node" x="150" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="256">1</text>
+      <rect class="dg-node" x="176" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="256">2</text>
+      <rect class="dg-node" x="202" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="256">3</text>
+      <rect class="dg-node" x="228" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="256">2</text>
+      <rect class="dg-node" x="254" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="256">2</text>
+      <rect class="dg-node" x="280" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="256">3</text>
+      <rect class="dg-node" x="306" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="256">2</text>
+      <rect class="dg-node" x="332" y="238" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="256">1</text>
+      <rect class="dg-node" x="150" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="282">1</text>
+      <rect class="dg-node" x="176" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="282">2</text>
+      <rect class="dg-node" x="202" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="282">2</text>
+      <rect class="dg-node" x="228" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="282">3</text>
+      <rect class="dg-node" x="254" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="282">3</text>
+      <rect class="dg-node" x="280" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="282">2</text>
+      <rect class="dg-node" x="306" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="282">2</text>
+      <rect class="dg-node" x="332" y="264" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="282">1</text>
+      <rect class="dg-node" x="150" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="308">0</text>
+      <rect class="dg-node" x="176" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="308">1</text>
+      <rect class="dg-node" x="202" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="308">2</text>
+      <rect class="dg-node" x="228" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="308">2</text>
+      <rect class="dg-node" x="254" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="308">2</text>
+      <rect class="dg-node" x="280" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="308">2</text>
+      <rect class="dg-node" x="306" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="308">1</text>
+      <rect class="dg-node" x="332" y="290" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="308">0</text>
+      <rect class="dg-node" x="150" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="163" y="334">0</text>
+      <rect class="dg-node" x="176" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="189" y="334">0</text>
+      <rect class="dg-node" x="202" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="215" y="334">1</text>
+      <rect class="dg-node" x="228" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="241" y="334">1</text>
+      <rect class="dg-node" x="254" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="267" y="334">1</text>
+      <rect class="dg-node" x="280" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="293" y="334">1</text>
+      <rect class="dg-node" x="306" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="319" y="334">0</text>
+      <rect class="dg-node" x="332" y="316" width="26" height="26"/>
+      <text class="dg-sub dg-code" x="345" y="334">0</text>
+      <path class="dg-edge" d="M366 238 H416" marker-end="url(#timex)"/>
+      <text class="dg-sub dg-start" x="424" y="122">palette</text>
+      <rect class="dg-group" x="424" y="134" width="34" height="34"/>
+      <text class="dg-sub dg-start" x="468" y="149">0: transparent</text>
+      <text class="dg-sub dg-code dg-start" x="468" y="167">0000</text>
+      <rect class="dg-node" x="424" y="176" width="34" height="34" style="fill:#314284"/>
+      <text class="dg-sub dg-start" x="468" y="191">1: blue</text>
+      <text class="dg-sub dg-code dg-start" x="468" y="209">4106</text>
+      <rect class="dg-node" x="424" y="218" width="34" height="34" style="fill:#ffc631"/>
+      <text class="dg-sub dg-start" x="468" y="233">2: yellow</text>
+      <text class="dg-sub dg-code dg-start" x="468" y="251">1B1F</text>
+      <rect class="dg-node" x="424" y="260" width="34" height="34" style="fill:#a53131"/>
+      <text class="dg-sub dg-start" x="468" y="275">3: red</text>
+      <text class="dg-sub dg-code dg-start" x="468" y="293">18D4</text>
+      <text class="dg-sub dg-start" x="424" y="318">4 to 15 not used</text>
+      <path class="dg-edge" d="M576 238 H640" marker-end="url(#timex)"/>
+      <rect class="dg-group" x="650" y="134" width="208" height="208"/>
+      <rect x="702" y="134" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="728" y="134" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="754" y="134" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="780" y="134" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="676" y="160" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="702" y="160" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="728" y="160" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="754" y="160" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="780" y="160" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="806" y="160" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="650" y="186" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="676" y="186" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="702" y="186" width="26.5" height="26.5" style="fill:#a53131"/>
+      <rect x="728" y="186" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="754" y="186" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="780" y="186" width="26.5" height="26.5" style="fill:#a53131"/>
+      <rect x="806" y="186" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="832" y="186" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="650" y="212" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="676" y="212" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="702" y="212" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="728" y="212" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="754" y="212" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="780" y="212" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="806" y="212" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="832" y="212" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="650" y="238" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="676" y="238" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="702" y="238" width="26.5" height="26.5" style="fill:#a53131"/>
+      <rect x="728" y="238" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="754" y="238" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="780" y="238" width="26.5" height="26.5" style="fill:#a53131"/>
+      <rect x="806" y="238" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="832" y="238" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="650" y="264" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="676" y="264" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="702" y="264" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="728" y="264" width="26.5" height="26.5" style="fill:#a53131"/>
+      <rect x="754" y="264" width="26.5" height="26.5" style="fill:#a53131"/>
+      <rect x="780" y="264" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="806" y="264" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="832" y="264" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="676" y="290" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="702" y="290" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="728" y="290" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="754" y="290" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="780" y="290" width="26.5" height="26.5" style="fill:#ffc631"/>
+      <rect x="806" y="290" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="702" y="316" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="728" y="316" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="754" y="316" width="26.5" height="26.5" style="fill:#314284"/>
+      <rect x="780" y="316" width="26.5" height="26.5" style="fill:#314284"/>
+      <text class="dg-sub dg-start" x="650" y="122">the picture</text>
+      <text class="dg-sub dg-start" x="150" y="374">Second row: the bytes 10 22 22 01 give 0 1 2 2 2 2 1 0. The low half of each byte comes first.</text>
+    </svg>
+    <figcaption>An 8&times;8 picture made up for this page and run through the project's TIM decoder. The top row is the whole file, to scale; below it, the pixel numbers pick colours from the palette. Each &ldquo;where&rdquo; part gives the block's size and its rectangle in video memory.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>An 8&times;8 picture, made up for this page, is a file of 96 bytes:</p>
+  <ul class="bullets">
+    <li>8 bytes of header (format id and flags);</li>
+    <li>a 44-byte palette block: 12 bytes that say where it goes in video memory, then 16 colours of 2 bytes;</li>
+    <li>a 44-byte image block: 12 bytes that say where it goes, then 64 pixel numbers of 4 bits.</li>
+  </ul>
+  <p>The second row of pixels is the bytes <code>10 22 22 01</code>. The low half of each byte comes first, so they give the numbers 0 1 2 2 2 2 1 0. Colour 0 is transparent here, 1 is blue (<code>4106</code>) and 2 is yellow (<code>1B1F</code>).</p></div>
+  <h3 id="two-rectangles">Two rectangles in video memory</h3>
+  <p>The PlayStation has 1&nbsp;MB of video memory (VRAM), one grid of 1024&times;512 cells of 16 bits. The game loads a TIM by copying its two blocks to two rectangles of that grid: the pixels to one place, and the palette, usually one row of 16 or 256 cells, to another. The picture and its palette then have no fixed connection. Each drawn triangle names both places.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tim-fig-title">
       <title id="tim-fig-title">A TIM's two blocks upload to two rectangles of the 1024 by 512 VRAM grid: the image block to a tall rectangle at (960, 256), the CLUT block to a strip of 256 colours on row 510. A primitive then names a 16-colour slice of that strip.</title>
@@ -100,6 +282,62 @@
   <p>A TIM upload is two rectangle copies into VRAM, which also holds the framebuffers, every texture page and every palette. At draw time a primitive names two VRAM positions: <code>CBA</code> (CLUT base address) selects the palette row, and <code>TSB</code> the texture page. The texel index goes through the CLUT cell the CBA names to become a BGR555 colour.</p>
   <p>Whatever was uploaded at those cells last is what the draw reads. Some meshes reference CLUT rows uploaded from different PROT entries than their TMD, so a mesh drawn with only its own entry's TIMs can come out with the wrong palette. The whole colour chain is on <a href="../subsystems/shading.html">shading</a>.</p>
   <p>Every TIM in the streaming files is 4bpp with a CLUT. Most sit inside <code>PROT.DAT</code> entries behind <a href="lzs.html">LZS compression</a>; two UI sheets sit in the unindexed gap before the first entry, where no per-entry walker reaches them.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>In the game</dt><dd>Every texture: character skins, floors and walls, the world map, UI panels and cursors, menu glyphs and the dialog font.</dd>
+    <dt>Where</dt><dd>Inside <a href="prot.html">PROT.DAT</a> entries (usually behind <a href="lzs.html">LZS</a>), inside <a href="pack.html">packs</a> - bare, or behind the <a href="field-pack.html">chunk header</a> the <a href="tim-pack.html">TIM-pack reader</a> steps past - and two in the unindexed head gap of <code>PROT.DAT</code> before the first entry (<code>0x018E0</code>, <code>0x11218</code>)</dd>
+    <dt>Magic</dt><dd><code>0x00000010</code> as the first u32</dd>
+    <dt>Size / stride</dt><dd>8-byte file header, then one or two blocks, each a 12-byte header plus <code>w*h*2</code> data bytes</dd>
+    <dt>Parser</dt><dd><code>crates/tim</code> (<code>parse</code>, <code>parse_strict</code>, PNG export, <code>encode</code> PNG-to-TIM); catalogs <code>legaia_disc_audit::tim_catalog</code> / <code>tim_deep_catalog</code> / <code>tim_labels</code></dd>
+    <dt>Confidence</dt><dd>Confirmed - public format; Legaia's upload rules are checked byte for byte against retail VRAM dumps.</dd>
+    <dt>Used by</dt><dd><a href="../subsystems/renderer.html">Renderer</a>, <a href="../viewer.html">Asset viewer</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="file-layout">
+  <h2>File layout</h2>
+  <h3 id="tim-header">File header</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">id = 0x10</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">flags</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:8"><span class="bm-off">+0x08</span><span class="bm-name">CLUT block (if flags bit 3)</span><span class="bm-size">12 + w&middot;h&middot;2</span></div>
+    <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">after CLUT</span><span class="bm-name">image block</span><span class="bm-size">12 + w&middot;h&middot;2</span></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td>u32</td><td><code>id</code></td><td>Magic <code>0x00000010</code></td><td>Confirmed</td></tr>
+      <tr><td><code>0x04</code></td><td>u32</td><td><code>flags</code></td><td>Bits 0..2 = pixel mode (<code>0</code> 4bpp, <code>1</code> 8bpp, <code>2</code> 16bpp, <code>3</code> 24bpp); bit 3 = CLUT block present</td><td>Confirmed</td></tr>
+      <tr><td><code>0x08</code></td><td>block</td><td>CLUT block</td><td>Present only when flag bit 3 is set</td><td>Confirmed</td></tr>
+      <tr><td>after it</td><td>block</td><td>image block</td><td>Always present</td><td>Confirmed</td></tr>
+    </tbody>
+  </table></div>
+  <p>Bits 4 and up of <code>flags</code> are zero on a real TIM. The streaming-file TIMs all carry <code>flags = 8</code>: 4bpp indexed with a CLUT.</p>
+  <h3 id="tim-block">Block header</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">size</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">fb_x</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x06</span><span class="bm-name">fb_y</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x08</span><span class="bm-name">w</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0A</span><span class="bm-name">h</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">data</span><span class="bm-size">w&middot;h&middot;2 B</span></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>u32</td><td><code>size</code></td><td>Block length in bytes including this 12-byte header: <code>12 + w*h*2</code></td><td>Confirmed</td></tr>
+      <tr><td><code>+0x04</code></td><td>u16</td><td><code>fb_x</code></td><td>VRAM x of the block's top-left, in 16-bit VRAM words</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x06</code></td><td>u16</td><td><code>fb_y</code></td><td>VRAM y</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x08</code></td><td>u16</td><td><code>w</code></td><td>Width in 16-bit VRAM words, not pixels</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x0A</code></td><td>u16</td><td><code>h</code></td><td>Height in rows</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x0C</code></td><td><code>w*h*2</code></td><td>data</td><td>CLUT: BGR555 entries. Image: packed indices or 16-bit texels</td><td>Confirmed</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>(fb_x, fb_y)</code> is the VRAM position the rectangle uploads to. An image block's pixel width is <code>w * 4</code> at 4bpp and <code>w * 2</code> at 8bpp, because one VRAM word holds four or two indices: a 4bpp image 256 texels wide has <code>w = 64</code>.</p>
+  <p>A CLUT entry is BGR555 with the top bit as the semi-transparency (STP) flag. A CLUT block with <code>h &gt; 1</code> holds several palette rows.</p>
 </section>
 
 <section class="doc-section" id="multi-row-clut">
@@ -155,10 +393,14 @@
     <li><strong>Nonzero dimensions</strong> and an <strong>in-VRAM-bounds image rectangle</strong>: the image must fit inside the 1024&times;512 16-bit framebuffer at its load position.</li>
   </ul>
   <p>The CLUT rectangle is not bounds-checked. Several boot UI TIMs declare their palettes at <code>fb_y</code> 510 or 511 with heights up to 16 (<a href="npc-palette.html">boot palettes</a>), so a legitimate CLUT block extends past the framebuffer's bottom edge. NPC palettes are one row high, at row 479, and fit.</p>
+  <details class="disclosure">
+    <summary>Comparison with the reference decoder</summary>
+    <div class="disclosure-body">
   <p>Under this rule a flat scan of the retail NA <code>PROT.DAT</code> recovers the same TIM set an independent reference decoder reports, cross-checked item for item (identical offsets, dimensions, bit depths and palette counts).</p>
   <p>The lenient <code>psx_tim::parse</code> is retained for callers decoding bytes already known to be a TIM (web-viewer thumbnails, sub-asset extraction), where the extra checks are not needed.</p>
   <p>The committed reference catalog (<code>crates/disc-audit/tests/data/prot_tim_catalog.tsv</code>) holds derived metadata only (offsets, dimensions, CLUT counts, byte lengths, FNV-1a fingerprints) and no pixel data. A disc-gated regression rebuilds it from the disc and pins the count plus a rollup digest.</p>
-
+    </div>
+  </details>
   <h3 id="deep-catalog-tims-inside-lzs-compressed-sections">TIMs inside LZS sections</h3>
   <p>The flat catalog, like the reference decoder, scans raw bytes, so it does not find a TIM inside an <a href="lzs.html">LZS-compressed</a> section. Most character and scene textures are compressed. <code>legaia_disc_audit::tim_deep_catalog</code> lists them separately.</p>
   <ol class="bullets">
@@ -166,12 +408,19 @@
     <li>It LZS-decompresses the entry with <code>psx_lzs::decompress_container</code>, the same decode path <code>tim_scan</code> (<code>crates/container-formats/src/tim_scan.rs</code>) uses.</li>
     <li>It strict-parses every TIM in each decoded section.</li>
   </ol>
+  <details class="disclosure">
+    <summary>Keys, acceptance test and regression</summary>
+    <div class="disclosure-body">
   <p>Each deep hit is keyed by <code>(entry index, LZS section index, offset within the decoded section)</code> plus dimensions / bpp / CLUT count / byte length / an FNV-1a of the decoded bytes.</p>
   <p>Random input also decodes through LZS without error (<a href="lzs.html#validating-output">LZS</a>: the 4 KB ring buffer starts as zeros). A hit is therefore accepted only when the decoded bytes pass <code>parse_strict</code> and also decode to RGBA.</p>
   <p>The deep catalogue is kept separate from the flat one, which stays byte-identical to its reference. There is no external reference for the deep catalogue, because the reference decoder does not decompress.</p>
   <p>Its disc-gated regression (<code>crates/disc-audit/tests/tim_deep_catalog_coverage.rs</code>) instead guards the decode path and the validity gate by pinning count + rollup digest + a byte-exact committed reference (<code>crates/disc-audit/tests/data/prot_tim_deep_catalog.tsv</code>: metadata and FNV only, no decompressed Sony bytes).</p>
-
+    </div>
+  </details>
   <h3 id="semantic-labels">Semantic labels</h3>
+  <details class="disclosure">
+    <summary>What a label records and how the table is made</summary>
+    <div class="disclosure-body">
   <p>The catalogues record where each texture is stored. <code>legaia_disc_audit::tim_labels</code> is a curated table that records what an identified texture shows.</p>
   <p>It is keyed by the FNV-1a-64 content fingerprint that the catalogues record, so one label applies to every catalogue id with the same bytes (duplicate textures, and textures aliased across overlapping PROT entries) in both catalogues. The label appears as a <code>label</code> column in the committed reference TSVs and in the viewer's grid and info panel.</p>
   <p>A label is one of two kinds:</p>
@@ -182,6 +431,8 @@
   <p>Both are this project's own observations and contain no asset strings or pixel data, so the table is kept in the repo (<code>crates/disc-audit/src/data/tim_categories.tsv</code>), like the ground-truth gamedata tables. A <code>table_is_valid</code> check (unique fingerprints, controlled vocabulary) plus the disc-gated catalog regressions guard it.</p>
   <p>The coarse categories come from reviewing decoded thumbnails: <code>asset tim-render-distinct &lt;PROT.DAT&gt; --out &lt;dir&gt;</code> decodes each distinct texture (deduped by fingerprint) to a local PNG, and <code>scripts/asset-investigation/montage_tims.py</code> lays them into indexed contact sheets. Those PNGs are decoded pixel data and stay local; only the fingerprint-to-label table is committed.</p>
   <p>A CLUT load position of <code>fb=(0, 479)</code> does not identify an NPC palette. Nearly every 256&times;256 4bpp scene / field texture page places its CLUT in that same bottom VRAM band (<a href="npc-palette.html">NPC palettes</a>), so floors, walls and terrain would match as well.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="encoding" data-doc-sub="encoding-png-to-tim">

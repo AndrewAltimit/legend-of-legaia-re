@@ -10,7 +10,7 @@ per frame, dispatching each node through `jalr node[+0x0C]`. Field actors land
 on `FUN_8003BC08`, which routes by the node's flag word `+0x10`: bit `0x100`
 runs the field-VM slice (`FUN_80039B7C`), bit `0x400` the walk kernel
 (`FUN_8003774C`), a non-zero `+0x80` the motion VM (`FUN_80038158`), and
-`+0x5C > 0` / bit `0x1000` the move-table VM.
+`+0x5C > 0` / bit `0x1000` the animation clip driver (`FUN_800204F8`).
 
 A "frame" here is a **game frame**, not a vsync. The walk runs once per pass of
 the frame loop, and a pass spans the adaptive frame step `DAT_1F800393` vsyncs
@@ -185,6 +185,8 @@ A touched record's poke of the player's clip (`A2 F8 <id>`) is the same consumer
 
 The port runs a walk-on record's first slice after the world's frame, past the frame's clip ticks (`World::step_walk_on_first_slice`). A placement whose clip the slice binds takes the bind's step at the op and owes the frame's tick, which runs when the slice ends under the control word the slice left; a placed object the slice releases or binds takes its tick there too (`World::tick_late_started_props`). On a spawning crossing (`World::walk_on_spawn_due`) the placements' streams wait for that slice and run behind it, so a slice that raises the system lock or engages the player stands them on the spawn frame as retail's does ([NPC facing](../field-locomotion/npcs.md#which-writer-wins)).
 
+A record op `44` spawns takes the same treatment in the frame that spawns it (`World::step_last_helper_in_spawn_pass`). `eddoman` `P2[7]`, the credits vignette, restarts flat `21`'s clip with `A2 15 0F` and waits on its end latch (`AD 15 08`). The op's own call of `FUN_800204F8` gives the clip one step and the placement's tick a second, so retail's cursor reads `32` on that frame (rate `8`, frame step `2`), and the pull-back behind the wait starts on retail's frame. Grade `disassembly` + `capture`.
+
 ## Which context an op runs on
 
 Retail has one rule for every runner. The context runner hands the
@@ -305,13 +307,14 @@ contexts), and
 `World::pre_run_field_channel_prologues`, the only slice in which the engine
 runs a placement channel's own script.
 
-No field-VM op engages a placement. The writers of `+0x10 |= 0x100` are the
+The writers of `+0x10 |= 0x100` are op `0x31` with bit 8 (`0x801DED9C..0x801DEDD4`,
+normally cross-context as `B1 <id> 08`; it stores the bit and also makes the
+`+0x26 -> +0x5A` copy), the
 touch post `FUN_801D5B5C`, the record spawner `FUN_8003BDE0`
 (`0x8003C0A4`, a new partition-2 context) and the system SM `FUN_801DA51C`
 (`0x801DA7B8`); the placement install `FUN_8003A1E4` raises `0x01020000`
-(`0x8003A3A4..0x8003A3B4`) and leaves `0x100` down, and op `0x31` with bit 8
-is the `+0x26 -> +0x5A` copy, not a set. A cross-context op runs on the
-caller's slice against the target's context. So a cutscene that pokes, walks
+(`0x8003A3A4..0x8003A3B4`) and leaves `0x100` down. Any other cross-context op
+runs on the caller's slice against the target's context. So a cutscene that pokes, walks
 or places a townsperson never runs that townsperson's talk body: `dolk2`'s
 Noa (`P1[2]`) would set `0x2FE`, and the `town01` opening's `P1[10]` /
 `P1[11]` `0x20A` / `0x23D`, if it did.

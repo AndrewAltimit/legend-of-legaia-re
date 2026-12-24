@@ -21,6 +21,7 @@ legaia-engine-dialog.workspace = true
 legaia-engine-minigames.workspace = true
 legaia-engine-system.workspace = true
 legaia-engine-touch.workspace = true
+legaia-app-theme.workspace = true
 legaia-engine-vm.workspace = true
 legaia-font.workspace = true
 legaia-save.workspace = true
@@ -41,3 +42,6 @@ legaia-translate.workspace = true
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
+
+[lints]
+workspace = true

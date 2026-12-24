@@ -1,20 +1,103 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; expansion packs: quests</div>
   <h1>Expansion packs: quests, challenges and dialogue</h1>
-  <p class="lede">Two files of an <a href="expansion-pack.html">expansion pack</a> describe what the player is asked to do and what the pack's characters say: <code>quests.toml</code> (quests and challenges) and <code>dialog.toml</code> (dialogue lines). The engine tracks quest progress as a deterministic state machine, plays pack lines through the retail dialogue runner, and saves one pack's progress as the <code>LXP1</code> expansion block.</p>
+  <p class="lede">A pack gives the player things to do and gives its characters things to say. A quest is a list of goals with a reward at the end, and it goes in <code>quests.toml</code>. The lines people speak go in <code>dialog.toml</code>. The engine counts the progress, shows the lines in the game&rsquo;s own dialog box, and keeps both in the save.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
-  <p>Every hook is the identity with no pack active: no event is built, no battle command is refused, no line starts, and a save carries no expansion block.</p>
-  <dl class="kv">
-    <dt>Files</dt><dd><code>quests.toml</code>, <code>dialog.toml</code> at the pack root; both optional.</dd>
-    <dt>Parser</dt><dd><code>legaia_expansion_format::{quest, dialog}</code>; the line compiler <code>compile_line</code> and the markup encoder sit in <code>dialog</code>, so the validator compiles every line too.</dd>
-    <dt>Runtime</dt><dd><code>legaia_engine_expansion::quest</code> (the tracker), <code>quest_challenge</code> (rules and scores), <code>flags</code> (pack flags and counters), <code>dialog</code> (the line on screen), <code>quest_save</code> (the save block); <code>engine-core</code>'s <code>world::expansion_quests</code> wires them to the <code>World</code>.</dd>
-    <dt>Ids</dt><dd><code>quests.toml</code> declares <code>quest</code> and <code>challenge</code>; <code>dialog.toml</code> declares <code>line</code>.</dd>
-    <dt>Save</dt><dd>The <code>LXP1</code> block, carried in an <code>LGSF</code> file as <code>LGXD</code> and in a retail SC block's <code>LGXE</code> tail.</dd>
-    <dt>Used by</dt><dd><a href="expansion-pack-battle.html">Battles</a> (fights a quest starts) &middot; <a href="expansion-pack-maps.html">maps</a> (NPC talks, triggers) &middot; the pause menu's Journal (<a href="../subsystems/field-menu.html">field menu</a>)</dd>
-  </dl>
+<span class="moved-ids" data-moved="expansion-pack-saves.html"><span id="block-body"></span><span id="tail-records"></span><span id="where-the-block-lives"></span></span>
+<section class="doc-section" id="example" data-doc="-">
+  <h2>A quest from a villager</h2>
+  <p>A villager in the first town asks for help, the player wins three battles and comes back for the reward. The whole quest is one table in <code>quests.toml</code>:</p>
+<pre><code>[[quests]]
+id = "road_watch"
+title = "Road Watch"
+description = "Clear the road, then report back."
+giver = "town01:12"                    # a villager of the retail game
+start_dialog = "watch_ask"
+active_dialog = "watch_wait"
+objectives = [
+    { kind = "win_battles", count = 3, text = "Win three battles" },
+    { kind = "talk", npc = "town01:12", text = "Report back" },
+]
+complete_dialog = "watch_done"
+rewards = { gold = 200, set_flags = ["road_clear"] }</code></pre>
+  <p>and three lines in <code>dialog.toml</code>:</p>
+<pre><code>[lines.watch_ask]
+text = """
+Monsters crowd the road.
+Win three fights out there."""
+
+[lines.watch_wait]
+text = "The road is not safe yet."
+
+[lines.watch_done]
+text = "Quiet again. Take this."</code></pre>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The example quest from left to right. The player talks to the villager; the start line is shown and the banner says Quest started, Road Watch. The player wins three battles; after each the banner says Road Watch 1/3, 2/3, 3/3. The player talks to the villager again; the completion line is shown, the banner says Quest complete, Road Watch, and 200 gold and the flag road_clear are granted.">
+      <defs><marker id="eq-ex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="20" y="44" width="260" height="42" rx="5"/>
+      <text class="dg-label" x="150" y="70.5">talks to the villager</text>
+      <rect class="dg-node-accent" x="20" y="124" width="260" height="76" rx="5"/>
+      <text class="dg-label" x="150" y="157.5">objective 1 of 2</text>
+      <text class="dg-sub" x="150" y="177.5">0 of 3 battles</text>
+      <rect class="dg-group" x="20" y="238" width="260" height="118" rx="6"/>
+      <text class="dg-label dg-start dg-start" x="34" y="262">dialog box</text>
+      <text class="dg-sub dg-start" x="34" y="284">"Monsters crowd the road..."</text>
+      <text class="dg-sub dg-start" x="34" y="310">Quest started: Road Watch</text>
+      <path class="dg-edge" d="M150 86 V122" marker-end="url(#eq-ex)"/>
+      <path class="dg-edge" d="M150 200 V236" marker-end="url(#eq-ex)"/>
+      <rect class="dg-node" x="310" y="44" width="260" height="42" rx="5"/>
+      <text class="dg-label" x="440" y="70.5">wins three battles</text>
+      <rect class="dg-node-accent" x="310" y="124" width="260" height="76" rx="5"/>
+      <text class="dg-label" x="440" y="157.5">objective 1 of 2</text>
+      <text class="dg-sub" x="440" y="177.5">1, 2, then 3 of 3</text>
+      <rect class="dg-group" x="310" y="238" width="260" height="118" rx="6"/>
+      <text class="dg-label dg-start dg-start" x="324" y="262">no line</text>
+      <text class="dg-sub dg-start" x="324" y="284">Road Watch: 1/3</text>
+      <text class="dg-sub dg-start" x="324" y="308">Road Watch: 2/3</text>
+      <text class="dg-sub dg-start" x="324" y="332">Road Watch: 3/3</text>
+      <path class="dg-edge" d="M440 86 V122" marker-end="url(#eq-ex)"/>
+      <path class="dg-edge" d="M440 200 V236" marker-end="url(#eq-ex)"/>
+      <rect class="dg-node" x="600" y="44" width="260" height="42" rx="5"/>
+      <text class="dg-label" x="730" y="70.5">talks to the villager again</text>
+      <rect class="dg-node-accent" x="600" y="124" width="260" height="76" rx="5"/>
+      <text class="dg-label" x="730" y="157.5">quest completed</text>
+      <text class="dg-sub" x="730" y="177.5">+200 gold, flag road_clear</text>
+      <rect class="dg-group" x="600" y="238" width="260" height="118" rx="6"/>
+      <text class="dg-label dg-start dg-start" x="614" y="262">dialog box</text>
+      <text class="dg-sub dg-start" x="614" y="284">"Quiet again. Take this."</text>
+      <text class="dg-sub dg-start" x="614" y="310">Quest complete: Road Watch</text>
+      <path class="dg-edge" d="M730 86 V122" marker-end="url(#eq-ex)"/>
+      <path class="dg-edge" d="M730 200 V236" marker-end="url(#eq-ex)"/>
+      <path class="dg-edge" d="M280 162 H308" marker-end="url(#eq-ex)"/>
+      <path class="dg-edge" d="M570 162 H598" marker-end="url(#eq-ex)"/>
+      <text class="dg-label dg-start dg-start" x="20" y="28">The player</text>
+    </svg>
+    <figcaption>The quest as it plays. Top row: what the player does. Middle row: what the engine keeps. Bottom row: what the screen shows, the line first and then the banner text.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ol class="bullets"><li>The player talks to the villager: the start line, then <code>Quest started: Road Watch</code>.</li><li>Three battles won, anywhere: <code>Road Watch: 1/3</code>, <code>2/3</code>, <code>3/3</code>.</li><li>The player talks to the villager again: the completion line, <code>Quest complete: Road Watch</code>, 200 gold and the pack flag <code>road_clear</code>.</li></ol></div>
+  <p>The goals are done in the order they are written, so a talk before the third victory only shows <code>watch_wait</code>. <code>town01:12</code> is a person who is already on the disc: the scene&rsquo;s name and a slot number (<a href="#npc-ids">NPC ids</a>). A pack with a map of its own names its own characters.</p>
+  <p>Add a <code>pack.toml</code> and check the folder with <code>asset expansion validate</code>. It passes. A quest that nothing the player can reach would start gets the warning "can never start"; a villager of the retail game counts as reachable. To write a longer talk with branches, camera moves and walks, use a <a href="expansion-pack-cutscenes.html">cutscene</a>, which can start a quest too.</p>
+</section>
+
+<section class="doc-section" id="page-map" data-doc="-">
+  <h2>What to write</h2>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>To do this</th><th>Write</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>Start a quest from a talk, by itself, or from a scene</td><td><code>giver</code>, <code>auto_start</code></td><td><a href="#queststoml">The quest table</a></td></tr>
+      <tr><td>Offer it only later in the story</td><td><code>prerequisites</code></td><td><a href="#prerequisites">Prerequisites</a></td></tr>
+      <tr><td>Set the goals</td><td><code>objectives</code></td><td><a href="#objectives">Objectives</a></td></tr>
+      <tr><td>Pay for it</td><td><code>rewards</code></td><td><a href="#rewards">Rewards</a></td></tr>
+      <tr><td>Let it be done again, or once a day</td><td><code>repeat</code></td><td><a href="#repeat">Repeat</a></td></tr>
+      <tr><td>Set a fight under special rules and score it</td><td><code>[[challenges]]</code></td><td><a href="#challenges">Challenges</a></td></tr>
+      <tr><td>Write what someone says, and give the player a choice</td><td><code>[lines.&lt;id&gt;]</code></td><td><a href="#dialogtoml">Dialogue lines</a></td></tr>
+      <tr><td>Name a villager of the retail game</td><td><code>&lt;scene&gt;:&lt;slot&gt;</code></td><td><a href="#npc-ids">NPC ids</a></td></tr>
+      <tr><td>See what a save keeps</td><td></td><td><a href="expansion-pack-saves.html">Saves</a></td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="ids-and-namespaces" data-doc="ids-and-namespaces">
@@ -27,13 +110,13 @@
   <div class="callout callout-tip">
     <p class="callout-title">A pack never writes a retail story flag</p>
     <p>Pack flags and counters are the pack's own store (<code>PackFlags</code>), saved under the pack id.</p>
-    <p>A pack reads retail system flags as prerequisites but never writes one: a quest reward, a dialogue choice and a script event all write pack flags. The compiled dialogue bytes carry no field-VM flag op for the same reason (<a href="#inline-runner">below</a>).</p>
+    <p>A pack reads retail system flags as prerequisites but never writes one: a quest reward, a dialogue choice and a script event all write pack flags. The compiled dialogue bytes carry no field-VM flag op for the same reason (<a href="#inline-runner">the inline runner</a>).</p>
   </div>
 </section>
 
 <section class="doc-section" id="queststoml" data-doc="queststoml">
-  <h2><code>quests.toml</code></h2>
-  <p>A quest is a list of objectives with conditions for starting it and rewards for finishing it. One <code>[[quests]]</code> table is one quest:</p>
+  <h2>The quest table</h2>
+  <p>One <code>[[quests]]</code> table in <code>quests.toml</code> is one quest: conditions for starting it, objectives, and rewards for finishing it. This one uses more of the keys:</p>
 <pre><code>[[quests]]
 id = "tower_trial"
 title = "The Warden's Trial"
@@ -49,7 +132,7 @@ objectives = [
 complete_dialog = "guide_done"
 rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
   <figure class="diagram">
-    <svg viewBox="0 0 480 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A quest's life. Its prerequisites hold; it starts from auto_start, a talk to its giver, or a script. While active, quest events and the per-tick refresh advance its objectives, in order unless ordered is false. When every objective is done it completes and grants its rewards. A repeatable quest returns to waiting on its prerequisites once its cooldown passes, up to max_completions.">
+    <svg viewBox="0 0 480 312" style="max-width: 600px; min-width: 480px; margin: 0 auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A quest's life. Its prerequisites hold; it starts from auto_start, a talk to its giver, or a script. While active, quest events and the per-tick refresh advance its objectives, in order unless ordered is false. When every objective is done it completes and grants its rewards. A repeatable quest returns to waiting on its prerequisites once its cooldown passes, up to max_completions.">
       <defs><marker id="eq-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="40" y="12" width="250" height="46" rx="4"/>
       <text class="dg-label" x="165" y="32">Prerequisites hold</text><text class="dg-sub" x="165" y="49">quests, flags, story flags, level</text>
@@ -91,7 +174,7 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
       <tr><td><code>start_cutscene</code>, <code>complete_cutscene</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A <code>cutscenes.toml</code> cutscene played after the start or completion line, once the player is in the field (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</td></tr>
     </tbody>
   </table>
-  <p>A quest with neither <code>giver</code> nor <code>auto_start</code> starts only from a script (<code>World::expansion_start_quest</code>).</p>
+  <p>A quest with neither <code>giver</code> nor <code>auto_start</code> starts when something else in the pack says so: a cutscene's <code>start_quest</code> step or a map trigger's <code>start_quest</code> event (<code>World::expansion_start_quest</code>). The validator warns when nothing does.</p>
 
   <h3 id="prerequisites">Prerequisites</h3>
   <p>A quest may start only while every key its <code>prerequisites</code> table sets holds.</p>
@@ -109,8 +192,8 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
     </tbody>
   </table>
   <ul class="bullets">
-    <li>One table, many gates: the same table gates a map's entrances, exits, triggers and NPC lines (<code>requires</code>, <a href="expansion-pack-maps.html#gates">map gates</a>); <code>QuestRuntime::prerequisites_hold</code> answers every one of them.</li>
-    <li>Only once-only bosses count: the boss rows read the battle runtime's cleared-boss list, which holds only once-only bosses: a repeatable boss is never "beaten" for a gate.</li>
+    <li>The same table gates a map's entrances, exits, triggers and NPC lines (<code>requires</code>, <a href="expansion-pack-maps.html#gates">map gates</a>); <code>QuestRuntime::prerequisites_hold</code> answers every one of them.</li>
+    <li>The two boss rows read the battle runtime's cleared-boss list, which holds only bosses with <code>once = true</code>. A repeatable boss never counts as beaten.</li>
   </ul>
   <p>The system flags are the field VM's flag bank (ops <code>0x50</code> / <code>0x60</code> / <code>0x70</code>, <code>World::system_flag_test</code>), the one place the story records how far the player has come, so a story point is named by the flag its scene script raises there.</p>
 
@@ -227,8 +310,8 @@ rewards = { gold = 2000 }</code></pre>
 </section>
 
 <section class="doc-section" id="dialogtoml" data-doc="dialogtoml">
-  <h2><code>dialog.toml</code></h2>
-  <p>A line is the text of one talk: rows and pages of a dialog box, optionally ending on a menu. Quests, map NPCs, triggers and boss scripts name lines by id.</p>
+  <h2>Dialogue lines</h2>
+  <p>A line in <code>dialog.toml</code> is the text of one talk: rows and pages of a dialog box, optionally ending on a menu. Quests, map NPCs, triggers and boss scripts name lines by id.</p>
 <pre><code>[lines.guide_intro]
 speaker = "Tower Guide"
 text = """
@@ -244,14 +327,14 @@ choices = [
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>speaker</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>Metadata for journals and tools; the box does not show it.</td></tr>
+      <tr><td><code>speaker</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>Who says it. The box does not show it.</td></tr>
       <tr><td><code>text</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The line's rows and pages, in the markup below; a line with no text does not compile.</td></tr>
       <tr><td><code>choices</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The closing menu, two to four options (<a href="#line-choices">choices</a>).</td></tr>
     </tbody>
   </table>
   <h3 id="line-text">Rows, pages and the speaker</h3>
   <p>Each line of <code>text</code> is one dialog-box row and a blank line starts a new page. Rows are short: no retail text surface wraps (<a href="dialog-font.html">dialog font</a>).</p>
-  <p><code>speaker</code> is metadata for journals and tools; the box shows only the text, as retail boxes carry no name plate.</p>
+  <p>The box shows only the text. Retail boxes carry no name plate, so <code>speaker</code> is there for journals and tools.</p>
   <h3 id="line-markup">Markup</h3>
   <p>Text is the translation pipeline's markup:</p>
   <table>
@@ -282,7 +365,10 @@ choices = [
 
   <h3 id="inline-runner">Dialogue on the inline runner</h3>
   <p>A pack line is not drawn by code of its own: it is compiled into the bytes the retail dialogue runner already reads.</p>
-  <p><code>World::expansion_say(line_id)</code> compiles the line (<code>dialog::compile_line</code>) into the inline interaction-script bytes an NPC talk hands the field VM's dialogue runner (<code>World::start_inline_dialogue</code>), so a pack line types, pages and opens its menu through the same pager and picker as a retail line (<a href="mes.html#box-packing">MES dialog</a>, multi-segment box packing). The compiled grammar:</p>
+  <p><code>World::expansion_say(line_id)</code> compiles the line (<code>dialog::compile_line</code>) into the inline interaction-script bytes an NPC talk hands the field VM's dialogue runner (<code>World::start_inline_dialogue</code>), so a pack line types, pages and opens its menu through the same pager and picker as a retail line (<a href="mes.html#box-packing">MES dialog</a>, multi-segment box packing).</p>
+  <details class="disclosure">
+    <summary>The compiled bytes of a line</summary>
+    <div class="disclosure-body">
 <pre><code>page    = row+                       row = 0x1F &lt;encoded markup&gt; 0x00
 text    = page (0x24 page)*          0x24: next page, same box
 line    = text 0x21                  no menu: the talk ends
@@ -291,6 +377,8 @@ line    = text 0x21                  no menu: the talk ends
   jK    = i16 LE, relative to jK's own offset, to branch K
   label = 0x1F &lt;encoded label&gt; 0x00  immediate-labels form
   branch= [text] 0x21                the option's reply, then the end</code></pre>
+    </div>
+  </details>
   <p>What happens after the line closes:</p>
   <ul class="bullets">
     <li>The option: the runner records the committed option on the pack line's own run (matched by the identity of the compiled buffer), and the world tick that sees the run finished applies the option's flags and queues its <code>next</code> line.</li>
@@ -298,6 +386,13 @@ line    = text 0x21                  no menu: the talk ends
     <li>Fights: a fight a choice or a quest start names waits behind them: once no line is pending or queued and the player is walking the field or the world map, the world tick starts it through <code>World::start_expansion_battle</code> or <code>World::start_expansion_boss</code>.</li>
   </ul>
   <p class="hint">The <a href="../tooling/expansion-workbench.html">expansion workbench</a> checks each line as it is typed: row lengths, markup with no glyph and the compiled size.</p>
+</section>
+
+<section class="doc-section" id="npc-ids" data-doc="-">
+  <h2>NPC ids</h2>
+  <p>An NPC id is a pack's own name (<code>tower_guide</code>, a pack map NPC or a map trigger) or a <strong>retail NPC</strong>: <code>&lt;scene&gt;:&lt;slot&gt;</code>, the CDNAME scene and the placement slot the touch post engages (<code>town01:12</code>, <code>World::retail_npc_id</code>).</p>
+  <p>Every talk to a retail villager reports its id while a pack is active, so a quest can name one as a giver or a <code>talk</code> objective; the retail talk runs unchanged and a pack line it raises waits for that dialogue to close.</p>
+  <p class="callout callout-tip">The engine logs each id at debug level (<code>expansion: talked to retail NPC ...</code>), which is how a modder reads off a villager's slot.</p>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
@@ -318,7 +413,7 @@ line    = text 0x21                  no menu: the talk ends
 </section>
 
 <section class="doc-section" id="runtime" data-doc="runtime">
-  <h2>Runtime</h2>
+  <h2>How progress is tracked</h2>
   <p>The tracker (<code>QuestRuntime</code>) is a deterministic state machine: the same pack, progress and events give the same notices, grants and progress bytes.</p>
   <p>It reads world state through <code>QuestWorld</code> (party levels, bag counts, system flags, the play clock, named formations) and consumes <code>QuestEvent</code>s:</p>
   <table>
@@ -332,10 +427,6 @@ line    = text 0x21                  no menu: the talk ends
       <tr><td><code>Refresh</code></td><td>Every world tick outside battle.</td></tr>
     </tbody>
   </table>
-  <h3 id="npc-ids">NPC ids</h3>
-  <p>An NPC id is a pack's own name (<code>tower_guide</code>, a pack map NPC or a map trigger) or a <strong>retail NPC</strong>: <code>&lt;scene&gt;:&lt;slot&gt;</code>, the CDNAME scene and the placement slot the touch post engages (<code>town01:12</code>, <code>World::retail_npc_id</code>).</p>
-  <p>Every talk to a retail villager reports its id while a pack is active, so a quest can name one as a giver or a <code>talk</code> objective; the retail talk runs unchanged and a pack line it raises waits for that dialogue to close.</p>
-  <p class="callout callout-tip">The engine logs each id at debug level (<code>expansion: talked to retail NPC ...</code>), which is how a modder reads off a villager's slot.</p>
   <h3 id="event-cycle">Event handling</h3>
   <p>The per-tick <code>Refresh</code> re-tests state objectives and prerequisites, which is how a level up, an item gained or a story flag set reaches quests without a hook on each of those paths.</p>
   <p>After each event the tracker runs three steps, repeating until nothing moves so a completion's flags can open the next quest of a chain in one call:</p>
@@ -359,132 +450,25 @@ line    = text 0x21                  no menu: the talk ends
 
 <section class="doc-section" id="saves" data-doc="saves">
   <h2>Saves</h2>
-  <p>The save carries one pack's progress as the <strong>expansion block</strong>, a byte string <code>quest_save</code> owns (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/quest_save.rs" target="_blank" rel="noopener">quest_save.rs</a>). An armed challenge, queued notices and the line on screen are not saved.</p>
-  <p>The encoding has three conventions:</p>
-  <ul class="bullets">
-    <li><code>str</code> is a <code>u16</code> byte length then UTF-8;</li>
-    <li>integers are little-endian;</li>
-    <li>maps are written in key order, so equal progress encodes to equal bytes.</li>
-  </ul>
-  <h3 id="block-body">The block</h3>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0</span><span class="bm-name">"LXP1"</span><span class="bm-size">4 B</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">pack id</span><span class="bm-size">str</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">pack version</span><span class="bm-size">str</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">quests</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">flags</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">counters</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">challenges</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-dim bm-var" style="--w:5"><span class="bm-off"></span><span class="bm-name">tail records</span><span class="bm-size">zero or more</span></div>
-  </div>
-  <p>The pack version is the version the progress was last written under.</p>
-  <p>Each of the four lists is a <code>u16</code> count and then that many entries:</p>
-  <table>
-    <thead><tr><th>Field</th><th>Per entry</th></tr></thead>
-    <tbody>
-      <tr><td>quests</td><td><code>str</code> id, <code>u8</code> status (0 active, 1 completed), <code>u32</code> completions, <code>u32</code> last_completed_at, <code>u16</code> objective count, <code>u32</code> progress each</td></tr>
-      <tr><td>flags</td><td><code>str</code></td></tr>
-      <tr><td>counters</td><td><code>str</code> id, <code>i64</code> value</td></tr>
-      <tr><td>challenges</td><td><code>str</code> id, <code>u32</code> best, <code>u32</code> clears</td></tr>
-    </tbody>
-  </table>
-  <h3 id="tail-records">Tail records</h3>
-  <p>Zero or more tagged records follow the challenges, each a <code>u8</code> tag and its body. Each is written only when it carries something, so a block with none of them is the layout an older writer made, and such a block loads with an empty list, no map and no cards.</p>
-  <table>
-    <thead><tr><th>Tag</th><th>Record</th><th>Written when</th><th>Owner</th></tr></thead>
-    <tbody>
-      <tr><td><code>1</code></td><td>Cleared bosses</td><td>A once-only <code>battle.toml</code> boss is beaten</td><td>The battle runtime's <code>cleared_bosses</code></td></tr>
-      <tr><td><code>2</code></td><td>Map</td><td>The save is made on a pack map</td><td><code>map::MapLocation</code></td></tr>
-      <tr><td><code>3</code></td><td>Cards</td><td>The player has any card state</td><td><code>CardProgress</code></td></tr>
-      <tr><td><code>4</code></td><td>Pack items</td><td>The player holds or wears a pack item</td><td><code>ItemProgress</code> (<a href="expansion-pack-items.html#saves">items</a>)</td></tr>
-      <tr><td><code>5</code></td><td>Pack arts and spells</td><td>A pack art or spell is known</td><td>The arts and spells runtimes (<a href="expansion-pack-arts.html#saves">arts</a>)</td></tr>
-    </tbody>
-  </table>
-  <p>Each record's body:</p>
-  <p>Tag 1 - cleared bosses (a once-only <code>battle.toml</code> boss is beaten; the battle runtime's <code>cleared_bosses</code>):</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">01</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">count</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+3</span><span class="bm-name">boss keys</span><span class="bm-size">count &times; str</span></div>
-  </div>
-  <p>Tag 2 - map (the save is made on a pack map; <code>map::MapLocation</code>, <a href="expansion-pack-maps.html#saving-on-a-map">saving on a map</a>):</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">02</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+1</span><span class="bm-name">map id</span><span class="bm-size">str</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">x</span><span class="bm-size">i16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">z</span><span class="bm-size">i16</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">facing</span><span class="bm-size">u16</span></div>
-  </div>
-  <p>Tag 3 - cards (the player has any card state; <code>CardProgress</code>, <a href="../subsystems/expansion-modes.html#the-card-economy">card economy</a>):</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">03</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+2</span><span class="bm-name">card stream</span><span class="bm-size">u64</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+10</span><span class="bm-name">collection</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">boosters</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">deck</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">seen</span><span class="bm-size">list</span></div>
-  </div>
-  <p>Each list in a tail record is, like the four above, a <code>u16</code> count and then that many entries:</p>
-  <table>
-    <thead><tr><th>Card field</th><th>Holds</th></tr></thead>
-    <tbody>
-      <tr><td>flags</td><td>bit 0 says the starter cards were handed over</td></tr>
-      <tr><td>card stream</td><td>the card-stream state</td></tr>
-      <tr><td>collection</td><td><code>str</code> id + <code>u32</code> copies each, in binder order</td></tr>
-      <tr><td>boosters</td><td><code>str</code> id + <code>u32</code> unopened each</td></tr>
-      <tr><td>deck, seen</td><td><code>str</code> each</td></tr>
-    </tbody>
-  </table>
-  <p>Tag 4 - pack items (the player holds or wears a pack item; <code>ItemProgress</code>, <a href="expansion-pack-items.html#saves">items</a>):</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">04</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">the bag</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">the worn gear</span><span class="bm-size">list</span></div>
-  </div>
-  <table>
-    <thead><tr><th>Item field</th><th>Per entry</th></tr></thead>
-    <tbody>
-      <tr><td>the bag</td><td><code>str</code> key + <code>u8</code> count</td></tr>
-      <tr><td>the worn gear</td><td><code>u8</code> roster slot + <code>u8</code> equipment byte + <code>str</code> key</td></tr>
-    </tbody>
-  </table>
-  <p>Tag 5 - pack arts and spells (a pack art or spell is known; <a href="expansion-pack-arts.html#saves">arts and spells</a>):</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">05</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">learned arts</span><span class="bm-size">list</span></div>
-    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">known spells</span><span class="bm-size">list</span></div>
-  </div>
-  <table>
-    <thead><tr><th>Arts field</th><th>Per entry</th></tr></thead>
-    <tbody>
-      <tr><td>learned arts</td><td><code>str</code> key</td></tr>
-      <tr><td>known spells</td><td><code>u8</code> roster slot + <code>str</code> key + <code>u8</code> magic level + <code>u32</code> spell XP</td></tr>
-    </tbody>
-  </table>
-  <div class="callout callout-trap">
-    <p class="callout-title">An unknown tag rejects the whole block</p>
-    <p>The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (<code>ExpansionProgress::decode</code> answers <code>None</code>), so a new record kind needs a tag the reader learns at the same time.</p>
-  </div>
-  <h3 id="where-the-block-lives">Storage of the block</h3>
-  <p><code>legaia_save</code> stores the block opaquely as <code>SaveExtV2::expansion</code>. Each of the two save containers has a place for it:</p>
-  <ul class="bullets">
-    <li>An <code>LGSF</code> file carries it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>
-    <li>A retail SC block carries it as a third <code>u16</code>-length segment of the <code>LGXE</code> engine-ext tail, written only when it fits whole after the <code>LGX2</code> and <code>LGX4</code> bodies (<a href="../subsystems/save-screen.html">save screen</a>).</li>
-  </ul>
-  <p>A save made with no pack writes neither, so its bytes are the bytes the engine wrote before the block existed.</p>
-  <p>How the block moves between the save and the runtime:</p>
-  <ul class="bullets">
-    <li>Activation: <code>World::activate_expansion</code> is the one activation path: it compiles the battle tables and brings the quest runtime onto the pack, adopting a dormant block saved for it and handing its cleared bosses to the battle runtime.</li>
-    <li>Deactivation: <code>World::deactivate_expansion</code> folds the cleared bosses into the progress and parks it as the dormant block, so a re-activation picks it up.</li>
-    <li>Save and load: <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. A save without a block loads under a pack as fresh progress.</li>
-    <li>Another pack's block: a block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back verbatim on the next save, so playing a session without the pack does not erase its progress; activating that pack later adopts the dormant block.</li>
-    <li>A renamed pack: a renamed committed pack keeps its old saves: decoding maps a block's pack id through <code>quest_save::RENAMED_PACK_IDS</code> (the sample pack was <code>rebirth</code>), so the block matches the pack under its current id.</li>
-    <li>Another version of the pack. A block adopted under a different version of its pack - or one naming content the pack no longer defines - is reconciled as it is adopted (<code>legaia_engine_expansion::save_compat</code>): vanished quests, challenges, bosses, cards, boosters, items, arts and spells are dropped, kept quests' objective progress is resized, and one toast says what went (<a href="expansion-pack.html#save-compatibility">save compatibility</a>).</li>
-  </ul>
+  <p>A save carries one pack's progress: which quests have started and finished, how far each goal has come, the pack's flags and counters, and the best score of each challenge. A save made without a pack carries nothing extra. When a session is played with another pack, or with none, the first pack's progress is kept and written back untouched.</p>
+  <p><a href="expansion-pack-saves.html">Expansion packs: saves</a> has the bytes and the rules.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance" data-doc="-">
+  <h2>In the code</h2>
+  <p>Every hook is the identity with no pack active: no event is built, no battle command is refused, no line starts, and a save carries no expansion block.</p>
+  <dl class="kv">
+    <dt>Files</dt><dd><code>quests.toml</code>, <code>dialog.toml</code> at the pack root; both optional.</dd>
+    <dt>Parser</dt><dd><code>legaia_expansion_format::{quest, dialog}</code>; the line compiler <code>compile_line</code> and the markup encoder sit in <code>dialog</code>, so the validator compiles every line too.</dd>
+    <dt>Runtime</dt><dd><code>legaia_engine_expansion::quest</code> (the tracker), <code>quest_challenge</code> (rules and scores), <code>flags</code> (pack flags and counters), <code>dialog</code> (the line on screen), <code>quest_save</code> (the save block); <code>engine-core</code>'s <code>world::expansion_quests</code> wires them to the <code>World</code>.</dd>
+    <dt>Ids</dt><dd><code>quests.toml</code> declares <code>quest</code> and <code>challenge</code>; <code>dialog.toml</code> declares <code>line</code>.</dd>
+    <dt>Save</dt><dd>The <code>LXP1</code> block, carried in an <code>LGSF</code> file as <code>LGXD</code> and in a retail SC block's <code>LGXE</code> tail.</dd>
+    <dt>Used by</dt><dd><a href="expansion-pack-battle.html">Battles</a> (fights a quest starts) &middot; <a href="expansion-pack-maps.html">maps</a> (NPC talks, triggers) &middot; the pause menu's Journal (<a href="../subsystems/field-menu.html">field menu</a>)</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
   <h2>See also</h2>
-  <div class="see-also"><span class="see-also-label">Pack pages</span> <a href="expansion-pack.html">Pack format</a> &middot; <a href="expansion-pack-battle.html">Battles</a> &middot; <a href="expansion-pack-cutscenes.html">Cutscenes</a> &middot; <a href="expansion-pack-items.html">Items</a> &middot; <a href="expansion-pack-maps.html">Maps</a> &middot; <a href="../subsystems/expansion-modes.html">Game modes</a> &middot; <a href="../guides/expansion-packs.html">Expansion packs hub</a></div>
+  <div class="see-also"><span class="see-also-label">Pack pages</span> <a href="expansion-pack.html">Pack format</a> &middot; <a href="expansion-pack-saves.html">Saves</a> &middot; <a href="expansion-pack-battle.html">Battles</a> &middot; <a href="expansion-pack-cutscenes.html">Cutscenes</a> &middot; <a href="expansion-pack-items.html">Items</a> &middot; <a href="expansion-pack-maps.html">Maps</a> &middot; <a href="../subsystems/expansion-modes.html">Game modes</a> &middot; <a href="../guides/expansion-packs.html">Expansion packs hub</a></div>
 </section>
+<script src="../js/moved-ids.js"></script>

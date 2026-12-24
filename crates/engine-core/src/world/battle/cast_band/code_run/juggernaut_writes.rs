@@ -453,6 +453,30 @@ impl World {
             .is_some_and(|p| p.module(906).is_some())
     }
 
+    /// PROT 0906's stager arm 1 on the frame of the call: the creature is lit
+    /// and shown (`+0x04 = 0x3FF00000`, `+0x21C = 0`, `+0x0C = 0x1000`). Its
+    /// record makes the call inside the part walk, ahead of the pass's body
+    /// draw, so the creature stands in that pass's picture, in the blue the
+    /// store left, and its node ticks from the pass behind it.
+    ///
+    /// REF: FUN_801F7740 (`0x801F780C..0x801F7838`)
+    pub(in crate::world::battle::cast_band) fn show_gizam_creature(&mut self) {
+        let Some(slot) = self.casting.summon_actor_slot else {
+            return;
+        };
+        let mut ctx = legaia_engine_cast::cast_module_ticks::CastModuleCtx::default();
+        let mut seat = self.cast_view(slot);
+        legaia_engine_cast::cast_module_ticks::gizam_stager(&mut ctx, &mut seat, 1);
+        if let Some(a) = self.actors.get_mut(usize::from(slot)) {
+            a.battle.render_flag = seat.render_flag;
+            a.battle.render_color = seat.present_04;
+            a.battle.render_blend = seat.root_speed as u32;
+            // Retail's tint pass writes the node's `+0x74` behind the call, from
+            // the new word; this pass's latch was taken ahead of the parts.
+            a.battle_node_colour_zero = Some(false);
+        }
+    }
+
     /// PROT 0906's stager arms `0..=2`, on the calls its record `0x801F7B80`
     /// makes (`WAIT 95`, `WAIT 63`, `WAIT 30`, op `0x20` arm 0, `WAIT 0`,
     /// arm 1, `WAIT 63`, arm 2). Arm 2 is the only way out of the tick's
@@ -501,23 +525,6 @@ impl World {
                 }
             } else {
                 ticks::gizam_stager(ctx, seat, arm);
-                // Arm 1 shows the creature (`+0x04 = 0x3FF00000` at
-                // `0x801F7824..0x801F7828`), and retail's record made the
-                // call inside the last pass's part walk, ahead of that
-                // pass's draw: its tint pass wrote the node's `+0x74` from
-                // the new word, so this pass's node tick runs. The `0x84`
-                // recording's cursor leaves `2` on the pass behind the call;
-                // latched from this pass's draw, the clip ran a pass (eight
-                // sixteenths) behind through arms 5 to 7.
-                // REF: FUN_801F7740 (`0x801F780C..0x801F7838`, the show)
-                if arm == 1
-                    && let Some(a) = self
-                        .casting
-                        .summon_actor_slot
-                        .and_then(|s| self.actors.get_mut(usize::from(s)))
-                {
-                    a.battle_node_colour_zero = Some(false);
-                }
             }
         }
         if ctx.phase == legaia_engine_cast::seru_magic_ticks::GIZAM_MISSING_ARM {

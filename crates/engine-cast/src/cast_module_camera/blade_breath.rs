@@ -414,6 +414,15 @@ pub fn capture_approach_follows(entry: u32, body: Option<u32>) -> bool {
     }
 }
 
+/// Whether a walking body turns its victim onto the caster on every pass of
+/// the walk. The bodies of [`capture_approach_follows`] all store the
+/// victim's facing `+0x46` (the caster's plus `0x800`) on arm 0; PROT 0955's
+/// Melt Spray alone stores it on arm 1 too (`0x801F8154..0x801F8164`), so its
+/// victim keeps turning with the slime's sway.
+pub fn capture_approach_turns_victim(entry: u32, body: Option<u32>) -> bool {
+    entry == 955 && body == Some(crate::cast_module_ticks::MELT_SPRAY_TICK)
+}
+
 /// The caster's size class and body radius a walking body's arm 0 stores for
 /// the walk, where it stores any: the range poll reads the class, so the walk
 /// stops further out than the record's own.

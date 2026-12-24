@@ -1,0 +1,145 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="walk-film.html">field walk film</a> &middot; film sets</div>
+  <h1>Walk film: the film sets and their baselines</h1>
+  <p class="lede">A single <a href="walk-film.html">walk film</a> answers one question. The sets on this page run many films at once, each set for one subject: cutscenes, random draws, talks with townspeople, and the cost of a frame. Each keeps its result as a baseline that may not get worse. The sound set is on <a href="walk-film-sound.html#the-field-sound-ratchet">its own page</a>. The words used are defined under <a href="walk-film.html#terms">terms</a>.</p>
+</header>
+
+<section class="doc-section" id="cutscene-films">
+  <h2>Cutscene films</h2>
+  <p>A cutscene can be filmed from any state of its scene. <code>--poke V:X:Z</code> places the player at a world position on vsync <code>V</code> on both sides (<code>LEGAIA_POKE</code>, <code>LEGAIA_RC_WALK_POKE</code>), so a beat opens through its own walk-on tile and its own flag gates, with nothing else written.</p>
+  <p>The recorder takes a fourth field, <code>V:X:Z:H</code>, for the heading. <code>--page N</code> presses Cross once the pager has been on a state that waits for the pad for <code>N</code> vsyncs; <code>LEGAIA_PAGE_TO</code> is the recorder's last vsync for those presses, for a screen a scripted pad then drives. Do not page on a fixed grid: a press every eight vsyncs aliases with frames of four, and <code>korb3</code> <code>P2[2]</code> looked like a softlock under it.</p>
+<pre><code>scripts/ci/cutscene-films.py                                  # every beat with a cached retail side
+scripts/ci/cutscene-films.py --only jiji_p2_7 --ops           # one beat, each op its lag changes on
+scripts/ci/cutscene-films.py --record --iso DISC              # record the retail sides the cache lacks</code></pre>
+  <p>The set is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/cutscene.txt" target="_blank" rel="noopener"><code>film-sets/cutscene.txt</code></a>, with the retail side in <code>captures/film-retail/cutscene/&lt;film&gt;/</code>. <code>--set FILE</code> scores another list, with its recordings under <code>--cache DIR</code>; <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/cutscene-story.txt" target="_blank" rel="noopener"><code>cutscene-story.txt</code></a> holds the long story scenes. Such a run is a measurement and has no baseline.</p>
+  <p><code>--seat step,rand</code> runs the engine on the recording&rsquo;s own frames and random seed. A mismatch that goes away is a frame-cost or a random-stream error; one that stays is in the script order, the camera or the actors.</p>
+  <p>With <code>--seat step</code> a film runs on the recording&rsquo;s own frames, each dated by its time in the ring. The ring clamps at <code>700</code>, so a film that starts on heavy frames gives no date for them. The harness tries each possible opening and keeps the one that leads to the first measured sample behind the clamp.</p>
+  <p>The report has one row per film:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Column</th><th>Counts</th></tr></thead>
+    <tbody>
+      <tr><td>ops</td><td>retail's stops of the record's program counter (<code>+0x9E</code>) the engine makes; a stop of one vsync inside a frame is counted for retail only</td></tr>
+      <tr><td>last, widest</td><td>the engine's lag in vsyncs on the last op both made, and the largest</td></tr>
+      <tr><td>camera off</td><td>vsyncs on which any of the eight camera words differs, by any amount</td></tr>
+      <tr><td>place, turn, clip</td><td>rows of the cast, at the same op, more than <code>32</code> units or <code>64</code> of <code>4096</code> off, or on another clip</td></tr>
+      <tr><td>cues</td><td>the cue ring's pushes: retail's, paired, the engine's own</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A lag that grows through a record comes from the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/engine/derived-frame-cost.md" target="_blank" rel="noopener">frame cost</a>: retail runs the frame at step <code>3</code> where the model prices <code>2</code>. A lag that jumps on one op comes from that op.</p>
+  <p>A beat's first vsyncs include the placing of the player. If the new position has another floor height the player glides to it, and retail's follow ease takes one step from the old shot before the record holds the camera.</p>
+  <h3 id="the-cutscene-ratchet">The cutscene ratchet</h3>
+  <p>The set is checked against <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/cutscene-baseline.json" target="_blank" rel="noopener"><code>cutscene-baseline.json</code></a>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>cutscene-films</code>:</p>
+<pre><code>scripts/ci/cutscene-films.py --check --out target/cutscene   # engine side against the cache, then the baseline
+scripts/ci/cutscene-films.py --propose /tmp/cs.json          # a candidate baseline
+scripts/ci/cutscene-films.py --self-test</code></pre>
+  <p>A film's row holds:</p>
+  <ul class="bullets">
+    <li>the stops that the engine makes (<code>made</code>, which may not fall),</li>
+    <li>the lag on the last op that both made (<code>last</code>, whose magnitude may not rise),</li>
+    <li>the widest lag and the camera's off vsyncs (which may not rise),</li>
+    <li>whether both sides visit the same scenes.</li>
+  </ul>
+  <p><code>--check</code> never records, and it needs every film of the set. It fails on a film with no cached recording, no engine film or no op made, and on one scored against another recording than the baseline's (a digest of the retail <code>walk_film_actors.csv</code>). A looser value needs a <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/baseline-loosenings.toml" target="_blank" rel="noopener"><code>baseline-loosenings.toml</code></a> entry. The run prints the set's totals: the summed <code>|last|</code>, the summed widest and the camera's share of off vsyncs.</p>
+</section>
+
+<section class="doc-section" id="the-rand-ratchet">
+  <h2>The rand ratchet</h2>
+  <a id="rand-cache"></a>
+  <p>This ratchet measures how long a film's <code>rng</code> column agrees with retail's, which shows whether the field makes retail's random draws at retail's times. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/walk-film-rand.py" target="_blank" rel="noopener"><code>walk-film-rand.py</code></a> checks each film against <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/walk-film-rand-baseline.json" target="_blank" rel="noopener"><code>walk-film-rand-baseline.json</code></a>:</p>
+<pre><code>scripts/ci/walk-film-rand.py --check                     # every cached film, engine side only
+scripts/ci/walk-film-rand.py --only 'kor*' --keep        # a few films, engine CSVs kept
+scripts/ci/walk-film-rand.py --propose /tmp/rand.json    # a candidate baseline</code></pre>
+  <p>The retail side is a cache of recordings, <code>captures/walk-film-retail/&lt;state&gt;/</code>: <code>walk_film.csv</code>, <code>walk_film_actors.csv</code> and the <code>manifest.txt</code> that names the pad and the length. It has one idle film (<code>--pad 900-901:L2 --frames 300</code>) for each field state. To add a film, record it into that directory (<code>walk-film.py &lt;state&gt; --pad .. --frames .. --out captures/walk-film-retail/&lt;state&gt;</code>).</p>
+  <p>The ratchet runs only the engine side, several films at once. The child is headless and a film takes a fraction of a second, so the whole cache runs in seconds. It skips when the cache is absent. The count is the same from run to run and at any <code>--jobs</code>.</p>
+  <a id="rand-count"></a>
+  <h3 id="how-agreement-is-counted">How agreement is counted</h3>
+  <p>Each side's word column is reduced to its changes, one entry a draw burst. Up to three leading entries are dropped from either side, which absorbs the vsync of its frame on which the state was saved. The entries are then compared in order up to the first that differs. <code>agree</code> is that run's length and <code>draws</code> is the number of entries in the retail film, so a film that agrees to its end reads <code>agree == draws</code>.</p>
+  <p>The engine film is ticks <code>0..frames-1</code> against retail's vsyncs <code>1..frames</code>, so a draw on retail's last vsync has no engine row to meet. A run that reaches the end of the engine's film also counts the retail entries past its last tick.</p>
+  <p>Two kinds of retail entry have no engine counterpart and still agree when the next one does:</p>
+  <ul class="bullets">
+    <li><strong>An entry read while a frame's pass was still drawing.</strong> The next entry falls in the same frame (the pacer ring cursor <code>cursor</code> unchanged), and the entry agrees when that frame's closing entry matches the engine's. The engine runs a frame's pass on the tick that opens it and writes the word after it. On <code>garmel_zeto_appears_rising</code>'s vsync <code>11</code>, for example, the emitter has drawn and the part walk's one draw lands on vsync <code>12</code>; the film agrees to its end (<code>146</code> of <code>146</code>).</li>
+    <li><p><strong>Entries inside a scene change.</strong> Retail's departing frame draws its pass and stores game mode <code>2</code>, and the field init draws the new scene's entry spawns some tens of vsyncs into its reads, with nothing else running between (<code>doman_arrival_from_korb2</code> at vsync <code>143</code>, <code>87</code> after the departure at <code>56</code>). The engine loads the destination on the tick that departs and holds the init's vsyncs after it, so both land on one tick and only the init's closing word has a counterpart.</p><p>A run of retail entries read under mode <code>2</code> agrees when its last matches the engine's entry. <code>s2_rimelm_town01</code> (<code>18</code> of <code>18</code>), <code>son_arrival_from_doman</code> (<code>17</code> of <code>17</code>) and <code>doman_arrival_from_korb2</code> (<code>22</code> of <code>22</code>) agree to their ends this way. The last one's first pass in <code>doman</code> draws on the vsync on which the scene opens (<a href="../subsystems/field-ambient-fx.html#fog">field-ambient-fx</a>).</p></li>
+  </ul>
+  <a id="rand-check"></a>
+  <h3 id="what---check-does-with-each-film">What <code>--check</code> does with each film</h3>
+  <ul class="bullets">
+    <li>A baselined film fails when its <code>agree</code> falls, or when it produces no engine film.</li>
+    <li>A cached state that the engine writes no film for (one saved inside a scene change, <code>doman_arrival_from_korb2</code>) has no baseline row and is listed as <code>[no film]</code>.</li>
+    <li>A film whose retail side holds another number of entries was re-recorded, and is listed but not scored.</li>
+    <li>A state captured on a patched disc (<code>resident_patch</code> in <code>scripts/scenarios.toml</code>) is run and reported and never baselined.</li>
+  </ul>
+  <p><code>--propose</code> writes a candidate, each film at the better of baseline and measurement. A lower value needs a <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/baseline-loosenings.toml" target="_blank" rel="noopener"><code>baseline-loosenings.toml</code></a> entry (<a href="ratchet-integrity.html">ratchet integrity</a>). The <a href="build-and-test-speed.html#full-gate">full gate</a> runs the check as <code>walk-film-rand</code>.</p>
+  <p>An early part is not always a defect. An engage, a touch or a CD load that the engine answers at once separates the two runs permanently, and the count stops there; <a href="walk-film.html#where-a-film-parts">finding the cause of a difference</a> gives the cause for each film. What the ratchet catches is a routine moved onto the wrong clock: every film that draws through it falls.</p>
+</section>
+
+<section class="doc-section" id="npc-talks">
+  <h2>NPC talks</h2>
+  <p>The <a href="retail-compare.html">retail comparison</a> scores where each placement stands and faces at the instant a state was saved. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/npc-talks.py" target="_blank" rel="noopener"><code>npc-talks.py</code></a> covers what happens when the player talks to one: who answers, how the talker turns, what its record does to its heading and animation while the pages run, and what the placement goes back to afterwards.</p>
+<pre><code>scripts/ci/npc-talks.py --record                       # retail side, only the talks the cache lacks
+scripts/ci/npc-talks.py                                # engine side, then the table
+scripts/ci/npc-talks.py --only bubu1_field_door_hop:25 # one talk
+scripts/ci/npc-talks.py --check                        # against the baseline
+scripts/ci/npc-talks.py --propose /tmp/talks.json      # a candidate baseline</code></pre>
+  <p><code>scripts/ci/film-sets/npc-talks.txt</code> lists the talks, one for each touchable placement of the field states. Both sides stand the player beside the placement, turn him to face it, press Cross once and page through the talk. The recorder, <code>autorun_field_talk_sweep.lua</code>, loads the state again for every talk, tries each side of the placement in turn, and presses on the vsync after the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each time.</p>
+  <p>A talk agrees when these are all equal:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Part</th><th>Compared</th></tr></thead>
+    <tbody>
+      <tr><td><code>before</code></td><td>Every visible placement's position, heading and animation on the vsync before the press</td></tr>
+      <tr><td><code>opens</code></td><td>Whether a talk starts</td></tr>
+      <tr><td><code>heading</code>, <code>clip</code></td><td>The talker's headings and animations from the press to the end, in order</td></tr>
+      <tr><td><code>player</code></td><td>The player's headings, in order</td></tr>
+      <tr><td><code>after</code></td><td>The talker's heading, animation and position once the talk is over</td></tr>
+      <tr><td><code>others</code></td><td>The same for every other visible placement</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The vsyncs on which the first page opens and the last one closes are reported beside them. <code>--check</code> fails a talk that differs in a part it used to agree in, or whose box opens or closes further from retail than before.</p>
+  <p>A talk that differs is filmed again with one input taken from the recording, and the table names the input that makes it agree:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Cause</th><th>What the second film takes from retail</th></tr></thead>
+    <tbody>
+      <tr><td><code>rand</code></td><td>The random word of every vsync (<code>LEGAIA_SEAT_WALK_RAND</code>)</td></tr>
+      <tr><td><code>step</code></td><td>The frame step of every vsync (<code>LEGAIA_SEAT_WALK_STEP</code>)</td></tr>
+      <tr><td><code>press</code></td><td>The vsync of the press, moved by the distance the two boxes opened apart</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A <code>+</code> joins two inputs taken together. A row with a cause stays in the count of differing talks. <code>rand</code> is a wandering placement on another random draw. <code>step</code> is a frame the engine paces differently from retail, which is work for the <a href="#the-frame-cost-gates">frame-cost model</a>. <code>press</code> is a press on the vsync a game frame opens, read one frame apart. A row without a cause is an engine or seating difference that is still open.</p>
+  <p><code>lag</code> counts the vsyncs a placement runs behind retail on the same path. The recorder leaves a shop or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a talk is not compared.</p>
+</section>
+
+<section class="doc-section" id="the-frame-cost-gates">
+  <h2>The frame-cost gates</h2>
+  <p>The <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/engine/field-frame-cost.md#the-field-frame-cost-model" target="_blank" rel="noopener">field frame-cost model</a> is scored on the pacer columns of its own idle films, and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-cost-films.py" target="_blank" rel="noopener"><code>field-cost-films.py</code></a> runs every gate:</p>
+<pre><code>scripts/ci/field-cost-films.py record            # film the states the cache lacks
+scripts/ci/field-cost-films.py score             # engine side + every gate
+scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Gate</th><th>What it scores</th></tr></thead>
+    <tbody>
+      <tr><td>films</td><td>each retail game frame priced off the engine's counts at that vsync, run through the ring from the state's own, against retail's step; the <code>fit</code> and <code>extra</code> sets apart</td></tr>
+      <tr><td>unanchored step</td><td>the engine's own step a vsync, run as play runs it (<code>LEGAIA_RC_NO_COST_ANCHOR=1</code>), against retail's</td></tr>
+      <tr><td>states</td><td>the price of the engine's first frames on each state against the rung of the state's saved ring, and the rms of price against the ring's median; a ring whose median is the clamp <code>0x2BC</code> on a state saved at step <code>4</code> holds frames past the <code>0x2D0</code> rung, each of which stepped <code>4</code>, and scores against <code>4</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The films gate pairs a retail push with the engine row of the last vsync of the frame that the push closes, because a push stores the frame that just ended, and that row includes a mid-frame revision of the frame's price (a score burst's charge, <code>World::charge_score_vblank</code>). The game tick that fires on the push's vsync opens the next frame. Paired with that tick, <code>doman_field_card_boot</code>'s five-note burst at vsync <code>235</code> would be scored on the following frame's price.</p>
+  <a id="cost-sets"></a>
+  <h3 id="films-and-states">Films and states</h3>
+  <p>The films are listed in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/field-cost.txt" target="_blank" rel="noopener"><code>film-sets/field-cost.txt</code></a> and the states in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/field-cost-states.txt" target="_blank" rel="noopener"><code>film-sets/field-cost-states.txt</code></a>. A film is <code>--pad 900-901:L2</code> for <code>300</code> vsyncs on the PCSX-Redux recompiler, or on the interpreter when the recompiler hangs (<code>rim_elm_queen_bee_battle</code>). The <code>extra</code> set is scored over its first <code>150</code>. The price scored is the engine's own (<code>engine.cost.csv</code>'s <code>cost</code>), cycler uploads included. Re-filmed, the retail side reads the same step on every game frame and the same cost on all but a few, which are a hblank or two apart.</p>
+  <p>Some states are left out:</p>
+  <ul class="bullets">
+    <li>States captured on a patched disc are neither filmed nor scored on their rings. The scorer refuses a <code>resident_patch</code> state, whose resident <code>SCUS</code> differs from the disc's. <code>rikuroa_pre_caruban</code>, <code>rikuroa_post_caruban</code>, <code>rikuroa_post_genesis_tree</code>, <code>dolk2_market_noa</code> and <code>cort_evolved_approach_cutscene</code> carry the shiny-Seru or rename patches; <code>baka_fighter_entry_pretransition</code>, both <code>casino_ticket_counter</code> states and <code>karisto_sol_pre_encounter</code> carry the new-game seed code.</li>
+    <li>A state saved inside a load (<code>doman_pre_entry_card_boot</code> and two more) parks the pacer for the whole film and scores no frame.</li>
+  </ul>
+  <h3 id="cache-directories">Cache directories</h3>
+  <p>The retail films are in <code>captures/film-retail/field-cost/&lt;state&gt;/</code> (<code>walk_film.csv</code>, <code>walk_film_actors.csv</code>, <code>manifest.txt</code>), beside the cast-sequence films of the same cache, and the rand ratchet's are in <code>captures/walk-film-retail/</code>. Never delete either directory in a disk cleanup: the gates have no other retail side, and filming it again costs a full <code>record</code> run. The engine side is run again on every <code>score</code> under <code>target/field-cost-films/</code>, which is disposable.</p>
+  <p>See also <a href="retail-compare.html"><code>retail-compare.md</code></a>, <a href="cast-sequence-oracle.html"><code>cast-sequence-oracle.md</code></a>.</p>
+</section>
+

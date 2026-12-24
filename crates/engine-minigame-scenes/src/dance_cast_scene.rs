@@ -317,7 +317,8 @@ impl DanceCastScene {
     }
 
     fn push_tmd(&mut self, tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Range<usize> {
-        let (mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw);
+        let (mut mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw);
+        crate::venue_link::mark_twins(&mut mesh);
         let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
         let start = self.base.len();
         self.base.extend_from_slice(&mesh.positions);

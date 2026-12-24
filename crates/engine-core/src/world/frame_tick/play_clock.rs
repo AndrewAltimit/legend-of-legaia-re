@@ -140,6 +140,30 @@ impl World {
         out
     }
 
+    /// The frame of the page mark (kind `1`, mode `1`) a menu window draws at
+    /// stage position `(x, y)`: the two notices and the Point Card window end
+    /// on that call (`FUN_801DCCB4`, `FUN_801DCD58`, `FUN_801DCE20`). Stepped
+    /// from the draw as [`Self::pause_cursor_bob`] is.
+    ///
+    /// REF: FUN_8002B994
+    pub fn pause_page_mark(&self, x: i32, y: i32) -> u8 {
+        let now = self.play_vsync_counter();
+        let mut st = self.menu.pause_hands.borrow_mut();
+        let step = st
+            .mark_stepped_at
+            .map(|at| now.wrapping_sub(at))
+            .map_or(0, |d| if d > PAUSE_HAND_MAX_STEP { 1 } else { d as u8 });
+        st.mark_stepped_at = Some(now);
+        st.sprites
+            .call(
+                legaia_engine_dialog::cursor_sprite::KIND_PAGE_MARK,
+                x as i16,
+                y as i16,
+                step,
+            )
+            .frame
+    }
+
     /// Seat the pause cursor kinds' timers (`0x801C6010 + kind*4`) on the
     /// next step ([`Self::pause_cursor_bob`]) - the retail comparison's
     /// phase alignment: a timer counts vsyncs since its call arrived where

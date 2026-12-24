@@ -4,6 +4,18 @@
   <p class="lede">The name, MP cost and target of every spell come from one static table in the executable. It has 190 records of 12 bytes and one numbering for enemy attacks, the party's Seru magic and the Ra-Seru summons. Gimard, for example, costs 10 MP and targets one enemy. The table holds no damage values; a spell's damage is computed from the battle state when it is cast.</p>
 </header>
 
+<section class="doc-section" id="one-record">
+  <h2>What a record says</h2>
+  <p>A spell id selects one record of 12 bytes. The game reads it when a cast begins and when a menu lists the spell:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The record of Gimard, spell 0x81: class 0x32, a summon; sub-index 0; target 0x44, one enemy; MP cost 0x0A, which is 10; description number 0x25; three zero bytes; and a pointer to the name.">
+      <rect class="dg-node-accent" x="10" y="30" width="120" height="40" rx="3"/><text class="dg-label" x="70" y="55">32</text><text class="dg-sub" x="70" y="92">class</text><text class="dg-sub" x="70" y="109">a summon</text><rect class="dg-node" x="138" y="30" width="120" height="40" rx="3"/><text class="dg-label" x="198" y="55">00</text><text class="dg-sub" x="198" y="92">sub-index</text><text class="dg-sub" x="198" y="109">0 for this spell</text><rect class="dg-node-accent" x="266" y="30" width="120" height="40" rx="3"/><text class="dg-label" x="326" y="55">44</text><text class="dg-sub" x="326" y="92">target</text><text class="dg-sub" x="326" y="109">one enemy</text><rect class="dg-node-accent" x="394" y="30" width="120" height="40" rx="3"/><text class="dg-label" x="454" y="55">0A</text><text class="dg-sub" x="454" y="92">MP cost</text><text class="dg-sub" x="454" y="109">10</text><rect class="dg-node" x="522" y="30" width="120" height="40" rx="3"/><text class="dg-label" x="582" y="55">25</text><text class="dg-sub" x="582" y="92">description</text><text class="dg-sub" x="582" y="109">its number</text><rect class="dg-node" x="650" y="30" width="90" height="40" rx="3"/><text class="dg-label" x="695" y="55">00 00 00</text><text class="dg-sub" x="695" y="92">always zero</text><text class="dg-sub" x="695" y="109"></text><rect class="dg-node" x="748" y="30" width="102" height="40" rx="3"/><text class="dg-label" x="799" y="55">pointer</text><text class="dg-sub" x="799" y="92">name</text><text class="dg-sub" x="799" y="109">Gimard</text>
+    </svg>
+    <figcaption>The record of Gimard, spell <code>0x81</code>. Nothing in it says how much damage the spell does.</figcaption>
+  </figure>
+  <p>The class decides what kind of cast runs, and the target byte decides whom it can reach. Items are numbered separately (<a href="item-table.html#id-to-effect">from an item id to its effect</a>), but the target byte has the same two bits in both tables.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">

@@ -9,20 +9,13 @@
   The project's own encoder for <a href="../../reference/glossary.html#t-lzs">LZS</a> (the game's compression scheme) produces streams the retail decoder accepts. Its output is slightly longer than Sony's, and that is fine: every monster occupies a fixed <code>0x14000</code>-byte slot with padding, so the re-packed stream lands in the same slot, zero-padded to the same size. Nothing downstream moves. Decoded output is trusted only after a structural check - a clean decompress proves nothing.
 </div>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+<section class="doc-section" id="what-for">
+  <h2>What it is for</h2>
+  <p>This is tier B, number 2 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 2 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
     <dt>Lets you change</dt><dd>A value inside a compressed record: a monster's drop and drop chance, its combat stats, a character's cost to swing each weapon class</dd>
-    <dt>Costs first</dt><dd>An LZS encoder whose output the retail decoder accepts (the game ships only the decoder), a container with padding to absorb a stream of a different length, and a structural check on every decode</dd>
+    <dt>Needs first</dt><dd>An LZS encoder whose output the retail decoder accepts (the game ships only the decoder), a container with padding to absorb a stream of a different length, and a structural check on every decode</dd>
     <dt>Beyond tier A</dt><dd><a href="a-static-tables.html">Tier A</a> overwrites a byte that sits uncompressed at a fixed offset. Here one changed byte re-encodes the whole stream, and the stream's length can change</dd>
-    <dt>Target</dt><dd>Values inside an LZS stream - chiefly the monster archive (entry 0867 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive) and the player battle files (PROT 0863..0865)</dd>
-    <dt>Enabler</dt><dd><code>psx_lzs::compress</code>: an LZSS matcher with one-step lazy matching; <code>decompress(compress(x)) == x</code> against the retail decoder</dd>
-    <dt>Slot</dt><dd><code>[u32 decompressed_size][LZS stream][zero pad]</code>, fixed <code>0x14000</code> bytes per monster</dd>
-    <dt>Edit class</dt><dd>In place at the slot level; <code>repack_slot</code> rejects the rare stream that would overflow</dd>
-    <dt>Mods</dt><dd><code>--drops</code> &middot; <code>--monster-stats</code> &middot; <code>--weapon-specialty</code></dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - round-trip oracles re-decode every patched slot</dd>
-    <dt>Oracles</dt><dd><code>monster_drop_real.rs</code> &middot; <code>monster_stats_real.rs</code> &middot; <code>weapon_specialty_real.rs</code></dd>
   </dl>
 </section>
 
@@ -33,13 +26,13 @@
     <svg viewBox="0 0 880 220" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original slot holds a size word, Sony's LZS stream and padding; the re-packed slot holds the same size word, a stream shown slightly longer, and less padding, inside the same fixed 0x14000 stride">
       <title>Re-packing a monster slot, zero-padded back to its fixed stride</title>
       <style>
-        .pb-lab   { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
-        .pb-addr  { font: 11px var(--font-mono), monospace; fill: var(--accent); }
+        .pb-lab   { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .pb-addr  { font: 12.5px var(--font-mono), monospace; fill: var(--accent); }
         .pb-sz    { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.2; }
         .pb-stream{ fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.3; }
         .pb-pad   { fill: none; stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
-        .pb-seg   { font: 11px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .pb-segd  { font: 10px var(--font-body), sans-serif; fill: var(--text-muted); text-anchor: middle; dominant-baseline: middle; }
+        .pb-seg   { font: 12.5px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
+        .pb-segd  { font: 12px var(--font-body), sans-serif; fill: var(--text-muted); text-anchor: middle; dominant-baseline: middle; }
       </style>
       <text x="20" y="48" class="pb-lab">original</text>
       <rect x="120" y="26" width="34"  height="40" class="pb-sz"/>
@@ -80,6 +73,19 @@
   <p>Drops and stats are independent passes over the same archive. Each works from the original decoded record and pads back to the same stride, so order does not matter and neither pass can shift the other's offsets.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>Facts and tests</h2>
+  <dl class="kv">
+    <dt>Target</dt><dd>Values inside an LZS stream - chiefly the monster archive (entry 0867 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive) and the player battle files (PROT 0863..0865)</dd>
+    <dt>Enabler</dt><dd><code>psx_lzs::compress</code>: an LZSS matcher with one-step lazy matching; <code>decompress(compress(x)) == x</code> against the retail decoder</dd>
+    <dt>Slot</dt><dd><code>[u32 decompressed_size][LZS stream][zero pad]</code>, fixed <code>0x14000</code> bytes per monster</dd>
+    <dt>Edit class</dt><dd>In place at the slot level; <code>repack_slot</code> rejects the rare stream that would overflow</dd>
+    <dt>Mods</dt><dd><code>--drops</code> &middot; <code>--monster-stats</code> &middot; <code>--weapon-specialty</code></dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - round-trip oracles re-decode every patched slot</dd>
+    <dt>Oracles</dt><dd><code>monster_drop_real.rs</code> &middot; <code>monster_stats_real.rs</code> &middot; <code>weapon_specialty_real.rs</code></dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <table>
@@ -115,7 +121,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="index.html">Series index &middot; the ladder</a>
+    <a href="index.html">All seven tiers</a>
     <a href="../../formats/lzs.html">Legaia LZS</a>
     <a href="../../formats/battle-data-pack.html">Battle-data pack</a>
     <a href="../../subsystems/arts-command-gauge.html">Arts command gauge</a>

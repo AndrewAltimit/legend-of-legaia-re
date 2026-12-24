@@ -222,7 +222,7 @@ fn shop_open_slides_in_once() {
         let i = inputs(&world, &menu, &font, None, Some(&chrome), &[]);
         let f = shop_overlay_frame(&i, 960, 720);
         assert!(f.sprites.len() < 4096 && f.stage_texts.len() < 4096);
-        if menu.shop_fade_level().is_some() {
+        if menu.shop_curtain().is_some() {
             assert!(f.is_empty(), "a window drew under the field fade");
             continue;
         }
@@ -241,6 +241,74 @@ fn shop_open_slides_in_once() {
             .iter()
             .all(|p| *p == SHOP_SLIDE_FRAMES)
     );
+}
+
+/// The party column (41) leaves the way the picker (42) comes in, so the
+/// picker, still on its park, lies over the column's left border. Placed by
+/// window, every draw shows while its own window is on the stage: told by
+/// place, the border's pieces went with the parked picker for a frame.
+#[test]
+fn crossing_shop_windows_keep_their_own_draws() {
+    use legaia_engine_system::input::PadButton;
+    let (mut world, mut menu) = merchant_shop();
+    let font = legaia_font::Font::placeholder();
+    // The disc's border is four pixels thick.
+    let (corner, across, down) = ((0, 0, 4, 4), (0, 0, 8, 4), (0, 0, 4, 8));
+    let chrome = SaveMenuAtlasRects {
+        panel_tl: corner,
+        panel_tr: corner,
+        panel_bl: corner,
+        panel_br: corner,
+        panel_top: across,
+        panel_bot: across,
+        panel_left: down,
+        panel_right: down,
+        ..chrome_rects()
+    };
+    let mut table = table_with(41, 0);
+    for (id, x, y, w, h) in [(41, 14, 46, 108, 158), (42, 42, 46, 80, 38)] {
+        table.windows[id] = MenuWindowDescriptor {
+            // Off the stage's left side.
+            park_edge: 2,
+            x,
+            y,
+            w,
+            h,
+            ..table.windows[id]
+        };
+    }
+    let (mut crossed, mut shown) = (0, 0);
+    for t in 0..160 {
+        let pad = match t {
+            60 => PadButton::Cross.mask(),
+            110 => PadButton::Circle.mask(),
+            _ => 0,
+        };
+        menu.step_field_session(&mut world, pad);
+        let mut i = inputs(&world, &menu, &font, Some(&table), Some(&chrome), &[]);
+        i.clip_by_window = true;
+        let f = shop_overlay_frame(&i, 1280, 720);
+        let [_, owners] = f.stacking.owner_homes();
+        let at = |id: usize| {
+            let (x, y, w, h) =
+                legaia_engine_ui::pause_menu::MenuRects::new(Some(&table)).frame_rect(id);
+            f.windows.iter().find(|e| e.home == [x, y, w, h])
+        };
+        let on = |e: &legaia_engine_ui::ui_layout::WindowElement| {
+            e.drawn[0] < 320 && e.drawn[0] + e.drawn[2] > 0
+        };
+        crossed += usize::from(
+            at(41).is_some_and(|e| on(e) && e.drawn[0] < 0) && at(42).is_some_and(|e| !on(e)),
+        );
+        for (d, home) in f.sprites.iter().zip(&owners) {
+            let Some(e) = home.and_then(|h| f.windows.iter().find(|e| e.home == h)) else {
+                continue;
+            };
+            assert_eq!(d.dst.2 > 0, on(e), "frame {t}: {d:?} of {e:?}");
+            shown += usize::from(d.dst.2 > 0);
+        }
+    }
+    assert!(shown > 0 && crossed > 0, "shown {shown} crossed {crossed}");
 }
 
 /// Leaving the shop slides its windows back out and prints nothing: retail's
@@ -545,4 +613,20 @@ fn submode_panels_are_layout_windows_with_their_slide() {
     assert_eq!(home[0].drawn, home[0].home);
     assert!(home[0].side.is_none());
     assert_eq!(home[0].home, sliding[0].home);
+}
+
+/// The field readout stands beside a place-name plate: a text balloon is no
+/// term of the suppress gate, nor of the rearm arm.
+#[test]
+fn a_text_balloon_leaves_the_field_readout_up() {
+    use legaia_engine_world_views::world_map_panel_host::{
+        field_hud_rearm_held, field_hud_suppressed,
+    };
+    let mut w = legaia_engine_core::world::World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.cutscene.text_balloon = Some(legaia_engine_dialog::text_balloon::TextBalloon::spawn(
+        b"Ancient Wind Cave",
+    ));
+    assert!(!field_hud_suppressed(&w, false));
+    assert!(!field_hud_rearm_held(&w));
 }

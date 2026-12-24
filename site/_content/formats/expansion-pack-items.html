@@ -9,7 +9,7 @@
   <dl class="kv">
     <dt>File</dt><dd><code>items.toml</code> at the pack root; optional.</dd>
     <dt>Declares</dt><dd><code>item</code>, <code>item_set</code> and <code>shop</code> ids.</dd>
-    <dt>Storage</dt><dd>Beside the retail bag, keyed by item id; saved as tail record <code>4</code> of the pack's <code>LXP1</code> <a href="expansion-pack-quests.html#saves">expansion block</a>.</dd>
+    <dt>Storage</dt><dd>Beside the retail bag, keyed by item id; saved as tail record <code>4</code> of the pack's <code>LXP1</code> <a href="expansion-pack-saves.html">expansion block</a>.</dd>
     <dt>Screens</dt><dd>The pack item screen (shop counter, bag, equip compare) and the Journal's Items page.</dd>
     <dt>Parser</dt><dd><code>legaia_expansion_format::items</code> (also <code>ItemRef</code>, the retail-or-pack item reference).</dd>
     <dt>Runtime</dt><dd><code>legaia_engine_expansion::{items, item_screen}</code>; <code>engine-core</code>'s <code>world::expansion_items</code> wires them to the <code>World</code>.</dd>
@@ -228,7 +228,7 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
 
 <section class="doc-section" id="saves" data-doc="saves">
   <h2>Saves</h2>
-  <p>The pack bag and worn gear are part of the pack's progress, so they save, park and adopt with it (<a href="expansion-pack-quests.html#saves">the expansion block</a>). They are tail record <code>4</code> of that block:</p>
+  <p>The pack bag and worn gear are part of the pack's progress, so they save, park and adopt with it (<a href="expansion-pack-saves.html">the expansion block</a>). They are tail record <code>4</code> of that block:</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">tag 04</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">+1</span><span class="bm-name">bag count</span><span class="bm-size">u16</span></div>

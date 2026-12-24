@@ -306,8 +306,8 @@ impl FadeState {
 ///
 /// PORT: FUN_80024E80
 ///
-/// Live: the field walk-on warp's two fades (`World::arm_field_warp` and
-/// its held-back fade-in, retail `FUN_801D58F0`, which passes `id = 0` -
+/// Live: the field walk-on warp's two fades (`World::arm_field_warp`,
+/// the fade-in on its start delay beside the ramp down, retail `FUN_801D58F0`, which passes `id = 0` -
 /// `move a1,zero` at `0x801D593C`) and the summon band's flash-in / -out
 /// (`World`'s battle-action host).
 pub fn spawn_fade(seat: &mut Option<FadeState>, template: &FadeTemplate, id: i16) {

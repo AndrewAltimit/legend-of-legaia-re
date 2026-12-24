@@ -19,10 +19,17 @@ impl PlayWindowApp {
     ) -> Vec<(usize, legaia_tmd::mesh::VramMesh)> {
         self.take_object_morph_rebuilds();
         let dirty = self.session.host.world.take_morph_dirty_slots();
-        if dirty.is_empty() {
+        // An upload leaves every mesh at rest. A mid-scene one (a scripted
+        // model swap, a switch of look) finds morphs a script holds, whose
+        // lanes no longer move and so are not in the dirty set.
+        let restage = std::mem::take(&mut self.field_morph_restage);
+        if dirty.is_empty() && !restage {
             return Vec::new();
         }
         let mut slots: Vec<usize> = dirty.iter().map(|&(s, _)| s).collect();
+        if restage {
+            slots.extend(0..self.field_pack_mesh_idx.len());
+        }
         slots.sort_unstable();
         slots.dedup();
         let mut rebuilds = Vec::new();

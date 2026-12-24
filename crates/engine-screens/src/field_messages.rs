@@ -89,9 +89,8 @@ pub fn commit_text_balloon_measure(world: &mut World, font: &legaia_font::Font) 
 }
 
 /// The widescreen UI layout leaves the message layer where it is drawn this
-/// frame: the overworld map display's place labels and compass letters are
-/// projected (each on its world point, the compass on its plate, which is a
-/// screen primitive), not windows.
+/// frame: the overworld map display's place labels are projected (each on its
+/// world point), not windows.
 ///
 /// Placed as message windows, the labels were scaled and moved to the
 /// frame's top and bottom edges by the dialogue rules, away from the points
@@ -143,10 +142,10 @@ pub fn field_message_frame(
     }
 
     // The overworld map display (retail game mode `0x0D`, PROT 0981's label
-    // pass): one box per discovered place, then the compass letters.
+    // pass): one box per discovered place. The compass letters are the
+    // panel's own primitives (`world_map_labels::map_display_prims`).
     let labels = crate::world_map_labels::map_display_labels_now(world);
-    let marks = crate::world_map_labels::map_display_compass_marks(world);
-    if !labels.is_empty() || !marks.is_empty() {
+    if !labels.is_empty() {
         let rows: Vec<ui::MapLabelDraw<'_>> = labels
             .iter()
             .map(|l| (l.name.as_slice(), l.sx, l.sy))
@@ -158,8 +157,6 @@ pub fn field_message_frame(
         }
         out.stage_texts
             .extend(ui::map_label_text_draws_for(font, &rows));
-        out.stage_texts
-            .extend(ui::map_compass_text_draws_for(font, &marks));
     }
 
     // The tile board's quit prompt (walk-SM state 5): the field overlay's own
@@ -192,7 +189,7 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.incense_notice_mark() {
-                push_notice_mark(
+                ui::push_page_mark(
                     &mut out.sprites,
                     ui::notice_mark_sprite(
                         legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
@@ -226,7 +223,7 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.art_notice_mark() {
-                push_notice_mark(
+                ui::push_page_mark(
                     &mut out.sprites,
                     ui::notice_mark_sprite(
                         legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
@@ -257,7 +254,7 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.genesis_notice_mark() {
-                push_notice_mark(
+                ui::push_page_mark(
                     &mut out.sprites,
                     ui::notice_mark_sprite(
                         legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
@@ -295,15 +292,6 @@ pub fn field_message_frame(
         ));
     }
     out
-}
-
-/// A notice painter's page mark is a `FUN_8002B994` kind-1 call, whose quad
-/// shows 15 texels over 16 pixels (`ui::cursor_prim_texel_span`), as the
-/// pager's own mark does.
-fn push_notice_mark(out: &mut Vec<SpriteDraw>, d: SpriteDraw) {
-    let (body, edge) = ui::cursor_prim_texel_span(d);
-    out.push(body);
-    out.extend(edge);
 }
 
 /// The live dialog source for these inputs
@@ -424,7 +412,7 @@ mod tests {
         // The painter's page mark at `(x + w - 0x10, y - 2)`, on top.
         // It is the cursor primitive's quad: 15 texels over 16 pixels.
         let mut mark = Vec::new();
-        push_notice_mark(
+        ui::push_page_mark(
             &mut mark,
             ui::notice_mark_sprite(
                 legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON[0],

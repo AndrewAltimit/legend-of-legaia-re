@@ -11,7 +11,6 @@ These are engineering work and not open questions about the retail game, which a
 |---|---|
 | battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](host-pair-findings.md#the-cross-mesh-blend-merge)). |
 | the clean frame's near plane | The two hosts test a vertex within ten buckets of the eye at the near plane ([renderer-port](../../subsystems/renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)), but the planes still differ (view depth `PSX_NEAR` against about half of it), a band no measured frame reaches. |
-| a light sheet under its lamp | `koin6`'s sunbeam mesh (pack `25`) stands edge-on to a lamp, and one host's shadow map takes a tile of shade from it that the other's does not (`koin6_walk` `0.2%` to `0.4%` of a lit frame, nothing with lamp shadows off). A vertical move of a unit puts the tile in or out on either host. |
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio/bgm-control.md`](../../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)). |
 
 ## By choice or by platform
@@ -39,7 +38,7 @@ These are engineering work and not open questions about the retail game, which a
 |---|---|
 | lit rows under the palette collapse | Both hosts run a lit row's shaded colour through the prologue's packet sepia, which the light kernel's output never meets in retail ([light-source rows](decisions-field-render.md#light-source-rows-in-a-graded-scene)). |
 | near-black frames on a slow rasteriser | A door's fade is about 80 ticks of dark frames on both hosts; the page drains at most four ticks a display frame and drops the rest, so on SwiftShader the fade lasts seconds of wall time. |
-| black frames in a recording | A multisampled canvas copied straight after its draws comes back black on a share of frames while the buffer holds the frame ([black copies](host-pair.md#black-copies-of-a-multisampled-canvas)). |
+| black frames in a recording | On NVIDIA's GLES driver a multisampled canvas is shown and copied black on a few frames in a hundred, so the page asks for no multisampling there ([black copies](host-pair.md#black-copies-of-a-multisampled-canvas)). |
 | a dialogue blip, a door cue, a footstep | Not retail: the pager cues only its picker, a scene change cues nothing, and walking is silent ([`sfx-table.md`](../../formats/sfx-table.md#the-dialog-box-cues-its-picker-not-its-text)). |
 
 ## Differences that have been resolved
@@ -102,8 +101,11 @@ threshold of `32`, from `78`.
 ### The fishing pond rings
 
 The pond's rings are default-arm parts on the water plane (`y = 0`), coplanar with the ground cell
-under them. Retail links a ground cell at `(max SZ >> 5) + 2`, behind the ring's own link, so the
-ring paints over it. A PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the lure's
+under them. Retail links a ground cell at `(max SZ >> 5) + 2` and the lure's ring ten buckets nearer
+than its own depth (the seat's `+0x10 | 0x800000`), so the ring paints over the water. The page
+takes each ring's link from `play_mg_fishing_ripple_link_runs`. A clean frame tests depth per pixel,
+where the heaving water would cover a ring lying on its plane, so both hosts draw every ring under
+the clean near shift (`DRAW_ORDER_NEAR_CLEAN`, the page's `cleanWord`). A PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the lure's
 rings bright (TSB `0xC83F`, ABR `1`, packet colour `103`). The page's single-mesh pond had no
 ground refs, so each cell was depth-tested per pixel and the ring failed the test; on the
 `fishing` pair's tick `211` the ring was missing on the page only.

@@ -82,6 +82,9 @@ or cpal, so it builds for native and `wasm32` alike.
 - `move_strip` - the draw half of the move-VM extension's scanline strip
   emitter (sub-op `0x2C`, `FUN_801D31B0`): project, run
   `legaia_engine_vm::move_ext_strip::emit_strip`, return screen prims.
+- `sky_fill` - continues a scene's sky past its own edge on a view wider than
+  4:3, by reflecting the shell in the plane through the eye and its visible end
+  ([widescreen.md](../../docs/subsystems/renderer-port/widescreen.md)).
 - `shatter` - the shatter renderer (`FUN_80029888` per object,
   `FUN_80029DD8` per primitive): each triangle spins about its own centroid
   and flies from the burst centre, with the flag rows' shrink, hold and sweep
@@ -120,6 +123,10 @@ or cpal, so it builds for native and `wasm32` alike.
   strength's RCAS weight, and SMAA's area and search lookup tables,
   generated rather than embedded; the passes are host code (`engine-render`'s
   `renderer/post_fx.rs`, the play page's `site/js/webgl-post-fx.js`).
+- `quality_ladder` - when a play host steps its own picture down on a slow
+  graphics card (not retail): the decision alone, over drawn frames' gaps.
+  The desktop window's *Automatic quality* applies it; the play page's
+  `site/js/play-quality-ladder.js` has the same constants, by a unit test.
 - `ssao` - the ambient-occlusion enhancement's constants and per-sample
   law (not retail): view-space reconstruction, sample spiral, Alchemy term,
   depth-aware blur, and the contact-shadow march toward enhanced

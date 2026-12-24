@@ -1,0 +1,226 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; summon and art files: streaming and playback</div>
+  <h1>Summon and art files: streaming and playback <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">The slots of <a href="summon-readef.html"><code>summon.dat</code> and <code>readef.DAT</code></a> are read from the CD in the middle of a battle, while the cast animation plays. This page describes who asks for a slot and when, how the creature in it is animated, how the movement archives of the party&rsquo;s arts are used, and which enemies have a group of their own.</p>
+</header>
+
+<section class="doc-section" id="streaming">
+  <h2>Reading a slot</h2>
+  <h3 id="streaming-detail">Stream state machines</h3>
+  <p>The battle scene loader (<code>FUN_800520F0</code>) case <code>0xFF</code> dispatches the streaming handler <code>FUN_801F17F8</code> each frame. Two coupled state machines live in the battle context at <code>*0x8007BD24</code>:</p>
+  <ul class="bullets">
+    <li><p>Transfer SM (<code>+0x26B</code> request byte, <code>+0x26C</code> stage). Stage 1 opens the file selected by bit 7 of <code>(request - 1)</code> (set &rarr; <code>summon.dat</code>, clear &rarr; <code>readef.DAT</code>) and seeks <code>((request - 1) &amp; 0x7F) * 0x10800</code> bytes past the entry start (<code>FUN_80055A5C</code> &rarr; <code>FUN_8003E964</code>, sector-granular relative to the <code>FUN_8003E8A8</code>-saved base MSF).</p><p>It then reads <code>0x10800</code> bytes into <code>*0x8007BD74</code> (<code>FUN_800559EC</code> &rarr; <code>FUN_8003E800</code>); stage 2 closes. <code>FUN_80055B4C(slot)</code> arms a request (<code>+0x26B = slot + 1</code>).</p></li>
+    <li>Applier SM (<code>FUN_801F12D0</code>, <code>+0x276</code> stage, <code>+0x277</code> base slot byte): odd stages request slots <code>base</code>, <code>base+1</code>, <code>base+2</code>, <code>base+3</code>; even stages consume the arrived slot.</li>
+  </ul>
+  <details class="disclosure" id="aux-slot-the-loader">
+    <summary>Disassembly: the transfer's open, seek and read</summary>
+    <div class="disclosure-body">
+      <p><code>FUN_801F17F8</code> (PROT 0898 file <code>+0x22FE0</code>) opens the file through the raw CD API rather than the <code>FUN_8001FC00</code> / <code>FUN_8001E54C</code> streaming pair, and seeks by slot index:</p>
+<pre><code>801F1928  addiu a0,a0,0x64cc      ; "\data\battle\readef.DAT"
+801F1928  jal   0x800558fc
+801F192C  _addiu a3,zero,0x380    ; raw TOC index (= extraction 894)
+801F1948  sll   a1,v0,5           ; slot = ctx[+0x26B] - 1
+801F194C  addu  a1,a1,v0          ; a1 = slot * 33
+801F1950  jal   0x80055a5c        ; seek
+801F1954  _sll  a1,a1,0xb         ; a1 = slot * 33 * 0x800 = slot * 0x10800
+801F1964  lw    a1,-0x428c(v0)    ; destination = *0x8007BD74
+801F196C  jal   0x800559ec        ; read 0x10800 bytes</code></pre>
+      <p><code>addiu/ori rt,zero,0x37F|0x380</code> adjacent to a <code>jal</code> occurs in exactly one image disc-wide - PROT 0898, file <code>+0x230DC</code> and <code>+0x23114</code>, the two arms above. <code>FUN_801F17F8</code> has two call sites, both SCUS (<code>0x8004E62C</code> inside <code>FUN_8004E568</code>, and <code>0x80052750</code> inside the battle scene loader <code>FUN_800520F0</code>).</p>
+    </div>
+  </details>
+
+  <h3 id="request-sites">Request sites</h3>
+  <p>Three sites feed the state machines (decomps <code>overlay_battle_action_801daba4.txt</code>, <code>overlay_battle_action_801e295c.txt</code>). The cast-time site is <a href="summon-readef.html#slot-math">the formula from action id to slot</a>; the other two decide which <a href="#me-archives">"ME" archive</a> is resident when.</p>
+  <ul class="bullets">
+    <li><p>Per turn, the initiative scheduler <code>FUN_801DABA4</code> seeds <code>+0x277</code> with the acting entity's group base and sets <code>+0x276 = 1</code>. A party actor's base is <code>3*(char−1)</code> from <code>DAT_8007BD10</code>; an enemy actor's is <code>3 * monster_record[+0x1C]</code> (each monster record carries its readef group byte at <code>+0x1C</code>); an AI-delegated party attacker substitutes the delegate's group.</p><p>For readef groups the applier stops after <code>base+1</code>, leaving the character's <strong>main "ME" archive</strong> resident for the turn.</p><p>The group's first slot is a texture page, uploaded like a monster group's. Vahn's is a developer placeholder; Noa's is the blue whirlpool and palette her Frost Breath's floor parts draw through. Without the party turn's upload those parts sample the last monster's page, and the ice pillar comes out green.</p></li>
+    <li><p>At battle end, the win-pose staging requests slot <code>3*char + 2</code> (the <strong>base "ME" archive</strong>) directly through <code>FUN_80055B4C</code>, bypassing the applier. Two places do it: <code>FUN_801DABA4</code>'s no-living-enemy branch and <code>FUN_801E295C</code>'s victory arm.</p><p>The victory arm re-rolls <code>ctx+0x13</code> onto a living party member <strong>only when the acting actor is dead</strong>; a living acting actor skips the re-pick at <code>0x801E6690</code>. This gap causes the enemy-ally charm softlock (<a href="../subsystems/battle.html">battle</a>).</p><p>The archive-side consequence - win-pose records read the base archive, everything else the main - is in <a href="battle-data-pack-animations.html#art-bank-me-stream-archives-readef-dat">battle data pack &sect; "ME" stream archives</a>.</p></li>
+    <li>At cast time, case <code>0x32</code> of <code>FUN_801E295C</code> writes the base byte at <code>0x801E49E4</code>.</li>
+  </ul>
+  <h4 id="aux-slot-the-cast-band-requests-no-slot">Cast modules</h4>
+  <p>The base slot byte is written only by <code>FUN_801E295C</code> case <code>0x32</code> (<code>0x801E49E4</code>) and by <code>FUN_801DABA4</code>. The per-spell cast modules, slot-B modules <code>0903..0966</code>, originate no request:</p>
+  <ul class="bullets">
+    <li>zero <code>jal 0x80055b4c</code>, zero references to <code>*0x8007BD74</code>, and zero stores with immediate <code>0x26B</code>, <code>0x26C</code>, <code>0x276</code> or <code>0x277</code> anywhere in the band;</li>
+    <li>their only contact with the streaming machine is one <code>lbu v0,0x276(&lt;ctx&gt;)</code> <strong>read</strong> per image in <code>0903..0934</code> - a poll for completion before <code>jal 0x801F19EC</code> installs the actor record;</li>
+    <li>the same search does find 34 <code>jal 0x801F19EC</code> in those images, which shows that it covers the band.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="animation">
+  <h2>Creature meshes and animation</h2>
+  <p>A summon creature is drawn the way a monster is: a TMD mesh posed by per-part keyframe streams. Where the mesh and the streams come from depends on the band.</p>
+
+  <h3 id="creature-mesh">Mesh source</h3>
+  <ul class="bullets">
+    <li><p>Base and evolved-Seru summons (<code>0x81..=0x95</code>) reuse an ordinary enemy creature's mesh: the actor-record TMD is <strong>byte-identical</strong> to a record in the <code>battle_data</code> monster archive (PROT 867, extraction 867). Matching each group's actor-record TMD against the archive by longest-common-prefix recovers the full spell &rarr; creature map (e.g. Gimard <code>0x81</code> &rarr; archive id 10; the otherwise capture-less evolved legs <code>0x90</code> &rarr; Kemaro 144, <code>0x91</code> &rarr; Spoon 147).</p><p>The texture pool is byte-identical too, so an evolved cast seats its own evolved body (Gola Gola, not Gimard), colours included.</p></li>
+    <li><p>The big-summon block <code>0x9A..=0xA0</code> instead carries a <strong>bespoke mesh</strong>: its actor-record TMD byte-matches no archive record, so those seven summons are not reused enemy bodies, and the creature-id route resolves nothing for them.</p><p>Their mesh is still the actor record's own TMD; what moves out of the record is the <em>texture pool</em> and the <em>per-part entries</em>, both of which live in the group's third (raw) slot. See <a href="../reference/open-rev-eng-threads.html">open rev eng threads</a> (Seru-magic summon visual).</p></li>
+  </ul>
+  <p>The map lives in <code>legaia_actor_formats::summon_creatures</code> and is byte-validated by the disc-gated <code>summon_creature_tmd_map_real</code>. Both play hosts seat the body through <code>engine-effects::summon::summon_spawn_asset</code>: the archive twin where one exists, the cast's own record (<code>parse_cast</code>) otherwise, which covers the high block <code>0x99..=0xA0</code>.</p>
+
+  <h3 id="part-anim-detail">Per-part animation entries</h3>
+  <p id="part-anim-per-part-animation-entries">The actor record's <code>+0x4A</code> count and <code>+0x4C</code> offset table are the <strong>same shape as the monster archive's <code>magic_count</code> / spell-offset array</strong>. Each entry they point at is a per-action <a href="monster-animation.html">monster-animation</a> record:</p>
+  <ul class="bullets">
+    <li>its packed keyframe stream sits at entry <code>+0x8C</code>: <code>[u8 parts][u8 frames]</code>, then <code>frames × parts</code> nine-byte TRS records, decoded by the same <code>FUN_8004998C</code> bit layout;</li>
+    <li>its playback-rate byte is at <code>+0x78</code>.</li>
+  </ul>
+  <p>That is why a cast's animation plays through the ordinary battle rigid-TRS draw and needs no separate decoder.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The offsets' base differs by band</p>
+    <p>The per-part offsets are relative to a different base in each band. A parser that uses one base for all of them misreads the seven big summons.</p>
+  </aside>
+  <ul class="bullets">
+    <li><code>0x81..=0x99</code> (three-slot groups): relative to the <strong>actor-record slot</strong> itself. The streams tile the slot contiguously - each entry's stream ends exactly where the next entry begins, and the last one ends exactly at the record's <code>rec[2]</code> texture-pool offset.</li>
+    <li><code>0x9A..=0xA0</code> (four-slot groups): relative to the group's <strong>raw slot part pool</strong> (<code>+0x81E0</code>), the "off-band fixup arm". Every offset in the corpus lands inside the pool's <code>0x8620</code> bytes and the streams tile it the same way.</li>
+  </ul>
+  <p>Parser: <code>legaia_actor_formats::summon_readef::parse_cast</code>, which returns the cast's mesh (as a <code>MonsterMesh</code>, so <code>battle_render_mesh</code> applies), its clips, its element, its attack name and the group's FX texture slots. The site's <code>magic.html</code> summon viewer is built on it.</p>
+
+  <h3 id="clip-morphs">Clip morphs in an actor record</h3>
+  <p>A cast's part entries name <a href="monster-animation.html#clip-morphs">clip-morph lanes</a> at <code>+0x04</code> / <code>+0x08</code> exactly as a monster's do, and the words past the record's <code>+0x4C</code> table resolve them: <code>actor[(index + part_count + 0x12) * 4]</code> is an offset into the actor-record slot.</p>
+  <p>The morph bytes sit in the record even for the four-slot groups, whose part entries live in the raw slot's part pool. A RAM image of Ozma's arm 21 holds the resolved pointer to clip 3's envelope <code>(25, 28, 255, 255)</code>.</p>
+  <p>The lanes are what change a creature's silhouette mid-cast: Ozma's shoulder shell draws out into its spikes on clip 3's lane 1 (three records) from frame 25, and Terra's clip 1 names two lanes. Viguro, Orb, Freed, Mushura, Aluru, Kemaro, Juggernaut and the Item-band twins carry lanes as well.</p>
+  <p>Parser <code>summon_readef::parse_cast</code> (<code>SummonCast::clip_morphs</code>); <code>engine-session::battle_stage</code> installs the table on the creature's seat, and both hosts blend it through <code>World::battle_morphed_tmd</code>.</p>
+
+  <h3 id="big-summons">The seven big summons</h3>
+  <p id="actor-record-the-seven-big-summons">Each row's id is pinned by two independent reads of its own actor record: the inline ASCII attack name at <code>rec[0]</code>, and the element byte at <code>+0x1D</code>. Both agree with the curated summon table in <a href="../reference/gamedata.html">gamedata</a>, so the labels do not depend on an assumed order. Mirrored at <code>engine-effects::summon::BIG_SUMMONS</code>; asserted by <code>summon_view_real</code>.</p>
+  <table id="actor-record-detail">
+    <thead><tr><th>Spell id</th><th>Summon</th><th>Attack name (<code>rec[0]</code>)</th><th>Element byte (<code>+0x1D</code>)</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x9A</code></td><td>Palma</td><td>Meteor Cluster</td><td>0 earth</td></tr>
+      <tr><td><code>0x9B</code></td><td>Mule</td><td>Deep Avalanche</td><td>1 water</td></tr>
+      <tr><td><code>0x9C</code></td><td>Horn</td><td>Resurrector</td><td>5 light</td></tr>
+      <tr><td><code>0x9D</code></td><td>Jedo</td><td>Deadly Promise</td><td>6 dark</td></tr>
+      <tr><td><code>0x9E</code></td><td>Meta</td><td>Inferno</td><td>2 fire</td></tr>
+      <tr><td><code>0x9F</code></td><td>Terra</td><td>Queen Twister</td><td>3 wind</td></tr>
+      <tr><td><code>0xA0</code></td><td>Ozma</td><td>Voltagor</td><td>4 thunder</td></tr>
+    </tbody>
+  </table>
+  <p>All seven play in the browser on the <a href="../magic.html">Seru magic &amp; summons</a> page, decoded from your own disc.</p>
+</section>
+
+<section class="doc-section" id="me-archives">
+  <h2>Art "ME" archives</h2>
+  <p id="me-art-me-stream-archive-slot-readef-groups-0-3">The aux slots of <code>readef.DAT</code> groups 0..3 - slots <code>3*char + 1</code> and <code>3*char + 2</code> for char = Vahn / Noa / Gala / Terra - carry the player <strong>art-animation keyframe-stream archives</strong> at the slot head. Slot <code>3*char</code> is the group's non-ME (texture) slot.</p>
+  <div class="byte-map" role="img" aria-label="ME archive: the two magic bytes M and E, a count byte, count 16-bit entry sizes whose bit 15 flags compression, then the bodies back to back">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">'M' 'E'</span><span class="bm-size">magic</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">count</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off">+3</span><span class="bm-name">entry_sizes[count]</span><span class="bm-size">u16 &times; count, bit 15 = compressed</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:8"><span class="bm-off">&hellip;</span><span class="bm-name">bodies back to back</span><span class="bm-size">sum of sizes</span></div>
+  </div>
+  <p>The fields are the magic <code>'M' 'E'</code>, a <code>u8 count</code>, <code>u16 entry_sizes[count]</code> and the concatenated bodies. The low 15 bits of each size sum to the body offsets; bit 15 selects channel-delta decompression (<code>jal 0x8002A9CC</code>) over a verbatim copy.</p>
+  <p>Every retail entry decompresses through the channel-delta codec <code>FUN_8002A9CC</code> into a packed <code>[u8 parts][u8 frames][9-byte TRS]</code> stream. The art-bank side is decoded in <a href="battle-data-pack.html">battle data pack &sect; "ME" stream archives</a> (player battle files). Parser <code>legaia_actor_formats::me_archive</code>; the side-band classifier reports these as <code>SlotKind::MeArchive</code>.</p>
+  <p>On every retail art slot the bytes between the archive's last body and the <code>0x10800</code> slot boundary are zero padding. The reader walks only the size chain, so an archive re-authored in place may grow into that tail freely.</p>
+
+  <h3 id="aux-slot-detail">Consumer</h3>
+  <p>The slot that the <code>base+1</code> case streams for these groups is an <strong>indexed keyframe-stream archive</strong>. It is attached to the art record's <code>+0x88</code> instead of being uploaded as a texture. One routine reads it:</p>
+  <ul class="bullets" id="aux-slot-the-consumer-and-why-the-set-is-closed">
+    <li>The reader: <code>FUN_8002B28C</code> has one <code>jal</code> disc-wide, at <code>0x8004BCC8</code> in the anim commit <code>FUN_8004AD80</code>, which passes the <code>*0x8007BD74</code> streaming buffer (loaded at <code>0x8004BCA8</code>) as the archive. Its own body gives the format above.</li>
+    <li>What it produces: the selected entry is expanded into the scratch at <code>gp[0xA24]</code> (<code>0x8007BD3C</code>), and that scratch pointer becomes the art entry&rsquo;s <code>+0x88</code> keyframe-stream pointer - the same field a monster archive fills from its own inline <code>+0x8C</code> stream.</li>
+    <li>There are no other readers. <code>*0x8007BD74</code> has <strong>twelve</strong> references on the disc, and the load at <code>0x8004BCA8</code> is the only one outside the applier that reads the content.</li>
+    <li>The negative half: the applier's stage 4 refuses to upload the low band as a texture, because bases <code>0x00/0x03/0x06/0x09</code> (groups 0..3) fail both of its range tests (<code>sltiu v0,v1,0x42</code> at <code>0x801F1500</code>, <code>addiu v0,v1,-0xc</code> / <code>sltiu v0,v0,0x2b</code> at <code>0x801F1508</code>).</li>
+  </ul>
+  <details class="disclosure">
+    <summary>Provenance: the twelve references and the read at <code>0x8004BCA8</code></summary>
+    <div class="disclosure-body">
+      <p>The twelve references to <code>*0x8007BD74</code> (<code>find-gp-relative-refs.py --va 0x8007bd74 --prot</code>, 1234 images: SCUS and the 1233 PROT entries) are:</p>
+      <ul class="bullets">
+        <li>the writer + its sibling derivation in <code>FUN_800513F0</code>;</li>
+        <li>three <code>FUN_80017B94</code> free calls;</li>
+        <li>five applier-side texture / raw uploads in <code>FUN_801F12D0</code> + the DMA destination in <code>FUN_801F17F8</code>;</li>
+        <li>the actor-record install at <code>0x801F19F8</code>;</li>
+        <li>the content read at <code>0x8004BCA8</code> inside <code>FUN_8004AD80</code>.</li>
+      </ul>
+<pre><code>8004BC8C  lw   a1,0xa24(gp)        ; decode scratch = 0x8007BD3C
+8004BC9C  sw   a1,0x88(v0)         ; art entry's +0x88 stream pointer
+8004BCA0  lbu  v1,0x1da(s1)        ; staged anim id
+8004BCA8  lw   a0,-0x428c(a0)      ; the streamed slot
+8004BCC4  lbu  a2,-0xcf6(v0)       ; the art record's stream-source byte
+8004BCC8  jal  0x8002b28c</code></pre>
+    </div>
+  </details>
+
+  <h3 id="aux-slot-group-3-is-decoded-and-the-seat-gate-is-what-decides-it">Group 3</h3>
+  <p>The ME read is gated to party seats <code>0..2</code>: <code>sltiu v0,s3,0x3</code> / <code>beq v0,zero</code> at <code>0x8004B6F0</code>/<code>0x8004B6F4</code> skips the whole block for seat <code>&gt;= 3</code>, and the block containing <code>0x8004BCC8</code> has a single predecessor chain from there.</p>
+  <p>So <code>FUN_801DABA4</code> can seed <code>ctx+0x277 = 3*(char - 1)</code> for char 4 and stream slots 10/11 that nothing decodes - unless char 4 occupies a seat below 3. It does: sweeping <code>DAT_8007BD10[seat]</code> over the save-state corpus finds char 4 at seat 1 in one state (a Terra-in-party battle), so readef group 3's archives are decoded there and the group is not a dead lane.</p>
+</section>
+
+<section class="doc-section" id="readef-groups">
+  <h2>readef.DAT's enemy groups</h2>
+  <p><code>readef.DAT</code>'s 78 slots are 26 three-slot groups. Groups 0..3 double as the four characters' "ME" groups; an enemy's turn streams the group its monster record names.</p>
+
+  <h3 id="me-which-monsters-name-which-readef-group">Monsters and readef groups</h3>
+  <p>A monster record's <code>+0x1C</code> is the group index (<code>legaia_actor_formats::monster_archive::MonsterRecord::readef_group</code>; disc-gated census in <code>crates/actor-formats/tests/monster_readef_group_real.rs</code>). Across the 186 populated records the byte never leaves <code>0..=25</code>, which is itself the check that the group reading is the right one: a base outside <code>0..=75</code> would seek past the end of the file.</p>
+  <table id="me-detail">
+    <thead><tr><th>Group (base)</th><th>Records</th><th>Who</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code> (<code>0x00</code>)</td><td>119</td><td>the roster default - no dedicated bank; <code>base &lt; 0x0C</code> also skips the second upload, so nothing but slot 0 streams</td></tr>
+      <tr><td><code>3</code> (<code>0x09</code>)</td><td>5</td><td>the flying-insect family (Evil Fly / Death Wings / Demon Fly / Poisonous Worm / Moldy Worm)</td></tr>
+      <tr><td><code>4</code> (<code>0x0C</code>)</td><td>1</td><td>Dohati</td></tr>
+      <tr><td><code>6</code> (<code>0x12</code>)</td><td>13</td><td>the lizard / face family (Stone Lizard … Terror Face)</td></tr>
+      <tr><td><code>7</code> (<code>0x15</code>)</td><td>7</td><td>the undead family (Skeleton / Skull Knight / Dead Bone / Ghost Knight / Evil Shadow / Shade …)</td></tr>
+      <tr><td><code>8</code> (<code>0x18</code>)</td><td>1</td><td>Gizam</td></tr>
+      <tr><td><code>9</code> (<code>0x1B</code>)</td><td>3</td><td>Freed and its two variants</td></tr>
+      <tr><td><code>10</code> (<code>0x1E</code>)</td><td>3</td><td>Nova and its two variants</td></tr>
+      <tr><td><code>11</code> (<code>0x21</code>)</td><td>2</td><td>Xain, Cort (one of the multi-record boss set)</td></tr>
+      <tr><td><code>13</code> (<code>0x27</code>)</td><td>3</td><td>the Lippian family</td></tr>
+      <tr><td><code>14</code> (<code>0x2A</code>)</td><td>1</td><td>Gi Delilas</td></tr>
+      <tr><td><code>15</code> (<code>0x2D</code>)</td><td>4</td><td>Gilium (three variants) + Gaza</td></tr>
+      <tr><td><code>16</code> (<code>0x30</code>)</td><td>6</td><td>Iota + Puera (three variants each)</td></tr>
+      <tr><td><code>17</code> (<code>0x33</code>)</td><td>1</td><td>Zora</td></tr>
+      <tr><td><code>18</code> (<code>0x36</code>)</td><td>5</td><td>the Cort boss set</td></tr>
+      <tr><td><code>22</code> (<code>0x42</code>)</td><td>1</td><td>Songi</td></tr>
+      <tr><td><code>24</code> (<code>0x48</code>)</td><td>5</td><td>Mushrin / Mush Mush / Berserker (three variants)</td></tr>
+      <tr><td><code>25</code> (<code>0x4B</code>)</td><td>6</td><td>Gizam variants, Zeto, Slippery (three variants)</td></tr>
+    </tbody>
+  </table>
+  <p>Group 0 is the roster default (119 of 186 records); the rest are boss and creature-family banks. Groups <code>1</code>, <code>2</code>, <code>5</code>, <code>12</code>, <code>19</code>, <code>20</code>, <code>21</code> and <code>23</code> are named by no record. Groups <code>1</code> and <code>2</code> are two of the four <strong>party</strong> ME-archive groups (<code>3*(char-1)</code>), so an enemy naming them would stream a party archive; the other six are unreferenced through <code>+0x1C</code>.</p>
+
+  <h3 id="higher-readef-groups">Aux slots of the higher readef groups</h3>
+  <p id="me-the-higher-readef-groups-base-1-slot">The aux slots of the <strong>higher</strong> readef groups (the enemy-special bands) use the same slot kinds. Each is a texture slot or an actor record, depending on a condition in the applier.</p>
+  <p><code>FUN_801F12D0</code> stage 4 - the consumer of <code>base+1</code> - tests the base byte before uploading anything, before it looks at the slot. The second texture upload runs for <code>0x0C &lt;= base &lt;= 0x36</code> and for <code>base &gt;= 0x42</code>, and is skipped otherwise (<code>legaia_actor_formats::summon_readef::aux_slot_is_texture_upload</code>).</p>
+<pre><code>801f14f8  lbu   v1,0x277(v0)     ; base
+801f1500  sltiu v0,v1,0x42
+801f1504  beq   v0,zero,0x801f1518   ; base &gt;= 0x42 -&gt; upload
+801f1508  _addiu v0,v1,-0xc
+801f150c  sltiu v0,v0,0x2b
+801f1510  beq   v0,zero,0x801f163c   ; base outside 0x0C..0x36 -&gt; skip</code></pre>
+  <p>The gate partitions the file exactly, and the file's own content agrees slot for slot:</p>
+  <ul class="bullets">
+    <li>every readef group inside the gate holds a texture in <code>base+1</code>, the group's second texture page (CLUT row 490, page origin <code>x = 640</code>);</li>
+    <li>groups 0..3 (<code>base &lt; 0x0C</code>) hold the character ME archives;</li>
+    <li>the three groups the gate excludes from above - <code>base = 0x39</code>, <code>0x3C</code>, <code>0x3F</code>, i.e. action ids <code>0x14</code>, <code>0x15</code>, <code>0x16</code> - hold an <strong>actor record</strong> there instead.</li>
+  </ul>
+  <p>Those three records are byte-identical to the same group's <code>base+2</code> slot (slot pairs 58/59, 61/62 and 64/65 hash equal), which the applier never stages for a readef group because it stops at stage 4.</p>
+
+  <h4 id="streaming-is-not-installing">Streaming and installing</h4>
+  <p>The only routine that installs an actor record is <code>FUN_801F19EC</code>, which rebases the record's three header offsets in place and stores the buffer pointer at <code>0x801C9358</code>. That is <code>0x801C9348 + (seat - 3)*4</code> for <strong>seat 7</strong> - the same enemy-record table <code>FUN_801DABA4</code> reads <code>+0x1C</code> from at <code>0x801DB098</code> / <code>0x801DB0C8</code>, which is how a streamed record becomes the group byte the next turn resolves against.</p>
+  <p>Every one of <code>FUN_801F19EC</code>'s 34 callers disc-wide is a slot-B module in the <code>0903..0966</code> band (<code>find-address-word-refs.py 801f19ec --prot</code>: 34 <code>jal</code>, no word / <code>j</code> / branch / materialisation), and slot B is loaded for the <code>summon.dat</code> bands. So on a readef-band cast the <code>base+1</code> actor record arrives in <code>*0x8007BD74</code> and nothing reads it.</p>
+
+  <h3 id="element-change">Groups written by Element Change</h3>
+  <p>The census sweeps every LZS-decoded record in the PROT 0867 monster archive: <code>+0x1C</code> never takes the values 19, 20 or 21. Rogue's Element Change stores it at runtime instead.</p>
+  <ul class="bullets">
+    <li>PROT 0964's <code>0xAF</code> body writes <code>record[+0x1C] = roll + 0x13</code> on the first monster's record (<code>addiu v0,v0,0x13</code> / <code>sb v0,0x1c(v1)</code> at <code>0x801F8AAC..0x801F8AB4</code>), so the Rogue's next turn streams base <code>0x39</code> / <code>0x3C</code> / <code>0x3F</code> for Wind / Thunder / Flame.</li>
+    <li>A strike's arm 1 then calls <code>FUN_801F19EC</code> on that buffer: group 21's stone golem occupies the Rogue's seat during Rogue Flame.</li>
+    <li>A live run shows it: <code>ram</code> of a <code>rugi_rogue_pre_rogue_flame</code> run reads <code>ctx[+0x277] = 63</code>, enemy record <code>+0x1C = 21</code>, and seat 7's record pointer <code>0x801C9358</code> equal to the stream buffer.</li>
+  </ul>
+  <p>Parser: <code>summon_readef::parse_readef_creature</code>.</p>
+
+  <h3 id="unreferenced-groups">Unreferenced groups</h3>
+  <ul class="bullets">
+    <li>The AI spell picker <code>FUN_801E9FD4</code> reads the <em>first enemy seat</em>'s record byte directly - <code>lw v0,-0x6cb8(s1)</code> (<code>0x801C9348[0]</code>) then <code>lbu v0,0x1c(v0)</code> at <code>0x801EBB90</code> - and compares it against <code>0x17</code> (group 23), selecting a hardcoded action id for that arm. No retail record carries <code>0x17</code>, so that arm never fires from the shipped table.</li>
+    <li>The three groups' actor records are not unique to them: slots 58 / 59 / 71 are byte-identical, as are 64 / 65 / 68. So group 19's creature also sits in group 23's <code>base+2</code> slot and group 21's in group 22's (Songi's) , and the applier stops at stage 4 before it reaches those copies.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="effect.html">Effect bundles</a>
+    <a href="battle-data-pack.html">Player battle files</a>
+    <a href="monster-animation.html">Monster animation</a>
+    <a href="prot.html">PROT.DAT TOC</a>
+    <a href="../subsystems/effect-vm.html">Effect VM</a>
+    <a href="../subsystems/battle-action.html">Battle action SM</a>
+    <a href="spell-table.html">Spell table</a>
+    <a href="../magic.html">Seru magic &amp; summons</a>
+  </div>
+</section>

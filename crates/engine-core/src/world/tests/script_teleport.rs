@@ -240,3 +240,30 @@ fn an_object_record_is_read_at_the_placement_header_offsets() {
         (0x74 * 0x80 + 0x40, 0x56 * 0x80 + 0x40)
     );
 }
+
+/// A re-run section that turns its own actor (`CC <own id> 85 00 00 <bind>`)
+/// arms the turn on that placement instead of stopping at the acquire, and
+/// the arm's `sb zero,0x8b` (`0x801E2874`) starts the placement's parked
+/// ambient wait over.
+#[test]
+fn a_reseat_turns_its_actor_by_its_section_and_restarts_the_ambient_wait() {
+    let man = man_bytes_with_scripted_records(&[(
+        [0x00, 0, 0x03, 0x04],
+        vec![0x25, 0xCC, 0x00, 0x85, 0x00, 0x00, 0xF8, 0x50, 0x05, 0x21],
+    )]);
+    let mut world = World::new();
+    world.field_vm.channels_man = Some(std::sync::Arc::new(man));
+    let mut vm = legaia_engine_motion_vm::ambient_motion::AmbientMotion::new(0, 0);
+    vm.cursor = 0x0123;
+    vm.restart_wait();
+    assert_eq!(vm.cursor, 0x0100, "only the `+0x8B` byte is cleared");
+    let mut ctx = FieldCtx::default();
+    let code = [0x4C, 0xC3, 0x00];
+    let mut host = FieldHostImpl { world: &mut world };
+    let _ = vm::field::step(&mut host, &mut ctx, &code, 0);
+    assert!(
+        world.npcs.face_legs.contains_key(&0),
+        "the section's own turn is armed on the placement"
+    );
+    assert!(world.system_flag_test(5), "the section ran on past it");
+}

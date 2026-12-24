@@ -1,0 +1,81 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">guides</a> &middot; <a href="playing-and-viewing.html">playing the game</a> &middot; troubleshooting</div>
+  <h1>Troubleshooting</h1>
+  <p class="lede">What to do when the game or the launcher does not start, stops with an error, stays silent or ignores a key. For questions about the game itself, see the <a href="faq.html">player FAQ</a>.</p>
+</header>
+
+<section class="doc-section" id="starting">
+  <h2>The game does not start</h2>
+  <h3 id="ts-disc-refused">The launcher refuses my disc</h3>
+  <p>The launcher says what is wrong with the file. The common cases are a 2048-byte <code>.iso</code>, a compressed <code>.chd</code>, a disc from another region, and a download that stopped early. <a href="launcher.html#disc-check">Accepted discs</a> lists them all.</p>
+
+  <h3 id="ts-blocked">Windows or macOS blocks the program</h3>
+  <p>The release is not signed, so both systems ask before they run it the first time. The desktop apps guide has the steps for <a href="desktop-apps.html#windows">Windows</a> and <a href="desktop-apps.html#macos">macOS</a>.</p>
+
+  <h3 id="ts-launcher-wont-open">The launcher does not open</h3>
+  <p>A message box says what is wrong. The usual cause is a graphics driver that cannot draw the window, or a remote desktop session. Install the latest driver. On Linux the message uses the desktop's own dialog (<code>zenity</code>) or, without one, the terminal.</p>
+
+  <h3 id="ts-engine-wont-start"><code>Legend of Legaia</code> cannot start the engine</h3>
+  <p>The program starts <code>legaia-engine</code> from the <code>command-line-tools</code> folder beside it. Keep the program and the folder together. If the engine stops with an error, the message box shows the reason, and <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it.</p>
+
+  <h3 id="ts-broken-settings">The launcher says the settings file was broken</h3>
+  <p>If <code>launcher.toml</code> cannot be read, the launcher renames it to <code>launcher.toml.broken</code> (<code>.broken-2</code> and so on if there is already one) and starts as on the first run. Your old settings are in the renamed file, and you can copy them back by hand. Legaia Explorer does the same with its <code>settings.json</code>.</p>
+</section>
+
+<section class="doc-section" id="ts-game-stopped">
+  <h2>The game stopped with an error, or crashed</h2>
+  <p>The launcher comes back and says how the game ended. If the disc is missing, it asks for the disc.</p>
+  <h3 id="continue-after-crash">Continue where you were</h3>
+  <p>While you play, the game keeps a copy of itself, renewed every 20 seconds. After a crash the launcher says <em>The game crashed.</em> and <em>Play continues from just before it stopped.</em> Press <em>Play</em> to continue there, or <kbd>Delete</kbd> on <em>Play</em> to forget the copy.</p>
+  <p>The copy is <code>interrupted.lgsf</code> in the saves folder. It is made only while you could save: in the field or on the world map, outside a fight, a cutscene, a movie or an online room. A fight or cutscene therefore starts again from before it began. The copy is removed when you quit normally.</p>
+  <h3 id="report-a-crash">Report a crash</h3>
+  <ol>
+    <li>In the launcher, press <kbd>Ctrl</kbd>+<kbd>C</kbd> or click the help box. This copies how the game ended, the reason, the crash file and the end of the log, without the path of your home folder.</li>
+    <li>Paste it into your bug report.</li>
+  </ol>
+  <p><kbd>Ctrl</kbd>+<kbd>L</kbd> opens the crash file, or the log if there is none. If the launcher itself crashed, or a game started without it, the launcher shows this the next time it opens. During a game, use <em>Copy report</em> on the <kbd>F12</kbd> Tools page. Explorer has a <em>Copy report</em> button on its error banner.</p>
+  <h3 id="crash-files">The log and the crash file</h3>
+  <p>Both are in the saves folder.</p>
+  <dl class="kv">
+    <dt><code>legaia-engine-game.log</code></dt><dd>The full log. The launcher shows the reason from it, if there is one.</dd>
+    <dt><code>legaia-engine-last-crash.txt</code></dt><dd>What went wrong and where in the program, the thread, the version, and your graphics card and driver.</dd>
+  </dl>
+  <p>On Windows the crash file includes crashes inside a graphics driver. On Linux and macOS a crash in a driver leaves no such file, and neither does a crash that Windows itself ends at once. The launcher then shows only how the game ended.</p>
+  <p>If the game stopped within its first half minute, start it again. The first start prepares the game's graphics while it draws, and the start after one that did not finish does the two one after the other, which is slower and avoids some driver faults.</p>
+</section>
+
+<section class="doc-section" id="playing-problems">
+  <h2>Problems while playing</h2>
+  <h3 id="ts-no-encounters">No battles start</h3>
+  <p>Rim Elm and most scenes with a shop have no random encounters, as in the original. The desktop version shows <code>no random encounters in this scene</code> there. Go to the world map, or start with <code>--scene map03</code>. If battles do not start anywhere, check the <kbd>F7</kbd> cheat and the <code>--no-live-loop</code> option. You can also <a href="playing-and-viewing.html#battle-on-purpose">start a battle</a> directly.</p>
+
+  <h3 id="ts-no-sound">There is no sound</h3>
+  <p>In the browser, click or press a key on the page first. In the desktop version, check <em>Mute</em> (<kbd>F2</kbd>, which the game remembers) and <em>Master volume</em>, which starts at 25%.</p>
+
+  <h3 id="ts-slow">The game runs slowly</h3>
+  <p>If the graphics card cannot keep up, the game turns its heaviest effects off until you close it, and a line at the bottom of the picture says so. <em>Automatic quality</em> on the <kbd>F12</kbd> panel shows what is off and which graphics card is in use. On a laptop with two graphics chips, the game asks for the faster one, but Windows can overrule that under <em>Settings &gt; System &gt; Display &gt; Graphics</em>. The FAQ has <a href="faq.html#slow-desktop">more to try</a>.</p>
+
+  <h3 id="ts-key-does-nothing">A key does nothing</h3>
+  <ul class="bullets">
+    <li><kbd>F3</kbd>, <kbd>T</kbd>, <kbd>R</kbd> and <kbd>End</kbd> work only while you walk around.</li>
+    <li><kbd>Page&nbsp;Up</kbd> and <kbd>Page&nbsp;Down</kbd> do not work in some situations (<a href="playing-and-viewing.html#quick-save">quick save</a>).</li>
+    <li><kbd>Print&nbsp;Screen</kbd> may be taken by your desktop's own screenshot tool.</li>
+    <li>A setting that shows <em>Original</em> is controlled by <em>No enhancements</em> and does not change while that is on.</li>
+    <li>If you changed a key and cannot open the menu, reset the keys on the <kbd>F12</kbd> panel's <a href="playing-and-viewing-options.html#panel-keys">Keys page</a>.</li>
+    <li>The browser version uses <a href="playing-and-viewing.html#keyboard">different keys</a>.</li>
+  </ul>
+
+  <h3 id="ts-guessed-pad">The controller's buttons are wrong in the browser</h3>
+  <p>Browsers do not recognise every controller, especially Firefox on Linux. The game then says that the buttons are guessed. Set the wrong ones in <em>Key Config</em> (press Select on the pause menu's Options screen). They are stored for that controller.</p>
+  <p>If the page does not see the controller at all, press one of its buttons. A recognised controller has the browser's <code>standard</code> mapping. For others the page assumes the driver's button order and reads the D-pad from the hat.</p>
+</section>
+
+<section class="doc-section" id="systems">
+  <h2>Notes for one system</h2>
+  <h3 id="ts-linux">Linux: file windows and dropping files</h3>
+  <p>The file window uses the desktop's file-chooser portal. Without a portal, drop the file on the window or type its path.</p>
+  <p>On Wayland, the launcher and Legaia Explorer use XWayland, because the window library does not support dropping files on Wayland. Without XWayland (<code>DISPLAY</code> is not set), or with <code>LEGAIA_LAUNCHER_WAYLAND=1</code> or <code>LEGAIA_EXPLORER_WAYLAND=1</code>, they use Wayland directly, and you cannot drop files. The game itself uses the desktop's default.</p>
+
+  <h3 id="ts-windows">Windows: a console window flashes</h3>
+  <p>Start <code>Legend of Legaia.exe</code>, which opens <code>command-line-tools\legaia-engine.exe</code> without a console window. <code>legaia-engine.exe</code> is a console program, so a double-click on it shows a console for a moment. Set <code>LEGAIA_KEEP_CONSOLE</code> to keep it open.</p>
+</section>

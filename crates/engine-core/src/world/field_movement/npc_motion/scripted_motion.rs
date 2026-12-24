@@ -96,13 +96,35 @@ impl World {
     /// requests, would drop there and leave Vahn standing while Noa and Gala
     /// fly.
     ///
+    /// Move `0` stops the clip instead ([`Self::stop_npc_move`]).
+    ///
     /// REF: FUN_801DE840 (`0x801E1A8C..0x801E1A9C`), FUN_800204F8
     pub(crate) fn seat_npc_run_anim(&mut self, slot: u8, move_id: u8) {
-        if move_id != 0 {
+        if move_id == 0 {
+            self.stop_npc_move(slot);
+        } else {
             self.npcs.anim_cues.insert(slot, (1, move_id, Vec::new()));
             self.npcs.poked_cues.insert(slot);
             self.npcs.poke_flags.remove(&slot);
         }
+    }
+
+    /// A script's move `0` on NPC `slot` (`4C 51 .. 00`, `A2 <id> 00`):
+    /// `+0x5E = -2`, `+0x5C = 0`, and the consumer returns at once
+    /// (`blez a0,0x80020730` at `0x8002052C`). The clip pointer `+0x4C` and
+    /// the cursor `+0x68` keep what they held, so the actor stands on that
+    /// one frame until something writes a move. `town0d`'s shop-counter mat
+    /// (`P1[38]`, `4C 51 77 4D 00 00` in its spawn prologue) stands on the
+    /// header clip `81` at the frame the spawner's `rand()` picked: a save
+    /// state there reads `+0x5C = 0`, `+0x5E = -2` and `+0x68 = 0x40`.
+    ///
+    /// REF: FUN_801DE840 (`0x801E1A8C..0x801E1A9C`), FUN_800204F8
+    pub(crate) fn stop_npc_move(&mut self, slot: u8) {
+        self.npcs.anim_cues.remove(&slot);
+        self.npcs.poked_cues.remove(&slot);
+        self.npcs.poke_flags.remove(&slot);
+        self.npcs.clip_current.remove(&slot);
+        self.hold_npc_clip(slot);
     }
 
     /// A field-script write of NPC `slot`'s anim slot `+0x5C` - the `4C 51`
@@ -120,11 +142,8 @@ impl World {
     /// [`requested_move`]: legaia_engine_motion_vm::ambient_motion::AmbientMotion::requested_move
     /// REF: FUN_800204F8, FUN_80038158
     pub(crate) fn script_npc_move(&mut self, slot: u8, move_id: u8) {
-        if move_id == 0 {
-            return;
-        }
         if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
-            chan.vm.requested_move = Some(move_id);
+            chan.vm.requested_move = (move_id != 0).then_some(move_id);
         }
     }
 

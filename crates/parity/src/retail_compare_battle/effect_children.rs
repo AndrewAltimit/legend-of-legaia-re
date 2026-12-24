@@ -569,7 +569,7 @@ fn effect_tables(ram: &[u8]) -> Vec<(u32, Vec<EffectQuad>)> {
                     _ => None,
                 })
                 .collect();
-            Some((ot.start, quads))
+            Some((table_record_start(ram, ot.start), quads))
         })
         .collect()
 }

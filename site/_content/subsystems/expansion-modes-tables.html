@@ -1,0 +1,464 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="expansion-modes.html">expansion game modes</a> &middot; cards and poker</div>
+  <h1>Card and poker games</h1>
+  <p class="lede">Two of the port&rsquo;s <a href="expansion-modes.html">added games</a> are played with cards. Grid Duel is a small battle on a three by three grid, fought with trading cards that the player collects, buys, sells and swaps. Poker is Texas Hold&rsquo;em for two to six players. Both can be played on a flat screen or at a table in the 3D world.</p>
+</header>
+
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>To do this</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>Learn the card battle</td><td><a href="#grid-duel">Grid Duel</a></td></tr>
+      <tr><td>Learn the poker rules used here</td><td><a href="#poker">Poker</a></td></tr>
+      <tr><td>Define cards, boosters and prizes in a pack</td><td><a href="#trading-cards">The collection</a>, <a href="../formats/expansion-pack-modes.html">the pack fields</a></td></tr>
+      <tr><td>Know when a card is won, bought, sold or lost</td><td><a href="#the-card-economy">The card economy</a></td></tr>
+      <tr><td>Swap cards with another player</td><td><a href="#trading-between-players">Trading between players</a></td></tr>
+      <tr><td>Put a game on a table in a room</td><td><a href="#grid-duel-at-a-table">Grid Duel at a table</a>, <a href="#poker-at-a-table">Poker at a table</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+<section class="doc-section" id="grid-duel">
+  <h2>Grid Duel</h2>
+  <p>Two players, five cards each with both hands face up, a 3x3 grid; a seeded coin flip picks who starts. Players alternate placing a card on an empty cell (the starter places five, the other four).</p>
+  <p>A card has a number on each side. In the move below you place Lamp Wraith in the centre of the grid, next to three of the opponent&rsquo;s cards. Each pair of touching sides is compared, and a higher number takes the card. The two optional rules are off.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Grid Duel board before and after one move. Before: the opponent owns Stone Imp at the top, Tide Crab on the left and Moss Golem on the right; you own Cinder Cat and Gale Finch in the bottom corners. You place Lamp Wraith, with sides 5, 3, 4 and 2, in the centre. Its 5 beats the Imp below side of 1 and its 3 beats the Golem left side of 1, so both change owner. Its left side of 2 does not beat the Crab right side of 3.">
+      <defs><marker id="gd1" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label" x="196" y="24">Before: 5 points each</text>
+      <rect class="dg-group" x="28" y="40" width="112" height="112"/>
+      <rect class="dg-group" x="140" y="40" width="112" height="112"/>
+      <rect class="dg-group" x="252" y="40" width="112" height="112"/>
+      <rect class="dg-group" x="28" y="152" width="112" height="112"/>
+      <rect class="dg-group" x="140" y="152" width="112" height="112"/>
+      <rect class="dg-group" x="252" y="152" width="112" height="112"/>
+      <rect class="dg-group" x="28" y="264" width="112" height="112"/>
+      <rect class="dg-group" x="140" y="264" width="112" height="112"/>
+      <rect class="dg-group" x="252" y="264" width="112" height="112"/>
+      <rect class="dg-node-warn" x="146" y="46" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="196" y="64">3</text>
+      <text class="dg-label" x="235" y="101">3</text>
+      <text class="dg-label" x="196" y="139">1</text>
+      <text class="dg-label" x="157" y="101">2</text>
+      <text class="dg-sub" x="196" y="93">Stone</text>
+      <text class="dg-sub" x="196" y="110">Imp</text>
+      <rect class="dg-node-warn" x="34" y="158" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="84" y="176">1</text>
+      <text class="dg-label" x="123" y="213">3</text>
+      <text class="dg-label" x="84" y="251">3</text>
+      <text class="dg-label" x="45" y="213">3</text>
+      <text class="dg-sub" x="84" y="205">Tide</text>
+      <text class="dg-sub" x="84" y="222">Crab</text>
+      <rect class="dg-node-warn" x="258" y="158" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="308" y="176">2</text>
+      <text class="dg-label" x="347" y="213">4</text>
+      <text class="dg-label" x="308" y="251">4</text>
+      <text class="dg-label" x="269" y="213">1</text>
+      <text class="dg-sub" x="308" y="205">Moss</text>
+      <text class="dg-sub" x="308" y="222">Golem</text>
+      <rect class="dg-node-accent" x="34" y="270" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="84" y="288">4</text>
+      <text class="dg-label" x="123" y="325">2</text>
+      <text class="dg-label" x="84" y="363">2</text>
+      <text class="dg-label" x="45" y="325">3</text>
+      <text class="dg-sub" x="84" y="317">Cinder</text>
+      <text class="dg-sub" x="84" y="334">Cat</text>
+      <rect class="dg-node-accent" x="258" y="270" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="308" y="288">2</text>
+      <text class="dg-label" x="347" y="325">2</text>
+      <text class="dg-label" x="308" y="363">3</text>
+      <text class="dg-label" x="269" y="325">3</text>
+      <text class="dg-sub" x="308" y="317">Gale</text>
+      <text class="dg-sub" x="308" y="334">Finch</text>
+      <path class="dg-edge" d="M388 208 L484 208" marker-end="url(#gd1)"/>
+      <text class="dg-edge-label" x="436" y="192" text-anchor="middle">place</text>
+      <text class="dg-edge-label" x="436" y="232" text-anchor="middle">Lamp Wraith</text>
+      <text class="dg-label" x="672" y="24">After: 7 to 3</text>
+      <rect class="dg-group" x="504" y="40" width="112" height="112"/>
+      <rect class="dg-group" x="616" y="40" width="112" height="112"/>
+      <rect class="dg-group" x="728" y="40" width="112" height="112"/>
+      <rect class="dg-group" x="504" y="152" width="112" height="112"/>
+      <rect class="dg-group" x="616" y="152" width="112" height="112"/>
+      <rect class="dg-group" x="728" y="152" width="112" height="112"/>
+      <rect class="dg-group" x="504" y="264" width="112" height="112"/>
+      <rect class="dg-group" x="616" y="264" width="112" height="112"/>
+      <rect class="dg-group" x="728" y="264" width="112" height="112"/>
+      <rect class="dg-node-accent" x="622" y="46" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="672" y="64">3</text>
+      <text class="dg-label" x="711" y="101">3</text>
+      <text class="dg-label" x="672" y="139">1</text>
+      <text class="dg-label" x="633" y="101">2</text>
+      <text class="dg-sub" x="672" y="93">Stone</text>
+      <text class="dg-sub" x="672" y="110">Imp</text>
+      <rect class="dg-node-warn" x="510" y="158" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="560" y="176">1</text>
+      <text class="dg-label" x="599" y="213">3</text>
+      <text class="dg-label" x="560" y="251">3</text>
+      <text class="dg-label" x="521" y="213">3</text>
+      <text class="dg-sub" x="560" y="205">Tide</text>
+      <text class="dg-sub" x="560" y="222">Crab</text>
+      <rect class="dg-node-accent" x="622" y="158" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="672" y="176">5</text>
+      <text class="dg-label" x="711" y="213">3</text>
+      <text class="dg-label" x="672" y="251">4</text>
+      <text class="dg-label" x="633" y="213">2</text>
+      <text class="dg-sub" x="672" y="205">Lamp</text>
+      <text class="dg-sub" x="672" y="222">Wraith</text>
+      <rect class="dg-node-accent" x="734" y="158" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="784" y="176">2</text>
+      <text class="dg-label" x="823" y="213">4</text>
+      <text class="dg-label" x="784" y="251">4</text>
+      <text class="dg-label" x="745" y="213">1</text>
+      <text class="dg-sub" x="784" y="205">Moss</text>
+      <text class="dg-sub" x="784" y="222">Golem</text>
+      <rect class="dg-node-accent" x="510" y="270" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="560" y="288">4</text>
+      <text class="dg-label" x="599" y="325">2</text>
+      <text class="dg-label" x="560" y="363">2</text>
+      <text class="dg-label" x="521" y="325">3</text>
+      <text class="dg-sub" x="560" y="317">Cinder</text>
+      <text class="dg-sub" x="560" y="334">Cat</text>
+      <rect class="dg-node-accent" x="734" y="270" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="784" y="288">2</text>
+      <text class="dg-label" x="823" y="325">2</text>
+      <text class="dg-label" x="784" y="363">3</text>
+      <text class="dg-label" x="745" y="325">3</text>
+      <text class="dg-sub" x="784" y="317">Gale</text>
+      <text class="dg-sub" x="784" y="334">Finch</text>
+      <text class="dg-sub" x="436" y="404">Blue: yours. Amber: the opponent’s.</text>
+    </svg>
+    <figcaption>Six cards of the built-in practice set. Lamp Wraith&rsquo;s top 5 beats the 1 that Stone Imp turns towards it, and its right 3 beats Moss Golem&rsquo;s 1. Its left 2 does not beat Tide Crab&rsquo;s 3.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">  <figure class="diagram dg-lg dg-fit">
+    <svg viewBox="0 0 350 830" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Grid Duel board before and after one move. Before: the opponent owns Stone Imp at the top, Tide Crab on the left and Moss Golem on the right; you own Cinder Cat and Gale Finch in the bottom corners. You place Lamp Wraith, with sides 5, 3, 4 and 2, in the centre. Its 5 beats the Imp below side of 1 and its 3 beats the Golem left side of 1, so both change owner. Its left side of 2 does not beat the Crab right side of 3.">
+      <defs><marker id="gd2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label" x="175" y="20">Before: 5 points each</text>
+      <rect class="dg-group" x="7" y="32" width="112" height="112"/>
+      <rect class="dg-group" x="119" y="32" width="112" height="112"/>
+      <rect class="dg-group" x="231" y="32" width="112" height="112"/>
+      <rect class="dg-group" x="7" y="144" width="112" height="112"/>
+      <rect class="dg-group" x="119" y="144" width="112" height="112"/>
+      <rect class="dg-group" x="231" y="144" width="112" height="112"/>
+      <rect class="dg-group" x="7" y="256" width="112" height="112"/>
+      <rect class="dg-group" x="119" y="256" width="112" height="112"/>
+      <rect class="dg-group" x="231" y="256" width="112" height="112"/>
+      <rect class="dg-node-warn" x="125" y="38" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="175" y="56">3</text>
+      <text class="dg-label" x="214" y="93">3</text>
+      <text class="dg-label" x="175" y="131">1</text>
+      <text class="dg-label" x="136" y="93">2</text>
+      <text class="dg-sub" x="175" y="85">Stone</text>
+      <text class="dg-sub" x="175" y="102">Imp</text>
+      <rect class="dg-node-warn" x="13" y="150" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="63" y="168">1</text>
+      <text class="dg-label" x="102" y="205">3</text>
+      <text class="dg-label" x="63" y="243">3</text>
+      <text class="dg-label" x="24" y="205">3</text>
+      <text class="dg-sub" x="63" y="197">Tide</text>
+      <text class="dg-sub" x="63" y="214">Crab</text>
+      <rect class="dg-node-warn" x="237" y="150" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="287" y="168">2</text>
+      <text class="dg-label" x="326" y="205">4</text>
+      <text class="dg-label" x="287" y="243">4</text>
+      <text class="dg-label" x="248" y="205">1</text>
+      <text class="dg-sub" x="287" y="197">Moss</text>
+      <text class="dg-sub" x="287" y="214">Golem</text>
+      <rect class="dg-node-accent" x="13" y="262" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="63" y="280">4</text>
+      <text class="dg-label" x="102" y="317">2</text>
+      <text class="dg-label" x="63" y="355">2</text>
+      <text class="dg-label" x="24" y="317">3</text>
+      <text class="dg-sub" x="63" y="309">Cinder</text>
+      <text class="dg-sub" x="63" y="326">Cat</text>
+      <rect class="dg-node-accent" x="237" y="262" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="287" y="280">2</text>
+      <text class="dg-label" x="326" y="317">2</text>
+      <text class="dg-label" x="287" y="355">3</text>
+      <text class="dg-label" x="248" y="317">3</text>
+      <text class="dg-sub" x="287" y="309">Gale</text>
+      <text class="dg-sub" x="287" y="326">Finch</text>
+      <path class="dg-edge" d="M175 374 L175 412" marker-end="url(#gd2)"/>
+      <text class="dg-edge-label" x="188" y="398">place Lamp Wraith</text>
+      <text class="dg-label" x="175" y="434">After: 7 to 3</text>
+      <rect class="dg-group" x="7" y="446" width="112" height="112"/>
+      <rect class="dg-group" x="119" y="446" width="112" height="112"/>
+      <rect class="dg-group" x="231" y="446" width="112" height="112"/>
+      <rect class="dg-group" x="7" y="558" width="112" height="112"/>
+      <rect class="dg-group" x="119" y="558" width="112" height="112"/>
+      <rect class="dg-group" x="231" y="558" width="112" height="112"/>
+      <rect class="dg-group" x="7" y="670" width="112" height="112"/>
+      <rect class="dg-group" x="119" y="670" width="112" height="112"/>
+      <rect class="dg-group" x="231" y="670" width="112" height="112"/>
+      <rect class="dg-node-accent" x="125" y="452" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="175" y="470">3</text>
+      <text class="dg-label" x="214" y="507">3</text>
+      <text class="dg-label" x="175" y="545">1</text>
+      <text class="dg-label" x="136" y="507">2</text>
+      <text class="dg-sub" x="175" y="499">Stone</text>
+      <text class="dg-sub" x="175" y="516">Imp</text>
+      <rect class="dg-node-warn" x="13" y="564" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="63" y="582">1</text>
+      <text class="dg-label" x="102" y="619">3</text>
+      <text class="dg-label" x="63" y="657">3</text>
+      <text class="dg-label" x="24" y="619">3</text>
+      <text class="dg-sub" x="63" y="611">Tide</text>
+      <text class="dg-sub" x="63" y="628">Crab</text>
+      <rect class="dg-node-accent" x="125" y="564" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="175" y="582">5</text>
+      <text class="dg-label" x="214" y="619">3</text>
+      <text class="dg-label" x="175" y="657">4</text>
+      <text class="dg-label" x="136" y="619">2</text>
+      <text class="dg-sub" x="175" y="611">Lamp</text>
+      <text class="dg-sub" x="175" y="628">Wraith</text>
+      <rect class="dg-node-accent" x="237" y="564" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="287" y="582">2</text>
+      <text class="dg-label" x="326" y="619">4</text>
+      <text class="dg-label" x="287" y="657">4</text>
+      <text class="dg-label" x="248" y="619">1</text>
+      <text class="dg-sub" x="287" y="611">Moss</text>
+      <text class="dg-sub" x="287" y="628">Golem</text>
+      <rect class="dg-node-accent" x="13" y="676" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="63" y="694">4</text>
+      <text class="dg-label" x="102" y="731">2</text>
+      <text class="dg-label" x="63" y="769">2</text>
+      <text class="dg-label" x="24" y="731">3</text>
+      <text class="dg-sub" x="63" y="723">Cinder</text>
+      <text class="dg-sub" x="63" y="740">Cat</text>
+      <rect class="dg-node-accent" x="237" y="676" width="100" height="100" rx="5"/>
+      <text class="dg-label" x="287" y="694">2</text>
+      <text class="dg-label" x="326" y="731">2</text>
+      <text class="dg-label" x="287" y="769">3</text>
+      <text class="dg-label" x="248" y="731">3</text>
+      <text class="dg-sub" x="287" y="723">Gale</text>
+      <text class="dg-sub" x="287" y="740">Finch</text>
+      <text class="dg-sub" x="175" y="812">Blue: yours. Amber: the opponent’s.</text>
+    </svg>
+    <figcaption>Lamp Wraith&rsquo;s 5 beats Stone Imp&rsquo;s 1 and its 3 beats Moss Golem&rsquo;s 1. Its 2 does not beat Tide Crab&rsquo;s 3.</figcaption>
+  </figure></div>
+  <p>The score counts the cards you own on the grid and those still in your hand. Both players had two or three on the grid and the rest in hand, five each; the two captures make it 7 to 3.</p>
+  <p>In <code>cards.toml</code> the four numbers are <code>sides</code>, in the order top, right, bottom, left:</p>
+  <pre><code>[[cards]]
+id = "lamp-wraith"
+name = "Lamp Wraith"
+flavor = "Glows brightest when ignored."
+rarity = "rare"
+element = "light"
+sides = [5, 3, 4, 2]</code></pre>
+  <p>The full rules:</p>
+  <ul class="bullets">
+    <li><strong>Capture.</strong> A placed card takes each orthogonally adjacent opponent card whose facing side is strictly lower than its own.</li>
+    <li><strong>Elemental cells</strong> (optional). One to three cells carry an element; a card of that element plays every side at +1 there, a card of another element at -1 (never below 1).</li>
+    <li><strong>Chain</strong> (optional). Each card a placement captured then captures its own weaker opponent neighbours, one step and no further.</li>
+    <li><strong>Score.</strong> Owned grid cards plus unplayed hand cards; more wins, equal draws.</li>
+    <li><strong>Stakes</strong> (optional). The winner takes one card of the loser's deck: picked with the pad, or the strongest for an AI winner. In a pack the card moves between collections.</li>
+  </ul>
+  <h3>The computer player</h3>
+  <p>The novice AI plays a random legal move; the regular maximises immediate captures while not exposing weak sides; the expert also subtracts the opponent's best reply.</p>
+  <h3>The 2D board</h3>
+  <p>A duel with no table in the world draws as its 2D board: the grid on a gold-rimmed felt, each hand fanned down its side with the selected card slid out, the score plates, the turn line and the selected card's panel - its full name, rarity, the four strengths, and what the cursor's elemental cell does to it.</p>
+</section>
+
+<section class="doc-section" id="poker">
+  <h2>Poker</h2>
+  <p>No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's <code>chip_value</code> and <code>currency</code> (gold or casino coins) turn the final stack into the currency reward, <code>(chips - buy_in) * chip_value</code>.</p>
+  <details class="disclosure">
+    <summary>The table rules: blinds, betting, pots, showdown</summary>
+    <div class="disclosure-body">
+      <ul class="bullets">
+        <li><strong>Blinds.</strong> The seat after the button posts the small blind and the next the big blind. Heads-up, the button posts the small blind, acts first preflop and last afterwards. <code>blind_double_every</code> doubles both every N hands.</li>
+        <li><strong>Betting.</strong> Preflop the current bet is the big blind even when the big blind is all-in for less, and the big blind keeps its option. A raise must add at least the last full raise (the big blind at a street's start). An all-in that raises by less is a short raise: every other seat acts again, but a seat that had already acted on the street may only call or fold.</li>
+        <li><strong>Run-out.</strong> When at most one seat can still bet, the rest of the board is dealt straight to showdown.</li>
+        <li><strong>Pots.</strong> Each distinct contribution level of a seat still in the hand closes a pot holding what every seat put in between the previous level and this one; seats that reached the level are eligible. Folded chips above the top live level join the last pot, and a bet nobody called returns as a one-seat pot.</li>
+        <li><strong>Showdown.</strong> The evaluator scores every 5-card subset of the 7 cards and packs category plus five tie-break ranks into one comparable <code>u32</code>; the wheel (A-2-3-4-5) is a five-high straight. A split pot's odd chips go one at a time to the tied winners nearest the button's left. The evaluator test enumerates all 2,598,960 five-card hands against the textbook category counts.</li>
+        <li><strong>End.</strong> One seat holds every chip, every human has busted, or <code>max_hands</code> is reached.</li>
+      </ul>
+    </div>
+  </details>
+  <h3>The pad menu</h3>
+  <p>Left / Right choose Fold, Check-Call, Raise or All-in; Up / Down size the raise in big-blind steps; Cross commits.</p>
+  <h3>The computer players</h3>
+  <p>AI seats reduce a spot to a win equity:</p>
+  <ul class="bullets">
+    <li>the novice guesses it from its hand category and calls loosely;</li>
+    <li>the regular and the expert sample it by Monte Carlo against random holdings (60 and 200 deals), compare it with pot odds and their fair share of the pot;</li>
+    <li>the expert also bluffs now and then.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="trading-cards">
+  <h2>The collection</h2>
+  <p>A pack's <code>cards.toml</code> defines the cards. Each has an id, a name and flavour text of the pack's own, a rarity (common, uncommon, rare, legendary), an optional element, four side strengths for the duel, and a disc coordinate for its art (a retail monster by id, an item).</p>
+  <p><code>cards::CardBook</code> wraps the section:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Piece</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Boosters</td><td>A set has a size, an optional pool (default every card), rarity weights and an optional guaranteed rarity for the last slot. Each slot rolls a rarity on the weights (a rarity the pool lacks weighs zero), then a card uniformly within it.</td></tr>
+      <tr><td>Rewards</td><td>A rule ties a source (retail monster id, pack formation, pack boss or pack mode id) to a booster or card, a chance and a count; <code>roll_rewards</code> rolls each.</td></tr>
+      <tr><td>Selling</td><td>A card's own <code>sell</code> price, else the section's per-rarity table, else a built-in default.</td></tr>
+      <tr><td>Collection</td><td>Copies per id plus a binder order: every owned id once, new ids appended, the last copy leaving the binder. Serde-derived; <code>normalize</code> repairs one read from an older save.</td></tr>
+      <tr><td>Trades</td><td>A <code>TradeOffer</code> lists what each side gives; <code>execute</code> validates both collections first, then moves every line. A refused trade changes nothing.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="the-card-economy">
+  <h2>The card economy</h2>
+  <p>The player's cards are pack progress. <code>cards::economy::CardProgress</code> holds the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were handed over, and the card stream's state.</p>
+  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes.</p>
+  <p>Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns.</p>
+  <p><code>legaia_engine_expansion::cards</code> is the plumbing around it, and <code>world::expansion_cards</code> the <code>World</code> side.</p>
+  <ul class="bullets">
+    <li><strong>Grants.</strong> Quest rewards (<code>quests.card_inbox</code>) and mode wins (<code>pending_card_rewards</code>) are drained by <code>World::collect_card_grants</code>, which the quest settle and the mode settle both call; battle drops are credited where they roll. An id the book does not know is dropped.
+      <ul class="bullets">
+        <li><strong>The toast.</strong> Each credited grant raises a <code>CardNotice</code>, shown as a toast ("Got card: Mist Wisp (new!)") one at a time for 150 frames each (the rest queue behind it), one row under the quest toast, and kept for a host to take (<code>World::take_card_notices</code>).</li>
+      </ul>
+    </li>
+    <li><strong>Starter.</strong> The section's <code>starter</code> cards are handed over once, the first time the card screen opens or a pack duel is dealt.</li>
+    <li><strong>Battle drops.</strong> <code>World::apply_battle_loot</code>, after the retail spoils and the pack boss reward, makes one call into <code>expansion_card_drops</code>: the sources are each defeated seat's retail monster id, the pack formation's local key and the pack boss whose formation was fought. A no-reward fight rolls nothing.</li>
+    <li><strong>The card stream.</strong> Every card roll draws from <code>CardProgress::rng</code>, a SplitMix stream saved with the collection, seeded once from the world's frame counter and RNG word mixed with the pack id. It never touches the game's RNG: a fight's spoils, its item drop and the world's RNG word come out identical with a pack active or not, and a reloaded save opens the same boosters.</li>
+    <li><strong>Shop.</strong> <code>buy_booster</code> charges a dealer's priced stock out of the party purse; <code>open_booster</code> consumes one and adds its cards; <code>sell_card</code> pays the dealer's <code>sell_percent</code> of the card's sell value, clamped at 9,999,999.</li>
+    <li><strong>Decks and stakes.</strong> A pack Grid Duel deals the player <code>CardProgress::duel_deck</code>, which is the first of these that applies:
+      <ol class="bullets">
+        <li>the chosen deck while all five are still owned;</li>
+        <li>else the strongest five owned cards;</li>
+        <li>else - with fewer than five owned - the duel's lent starter (the first five cards of the section).</li>
+      </ol>
+      Under <code>stakes</code> the winner's take is real: a won card arrives as a pending reward, and a card the opponent takes leaves the collection (<code>settle_card_stakes</code>; a lent card costs nothing). The built-in practice duel keeps the starter deck.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="trading-between-players">
+  <h2>Trading between players</h2>
+  <p><code>cards::trade::TradeTable</code> runs one trade on an authority - the netplay host, the player whose game owns the room. A trade goes through four steps:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Offer</b><span>The proposer puts an offer on the table, which bumps its revision and clears both confirmations.</span></li>
+    <li><b>Confirm</b><span>Each side confirms that revision.</span></li>
+    <li><b>Settle</b><span>Once both have, the host's <code>settle</code> validates the offer against its own collection and the partner's last reported holdings and swaps, every line or none. A failed validation reopens the table with the confirmations cleared.</span></li>
+    <li><b>Apply</b><span>The partner then applies its half with <code>TradeOffer::apply_one_side</code>, validated against its own collection.</span></li>
+  </ol>
+  <p>The wire form is <code>TradeMsg</code> (holdings, offer, confirm, cancel, settled, refused) with its own byte codec. It travels as the payload of the netplay protocol's existing host-authoritative messages - <code>Action</code> from a client, <code>Event</code> from the host - so trades need no message of their own.</p>
+</section>
+
+<section class="doc-section" id="card-screens">
+  <h2>Card screens</h2>
+  <p><code>cards::screen::CardScreen</code> is one pad-driven state machine over a <code>CardProgress</code>, the party purse and the card book. <code>World</code> seats it as <code>ExpansionState::cards.seat</code> under <code>SceneMode::Expansion</code>, and <code>World::tick_pack_mode</code> hands it the frame before the mode seat. Its stages:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Stage</th><th>Shows and does</th></tr></thead>
+    <tbody>
+      <tr><td>Card menu</td><td>Binder, Open boosters, Sell cards, Duel deck. Opened by <code>World::open_card_menu</code>.</td></tr>
+      <tr><td>Dealer counter</td><td>The dealer's priced stock as Buy rows, then Sell cards, Open boosters, Binder. Opened by a map's <code>card_dealer</code> trigger (<code>World::open_card_dealer</code>).</td></tr>
+      <tr><td>Binder</td><td>The whole set four by two per page (L1 / R1 turn it): an owned card's face (portrait, element strip, name, sides, copies, a NEW tag), a missing one as a numbered blank. Square cycles the sort (set order, newest last, rarity, strength, copies), Triangle the filter (all, owned, missing, each rarity).</td></tr>
+      <tr><td>Card detail</td><td>The portrait large, the sides on a cross, rarity, element, copies, sell value and flavour text. Left / Right browse.</td></tr>
+      <tr><td>Boosters</td><td>Unopened sets with their counts and what a pack holds; Cross opens one.</td></tr>
+      <tr><td>Reveal</td><td>The pack's cards face down: Cross turns the next, Triangle all. A card never owned before is marked NEW.</td></tr>
+      <tr><td>Sell</td><td>Owned cards with what the dealer pays; Cross sells one copy.</td></tr>
+      <tr><td>Deck builder</td><td>Owned cards with copies in the deck, and its five slots; Cross adds, Square removes the last, Triangle fills with the strongest, Circle keeps a full deck.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Circle backs out a stage and Start leaves from any; the header shows the purse and the set completion.</p>
+  <p><code>legaia_engine_ui::expansion_modes::card_screen_prims</code> / <code>card_screen_texts</code> draw every stage, routed through the same <code>pack_mode_prims</code> / <code>pack_mode_stage_texts</code> calls as the mode screens, so both hosts draw them with no code of their own.</p>
+  <p>Toasts ride <code>pack_mode_stage_texts</code> in every mode: over play at the top of the stage, above the footer inside a mode screen; the card screen marks new cards with its own NEW tags and shows none.</p>
+</section>
+
+<section class="doc-section" id="grid-duel-at-a-table">
+  <h2>Grid Duel at a table</h2>
+  <p>A duel that names a pack map and a table (<code>map</code> and <code>[card_duels.table]</code> in <code>modes.toml</code>) is played on a board laid on a table in the 3D field scene: the opponent seated across it, the party leader standing at the player's side, spectators around, and the camera taking its shots.</p>
+  <p>The session is unchanged and the only authority; the table reads its view each frame and feeds nothing back.</p>
+  <ul class="bullets">
+    <li><strong>The layout.</strong> <code>DuelTableFrame</code> places the table in its own axes - across from the player's seat toward the opponent's, and the player's right hand.
+      <ul class="bullets">
+        <li>Each hand is fanned on its seat's edge of the board, tilted toward its holder: the player reads their faces, the opponent's show their backs (whether a card shows its face is the projected quad's winding).</li>
+        <li>The layout is made from the local seat, so each networked peer sits in the near seat and sees the table from their own chair.</li>
+      </ul>
+    </li>
+    <li><strong>The timeline</strong> (<code>duel_stage::DuelStage</code>, its own frame clock, deterministic) plays these beats:
+      <ol class="bullets">
+        <li>the deal flies the ten cards from the dealer's pile into the hands;</li>
+        <li>a placed card slides from the hand in an arc and drops onto its cell with a dust ring;</li>
+        <li>each captured card then turns over about its long axis, its owner's colour changing at the half turn with a burst of sparks;</li>
+        <li>a chain capture follows a beat later with a larger burst and "Chain!";</li>
+        <li>at the end the last flips play out and the result banner goes up.</li>
+      </ol>
+    </li>
+    <li><strong>The NPCs.</strong> The opponent stands on its seat facing the board and plays its <code>think</code> clip while choosing; spectators keep their tiles and turn to the board. A move taking two or more cards, and the result, set their moods: the spectators cheer for the player and slump against them, the opponent the reverse.</li>
+    <li><strong>The shots.</strong> The results card waits for the last shot and then draws over the table. In order:
+      <ol class="bullets">
+        <li>an establishing shot of the room while the cards are dealt;</li>
+        <li>easing into a close shot over the board from behind the player's seat that drifts slowly;</li>
+        <li>a push in over the cell being chosen, a pull back while captures flip;</li>
+        <li>at the end a low reaction shot across the board on the opponent.</li>
+      </ol>
+    </li>
+    <li><strong>Sound.</strong> Retail cue ids for the deal, the place, the flip and the result, pushed on the field's SFX ring (the table's <code>sfx</code>, or menu cues).</li>
+    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands (the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> is the array of depth buckets every drawn packet is linked into). The HUD is only the score plates, the turn prompt and the selected card's panel. Drawn on the table:
+      <ul class="bullets">
+        <li>a wooden table on four legs (or a prop of the map);</li>
+        <li>the gold-rimmed felt board (or a texture of the base scene);</li>
+        <li>pulsing rings on the elemental cells and the cursor's frame;</li>
+        <li>the cards' shadows;</li>
+        <li>the cards themselves (owner quad, face or back subdivided so the affine mapping bends with the card, a raised card's rim light);</li>
+        <li>additive sparks.</li>
+      </ul>
+    </li>
+  </ul>
+  <p>The sample pack plays the Warden's Duel at the card room's table on its 5F floor (<code>--expansion packs/sample --map genesis_5f --mode wardens-duel</code>); the <code>duel_table</code> test pack is the minimal case.</p>
+</section>
+
+<section class="doc-section" id="poker-at-a-table">
+  <h2>Poker at a table</h2>
+  <p>A poker instance that names a pack map and a table (<code>map</code> and <code>[poker.table]</code>) is dealt on an oval felt table in the 3D field scene, the other seats' NPCs in chairs round it.</p>
+  <p>The session is unchanged and the only authority; <code>poker::table::PokerTableFrame</code> places the table and <code>poker_stage::PokerStage</code> turns each frame's view into cards, chips, NPC poses, sounds and a shot.</p>
+  <ul class="bullets">
+    <li><strong>Chairs and hidden cards.</strong> Each peer sits in the near chair and the others keep their seat order round the oval, so a networked game shows every player the table from their own chair.
+      <ul class="bullets">
+        <li>A hole card shows its face only to its own seat, and to everyone at a showdown while its seat is still in.</li>
+        <li>Every other card lies face down and the card page holds no face for it at all.</li>
+      </ul>
+    </li>
+    <li><strong>What plays.</strong> A hand runs through these beats:
+      <ol class="bullets">
+        <li>each hand deals two rounds from the dealer's deck beside the button;</li>
+        <li>the flop, turn and river fly to the board and turn up;</li>
+        <li>bets slide out with the amount floating over them and into the pot when the street closes;</li>
+        <li>folded cards slide in face down;</li>
+        <li>at a showdown the live hands turn over while the camera sweeps half round the table, then holds on the winner;</li>
+        <li>the pot slides to its winner with a burst and a banner naming the hand.</li>
+      </ol>
+    </li>
+    <li><strong>The NPCs.</strong> Each plays its <code>think</code> clip on its turn, <code>fold</code> as it folds, <code>all_in</code> while all in, <code>cheer</code> on a won pot and <code>slump</code> when it busts.</li>
+    <li><strong>Drawing it.</strong> An oval felt lit brightest in the middle, a gold betting line, a padded rail on four legs; chips as stacked discs coloured by the stack's size against the big blind; the dealer button and a pulsing ring at the chair to act. The HUD is a plate per other seat, the pot, the player's own plate with the hand it makes, and the action menu.</li>
+  </ul>
+  <p>The sample pack deals the Tower High Table in the Gambler's Rest hall (<code>--expansion packs/sample --map genesis_5f --mode tower-high-table</code>).</p>
+</section>
+
+<section class="doc-section" id="how-cards-are-drawn">
+  <h2>How the cards are drawn</h2>
+  <h3 id="portraits">Portraits</h3>
+  <p>A card whose art is a retail monster shows that monster. The first time the card screen opens with a pack whose portraits are not built, the scene host renders one <code>64 x 48</code> RGBA image per monster off the player's own disc (<code>legaia_actor_formats::monster_portrait</code>):</p>
+  <ul class="bullets">
+    <li>the battle mesh and texture pool are staged as battle slot 0 (boss effect page included);</li>
+    <li>the monster is posed in the idle action's first frame;</li>
+    <li>the <code>mesh_raster</code> software rasteriser draws it from a three-quarter view.</li>
+  </ul>
+  <p>The images stay in memory on the world (<code>ExpansionState::cards.portraits</code>); a pack carries only the monster id.</p>
+  <p>The card screens draw an image as flat stage-pixel runs of equal 15-bit colour, scaled nearest to its box, so it reaches both hosts through the ordinary screen-prim pass with no texture upload. Without a disc a card shows its element colour in the art box.</p>
+  <p>A Grid Duel draws its cards from a texture page instead (<a href="#the-card-page">the card page</a>), and opening a duel builds the portraits as the card screen does.</p>
+
+  <h3 id="the-card-page">The card page: one texture for every card a duel shows</h3>
+  <p>Every card a duel shows, on the 2D board and on the table alike, is a textured quad sampling one 15-bit texture page the world writes into VRAM (the PlayStation's video memory, which the port models) while a duel is seated. The page holds seat 0's five faces, seat 1's five, and the card back.</p>
+  <p>It is built by <code>cards::table_art</code> and written by <code>World::step_duel_card_page</code> inside the field VRAM step both hosts already run and re-upload after.</p>
+  <ul class="bullets">
+    <li><strong>A face</strong> is <code>52 x 72</code> texels: a bevelled frame in its rarity's metal (bronze, silver, blue steel, gold), the monster's portrait box-filtered into a window over a vignette in its element's colour, an element gem, the four strengths on a cross, and rarity pips.</li>
+    <li><strong>The owner's colour</strong> shows through the face's transparent body from a quad drawn under it, so a captured card changes colour with no second texture.</li>
+    <li><strong>Where it lives.</strong> <code>(0, 256)</code>, <code>208 x 216</code> halfwords, in retail's display-buffer band; the pack-map VRAM allocator keeps the rectangle out of its free list, and the words it covers are put back when the duel closes. No disc bytes are written.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also"><span class="see-also-label">See also</span> <a href="expansion-modes.html">Expansion game modes</a> <a href="../formats/expansion-pack-modes.html">Pack fields</a> <a href="netplay.html">Netplay</a> <a href="../guides/expansion-packs.html">Expansion packs</a></div>
+</section>

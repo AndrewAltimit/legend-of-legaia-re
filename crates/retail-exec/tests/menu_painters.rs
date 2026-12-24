@@ -925,6 +925,7 @@ fn the_options_window_and_its_popup_match() {
             &views,
             cursor as u8,
             edit.then_some(&away),
+            false,
             (r.x, r.y),
         );
         same_text(&rig, &log, &text, &what);
@@ -959,7 +960,7 @@ fn the_options_window_and_its_popup_match() {
             choices: &choices,
             cursor: choice as u8,
         };
-        let text = options_draws_for(&rig.font, &[], 0, Some(&popup), (r.x, r.y));
+        let text = options_draws_for(&rig.font, &[], 0, Some(&popup), false, (r.x, r.y));
         let labels: Vec<Ev> = log
             .iter()
             .map(|e| match e {
@@ -984,6 +985,7 @@ fn magic_view<'a>(
 ) -> PauseMagicView<'a> {
     PauseMagicView {
         arrows_blink: false,
+        list_live: true,
         casters,
         rows: &[],
         page: 0,

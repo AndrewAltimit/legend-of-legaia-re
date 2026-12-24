@@ -631,49 +631,84 @@ fn a_wait_holds_for_whole_game_frames_less_the_one_that_reached_it() {
     }
 }
 
-/// A screen-effect tween a record spawns is ticked in the frame that spawned
-/// it, so its clock and the sum of the wait behind it move together:
-/// `minigame_dance_pcsx` is parked on `koin3` `P2[6]`'s `4A 1E 00` behind
-/// `34 01 FF FF FF 1E 00` with the walk-in's clock `+0xC8` and the wait's
-/// `+0x54` both at `21`, on a step-`3` frame.
+/// The clock of the last colour tween and the wait behind it, on every tick a
+/// record spends on the wait at `wait_pc`.
+fn tween_clock_beside_the_wait(step: u8, bc: Vec<u8>, wait_pc: usize) -> Vec<(u16, u16)> {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    let mut w = World {
+        mode: legaia_engine_mode::mode::SceneMode::Field,
+        ..World::default()
+    };
+    w.set_frame_step_floor(step);
+    w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+    let mut seen = Vec::new();
+    for _ in 0..60 {
+        w.tick();
+        let Some(tl) = w.cutscene.timeline.as_ref() else {
+            break;
+        };
+        if tl.pc != wait_pc {
+            continue;
+        }
+        let clock = w
+            .presentation
+            .effect_tween_slot
+            .and_then(|s| w.actors[s].colour_tween)
+            .map(|t| t.clock)
+            .expect("the walk-in's tween");
+        seen.push((clock, tl.ctx.wait_accum as u16));
+    }
+    seen
+}
+
+/// A screen-effect tween a record spawns behind another node is ticked in the
+/// frame that spawned it, so its clock and the sum of the wait behind it move
+/// together: `minigame_dance_pcsx` is parked on `koin3` `P2[6]`'s `4A 1E 00`
+/// behind `34 01 FF FF FF 1E 00` with the walk-in's clock `+0xC8` and the
+/// wait's `+0x54` both at `21`, on a step-`3` frame. The record arms a
+/// `1200`-frame glide (`+0x266`) and snaps the camera (`+0x3C8`) in the slice
+/// that raises the walk-in: the snap kills the mover and leaves its node linked
+/// behind the record. These are the record's ops with its text and moves left
+/// out.
 #[test]
 fn a_spawned_screen_tween_keeps_step_with_the_wait_behind_it() {
-    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
     for step in [2u8, 3] {
-        let mut w = World {
-            mode: legaia_engine_mode::mode::SceneMode::Field,
-            ..World::default()
-        };
-        w.set_frame_step_floor(step);
         let bc = vec![
-            0x4A, 0x01, 0x00, // lands on the next game frame
+            0x45, 0x03, 0xFB, 0xB0, 0x04, 0x04, 0x01, 0x1C, 0x11, 0x00, 0x00, 0xE4, 0x02, 0xDC,
+            0x02, 0x00, 0x31, 0xF8, 0xE7, 0x2E, 0xCB, 0xFC, 0x01, // the glide
+            0x4A, 0x10, 0x00, // the wait ahead of the snap
+            0x45, 0x03, 0xFB, 0x00, 0x00, 0x3C, 0x00, 0x04, 0x10, 0x00, 0x00, 0x3C, 0x00, 0x70,
+            0x05, 0xC0, 0x16, 0xF8, 0xE7, 0x2E, 0xCB, 0xFC, 0x01, // the snap
             0x34, 0x01, 0xFF, 0xFF, 0xFF, 0x1E, 0x00, // subtractive white walk-in
             0x4A, 0x1E, 0x00, // the wait the capture is parked on
             0x4A, 0xFF, 0x7F, // keeps the timeline up
         ];
-        w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
-        let mut seen = 0;
-        for _ in 0..40 {
-            w.tick();
-            let Some(tl) = w.cutscene.timeline.as_ref() else {
-                break;
-            };
-            if tl.pc != 10 {
-                continue;
-            }
-            let clock = w
-                .presentation
-                .effect_tween_slot
-                .and_then(|s| w.actors[s].colour_tween)
-                .map(|t| t.clock);
-            assert_eq!(
-                clock,
-                Some(tl.ctx.wait_accum as u16),
-                "step {step}: the tween's clock is the wait's sum"
-            );
-            seen += 1;
+        let seen = tween_clock_beside_the_wait(step, bc, 56);
+        assert!(seen.len() >= 20, "step {step}: the record sat on the wait");
+        for (clock, wait) in seen {
+            assert_eq!(clock, wait, "step {step}: the tween's clock is the wait's");
         }
-        assert!(seen >= 20, "step {step}: the record sat on the wait");
+    }
+}
+
+/// With nothing linked behind the record, the walk has read a zero link before
+/// the record ran: the tween first ticks a frame later and its clock stands a
+/// frame step behind the wait. A film of the road out of `balden` shows the
+/// full picture for that frame.
+#[test]
+fn a_screen_tween_the_last_record_spawns_waits_for_the_next_walk() {
+    for step in [2u8, 3] {
+        let bc = vec![
+            0x4A, 0x01, 0x00, // lands on the next game frame
+            0x34, 0x01, 0xFF, 0xFF, 0xFF, 0x1E, 0x00, // the fade
+            0x4A, 0x1E, 0x00, // the wait behind it
+            0x4A, 0xFF, 0x7F, // keeps the timeline up
+        ];
+        let seen = tween_clock_beside_the_wait(step, bc, 10);
+        assert!(seen.len() >= 20, "step {step}: the record sat on the wait");
+        for (clock, wait) in seen {
+            assert_eq!(clock + u16::from(step), wait, "step {step}: a step behind");
+        }
     }
 }
 
@@ -799,19 +834,22 @@ fn a_timeline_commit_waits_for_the_swap_poller_instead_of_stepping_past() {
     assert!(w.audio.start_pending_commit, "the select owes its commit");
     let mut vsyncs = 0u16;
     while pc(&w) == 4 {
-        w.tick_bgm_swap(1);
+        w.step_bgm_swap_vsync();
         vsyncs += 1;
         assert!(vsyncs <= 200, "the commit never ran");
         w.step_cutscene_timeline();
     }
     assert_eq!(pc(&w), 8, "past the commit onto the wait");
-    // The read to the stage word's `4`, then the stage-4 pass that raises
-    // bit 3 a frame on.
-    assert_eq!(vsyncs, crate::world::World::BGM_SWAP_READ_VSYNCS + 2);
+    // Three frames to the kick, the read to the stage word's `4`, then the
+    // stage-4 pass that raises bit 3 a frame on.
+    assert_eq!(
+        vsyncs,
+        3 * 2 + crate::world::World::BGM_SWAP_READ_VSYNCS + 2
+    );
     assert!(!w.audio.start_pending_commit, "the commit ran");
     // The poller installs and goes idle, so a later select is not held.
     for _ in 0..10 {
-        w.tick_bgm_swap(1);
+        w.step_bgm_swap_vsync();
     }
     assert!(!w.audio.bgm_swap_in_flight());
 }

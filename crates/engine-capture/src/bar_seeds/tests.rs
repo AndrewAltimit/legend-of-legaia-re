@@ -220,8 +220,8 @@ fn a_gates_keys_are_the_states_with_the_acting_seats_spent() {
 }
 
 /// A film's gate stands up a member the lead-in felled and the capture holds
-/// alive. A member alive on both sides, one the capture holds down and a
-/// monster are left on the replay's bars.
+/// alive, and a monster it killed: the body leaves its defeat fade. A seat
+/// alive on both sides and one the capture holds down keep the replay's bars.
 #[test]
 fn a_felled_member_the_capture_holds_alive_stands_up() {
     let seed = |slot, hp| BarSeed {
@@ -240,16 +240,83 @@ fn a_felled_member_the_capture_holds_alive_stands_up() {
         split_name: Default::default(),
     };
     let mut world = legaia_engine_core::world::World::new();
-    world.enter_battle(3, 1);
-    for (slot, hp) in [(0, 0), (1, 50), (2, 0), (3, 0)] {
+    world.enter_battle(3, 2);
+    for (slot, hp) in [(0, 0), (1, 50), (2, 0), (3, 0), (4, 30)] {
         world.actors[slot].battle.hp = hp;
     }
-    revive_felled_party(
+    world.actors[3].battle.render_flag = 2;
+    world.actors[3].battle.floor_clip = true;
+    world.actors[3].move_state.world_y = 183;
+    revive_felled_seats(
         &mut world,
-        &[seed(0, 213), seed(1, 900), seed(2, 0), seed(3, 400)],
+        &[
+            seed(0, 213),
+            seed(1, 900),
+            seed(2, 0),
+            seed(3, 400),
+            seed(4, 500),
+        ],
     );
-    let hp: Vec<u16> = world.actors[..4].iter().map(|a| a.battle.hp).collect();
-    assert_eq!(hp, [213, 50, 0, 0]);
+    let hp: Vec<u16> = world.actors[..5].iter().map(|a| a.battle.hp).collect();
+    assert_eq!(hp, [213, 50, 0, 400, 30]);
+    assert_eq!(world.actors[3].battle.render_flag, 0);
+    assert!(!world.actors[3].battle.floor_clip);
+    assert_eq!(world.actors[3].move_state.world_y, 0);
     assert_eq!(world.actors[0].battle.liveness, 213);
     assert_eq!(world.actors[0].battle.mp, 7);
+}
+
+/// A film's gate stands every pool seat on the state's own key, the monsters
+/// behind the party's empty seats included.
+#[test]
+fn the_states_turn_keys_land_on_their_pool_seats() {
+    let mut world = legaia_engine_core::world::World::new();
+    world.party.party_count = 2;
+    while world.actors.len() < 4 {
+        world.actors.push(Default::default());
+    }
+    seat_state_keys(&mut world, [0, 41, 999, 107, 108, 0, 0]);
+    let keys: Vec<_> = world.actors[..4]
+        .iter()
+        .map(|a| a.battle.init_key)
+        .collect();
+    assert_eq!(keys, [0, 41, 107, 108]);
+}
+
+/// A film's gate stands a monster on the element and the stolen item the
+/// state's RAM holds; a seat with no monster is left alone.
+#[test]
+fn the_states_element_and_loot_land_on_the_monster_seats() {
+    let mut world = legaia_engine_core::world::World::new();
+    world.party.party_count = 1;
+    while world.actors.len() < 3 {
+        world.actors.push(Default::default());
+    }
+    world.actors[1].battle_monster_id = Some(168);
+    seat_monster_states(&mut world, &parse_monster_states("3:125:2,5:7:0"));
+    assert_eq!(world.actors[1].battle_element, Some(3));
+    assert_eq!(world.actors[2].battle_element, None);
+    assert_eq!(world.battle.steal.stolen[..2], [125, 0]);
+    assert_eq!(world.battle.steal.took[0], 2);
+    assert_eq!(parse_monster_states("3:1"), []);
+}
+
+/// A film's gate writes all four cue-ring slots off the state, an empty one
+/// included, so a cue the replay still holds goes.
+#[test]
+fn the_states_cue_ring_lands_on_every_slot() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let ring = parse_cue_ring("515:0,-1:1,-1:0,18:2").unwrap();
+    let mut world = legaia_engine_core::world::World::new();
+    world.seat_sfx_ring(ring);
+    assert_eq!(
+        world.take_sfx_ring_ops(),
+        [
+            SfxRingOp::ArmSlot(0, 515, 0),
+            SfxRingOp::ArmSlot(1, -1, 1),
+            SfxRingOp::ArmSlot(2, -1, 0),
+            SfxRingOp::ArmSlot(3, 18, 2),
+        ]
+    );
+    assert_eq!(parse_cue_ring("1:0,2:0"), None);
 }

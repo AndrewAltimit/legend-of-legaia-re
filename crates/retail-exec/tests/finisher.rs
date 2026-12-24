@@ -15,8 +15,9 @@
 //! compared whole.
 //!
 //! The readout arm (the popup accumulator `_DAT_8007BD14`, the multi-cast
-//! window) is the HUD model's in the port and is kept shut here: the target
-//! byte is never `9`, and a lone target's arm is gated off. The summon's
+//! window) is the HUD model's in the port and has its own comparison, against
+//! `BattleHud`; the value run keeps it shut: the target byte is never `9`,
+//! and a lone target's arm is gated off. The summon's
 //! element debuff switch is kept shut with summon element `7`.
 
 use crate::common::{Rng, diff_offsets, disc, scus_cpu};
@@ -38,7 +39,7 @@ const CTX_PTR: u32 = 0x8007_BD24;
 const CTX: u32 = 0x8012_0000;
 const ACTORS: u32 = 0x801C_9370;
 const MONSTER_RECORDS: u32 = 0x801C_9348;
-const LONE_READOUT_GATE: u32 = 0x801C_93B0;
+const LONE_READOUT_GATE: u32 = 0x801C_8FB0;
 const SEATS: u32 = 0x8007_BD10;
 const RECORDS: u32 = 0x8008_4708;
 const STRIDE: u32 = 0x414;
@@ -320,4 +321,126 @@ fn the_finisher_lands_what_the_port_lands() {
     );
     assert!(floors > 1000 && aliases > 100 && stones > 1000 && capped > 100 && xp_banks > 500);
     assert!(wraps > 10, "the gauge wrap was reached");
+}
+
+/// The finisher's readout arm: under target byte `9` each seat on the cast's
+/// list adds the landed value to its own running word, and the flag that puts
+/// the rows up is raised by a party caster or the summon body only; under a
+/// lone target the shared total takes it. The port's side is
+/// [`BattleHud`](legaia_engine_battle::battle_hud_state::BattleHud)'s value
+/// window and combo cluster, fed the popup of each hit.
+#[test]
+fn the_finisher_counts_what_the_hud_counts() {
+    differential!(prot(898, FINISHER));
+    use legaia_engine_battle::battle_hud_state::{BattleHud, DamagePopup};
+    use legaia_engine_battle_vm::battle_value_readout::ComboStyle;
+    const LIST: u32 = 0x801F_6978;
+    const SUMS: u32 = 0x801F_6980;
+    const FLAG: u32 = 0x8007_B64C;
+    const TOTAL: u32 = 0x8007_BD14;
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let image = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &image);
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.hardware_zero_div = false;
+    for s in 0..8 {
+        cpu.mem.wr32(ACTORS + s * 4, ACTOR + s * ACTOR_LEN as u32);
+    }
+    for k in 0..5 {
+        cpu.mem
+            .wr32(MONSTER_RECORDS + 4 * k, MONSTER_RECORD + 0x100 * k);
+        // Element 7 leaves the value as rolled.
+        cpu.mem.wr8(MONSTER_RECORD + 0x100 * k + 0x1D, 7);
+    }
+    cpu.mem.wr32(XP_GATE, 1);
+    cpu.mem.load(SEATS, &[1, 2, 3]);
+    cpu.hook(RAND, |r, _| r.r[V0] = 0x11);
+    let mut rng = Rng(0x5245_4144);
+    let (mut listed, mut unlisted, mut lone, mut gated) = (0, 0, 0, 0);
+    for n in 0..2_000 {
+        // Casters the port arms a readout for: the party and the summon body.
+        let attacker = [0u8, 1, 2, 7][rng.below(4) as usize];
+        let multi = rng.below(2) == 0;
+        let gate = rng.below(4) == 0;
+        let living = 1 + rng.below(4) as usize;
+        let mut list = [0xFFu8; 4];
+        let mut seats = [3u8, 4, 5, 6];
+        for i in (1..4).rev() {
+            seats.swap(i, rng.below(i as u32 + 1) as usize);
+        }
+        list[..living].copy_from_slice(&seats[..living]);
+        cpu.mem.load(LIST, &list);
+        cpu.mem.load(SUMS, &[0; 8]);
+        cpu.mem.wr32(TOTAL, 0);
+        cpu.mem.wr32(LONE_READOUT_GATE, u32::from(gate));
+        let lone_seat = seats[rng.below(4) as usize];
+        let mut hud = BattleHud::new();
+        hud.arm_combo((!multi).then_some(ComboStyle::Damage), attacker);
+        hud.arm_multi_readout(attacker, multi.then(|| list[..living].to_vec()));
+        for hit in 0..1 + rng.below(6) {
+            let defender = if multi {
+                seats[rng.below(4) as usize]
+            } else {
+                lone_seat
+            };
+            for s in 0..8u32 {
+                cpu.mem.load(ACTOR + s * ACTOR_LEN as u32, &[0; ACTOR_LEN]);
+            }
+            let d = ACTOR + u32::from(defender) * ACTOR_LEN as u32;
+            cpu.mem.wr16(d + 0x14C, 9_999);
+            cpu.mem.wr16(d + 0x14E, 9_999);
+            cpu.mem.wr8(
+                ACTOR + u32::from(attacker) * ACTOR_LEN as u32 + 0x1DD,
+                if multi { 9 } else { defender },
+            );
+            cpu.mem.wr32(ROLLS, 0x200 + rng.below(12_000));
+            cpu.mem.wr32(ROLLS + 4, 0x100);
+            cpu.mem.wr32(STACK_TOP + 0x10, 0);
+            cpu.mem.wr8(FLAG, 0);
+            assert_eq!(
+                cpu.call(
+                    FINISHER,
+                    &[u32::from(attacker), u32::from(defender), ROLLS, ROLLS + 4]
+                ),
+                Stop::Returned
+            );
+            let landed = cpu.mem.rd32(ROLLS).wrapping_sub(cpu.mem.rd32(ROLLS + 4));
+            let ctx = format!("n {n} hit {hit} atk {attacker} def {defender} list {list:?}");
+            let raised = cpu.mem.rd8(FLAG) == 0x78;
+            if !multi && gate {
+                // The gate word is a cast's own readout: nothing is counted.
+                assert!(!raised && cpu.mem.rd32(TOTAL) == 0, "{ctx}");
+                gated += 1;
+                continue;
+            }
+            hud.push_popup(DamagePopup::damage(defender, landed as u16));
+            if multi {
+                let window = hud.multi_readout.as_ref().expect("armed");
+                let want: Vec<u32> = (0..living as u32)
+                    .map(|k| u32::from(cpu.mem.rd16(SUMS + 2 * k)))
+                    .collect();
+                assert_eq!(window.values(), want, "{ctx}");
+                let on = list[..living].contains(&defender);
+                assert_eq!(raised, on, "{ctx}");
+                assert!(window.open || !raised, "{ctx}");
+                if on {
+                    listed += 1;
+                } else {
+                    unlisted += 1;
+                }
+            } else {
+                assert!(raised, "{ctx}");
+                let c = hud.combo.expect("counted");
+                assert_eq!(c.total, cpu.mem.rd32(TOTAL), "{ctx}");
+                lone += 1;
+            }
+        }
+    }
+    assert!(
+        listed > 500 && unlisted > 100 && lone > 500 && gated > 100,
+        "{listed} {unlisted} {lone} {gated}"
+    );
 }

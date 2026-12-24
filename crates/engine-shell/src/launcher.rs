@@ -101,19 +101,19 @@ fn saves_left_in(old: &Path, new: &Path) -> Option<PathBuf> {
 }
 
 /// Where the game keeps its Vulkan pipeline cache
-/// (`legaia_engine_render::set_pipeline_cache_dir_unguarded`): the platform
-/// cache dir (`~/.cache/legaia-engine/pipeline-cache` on Linux,
-/// `%LOCALAPPDATA%\legaia-engine\pipeline-cache` on Windows,
-/// `~/Library/Caches/legaia-engine/pipeline-cache` on macOS), or
-/// `cache/pipeline-cache` in a portable program folder's data, made if
-/// missing. Its data is the driver's own, checked against the adapter and
-/// driver on load, so a stale file costs a cold start and nothing else.
+/// ([`portable::pipeline_cache_dir`]).
 pub fn pipeline_cache_dir() -> Option<PathBuf> {
-    let dir = portable::dir("cache")
-        .or_else(|| dirs::cache_dir().map(|d| d.join(APP_DIR)))?
-        .join("pipeline-cache");
-    std::fs::create_dir_all(&dir).ok()?;
-    Some(dir)
+    portable::pipeline_cache_dir(dirs::cache_dir())
+}
+
+/// Keep the driver's compiled pipelines across launches: its own caches, and
+/// the game's in [`pipeline_cache_dir`]. The warm-up builds them one at a time
+/// on some drivers (`engine-render`'s `pipes`). Ahead of the first device.
+pub fn keep_pipelines() {
+    portable::keep_driver_caches();
+    if let Some(dir) = pipeline_cache_dir() {
+        legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);
+    }
 }
 
 fn env_dir(var: &str) -> Option<PathBuf> {
@@ -414,8 +414,12 @@ pub fn open_settings(path: &Path) -> OpenedSettings {
         }
         Err(e) => e,
     };
-    let why = toml_error_summary(&err, &text);
-    log::warn!("launcher: {} does not parse ({why})", path.display());
+    log::warn!(
+        "launcher: {} does not parse ({})",
+        path.display(),
+        err.message().trim().replace('\n', "; ")
+    );
+    let why = settings_mistake(&err, &text);
     match set_aside(path) {
         Ok(kept) => {
             log::info!(
@@ -437,16 +441,15 @@ pub fn open_settings(path: &Path) -> OpenedSettings {
     }
 }
 
-/// A TOML parse error in one line: the parser's message and the line it is
-/// on (its own display is a multi-line source excerpt).
-fn toml_error_summary(err: &toml::de::Error, text: &str) -> String {
-    let msg = err.message().trim().replace('\n', "; ");
+/// Where a settings file stops reading, for the picker screen. The parser's
+/// own words ("unclosed array, expected `]`") go to the log.
+fn settings_mistake(err: &toml::de::Error, text: &str) -> String {
     match err.span() {
         Some(span) => {
             let line = text[..span.start.min(text.len())].matches('\n').count() + 1;
-            format!("{msg}, line {line}")
+            format!("the file has a mistake on line {line}")
         }
-        None => msg,
+        None => "the file has a mistake in it".into(),
     }
 }
 
@@ -2021,6 +2024,9 @@ const MASTER_VOLUME_STEP: u8 = 5;
 pub const OPTIONS_FILE: &str = "legaia-options.toml";
 /// The game's key-binding file, beside [`OPTIONS_FILE`].
 pub const INPUT_FILE: &str = "legaia-input.toml";
+/// The name a crash of the game or its launcher is filed under
+/// ([`legaia_app_theme::crash_report`]), in [`data_dir`].
+pub const CRASH_PROGRAM: &str = "legaia-engine";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
 /// Where a phone's interrupted game is kept, beside the options: the system
@@ -2135,6 +2141,9 @@ pub enum OptionRow {
     Aspect,
     /// The internal render resolution (`OptionsState::render_scale`).
     RenderScale,
+    /// Step the picture down where the graphics card cannot keep up
+    /// (`OptionsState::auto_quality`).
+    AutoQuality,
     /// Scripted scenes at 4:3 while the rest is widened.
     PillarboxCutscenes,
     /// Where the HUD, dialogue and menus sit in widescreen
@@ -2230,7 +2239,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 67] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 68] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -2238,6 +2247,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 67] = [
     (None, OptionRow::WholeStepScale),
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
+    (None, OptionRow::AutoQuality),
     (None, OptionRow::UiLayout),
     (None, OptionRow::UiLayoutFile),
     (None, OptionRow::PillarboxCutscenes),
@@ -2507,6 +2517,35 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
         })
         .or_else(|| from_here().find(|&i| label(i).contains(&q)))
         .or_else(|| from_here().find(|&i| option_rows()[i].1.help().to_lowercase().contains(&q)))
+}
+
+/// The rows of [`option_rows`] every word of `query` names, in list order:
+/// those with each word at the start of a word of their name or their
+/// section's, else those whose help holds them all as well. What the
+/// launcher's list shows while a player types.
+pub fn matching_options(query: &str) -> Vec<OptionRow> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let named = |row: &OptionRow| {
+        let name = format!("{} {}", row.label(), group_of(*row)).to_lowercase();
+        words.iter().all(|w| {
+            name.split([' ', '-'])
+                .any(|part| part.starts_with(w.as_str()))
+        })
+    };
+    let rows = || option_rows().iter().map(|(_, r)| *r);
+    let hits: Vec<OptionRow> = rows().filter(named).collect();
+    if !hits.is_empty() {
+        return hits;
+    }
+    rows()
+        .filter(|row| {
+            let text = format!("{} {} {}", row.label(), group_of(*row), row.help()).to_lowercase();
+            words.iter().all(|w| text.contains(w.as_str()))
+        })
+        .collect()
 }
 
 /// The options and launch switches the original game plays with: the
@@ -2787,6 +2826,7 @@ impl OptionRow {
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
             Self::PauseOnFocusLoss => "Pause when not focused",
+            Self::AutoQuality => "Automatic quality",
             Self::CastSpeed => "Cast speed controls",
             Self::StickDeadZone => "Stick dead zone",
             Self::TouchControls => "On-screen controls",
@@ -2973,6 +3013,10 @@ impl OptionRow {
             Self::PauseOnFocusLoss if crate::platform::get().is_some() => {
                 "Hold the game and its music still while a notification or another app is \
                  over it. The game always stops when you leave the app."
+            }
+            Self::AutoQuality => {
+                "Where the picture runs slow for a while, turn the heaviest effects off \
+                 until you close the game. Your settings stay as they are."
             }
             Self::PauseOnFocusLoss => {
                 "Hold the game and its music still while you are in another window. Off (the \
@@ -3161,6 +3205,7 @@ impl OptionRow {
                 | Self::WindowSize
                 | Self::WholeStepScale
                 | Self::RenderScale
+                | Self::AutoQuality
                 | Self::TemporalAaQuality
                 | Self::Theme
                 | Self::PalClock
@@ -3188,6 +3233,7 @@ impl OptionRow {
             Self::WholeStepScale => on_off(opts.integer_scale),
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
+            Self::AutoQuality => on_off(opts.auto_quality),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::UiLayout if opts.ui_layout_follows_touch() => "Auto".to_string(),
             Self::UiLayout => opts.ui_layout.title().to_string(),
@@ -3298,6 +3344,7 @@ impl OptionRow {
             | Self::WindowSize
             | Self::WholeStepScale
             | Self::RenderScale
+            | Self::AutoQuality
             | Self::TemporalAaQuality
             | Self::Theme
             | Self::TimeOfDay
@@ -3400,6 +3447,7 @@ impl OptionRow {
                     | Self::SpatialAa
                     | Self::TextureFilter
                     | Self::RenderScale
+                    | Self::AutoQuality
             )
         {
             return Some("No effect under the PlayStation pixel look.");
@@ -3512,6 +3560,7 @@ impl OptionRow {
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
+            Self::AutoQuality => opts.auto_quality = o.auto_quality,
             Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::TouchControls => opts.touch_controls = o.touch_controls,
@@ -3653,6 +3702,7 @@ impl OptionRow {
             Self::Mute => opts.muted ^= true,
             Self::MonoDownmix => opts.downmix_mono ^= true,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
+            Self::AutoQuality => opts.auto_quality ^= true,
             Self::CastSpeed => opts.cast_speed_controls ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::TouchControls => opts.touch_controls = opts.touch_controls.step(dir),
@@ -3923,8 +3973,16 @@ mod tests {
             found,
             // config_dir, per_user_data_dir, pipeline_cache_dir, the two in
             // card_finder_places and explorer_settings_path; Explorer's two
-            // engine folders and its settings file.
-            ["launch.rs 2", "launcher.rs 6", "settings.rs 1"],
+            // engine folders and its settings file; the asset viewer's crash
+            // report and pipeline cache (main.rs), and its remembered window
+            // (remember.rs).
+            [
+                "launch.rs 2",
+                "launcher.rs 6",
+                "main.rs 2",
+                "remember.rs 1",
+                "settings.rs 1"
+            ],
             "ask portable::dir first, then add the place here"
         );
     }
@@ -5265,6 +5323,9 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
+            // The page's own step-down is always armed, and is undone with
+            // the button on its note.
+            AutoQuality => return None,
             // The page's on-screen pad has its own switch beside the canvas,
             // shown by the pointer the browser reports.
             TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize

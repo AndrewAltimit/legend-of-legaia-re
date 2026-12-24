@@ -4,10 +4,12 @@
 //! gauge pair `+0x154` / `+0x156` either side, each band's string empty or
 //! not, and for the write-back a seat alive or down on any action category.
 //! Compared: the sixteen bytes of the `+0x1DF` window and both record strings
-//! (`+0x76F` / `+0x77F` off `0x80084140`). Retail's staging gate
-//! `DAT_8007BD04` stands raised, the one case the port calls it in.
+//! (`+0x76F` / `+0x77F` off `0x80084140`). `World` calls the preseed with
+//! retail's staging gate `DAT_8007BD04` raised; the lowered gate's zero fill
+//! is compared against the kernel it calls, `preseed_action_queue`.
 
 use crate::common::{Rng, disc, scus_cpu};
+use legaia_engine_battle_vm::battle_action::{ACTION_QUEUE_CAP, preseed_action_queue};
 use legaia_engine_core::world::World;
 use legaia_save::{AutoCommandBand, Party};
 use psx_retail_exec::Stop;
@@ -48,12 +50,12 @@ fn the_auto_command_strings_are_retails() {
     cpu.mem
         .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
     cpu.mem.wr32(CTX_PTR, CTX);
-    cpu.mem.wr8(STAGED, 1);
     for seat in 0..8 {
         cpu.mem.wr32(ACTORS + seat * 4, actor(seat));
     }
     let mut rng = Rng(0x4155_544F);
     let (mut failures, mut wrote, mut refused) = (Vec::new(), 0, 0);
+    let mut unstaged = 0;
     for round in 0..20_000 {
         let party = 1 + rng.below(3) as u8;
         let mut w = World::new();
@@ -98,6 +100,8 @@ fn the_auto_command_strings_are_retails() {
         b.action_category = category;
 
         let save = rng.below(2) == 0;
+        let staged = rng.below(8) != 0;
+        cpu.mem.wr8(STAGED, u8::from(staged));
         let stop = if save {
             cpu.call(SAVE, &[u32::from(seat)])
         } else {
@@ -110,8 +114,20 @@ fn the_auto_command_strings_are_retails() {
             } else {
                 refused += 1;
             }
-        } else {
+        } else if staged {
             w.preseed_auto_command_string(seat);
+        } else {
+            let rec = &w.party.roster.members[usize::from(order[usize::from(seat)])];
+            let mut queue = [0xAA; ACTION_QUEUE_CAP];
+            preseed_action_queue(
+                &mut queue,
+                false,
+                base >= g,
+                &rec.auto_command_string(AutoCommandBand::Primary),
+                &rec.auto_command_string(AutoCommandBand::Secondary),
+            );
+            w.actors[usize::from(seat)].battle.params[..16].copy_from_slice(&queue[..16]);
+            unstaged += 1;
         }
         let mut retail = cpu.mem.read(a + 0x1DF, 16);
         let mut port = w.actors[usize::from(seat)].battle.params[..16].to_vec();
@@ -130,5 +146,8 @@ fn the_auto_command_strings_are_retails() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(wrote > 1_000 && refused > 1_000, "{wrote} {refused}");
+    assert!(
+        wrote > 1_000 && refused > 1_000 && unstaged > 500,
+        "{wrote} {refused} {unstaged}"
+    );
 }

@@ -1,0 +1,122 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="cast-sequence-oracle.html">cast-sequence oracle</a> &middot; case notes</div>
+  <h1>Cast-sequence oracle: case notes</h1>
+  <p class="lede">The measurements behind the rules of the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>, by topic: what each copied value changes, which defects the films found, and how the frame step was pinned down.</p>
+</header>
+<span id="case-notes"></span>
+
+<section class="doc-section" id="case-seeds">
+  <h2>Values copied from the saved state</h2>
+  <p>The scroller rects a state carries have to be released on the pass that the recording opens on, for two reasons:</p>
+  <ul class="bullets">
+    <li>The hold runs through the fresh fight's own intro timer, which the engine plays ahead of the cast where the saved state stood past it. Released during the intro, the sphere's page would roll through the whole intro and draw another band's colour through both Cort films.</li>
+    <li>Held past the state's own instant, though, the seed would overwrite the two passes retail rolls before the cast (the inject state and the next). So it lands once on the engine's first pass in the state the recording opens on, ahead of that pass's roll: the Cort films' sphere bands, which Evil Seru Magic fills the screen with while the camera stands inside the shield, sit where retail's do.</li>
+  </ul>
+  <p><strong>Lag of the seed.</strong> A saved state's VRAM already holds the roll of the pass its CPU is building, so the table the GPU has just drawn sampled the page one roll earlier, and the displayed frame two.</p>
+  <p>A still compares the displayed frame and takes the seed back two; a film lands the seed on its first pass and rolls it there, so it takes it back one (<code>LEGAIA_RC_SCROLL_LAG=1</code>). Taken back two, Cort's arena dome would be one roll behind retail's and draw another band's colour through Mystic Circle, Evil Seru Magic and Guilty Cross.</p>
+  <p><strong>Retired scrollers.</strong> A scroller the saved fight has already retired leaves its texture rolled, and no live part carries it, so a fresh replay draws the page as the disc loads it. Rogue's element change leaves the layer Rogue Wind and Rogue Thunder draw four rows on. The seed therefore also takes the rect every retired scroller on the actor pool's free stack still names, with the texels the state holds there (<code>LEGAIA_RC_RETIRED_SCROLLS=1</code>).</p>
+  <p><strong>Films that open on a gate.</strong> A monster's strike film opens on the capture's gate, and a state saved partway into its action state reaches that gate many passes after the engine's first pass in the state.</p>
+  <p>Genocidal Cannon's state is saved 40 vsyncs in, and its starfield sphere draws from a scrolled page: the sphere's own packets match retail's ordering table, but landed on the first pass the page rolled 23 rows before the gate and its stars stood 20 rows on from retail's through the whole arm.</p>
+  <p>So a gate film holds the seed to the gate and lands the state's own instant there, and leaves out a retired rect that overlaps a live scroller's (Genocidal Cannon's narrower old rect stood the sphere's left half three rows on from its right). The film reads .9735 to .9839; no other film moves.</p>
+  <p><strong>Stage colour cyclers.</strong> A stage's colour cycler is seeded from the saved state and run to the cast begin on the replay's own opening, whose passes are longer than retail's, so Doomsday's flame palette reached the cast two passes ahead. A recording that keeps its RAM at the cast begin seeds the cycler from that image instead, with nothing left to run, and the engine's palette then starts where retail's does.</p>
+  <p><strong>The backdrop&rsquo;s turning object.</strong> A stage that keeps backdrop object 1 (a cave&rsquo;s mist, a horizon ribbon) turns it half the frame step every battle pass, so the angle the child stamps at the cast begin is the one retail&rsquo;s RAM held there. A recording with no RAM image at the cast begin has it wound on from the state&rsquo;s own angle over the passes the main loop&rsquo;s frame counter counts to the cast begin.</p>
+  <p>A spell film injects 87 vsyncs past its state, and on the state&rsquo;s bare angle the ribbon stood some thirty units of the turn behind retail&rsquo;s through the whole cast: wound, Neo Star Slash reads <code>.9887</code> on <code>--retail-steps</code> (<code>.9666</code>) and Megaton Press <code>.9956</code> (<code>.9856</code>).</p>
+  <p><strong>Drifting cuts.</strong> A film opening on a module arm that drifts the camera every pass past a one-frame cut (Genocidal Cannon's) gets no module-shot seat either: the cut's increment is its whole gap, so re-arming onto it would put the camera five drifts behind retail's.</p>
+</section>
+
+<section class="doc-section" id="rand-plain-gap">
+  <h2>Effect of the frame cost</h2>
+  <p>Over the enemy set the engine&rsquo;s own steps and stream read <code>.931</code> and retail&rsquo;s steps and words <code>.957</code>. Three places carry most of the difference:</p>
+  <ul class="bullets">
+    <li>a full party&rsquo;s opening states run step <code>3</code> where the cheaper fights&rsquo; recordings open on <code>2</code>, so the stream enters the module on another word (Element Change rolls another element and its ray fan plays in another colour);</li>
+    <li>a cast shot that stands exactly a half turn from the camera turns the other way round when the yaw counter is two units on;</li>
+    <li>the Done band pans on step <code>4</code> where retail&rsquo;s ring has already cleared.</li>
+  </ul>
+  <p>None of these is in a cast&rsquo;s own code.</p>
+</section>
+
+<section class="doc-section" id="rand-rate-audit">
+  <h2>Rate audit</h2>
+  <p>Both recorders write each seat&rsquo;s animation rate, so a script can hold the engine&rsquo;s against retail&rsquo;s at every pair&rsquo;s shown frame. A rate is a store a module makes or a commit decays. Over the enemy set the audit listed:</p>
+  <ul class="bullets">
+    <li>the evolved Cort playing Final Crisis&rsquo;s clip at <code>8</code> where retail holds it at <code>3</code>;</li>
+    <li>Gaza running on through Neo Star Slash&rsquo;s burst where retail freezes him;</li>
+    <li>party seats idling at a quarter speed after a knockdown where retail&rsquo;s commit lifts them to a half.</li>
+  </ul>
+  <p>The same reading by parts found Water Crystals&rsquo; sea disc seated on the stage origin instead of on its caster.</p>
+  <p>The audit reads each seat&rsquo;s clip, cursor and the arm its HP moves in as well.</p>
+  <p>The HP arms agree on every enemy film. Water Hazard&rsquo;s missing damage numbers were therefore a popup that its sweep never raised, and not a late hit.</p>
+  <p>The clip column also covers the end of the band: retail leaves the cast with the caster mid-clip, parked or frozen, and lets the Done band finish it, and the engine does not wait for the caster&rsquo;s clip to end either. Without that wait six films&rsquo; closing pan reads <code>.95</code> to <code>.99</code>, with it <code>.77</code> to <code>.89</code>.</p>
+  <p>The clip and position columns showed stores that the port did not make:</p>
+  <ul class="bullets">
+    <li>a capture caster&rsquo;s staged clip wraps until its module stores another byte (Koru&rsquo;s Ultra Charge);</li>
+    <li>a parked clip stands until the module clears its hold budget on the pass that stages the idle (Earthquake, Hyper Crush, Rolling Flare);</li>
+    <li>a caster hidden under a zero colour word stops animating on the keyframe the cut found (Medusa&rsquo;s Glare).</li>
+  </ul>
+  <p>Divide and Clone stood both halves on one side of the old seat because the split&rsquo;s shake stepped twice on its last frame.</p>
+  <p>Six films move, Glare the most, and no cue does. A set&rsquo;s stream pins are checked the same way a rate is: each film&rsquo;s pin against the stream its seed reports.</p>
+</section>
+
+<section class="doc-section" id="rand-sound">
+  <h2>Draws that decide the sound</h2>
+  <p>The roll can decide the cast's sound as well as its look. Kiss of Death cues only on its hit leg: a film whose retail side missed recorded no cue, while the engine's own stream rolled a hit and played three.</p>
+  <p>Held on retail's word with <code>--rand-at</code>, the engine misses too and plays none. The difference came from the replay's stream and not from the cast.</p>
+  <p>On the two films that hit, the roll is the arm's pass count as well: the coin is drawn on the pass that runs the arm's countdown out, and the arm drains by the frame step, so an arm two passes short draws the coin two draws early and misses.</p>
+</section>
+
+<section class="doc-section" id="case-approach">
+  <h2>Approach terms</h2>
+  <a id="the-approach-terms-on-a-physical-film"></a>
+  <p>The first hit&rsquo;s block roll (<code>FUN_801EC3E4</code>, <code>0x801EC5E4..0x801EC64C</code>) reads two words the battle wrote on the way in: <code>ctx[+0x6D2]</code> from the two facings when the attacker turns (state <code>0x14</code>), and <code>ctx[+0x6D4]</code>, which every walking pass of state <code>0x19</code> adds its step to. A replay that walked in on other passes carries other words. <code>battle_map01_gobu_gobu_strike</code> holds <code>120</code> / <code>42</code> where the replay reached the gate on <code>100</code> / <code>44</code>, and on the same seed retail&rsquo;s roll blocks (<code>173</code> against <code>208</code>) where the replay&rsquo;s landed.</p>
+  <p>The landed hit spent Vahn&rsquo;s single HP, the second hit skipped its block pair, and the random stream ran a draw ahead from there: Vahn&rsquo;s shout drew take <code>0x10E</code> for retail&rsquo;s <code>0x10F</code>, an <code>81</code>-vsync clip for a <code>150</code> one, and the results hold ran on lighter frames.</p>
+  <p>The driver reads both words off the state and the engine stands them on the battle when the gate opens (<code>LEGAIA_DIAG_FILM_APPROACH</code>, a harness seat). The loss film reads <code>1.000</code> (from <code>.982</code>) with all twelve cues and both random streams agreeing from the end gate on, and its results hold a vsync over retail&rsquo;s.</p>
+</section>
+
+<section class="doc-section" id="case-cues">
+  <h2>Defects found by the sound channel</h2>
+  <p>Examples:</p>
+  <ul class="bullets">
+    <li>the defeat cue the clip commit writes into the ring itself;</li>
+    <li>a reacting seat the engine read as idle, so Theeder's sweep struck it every pass;</li>
+    <li>Zenoir's opening hit landing on the wrong arm;</li>
+    <li>a Paralyzing Wave whose paralysed victim played a reaction (and its three cues) that retail's marking branch never stages;</li>
+    <li>a Glare whose Stone roll the engine drew a pass late, on another word, so the landing cue retail plays never sounded.</li>
+  </ul>
+  <p>The call log showed that a missing Zenoir cue comes from the <em>victim&rsquo;s</em> animation track: the summon&rsquo;s module drops the victim&rsquo;s clip, and the engine had applied the drop to the creature. With that corrected the cue still does not sound, and the cause is not traced.</p>
+  <p>One static cue near the end of every summon arrives through none of the four logged entries, so it is a ring store made inline somewhere not yet located.</p>
+  <p>Two faults were visible only in the cues. A summon kill's fade stand-in once faded the body before its knockdown committed, so the defeat cue never rang on five Seru films. Chaos Flare's victim lost the rate its knockdown plays at when reactions began to commit in the struck seat's own node tick, and both of the knockdown's cues rang early. Most of those films' images changed by about a thousandth.</p>
+</section>
+
+<section class="doc-section" id="case-steps">
+  <h2>Frame steps</h2>
+  <p>Noa&rsquo;s Dragon Fangs shows that a low part on the recording&rsquo;s steps is not always a part retail draws and the port does not. On its return (<code>0x20</code>) the hit flashes and the light column are retail&rsquo;s part for part, level for level; a <code>--prim-calls</code> recording shows each flash dispatched up to <code>3840</code> and never at the <code>4608</code> it halts on, though <code>--retail-parts</code> still lists it for two more walks. What keeps the part low is the spark rays the hits throw off the <code>rand()</code> stream.</p>
+  <p><strong>The pass that arms the track.</strong> The pass that arms the <code>--retail-steps</code> track has opened its frame already, on the engine&rsquo;s step: on a pre-cast film it is the inject pass that leaves the SM in <code>0x28</code>, priced on the lead-in&rsquo;s table (<code>595</code>, step 3) where the recording runs on the prompt&rsquo;s ring (step 2 on seventeen of the fifty-three pre-cast enemy films).</p>
+  <p>Arming re-times that frame from the tick it opened on to the step of the recording&rsquo;s frame just ahead of the key&rsquo;s first (<code>RetailStepTrack::entry_step</code>), and the lead-in&rsquo;s census reprice stands down under an armed track, which had put the engine&rsquo;s price back over the step the track handed the first <code>0x29</code> frame.</p>
+  <p>Orb&rsquo;s Jewel Beam reads <code>.988</code> against <code>.948</code> on the recording&rsquo;s steps; no other pre-cast film moves more than <code>.003</code>. The plain film is untouched: its pairs follow the game clock, and the port&rsquo;s own price for the cast begin sits a median 2 hblanks under retail&rsquo;s, only Orb&rsquo;s Jewel Beam crossing the step-2 edge on it (<code>516</code> against <code>503</code>).</p>
+  <p><strong>The recording&rsquo;s first frame.</strong> A film that opens on a state&rsquo;s own instant can open on a frame whose pass ran before the first row. Where the first frame&rsquo;s word is the state&rsquo;s seed word, no pass drew there and the track leaves the frame out; where it differs, the engine runs that pass from the gate and the track keeps it, however many rows it holds, keyed on the state&rsquo;s own key rather than the first row&rsquo;s, which already holds the state the pass left.</p>
+  <p>Grand Claw reads <code>.999</code> against <code>.967</code>; keyed on the row, the kept step went to the pass after it (Kiss of Death <code>.994</code> to <code>.895</code>). A gate film has no arming pass to re-time either: its gate frame opens on the seated ring&rsquo;s step, so on a track it takes the recording&rsquo;s step first, and Tail Fire&rsquo;s first pass no longer runs a tick late on a step-3 frame where retail&rsquo;s runs step 2.</p>
+  <p>Scored with the rung frames in, the strike and arts sets read retail&rsquo;s step on <code>.988</code> of passes on the census line, <code>.989</code> on the derived pricing and <code>.992</code> on the grounded table. With them left out, as the tool once scored, the arts, strike and enemy sets read <code>.995</code> on the line and <code>.996</code> on the derived pricing.</p>
+  <p>About half of the passes either misses sit within 20 hblanks of an edge on retail&rsquo;s own side; two PCSX-Redux recordings of one film agree on <code>.9993</code> of steps, so those are the model&rsquo;s to read, but only to the interpreter&rsquo;s precision. The losses of a plain film therefore do not come from the census pricing. They come from what the census does not price (an arts shout&rsquo;s polled frames, the capture band&rsquo;s and the summons&rsquo; arm tables) and in the sixteen frames the ring carries one differing step for.</p>
+  <p>A plain run pairs by key instead, and the key is the state each side&rsquo;s own pass left. A recording&rsquo;s row is sampled at the vblank, ahead of the frame&rsquo;s SM, so a retail frame is keyed on its last row; keyed on its first, every engine pass paired with the frame after it and a voice line&rsquo;s first loaded frame read one pass late.</p>
+  <p>On eight capture-band casts with <code>--cd-trace</code> recordings the module&rsquo;s <code>CdlReadS</code> goes out 22 to 43 hblanks into the frame that runs the cueing arm, the polls load that frame, and the engine loads the same pass. Frame by frame a plain film reads retail&rsquo;s step on <code>.971</code> of the arts frames, <code>.991</code> of the strikes&rsquo;, <code>.942</code> of the enemy casts&rsquo; and <code>.983</code> of the Seru films&rsquo;.</p>
+  <p>So keyed, an enemy cast&rsquo;s first pass off retail&rsquo;s step is an arm table&rsquo;s on 41 films, a loaded frame&rsquo;s price on 27, the census&rsquo;s on 19, and 21 never part. A line-clamped arm runs step 4 a few passes past retail&rsquo;s drop, because the engine&rsquo;s frames under the line run shorter than retail&rsquo;s and more of them fit in its vsyncs; an arm on the step-4 edge (Big Wave&rsquo;s arm 8) splits by fight, which neither a table nor the census reads.</p>
+  <p>Battle frames do not carry the score&rsquo;s note-on bursts: on a <code>--calc-clock</code> recording of Caruban&rsquo;s Fire Breath the frames over a vblank keying two to eight notes cost about what their neighbours do.</p>
+</section>
+
+<section class="doc-section" id="seru-absorb-puff">
+  <h2>The Seru-absorb puff</h2>
+  <p>A kill that absorbs a Seru needs a party member who does not know it yet, and no library strike state had one, so the harvest made one: Vahn alone on Mt. Rikuroa against a single Theeder-Seru monster written over the scene&rsquo;s first formation row, its HP cut to one. On the kill retail stands the fallen monster back up, lit and glowing, holds the wide shot, puffs smoke from it with the absorb sound once the get-up ends, and only then fades it and cuts to Vahn.</p>
+  <p>The film of that strike showed three defects in the port, which are corrected: the puff came one clip early, the body faded under its get-up (so the close-up came sixty frames early), and Vahn&rsquo;s third strike against the fallen monster sounded an impact retail leaves silent. The film reads sound <code>1.000</code> and picture <code>.997</code>.</p>
+</section>
+
+<section class="doc-section" id="case-battle-end">
+  <h2>End of a battle</h2>
+  <p>The films showed three differences. The win pose was picked one pass early whenever the battle ran at three vsyncs a pass, so those wins could show another pose. A flee left the battle about two seconds early: retail holds the black screen until a disc read behind the fade has finished.</p>
+  <p>And the result windows take no input at all: mashed or held, every state runs the same length on both sides. The results hold is two or three vsyncs longer than a flat step gives because the pass that starts the win pose decodes its animation and runs long, which the engine prices into its frame cost.</p>
+</section>
+
+<section class="doc-section" id="puera-yellow-ease">
+  <h2>Puera&rsquo;s yellow ease</h2>
+  <p>Puera&rsquo;s Dream Illusion film reads <code>.972</code> with every sound matched. Taking out the yellow tint Puera takes as she sinks lowers the flash she sinks into, so the tint is retail&rsquo;s.</p>
+</section>
+

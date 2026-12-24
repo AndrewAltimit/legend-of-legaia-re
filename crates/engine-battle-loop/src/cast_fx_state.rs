@@ -948,4 +948,7 @@ pub struct SidebandTurnPasses {
     /// The late vsyncs counted as the read was issued
     /// ([`crate::battle_state::BattleState::late_vsyncs`], or a step track's).
     pub issue_late: u64,
+    /// The battle frame a turn seed's walk last stepped on. The command band
+    /// claims no action-SM pass, so the walk keeps its own count there.
+    pub frame: Option<u64>,
 }

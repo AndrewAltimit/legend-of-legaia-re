@@ -250,8 +250,8 @@
       "voice_matched": 1
     },
     "deroa_iota_v2_strike": {
-      "cue": 1.0,
-      "matched": 14,
+      "cue": 0.8889,
+      "matched": 12,
       "recording": "5862e81f3681",
       "retail_cues": 14
     },
@@ -2011,8 +2011,8 @@
       "retail_cues": 6
     },
     "map02_death_wings_strike": {
-      "cue": 0.9091,
-      "matched": 5,
+      "cue": 1.0,
+      "matched": 6,
       "recording": "dcb877a88b97",
       "retail_cues": 6
     },
@@ -2041,8 +2041,8 @@
       "retail_cues": 8
     },
     "map02_lip_kid_strike": {
-      "cue": 0.8571,
-      "matched": 3,
+      "cue": 1.0,
+      "matched": 4,
       "recording": "2de38c438659",
       "retail_cues": 4
     },

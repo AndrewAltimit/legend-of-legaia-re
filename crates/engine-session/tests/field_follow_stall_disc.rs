@@ -49,8 +49,8 @@ struct Sweep {
     /// Free frames whose focus jumped more than half a tile while the player
     /// moved less than a quarter.
     snaps: Vec<(u32, i32)>,
-    /// Frames a just-spawned, unstepped timeline stood at the camera step.
-    fresh_timelines: u32,
+    /// Frames the player stood on a tile that re-runs its record.
+    poll_frames: u32,
     /// Frames a prop run opened by the walk stood at the camera step.
     prop_runs: u32,
 }
@@ -93,8 +93,8 @@ fn sweep(extracted: &std::path::Path, scene: &str) -> Option<Sweep> {
         s.host.world.set_pad(dirs[step % dirs.len()]);
         s.tick().ok()?;
         let w = &s.host.world;
-        if w.cutscene_timeline_active() && !w.cutscene_timeline_holds_camera() {
-            out.fresh_timelines += 1;
+        if w.flags.story_flags & legaia_engine_core::world::WALK_ON_REPOLL_FLAG != 0 {
+            out.poll_frames += 1;
         }
         if w.dialog
             .inline
@@ -135,14 +135,14 @@ fn the_follow_camera_keeps_up_through_rim_elm_touches_and_polls() {
         eprintln!("[skip] extracted/ missing - run `legaia-extract` first");
         return;
     };
-    let mut fresh = 0;
+    let mut polls = 0;
     let mut props = 0;
     for scene in ["town01", "town0c", "town0d"] {
         let Some(sw) = sweep(&extracted, scene) else {
             continue;
         };
         eprintln!("FOLLOW {scene} {sw:?}");
-        fresh += sw.fresh_timelines;
+        polls += sw.poll_frames;
         props += sw.prop_runs;
         assert!(
             sw.snaps.is_empty(),
@@ -150,6 +150,6 @@ fn the_follow_camera_keeps_up_through_rim_elm_touches_and_polls() {
             sw.snaps
         );
     }
-    assert!(fresh > 0, "the sweep never crossed a stand-and-press band");
+    assert!(polls > 0, "the sweep never crossed a stand-and-press band");
     assert!(props > 0, "the sweep never brushed a touch prop");
 }

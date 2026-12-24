@@ -1134,6 +1134,7 @@ impl LegaiaViewer {
                 locomotion_anm: locomotion_anm.as_ref(),
             },
             i,
+            None,
         )
     }
 

@@ -53,6 +53,8 @@
 //! mesh, the ghost colour staged as a full-weight depth cue
 //! ([`ghost_far_colour`], [`GHOST_ABR`]).
 
+use legaia_engine_battle_vm::short_list::ShortList;
+
 /// Depth of the retail history ring (`0x1F` shifts + slot 0).
 pub const HISTORY_DEPTH: usize = 32;
 
@@ -110,9 +112,12 @@ pub fn ghost_far_colour(color: [u8; 3]) -> [f32; 3] {
 /// ([`crate::battle_body_blend::draw_word_ir0`]). The extra step takes one unit
 /// off every channel the prim baked brighter than the ghost: a `0x20` ghost's
 /// packets carry `0x1F`.
-pub fn ghost_ir0(gte: bool) -> f32 {
+///
+/// A `shattered` ghost goes through `FUN_80029888`, which loads the weight as
+/// `FUN_80048A08` passes it, so its shards carry the ghost colour whole.
+pub fn ghost_ir0(gte: bool, shattered: bool) -> f32 {
     const WEIGHT: u16 = 0x1000;
-    let w = if gte {
+    let w = if gte && !shattered {
         crate::battle_body_blend::draw_word_ir0(GHOST_WORD_MODE, WEIGHT)
     } else {
         WEIGHT
@@ -186,7 +191,7 @@ pub fn ghost_depths(rate: u8, monster: bool) -> Option<[usize; 2]> {
 }
 
 /// One planned ghost draw.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GhostPlan {
     /// History-ring depth in frames (1 = last frame).
     pub depth: usize,
@@ -203,8 +208,8 @@ pub fn plan_ghosts(
     monster: bool,
     base: [u8; 3],
     mut eligible: impl FnMut(usize) -> bool,
-) -> Vec<GhostPlan> {
-    let mut out = Vec::with_capacity(GHOST_COUNT);
+) -> ShortList<GhostPlan, GHOST_COUNT> {
+    let mut out = ShortList::default();
     let mut color = base;
     for depth in ghost_depths(rate, monster).into_iter().flatten() {
         if !eligible(depth) {
@@ -318,6 +323,16 @@ mod tests {
         }
     }
 
+    /// The prim dispatcher's extra step is not the shatter renderer's: a
+    /// broken ghost cues at the stored weight in both modes.
+    #[test]
+    fn a_shattered_ghost_cues_at_the_stored_weight() {
+        assert_eq!(ghost_ir0(true, false), 4097.0 / 4096.0);
+        assert_eq!(ghost_ir0(true, true), 1.0);
+        assert_eq!(ghost_ir0(false, false), 1.0);
+        assert_eq!(ghost_ir0(false, true), 1.0);
+    }
+
     /// A body sunk into the floor (`+0x36 > 0`, retail Y-down) is placed
     /// below the battle camera's floor plane, a raised one above; the
     /// ground plane and X / Z pass through.
@@ -411,8 +426,8 @@ mod tests {
         // Both eligible: second ghost is one decay step dimmer.
         let plans = plan_ghosts(8, false, [0x60, 0x30, 0x30], |_| true);
         assert_eq!(
-            plans,
-            vec![
+            *plans,
+            [
                 GhostPlan {
                     depth: 1,
                     color: [0x60, 0x30, 0x30]
@@ -427,8 +442,8 @@ mod tests {
         // colour (the decay follows draws, not depths).
         let plans = plan_ghosts(8, false, [0x60, 0x30, 0x30], |d| d == 2);
         assert_eq!(
-            plans,
-            vec![GhostPlan {
+            *plans,
+            [GhostPlan {
                 depth: 2,
                 color: [0x60, 0x30, 0x30]
             }]

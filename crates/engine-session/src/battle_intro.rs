@@ -77,9 +77,31 @@ pub fn step_battle_intro(
         }
     });
     intro.set_view_widen(view_widen);
-    // Stepped to the entity's clock, one step per clock unit
-    // (`BattleIntro::advance_to`).
-    let prims = intro.advance_to(entity.elapsed).prims;
+    // The smooth transition is stepped to the entity's clock, one step per
+    // clock unit (`BattleIntro::advance_to`). With the field's smooth bodies
+    // off, the world runs retail's game frames and the transition draws on
+    // them, each at its own step.
+    let world = &host.world;
+    let frame = if world.toggles.smooth_actors || !world.clock.game_tick_live {
+        intro.advance_to(entity.elapsed)
+    } else if armed || world.clock.game_tick_fired {
+        // The entity's first tick is the init's own pass, still on the
+        // field's step (`autorun_battle_entry_timeline.lua` over
+        // `ropeway_field_route_walk` reads the clock at `0` there, then
+        // `2, 6, 9, 12`).
+        intro.draw_pass(world.clock.frame_step)
+    } else {
+        intro.held_frame()
+    };
+    // A style's opening pass draws no geometry, and the scatter holds it for
+    // three clock units. Retail's display keeps the field's picture under it,
+    // so the emitter's black backdrop stays out until the style has drawn.
+    intro.hold_field(!intro.style_opened());
+    let prims = if intro.field_held() {
+        Vec::new()
+    } else {
+        frame.prims
+    };
     BattleIntroStep::Frame {
         prims,
         elapsed: entity.elapsed,

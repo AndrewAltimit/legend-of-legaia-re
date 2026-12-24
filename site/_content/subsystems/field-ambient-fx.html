@@ -1,26 +1,18 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; field ambient effects</div>
   <h1>Field ambient effects</h1>
-  <p class="lede">Field maps are not static: water shimmers, waterfalls roll, mist drifts and the ground of one castle pulses under lightning. None of it is animated geometry. It is a small set of runtime mechanisms that repaint the scene&rsquo;s VRAM or bend its meshes at draw time, authored per scene and started at scene load.</p>
+  <p class="lede">On many field maps water shimmers, waterfalls run, mist drifts, or the ground pulses. The game does this with four small mechanisms that change colours and textures in video memory, bend a mesh while it is drawn, or draw particles. This page explains each of the four with one example, then the pool and timing they share.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Mechanism</th><th>Carrier</th><th>Stepper</th><th>What it animates</th></tr></thead>
-    <tbody>
-      <tr><td><a href="#walkers">Walker table</a></td><td>scene bundle type-6 slot</td><td><code>FUN_8001ADA4</code> case <code>0xB</code></td><td>palette-cell cycling: water, waterfall shimmer</td></tr>
-      <tr><td><a href="#tree">Ambient move-VM tree</a></td><td>prescript stager records + MAN partition-1 scripts</td><td>move VM + render tail <code>FUN_80021DF4</code></td><td>palette pulses, texel scrolling, lightning, ambient sound</td></tr>
-      <tr><td><a href="#morphs">Strips and morphs</a></td><td>move records / bundle type-7 pack</td><td>morph stager <code>FUN_8001C604</code></td><td>texel strip frames, vertex deformation</td></tr>
-      <tr><td><a href="#fog">Particle emitter</a></td><td>field-overlay template + MAN section-4 regions</td><td><code>FUN_801D6058</code> + pool <code>FUN_8003F348</code></td><td>drifting fog and mist</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="carriers">
-  <h2>The four carriers</h2>
+  <h2>The four effects</h2>
+  <p>A scene can use four kinds of ambient effect. Each has its own data on the disc and starts when the scene loads.</p>
+  <ul class="bullets">
+    <li><a href="#walkers">Palette walkers</a> cycle the colours of water and waterfalls.</li>
+    <li>The <a href="#tree">effect tree</a> pulses colours, scrolls textures and plays ambient sounds.</li>
+    <li><a href="#morphs">Morphs</a> bend a mesh, such as swelling flesh or growing grass.</li>
+    <li>The <a href="#fog">fog pool</a> draws drifting fog and mist.</li>
+  </ul>
   <figure class="diagram">
     <svg viewBox="0 0 880 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Field ambient animation. Scene load feeds four carriers: the bundle type-6 slot spawns palette walker actors for water shimmer; MAN partition-1 placements run one field-VM slice whose op 0x34 sub-3 installs the ambient move-VM tree, which drives the palette HSV cycler, the VRAM rect scroller, ambient sound cues and morph lanes; the bundle type-7 slot feeds the same morph lanes; and field init spawns the particle emitter that fills the fog pool once a script raises its gate.">
       <defs><marker id="faf-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -94,20 +86,74 @@
       <text class="dg-sub" x="770" y="408">view-space billboards</text>
       <path class="dg-edge" d="M770 330 L770 368" marker-end="url(#faf-arrow)"/>
     </svg>
-    <figcaption>Four carriers, all authored per scene on the disc and started when the scene loads. None of them is animated vertex data in the environment pack: the walkers and the effect tree repaint VRAM (palettes or texels) under meshes that never move, the morph lanes substitute vertices at draw time, and the emitter draws additive sheets.</figcaption>
+    <figcaption>How the four effects are started. None of them is animated vertex data in the environment pack: the walkers and the effect tree repaint VRAM (palettes or texels) under meshes that never move, the morph lanes substitute vertices at draw time, and the emitter draws additive sheets.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="walkers">
   <h2>Palette walkers</h2>
-  <p>The <a href="world-map.html">world map</a>&rsquo;s ocean animation is not kingdom-only. The asset dispatcher installs <em>any</em> bundle&rsquo;s type-6 slot, and field init spawns one walker actor per entry. Each walker copies successive frames from a &ldquo;park&rdquo; palette row onto a destination cell, so the palette - and every texel drawn through it - cycles.</p>
+  <p>A texture on the PlayStation stores colour numbers, and a small palette in video memory gives each number its colour. A palette walker changes the palette and leaves the texture alone. Every pixel drawn with that palette then changes colour.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A palette walker with four frames, drawn as four moments. The park row holds palette frames A, B, C and D and never changes. At each step the walker copies the next frame onto the destination cell, which holds A, then B, then C, then D. The water texture always reads the destination cell, so its colours change although its pixels do not.">
+      <defs><marker id="amb-walk" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="20" y="60">Park row</text>
+      <text class="dg-sub dg-start" x="20" y="80">fixed frames</text>
+      <text class="dg-label dg-start" x="20" y="160">Palette cell</text>
+      <text class="dg-sub dg-start" x="20" y="180">read by the water</text>
+      <text class="dg-label dg-start" x="20" y="250">Water pixels</text>
+      <text class="dg-sub dg-start" x="20" y="270">never change</text>
+      <text class="dg-edge-label" x="255" y="24" text-anchor="middle">step 1</text>
+      <rect class="dg-node" x="190" y="42" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="255" y="69.5">Frame A</text>
+      <rect class="dg-node-accent" x="190" y="142" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="255" y="169.5">holds A</text>
+      <rect class="dg-node" x="190" y="232" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="255" y="259.5">same texture</text>
+      <path class="dg-edge" d="M255 87 V140" marker-end="url(#amb-walk)"/>
+      <path class="dg-edge-dim" d="M255 187 V230" marker-end="url(#amb-walk)"/>
+      <text class="dg-sub dg-start" x="265" y="118">copy</text>
+      <text class="dg-edge-label" x="423" y="24" text-anchor="middle">step 2</text>
+      <rect class="dg-node" x="358" y="42" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="423" y="69.5">Frame B</text>
+      <rect class="dg-node-accent" x="358" y="142" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="423" y="169.5">holds B</text>
+      <rect class="dg-node" x="358" y="232" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="423" y="259.5">same texture</text>
+      <path class="dg-edge" d="M423 87 V140" marker-end="url(#amb-walk)"/>
+      <path class="dg-edge-dim" d="M423 187 V230" marker-end="url(#amb-walk)"/>
+      <text class="dg-sub dg-start" x="433" y="118">copy</text>
+      <text class="dg-edge-label" x="591" y="24" text-anchor="middle">step 3</text>
+      <rect class="dg-node" x="526" y="42" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="591" y="69.5">Frame C</text>
+      <rect class="dg-node-accent" x="526" y="142" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="591" y="169.5">holds C</text>
+      <rect class="dg-node" x="526" y="232" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="591" y="259.5">same texture</text>
+      <path class="dg-edge" d="M591 87 V140" marker-end="url(#amb-walk)"/>
+      <path class="dg-edge-dim" d="M591 187 V230" marker-end="url(#amb-walk)"/>
+      <text class="dg-sub dg-start" x="601" y="118">copy</text>
+      <text class="dg-edge-label" x="759" y="24" text-anchor="middle">step 4</text>
+      <rect class="dg-node" x="694" y="42" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="759" y="69.5">Frame D</text>
+      <rect class="dg-node-accent" x="694" y="142" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="759" y="169.5">holds D</text>
+      <rect class="dg-node" x="694" y="232" width="130" height="44" rx="5"/>
+      <text class="dg-label" x="759" y="259.5">same texture</text>
+      <path class="dg-edge" d="M759 87 V140" marker-end="url(#amb-walk)"/>
+      <path class="dg-edge-dim" d="M759 187 V230" marker-end="url(#amb-walk)"/>
+      <text class="dg-sub dg-start" x="769" y="118">copy</text>
+    </svg>
+    <figcaption>One walker with four frames. After the last frame it starts again.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>A walker with four frames copies A, B, C and D in turn onto one palette cell. The water texture reads that cell, so its colours change although its pixels do not.</p></div>
+  <p>Each walker copies successive frames from a &ldquo;park&rdquo; palette row onto a destination cell. The asset dispatcher installs any bundle&rsquo;s type-6 slot, and field init spawns one walker actor per entry. The ocean of the <a href="world-map.html">world map</a> is animated in this way, and so are other scenes.</p>
   <p>Twelve bundles ship a populated table: the three overworld maps (eight entries, byte-identical), two single-entry scenes, and a seven-scene family sharing one two-entry waterfall table. Every other scene&rsquo;s slot is a four-byte placeholder. Resolution is by type byte, not slot position.</p>
 </section>
 
 <section class="doc-section" id="tree" data-doc-sub="mechanism-2---the-ambient-move-vm-effect-tree">
-  <h2>The ambient effect tree</h2>
-  <p>Most ambience is a tree of small invisible actors running <a href="move-vm.html#opcode-table">move-VM</a> bytecode out of the scene&rsquo;s prescript bundle. Most parts draw no mesh; their render tail edits VRAM every frame, or they fire sound cues. A part whose model selector names a scene-pack mesh does draw it: noaru&rsquo;s ice floor is a bowl the part keeps on the camera focus with ext <code>0x24</code> (<a href="move-vm-overlay-ext.html#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">move VM overlay extension</a>).</p>
-  <p><strong>Scene entry is not a second mechanism.</strong> The placement installer runs each partition-1 placement through the <a href="script-vm.html">field VM</a> for one frame slice, and every op <code>0x34</code> sub-3 that slice reaches installs one stager record - the same instruction a script reaches at run time. The part is seated at the executing actor&rsquo;s position, not the player&rsquo;s.</p>
+  <h2>The effect tree</h2>
+  <p>Most ambient effects come from small invisible actors, called <em>parts</em>, which can spawn further parts. They run <a href="move-vm.html#opcode-table">move-VM</a> bytecode out of the scene&rsquo;s prescript bundle. Most parts draw no mesh; their render tail edits VRAM every frame, or they fire sound cues. A part whose model selector names a scene-pack mesh does draw it: noaru&rsquo;s ice floor is a bowl the part keeps on the camera focus with ext <code>0x24</code> (<a href="move-vm-overlay-ext.html#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">move VM overlay extension</a>).</p>
+  <p>The parts are installed by the scene&rsquo;s script. The placement installer runs each partition-1 placement through the <a href="script-vm.html">field VM</a> for one frame slice, and every op <code>0x34</code> sub-3 that slice reaches installs one stager record - the same instruction a script reaches at run time. The part is seated at the executing actor&rsquo;s position, not the player&rsquo;s.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Render mode</th><th>What it does</th><th>Seen as</th></tr></thead>
@@ -117,12 +163,97 @@
     </tbody>
   </table>
   </div>
-  <p>A cycler captures its rect as the GPU holds it when the capture op runs, so it takes whatever another part uploaded there. The New Game opening is built on that: in <code>opstati</code> and <code>opurud</code> two parts grey the scene&rsquo;s CLUT rows and halt, and the two they spawn capture the grey rows and tint them, which is the opening&rsquo;s sepia. The walk reaches a child on the pass that spawns it. The port keeps a capture per part, taken from the rect&rsquo;s newest upload by another part.</p>
-  <p id="the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">The pulsating ground never moves a vertex: it is palette-space colour cycling under a static mesh. The bytecode vocabulary these trees are written in is the <a href="move-vm-overlay-ext.html">move VM&rsquo;s overlay extension</a>. Record 0 of the stager bundle is not an effect at all - it is the scene&rsquo;s sound-effect descriptor bank.</p>
-  <h3 id="the-part-pool-and-the-halted-part-free">The part pool and the halted-part free</h3>
-  <p>A stager part is an ordinary actor out of the scene's shared actor pool, and the pool is small and fixed. <code>FUN_800203EC</code> seeds the free stack with <code>0x8E</code> down to <code>0</code> - <strong>143 slots</strong>, <code>0xD8</code> bytes apart - <code>FUN_80020454</code> pops one per spawn (returning null when the stack is empty, which <code>FUN_80020DE0</code> treats as an error: it increments the failed-spawn counter <code>0x8007B8A0</code>, logs through <code>FUN_800567A8</code> and returns null; the frame driver <code>FUN_80016444</code> prints <code>WORK ERR%d</code> with that counter every frame it is non-zero - see <a href="../writeups/glitches/field-oddities.html#work-err-rikuroa"><code>field-oddities.md</code></a>), and <code>FUN_800204A4</code> pushes it back. Every actor in the scene draws on that pool, not the ambient tree alone.</p>
+  <h3 id="sepia-example">Example: the sepia of the opening</h3>
+  <p>A cycler captures its rect as the GPU holds it when the capture op runs, so it takes whatever another part uploaded there. The New Game opening uses this. In <code>opstati</code> and <code>opurud</code> two parts grey the scene&rsquo;s CLUT rows and halt, and the two they spawn capture the grey rows and tint them, which is the opening&rsquo;s sepia.</p>
+  <p>The walk reaches a child on the pass that spawns it. The port keeps a capture per part, taken from the rect&rsquo;s newest upload by another part.</p>
+  <p id="the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">The pulsating ground is palette-space colour cycling under a static mesh. No vertex moves. The bytecode vocabulary these trees are written in is the <a href="move-vm-overlay-ext.html">move VM&rsquo;s overlay extension</a>. Record 0 of the stager bundle is the scene&rsquo;s sound-effect descriptor bank.</p>
+</section>
+
+<section class="doc-section" id="morphs" data-doc-sub="the-vdf-vertex-morph-chain">
+  <h2>Strips and vertex morphs</h2>
+  <p>A morph moves the vertices of a mesh by stored amounts. Its <em>weight</em> says how much of the stored movement is applied, from 0 to <code>0x1000</code>. A vertex with a stored movement of &minus;64 is moved by &minus;32 at weight <code>0x800</code>, and by &minus;64 at full weight.</p>
+  <p>The bundle&rsquo;s type-7 slot is a vertex-delta pack. A morph lane holds an envelope per actor, and the renderer substitutes the blended vertices at draw time and leaves the source mesh as it is. Move-VM op <code>0x0A</code> drives the lanes from the ambient tree; a few scenes install theirs from a placed actor instead.</p>
+  <h3>Example: the rocks on Mt. Rikuroa</h3>
+  <p>The substitution belongs to the drawn part, not to the mesh: the model draw tests the part&rsquo;s own flag word before each group.</p>
+  <p>An example is the rockfall on Mt. Rikuroa. Each rock&rsquo;s mesh at rest is a stalactite in the cave roof; it falls, and its lanes lay it across the path, where it stays until the Golem fight&rsquo;s collapse flag (<code>0x300</code>) halts it. A host that drew the rest mesh would leave the rock in the roof and the path bare. Both hosts draw each part&rsquo;s own morphed vertices.</p>
+  <h3 id="two-objects-on-one-mesh">Two objects on one mesh</h3>
+  <p>The flesh in Juggernaut-fused Rim Elm (<code>jou</code>) moves in retail through its placed objects: nine of them arm morph lanes when they bind, and the mound beside the save statue is two objects drawing the same mesh on envelopes of different rates.</p>
+  <p>Retail&rsquo;s draw walk blends each actor&rsquo;s own lanes into a scratch copy of the mesh for that actor&rsquo;s draw alone, so each mound keeps its own rhythm and an envelope&rsquo;s trough draws the rest pose.</p>
+  <p>Both <a href="../reference/glossary.html#t-host">play hosts</a> do the same: the shared mesh follows the first armed object, and an object whose lanes part from it draws a mesh of its own, one per distinct lane set.</p>
+  <p>The envelopes also step where retail&rsquo;s do: once a game frame, each lane moved by its rate times the <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a>. Filmed against retail over 400 vsyncs, every jou object&rsquo;s weight matches on 399.</p>
+  <h3 id="a-record-that-drives-its-own-objects-morph">A record that drives its own object's morph</h3>
+  <p>The Bridge Grass in <code>vell</code> grows across the river after the player uses the Fertilizer. One script record grows it by driving the object&rsquo;s own morph.</p>
+  <details class="disclosure">
+    <summary>The Bridge Grass, step by step</summary>
+    <div class="disclosure-body">
+  <p><code>vell</code>'s Bridge Grass is a placed object bound to <code>P0[1]</code> whose bind-time prologue arms a swaying pulse (<code>+0x62 = 0x5000</code>: recycle <code>0x1000</code> plus reset-on-complete <code>0x4000</code>). After Yes to the Fertilizer, its examine body runs five steps:</p>
+  <ol class="bullets">
+    <li>re-arms the lanes (<code>4B 07 00 ..</code>);</li>
+    <li>raises the gate on its own actor (<code>B1 01 0C</code>);</li>
+    <li>drops the recycle and hold bits (<code>AC 01 0C</code>, <code>AC 01 0A</code>);</li>
+    <li>primes the envelope (<code>AB 01 0D</code>);</li>
+    <li>waits on ADVANCE (<code>AC 01 0B</code> / <code>AD 01 0B</code>).</li>
+  </ol>
+  <p>With recycle clear the envelope latches <code>0x800</code> when lane 0 drains (<code>0x80020A78</code>), about 160 frames on, and the grass stands grown across the river.</p>
+  <p>Retail has one actor, so the words the script writes are the words <code>FUN_80020740</code> steps. The port splits them: it keeps the clip-control word on the object's prop and its envelope on its object-bind channel, and a prop record runs on a context of its own.</p>
+  <p>The prop runner therefore loads the envelope bits (<code>+0x62 &amp; 0xFC00</code>) and the gate (<code>+0x10 &amp; 0x1000</code>) from the object's channel before each slice and stores them back after it (<code>World::load_object_morph_words</code> / <code>store_object_morph_words</code>). <a href="../reference/glossary.html#t-disc-gated-test">Disc-gated</a> <code>engine-session/tests/vell_bridge_grass_disc.rs</code> pins the beat.</p>
+  <p>The grass is two models:</p>
+  <ul class="bullets">
+    <li><strong>The sprout.</strong> The bind prologue swaps the object to the sprout (<code>4C 50 29 00</code>, model <code>41</code>) before it arms the sway.</li>
+    <li><strong>The bridge.</strong> The Yes branch swaps it to the bridge (<code>4C 50 28 00</code>, model <code>40</code>) and arms the growth lanes <code>0..=6</code>, which the envelope primes to full and drains one by one, so the bridge grows out of its folded pose.</li>
+  </ul>
+  <p>A retail state walked on from the beat holds the object on model <code>40</code> with all seven lanes at <code>0</code>.</p>
+  <p>Both ops write the executing actor, which in retail is the object, and the lanes stage onto the model it draws now, not onto its <code>.MAP</code> slot. If they ran on the prop record's own context, neither op would reach the object.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>A conversation that drives another actor&rsquo;s morph</summary>
+    <div class="disclosure-body">
+  <p>A conversation can drive another actor's morph in the same way, by target byte. <code>ropeway</code>'s ruins report (<code>P1[45]</code>, the book in Octam's shrine) runs in three parts:</p>
+  <ol class="bullets">
+    <li>It seats the player on a vision spot.</li>
+    <li>It pages four lines, each behind a morph of placement <code>42</code>: <code>CB 40 05 01 ..</code> arms five lanes, <code>AB 40 0A</code> raises HOLD, and <code>AC 40 0B</code> / <code>AD 40 0B</code> waits for ADVANCE, which the envelope raises when the last lane peaks under HOLD (<code>0x80020948..0x80020960</code>). The same raise runs ahead of the lane loop on every tick with no lane-count test, so a finishing envelope whose lane 0 reads <code>0</code> raises it, and one armed with no lanes raises it on its first tick (<code>0x8002081C..0x80020874</code>).</li>
+    <li>It seats the player back at the bookcase.</li>
+  </ol>
+  <p>The talk runner steps these ops on the target's own context, as retail's dispatcher swaps the resolved actor in. <code>engine-session/tests/ropeway_ruins_report_disc.rs</code> pins the walk back.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="fog" data-doc-sub="mechanism-4---the-ambient-particle-emitter">
+  <h2>The fog pool</h2>
+  <p>Fog and mist are drawn as particles from a fixed pool of eighty records. One invisible actor, the <em>emitter</em>, decides each frame where new particles appear.</p>
+  <p>The emitter is spawned at field init. Each frame it takes twenty-four independent draws, each with a one-in-sixteen chance of bursting one to four particles at a point inside the camera&rsquo;s visible-tile span.</p>
+  <h3>Example: how many bursts</h3>
+  <p>24 draws at a chance of 1 in 16 give 24 / 16 = 1.5 bursts a frame on average. That is before the spawner refuses any: it checks the place and the number of live particles first.</p>
+  <p>A script switches the emitter on and off. Its gate <code>_DAT_8007B854</code> is raised by op <code>4C 30</code> and cleared by <code>4C 31</code> (see <a href="script-vm-menuctrl.html">op 0x4C</a>). It is the ambient-particle master gate.</p>
+  <p id="the-fog-pool-spawner-records-render-pass">The emitter names tiles and draws nothing. Each burst goes to the spawner, which checks the walk box, the region enable and the cap, and fills the pool at <code>_DAT_8007B7E0</code> - eighty records.</p>
+  <p>Each record draws as two additive half-sheets, and a sheet is a <strong>view-space billboard</strong>, not a world-space quad.</p>
+  <p>A warp entry - a return from battle, a minigame or a movie - skips the spawn, so the emitter exists only after a real field entry.</p>
+  <details class="disclosure">
+    <summary>Ageing and frame timing</summary>
+    <div class="disclosure-body">
+  <p>The field render pass walks it once a frame and ages each record by its rate times the VSyncs that frame took (<code>0x1F800393</code>), so a 30&nbsp;Hz frame ages it by two VSyncs at once. The walk draws no random numbers; only the spawner does.</p>
+  <p>The port walks it on the game pass alone, with the frame step as its step; a vsync between passes walks nothing and keeps the last frame's sheets. Walking it every vsync would free a faded record too early and let the next spawner draw a burst that retail does not.</p>
+  <p>A stager part is a node of the actor lists, ticked by <code>FUN_80021DF4</code> on the frame driver's actor pass; a retail breakpoint logs its ticks and its move-VM <code>rand()</code> draws on pass vsyncs only, and the port banks the part tick where its actor pool fires.</p>
+  <p>Inside the pass the parts tick before the placements. The frame driver <code>FUN_80016444</code> walks the parts&rsquo; list ahead of the placements&rsquo;, so when a part&rsquo;s random operand and a wanderer&rsquo;s pick land on one pass, the part draws first. The port runs the part ticks in the world tick just ahead of the placements&rsquo; streams and leaves only their VRAM writes to the frame tail.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>The first frame in a new scene</summary>
+    <div class="disclosure-body">
+  <p>The scene installer clears the gate on every entry, the scene&rsquo;s script raises it on its first pass, and the emitter runs behind the scripts, so it draws on that pass.</p>
+  <p>The pool&rsquo;s live count <code>_DAT_8007BCA8</code> is written only by the render walk, so that first pass&rsquo;s spawner still compares the count the scene before left: arriving in <code>doman</code> from the world map it reads <code>30</code> against a cap of <code>24</code> and seats nothing until the walk behind the pass zeroes it.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="part-pool">
+  <h2>The pool of effect parts</h2>
+  <span id="the-part-pool-and-the-halted-part-free"></span>
+  <p>Each part of an effect tree takes one slot in a fixed pool of 143 actors, which it shares with everything else in the scene. A part that has finished gives its slot back two walks after it halts.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 520 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An actor-pool slot's life. Popped by FUN_80020454 it is Live, and each walk ticks the part. Move-VM op 0x08 sets +0x10 bit 0x8 and the slot is Halted. The next walk sets +0x10 bit 0x02000000 and the slot is Marked. The walk after that runs the FUN_80024DFC teardown and pushes the slot back with FUN_800204A4.">
+    <svg viewBox="-150 0 860 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An actor-pool slot's life. Popped by FUN_80020454 it is Live, and each walk ticks the part. Move-VM op 0x08 sets +0x10 bit 0x8 and the slot is Halted. The next walk sets +0x10 bit 0x02000000 and the slot is Marked. The walk after that runs the FUN_80024DFC teardown and pushes the slot back with FUN_800204A4.">
       <defs><marker id="fap-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <circle cx="200" cy="20" r="7" fill="var(--dg-ink)"/>
       <path class="dg-edge" d="M200 27 L200 58" marker-end="url(#fap-arrow)"/>
@@ -146,77 +277,75 @@
       <circle cx="200" cy="369" r="6" fill="var(--dg-ink)"/>
     </svg>
   </figure>
+  <h3>Emitters</h3>
+  <p>Several scenes are <strong>emitters</strong>: an infinite <code>0x18 0x4000</code> loop around a wait and an op-<code>0x25</code> spawn, whose children halt within a few ticks.</p>
+  <p>The live population is spawn-rate times lifetime - single digits to a few dozen, no scene near the 143 ceiling - while the number of parts <em>created</em> over a minute of standing still runs into the thousands.</p>
+  <p>Suppose an emitter spawns one part every 4 ticks and each part halts after 12 ticks. About 3 parts are then alive at any time, although 900 have been created after 3,600 ticks. The numbers are invented.</p>
+  <details class="disclosure">
+    <summary>Taking and returning a slot</summary>
+    <div class="disclosure-body">
+  <p>A stager part is an ordinary actor out of the scene's shared actor pool, and the pool is small and fixed. <code>FUN_800203EC</code> seeds the free stack with <code>0x8E</code> down to <code>0</code>: <strong>143 slots</strong>, <code>0xD8</code> bytes apart. <code>FUN_80020454</code> pops one per spawn and <code>FUN_800204A4</code> pushes it back. Every actor in the scene draws on that pool, not the ambient tree alone.</p>
+  <p>When the stack is empty the spawn returns null, which <code>FUN_80020DE0</code> treats as an error: it increments the failed-spawn counter <code>0x8007B8A0</code>, logs through <code>FUN_800567A8</code> and returns null. The frame driver <code>FUN_80016444</code> prints <code>WORK ERR%d</code> with that counter every frame it is non-zero - see <a href="../writeups/glitches/work-err.html#work-err-rikuroa"><code>field-oddities.md</code></a>).</p>
   <p>What returns a slot is the per-frame actor-list walk <code>FUN_8002519C</code>. Per live actor it tests <code>actor[+0x10] &amp; 0x8</code> - the bit move-VM op <code>0x08</code> HALT sets (<code>0x800251E8</code>) - <strong>before</strong> dispatching the actor's tick word, and only the not-halted branch reaches the <code>jalr</code>. So a part renders one last time inside the call that halts it and never again: its CLUT-cell write and strip rotation stop there.</p>
-  <p>The walk is the frame driver's actor pass, so a part ticks on the game pass and on no other vsync, the same pass the placements and the walkers tick on. A PCSX-Redux breakpoint on <code>FUN_80021DF4</code> and on the <code>rand()</code> thunk over idle field states (<code>deroa_field_door_hop</code>, <code>koin1_field_route_walk</code>, every two and every three vsyncs) logs the part ticks and their move-VM draws (return address <code>0x801D371C</code>, the ext op's <code>jal</code>) on the pass vsyncs only (grade: capture). The port banks one part tick where its actor pool fires (<code>World::tick</code>); a counter of its own had drifted off the pass, and a part's <code>rand()</code> op then drew on a vsync between passes where retail draws nothing.</p>
-  <p>Inside the pass the parts tick before the placements. The parts are actor list <code>1</code> (<code>0x8007C350</code>) and the placements list <code>2</code> (<code>0x8007C354</code>), and <code>FUN_80016444</code> hands <code>FUN_8002519C</code> list <code>0</code> (camera, emitter, the script handlers), then list <code>1</code>, then lists <code>3</code> and <code>2</code> (<code>0x800165A0..0x8001661C</code>; with <code>0x1F800394 &amp; 0x10</code> up, lists <code>5</code> and <code>4</code> instead). So on a pass where a part's random operand and a wanderer's <code>0x18</code> pick both draw, the part draws first (grade: disassembly). The port runs the banked part ticks in the world tick just ahead of the placements' streams (<code>World::run_banked_ambient_part_ticks</code>) and leaves only their VRAM half, the strip rotations and the cycler captures, to the host's <code>World::step_ambient_fx</code>. Ticked in the host's frame tail instead, after the placements, each wanderer took the value retail hands a part: <code>koin6</code>'s flat <code>12</code>, in a one-tile-wide box, drew the <code>-Z</code> pick the box rejects where retail's drew <code>+X</code> and walked, and the stream parted from retail's ten vsyncs into the film.</p>
-  <p>Freeing is one walk later than stopping. The halted arm tests bit <code>0x02000000</code> and, while it is <strong>clear</strong>, branches past the entire teardown to set it (<code>0x800251F4</code> <code>and</code>/<code>beq</code> against <code>lui s3, 0x200</code>) - so the first walk that sees a halted actor only marks it. The next one runs <code>FUN_80024DFC</code>, releases the heap buffers (including the mode-3 capture at <code>+0xA8</code>, keyed on the tick word being the stager render tail <code>FUN_80021DF4</code> with <code>+0x5A == 3</code>, and firing the <code>+0x5A == 5</code> cue through <code>FUN_800250D4</code>), and pushes the slot back with <code>FUN_800204A4</code>.</p>
-  <p>That free is what keeps the counted-loop fan-outs finite. Several scenes are <strong>emitters</strong>: an infinite <code>0x18 0x4000</code> loop around a wait and an op-<code>0x25</code> spawn, whose children halt within a few ticks. The live population is spawn-rate times lifetime - single digits to a few dozen, no scene near the 143 ceiling - while the number of parts <em>created</em> over a minute of standing still runs into the thousands. Read without the free path, those scenes look like enormous authored trees.</p>
-  <p>A part can also refuse its own birth. Ext op <code>0x37</code> (<code>2F 37 &lt;n&gt; &lt;delta&gt;</code>) branches past the next word while fewer than <code>n</code> actors are live, reading the free stack's top <code>_DAT_8007C348</code> (<code>0x8E - top</code> live, <code>0x801D4764</code>), and the word it skips is a <code>HALT</code>. Every shipped <code>0x37</code> guards at <code>0x80..=0x87</code> live, so the guard counts the whole pool - placements, script handlers, parts - not the parts alone. <code>garmel</code>'s cave sparks (record <code>15</code>, <code>0x728</code>, four per spawner pass) open on <code>2F 37 0082</code>, so whether a group stands turns on a few nodes either way.</p>
-  <p>Walked list by list (<code>0x8007C34C</code>, <code>0x8007C350</code>, <code>0x8007C354</code>, <code>0x8007C36C</code>; <code>0x8007C364</code> is the player pointer, not a list), five <code>garmel</code> states give the same breakdown: live is list <code>0</code>'s nine handler nodes (the player tick <code>FUN_801D1344</code>, the two morph-weight actors <code>FUN_8002174C</code>, the camera and scene handlers) plus one <code>FUN_8003BC08</code> node for a running record context, list <code>1</code>'s parts, list <code>2</code>'s placement contexts, list <code>8</code>'s window objects (the static objects of the window sweep <code>FUN_801D7B50</code>) and seven nodes on no list. The Zeto line's states carry a record context and six window objects (<code>116</code> to <code>129</code> live), so a spark group born while Zeto's rising effect (records <code>10</code> and <code>13</code>) fills the pool halts at birth and the states hold <code>25</code> live sparks where the spawn rate alone would stand <code>36</code>; the cave before Songi carries a record context and no window objects (<code>123</code> live), and the card-boot state neither (<code>114</code>), and their sparks all stand (grade: capture). The port's count is <code>World::actor_pool_top</code>: its world actors, parts, script arcs and lights, plus in a field scene its live field-VM channels, its running record contexts (the cutscene timeline and helpers), the window sweep's spawns and a constant <code>11</code> for list <code>0</code>'s handler nodes and the unlinked ones less the engine's five world actors, which stand for some of them (the morph-weight actors among them).</p>
+  <p>Freeing is one walk later than stopping. The halted arm tests bit <code>0x02000000</code> and, while it is <strong>clear</strong>, branches past the entire teardown to set it (<code>0x800251F4</code> <code>and</code>/<code>beq</code> against <code>lui s3, 0x200</code>) - so the first walk that sees a halted actor only marks it.</p>
+  <p>The next one runs <code>FUN_80024DFC</code>, releases the heap buffers (including the mode-3 capture at <code>+0xA8</code>, keyed on the tick word being the stager render tail <code>FUN_80021DF4</code> with <code>+0x5A == 3</code>, and firing the <code>+0x5A == 5</code> cue through <code>FUN_800250D4</code>), and pushes the slot back with <code>FUN_800204A4</code>.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>When parts tick, and in which order</summary>
+    <div class="disclosure-body">
+  <p>The walk is the frame driver's actor pass, so a part ticks on the game pass and on no other vsync, the same pass the placements and the walkers tick on. A PCSX-Redux breakpoint on <code>FUN_80021DF4</code> and on the <code>rand()</code> thunk over idle field states (<code>deroa_field_door_hop</code>, <code>koin1_field_route_walk</code>, every two and every three vsyncs) logs the part ticks and their move-VM draws (return address <code>0x801D371C</code>, the ext op's <code>jal</code>) on the pass vsyncs only (grade: capture).</p>
+  <p>The port banks one part tick where its actor pool fires (<code>World::tick</code>). A separate counter would drift off the pass, and a part's <code>rand()</code> op would then draw on a vsync where retail draws nothing.</p>
+  <p>Inside the pass the parts tick before the placements. The parts are actor list <code>1</code> (<code>0x8007C350</code>) and the placements list <code>2</code> (<code>0x8007C354</code>), and <code>FUN_80016444</code> hands <code>FUN_8002519C</code> list <code>0</code> (camera, emitter, the script handlers), then list <code>1</code>, then lists <code>3</code> and <code>2</code> (<code>0x800165A0..0x8001661C</code>; with <code>0x1F800394 &amp; 0x10</code> up, lists <code>5</code> and <code>4</code> instead).</p>
+  <p>So on a pass where a part's random operand and a wanderer's <code>0x18</code> pick both draw, the part draws first (grade: disassembly).</p>
+  <p>The port runs the banked part ticks in the world tick just ahead of the placements' streams (<code>World::run_banked_ambient_part_ticks</code>) and leaves only their VRAM half, the strip rotations and the cycler captures, to the host's <code>World::step_ambient_fx</code>. If the parts ticked after the placements, each wanderer would take the value retail hands a part. In <code>koin6</code>, flat <code>12</code> in its one-tile-wide box would draw the <code>-Z</code> pick, which the box rejects, where retail's draws <code>+X</code> and walks.</p>
   <p>A child&rsquo;s first run happens inside the parent&rsquo;s spawn op: its <code>rand()</code> draws land between the parent&rsquo;s, and the parent&rsquo;s later ops read the bundle words the child wrote. <code>uru2</code>&rsquo;s rain record <code>0x6A2</code> spawns a splash (<code>25 0C</code>) and then draws the three picks that choose the system flag its second spawn (<code>25 0D</code>) tests; the port runs the child inside the op as well.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Limits on spawning</summary>
+    <div class="disclosure-body">
+  <p>A part can also refuse its own birth. Ext op <code>0x37</code> (<code>2F 37 &lt;n&gt; &lt;delta&gt;</code>) branches past the next word while fewer than <code>n</code> actors are live, reading the free stack's top <code>_DAT_8007C348</code> (<code>0x8E - top</code> live, <code>0x801D4764</code>), and the word it skips is a <code>HALT</code>.</p>
+  <p>Every shipped <code>0x37</code> guards at <code>0x80..=0x87</code> live, so the guard counts the whole pool - placements, script handlers, parts - not the parts alone. <code>garmel</code>'s cave sparks (record <code>15</code>, <code>0x728</code>, four per spawner pass) open on <code>2F 37 0082</code>, so whether a group stands turns on a few nodes either way.</p>
   <p>An op-<code>0x25</code> operand of <strong>0</strong> cannot be authored: table entry 0 is the <a href="#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">SFX descriptor bank</a>, not bytecode, and the install op always calls <code>FUN_800252EC</code> with <code>arg + 1</code>.</p>
-</section>
-
-<section class="doc-section" id="morphs" data-doc-sub="the-vdf-vertex-morph-chain">
-  <h2>Strips and vertex morphs</h2>
-  <p>The bundle&rsquo;s type-7 slot is a vertex-delta pack. A morph lane holds an envelope per actor, and the renderer substitutes the blended vertices at draw time - the source mesh is never rewritten. Move-VM op <code>0x0A</code> drives the lanes from the ambient tree; a few scenes install theirs from a placed actor instead.</p>
-  <p>The substitution belongs to the drawn part, not to the mesh: the model draw tests the part&rsquo;s own flag word before each group. Mt. Rikuroa&rsquo;s rockfall rocks depend on it. Each rock&rsquo;s mesh at rest is a stalactite in the cave roof; it falls, and its lanes lay it across the path, where it stays until the Golem fight&rsquo;s collapse flag (<code>0x300</code>) halts it. Drawn from its rest mesh, the rock hung unseen in the roof and the player hopped over a bare path. Both hosts draw each part&rsquo;s own morphed vertices.</p>
-  <h3 id="two-objects-on-one-mesh">Two objects on one mesh</h3>
-  <p>The flesh in Juggernaut-fused Rim Elm (<code>jou</code>) moves in retail through its placed objects: nine of them arm morph lanes when they bind, and the mound beside the save statue is two objects drawing the same mesh on envelopes of different rates.</p>
-  <p>Retail&rsquo;s draw walk blends each actor&rsquo;s own lanes into a scratch copy of the mesh for that actor&rsquo;s draw alone, so each mound keeps its own rhythm and an envelope&rsquo;s trough draws the rest pose.</p>
-  <p>Both <a href="../reference/glossary.html#t-host">play hosts</a> now do the same: the shared mesh follows the first armed object, and an object whose lanes part from it draws a mesh of its own, one per distinct lane set. Before, the shared mesh skipped an owner at its trough and showed the other object&rsquo;s envelope for that one frame, a snap every 41 vsyncs that grew and shrank as the two envelopes beat.</p>
-  <p>The envelopes also step where retail&rsquo;s do: once a game frame, each lane moved by its rate times the <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a>. Filmed against retail over 400 vsyncs, every jou object&rsquo;s weight matches on 399.</p>
-  <h3 id="a-record-that-drives-its-own-objects-morph">A record that drives its own object's morph</h3>
-  <p><code>vell</code>'s Bridge Grass is a placed object bound to <code>P0[1]</code> whose bind-time prologue arms a swaying pulse (<code>+0x62 = 0x5000</code>: recycle <code>0x1000</code> plus reset-on-complete <code>0x4000</code>). After Yes to the Fertilizer, its examine body runs five steps:</p>
-  <ol class="bullets">
-    <li>re-arms the lanes (<code>4B 07 00 ..</code>);</li>
-    <li>raises the gate on its own actor (<code>B1 01 0C</code>);</li>
-    <li>drops the recycle and hold bits (<code>AC 01 0C</code>, <code>AC 01 0A</code>);</li>
-    <li>primes the envelope (<code>AB 01 0D</code>);</li>
-    <li>waits on ADVANCE (<code>AC 01 0B</code> / <code>AD 01 0B</code>).</li>
-  </ol>
-  <p>With recycle clear the envelope latches <code>0x800</code> when lane 0 drains (<code>0x80020A78</code>), about 160 frames on, and the grass stands grown across the river.</p>
-  <p>Retail has one actor, so the words the script writes are the words <code>FUN_80020740</code> steps. The port splits them: it keeps the clip-control word on the object's prop and its envelope on its object-bind channel, and a prop record runs on a context of its own. The prop runner therefore loads the envelope bits (<code>+0x62 &amp; 0xFC00</code>) and the gate (<code>+0x10 &amp; 0x1000</code>) from the object's channel before each slice and stores them back after it (<code>World::load_object_morph_words</code> / <code>store_object_morph_words</code>). <a href="../reference/glossary.html#t-disc-gated-test">Disc-gated</a> <code>engine-session/tests/vell_bridge_grass_disc.rs</code> pins the beat.</p>
-  <p>The grass is two models:</p>
-  <ul class="bullets">
-    <li><strong>The sprout.</strong> The bind prologue swaps the object to the sprout (<code>4C 50 29 00</code>, model <code>41</code>) before it arms the sway.</li>
-    <li><strong>The bridge.</strong> The Yes branch swaps it to the bridge (<code>4C 50 28 00</code>, model <code>40</code>) and arms the growth lanes <code>0..=6</code>, which the envelope primes to full and drains one by one, so the bridge grows out of its folded pose.</li>
-  </ul>
-  <p>A retail state walked on from the beat holds the object on model <code>40</code> with all seven lanes at <code>0</code>.</p>
-  <p>Both ops write the executing actor, which in retail is the object, and the lanes stage onto the model it draws now, not onto its <code>.MAP</code> slot. Run on the prop record's own context, neither op reached the object, and the sprout stood where the bridge should have grown.</p>
-  <p><strong>A talk drives another actor's morph the same way, by target byte.</strong> <code>ropeway</code>'s ruins report (<code>P1[45]</code>, the book in Octam's shrine) runs in three parts:</p>
-  <ol class="bullets">
-    <li>It seats the player on a vision spot.</li>
-    <li>It pages four lines, each behind a morph of placement <code>42</code>: <code>CB 40 05 01 ..</code> arms five lanes, <code>AB 40 0A</code> raises HOLD, and <code>AC 40 0B</code> / <code>AD 40 0B</code> waits for ADVANCE, which the envelope raises when the last lane peaks under HOLD (<code>0x80020948..0x80020960</code>). The same raise runs ahead of the lane loop on every tick with no lane-count test, so a finishing envelope whose lane 0 reads <code>0</code> raises it, and one armed with no lanes raises it on its first tick (<code>0x8002081C..0x80020874</code>).</li>
-    <li>It seats the player back at the bookcase.</li>
-  </ol>
-  <p>The talk runner steps these ops on the target's own context, as retail's dispatcher swaps the resolved actor in. Run on the talk's stand-in, no lanes were armed, the wait ran into the runner's safety net, and the player was left on the vision spot. <code>engine-session/tests/ropeway_ruins_report_disc.rs</code> pins the walk back.</p>
-</section>
-
-<section class="doc-section" id="fog" data-doc-sub="mechanism-4---the-ambient-particle-emitter">
-  <h2>The fog pool</h2>
-  <p>The fourth carrier is a single actor spawned at field init. Each frame it takes twenty-four independent draws, each with a one-in-sixteen chance of bursting one to four particles at a point inside the camera&rsquo;s visible-tile span.</p>
-  <ul class="bullets">
-    <li><strong>The gate is script-driven, not per-scene data.</strong> <code>_DAT_8007B854</code> is raised by op <code>4C 30</code> and cleared by <code>4C 31</code> (see <a href="script-vm-menuctrl.html">op 0x4C</a>). It is the ambient-particle master gate; it is not an input lock.</li>
-    <li id="the-fog-pool-spawner-records-render-pass">The emitter names tiles and draws nothing. Each burst goes to the spawner, which checks the walk box, the region enable and the cap, and fills the pool at <code>_DAT_8007B7E0</code> - eighty records.</li>
-    <li>Each record draws as two additive half-sheets, and a sheet is a <strong>view-space billboard</strong>, not a world-space quad.</li>
-    <li><strong>The pool ages once per game frame, by the frame step.</strong> The field render pass walks it once a frame and ages each record by its rate times the VSyncs that frame took (<code>0x1F800393</code>), so a 30&nbsp;Hz frame ages it by two VSyncs at once. The walk draws no random numbers; only the spawner does. The port walks it on the game pass alone, with the frame step as its step; a vsync between passes walks nothing and keeps the last frame's sheets. Walked every vsync, a record that had just faded out was freed a vsync early, and the next pass's spawner drew a burst retail had not.</li>
-    <li><strong>The ambient parts tick on the same pass.</strong> A stager part is a node of the actor lists, ticked by <code>FUN_80021DF4</code> on the frame driver's actor pass; a retail breakpoint logs its ticks and its move-VM <code>rand()</code> draws on pass vsyncs only, and the port banks the part tick where its actor pool fires.</li>
-    <li><strong>Inside the pass the parts tick before the placements.</strong> The frame driver <code>FUN_80016444</code> walks the parts&rsquo; list ahead of the placements&rsquo;, so when a part&rsquo;s random operand and a wanderer&rsquo;s pick land on one pass, the part draws first. The port runs the part ticks in the world tick just ahead of the placements&rsquo; streams and leaves only their VRAM writes to the frame tail. Ticked after the placements, a Koin wanderer in a one-tile box drew the direction its box rejects and stood still where retail&rsquo;s turned and walked.</li>
-    <li><strong>The first pass in a scene already draws, and seats against the old scene&rsquo;s count.</strong> The scene installer clears the gate on every entry, the scene&rsquo;s script raises it on its first pass, and the emitter runs behind the scripts, so it draws on that pass. The pool&rsquo;s live count <code>_DAT_8007BCA8</code> is written only by the render walk, so that first pass&rsquo;s spawner still compares the count the scene before left: arriving in <code>doman</code> from the world map it reads <code>30</code> against a cap of <code>24</code> and seats nothing until the walk behind the pass zeroes it.</li>
-    <li>A warp entry - a return from battle, a minigame or a movie - skips the spawn, so the emitter exists only after a real field entry.</li>
-  </ul>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Counting the pool in <code>garmel</code></summary>
+    <div class="disclosure-body">
+  <p>Walked list by list (<code>0x8007C34C</code>, <code>0x8007C350</code>, <code>0x8007C354</code>, <code>0x8007C36C</code>; <code>0x8007C364</code> is the player pointer, not a list), five <code>garmel</code> states give the same breakdown: live is list <code>0</code>'s nine handler nodes (the player tick <code>FUN_801D1344</code>, the two morph-weight actors <code>FUN_8002174C</code>, the camera and scene handlers) plus one <code>FUN_8003BC08</code> node for a running record context, list <code>1</code>'s parts, list <code>2</code>'s placement contexts, list <code>8</code>'s window objects (the static objects of the window sweep <code>FUN_801D7B50</code>) and seven nodes on no list.</p>
+  <p>The Zeto line's states carry a record context and six window objects (<code>116</code> to <code>129</code> live), so a spark group born while Zeto's rising effect (records <code>10</code> and <code>13</code>) fills the pool halts at birth and the states hold <code>25</code> live sparks where the spawn rate alone would stand <code>36</code>; the cave before Songi carries a record context and no window objects (<code>123</code> live), and the card-boot state neither (<code>114</code>), and their sparks all stand (grade: capture).</p>
+  <p>The port's count is <code>World::actor_pool_top</code>: its world actors, parts, script arcs and lights, plus in a field scene its live field-VM channels, its running record contexts (the cutscene timeline and helpers), the window sweep's spawns and a constant <code>11</code> for list <code>0</code>'s handler nodes and the unlinked ones less the engine's five world actors, which stand for some of them (the morph-weight actors among them).</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="guard">
   <h2>Photosensitivity guard</h2>
-  <p>An engine enhancement, not retail behaviour. The casino dance venue&rsquo;s entry tree runs twenty-one palette cyclers, and one row re-keys its brightness offset between full black and neutral on consecutive ticks - a full-swing strobe far above the three-flashes-a-second guideline. The port&rsquo;s <code>reduce_flashing</code> option (default on) writes each texel at the running mean of its brightness, so the strobe shows half lit and steady; hue and saturation pass through untouched, and the parts themselves always advance retail-exact. Turning it off restores the retail steps.</p>
+  <p>This is an enhancement of the port. The casino dance venue&rsquo;s entry tree runs twenty-one palette cyclers, and one row re-keys its brightness offset between full black and neutral on consecutive ticks - a full-swing strobe far above the three-flashes-a-second guideline.</p>
+  <p>The port&rsquo;s <code>reduce_flashing</code> option (default on) writes each texel at the running mean of its brightness, so the strobe shows half lit and steady; hue and saturation pass through untouched, and the parts themselves always advance retail-exact. Turning it off restores the retail steps.</p>
 </section>
 
 <section class="doc-section" id="port">
   <h2>In the port</h2>
   <p>Walker tables decode in <code>scene-formats::clut_walk</code> and animate in <code>engine-scene::clut_walk_anim</code>. The tree is <code>engine-core::world::ambient</code>, installed by the scene-entry pre-run that executes each op <code>0x34</code> sub-3 once; its render tails are <code>engine-field::clut_cell_fx</code> and <code>engine-field::vram_scroll</code>. Fog is <code>engine-field::fog_particles</code> and <code>ambient_emitter</code>. The separate volumetric ground fog is an enhancement and never touches this pool.</p>
-  <p>Entering a battle re-seeds retail&rsquo;s actor pool, so no field part is on a list the battle draws; the return to the field brings the parked pool back whole. The port keeps the parts through the fight and draws none of them while the mode is a battle (<code>World::field_pool_drawn</code>), on both hosts. Drawn there, <code>map01</code>&rsquo;s mist sheets stacked into a white bar on the horizon of a low summon camera.</p>
+  <h3>During a battle</h3>
+  <p>Entering a battle re-seeds retail&rsquo;s actor pool, so no field part is on a list the battle draws; the return to the field brings the parked pool back whole. The port keeps the parts through the fight and draws none of them while the mode is a battle (<code>World::field_pool_drawn</code>), on both hosts. If they were drawn there, <code>map01</code>&rsquo;s mist sheets would form a white bar on the horizon of a low summon camera.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference sheet</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Mechanism</th><th>Carrier</th><th>Stepper</th><th>What it animates</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#walkers">Walker table</a></td><td>scene bundle type-6 slot</td><td><code>FUN_8001ADA4</code> case <code>0xB</code></td><td>palette-cell cycling: water, waterfall shimmer</td></tr>
+      <tr><td><a href="#tree">Ambient move-VM tree</a></td><td>prescript stager records + MAN partition-1 scripts</td><td>move VM + render tail <code>FUN_80021DF4</code></td><td>palette pulses, texel scrolling, lightning, ambient sound</td></tr>
+      <tr><td><a href="#morphs">Strips and morphs</a></td><td>move records / bundle type-7 pack</td><td>morph stager <code>FUN_8001C604</code></td><td>texel strip frames, vertex deformation</td></tr>
+      <tr><td><a href="#fog">Particle emitter</a></td><td>field-overlay template + MAN section-4 regions</td><td><code>FUN_801D6058</code> + pool <code>FUN_8003F348</code></td><td>drifting fog and mist</td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -224,7 +353,7 @@
   <p>The install chain instruction by instruction, the part pool and its control block, both render tails, the morph pack format, the fog records and the overworld draw order are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/field-ambient-fx.md" target="_blank" rel="noopener"><code>docs/subsystems/field-ambient-fx.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="script-vm.html">Field / event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="script-vm-menuctrl.html">Op 0x4C</a>
     <a href="move-vm.html">Move VM</a>
     <a href="move-vm-overlay-ext.html">Move VM extension</a>

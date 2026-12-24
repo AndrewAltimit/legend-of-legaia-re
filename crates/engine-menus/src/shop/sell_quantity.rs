@@ -66,9 +66,6 @@ pub enum SellQtyEvent {
     /// Backed out (SFX `0x37`) - the session is done, back to the sell
     /// list.
     Cancelled,
-    /// Session finished: return to the sell list (partial sale, or a
-    /// whole-stack sale with items left in the bag).
-    ExitToSellList,
     /// Session finished after the exit delay: the sale emptied the bag -
     /// return to the shop root menu.
     ExitToShopRoot,
@@ -80,8 +77,6 @@ enum SellQtyPhase {
     Init,
     /// Retail phase 1: pad-driven quantity edit.
     Interactive,
-    /// Post-sale: the next tick returns to the sell list.
-    AfterSale,
     /// Retail phase 2: exit-delay accumulator before the shop root.
     ExitDelay,
     Done,
@@ -156,10 +151,10 @@ impl SellQuantitySession {
                 if pressed & PadButton::Cross.mask() != 0 {
                     let qty = self.qty.clamp(1, self.max.max(1)) as u8;
                     let credit = sell_credit(self.price, qty as i32);
-                    // A whole-stack sale waits for the caller's bag
-                    // rescan (`finish_whole_stack`); a partial sale
-                    // returns to the sell list next tick.
-                    self.phase = SellQtyPhase::AfterSale;
+                    // The sell list is requested on this frame
+                    // (`0x801DC1A8`), unless the caller's bag rescan
+                    // (`finish_whole_stack`) finds nothing left.
+                    self.phase = SellQtyPhase::Done;
                     self.delay = 0;
                     return SellQtyEvent::Sold {
                         item_id: self.item_id,
@@ -177,10 +172,6 @@ impl SellQuantitySession {
                 }
                 SellQtyEvent::None
             }
-            SellQtyPhase::AfterSale => {
-                self.phase = SellQtyPhase::Done;
-                SellQtyEvent::ExitToSellList
-            }
             SellQtyPhase::ExitDelay => {
                 self.delay += frame_delta;
                 if self.delay >= SELL_QTY_EXIT_DELAY {
@@ -197,14 +188,14 @@ impl SellQuantitySession {
     /// Route a whole-stack sale by the caller's bag rescan result
     /// (retail: a slot counts only when both its id and count bytes are
     /// non-zero). An empty bag enters the exit-delay phase; otherwise
-    /// the next [`Self::tick`] returns to the sell list.
+    /// the sell list is already requested.
     pub fn finish_whole_stack(&mut self, bag_empty: bool) {
         self.root_exit = bag_empty;
         if bag_empty {
             self.phase = SellQtyPhase::ExitDelay;
             self.delay = 0;
         } else {
-            self.phase = SellQtyPhase::AfterSale;
+            self.phase = SellQtyPhase::Done;
         }
     }
 

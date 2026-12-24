@@ -146,6 +146,14 @@ impl SceneHost {
             })
     }
 
+    /// Whether the field init's poll finds the track word level with the
+    /// loaded one: the door kept its music, or the entry slice parked the slot
+    /// ([`legaia_engine_core::world::BGM_PARK_SENTINEL`]).
+    fn door_polls_no_track(&self) -> bool {
+        self.door_track_read == 0
+            || self.world.audio.current_bgm == Some(legaia_engine_core::world::BGM_PARK_SENTINEL)
+    }
+
     /// Arm the field MAIN INIT hold behind a committed door
     /// ([`legaia_engine_core::world::World::field_init_hold`]): the scene is
     /// loaded and nothing of it runs, under a black frame, for the vsyncs
@@ -157,7 +165,7 @@ impl SceneHost {
     /// streams.
     ///
     /// REF: FUN_801D6704 (the floor `0x801D7110..0x801D713C`, the BGM poll `0x801D72D4..0x801D731C`)
-    fn arm_door_field_init_hold(&mut self, departure: DoorDeparture) {
+    pub(super) fn arm_door_field_init_hold(&mut self, departure: DoorDeparture) {
         let door = legaia_engine_system::mode_entry_init::DoorFieldInit {
             keeps_music: departure.keeps_music,
             source_open: departure.source_open,
@@ -167,9 +175,18 @@ impl SceneHost {
             // Loader B holds the field-menu overlay the outgoing scene's
             // world-map byte picked; the init reads the other one where the
             // door crosses a kingdom map's edge.
-            // REF: FUN_80025BA0
-            overlay_swap: departure.world_map != self.world.party.scene_save_allowed,
-            player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
+            // Behind a movie it holds neither: loader A's read of the player's
+            // or the field's overlay marks loader B's as gone.
+            // REF: FUN_80025BA0, FUN_8003EBE4 (0x8003EC44..0x8003EC48)
+            overlay_swap: departure.movie
+                || departure.world_map != self.world.party.scene_save_allowed,
+            // The mode pass drops the pack's residency on every step to a
+            // mode outside 2 / 3, a movie's among them.
+            // REF: FUN_80016230 (0x80016398..0x800163B4)
+            player_pack_read: std::mem::take(&mut self.world.player_pack_dropped)
+                || departure.movie,
+            field_overlay_read: departure.movie,
+            block_read_vsyncs: self.entered_scene_block_vsyncs(),
             seeking: self.field_drive_seeks(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
@@ -181,6 +198,7 @@ impl SceneHost {
         let (poll, side_band) =
             legaia_engine_system::mode_entry_init::door_poll_vsyncs(door.keeps_music, door.seeking);
         self.world.field_init_side_band = side_band;
+        self.door_track_read = poll.saturating_sub(side_band);
         // An entry slice that ran with the commit and parked the side-band
         // slot leaves the poll nothing to read on that slot: one pass finds
         // the pair level, a vsync, and the init returns. The scripted scene
@@ -197,6 +215,12 @@ impl SceneHost {
                 .world
                 .field_init_hold
                 .saturating_sub(side_band.saturating_sub(1));
+            if self.door_polls_no_track() {
+                self.world.note_idle_init_poll();
+            }
+        }
+        if self.world.field_init_hold > 0 {
+            self.world.park_load_install_cues();
         }
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
@@ -218,7 +242,7 @@ impl SceneHost {
         // steps the volume on the vsync after: `korout` -> `kor` stores
         // mode `2` on vsync 105 behind a step-`2` frame, raises the flag
         // on 108 and reads `106` on 109.
-        let zero = u16::from(departure.step.max(1)) + init::DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS;
+        let zero = init::door_counter_zero_vsyncs(door);
         self.bgm_door_close = (!self.world.audio.credits_latch
             && !departure.keeps_music
             && departure.source_open
@@ -243,12 +267,13 @@ impl SceneHost {
 
     /// What a door's field init is timed from, read off the outgoing scene
     /// before the destination loads over it.
-    fn door_departure(&self) -> DoorDeparture {
+    pub(super) fn door_departure(&self) -> DoorDeparture {
         DoorDeparture {
             keeps_music: self.world.keeps_audio_across_field_init(),
             source_open: self.world.field_bgm_source_open(),
             step: self.world.clock.frame_step,
             world_map: self.world.party.scene_save_allowed,
+            movie: false,
         }
     }
 
@@ -258,6 +283,18 @@ impl SceneHost {
         self.index
             .block_range_extraction(&self.world.active_scene_label)
             .map_or(0, |(start, _)| self.main_entry_decode_steps(start + 3))
+    }
+
+    /// The read of the main entry of the scene just entered (the block's
+    /// `+3`), where its field init makes it itself.
+    // REF: FUN_80020118
+    fn entered_scene_block_vsyncs(&self) -> u32 {
+        self.index
+            .block_range_extraction(&self.world.active_scene_label)
+            .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
+            .map_or(0, |e| {
+                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(e.size_sectors)
+            })
     }
 
     /// [`super::streamed_pack_read_vsyncs`] of the scene just entered.
@@ -294,19 +331,15 @@ impl SceneHost {
             .index
             .block_range_extraction(&self.world.active_scene_label)
             .map(|(start, _)| start + 3);
-        let block_read_vsyncs = main
-            .and_then(|idx| self.index.entries().get(idx as usize))
-            .map_or(0, |e| {
-                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(e.size_sectors)
-            });
         legaia_engine_system::mode_entry_init::BattleReturnReads {
-            block_read_vsyncs,
+            block_read_vsyncs: self.entered_scene_block_vsyncs(),
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
-            track_latched: self.world.audio.battle_sound_set < 0,
+            track_latched: self.world.audio.sound_set_before_reset < 0,
             decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
             pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
                 super::streamed_pack_walk_cycles(&self.index, scene)
             }),
+            player_pack_read: false,
             seeking: self.battle_return_seeks(),
         }
     }
@@ -363,7 +396,7 @@ impl SceneHost {
         };
         let restore = read(place(RESTORE.0)?.0, RESTORE.1);
         let restore_tail = read(place(RESTORE_TAIL.0)?.0, RESTORE_TAIL.1);
-        let track = if self.world.audio.battle_sound_set < 0 {
+        let track = if self.world.audio.sound_set_before_reset < 0 {
             0
         } else {
             // A scene-local id streams the pool's fallback track.
@@ -388,6 +421,7 @@ impl SceneHost {
             .prot_entry;
         Some(init::SeekingReturnReads {
             overlay,
+            player_pack: 0,
             block: main,
             fixed,
             pack,
@@ -435,6 +469,125 @@ impl SceneHost {
         }
     }
 
+    /// The field MAIN INIT of the way back from a minigame: its music in both
+    /// modes, its load in the retail-faithful one. The return warp
+    /// `FUN_80026018` latches mode `2` with the field-entry word at `2`, so it
+    /// is the battle return's init ([`Self::arm_battle_return_field_init_hold`])
+    /// with the player pack to read as well, and the minigame's score, on the
+    /// source a battle's plays from (`0x8007056C`), leaves as the battle score
+    /// does.
+    ///
+    /// The entry script's install slice runs here rather than at the track's
+    /// attach, because it decides what the poller reads: `koin1`'s and
+    /// `koin3`'s park the track word, and a parked word is latched with no
+    /// read (`0x8002454C..0x80024560`). The warp arm does not close the field
+    /// source (`0x801D6A68`), so the slot machine, which plays under the
+    /// casino's own track, comes back with that track still sounding.
+    ///
+    /// REF: FUN_80026018, FUN_801D6704 (the return arm), FUN_800243F0
+    fn open_minigame_return_field_init(&mut self) {
+        use legaia_engine_field::field_events::FieldEvent;
+        use legaia_engine_system::mode_entry_init as init;
+        self.world.player_pack_dropped = false;
+        let take_bgm = |events: &mut Vec<FieldEvent>| -> Vec<FieldEvent> {
+            let (bgm, rest) = std::mem::take(events)
+                .into_iter()
+                .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+            *events = rest;
+            bgm
+        };
+        // The scene's track, queued by `World::restore_minigame_bgm` where the
+        // minigame displaced it.
+        let mut events = take_bgm(&mut self.world.pending_field_events);
+        let displaced = !events.is_empty();
+        // The ramp reads the sound set ahead of the entry script.
+        // REF: FUN_801D6704 (`0x801D6B44..0x801D6B80`)
+        let ramps = displaced && self.world.audio.sound_set_before_reset >= 0;
+        self.world.run_install_slice_in_load();
+        self.install_pending_record_spawns(false);
+        let mut slice = take_bgm(&mut self.world.pending_field_events);
+        let start = |e: &FieldEvent| match e {
+            FieldEvent::Bgm {
+                text_id,
+                sub_op: 1 | 9,
+            } => Some(*text_id),
+            _ => None,
+        };
+        // The poller runs behind the slice and reads the last word only.
+        if let Some(last) = slice.iter().rposition(|e| start(e).is_some()) {
+            let mut at = 0;
+            slice.retain(|e| {
+                at += 1;
+                at > last || start(e).is_none()
+            });
+        }
+        let parked =
+            slice.iter().find_map(start) == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
+        // The park is all the poller reads, so the scene's track never starts;
+        // the minigame's score has ramped out.
+        if parked && displaced {
+            events = vec![FieldEvent::Bgm {
+                text_id: 0,
+                sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_STOP,
+            }];
+        }
+        events.extend(slice);
+        if self.world.toggles.skip_load_holds {
+            self.world.pending_field_events.extend(events);
+            return;
+        }
+        let mut reads = self.battle_return_reads();
+        reads.track_latched |= parked;
+        reads.player_pack_read = true;
+        if let Some(drive) = reads.seeking.as_mut() {
+            drive.player_pack = self.player_pack_seeking_read();
+            if parked {
+                drive.track = 0;
+            }
+        }
+        let side_band = init::battle_return_side_band_vsyncs(reads);
+        let parked_side_band = self.world.field_init_side_band_parked();
+        self.world.field_init_side_band = side_band;
+        self.world.field_init_hold = init::battle_return_hold_vsyncs(false, reads);
+        if parked_side_band {
+            self.world.field_init_hold = self
+                .world
+                .field_init_hold
+                .saturating_sub(side_band.saturating_sub(1));
+        }
+        self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
+        log::info!(
+            "minigame return: field init holds {} vsyncs (track {}, player pack read)",
+            self.world.field_init_hold,
+            if reads.track_latched {
+                "latched"
+            } else {
+                "read"
+            },
+        );
+        self.bgm_battle_return = (!events.is_empty()).then(|| BattleReturnBgm {
+            ramp_left: ramps.then(|| init::battle_return_ramp_left_vsyncs(reads)),
+            events,
+        });
+    }
+
+    /// The player pack's read (PROT 0874, `51` sectors) behind the field
+    /// overlay's on a drive that takes time to seek, in thousandths of a vsync.
+    // REF: FUN_8001E890
+    fn player_pack_seeking_read(&self) -> u32 {
+        const PROT_LBA: u32 = 242;
+        let place = |idx: usize| {
+            self.index
+                .entries()
+                .get(idx)
+                .map(|e| PROT_LBA + e.start_lba)
+        };
+        let (Some(overlay), Some(pack)) = (place(897), place(874)) else {
+            return 0;
+        };
+        legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(overlay + 74, pack, 51)
+    }
+
     /// The battle score's way out of a held battle return, on the hold's
     /// clock: it plays on at full while the scene's main entry reads, ramps
     /// down under the rest of the load, and closes as the poller attaches the
@@ -459,14 +612,10 @@ impl SceneHost {
                 },
             );
         }
-        // The close ahead of the start takes the director's two frames of
-        // fade (`BgmDirector::close_field_source`) on a score already down to
-        // `1`, so it leaves that much sooner and the track attaches on time.
-        const CLOSE_FRAMES: u16 = 2;
-        if init::field_init_track_settled(
-            hold.saturating_sub(CLOSE_FRAMES),
-            self.world.field_init_side_band,
-        ) && let Some(ret) = self.bgm_battle_return.take()
+        // The score is down to `1` here, so the close ahead of the start takes
+        // no fade of its own (`BgmDirector::close_field_source`).
+        if init::field_init_track_settled(hold, self.world.field_init_side_band)
+            && let Some(ret) = self.bgm_battle_return.take()
         {
             self.world.pending_field_events.extend(ret.events);
         }
@@ -545,6 +694,7 @@ impl SceneHost {
     fn install_pending_record_spawns(&mut self, spawn_pass: bool) {
         let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
         let late_spawns = std::mem::take(&mut self.world.field_vm.late_record_spawns);
+        let load_spawns = std::mem::take(&mut self.world.field_vm.load_record_spawns);
         if !pending_spawns.is_empty()
             && let Some(Ok(Some(man_bytes))) = self
                 .scene
@@ -563,6 +713,9 @@ impl SceneHost {
                             .world
                             .install_spawned_record(&man_file, &man_bytes, global_index)
                     {
+                        if let Some(tl) = self.world.cutscene.timeline.as_mut() {
+                            tl.ahead_of_emitter = load_spawns.contains(&global_index);
+                        }
                         log::info!(
                             "opening: op-0x44 spawned P2 record (global index {global_index}) as the cutscene timeline",
                         );
@@ -578,6 +731,7 @@ impl SceneHost {
                     // REF: FUN_8003BDE0 (0x8003C0C0..0x8003C0CC)
                     if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
                         tl.held_from_install = true;
+                        tl.ahead_of_emitter = load_spawns.contains(&global_index);
                         tl.waits_next_walk = spawn_pass && late_spawns.contains(&global_index);
                     }
                     if spawn_pass && !late_spawns.contains(&global_index) {
@@ -634,6 +788,7 @@ impl SceneHost {
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
             self.step_battle_return_bgm();
+            let latched = self.world.audio.credits_latch;
             // The entry script's install slice runs inside the init, and the
             // track it starts is read and attached ahead of the side-band
             // bank's read: the new scene's music plays under the last of the
@@ -646,6 +801,17 @@ impl SceneHost {
                 )
                 && self.world.run_install_slice_in_load()
             {
+                // The slice that names the ending theme takes the init past
+                // the poll loop and through the theme's own reads.
+                // REF: FUN_801D6704 (0x801D7198..0x801D72D0)
+                if !latched && self.world.audio.credits_latch {
+                    self.world.field_init_hold =
+                        legaia_engine_system::mode_entry_init::ending_theme_hold_vsyncs(
+                            self.world.field_init_hold,
+                            self.world.field_init_side_band,
+                            self.door_track_read,
+                        );
+                }
                 // A record the slice spawns is on the actor list when the
                 // field's first frame walks it, and that walk is its first
                 // slice: the init runs the slice from the MAN loader, with
@@ -664,6 +830,14 @@ impl SceneHost {
                 // REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0 (0x800244C0..0x800244F0)
                 if !self.world.audio.credits_latch && self.world.field_init_side_band_parked() {
                     self.world.field_init_hold = 0;
+                    if self.door_polls_no_track() {
+                        self.world.note_idle_init_poll();
+                    }
+                } else if !self.world.audio.credits_latch && self.world.field_init_side_band_slot6()
+                {
+                    use legaia_engine_system::mode_entry_init as init;
+                    self.world.field_init_hold += init::DOOR_FIELD_INIT_SLOT6_READ_VSYNCS
+                        - init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
                 }
             }
             if self.world.field_init_hold == 0
@@ -692,12 +866,29 @@ impl SceneHost {
             self.refresh_battle_link_census();
             self.world.close_pass_after_census();
             self.world.reprice_opening_pass_on_census();
+        } else if was_battle && self.world.battle.reprice_opening_pass {
+            // A film whose gate frame has a vsync left opens its next frame
+            // on this tick: the gate's pass is priced again ahead of it, or
+            // that frame runs on the step of the lead-in's table price.
+            self.refresh_battle_link_census();
+            self.world.reprice_opening_pass_on_census();
         }
         // A pass the census prices closes behind the census of its frame
         // (`World::close_pass_after_census`).
         self.world.battle.pass_close_after_census = self.world.toggles.battle_poly_frame_cost;
         self.refresh_battle_prestage_plan();
         self.seat_walk_on_spawn_tiles();
+        // A record an opening scene's load spawned (`World::pre_run_entry_script`)
+        // is on the actor list when the field's first frame walks it, so its
+        // first slice is that frame's. Installed behind the tick, `opstati`'s
+        // record armed its opening glide a vsync late, and the glide ran a
+        // step behind retail's to its end.
+        // REF: FUN_8003AB2C, FUN_8002519C
+        if self.world.cutscene.opening_chain_active
+            && !self.world.field_vm.pending_record_spawns.is_empty()
+        {
+            self.install_pending_record_spawns(false);
+        }
         let _ = self.world.tick();
         self.measure_fog_volume_light();
         // The arena hub's screens run every tick, including the ones after a
@@ -743,7 +934,16 @@ impl SceneHost {
         // battle, so the re-entry's script side is reproduced by reloading the
         // entry script here.
         // REF: FUN_8003ab2c (system-script rebuild on field entry)
-        if was_battle && matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field) {
+        // An overworld is a field scene to the init: `map01`'s entry script
+        // sets the sky's clear colour and the camera's vertical offset, which
+        // the same init has just put back to black and `0`.
+        if was_battle
+            && matches!(
+                self.world.mode,
+                legaia_engine_mode::mode::SceneMode::Field
+                    | legaia_engine_mode::mode::SceneMode::WorldMap
+            )
+        {
             self.rerun_scene_entry_script("post-battle");
             // The same init walks the scene's entries again and uploads every
             // TIM back to the disc's texels (`World::reload_field_tims`).
@@ -759,15 +959,22 @@ impl SceneHost {
         // the contest raise before their warps and spawns the Disco King's
         // verdict (`P2[8]`) and the judging (`P2[9]`); without the re-run the
         // field came back with the marker up and no verdict.
-        // An overworld departure (the fishing doors on `map02` / `map03`)
-        // keeps its entity scripts as they were: the overworld's re-entry is
-        // not this field re-run.
+        // The fishing doors leave from the overworlds, and come back to one
+        // through the same init.
         // REF: FUN_80026018, FUN_8003ab2c
-        if std::mem::take(&mut self.world.minigames.entry_rerun_pending)
-            && matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field)
-            && !legaia_engine_scene::scene::is_world_map_scene(&self.world.active_scene_label)
-        {
-            self.rerun_scene_entry_script("minigame");
+        if std::mem::take(&mut self.world.minigames.entry_rerun_pending) {
+            if matches!(
+                self.world.mode,
+                legaia_engine_mode::mode::SceneMode::Field
+                    | legaia_engine_mode::mode::SceneMode::WorldMap
+            ) {
+                self.rerun_scene_entry_script("minigame");
+                // MAIN INIT's texture walk and fog pool, as on a battle's
+                // return: neither asks which mode it came back from.
+                self.world.ambient.tim_reload_due = true;
+                self.world.reset_fog_for_battle_return();
+            }
+            self.open_minigame_return_field_init();
         }
         if was_battle
             && matches!(
@@ -1121,11 +1328,13 @@ pub(crate) struct BattleReturnBgm {
 /// The outgoing scene's state a door's field init is timed from
 /// ([`legaia_engine_system::mode_entry_init::DoorFieldInit`]).
 #[derive(Debug, Clone, Copy)]
-struct DoorDeparture {
+pub(super) struct DoorDeparture {
     keeps_music: bool,
     source_open: bool,
     step: u8,
     /// The outgoing scene's world-map byte (`_DAT_8007B6A8`, the save
     /// permission bit): which field-menu overlay loader B holds.
     world_map: bool,
+    /// The scene change comes out of a movie.
+    pub(super) movie: bool,
 }

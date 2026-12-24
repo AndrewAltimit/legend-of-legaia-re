@@ -94,6 +94,13 @@ pub(super) struct Tunables {
     pub(super) arming: Arming,
 }
 
+/// Frames each pad word is held for under retail mode, whose field reads the
+/// pad once per game pass, two to four display frames apart. A tap and a gap
+/// that add up to a whole pass fall on the same side of every read, so the
+/// press is never seen and an open text box looks like a softlock; three
+/// frames each fit none of those passes.
+const RETAIL_PAD_FRAMES: u64 = 3;
+
 /// Frames between two re-entries of a `+mg` run's minigame, counted on the
 /// run clock; a re-entry waits for free roam in the venue.
 pub(super) const MINIGAME_REVISIT_EVERY: u64 = 300;
@@ -230,10 +237,6 @@ pub(super) fn value_checks(
         (
             "camera.follow",
             cam.follow_distance.is_finite() && cam.follow_height.is_finite(),
-        ),
-        (
-            "cutscene.caption_alpha",
-            w.cutscene.caption_alpha.is_finite(),
         ),
     ];
     for (field, ok) in floats {
@@ -649,7 +652,12 @@ pub(super) fn run_one(
         refresh_rack(&mut session, &card);
         latest_save = Some((0, 0));
     }
-    let mut policy = Policy::new(run_seed(&spec.scene, spec.seed));
+    let pad_frames = if t.arming.retail {
+        RETAIL_PAD_FRAMES
+    } else {
+        1
+    };
+    let mut policy = Policy::new(run_seed(&spec.scene, spec.seed), pad_frames as u32);
     let mut menu_rt = MenuRuntime::new(std::env::temp_dir().join("legaia-soak-menu"));
     let mut last_digest = progress_digest(&session) ^ menu_digest(&menu_rt);
     let mut last_change = 0u64;
@@ -701,6 +709,7 @@ pub(super) fn run_one(
     for frame in 0..spec.frames {
         let pad = match pads_override {
             Some(p) => p.get(frame as usize).copied().unwrap_or(0),
+            None if frame % pad_frames != 0 => prev_pad,
             None => match forced_pads.pop_front() {
                 Some(p) => p,
                 None => policy.pad(&session, frame),
@@ -977,7 +986,7 @@ pub(super) fn run_one(
                     stats.prop_seats += 1;
                 }
                 forced_pads.extend([0, b(PadButton::Cross), 0]);
-                talk_check = Some(frame + 4);
+                talk_check = Some(frame + 4 * pad_frames);
             }
         }
         if talk_check == Some(frame) {

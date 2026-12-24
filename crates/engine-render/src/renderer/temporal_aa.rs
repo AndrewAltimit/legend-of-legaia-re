@@ -568,27 +568,30 @@ impl TaaPass {
                     })
                 })
                 .collect();
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("taa pipeline"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[],
-                    compilation_options: Default::default(),
+            super::pipes::create_pipeline(
+                device,
+                &wgpu::RenderPipelineDescriptor {
+                    label: Some("taa pipeline"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some(entry),
+                        targets: &targets,
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
                 },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(entry),
-                    targets: &targets,
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
+            )
         };
         let prep = pipeline("fs_prep", &[TAA_FORMAT, TAA_FORMAT, TAA_DEPTH_FORMAT]);
         let resolve = pipeline("fs_resolve", &[view_format, TAA_FORMAT]);
@@ -734,7 +737,7 @@ pub(crate) fn internal_rect(shown: Rect, ratio: f32) -> Rect {
 
 fn draw_fullscreen(
     enc: &mut wgpu::CommandEncoder,
-    label: &str,
+    label: &'static str,
     pipeline: &wgpu::RenderPipeline,
     bg: &wgpu::BindGroup,
     targets: &[(&wgpu::TextureView, wgpu::Color)],
@@ -760,7 +763,7 @@ fn draw_fullscreen(
         depth_stencil_attachment: None,
         occlusion_query_set: None,
         multiview_mask: None,
-        timestamp_writes: None,
+        timestamp_writes: super::gpu_time::pass(label),
     });
     if let Some((x, y, w, h)) = viewport {
         rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
@@ -1044,7 +1047,7 @@ impl Renderer {
                                 label: Some("frame encoder (after upscaler)"),
                             });
                     let done = std::mem::replace(enc, next);
-                    self.queue.submit(std::iter::once(done.finish()).chain(cb));
+                    self.submit(std::iter::once(done.finish()).chain(cb));
                     let bg = pass.bind(&self.device, out, &pass.dummy, &pass.dummy);
                     draw_fullscreen(
                         enc,

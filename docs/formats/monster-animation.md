@@ -268,7 +268,7 @@ Two consequences for anyone reading a chain out of the archive. **The stages
 are addressed by entry index, not by tag** - Gi's and Che's are all tagged
 `0x23`, so no tag search separates a stage from a generic castable. And
 stages do not share a rate byte, so a chain's real duration is
-`sum(frames_i * 8 / rate_i)` ticks, not a frame sum.
+`sum(frames_i * 4 / rate_i)` vsyncs at the normal speed, not a frame sum.
 
 ## Event-frame list (entry `+0x10..+0x13`)
 
@@ -400,6 +400,10 @@ element-tinted; the full band table is on the
 `>= 0x100` bypasses the ring for the XA-direct player (busy-guarded).
 The ring itself is the scheduled-delay pair documented in
 [`sfx-table.md`](sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another).
+
+The walk runs ahead of the tick's mid-clip cut (`0x800478E4` before the commit call at
+`0x80047A3C`), so a cue due on the cut's own pass still sounds: monster 165's clip `7` has a
+third cue on frame `11`, and a chained swing cuts that clip at frame `12`.
 
 The anim commit `FUN_8004AD80` seeds the cursor. Every commit stores `0`
 (`0x8004AFD0`); a commit that re-stages the clip already playing
@@ -566,7 +570,8 @@ phase += (frame_dt * actor[+0x21D] * entry[+0x78]) >> 1
 ```
 
 - `actor[+0x21D]` is the actor's speed scale: `8` in normal play (a live watch reads `8` on every actor of a plain Gobu Gobu fight), dropped to `4` / `2` on everyone by an Art's slow-motion arms.
-- `entry[+0x78]` is the **playback rate**, `1` or `2` across the retail corpus: `rate/4` keyframes per 60 Hz tick at scale `8`.
+- `entry[+0x78]` is the **playback rate**, `1` or `2` across the retail corpus: `rate/4` keyframes per 60 Hz tick at scale `8`, so a clip lasts `frames * 4 / rate` vsyncs.
+- An actor under Slow (`+0x16E & 0x1000`) plays its idle at half speed: with `+0x1D9 == 0` the product is shifted by two bits (`0x800476D8..0x8004772C`). Every other clip takes the formula above.
 - When the cursor passes the stream's frame count, or the `+0x1DC` event flags fire mid-clip, the tick calls the commit `FUN_8004AD80`. The natural end is `(+0x68 << 16 >> 20) < stream[1]` on the cursor the pass's advance stored (`0x80047764`, then `0x80047A48..0x80047A60`, `stream` = `entry[+0x88]`): byte `1` of the packed stream, which is the frame count. The [differential](../tooling/retail-kernel-differential.md) pins it at advances `2`, `3`, `4`, `8` and `16` over counts to `40`. A clip that ends a pass earlier was cut by a newly staged clip, as when Evil Seru Magic's arms 12..15 cut the party's get-ups ([PROT 0966](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)). The commit swaps the entry, zeroes the cursor and converges `+0x1D9 = +0x1DA`.
 - On the last frame the decoder cross-blends toward frame 0 of the queued entry's stream (looked up by `+0x1DA`), so transitions are interpolated.
 
@@ -677,9 +682,9 @@ The engine plays this stream for battle actors.
 
 - Decode and blend: at battle entry the shell decodes each monster's clips into a `legaia_engine_battle::battle_anim::MonsterAnimPlayer`, an 8.8 fixed-point loop cursor. Its `tick()` blends the keyframes on the cursor's 1/16 nibble through `legaia_engine_battle_vm::battle_pose_blend::blend_part_pose` (the blend arm above, retry included, with the loop-window arm of the next-entry rule) into a `legaia_anm::PoseFrame`: one `(translation, rotation)` per object, the same shape the field ANM player produces.
 - Deform: `World::tick_battle_animations` advances every battle actor's player each frame. The renderer deforms the mesh with the rigid `legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot` builder (`R·v + T`, `Rz·Ry·Rx` about each object's local origin), the same composition as the glTF export below and the site animator.
-- Rate: the per-tick phase advance is retail-pinned through the entry's rate byte (`battle_anim::step_for_rate`, the `FUN_80047430` formula reduced to the normal `frame_dt = 1`, `+0x21D = 8` case).
+- Rate: the per-tick phase advance is retail-pinned through the entry's rate byte (`battle_anim::step_for_rate`, the `>> 2` form of the `FUN_80047430` formula at `frame_dt = 1`, `+0x21D = 8`; `tick_rated` doubles it for every clip but a Slowed actor's idle).
 - Reactions: `World::queue_battle_reaction` mirrors the `FUN_800402F4` staging and `tick_battle_animations` the knockdown → get-up chain.
-- Cross-blend: the decoder's blend into the queued clip is ported with its `+0xE` Z term. `World::battle_tween_target` resolves the entry the engine will install at the natural end (the reaction channel's staged entry, a byte staged behind a swing, the swing itself on a re-commit, else the idle), applies retail's HP / `< 0x10` gate, and hands its frame 0 to the player. The one-shot runs to the frame count (retail's natural end) and does not stop on its last keyframe. The crossing tick draws the queued frame 0 and moves the actor by the entry's `+0xE` ([below](#the-end-of-clip-step-0x0e)).
+- Cross-blend: the decoder's blend into the queued clip is ported with its `+0xE` Z term. `World::battle_tween_target` resolves the entry the engine will install at the natural end (the reaction channel's staged entry, a byte staged behind a swing, the swing itself on a re-commit, else the idle), applies retail's HP / `< 0x10` gate, and hands its frame 0 to the player. The one-shot runs to the frame count (retail's natural end) and does not stop on its last keyframe. The crossing tick draws the queued frame 0 and moves the actor by the entry's `+0xE` ([below](#the-end-of-clip-step-0x0e)). The decoder runs in the draw and reads the queued byte `+0x1DA` live, so a hit staged after the body's own tick still turns that pass's blend toward the reaction (`World::lean_into_staged_reaction`).
 - Entry head: the player carries what the tick and the damage kernel read off the committed entry: the `+0x84..+0x86` loop window (`apply_loop_window`, run before the natural-end test), the signed `+0x0C` root speed (`root_speed`, driven by `World::tick_battle_locomotion`) and the `+0x00..+0x03` / `+0x10..+0x13` / `+0x76` hit-event side (`hit_source`, read by `World::tick_battle_hit_events`).
 - Positional install: the hosts install a monster's clips by `+0x4C` index with holes kept (`monster_archive::animations_by_entry`). A monster's staged anim id is that index, so the compacted `animations` list would mis-address every entry after the first undecodable one.
 

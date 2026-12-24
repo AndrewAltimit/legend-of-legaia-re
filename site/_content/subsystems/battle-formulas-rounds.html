@@ -1,0 +1,198 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle formulas &middot; rounds and rewards</div>
+  <h1>Turn order, escape, AP and rewards</h1>
+  <p class="lede">These are the smaller rolls of a battle, in the order a round meets them: who acts first, whether one side was surprised, whether the party gets away, what an action costs and gains, and what a victory pays.</p>
+</header>
+
+<section class="doc-section" id="small-formulas">
+  <h2>Overview</h2>
+  <p>In the formulas, every division drops the remainder, <code>rand()</code> returns 0..32767 and <code>Rnd(1..1.125)</code> adds a random eighth at most. The full <a href="battle-formulas.html#notation">notation</a> is on the overview.</p>
+  <p>Each section gives the formula, an example and the routine it was read from.</p>
+</section>
+
+<section class="doc-section" id="turn-order">
+  <h2>Turn order</h2>
+<p>At the start of each round every combatant gets an initiative key, and the living combatant with the highest key acts next. The key is a roll based on SPD with up to four adjustments, applied in this order:</p>
+<pre class="formula"><code>key = SPD + rand(0..SPD/2) + 1
+
+wounded bonus, party:    HP &lt; max/4:  key += (max &minus; HP) / 16
+                         HP &lt; max/2:  key += (max &minus; HP) / 32
+                         otherwise:   key += (max &minus; HP) / 64
+wounded bonus, monster:               key += (max &minus; HP) / 1024
+
+status word exactly 0x1000:           key = key / 2
+always-last passive  (0x8000 or 0x40000 in record +0xF4):  key = 1
+always-first passive (0x20000 in record +0xF4):            key += 0x1000
+formation advantage:                  the surprised side gets key 0
+
+scripted orders, after the keys:
+  monster 0xB4 with ctx[+0x28A] == 0:  slot 3 key = 30000
+  monster 0xB4, round 0:               slot 3 = 30000
+  monster 0x4F, round &lt; 3:             slot 0 = 2, slot 3 = 1
+  monster 0x4F, round 3:               slot 0 = 1, slot 3 = 2
+
+actor[+0x16C] = key</code></pre>
+  <p><strong>Example.</strong> SPD 60 gives a key of 61..91, and SPD 40 gives 41..61, so the slower actor rarely goes first.</p>
+  <ul class="bullets">
+    <li>The bonus for missing HP is much larger for the party. A party member close to death can gain more from it than from the SPD roll, while a wounded monster gains almost nothing.</li>
+    <li>The key is halved only when Curse (<code>0x1000</code>) is the only status bit set, because the code compares the whole status word (the port's <code>InitiativeActor::cursed</code>).</li>
+    <li>The two passives apply to party members only. A member with both gets neither.</li>
+    <li>A key of 0 means the combatant has acted this round or is dead.</li>
+    <li>Two formations override the keys. Monster id <code>0xB4</code> gets key 30000 in slot 3 on round 0. Monster id <code>0x4F</code> forces slot 0 to key 2 and slot 3 to key 1 for rounds before 3, and swaps them on round 3.</li>
+  </ul>
+  <p class="provenance">Seeder <code>FUN_801DA780</code>, battle overlay (PROT 0898): base roll <code>0x801DA7F0..0x801DA84C</code>, wounded terms <code>0x801DA858..0x801DA8EC</code>, halving <code>0x801DA8F8..0x801DA914</code>, passives <code>0x801DA948..0x801DAA10</code>. Port: <code>seed_initiative</code>, <code>wounded_bonus</code>.</p>
+</section>
+
+<section class="doc-section" id="formation-advantage">
+  <h2>Back attack and pre-emptive strike</h2>
+  <p>Battle setup decides in two steps whether one side is surprised:</p>
+  <ol class="seq">
+    <li>The mean SPD of each side, plus a random amount, is compared. The lower side can be surprised.</li>
+    <li>A second roll decides whether it is. The chance is 1 in 16, or 1 in 2 for a pre-emptive strike with the pre-emptive passive, or 1 in 64 for a back attack with the guard passive.</li>
+  </ol>
+  <p>The surprised side faces away and loses its turns in the first round. Scripted fights skip the roll.</p>
+  <p class="provenance">Formation advantage <code>FUN_80051D84</code>.</p>
+</section>
+
+<section class="doc-section" id="escape-example">
+  <h2>Escape</h2>
+  <p>When the party runs, the game makes one random draw for each side and compares them. Every party slot counts, including downed members. Missing HP raises the score of both sides, so a wounded party escapes more easily and wounded enemies are harder to escape from.</p>
+<pre class="formula"><code>party score = &Sigma; party   SPD &times; 3/2 + missing HP / 16
+enemy score = &Sigma; enemies SPD       + missing HP / 32
+
+roll_p = rand() % party score        roll_e = rand() % enemy score
+Chicken Heart (passive 0x34):         roll_p = roll_p &times; 3/2
+Chicken King (0x37) or pre-emptive:   roll_p = roll_e        (forced tie)
+
+caught if roll_p &lt; roll_e, or the fight is a scripted (boss) fight</code></pre>
+  <h3>Worked example</h3>
+  <ol class="steps">
+    <li><b>Party</b><span>three members, SPD 40 each, unhurt: 3 &times; 60 = <strong>180</strong></span></li>
+    <li><b>Enemies</b><span>two, SPD 50 each, unhurt: <strong>100</strong></span></li>
+    <li><b>Draws</b><span><code>roll_p</code> in 0..179, <code>roll_e</code> in 0..99</span></li>
+    <li><b>Caught</b><span>when <code>roll_p &lt; roll_e</code>: 27.5% of the time</span></li>
+    <li><b>Escape</b><span><strong>72.5%</strong>; about 81.5% with Chicken Heart</span></li>
+  </ol>
+  <h3 id="escape-edges">Special cases</h3>
+  <ul class="bullets">
+    <li>Chicken King and a pre-emptive strike make the comparison succeed, but the scripted-fight test runs afterwards, so neither allows escape from a boss.</li>
+    <li>A back attack does not affect the escape roll. It only costs the party its turns in the first round.</li>
+    <li>On success the battle ends without rewards and downed members are restored to 1 HP. This also removes Stone.</li>
+    <li>On failure the turn is lost and the battle continues.</li>
+  </ul>
+  <p class="provenance">Escape roll <code>FUN_801E791C</code>, battle overlay (PROT 0898).</p>
+</section>
+
+<section class="doc-section" id="costs-and-gauges">
+  <h2>Costs, buffs and gauges</h2>
+  <h3 id="mp-cost">MP cost</h3>
+<pre class="formula"><code>MP-half passive:     cost = base &minus; (base &gt;&gt; 1)
+MP-quarter passive:  cost = base &minus; (base &gt;&gt; 2)
+with both, only MP-half applies</code></pre>
+  <p><strong>Example.</strong> A 5-MP spell costs <strong>3</strong> with MP-half (rounds up, not down); 40 &rarr; 30 with MP-quarter.</p>
+  <p class="provenance">Action state machine <code>FUN_801E295C</code>, state <code>0x28</code>.</p>
+
+  <h3 id="spirit-turn">A Spirit turn</h3>
+<pre class="formula"><code>next turn's arts bar = min(base AGL &times; 7/5 + 8, 288)
+Spirit gauge        += 32          (every other action adds 8), cap 100</code></pre>
+  <p>Spirit also puts the character on guard, which triples Defense against physical hits and halves magic damage.</p>
+  <p><strong>Example.</strong> AGL 150: the bar grows from 150 to <strong>218</strong> AP for the next Arts input.</p>
+
+  <h3 id="stat-buff" data-doc-sub="stat-buff-selectors-17">Stat buff</h3>
+<pre class="formula"><code>working stat = working stat &times; 6/5        clamp 0xFFFF</code></pre>
+  <p>Each stat is stored as a working value and a base value; the buff changes the working value. <strong>Example.</strong> ATK 300 becomes 360 for the rest of the battle.</p>
+  <h3 id="ap-gauge">AP gauge</h3>
+  <p>The 0..100 <a href="../reference/glossary.html#t-ap-gauge">AP gauge</a> is spent by Super and Miracle Arts. It increases in three ways.</p>
+  <p><strong>At the end of every action:</strong></p>
+<pre class="formula"><code>gauge = gauge &minus; art cost + 8          (+32 for a Spirit action, in place of the 8, not on top of it)</code></pre>
+  <p>The cost of the art is subtracted before the gain is added. The AP Boost accessories add a quarter or a tenth of the gain. A Miracle Art (99 AP) from a full gauge leaves <strong>9</strong>.</p>
+  <p><strong>When taking damage:</strong></p>
+<pre class="formula"><code>defender's gauge += max(1, damage &times; 100 / max HP)</code></pre>
+  <p>A party defender wearing AP Boost gains a quarter or a tenth of that same base percent on top. The attacker's own hit adds nothing to its gauge.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Overflow</p>
+    <p>The gauge is a 16-bit value, and each gain is stored before the cap of 100 is tested. A very large hit on a very small max HP can push it past <code>0xFFFF</code>. If the wrapped value is 100 or less, it is kept.</p>
+  </aside>
+  <p><strong>When healed by a level-9 Vera, Orb or Spoon:</strong> the spell doubles the AP of each healed ally, up to 100. An ally with 17 AP who is healed after their turn ends with <code>(17 + 8) &times; 2 = 50</code>, and one healed before it with <code>17 &times; 2 + 8 = 42</code>.</p>
+  <p>The Maximum AP accessory works differently. A per-frame check keeps the gauge of a living wearer at 100.</p>
+  <p class="provenance">First reported by the_rabidsquirel from save-state testing on retail, and confirmed against the battle overlay's code.</p>
+  <h3 id="opposed-int-roll">Opposed INT roll</h3>
+<pre class="formula"><code>roll = rand() % (acc + eva)        lands when eva &lt; roll
+chance = acc / (acc + eva)</code></pre>
+  <p>Both inputs are INT: <code>acc</code> is the attacker's and <code>eva</code> the target's. <strong>Example.</strong> acc 120 vs eva 40: lands 75% of the time.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Use of this roll</p>
+    <p>The port calls this function <code>accuracy_roll</code>, and older notes call it the "accuracy / evasion" roll. Physical attacks do not use it. It is selector 9 of the applicator, which petrifies the target (Stone) on success. A physical attack that does no damage was <a href="battle-formulas-physical.html#block-roll">blocked</a>.</p>
+  </aside>
+  <p class="provenance">Applicator <code>FUN_800402F4</code>, selector 9.</p>
+</section>
+
+<section class="doc-section" id="victory-spoils">
+  <h2>Victory rewards</h2>
+  <p>Gold, EXP and the drop are stored in each monster's record. Only monsters that were defeated and not captured count. A captured Seru gives nothing, and neither does a monster that ran away.</p>
+<pre class="formula"><code>gold = &Sigma; (record gold / 2)  over those seats,  &times;1.25 with the gold passive,  then halved
+       lone enemy: floor((gold / 2) / 2)
+
+EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
+       split over living members without Stone, rounded up</code></pre>
+  <p><strong>Examples.</strong> Gimard (record gold 60) gives <strong>15</strong> gold. Two survivors of a 400-EXP battle get 150 each.</p>
+  <p>Level-ups are processed before the drop rolls. The EXP step has already revived fallen members by then, so a fallen member&rsquo;s Items Up accessory counts. The routine reads these record fields:</p>
+  <table class="data-table">
+    <thead><tr><th>Record</th><th>Field</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x44</code> u16</td><td>base gold</td><td>scaled, then committed to the wallet (clamp 99,999,999)</td></tr>
+      <tr><td><code>+0x46</code> u16</td><td>base EXP</td><td>&times;3/4, split over living members without Stone, rounded up; a fallen member is revived at 1 HP and earns nothing</td></tr>
+      <tr><td><code>+0x48</code> u8</td><td>drop item id</td><td>0 = no drop</td></tr>
+      <tr><td><code>+0x49</code> u8</td><td>drop chance %</td><td>one <code>rand()%100 &lt; chance</code> per enemy (+30 with Items Up); at most one item, then a 1-in-4 gate</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="drop-roll">Item drop</h3>
+  <p>At most one item drops per battle:</p>
+  <ol class="seq">
+    <li>Each enemy makes one <code>rand() % 100</code> roll against its drop chance, with 30 added when a living member has Items Up.</li>
+    <li>The last enemy whose roll succeeds supplies the item. A captured enemy cannot.</li>
+    <li>Unless some enemy has a 100% chance or the bonus applies, a further <code>rand() &amp; 3</code> must be zero, or there is no drop.</li>
+    <li>The item is not given if the party already holds 99.</li>
+  </ol>
+  <p>A lone 10% enemy drops 2.5% of the time.</p>
+  <p class="provenance">Spoils routine <code>FUN_8004E568</code>. Runtime-confirmed by write-watchpoint (Gimard credits exactly +15 gold) and cross-checked against the curated <a href="../reference/gamedata.html">game-data tables</a> (Gimard drops Healing Leaf at 10%).</p>
+
+  <h3 id="regional-spoils" data-doc-sub="pal-reward-difference">Regional differences</h3>
+  <p>The monster records are identical on every disc, but the Japanese original and the three PAL versions skip the final halving of gold and the reduction of EXP:</p>
+  <table class="data-table">
+    <thead><tr><th></th><th>NTSC-U</th><th>JP and PAL</th></tr></thead>
+    <tbody>
+      <tr><td>Lone enemy's gold</td><td>a quarter of its record gold</td><td>half its record gold</td></tr>
+      <tr><td>EXP split</td><td>three quarters of the record EXP</td><td>the whole record EXP</td></tr>
+      <tr><td>Zeto</td><td>2000 G</td><td>4000 G (PAL)</td></tr>
+    </tbody>
+  </table>
+  <p>Community tables that list twice the gold are based on those versions.</p>
+  <h3 id="special-battle-word" data-doc-sub="readers-of-the-special-battle-word">Battles without rewards</h3>
+  <p>The <strong>special-battle word</strong> <code>_DAT_8007BAC0</code> marks battles that give no rewards. It is non-zero in arena rounds and in the two battles where Ra-Seru cannot be used (the Rim Elm ambush and the one whose first monster is <code>0xAF</code>). It is separate from the scripted-fight flag, and ordinary boss battles do not set it.</p>
+  <p>When any bit is set, the game:</p>
+  <ul class="bullets">
+    <li>gives no gold or EXP;</li>
+    <li>skips the drop rolls and stealing;</li>
+    <li>treats every Seru as already known, so none is absorbed;</li>
+    <li>gives no spell XP;</li>
+    <li>cancels a monster's escape even if its roll succeeded;</li>
+    <li>shows no result window at the end;</li>
+    <li>ends the battle as a party wipe if all three of the leader's limbs are affected by Rot;</li>
+    <li>in an arena round, gives the leader the first turn when the player chooses Run, and records the round as run.</li>
+  </ul>
+  <p>Its <code>0x100</code> bit makes the party's escape always succeed.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-formulas.html">Battle formulas</a>
+    <a href="battle-round-loop.html">Round loop</a>
+    <a href="level-up.html">Level-up</a>
+    <a href="arts-command-gauge.html">Arts command gauge</a>
+    <a href="../formats/accessory-passive-table.html">Accessory passives</a>
+  </div>
+</section>

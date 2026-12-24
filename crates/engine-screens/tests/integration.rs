@@ -6,6 +6,7 @@
 //! `cargo test -p legaia-engine-screens --test integration <name>::`.
 
 mod balloon_fit;
+mod battle_prompt_labels;
 mod battle_readout_ink;
 mod countdown_clock_disc;
 mod dialog_box_register_disc;

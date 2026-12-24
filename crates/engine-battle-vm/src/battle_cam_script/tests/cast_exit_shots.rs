@@ -718,3 +718,25 @@ fn a_one_frame_cut_on_a_step_one_pass_spends_the_next_drift() {
         assert_eq!(cam.pose.tr[2], want + 16.0, "the task has ended");
     }
 }
+
+/// A one-frame shot is the builder's to arm and the walker's to land: until
+/// the pass's walker has run, the frame driver still reads the pose of the
+/// pass before (`FUN_8004DC68` ahead of `FUN_8002149C`).
+#[test]
+fn a_cut_reads_its_old_pose_until_the_walker_lands_it() {
+    let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+    let before = cam.pose();
+    let cut = ModuleShot {
+        angles: [384, 1003, 0],
+        tr: [0, 0x600, 7142],
+        focus: [-830, 0, -243],
+        frames: 1,
+    };
+    let (pose, raw_z) = cut.pose();
+    cam.arm_module_shot(pose, raw_z, u32::from(cut.frames));
+    assert_eq!(cam.pose().yaw, 1003.0);
+    assert_eq!(cam.pose_before_walker().yaw, before.yaw);
+    assert_eq!(cam.pose_before_walker().tr, before.tr);
+    cam.settle_walker();
+    assert_eq!(cam.pose_before_walker().yaw, 1003.0);
+}

@@ -56,10 +56,33 @@ pub fn tick_open_subsession(
     key_pressed: Option<&str>,
     world: &mut World,
 ) -> Option<Mapping> {
+    if step_arrange(active, world) {
+        return None;
+    }
     // The call that pushes a use's `0x25` has keyed it by now
     // (`PauseItemsSession::use_cue_pending`).
     if let FieldMenuSubsession::Items(s) = active {
         s.use_cue_pending = false;
+        if s.use_held() {
+            if let Some(held) = s.step_held_use() {
+                finish_items_use(
+                    s,
+                    held.slot,
+                    usize::from(held.target),
+                    held.leave_in.is_some(),
+                    0,
+                    world,
+                );
+            }
+            keep_party_cursor(active, world);
+            return None;
+        }
+    }
+    let mut edge = super::slide_gate::list_edge(active, edge, world);
+    // L1 / R1 walk the Status party on the port only: retail's picker
+    // `FUN_801D688C` reads Up and Down.
+    if matches!(active, FieldMenuSubsession::Status(_)) && !world.toggles.immediate_pad {
+        edge &= !(PadButton::L1.mask() | PadButton::R1.mask());
     }
     if step_equip_character_picker(active, edge, world) {
         return None;
@@ -91,6 +114,33 @@ pub fn tick_open_subsession(
         let _ = apply_list_order_outcome(&list, world);
     }
     active.take_rebound_mapping()
+}
+
+/// The Items screen's Arrange, once its list has slid out: retail closes the
+/// list on the confirm (`0x801E4C04`), waits the slide latch out in its phase
+/// 2, and there sorts the bag and reopens the list (`0x801D7DE4..0x801D7E30`).
+/// Returns `true` while the screen is on that wait and takes no pad. Without
+/// the overlay's programs the confirm sorts at once.
+///
+/// REF: FUN_801D7C00
+fn step_arrange(active: &mut FieldMenuSubsession, world: &mut World) -> bool {
+    let FieldMenuSubsession::Items(s) = active else {
+        return false;
+    };
+    s.arrange_slides = world.menu.widget_scripts.is_some();
+    if !s.arranging() {
+        return false;
+    }
+    if s.arrange_due() {
+        s.finish_arrange();
+        resume_after_use(active, world);
+        return true;
+    }
+    // The next frame reads the latch this frame's pass left.
+    if world.menu.widgets.slide_latch() == 0 {
+        s.set_arrange_due();
+    }
+    true
 }
 
 /// The pause menu's party pickers walk one shared cursor, retail's
@@ -165,13 +215,22 @@ fn resume_after_use(active: &mut FieldMenuSubsession, world: &mut World) {
                 .and_then(|used| s.inner.targets.iter().position(|t| t.slot == *used))
                 .unwrap_or(0);
             let _ = apply_pause_items_outcome(s, world);
-            let mut next = build_pause_items_session(world);
-            next.focus = s.focus;
-            next.command_cursor = s.command_cursor;
-            next.resume_use(slot, target_row);
-            // The apply screen's `0x25` is the next call's.
-            next.use_cue_pending = true;
-            *s = next;
+            if world.menu.pending_art_notice.is_some() {
+                // Its `0x25` is the notice's first frame's
+                // (`MenuRuntime::notice_blip`).
+                s.hold_use(slot, target_row, None);
+            } else {
+                // The all-party routine applies and consumes on one call
+                // (phase 3), the single-target one on two (phases 2 and 5).
+                let all_party = s
+                    .rows
+                    .iter()
+                    .any(|r| r.slot == slot && s.inner.is_all_party(r.id));
+                let steps = if all_party { 2 } else { 3 };
+                finish_items_use(s, slot, target_row, false, steps, world);
+                // The apply screen's `0x25` is the next call's.
+                s.use_cue_pending = true;
+            }
         }
         FieldMenuSubsession::Spells(s) => {
             use legaia_engine_menus::spell_menu::SpellMenuOutcome;
@@ -186,23 +245,60 @@ fn resume_after_use(active: &mut FieldMenuSubsession, world: &mut World) {
             };
             let caster_row = s.party().iter().position(|c| c.slot == caster_slot);
             let target_row = s.targets().iter().position(|t| t.slot == target_slot);
+            let (caster_row, target_row) =
+                (caster_row.unwrap_or(0) as u8, target_row.unwrap_or(0) as u8);
+            // The confirm's own call draws the panel as it stood.
+            if !s.apply_due() {
+                s.hold_confirm(caster_row, spell_id, target_row);
+                return;
+            }
             let catalog = s.catalog().clone();
             let notice = apply_spell_outcome(s, world);
             let mut next = build_spell_session(world, &catalog);
-            let (caster_row, target_row) =
-                (caster_row.unwrap_or(0) as u8, target_row.unwrap_or(0) as u8);
             if notice.is_some() {
                 world.menu.pending_spell_notice = notice;
-                // The cast screen waits under the notice; its re-cast check
-                // runs once the notice is closed.
-                next.hold_cast_for_notice(caster_row, spell_id, target_row);
-            } else {
-                next.resume_cast(caster_row, spell_id, target_row);
             }
+            // The cast screen shows the applied cast for a frame, or waits
+            // under the notice; the re-cast check is its next call's.
+            next.hold_cast(caster_row, spell_id, target_row);
             *s = next;
         }
         _ => {}
     }
+}
+
+/// The Items screen over the bag a use left, on the screen retail goes back
+/// to ([`legaia_engine_menus::pause_screens::PauseItemsSession::resume_use`]):
+/// at once when that is the apply screen again, else after [`USE_LEAVE_FRAMES`] on the spent row when that is not the apply
+/// screen (`waited`: the wait is over). `lead` is the calls retail makes
+/// before its wait counts, less the one this call stands for: `0` after a
+/// notice, whose closing press consumes the item on its own call.
+///
+/// REF: FUN_801D8308 (`0x801D85CC..0x801D8658`), FUN_801D7FF8
+fn finish_items_use(
+    s: &mut legaia_engine_menus::pause_screens::PauseItemsSession,
+    slot: u8,
+    target_row: usize,
+    waited: bool,
+    lead: u8,
+    world: &World,
+) {
+    let mut next = build_pause_items_session(world);
+    next.focus = s.focus;
+    next.command_cursor = s.command_cursor;
+    next.resume_use(slot, target_row);
+    if !waited && !next.target_select() {
+        if let Some(row) = s.rows.iter_mut().find(|r| r.slot == slot) {
+            row.count = next
+                .rows
+                .iter()
+                .find(|r| r.slot == slot)
+                .map_or(0, |r| r.count);
+        }
+        s.hold_use(slot, target_row, Some(USE_LEAVE_FRAMES + lead - 1));
+        return;
+    }
+    *s = next;
 }
 
 /// The window-7 / window-8 notices a use or cast raised while its screen
@@ -256,7 +352,8 @@ fn step_equip_character_picker(active: &mut FieldMenuSubsession, edge: u16, worl
     if let Some(&slot) = list.get(next)
         && slot != *char_slot
     {
-        let mut rebuilt = build_equip_session(world, slot, &world.tables.equipment_table);
+        let mut rebuilt = build_equip_session(world, slot, &world.tables.equipment_table)
+            .with_browse_row(session.browse_row());
         rebuilt.set_slot_cursor_hidden(true);
         *session = rebuilt;
         *char_slot = slot;

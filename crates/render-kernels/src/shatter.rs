@@ -466,15 +466,17 @@ pub fn gte_sweep_frame(bone: &crate::gte::ActorGteBone, node_t: [i32; 3]) -> Swe
     }
 }
 
-/// [`shatter_vram_mesh_placed`]'s corners alone, one per index of `indices`.
-pub fn shatter_corners_placed(
+/// The eye point `RTPT` computes for each shard corner, one per index of
+/// `indices`: `eye` takes the corner's object, the vertex in the offset frame
+/// and the burst offset ([`shard_eye_point`]).
+pub fn shatter_eye_corners(
     positions: &[[f32; 3]],
     indices: &[u32],
     object_ids: &[u32],
     input: &ShatterInput,
     sweep_of: impl Fn(u32) -> SweepFrame,
-    place: impl Fn(u32, [i16; 3], [i16; 3]) -> [f32; 3],
-) -> Vec<[f32; 3]> {
+    eye: impl Fn(u32, [i16; 3], [i16; 3]) -> [i32; 3],
+) -> Vec<[i32; 3]> {
     let off = input.row.off;
     shatter_local_triangles(positions, indices, object_ids, input, sweep_of)
         .into_iter()
@@ -484,12 +486,106 @@ pub fn shatter_corners_placed(
             // The kernel's corners are whole units less `off`.
             let v: [i16; 3] =
                 std::array::from_fn(|a| (p[a] as i32).wrapping_add(i32::from(off[a])) as i16);
-            place(o, v, off)
+            eye(o, v, off)
         })
         .collect()
 }
 
-/// [`shatter_vram_mesh`] with every corner placed by the host: `place` takes
+/// Give every shard outside [`shard_in_depth_window`] no area: its corners
+/// all move onto its first. `eye` is [`shatter_eye_corners`] of the same
+/// shards. A host pairs the corners with the mesh's own index count, so a
+/// skipped packet stays in the list and covers nothing.
+///
+/// REF: FUN_80029DD8 (`0x8002A4DC..0x8002A4E4`)
+pub fn collapse_unlinked_shards(corners: &mut [[f32; 3]], eye: &[[i32; 3]]) {
+    let shards = corners.as_chunks_mut::<3>().0.iter_mut();
+    for (shard, eye) in shards.zip(eye.as_chunks::<3>().0) {
+        if !shard_in_depth_window(eye.map(|e| e[2])) {
+            *shard = [shard[0]; 3];
+        }
+    }
+}
+
+/// A field body's shards measured through its objects' GTE state: the sweep
+/// runs along view axes and the depth window tests the corners' own `SZ`. A
+/// host that has the frame's field camera builds one per shattering body and
+/// keeps its own pose for the corners; one without a retail camera measures
+/// along [`SweepFrame::MODEL`] and drops nothing.
+pub struct FieldShardPlace {
+    bones: Vec<crate::gte::ActorGteBone>,
+    node_t: [i32; 3],
+}
+
+impl FieldShardPlace {
+    /// The body at world position `pos` (raw, Y down), with angle triple
+    /// `angles`, render scale `scale` and object poses `bones`. An object of
+    /// `object_ids` past the end of `bones` stands unposed on the root.
+    pub fn new(
+        place: &crate::gte::ActorGtePlace,
+        pos: [f32; 3],
+        angles: [u16; 3],
+        scale: f32,
+        bones: &[BonePose],
+        object_ids: &[u32],
+    ) -> Self {
+        let objects = object_ids.iter().map(|&o| o as usize + 1).max();
+        let mut bones = bones.to_vec();
+        bones.resize(bones.len().max(objects.unwrap_or(0)), ([0; 3], [0; 3]));
+        Self {
+            bones: place.bones_at(pos, angles, scale, &bones),
+            node_t: place.eye_translation(pos),
+        }
+    }
+
+    /// Object `o`'s sweep frame.
+    pub fn sweep(&self, o: u32) -> SweepFrame {
+        self.bones
+            .get(o as usize)
+            .map_or(SweepFrame::MODEL, |b| gte_sweep_frame(b, self.node_t))
+    }
+
+    /// [`collapse_unlinked_shards`] over `corners`, the shards of the mesh
+    /// `(positions, indices, object_ids)` in whatever space the host poses
+    /// them.
+    pub fn window(
+        &self,
+        corners: &mut [[f32; 3]],
+        mesh: (&[[f32; 3]], &[u32], &[u32]),
+        input: &ShatterInput,
+    ) {
+        let (positions, indices, object_ids) = mesh;
+        if object_ids.iter().any(|&o| o as usize >= self.bones.len()) {
+            return;
+        }
+        let eye = shatter_eye_corners(
+            positions,
+            indices,
+            object_ids,
+            input,
+            |o| self.sweep(o),
+            |o, v, off| shard_eye_point(&self.bones[o as usize], v, off),
+        );
+        collapse_unlinked_shards(corners, &eye);
+    }
+}
+
+/// [`shatter_vram_mesh_placed`]'s corners alone, one per index of `indices`.
+pub fn shatter_corners_placed(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    object_ids: &[u32],
+    input: &ShatterInput,
+    sweep_of: impl Fn(u32) -> SweepFrame,
+    eye: impl Fn(u32, [i16; 3], [i16; 3]) -> [i32; 3],
+    world_of: impl Fn([i32; 3]) -> [f32; 3],
+) -> Vec<[f32; 3]> {
+    let eye = shatter_eye_corners(positions, indices, object_ids, input, sweep_of, eye);
+    let mut out: Vec<[f32; 3]> = eye.iter().map(|&e| world_of(e)).collect();
+    collapse_unlinked_shards(&mut out, &eye);
+    out
+}
+
+/// [`shatter_vram_mesh`] with every corner placed by the host: `eye` takes
 /// the corner's object and the vertex `FUN_80029DD8` hands `RTPT`, which is
 /// the kernel's output in the frame the burst offset shifted (`out + off`,
 /// kept to a halfword), and `tr_shift` is what `FUN_80029888` takes off the
@@ -497,12 +593,16 @@ pub fn shatter_corners_placed(
 /// host that holds the object's GTE state (`ActorGteBone`) lands each corner
 /// on the eye point `RTPT` computes, `M * (out + off) + (T - M * off)`, with
 /// the GTE's own truncation instead of an `f32` pose over the local shard.
+/// `world_of` takes that eye point to the space the host draws the mesh in.
+/// A shard outside the depth window covers nothing
+/// ([`collapse_unlinked_shards`]).
 pub fn shatter_vram_mesh_placed(
     local: &legaia_tmd::mesh::VramMesh,
     object_ids: &[u32],
     input: &ShatterInput,
     sweep_of: impl Fn(u32) -> SweepFrame,
-    place: impl Fn(u32, [i16; 3], [i16; 3]) -> [f32; 3],
+    eye: impl Fn(u32, [i16; 3], [i16; 3]) -> [i32; 3],
+    world_of: impl Fn([i32; 3]) -> [f32; 3],
 ) -> legaia_tmd::mesh::VramMesh {
     let pick = |k: usize| local.indices[k] as usize;
     let n = local.indices.len();
@@ -513,10 +613,17 @@ pub fn shatter_vram_mesh_placed(
             object_ids,
             input,
             sweep_of,
-            place,
+            eye,
+            world_of,
         ),
         uvs: (0..n).map(|k| local.uvs[pick(k)]).collect(),
-        cba_tsb: (0..n).map(|k| local.cba_tsb[pick(k)]).collect(),
+        // This renderer's packets, not a dispatcher leaf's.
+        cba_tsb: (0..n)
+            .map(|k| {
+                let [cba, tsb] = local.cba_tsb[pick(k)];
+                [cba, tsb | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT]
+            })
+            .collect(),
         colors: (0..n).map(|k| local.colors[pick(k)]).collect(),
         normals: vec![[0.0; 3]; n],
         indices: (0..n as u32).collect(),
@@ -624,8 +731,24 @@ mod tests {
             &[0; 3],
             &input,
             |_| SweepFrame::MODEL,
-            |_, v, off| shard_eye_point(&bone, v, off).map(|c| c as f32),
+            |_, v, off| shard_eye_point(&bone, v, off),
+            |e| e.map(|c| c as f32),
         );
+        // The same shard a mean depth of about `600` from the eye is skipped.
+        let near = crate::gte::ActorGteBone {
+            rot: bone.rot,
+            tr: [10, -20, 400],
+        };
+        let c = shatter_corners_placed(
+            &local.positions,
+            &local.indices,
+            &[0; 3],
+            &input,
+            |_| SweepFrame::MODEL,
+            |_, v, off| shard_eye_point(&near, v, off),
+            |e| e.map(|c| c as f32),
+        );
+        assert_eq!(c, [c[0]; 3]);
         for (k, w) in want.iter().enumerate() {
             let v: [i16; 3] = std::array::from_fn(|a| (w[a] + i32::from(r.off[a])) as i16);
             let m_off = mvmva(&bone.rot, [0; 3], r.off);
@@ -635,6 +758,42 @@ mod tests {
         // The frame of a whole GTE state is the state.
         let f = gte_sweep_frame(&bone, [1, 2, 3]);
         assert_eq!((f.rot, f.tr, f.node_t), (bone.rot, bone.tr, [1, 2, 3]));
+    }
+
+    /// A field body's shards measure through the frame's camera: near the
+    /// eye they cover nothing, further off they stay, and an object past the
+    /// pose stands on the root.
+    #[test]
+    fn a_field_shard_is_windowed_through_the_camera() {
+        let view = legaia_engine_camera::psx_camera::FieldCameraView {
+            focus: [0.0; 3],
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            h: 512.0,
+            tr_eye: [0.0, 0.0, 3000.0],
+        };
+        let place = crate::gte::ActorGtePlace::new(&view);
+        let input = ShatterInput {
+            word: shatter_word(0x40, &row(0)),
+            row: row(0),
+        };
+        let positions = TRI.map(|v| v.map(|c| f32::from(c) / 10.0));
+        let (indices, ids) = ([0u32, 1, 2], [1u32; 3]);
+        let run = |z: f32| {
+            let at = FieldShardPlace::new(&place, [0.0, 0.0, z], [0; 3], 1.0, &[], &ids);
+            let mut c =
+                shatter_local_triangles(&positions, &indices, &ids, &input, |o| at.sweep(o));
+            let whole = c.clone();
+            at.window(&mut c, (&positions, &indices, &ids), &input);
+            (c == whole, c == [c[0]; 3], at.sweep(1).node_t[2])
+        };
+        let (kept, _, far_z) = run(0.0);
+        assert!(kept && far_z >= 1000, "{far_z}");
+        // Bring the body to a depth of about `300`.
+        let slope = (run(100.0).2 - far_z) as f32 / 100.0;
+        let (_, gone, near_z) = run((300.0 - far_z as f32) / slope);
+        assert!(gone, "{near_z}");
     }
 
     /// The draw word: `+0x7A` low, the row's flags shifted up; a negative

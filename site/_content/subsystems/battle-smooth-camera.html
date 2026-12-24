@@ -1,0 +1,90 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle stage and camera &middot; smooth camera</div>
+  <h1>Smooth battle camera</h1>
+  <p class="lede">The original moves the battle camera and the fighters once per battle frame, which is 15 to 30 times a second. The port can draw the positions in between, so that the picture moves on every display refresh. This enhancement is called the <em>smooth camera</em>. It is on by default, uses the same switch as for cutscenes, and is off under <code>--retail</code>. It changes only what is drawn: the fight itself never sees the in-between values.</p>
+</header>
+
+<section class="doc-section" id="smooth-battle-camera">
+  <h2>How it works</h2>
+  <p>The battle pass runs once a battle frame, and the frame then waits out its step of two to four vsyncs (display refreshes). A battle camera follows the live bodies, so its next pose is not known in advance. The draw therefore runs <strong>one battle frame behind</strong>: it moves from the previous frame&rsquo;s pose to the newest one, according to how much of the current frame has elapsed.</p>
+  <figure class="diagram timing-strip" style="--ticks: 12">
+    <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:0">0</span><span style="--at:3">3</span><span style="--at:6">6</span><span style="--at:9">9</span></div>
+    <div class="ts-lane"><span class="ts-name">Fight computes</span>
+      <span class="ts-bar" style="--at:0; --len:3">pose A</span>
+      <span class="ts-bar" style="--at:3; --len:3">pose B</span>
+      <span class="ts-bar" style="--at:6; --len:3">pose C</span>
+      <span class="ts-bar" style="--at:9; --len:3">pose D</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Original shows</span>
+      <span class="ts-bar ts-dim" style="--at:0; --len:3">A</span>
+      <span class="ts-bar ts-dim" style="--at:3; --len:3">B</span>
+      <span class="ts-bar ts-dim" style="--at:6; --len:3">C</span>
+      <span class="ts-bar ts-dim" style="--at:9; --len:3">D</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Port shows</span>
+      <span class="ts-bar ts-accent" style="--at:3; --len:1">A</span>
+      <span class="ts-bar ts-accent" style="--at:4; --len:1">A&frac13;B</span>
+      <span class="ts-bar ts-accent" style="--at:5; --len:1">A&frac23;B</span>
+      <span class="ts-bar ts-accent" style="--at:6; --len:1">B</span>
+      <span class="ts-bar ts-accent" style="--at:7; --len:1">B&frac13;C</span>
+      <span class="ts-bar ts-accent" style="--at:8; --len:1">B&frac23;C</span>
+      <span class="ts-bar ts-accent" style="--at:9; --len:1">C</span>
+      <span class="ts-bar ts-accent" style="--at:10; --len:1">C&frac13;D</span>
+      <span class="ts-bar ts-accent" style="--at:11; --len:1">C&frac23;D</span>
+    </div>
+    <figcaption>Three vsyncs per battle frame. The original holds each pose for the whole frame. The port shows a new position on every vsync and arrives at each pose one battle frame later.</figcaption>
+  </figure>
+  <p>The same phase is used for:</p>
+  <ul class="bullets">
+    <li>the camera;</li>
+    <li>each body&rsquo;s position, facing and parts;</li>
+    <li>every effect (the summon and move effects&rsquo; parts, the particle sprites);</li>
+    <li>shadows, weapon trails, the streak ribbons and damage numbers.</li>
+  </ul>
+  <p>A body the camera follows therefore stays still on screen, as in the original, and an effect attached to a body stays on it. Screen shake is not interpolated. A looping particle that returns to its start is drawn there at once.</p>
+</section>
+
+<section class="doc-section" id="attached">
+  <h2>Shadows, damage numbers and after-images</h2>
+  <p>These are placed relative to the body as it is drawn. If they were placed from the stored body, each would stand still for a frame and then jump while the body moved smoothly, which at the end of an art appeared as jitter in the meshes and the damage number.</p>
+  <ul class="bullets">
+    <li><strong>The shadow</strong> sits under the middle of the drawn pose, as in the original. Placed from the stored pose, it separated briefly from a monster standing up after a knockdown.</li>
+    <li><strong>A damage number</strong> stays one frame behind its body, as in the original. It rises and grows slightly every vsync, and a new number appears where it was created.</li>
+    <li><strong>An after-image</strong> follows the drawn body at the same distance as it follows the stored one, turned the way the body is drawn.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="exceptions">
+  <h2>What is not interpolated</h2>
+  <p>Some changes are drawn immediately, without interpolation:</p>
+  <ul class="bullets">
+    <li><strong>Camera cuts:</strong> a change of camera control, or a jump larger than the opening step of a glide (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). All bodies and effects are placed at once with it. Smaller steps are interpolated; in the original&rsquo;s camera recordings almost all of them are the first step of a glide.</li>
+    <li><strong>Bodies that are placed</strong> by the game instead of moving there.</li>
+    <li><strong>The formation recentre.</strong> When an attack starts, the game puts the target on the stage origin, shifts every combatant by one vector in one frame and moves the camera&rsquo;s focus by the same amount, so the picture keeps its composition. Interpolating this made the whole formation slide across the floor.</li>
+    <li><strong>Bodies with a part that jumps</strong> (a part moved <code>512</code> units in a frame). The root and the pose are placed together.</li>
+    <li><strong>New and finished effects.</strong> A new effect is drawn where it spawned, and a finished one disappears at once.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="limb-rotation">
+  <h2>Limb rotation</h2>
+  <p>Each part&rsquo;s rotation is interpolated along the short arc between its two orientations (quaternion interpolation), and its position along a straight line. An art chain can turn the body by a quarter turn between one clip&rsquo;s last frame and the next clip&rsquo;s first, and a spin kick turns a hand by most of a half turn in one frame. With per-angle interpolation, the whole pose was placed at once while the body&rsquo;s position was still moving, so the new pose appeared at the old position for one vsync. A part turned by nearly half a turn (<code>1792</code> units) is drawn at its final orientation, because the short arc may not be the direction the clip intended.</p>
+  <p>The game&rsquo;s keyframes sometimes switch between the two equivalent angle triples of one orientation. Compared angle by angle, that switch looks like a half turn, and it made one of Vahn&rsquo;s limbs move ahead of his body for a vsync when he was hit. Interpolating the orientation avoids this.</p>
+</section>
+
+<section class="doc-section" id="side-effects">
+  <h2>Side effects</h2>
+  <p>The fight never reads the interpolated values. The rules, the frame cost and the <code>rand()</code> stream use the stored state, and with the option off the frame is identical to the original&rsquo;s. The frame cost counts after-images at their stored positions, because counting them where they are drawn changed the length of frames and therefore the fight.</p>
+  <p>The 3D picture is delayed by one battle frame. Menus, cursors and the controller are not delayed. The name plaques and the active-member bar that slide in and out around each action, and the results windows after a fight, are interpolated on the same phase as the bodies. A button press shows at once in the menus. The camera's response starts one vsync later than the original's and finishes one battle frame later. The see-through ghost a body becomes when the camera is close to it is decided from the live camera, so it can appear one frame early.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-stage-camera.html">Battle stage and camera</a>
+    <a href="battle-stage-camera-case-notes.html#smooth-cases">Smooth camera jitter</a>
+    <a href="battle-frame.html">Battle frame</a>
+    <a href="engine.html">Engine</a>
+  </div>
+</section>

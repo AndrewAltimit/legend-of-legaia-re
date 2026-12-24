@@ -120,19 +120,19 @@ impl BattleActorDrawPlan {
         bb::apply_body_blend(cba_tsb, self.semi_mode());
         // The near-camera ghost's word takes bank 2, whose leaves write
         // flat packets.
-        if bb::draw_colour_flat_bank(self.draw_colour) {
+        if self.flat_bank() {
             bb::apply_flat_bank(cba_tsb);
         }
     }
 
     /// [`Self::apply_body_blend`] for the body's untextured half: the colour
     /// word's ABE onto every blend word of its colour mesh, ORing the word's
-    /// ABR over the one the mesh carries, and bank 2's flat colours
+    /// ABR over the one the mesh carries
     /// ([`legaia_engine_battle::battle_body_blend::apply_body_blend_words`]).
+    /// Its corners keep their colours in every handler bank.
     pub fn apply_body_blend_color(&self, mesh: &mut legaia_tmd::mesh::ColorMesh) {
         use legaia_engine_battle::battle_body_blend as bb;
         bb::apply_body_blend_words(&mut mesh.blend, self.semi_mode());
-        self.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
     }
 
     /// Flatten this body's per-vertex packet colours when its colour word
@@ -144,7 +144,7 @@ impl BattleActorDrawPlan {
     /// packet-colour stream it re-sends.
     pub fn apply_flat_bank_colours<T: Copy>(&self, colours: &mut [T], indices: &[u32]) {
         use legaia_engine_battle::battle_body_blend as bb;
-        if bb::draw_colour_flat_bank(self.draw_colour) {
+        if self.flat_bank() {
             bb::apply_flat_bank_colours(colours, indices);
         }
     }
@@ -179,8 +179,13 @@ impl BattleActorDrawPlan {
     }
 
     /// Whether the body's colour word takes handler bank 2 (flat packets).
+    /// A shattering body has no bank: `FUN_80029DD8` cues each corner's own
+    /// colour and stores the group's packet code (`sb v0,0x7(s1)` at
+    /// `0x8002A4FC`), so a dying monster's shards stay Gouraud (`0x36`)
+    /// under the fade's `0x85......` word.
     pub fn flat_bank(&self) -> bool {
-        legaia_engine_battle::battle_body_blend::draw_colour_flat_bank(self.draw_colour)
+        self.shatter.is_none()
+            && legaia_engine_battle::battle_body_blend::draw_colour_flat_bank(self.draw_colour)
     }
 
     /// Whether the body takes the tint pass's cue (`cue_far` / `cue_ir0`)
@@ -378,15 +383,22 @@ impl World {
         LimbDimPlan::resolve(lanes, actor_idx as i16, status, row, object_count)?;
         let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
             .then(|| self.battle_draw_pose());
-        let colour = self
-            .battle_actor_draw_plan(
-                actor_idx,
-                pose.as_ref(),
-                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
-                self.battle.stage_outdoor,
-            )
-            .map_or(lanes, |p| p.draw_colour & 0x00FF_FFFF);
-        LimbDimPlan::resolve(colour, actor_idx as i16, status, row, object_count)
+        let draw = self.battle_actor_draw_plan(
+            actor_idx,
+            pose.as_ref(),
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+            self.battle.stage_outdoor,
+        );
+        let colour = draw.as_ref().map_or(lanes, |p| p.draw_colour & 0x00FF_FFFF);
+        let mut dim = LimbDimPlan::resolve(colour, actor_idx as i16, status, row, object_count)?;
+        // The dimmed word keeps the body's mode byte, so the dispatcher raises
+        // this weight's low bit too (`0x800433C0..0x800433CC`): one unit off
+        // every channel the cue takes down.
+        if let Some(p) = draw.filter(|p| !p.table_rendered && p.shatter.is_none()) {
+            dim.ir0 =
+                legaia_engine_battle::battle_body_blend::draw_word_ir0(p.draw_colour, dim.ir0);
+        }
+        Some(dim)
     }
 
     /// The Rot palette window row of each party CLUT slot (`481 + slot`),
@@ -861,6 +873,41 @@ mod tests {
     use legaia_engine_battle_vm::battle_actor_draw::RotLimbTable;
     use legaia_engine_battle_vm::status_effects::StatusKind;
     use legaia_engine_mode::mode::SceneMode;
+
+    /// A dimmed limb is cued through the dispatcher too, which raises the
+    /// weight's low bit under a word with a mode byte.
+    #[test]
+    fn a_dimmed_limbs_weight_takes_the_dispatchers_low_bit() {
+        let mut world = world_with_table();
+        world.battle.status_effects.apply(0, StatusKind::Rot);
+        world.actors[0].battle.field_flags |= 0x80;
+        let ir0 = |w: &World| w.battle_limb_dim_plan(0, 12).unwrap().ir0;
+        world.actors[0].battle.flag_word = 0;
+        let word = world
+            .battle_actor_draw_plan(0, None, 1.0, false)
+            .unwrap()
+            .draw_colour;
+        assert_eq!(ir0(&world), 0xC00 | u16::from(word >> 24 != 0));
+        world.actors[0].battle.flag_word = 0x8300_0000;
+        assert_eq!(ir0(&world), 0xC01);
+    }
+
+    /// The dying fade's word `0x85......` picks handler bank 2, and the shatter
+    /// renderer has none: its shards stay Gouraud in their own corner colours.
+    #[test]
+    fn a_shattering_body_takes_no_flat_bank() {
+        let mut world = world_with_table();
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].battle.flag_word = 0x8500_0000;
+        let plan = |w: &World| w.battle_actor_draw_plan(3, None, 1.0, false).unwrap();
+        assert!(plan(&world).flat_bank());
+        world.actors[3].battle.shatter = 0x200;
+        let p = plan(&world);
+        assert!(p.shatter.is_some() && !p.flat_bank());
+        let mut colours = [[1u8; 4], [2; 4], [3; 4]];
+        p.apply_flat_bank_colours(&mut colours, &[0, 1, 2]);
+        assert_eq!(colours, [[1u8; 4], [2; 4], [3; 4]]);
+    }
 
     fn world_with_table() -> World {
         let mut world = World::default();

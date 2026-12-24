@@ -283,31 +283,34 @@ impl DisplayFilterPass {
             bind_group_layouts: &[Some(&bgl)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("display filter pipeline"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
+        let pipeline = super::pipes::create_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some("display filter pipeline"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: view_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: view_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("display filter sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -424,7 +427,7 @@ impl DisplayFilterPass {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("display filter backdrop"),
             });
             rp.set_pipeline(&self.pipeline);
             rp.set_bind_group(0, &bg, &[]);
@@ -555,14 +558,14 @@ impl Renderer {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("display filter pass"),
             });
             rp.set_viewport(rect.0, rect.1, rect.2, rect.3, 0.0, 1.0);
             rp.set_pipeline(&pass.pipeline);
             rp.set_bind_group(0, bg, &[]);
             rp.draw(0..3, 0..1);
         }
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 }
 

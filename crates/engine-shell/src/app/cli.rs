@@ -69,6 +69,15 @@ pub(crate) enum Cmd {
         #[arg(long)]
         disc: PathBuf,
     },
+    /// Compile the game's graphics into the pipeline cache and print how far
+    /// it is. The launcher runs this beside its window, and closing its
+    /// input ends it.
+    #[command(hide = true)]
+    PrepareGraphics {
+        /// The screen format and graphics card the launcher's window found.
+        #[arg(long)]
+        needs: String,
+    },
     /// Load one scene's assets headlessly and print a summary line.
     /// Use this to verify the asset chain produces the right state without
     /// firing up the windowed viewer. The optional flags below are VRAM

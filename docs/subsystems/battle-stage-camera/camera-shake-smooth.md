@@ -76,7 +76,7 @@ the body vsync by vsync:
   trio's fraction (the halved `Y` included) and the carried rise's own. On the frame whose own run
   reaches the resting row (the renderer's clamp at `0x801DFADC`) the carried anchor would rise
   through the clamp in the frame's first vsyncs and stand on the row for the rest, so that frame
-  moves on a straight line from where it began to the row instead
+  moves on a straight line from where it began to the row instead, between the anchors of its two ends
   (`battle_numerals::popup_value_cells_drawn`): retail, drawing once a frame, puts the numeral on
   the row in one frame and never short of it.
 - Each **after-image ghost** is its ring slot carried back toward the slot one frame further back

@@ -630,6 +630,7 @@ fn the_table_clip_fans_what_the_slab_keeps() {
         hi: 0,
         pos: [0; 3],
         node: [0; 3],
+        cue: None,
     };
     let effect = vec![clip.object(([0; 3], [0; 3]))];
     let place = TableClipPlace {
@@ -648,6 +649,18 @@ fn the_table_clip_fans_what_the_slab_keeps() {
     // t = (90 << 12) / 180 = 2048: halfway up, texel V 50.
     assert_eq!(m.positions[2][1], -100.0);
     assert_eq!(m.uvs[2], [100, 50]);
+    // Under a cue the crossing steps between the cued corners.
+    let (mut m, corners) = quad([-10, -10, -190, -190]);
+    m.colors = vec![[90; 3], [90; 3], [192; 3], [192; 3]];
+    let cued = BattleTableClip {
+        cue: Some(([127; 3], 0xD3)),
+        ..clip
+    };
+    table_clip_vram_mesh(&mut m, &corners, &effect, &cued, &place);
+    let cue =
+        |c: u8| legaia_engine_battle_vm::battle_actor_draw::dpcs_packet([c; 3], [127; 3], 0xD3)[0];
+    let halfway = i32::from(cue(90)) + (((i32::from(cue(192)) - i32::from(cue(90))) * 2048) >> 12);
+    assert_eq!(i32::from(cue(m.colors[2][0])), halfway);
     // The first three corners judge the quad: turned away they take its
     // front second half with them, facing they keep a second that turns away.
     let (mut m, corners) = quad([-50, -50, -10, -10]);

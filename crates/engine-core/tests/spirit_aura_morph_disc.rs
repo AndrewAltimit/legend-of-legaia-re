@@ -172,6 +172,34 @@ fn the_spirit_aura_grows_and_fades_at_the_captured_rates() {
 /// `(wait +0x54, morph weight, level +0x78, Y bank +0x26)`.
 type AuraSample = (i16, u16, u16, i16);
 
+/// The effect pool holds `0x60` parts (`FUN_80050ED4`, `slti v0,v1,0x60` at
+/// `0x80050F10`), one-part scenes included, and refuses the next.
+#[test]
+fn the_effect_pool_takes_ninety_six_parts() {
+    let Some(dir) = extracted() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    let mut archive = Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let overlay = entry(
+        &mut archive,
+        legaia_game_tables::move_power::BATTLE_ACTION_OVERLAY_PROT_INDEX,
+    );
+    let mut world = World::new();
+    world.mode = SceneMode::Battle;
+    world.tables.move_power = Some(MovePowerCatalog::from_overlay_0898(&overlay).expect("catalog"));
+    world.tables.move_power_overlay = Some(Arc::from(overlay.as_slice()));
+    for n in 0..0x60 {
+        assert!(
+            world.spawn_action_table_effect(0x07, [0, 0, -800]),
+            "part {n} finds a slot"
+        );
+    }
+    assert!(!world.spawn_action_table_effect(0x07, [0, 0, -800]));
+    world.casting.active_action_fx[0].parts[0].finished = true;
+    assert!(world.spawn_action_table_effect(0x07, [0, 0, -800]));
+}
+
 /// Spawn prototype `0x07` and run `ticks` display ticks, advancing the vsync
 /// clock on each as a host does, on the battle cadence or per vsync, and
 /// sample the live part after every tick.

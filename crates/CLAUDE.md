@@ -5,6 +5,7 @@ Loaded when you work under `crates/`. The crate map (one row per crate, both tra
 ## Workspace rules
 
 - Every dependency, internal or external, is declared once in the root `[workspace.dependencies]` and taken as `foo.workspace = true` - never a per-crate `path =` or version pin.
+- Every `Cargo.toml` ends with `[lints] workspace = true`; lint levels are set once in the root `[workspace.lints]`.
 - A crate's CLI binary sits behind its default-on `cli` feature (`required-features = ["cli"]`); the workspace table lists those crates with `default-features = false`, keeping CLI deps out of library builds and the wasm bundle.
 - No crate re-exports another crate's modules; each `Cargo.toml` lists exactly the workspace crates its sources name.
 - Engine kernel-crate edges are a committed table, `scripts/ci/crate-layering.toml` (gate `check-crate-layering.py`): a new edge is a row with its reason ([`engine.md`](../docs/subsystems/engine.md#the-layering-gate)).

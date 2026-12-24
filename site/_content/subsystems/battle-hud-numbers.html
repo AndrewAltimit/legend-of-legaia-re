@@ -1,0 +1,180 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle HUD &middot; numbers</div>
+  <h1>Battle HUD: damage numbers and HP figures</h1>
+  <p class="lede">A hit shows up in three places: a number that pops over the target, a combo display that adds up the hits, and the HP figure at the bottom of the screen, which counts down to its new value. Healing moves only the HP figure. This page explains when each of them appears and what sets its colour.</p>
+</header>
+
+<section class="doc-section" id="combo-cluster" data-doc="-">
+  <h2>One combo</h2>
+  <p>During a melee combo, each hit shows its damage number and adds the damage to a running total on the target. The target&rsquo;s HP does not change yet. On the last hit the damage routine subtracts the whole total from HP and sets a display flag. The next pass of the action state machine sees the flag, creates the combo display off screen and slides it in.</p>
+  <figure class="diagram timing-strip" style="--ticks: 12">
+    <div class="ts-lane"><span class="ts-name">Hits</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:2">1</span>
+      <span class="ts-bar ts-accent" style="--at:3; --len:2">2</span>
+      <span class="ts-bar ts-accent" style="--at:6; --len:2">3</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Damage number</span>
+      <span class="ts-bar" style="--at:0; --len:2">6</span>
+      <span class="ts-bar" style="--at:3; --len:2">8</span>
+      <span class="ts-bar" style="--at:6; --len:2">15</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Running total</span>
+      <span class="ts-bar" style="--at:0; --len:3">6</span>
+      <span class="ts-bar" style="--at:3; --len:3">14</span>
+      <span class="ts-bar" style="--at:6; --len:2">29</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Live HP</span>
+      <span class="ts-bar ts-dim" style="--at:0; --len:6">unchanged</span>
+      <span class="ts-bar ts-warn" style="--at:6; --len:6">29 lower</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Combo display</span>
+      <span class="ts-bar ts-ok" style="--at:7; --len:5"><b>3 HIT</b> TOTAL 29</span>
+    </div>
+    <figcaption>A three-hit combo for 6 + 8 + 15 damage. The first two values are invented so that they add up to the 29 of a captured combo. Widths show the order only, not the time.</figcaption>
+  </figure>
+</section>
+
+<section class="doc-section" id="damage-numbers" data-doc="-">
+  <h2>Damage numbers</h2>
+  <ul class="bullets">
+    <li>Damage numbers are drawn behind the HUD text and plates, because they are linked into the text&rsquo;s ordering-table bucket (the GPU&rsquo;s back-to-front draw list) after the HUD&rsquo;s packets. The combo window and the Arts banner are one bucket nearer and are drawn over the text.</li>
+    <li>A damage number is shown until its timer passes <code>0x240</code>. The timer advances by the length of each battle frame, so the number stays for about two thirds of a second: thirteen frames at the usual three-vsync step, thirty-seven at one. Numbers disappear when the battle ends.</li>
+    <li>Venom and Toxic show a damage number over the affected member at the start of a round. A Kiss of Death that lands shows a <code>1</code>.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="combo-rules" data-doc="-">
+  <h2>Combo display</h2>
+  <p>The combo display is the <code>3 HIT</code> / <code>TOTAL 29</code> pair at the lower right. A single hit shows <code>DAMAGE</code> and the value instead. The total is displayed as a 32-bit number, so values above <code>65535</code> are shown in full, and the word moves one cell to the left per digit.</p>
+  <p>It opens off screen, at <code>x = 328</code>, and slides to <code>x = 168</code> over sixteen vsyncs. At the end of the action it slides out the way it came.</p>
+  <p>A cast stores the display flag itself, so it can also delay the display until its last hit:</p>
+  <ul class="bullets">
+    <li><strong>Several hits, one display.</strong> Megaton Press, Plasma Strike, the hits before a summon&rsquo;s main attack, Swordie&rsquo;s slashes, and the four split hits of Hyper Lightning and Spore Gas clear the flag on every hit except the last. Megaton Press&rsquo;s display therefore opens already reading <code>11 HIT</code>. The port sets the delay when such a cast starts.</li>
+    <li><strong>Other casts.</strong> The display opens two battle frames after the hit. A one-hit cast keeps the single <code>DAMAGE</code> form.</li>
+    <li><strong>A monster&rsquo;s sweep over the whole party</strong> (Neo Star Slash, Doomsday) never raises the flag, so no display opens.</li>
+  </ul>
+  <p class="provenance">Draw, flag and slide with their addresses: <a href="battle-hud-action.html#the-combo-cluster-when-hit--total-opens">combo display on the chrome page</a>.</p>
+</section>
+
+<section class="doc-section" id="value-rows" data-doc="-">
+  <h2>Damage rows for casts on all enemies</h2>
+  <p>A cast on every enemy shows one row per monster, a name plate over a damage figure, in place of the combo display. One row rests at <code>x = 244</code>, four at <code>16 / 92 / 168 / 244</code>, and the <code>DAMAGE</code> word is drawn once, over the last row.</p>
+  <ul class="bullets">
+    <li><strong>Which casts.</strong> The action seed lists every living monster in a row table when the target is the every-enemy code <code>9</code> and no lone survivor replaced it, and always for spells <code>0x82</code>, <code>0x86</code> and <code>0x8D</code>.</li>
+    <li><strong>Counting.</strong> The finisher adds each hit to its target&rsquo;s halfword in a value window with the combo flag left down, so the flag pass finds no combo display to open. A hit that keeps the flag down counts without opening: spell <code>0x8D</code> holds its running total in the window from arm 8 on and shows the rows only at arm <code>0xD</code>.</li>
+    <li><strong>Sliding in.</strong> Each row opens a pair of records: its name plate, rising from <code>y = 236</code> to <code>194</code>, and its value, gliding in at the same <code>x</code>, the two right rows from the right and the two left rows from the left (each record&rsquo;s own spawn seat).</li>
+    <li><strong>Names.</strong> The plate shows a shortened monster name without element badge or level mark (the text from <code>$</code> on). A name that is too wide is reduced to its first letter and its last word. Several monsters of the same kind have the same name here.</li>
+  </ul>
+  <h3 id="target-plaque-names">Names on the target plaque</h3>
+  <p>The target plaque distinguishes monsters of the same kind with the letters <code>A</code>, <code>B</code> and <code>C</code>. They are assigned in slot order when the battle is set up. The port&rsquo;s assignment is tested against the original code over generated formations.</p>
+  <p>If only one monster is left, a cast on every enemy (code <code>9</code>) shows the target plaque with that monster&rsquo;s name for the whole action. Viguro&rsquo;s cast on a single Gobu Gobu, for example, keeps the name <code>Gobu Gobu</code>. A monster&rsquo;s cast on the whole party keeps the party panels on screen even if only one member is left, because the HUD reads the target before the cast replaces it with that member&rsquo;s slot.</p>
+  <p class="provenance">Row walk <code>0x801E8128..</code>, digits <code>FUN_801E805C</code>, value window <code>0x801F6980</code>, seed <code>FUN_801E6D84</code>. Port: <code>BattleHud::multi_readout</code>, <code>battle_value_readout::multi_row_cluster</code>.</p>
+</section>
+
+<section class="doc-section" id="hp-countdown" data-doc="-">
+  <h2>HP countdown after a hit</h2>
+  <p>After a hit, the HP figure counts down over several frames. The number on the bar is a second copy of the HP, the <em>displayed</em> value, which moves a quarter of the outstanding damage towards the real one on every battle frame.</p>
+  <p class="provenance">The displayed HP is actor <code>+0x172</code>, the live one <code>+0x14C</code> and the outstanding damage <code>+0x10</code>. The step is at the head of each actor&rsquo;s node tick <code>FUN_80047430</code>. It runs once per main-loop pass with no frame-step scaling, so the countdown takes three times as long when a pass takes three vsyncs. The port does the same.</p>
+</section>
+
+<section class="doc-section" id="heal-count-up" data-doc="-">
+  <h2>HP figure during healing</h2>
+  <p>Healing shows no number in retail. This covers healing and MP items, revival, the Grail, Final Heal and healing Seru; the routine that applies them, <code>FUN_800402F4</code>, does not write to the damage-number ring. The HP figure counts up instead.</p>
+  <p>Each battle frame adds a quarter of the remaining amount, rounded up, so the figure rises quickly at first and then slows down. The chart shows a retail capture of a Healing Leaf used on Gala at 300 HP. The port shows the same values in both modes.</p>
+  <figure class="diagram">
+    <svg style="max-width: 640px; margin: 0 auto" viewBox="0 0 540 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Step chart of the HP figure after a Healing Leaf restores 200 HP to Gala at 300, one step per battle frame: 300, 350, 388, 416, 437, 453, 465, 474, 481, then on to 500. The rise is steep at first and flattens as it nears 500. No damage-style number rises over Gala in the original.">
+      <path class="dg-edge-dim" d="M60 214.0 L520 214.0"/><text class="dg-edge-label" x="52" y="218.0" text-anchor="end">300</text>
+      <path class="dg-edge-dim" d="M60 124.0 L520 124.0"/><text class="dg-edge-label" x="52" y="128.0" text-anchor="end">400</text>
+      <path class="dg-edge-dim" d="M60 34.0 L520 34.0"/><text class="dg-edge-label" x="52" y="38.0" text-anchor="end">500</text>
+      <polyline class="dg-edge" points="64,214.0 102,214.0 102,169.0 140,169.0 140,134.8 178,134.8 178,109.6 216,109.6 216,90.7 254,90.7 254,76.3 292,76.3 292,65.5 330,65.5 330,57.4 368,57.4 368,51.1 406,51.1"/>
+      <path class="dg-edge-dim" d="M406 51.1 L520 34.0"/>
+      <circle cx="64" cy="214.0" r="4" fill="var(--dg-accent)"><title>frame 0: 300</title></circle>
+      <circle cx="102" cy="169.0" r="4" fill="var(--dg-accent)"><title>frame 1: 350</title></circle>
+      <circle cx="140" cy="134.8" r="4" fill="var(--dg-accent)"><title>frame 2: 388</title></circle>
+      <circle cx="178" cy="109.6" r="4" fill="var(--dg-accent)"><title>frame 3: 416</title></circle>
+      <circle cx="216" cy="90.7" r="4" fill="var(--dg-accent)"><title>frame 4: 437</title></circle>
+      <circle cx="254" cy="76.3" r="4" fill="var(--dg-accent)"><title>frame 5: 453</title></circle>
+      <circle cx="292" cy="65.5" r="4" fill="var(--dg-accent)"><title>frame 6: 465</title></circle>
+      <circle cx="330" cy="57.4" r="4" fill="var(--dg-accent)"><title>frame 7: 474</title></circle>
+      <circle cx="368" cy="51.1" r="4" fill="var(--dg-accent)"><title>frame 8: 481</title></circle>
+      <text class="dg-sub dg-start" x="109" y="185.0">350</text>
+      <text class="dg-sub dg-start" x="147" y="150.8">388</text>
+      <text class="dg-sub dg-start" x="223" y="106.7">437</text>
+      <text class="dg-sub dg-start" x="375" y="67.1">481</text>
+      <circle cx="520" cy="34.0" r="4" fill="var(--dg-accent)"><title>settles at 500</title></circle>
+      <text class="dg-sub dg-start" x="410" y="67.1">486, 490 &hellip;</text>
+      <text class="dg-edge-label" x="290" y="244" text-anchor="middle">battle frames after the leaf lands</text>
+    </svg>
+    <figcaption>The figure in the readout, one point per battle frame (retail capture to 481, then the same rule to 500).  With the optional <em>Heal numbers</em> enhancement, the port also shows a green <code>200</code> over the member. The figure counts up in the same way.</figcaption>
+  </figure>
+</section>
+
+<section class="doc-section" id="colour-laws" data-doc="-">
+  <h2>Colour of the figures</h2>
+  <p>A figure is drawn in one of a few inks. The colour says how hurt the member is (normal, caution, danger, dead) or that a status is active, and this class is called the <em>tier</em>. The tier is taken from the <strong>displayed</strong>, still counting HP (<code>BattleActor::hp_display</code>, retail actor <code>+0x172</code>), not from the live value.</p>
+  <p>The tests run in this order, and the first that holds decides:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State</th><th>HP figure</th><th>MP figure</th><th>Palette (VRAM)</th></tr></thead>
+    <tbody>
+      <tr><td>displayed HP is 0</td><td>dead</td><td>dead</td><td><code>(128, 510)</code></td></tr>
+      <tr><td>any status active</td><td>status</td><td>status</td><td><code>(144, 510)</code></td></tr>
+      <tr><td>above half of the maximum</td><td colspan="2">normal, each figure on its own</td><td><code>(208, 510)</code></td></tr>
+      <tr><td>above a quarter, up to half</td><td colspan="2">caution, each on its own</td><td><code>(192, 510)</code></td></tr>
+      <tr><td>a quarter or less</td><td colspan="2">danger, each on its own</td><td><code>(240, 510)</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The half and the quarter are rounded down. The rule is <code>FUN_80046A20</code>, ported as <code>engine-battle-vm::battle_gauge::gauge_colors</code>.</p>
+  <details class="disclosure">
+    <summary>Rules in detail, with addresses</summary>
+    <div class="disclosure-body">
+  <ul class="bullets">
+    <li><strong>Numerals</strong> take the whole-gauge law below: <code>FUN_80046A20</code> stores the tier into the digit widgets <code>0x801C8FA0</code> names (<code>0x80046C10..0x80046CB0</code>), so a status (<code>+0x16E != 0</code>) turns both a member's HP and MP to tier <code>3</code>, CLUT <code>(144, 510)</code>, at any fill (<code>battle_teien_berserker_strike</code>'s Rotted Noa). The death arm reads the displayed HP too, not the live: a member a hit downs keeps its per-bar tiers while the readout drains. A retail RAM image of Neo Star Slash's arm 6 holds Noa at live HP <code>0</code>, displayed <code>1</code>, <code>+0x16E = 0</code>, and the frame draws her HP in the low tier and her full MP in the normal ink; both take the dead tier with the readout's last step. The readout pair <code>FUN_800349EC</code> / <code>FUN_80035EA8</code> (<code>hp_bar_color_index</code> / <code>mp_bar_color_index</code>) has no battle caller; it tints the menus and the field party HUD, where a status folds into the caution tier instead.</li>
+    <li><strong>A hidden readout keeps its spawn ink.</strong> The widgets the re-ink reaches are the four number records the readout spawner <code>FUN_801D8DE8</code> stores into a row of <code>0x801C8FA0</code>: row <code>seat + 1</code> for a panel (<code>0x801D95BC..0x801D9660</code>), row <code>0</code> for the bar (<code>0x801D9854..0x801D98CC</code>, which follows the seat in <code>gp+0xA49</code>). Terra's readout (character id <code>4</code>) registers its kind-<code>5</code> <code>?</code> records in ink <code>7</code> and stores no cell pointer (<code>0x801D9664..0x801D9714</code>, <code>0x801D98D0..0x801D9974</code>), so her <code>?</code> cells stay in the normal ink whatever her gauge reads. Port: <code>battle_chrome::readout_records_inked</code>, which both hosts ink the figures from every frame.</li>
+    <li><strong>A restore counts up from the figure it found.</strong> The applier's seed is an assignment of <code>-delta</code> to <code>+0x10</code> with <code>+0x172</code> untouched, and <code>+0x172</code> is seeded at battle load, so the ramp climbs from the pre-restore figure: a retail capture of a Healing Leaf on Gala at <code>300</code> reads <code>350</code>, <code>388</code>, <code>416</code>, <code>437</code>, <code>453</code>, <code>465</code>, <code>474</code>, <code>481</code> .. <code>500</code> (<a href="#heal-count-up">charted above</a>). The port's readout is an <code>Option</code> armed by the first hit, so <code>BattleActor::assign_hp_bar</code> arms an unarmed one at live HP less the restore before seeding it.</li>
+    <li><strong>The tier is the frame's opening value's.</strong> The frame driver stores it before the actor walk's ramp step moves <code>+0x172</code>, so a heal's digits count up a frame in the old tier: the <code>0x83</code> film's retail frame shows <code>138 / 221</code> in the caution tier, the first step up from <code>110</code> (<code>BattleHud::latch_gauge_tiers</code>).</li>
+    <li><strong>The <code>/</code> separator takes no tier.</strong> Retail draws it off the system-UI sheet through its fixed sub-palette 5 (CLUT <code>(80, 511)</code>, colour word <code>0x808080</code>) whatever the numerals either side read; the numerals' tier is a CLUT switch to <code>(16 * (tier + 6), 510)</code>. This is pinned off the display lists of unpatched retail states with tinted readouts, on every tier: the dead tier's <code>(128, 510)</code> and the danger tier's <code>(240, 510)</code> beside each other in <code>cort_mystic_circle_mid_cast</code>, the caution tier's <code>(192, 510)</code> in the <code>super_queue_replace_*</code> captures, <code>(144, 510)</code> in <code>zora_glare_petrify_post</code>, and danger digits on the <code>arts_bar_*</code> captures. Every separator <code>SPRT</code> in them reads <code>(80, 511)</code> at <code>0x808080</code>.</li>
+    <li><strong>Bar fills</strong> take the whole-gauge law (<code>engine-battle-vm::battle_gauge::gauge_colors</code>, port of <code>FUN_80046A20</code>): death greys the whole track, an active status forces both fills to the override colour, otherwise each bar bands independently on its floored half / quarter thresholds. Only the diagnostic rows draw bars.</li>
+    </ul>
+  <p><code>gauge_fill_color</code> maps a tier index to RGB. Retail resolves a tier by selecting a whole font CLUT - palette byte <code>tier + 6</code>, at VRAM <code>(16 * (tier + 6), 510)</code> - and the port's colours are that CLUT's entry 15, read out of a retail battle frame's VRAM.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="port-readout" data-doc="-">
+  <h2>Digits and field width</h2>
+  <ul class="bullets">
+    <li><strong>Numerals follow the displayed HP and MP</strong>, the values retail ramps over frames (a quarter of the pending change each frame, HP through <code>+0x172</code>, MP through <code>+0x174</code>), through the ports of retail's readout-tint laws; a cast's MP counts down rather than dropping at once, and a dead member's row dims.</li>
+    <li><strong>A figure has a field of cells, and a longer one overruns it.</strong> Each HP figure registers four cells and each MP figure three (<code>FUN_801D8DE8</code> through <code>FUN_8003563C</code>); a figure that fits is right-aligned, one with more digits starts on the field's left edge and runs on past the right. A cast past the caster's MP shows it: the debit is a halfword subtraction with no floor (<code>0x801E458C</code>), so the MP reads <code>65518</code>, over the <code>/</code>. The slash is a sprite of the panel's chain and the figures are drawn over it, so an overrunning figure covers it, the slash showing only through the digits' clear texels (<a href="battle-hud-chrome.html#the-party-status-readout">the party status readout</a>).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="heal-numerals" data-doc="-">
+  <h2>Heal numbers in the port</h2>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Healing shows no number: an item heal, MP restore or revive, the HP After / MP After ticks, the Lost Grail's Final Heal, the companion's heal and the healing modules (PROT 0905, 0911, 0919) write nothing to the damage-number ring, in <code>FUN_800402F4</code> or in the modules. Only the HP figure counts up (<a href="battle-round-loop.html">battle round loop</a>). The exception is the fatal-decision full heal, which shows its number (<code>FUN_801F44A0</code> at <code>0x801F8084</code>).</dd>
+    <dt class="rpe-port">Port</dt><dd>The port shows a <code>push_heal</code> number for all of them under the <strong>heal numerals</strong> enhancement (<code>WorldToggles::heal_numerals</code>, off by default and turned on by <code>--heal-numerals</code>; always off under <code>pin_retail</code>, <code>--retail</code> and the page's No enhancements), through the one gate <code>World::push_heal_numeral</code>, which the spell-catalog fold (<code>World::fold_spell_outcome</code>) takes too.  The fatal-decision heal always shows its number.</dd>
+    <dt class="rpe-evidence">How it is drawn</dt><dd>The figure is the damage sheet's own digits under a green modulation word (<code>engine-ui::battle_numerals::HEAL_READOUT_COLOUR</code>; the font fallback's <code>HEAL_READOUT_FALLBACK_COLOR</code>), so it does not read as a hit. The layout flags a run as a heal only while the enhancement is on (<code>engine-screens::battle_value_readout::ValueRun</code>), so with it off every numeral keeps the sheet's colours.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="case-notes" data-doc="-">
+  <h2>Case notes</h2>
+  <ul class="bullets">
+    <li>A Somersault capture shows the display sliding in beside the third hit&rsquo;s <code>15</code>, twelve frames into its sixteen.</li>
+    <li>A Muscle Dome capture is taken as a Hyper Art starts. Three swings have added <code>430</code> to the Skeleton&rsquo;s running total, its HP is still full, the displayed total is zero and no display is shown.</li>
+      <li>In Blade Breath, an HP countdown run once per vsync reaches the final value while retail&rsquo;s is still counting.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="-">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-hud.html">Battle HUD</a>
+    <a href="battle-formulas.html">Battle formulas</a>
+    <a href="battle-action-queue.html">Battle action queue</a>
+    <a href="cast-module-damage.html">Cast modules: damage</a>
+  </div>
+</section>

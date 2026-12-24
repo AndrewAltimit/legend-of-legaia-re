@@ -540,6 +540,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_EXACT_PATHS",
             &mut toggles.field_cost_exact_paths,
         ),
+        // The actor tick passes by what each entry runs
+        // (`WorldToggles::field_cost_tick_paths`).
+        (
+            "LEGAIA_FIELD_COST_TICK_PATHS",
+            &mut toggles.field_cost_tick_paths,
+        ),
         // The field party HUD's panel in its frame's price
         // (`WorldToggles::field_cost_hud`).
         ("LEGAIA_FIELD_COST_HUD", &mut toggles.field_cost_hud),
@@ -692,6 +698,24 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_STATIC_ARM_PATHS",
             &mut toggles.field_cost_static_arm_paths,
+        ),
+        // Placed objects priced off their actors' live scale and colour word
+        // (`WorldToggles::field_cost_placed_live`).
+        (
+            "LEGAIA_FIELD_COST_PLACED_LIVE",
+            &mut toggles.field_cost_placed_live,
+        ),
+        // Placed objects' own path by the static arm's branches
+        // (`WorldToggles::field_cost_placed_static_arm`).
+        (
+            "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
+            &mut toggles.field_cost_placed_static_arm,
+        ),
+        // Two more cell paths by their branches
+        // (`WorldToggles::field_cost_cell_branches`).
+        (
+            "LEGAIA_FIELD_COST_CELL_BRANCHES",
+            &mut toggles.field_cost_cell_branches,
         ),
         // Plain parts' ticks by their passes, children charged at the spawn
         // (`WorldToggles::field_cost_plain_part_vm`).

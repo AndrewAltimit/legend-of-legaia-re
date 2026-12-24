@@ -1,0 +1,122 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; the creature in the port</div>
+  <h1>Cast modules: the creature in the port <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">A summon module puts its creature on the field itself. This page follows that step in the original code and in the port: on which frame the creature appears, what is written into its seat, how its animation clips are chosen, and how it fades out again. The rest of the port is on <a href="cast-module-port.html">Cast modules: in the port</a>.</p>
+</header>
+
+<section class="doc-section" id="the-creature-seat">
+  <h2>The creature seat</h2>
+  <p>A summon module seats its creature itself: one arm of its tick calls <code>FUN_801F19EC</code>, which installs the streamed creature as actor slot 7. In about half the modules that arm also polls the stream (<code>FUN_8003F2B8(1)</code>) and seats on its first pass with the stream resident; in the rest an earlier arm polls and exits (PROT 0905 polls in arm 3 and seats in arm 5).</p>
+  <p><code>zenoir_summon_mid_cast</code> holds phase 3 with slot 7 still empty (<code>+0x14C</code> zero, the seat at the origin), one arm short of its seat in arm 4. The arms are <code>cast_module_camera::module_seat_arm</code>. Viguro's seat sits in its stager (<code>FUN_801F7AF4</code>), which no <code>jal</code> in its image reaches: its part calls it through op <code>0x20</code> (<a href="cast-module-notes-gizam.html#prot-0909-viguro">PROT 0909</a>), so it has no seat arm.</p>
+
+  <h3 id="when-the-creature-is-seated">When the creature is seated</h3>
+  <span id="the-creature-is-seated-in-an-arm"></span>
+  <p>The engine's stream is resident at once, so a module with a seat arm has its creature requested as its phase reaches the arm, or as it leaves it where the arm drains its countdown ahead of the <code>jal</code> (<code>module_seat_arm::SEATS_ON_PASS</code>): each cast's <code>creature.csv</code> reads the seat's node first on the arm after.</p>
+  <p>Seated on entry, those creatures would appear up to a whole arm early with their clip already running. PROT 0905's arm 5 is one (<code>bgez</code> at <code>0x801F7198</code>, the <code>jal</code> at <code>0x801F7284</code>): retail holds the arm's 180-frame countdown empty, and the <code>0x83</code> film reads arm 5 at <code>.888</code> seated on the pass and <code>.741</code> on entry.</p>
+  <p>PROT 0912's arm 2 polls the stream ahead of its installer too (<code>0x801F6C24</code>), but seats its crystal records on the creature in the same pass, so the host seats the creature on entry and holds it behind the poll (<code>module_seat_arm::seat_behind_poll</code>): until the arm lets through it neither ticks nor draws, and no draw latches its node word.</p>
+  <p>The <code>0x8A</code> recording's first creature row reads cursor <code>1</code> on the pass that leaves arm 2, four passes after the arm is entered. Ticked from entry, Freed's clip would run four sixteenths ahead through arms 8 to 10 (arm 10 <code>.9927</code> against <code>.9999</code>). Grade <code>disassembly</code> + <code>capture</code>. The engine seats the creature in a high slot, and <code>World::battle_actor_draw_plan</code> hands that slot seat 7 so the tint pass reaches it on both hosts.</p>
+
+  <h3 id="first-tick-of-the-new-node">First tick of the new node</h3>
+  <span id="the-seat-pass-ticks-the-new-node"></span>
+  <p>The creature takes its first animation step on the pass that seats it. The installer builds the creature's node inside the module's call on the frame driver's pass (<code>jal 0x80024C88</code> at <code>0x801F1D4C</code>), and the actor list's tick walk <code>FUN_8002519C</code> reaches it later in that pass, so the seat arm's own stores and the creature's first advance land on the seat pass.</p>
+  <p>PROT 0934's arm 5 seats Ozma, sets the node's <code>+0x42</code>, Z <code>-0x600</code>, rate <code>4</code> and bumps <code>+0x1DA</code> (<code>0x801F7034..0x801F706C</code>); the first recorded creature row reads cursor <code>8</code>, staged <code>1</code>. PROT 0929's arm 5 bumps <code>+0x1DA</code> and <code>+0x1DC</code> bit 0 (<code>0x801F7094..0x801F70B8</code>), and Mule's first row already plays clip <code>1</code> at cursor <code>0</code>.</p>
+  <p>Every lone-caster summon recording reads one advance on the seat's first row, Horn's hidden one included (cursor <code>3</code>, held there until arm 6 shows it: a fresh node's <code>+0x74</code> holds no tint word yet, so the zero-colour skip cannot stop that advance).</p>
+  <p>The engine's hosts seat after the world tick, past the pass's anim walk, so <code>World::seat_summon_actor</code> lands the held seat writes and then runs the creature's own slice of the walk for the pass (<code>World::run_seat_pass_node_tick</code>).</p>
+  <p>PROT 0964's golem, seated with no stager, takes the same slice, keyed on the capture band's spell. Not every stagerless creature does: Cort's Mystic Circle recording (<code>chitei2_cort_pre_mystic_circle</code>) holds its creature at cursor <code>0</code> for 256 vsyncs from the seat, where a seat-pass tick advances it to <code>8</code> (strict film <code>.977</code> to <code>.976</code>); what holds it there is not traced.</p>
+
+  <h3 id="first-tint-step">First tint step</h3>
+  <p>The seat pass also eases the new node's colour word before its first draw. The frame driver <code>FUN_80046A20</code> calls the presentation tint SM <code>FUN_80050120</code> (<code>0x8004712C</code>) after the action SM (<code>0x80047048</code>) whose module call ran the installer, and the actor list draws later still, so the installer's <code>+0x04 = -1</code> takes one ease step before the draw tick reads it.</p>
+  <p>Un-eased, its three equal lanes pack to white, the outdoor-stage arm of the tint pass inverts that to a zero word, and the draw tick skips a zero word (<code>0x800481BC..0x800481CC</code>): on the grass stage Mule's creature would draw a pass after retail's, which shows it on its seat pass (the <code>0x9B</code> recording's frame shown at vsync <code>651</code>). The engine runs the creature's SM step behind the seat (<code>World::tick_battle_tint_sm</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="what-the-installer-writes">What the installer writes</h3>
+  <span id="installer-stores"></span>
+  <p>The installer is one battle-overlay routine, shared by every module that seats a creature, and what it writes holds band-wide (<code>overlay_muscle_dome_801f19ec.txt</code>, whose dump is the PROT 0898 image):</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Store</th><th>Where</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>ground pair <code>+0x34</code> / <code>+0x38</code> (and <code>+0x3C</code> / <code>+0x40</code>)</td><td><code>0x801F1E04..0x801F1E40</code></td><td>the caster's: the node is built by <code>FUN_80024C88(caster + 0x34, ..)</code> at <code>0x801F1D4C</code> and its <code>+0x14</code> / <code>+0x18</code> copied back</td></tr>
+      <tr><td>facing (node <code>+0x26</code>)</td><td><code>0x801F1D94</code></td><td>the caster's <code>+0x46</code></td></tr>
+      <tr><td>target <code>+0x1DD</code></td><td><code>0x801F1DB8</code></td><td>the caster's</td></tr>
+      <tr><td>anim rate <code>+0x21D</code></td><td><code>li s3,0x2</code> at <code>0x801F1CFC</code>, <code>0x801F1DFC</code></td><td><code>2</code>, a quarter of normal</td></tr>
+      <tr><td>playing clip <code>+0x1D9</code></td><td><code>0x801F1DD8</code></td><td><code>0</code></td></tr>
+      <tr><td>loop counter <code>+0x21B</code> / budget <code>+0x176</code></td><td>-</td><td>not written: the clip is hung on the node without the commit, so no window is seeded (<a href="#the-creatures-loop-counter-0x21b">the loop counter</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A creature therefore first appears on its caster, with the caster's facing. The library states agree: <code>vera_summon_mid_cast</code> still holds the previous cast's Gizam on that cast's caster seat and facing (<code>(600, -775)</code>, <code>0xF13</code>), and <code>gimard_summon_visible</code> reads <code>+0x21D = 2</code> before the first commit and <code>gimard_burning_attack</code> <code>4</code> after it (the commit's decay, <code>0x8004B080</code>).</p>
+
+  <h3 id="stores-by-the-seat-arm">Stores by the seat arm</h3>
+  <span id="seat-arm-overwrites"></span>
+  <p>Most seat arms then overwrite the seat on the same pass, straight after the <code>jal</code>. Where the stores are literals (a ground pair on the battle's own axes, a facing, a height, a rate) the port carries them in <code>engine-core</code>'s <code>cast_band/module_seat_arm.rs</code>; where the arm computes the seat from a heading (PROT 0903, 0904, 0905, 0907, 0908, 0910, 0916) the director carries it.</p>
+  <p>Several arms also set their own rate: PROT 0922, 0927 and 0966 freeze the creature (<code>0</code>), 0931, 0933 and 0934 seat it at <code>4</code>, 0924 and 0925 at <code>8</code>, 0932 at <code>0x10</code>. PROT 0929 stores <code>-(0x80089120)</code>, the world anchor's Z, which the port does not keep.</p>
+  <p>Where the arm drains a countdown ahead of the call (PROT 0905, 0907, 0911, 0915, 0923, 0929, 0932, 0934), or holds until a sweep word reaches its end (PROT 0928, <code>bne t0,v0</code> at <code>0x801F73B0</code>), the creature is seated on the arm's pass rather than as it is entered, and the port does so for all of them.</p>
+  <p>It does the same where a stream poll (<code>FUN_8003F2B8(1)</code>) gates the call on the module's CD poll arm (PROT 0910, 0913, 0914, 0933).</p>
+  <p>Seated on entry, Nova would be visible through the drive's whole modelled wait, and Terra would run its clip through it and open arm 6 four keyframes ahead of retail's (the <code>0x9F</code> film <code>.917</code>; seated on the pass with its hide, <code>sw zero,0x4</code> / <code>sb 0xFF,0x21C</code> at <code>0x801F6DAC</code> / <code>0x801F6DB0</code>, <code>.952</code>).</p>
+  <p><strong>PROT 0913.</strong> The arm then seats its two vortex records and builds its shot on that seat, raises the floor clip <code>+0x42</code> to the busy word <code>1</code> (<code>0x801F6D70</code>), and only then steps the creature <code>sin / 24</code>, <code>cos / 24</code> along its facing (<code>0x801F6DC0..0x801F6E5C</code>, a signed divide by <code>24</code> through <code>0x2AAAAAAB</code>), so the camera stays on the caster until arm 4's pass reframes on the stepped seat.</p>
+  <p><strong>PROT 0928.</strong> The arm seats its five parts on the creature at height <code>0</code> and <code>-0x40</code>, then places it at <code>+0x36 = 0x300</code>, under the floor inside the planet those parts draw, and holds the red word <code>+0x04 = 0x3FF</code> under tint state <code>0xFF</code> at blend <code>0x1000</code> (<code>0x801F74F0..0x801F750C</code>); arm 5's pass lowers the state (<code>0x801F75DC</code>), so the creature rises out of the planet red and eases to its own colour.</p>
+  <p>The arm also sets rate <code>8</code> and bumps the restage byte <code>+0x1DC</code>, which recommits clip 0 and seeds its window; arm 5's pass sets rate <code>4</code> and releases that window (<code>sb zero,0x21B</code> / <code>sh zero,0x176</code> at <code>0x801F75E0..0x801F75E4</code>), so clip 0 runs on to its natural end and arm 7's wait for clip 2 completes. Without the release the window would rewind clip 0 on frames 0..1 for some two thousand vsyncs.</p>
+
+  <h3 id="fading-the-creature-out">Fading the creature out</h3>
+  <span id="creature-release"></span>
+  <p>A module that dismisses its creature stores <code>+0x21C = 2</code> with <code>+0x225 = 2</code> beside it on seat 7 (Gimard <code>0x801F75E4</code>, Vera <code>0x801F7BD8</code>, Nighto <code>0x801F7E5C</code>, Zenoir <code>0x801F7D94</code>, Viguro <code>0x801F78F8</code>, Mushura <code>0x801F7D98</code>, Barra <code>0x801F7FE4</code>, Palma <code>0x801F7CA8</code>, Ozma <code>0x801F9184</code>).</p>
+  <p>The <code>+0x225</code> store opens arm 2's fade gate in the tint pass whatever clip plays, so Gimard's walk fades as it goes, and the drained word stops the node ticking: <code>FUN_80047430</code>'s zero-colour skip takes a drained defeat fade as well as the hide.</p>
+  <p>The creature halts where its colour ends (<code>CREATURE_FADE_MODULES</code>, <code>World::battle_node_colour_is_zero</code>). Kemaro's lone <code>2</code> at <code>0x801F89B0</code> keeps the clip gate. PROT 0930's arm 3 hides its creature on the same pass as the seat (<code>0x801F6EB8..0x801F6EC0</code>), behind its CD poll, so Horn's creature holds its first frames until arm 4's way out shows it.</p>
+
+  <h3 id="the-creatures-clips">The creature's clips</h3>
+  <span id="creature-clips"></span><span id="creature-root-motion"></span>
+  <p>The creature's clips come from the cast's own record and not from the matching monster archive entry. The installer hands the record's part table to the node (<code>0x801F1DCC</code>) and scans its tags (<code>FUN_80054CB0(record, 4)</code>, <code>0x801F1D1C</code>).</p>
+  <p>Only the TMD and texture pool match the archive; the clip sets differ in count, length, rate byte and root speed (Gimard's walk carries <code>56</code> in its record and <code>28</code> in the archive). The port binds the record's clips (<code>engine-effects::summon::summon_spawn_asset</code>). Every creature clip loops: the natural-end path commits <code>+0x1DA</code> unconditionally (<code>0x80047B54</code>), and nothing stages a creature back to idle.</p>
+  <p>A byte staged over a looping clip with no <code>+0x1DC</code> stage bit commits only at the cycle's natural end; a <code>+0x1DC</code> bump sets bit 0, which cuts the clip at once (<code>0x800478F4</code>) unless the playing entry carries the <code>+0x76</code> lock. PROT 0907, 0908 and 0909's clip gates read those commits (<code>World::summon_seat_waits_for_cycle</code>); the port carries the creature's bump back from the tick body as the bit.</p>
+  <p>Two creature moves are root motion on the record's clips: PROT 0908's arm 8 holds until the creature reaches the victim, and PROT 0909's arm 4 until it crosses <code>z = 0x200</code> (Viguro's clip 0 carries root speed <code>120</code>: at the seat's rate <code>2</code>, 30 units a vsync, the 87 vsyncs the <code>viguro</code> capture takes over <code>0xA00</code>).</p>
+  <p>The anim tick's root-motion term moves both. A creature with no root speed to play (a headless seat, or a body with no record clips) is glided at 30 units a tick instead (<code>World::apply_module_creature_writes</code>).</p>
+</section>
+
+<section class="doc-section" id="the-creatures-loop-counter-0x21b">
+  <h2>The creature's loop counter (<code>+0x21B</code>)</h2>
+  <span id="installer-resets"></span>
+  <p><code>+0x21B</code> is the battle actor's <strong>clip loop counter</strong>, and <code>+0x176</code> the hold budget behind it. Both belong to the anim system, which keeps them for every actor:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Writer</th><th>Where</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>the commit <code>FUN_8004AD80</code></td><td><code>0x8004BDEC..0x8004BE0C</code>, on every install and re-commit (the natural-end re-commit included)</td><td><code>+0x21B = entry[+0x84]</code>, <code>+0x176 = entry[+0x84] &lt;&lt; 4</code></td></tr>
+      <tr><td>the anim tick <code>FUN_80047430</code>, park (<code>entry[+0x85] == entry[+0x86]</code>)</td><td><code>0x800477A4..0x800477E8</code></td><td>once the cursor reaches the park frame: <code>+0x176 -=</code> the overshoot (or <code>0</code> when it exceeds the budget), cursor back on the frame, <code>+0x21B = +0x176 &gt;&gt; 4</code></td></tr>
+      <tr><td>the same tick, window (<code>+0x85 &lt; +0x86</code>)</td><td><code>0x800477EC..0x8004783C</code></td><td>per rewind of the span: <code>+0x176 -= 0x10</code>, <code>+0x21B = +0x176 &gt;&gt; 4</code>, until the cursor is below the end or the budget is spent</td></tr>
+      <tr><td>a cast module</td><td>see below</td><td><code>sb zero,0x21b</code> / <code>sh zero,0x176</code> releases a park; PROT 0911 arms one</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The window test runs only while <code>+0x176</code> is non-zero, so a spent or cleared budget lets the cursor run on to the clip's natural end.</p>
+  <p>Every creature attack clip with a window carries the count <code>0xFF</code>, and nearly all of them park (<code>start == end</code>): the commit reads <code>0xFF</code>, and the first tick that carries the cursor past the park frame spends some of <code>0xFF0</code> and drops the counter to <code>0xFE</code>. "<code>+0x21B</code> still reads <code>0xFF</code>" therefore means "the clip has not yet reached its park frame".</p>
+  <p>Theeder's attack clip parks on frame 17 and Nighto's clip 2 on frame 19, both at rate <code>1</code>; at the creature's post-commit rate <code>4</code> (two sixteenths a vsync) that is 136 and 152 vsyncs, the holds retail shows on PROT 0904's arm 7 (~141) and PROT 0907's arm 10 (~153).</p>
+  <p>The installer <code>FUN_801F19EC</code> hangs the record's first clip on the node without the commit, so the creature starts with whatever <code>+0x21B</code> / <code>+0x176</code> the seat last held - the zeros the previous cast's <code>0xFF</code> arm left. Its window first applies at the clip's first commit.</p>
+  <p>The seat's presentation words it does reset: colour <code>+0x04 = -1</code> (<code>0x801F1D5C</code>), mode word <code>+0x08 = 0</code> (<code>0x801F1D68</code>), tint state <code>+0x21C = 0</code> (<code>0x801F1E7C</code>), impact selector <code>+0x21F = 0</code> (<code>0x801F1E88</code>), the shatter word <code>+0x1BA = 0</code> (<code>0x801F1E94</code>), and the 32-byte committed-anim-id ring <code>+0x1FB..+0x21A</code> (<code>0x801F1E98..0x801F1EB0</code>) that <code>FUN_80047430</code> shifts each frame and the after-image walk <code>FUN_80049348</code> gates on (<code>0x10 &lt; id</code>).</p>
+  <p>The position, cursor and entry rings beside it keep their bytes.</p>
+  <p>A previous creature can leave the seat in the defeat fade (<code>+0x21C = 2</code>), and the tint pass <code>FUN_80050120</code> keeps running on seat 7 like any other. Its party fade-done reset (<code>+0x21C = 0</code>, <code>+0x1DA = 0</code>, <code>+0x1DC = 1</code>) is gated on the seat index (<code>sltiu v0,s2,0x3</code> at <code>0x80050330</code>), so it never touches the creature. Both matter to a clip-gated module.</p>
+  <p>A seat that kept the stale fade and took the party reset would lose the clip PROT 0907's arm 7 staged, arm 8 would bump <code>0</code> to <code>1</code> instead of <code>1</code> to <code>2</code>, and arm 10 would hold the band's <code>0x36</code> for good. Port: <code>World::seat_summon_actor</code>, <code>World::tick_battle_impact_fx</code>.</p>
+
+  <h3 id="modules-that-use-the-counter">Modules that use the counter</h3>
+  <span id="port-model"></span><span id="loop-counter-seru-band"></span><span id="loop-counter-other-bands"></span><span id="loop-counter-port"></span>
+  <p>In the Seru band (PROT 0903..0913):</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Module</th><th>Address</th><th>Arm</th><th>Store</th></tr></thead>
+    <tbody>
+      <tr><td>0904 Theeder</td><td><code>0x801F71C4</code></td><td>7</td><td>holds while <code>+0x21B == 0xFF</code></td></tr>
+      <tr><td>0907 Nighto</td><td><code>0x801F7AC0</code></td><td>10</td><td>holds while <code>+0x21B == 0xFF</code></td></tr>
+      <tr><td>0905 Vera</td><td><code>0x801F78E4</code></td><td>8, every pass</td><td>clears, with <code>+0x1DA = 2</code>: releases clip 1's park on frame 0</td></tr>
+      <tr><td>0909 Viguro</td><td><code>0x801F7BEC</code></td><td>stager arm 1</td><td>clears, with <code>+0x1DA = 1</code></td></tr>
+      <tr><td>0910 Swordie</td><td><code>0x801F6F24</code>, <code>0x801F76F0</code></td><td>3 (exit), 7 (exit)</td><td>clears: releases clip 1's and clip 2's parks</td></tr>
+      <tr><td>0911 Orb</td><td><code>0x801F70CC</code></td><td>the seat arm</td><td><code>+0x21B = 8</code>, <code>+0x176 = 0x80</code>: an eight-keyframe park on frame 3 of the installer's clip</td></tr>
+      <tr><td>0904, 0906, 0907, 0908, 0910, 0911, 0912, 0913</td><td><code>0x801F80F0</code>, <code>0x801F76E8</code>, <code>0x801F7F68</code>, <code>0x801F82A4</code>, <code>0x801F7BDC</code>, <code>0x801F7FAC</code>, <code>0x801F831C</code>, <code>0x801F8608</code></td><td><code>0xFF</code></td><td>clears, leaving the seat clean for the next installer</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>In the summon band, PROT 0914 (Gola Gola) re-arms <code>+0x21B = 0xFF</code> / <code>+0x176 = 0xFF0</code> in three arms (<code>0x801F73E0</code>, <code>0x801F7528</code>, <code>0x801F78B0</code>) and holds on the sentinel at <code>0x801F72D0</code>; PROT 0928 (Palma) reads and rewrites the counter in one arm (<code>0x801F79D4..0x801F7AF8</code>); PROT 0923 (Gilium) writes it (<code>0x801F7858</code>, <code>0x801F7904</code>, <code>0x801F7B58</code>); the rest of the band only clears it.</p>
+  <p>The capture band reads the <strong>caster's</strong> counter (PROT 0935's arms 1 and 3, the countdown modules' <code>+0x21B</code> leaving <code>0xFF</code>).</p>
+  <p>Port: the clip player <code>engine-battle::battle_anim::MonsterAnimPlayer</code> keeps the budget and reports each window store; <code>World::tick_battle_animations</code> and the commit mirror the counter into the creature seat's <code>+0x21B</code> (<code>BattleActor::hit_count_bound</code>, <code>World::mirrors_loop_counter</code>). The summon record's clips keep their whole entry head (<code>summon_readef</code>'s part entries, <code>+0x00..+0x88</code>), which is where the window lives.</p>
+  <p>The module views carry the pair as <code>CastActorState::loop_count</code> / <code>loop_timer</code>; Theeder's tick body and Nighto's director read the counter, and the Seru-band stores above are ported (Vera's through <code>ModuleCamState::creature_loop_release</code>, Orb's in the seat-arm row, the <code>0xFF</code> clears in <code>run_cast_module_code</code>).</p>
+  <p>The mirror stays on the creature seat: the same byte's readers on other seats (the magic hit loop's bound, the battle camera's arm selector, the monster impact arm) are fed separately, and the summon band's and capture band's readers above are not ported.</p>
+</section>
+

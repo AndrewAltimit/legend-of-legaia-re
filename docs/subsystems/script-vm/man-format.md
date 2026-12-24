@@ -54,6 +54,13 @@ script-table teleport. Op `0x44` SPAWN_RECORD is the exception that proves it:
 its operand is also flat, and the dispatcher re-bases it into partition 2
 (`- N0 - N1`) itself. Engine: `man_field_scripts::flat_record_span`.
 
+The object sweep `FUN_8003A55C` takes a flat index but always steps over a partition-0 header
+(`0x8003A87C..0x8003A8B4`). An object bound to a partition-1 record therefore gets a context whose
+PC is three bytes early, inside the header, and the record's prologue does not run from it. Two
+scenes bind objects that way: `urudre3` and `edbalden`, both to their own entry script `P1[0]`
+among others. A write watch on the music word over retail's door into `urudre3` shows that script's
+two starts once each, from the system context. Engine: `field_channels::spawn_object_channels`.
+
 <a id="text-segments-and-pickers-are-strides-of-the-stream"></a>
 
 ## Text segments and pickers

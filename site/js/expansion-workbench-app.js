@@ -28,6 +28,7 @@
  * `../packs/sample.json`, written by site/_gen.py from packs/sample/.
  */
 
+import { discProblem } from './disc-problem.js';
 import {
   h, renderManifest, renderBattle, renderProgression, drawXpChart, renderQuests,
   renderDialog, renderCards, renderItems, renderModes,
@@ -262,9 +263,11 @@ const ctx = {
   },
   // The object palette's pictures and names (expansion-workbench-palette.js).
   starterMap: (name) => starterMap(name),
-  pageKey: (k) => {
+  pageKey: (k, n) => {
     if (k === 'fullscreen') setFullscreen(!S.fs);
     else if (k === 'deselect' && S.fs) setFullscreen(false);
+    else if (k === 'area') goArea(n);
+    else if (k === 'tab') stepTab(n);
   },
   thumbs: () => S.thumbs || (S.thumbs = createThumbs({ ask: askSceneMeshes, discKey: () => (S.wb && S.wb.disc_key ? S.wb.disc_key() : '') })),
   meshCatalog: () => {
@@ -304,6 +307,19 @@ function tabCounts(tab) {
   const mine = S.issues.filter((i) => (file === 'maps/' ? i.path.startsWith('maps/') : file ? i.path === file : !TABS.some((x) => x[2] && (x[2] === i.path || (x[2] === 'maps/' && i.path.startsWith('maps/'))))));
   const errs = mine.filter((i) => i.severity === 'error').length;
   return [errs, mine.length - errs];
+}
+
+// The nth area, on the tab it was left on (Alt+1 ..).
+function goArea(n) {
+  const a = AREAS[(n | 0) - 1];
+  if (a) goTab(a.last || a.tabs[0]);
+  return !!a;
+}
+
+// The tab beside this one, round the ends (Alt+[ and Alt+]).
+function stepTab(by) {
+  const i = TABS.findIndex((t) => t[0] === S.tab);
+  goTab(TABS[(i + by + TABS.length) % TABS.length][0]);
 }
 
 function goTab(tab) {
@@ -722,8 +738,9 @@ function renderIssues() {
   const errs = S.issues.filter((i) => i.severity === 'error').length;
   const warns = S.issues.length - errs;
   const hints = S.hints || [];
+  const many = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
   $('xw-issue-sum').textContent = S.checking && !S.issues.length ? 'checking ...'
-    : `${errs} error(s), ${warns} warning(s)${hints.length ? `, ${hints.length} hint(s)` : ''}${S.cat ? '' : ' - load a disc to check coordinates'}`;
+    : `${many(errs, 'error')}, ${many(warns, 'warning')}${hints.length ? `, ${many(hints.length, 'hint')}` : ''}${S.cat ? '' : ' - load a disc to check coordinates'}`;
   if (hints.length) box.append(renderHints(hints));
   if (share.length) box.append(renderShareNotes(share));
   if (!S.issues.length) {
@@ -1135,18 +1152,37 @@ async function ensureWasm() {
 
 async function openDisc(file) {
   setStatus(`Reading ${file.name} (nothing is uploaded) ...`);
+  let mod;
   try {
-    const mod = await ensureWasm();
+    mod = await ensureWasm();
+  } catch (e) {
+    setStatus(errText(e), 'err');
+    return undefined;
+  }
+  let wb = null;
+  try {
     const buf = new Uint8Array(await file.arrayBuffer());
     setStatus('Reading the monster archive, names and scenes on your disc ...');
     await tick();
-    if (S.wb) { try { S.wb.free(); } catch (e) { /* already freed */ } }
-    S.wb = trackSession(new mod.ExpansionWorkbench());
+    wb = trackSession(new mod.ExpansionWorkbench());
     // The validation worker opens its own session from the disc files this
     // one keeps (an older bundle has no worker: validation stays here).
-    const keep = typeof S.wb.open_disc_keep === 'function';
-    S.cat = JSON.parse(keep ? S.wb.open_disc_keep(buf) : S.wb.open_disc(buf));
-    if (keep) startValidator(S.wb.take_disc_parts());
+    const keep = typeof wb.open_disc_keep === 'function';
+    const cat = JSON.parse(keep ? wb.open_disc_keep(buf) : wb.open_disc(buf));
+    // The session changes only once the disc has been read: a refused file
+    // leaves the page as it was, with no half-open session behind the
+    // starting points.
+    if (S.wb) { try { S.wb.free(); } catch (e) { /* already freed */ } }
+    S.wb = wb;
+    S.cat = cat;
+  } catch (e) {
+    if (wb && wb !== S.wb) { try { wb.free(); } catch (err) { /* already freed */ } }
+    setStatus(`${file.name} can't be used. ${discProblem(errText(e))}`, 'err');
+    // The page does not keep a file it cannot use for the next visit.
+    return { rejected: true };
+  }
+  try {
+    if (typeof S.wb.take_disc_parts === 'function') startValidator(S.wb.take_disc_parts());
     S.discName = file.name;
     setStatus(`Disc read: ${file.name} - ${S.cat.monsters.length} monsters, ${S.cat.items.length} items, ${S.cat.scenes.length} scenes.${S.pack ? '' : ' Pick a starting point below.'}`, 'ok');
     updateStart();
@@ -1155,11 +1191,12 @@ async function openDisc(file) {
     // resume offer (the choice was the newer intent).
     const pending = S.pending;
     S.pending = null;
-    if (pending) { await pending.run(); return; }
-    await offerResume();
+    if (pending) await pending.run();
+    else await offerResume();
   } catch (e) {
     setStatus('Error: ' + errText(e), 'err');
   }
+  return undefined;
 }
 
 function needDisc() {
@@ -1340,7 +1377,7 @@ function blockedByErrors(what) {
   if (!errs.length) return false;
   S.issueAt = 0;
   jumpTo(errs[0]);
-  setStatus(`${what}: the pack has ${errs.length} error(s). The first is highlighted below; F8 steps through the rest.`, 'err', 'xw-export-status');
+  setStatus(`${what}: the pack has ${errs.length === 1 ? 'an error' : `${errs.length} errors`}. The first is highlighted below; F8 steps through the rest.`, 'err', 'xw-export-status');
   return true;
 }
 
@@ -1689,8 +1726,7 @@ function onShortcut(ev) {
   }
   if (k === 'f8') { ev.preventDefault(); jumpIssue(ev.shiftKey ? -1 : 1); return; }
   if (ev.altKey && !mod && /^[1-9]$/.test(ev.key)) {
-    const a = AREAS[parseInt(ev.key, 10) - 1];
-    if (a) { ev.preventDefault(); goTab(a.last || a.tabs[0]); }
+    if (goArea(parseInt(ev.key, 10))) ev.preventDefault();
     return;
   }
   // 1 .. 6 pick a build mode on the Build area.
@@ -1700,8 +1736,7 @@ function onShortcut(ev) {
   }
   if (ev.altKey && !mod && (ev.key === '[' || ev.key === ']')) {
     ev.preventDefault();
-    const i = TABS.findIndex((t) => t[0] === S.tab);
-    goTab(TABS[(i + (ev.key === ']' ? 1 : -1) + TABS.length) % TABS.length][0]);
+    stepTab(ev.key === ']' ? 1 : -1);
     return;
   }
   if (k === '?' && !TEXT_INPUT(ev.target)) { ev.preventDefault(); toggleKeys(); return; }

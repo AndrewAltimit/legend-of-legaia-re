@@ -273,7 +273,10 @@ with the headless subcommands. The program is split into modules under
   text overlay + `rfd` native file dialog). Its settings / validation / option rows /
   decision logic is the library module `launcher` (`src/launcher.rs`), unit
   tested without a display or a disc; the user-facing description is
-  [`playing-and-viewing.md`](../../docs/guides/playing-and-viewing.md#0-the-launcher).
+  [`launcher.md`](../../docs/guides/launcher.md).
+  The file dialog runs on its own thread (`FileQuestion::ask_in_background`),
+  so the window keeps drawing and says what it waits for; `Esc` drops the
+  wait and opens the in-window finder.
   On a Wayland session the picker opens through XWayland (winit has no
   Wayland drag-and-drop; `legaia_app_theme::drop_backend`, which Explorer
   shares); on Windows a double-clicked engine frees the console

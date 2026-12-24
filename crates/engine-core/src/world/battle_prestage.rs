@@ -20,7 +20,9 @@
 //! and re-arms the whole machine as it lands (`0x800247E4`, `0x80024ACC`);
 //! the staged mode switch `FUN_801D65D8` parks it at stage `0` and restarts
 //! the loader from its first file when it switches back to `0`, as the field
-//! VM's settled `4C 54` does (`0x801E1B24`).
+//! VM's settled `4C 54` does (`0x801E1B24`). A voice line's start parks the
+//! loader (`0x8003D57C`) and its stop re-arms the machine
+//! (`0x8003EE4C..0x8003EE58`).
 //!
 //! A read runs [`PRESTAGE_READ_FIRST_CYCLES`] plus a double-speed sector
 //! time for each sector after the first, from the queue's issue
@@ -160,11 +162,29 @@ impl World {
         p.read_left = 0;
     }
 
+    /// The field init's poll loop made its one pass with nothing to read (the
+    /// track kept, the side-band slot parked): the pass ran on into this
+    /// machine's block and counted a frame of its settle, so the first read
+    /// starts a frame earlier. `opurud`'s battle effect file is on the drive
+    /// as its record's first slice asks for a track, and the track's walk
+    /// waits it out (`_DAT_8007B858` reads `1` on the init's last vsync,
+    /// where a door that read a bank enters the field at `0`).
+    ///
+    /// REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0 (0x80024B64..0x80024B88)
+    pub fn note_idle_init_poll(&mut self) {
+        self.audio.battle_prestage.settle = 1;
+    }
+
     /// Park the loader (`DAT_8007B648 = 0x80`): a track swap's or side-band
     /// load's first stage, the mode switch's stage `0`, a departure's state
     /// `0`.
     pub fn park_battle_prestage(&mut self) {
         self.audio.battle_prestage.loader = LOADER_PARKED;
+    }
+
+    /// The loader's state byte reads parked (`DAT_8007B648 == 0x80`).
+    pub fn battle_prestage_parked(&self) -> bool {
+        self.audio.battle_prestage.loader == LOADER_PARKED
     }
 
     /// Restart the loader from its first file (`DAT_8007B648 = 0`): the mode
@@ -357,6 +377,11 @@ impl World {
         if !self.toggles.field_battle_prestage {
             return;
         }
+        // The credits' one-shot latch returns from the poller at its entry
+        // (`0x800243F4..0x8002440C`).
+        if self.audio.credits_latch {
+            return;
+        }
         let game_frame = self.clock.game_tick_fired || !self.clock.game_tick_live;
         // A track swap or side-band load runs its own stage walk instead:
         // the swap's start zeroes the stage (`0x800245A0`, `0x800248D0`) and
@@ -420,6 +445,25 @@ mod tests {
             sections: [Some([3, 3, 7, 7, 7]), None, None, None],
         });
         w
+    }
+
+    /// The init's one idle poll counts a frame of the settle, so the effect
+    /// file is read a frame earlier; the credits' latch reads nothing.
+    #[test]
+    fn an_idle_init_poll_starts_the_first_read_a_frame_early() {
+        let first_read = |w: &mut World| {
+            (1..=10).find(|_| {
+                w.tick_battle_prestage();
+                w.audio.battle_prestage.stage == 1
+            })
+        };
+        assert_eq!(first_read(&mut world()), Some(3));
+        let mut w = world();
+        w.note_idle_init_poll();
+        assert_eq!(first_read(&mut w), Some(2));
+        let mut w = world();
+        w.audio.credits_latch = true;
+        assert_eq!(first_read(&mut w), None);
     }
 
     /// Two vsyncs a frame, the Nivora film's step: the effect file, the

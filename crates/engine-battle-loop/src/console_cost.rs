@@ -255,9 +255,18 @@ pub fn work_terms(u: &DerivedUnits, w: &GroundedWorld) -> [u64; 14] {
         .map(|(&n, &d)| i64::from(n) * d)
         .sum();
     let passes: u64 = u.prims.leaves.iter().flatten().map(|&n| u64::from(n)).sum();
-    let draws = u64::from(w.walker.drawn) * u64::from(gc::CHILD_DRAW_CYCLES);
-    let sweeps = u64::from(gc::WALKER_CYCLES.0)
-        + u64::from(w.walker.live_sweeps.max(1)) * u64::from(gc::WALKER_CYCLES.1);
+    // Behind a battle's end signal the walker does not run at all.
+    let draws = if t.walker == 0 {
+        0
+    } else {
+        u64::from(w.walker.drawn) * u64::from(gc::CHILD_DRAW_CYCLES)
+    };
+    let sweeps = if t.walker == 0 {
+        0
+    } else {
+        u64::from(gc::WALKER_CYCLES.0)
+            + u64::from(w.walker.live_sweeps.max(1)) * u64::from(gc::WALKER_CYCLES.1)
+    };
     let steps = t.walker.saturating_sub(draws + sweeps);
     let shatter = crate::derived_cost::shatter_walk_cycles(u);
     [

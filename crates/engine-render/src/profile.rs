@@ -215,6 +215,19 @@ pub fn no_vsync() -> bool {
     })
 }
 
+/// `LEGAIA_DIAG_SLOW_CARD=<ms>`: every frame waits this much longer on its
+/// present, as on a graphics card that needs the time. *Automatic quality*
+/// then acts on a scripted run too, so a capture can show what it does.
+pub fn slow_card() -> Option<Duration> {
+    static SLOW: OnceLock<Option<Duration>> = OnceLock::new();
+    *SLOW.get_or_init(|| {
+        std::env::var("LEGAIA_DIAG_SLOW_CARD")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .map(Duration::from_millis)
+    })
+}
+
 struct State {
     /// Start of the current frame (set by [`begin_frame`]).
     frame_start: Instant,
@@ -424,6 +437,9 @@ pub fn end_frame() {
         if frame_limit().is_some_and(|n| st.total_frames >= n) {
             eprintln!("{}", summary(st, window));
             eprintln!("[bench] {}", bench_json(&mut st.bench));
+            if let Some(gpu) = crate::renderer::gpu_time::report() {
+                eprintln!("[gpu] {gpu}");
+            }
             print_alloc_sites();
             done = true;
             return;
@@ -444,7 +460,7 @@ pub fn end_frame() {
     }
 }
 
-fn skip_frames() -> u64 {
+pub(crate) fn skip_frames() -> u64 {
     *SKIP.get_or_init(|| {
         std::env::var("LEGAIA_PROFILE_SKIP")
             .ok()

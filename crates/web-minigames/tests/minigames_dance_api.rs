@@ -179,6 +179,17 @@ fn dance_presentation_api_decodes() {
     assert_eq!(mg.dance_env_uvs().len(), env_verts * 2);
     assert_eq!(mg.dance_env_cba_tsb().len(), env_verts * 2);
     assert_eq!(mg.dance_env_flat_rgba().len(), env_verts * 4);
+    // PSX mode's stream takes the raised records' colours through the weight-1
+    // cue: a channel above 0x80 loses one, and nothing else moves.
+    let (flat, cued) = (mg.dance_env_flat_rgba(), mg.dance_env_flat_rgba_cued());
+    assert_eq!(cued.len(), flat.len());
+    assert!(
+        cued.iter()
+            .zip(&flat)
+            .enumerate()
+            .all(|(i, (c, f))| { c == f || (i % 4 != 3 && *f > 0x80 && *c == f - 1) })
+    );
+    assert_ne!(cued, flat, "the hall raises some record's colour word");
     // The stage must surround the origin: geometry on every side of the
     // human spawn, the walkable floor near y = 0, and the ceiling above
     // (negative y in the retail Y-down frame).

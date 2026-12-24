@@ -119,11 +119,32 @@ pub(crate) const FIELD_BASE_STEP_DEBUG_TURBO: i32 = 0x18;
 /// `10 / 3`.
 pub(crate) const WORLD_MAP_FRAME_STEP: i32 = 3;
 
-/// Vsyncs a map-display frame spans: a PCSX-Redux film of
-/// `map02_field_door_hop` with the display up advances the frame pacer's
-/// ring cursor `0x8007B758` once every five vsyncs, each frame at the
-/// `0x2BC` cost cap ([`crate::world::World::pace_map_display`]).
-pub(crate) const MAP_DISPLAY_FRAME_VSYNCS: u8 = 5;
+/// The frame step `DAT_1F800393` a map-display frame reads in display mode
+/// `mode`. The frame cost sits at its `0x2BC` cap on all three kingdoms,
+/// which `FUN_80016B6C` turns into `4`; the first frame still reads the
+/// load's `3`.
+pub(crate) fn map_display_frame_step(mode: u32) -> u8 {
+    if mode == 0 { 3 } else { 4 }
+}
+
+/// Vsyncs a map-display frame spans on kingdom `kingdom` (`0x8007B970`) in
+/// display mode `mode` (`0x801CF76C`), measured: the frame pacer's ring
+/// cursor `0x8007B758` in recordings of the display on each overworld. The
+/// survey view draws the whole kingdom, and the drawing runs past the step's
+/// four vsyncs. `map02` holds five and `map03` six; `map01` holds five while
+/// the display opens and six once it is interactive. On all three the mode-`0`
+/// frame is short (two to four vsyncs) and the mode-`1` frame, which rebuilds
+/// the curvature table and seats the pointer, one vsync long. The closing
+/// frames are unrecorded and taken as the opening's.
+pub(crate) fn map_display_frame_vsyncs(kingdom: Option<u8>, mode: u32) -> u8 {
+    let opening = if kingdom == Some(2) { 6 } else { 5 };
+    match mode {
+        0 => 3,
+        1 => opening + 1,
+        legaia_engine_field::map_display::MODE_INTERACTIVE if kingdom == Some(0) => 6,
+        _ => opening,
+    }
+}
 
 /// Vsyncs of game mode `0x0C`, the PROT 0981 load between the L1 ramp's
 /// hand-off and the map display's first frame, in the same film (mode `0x0C`

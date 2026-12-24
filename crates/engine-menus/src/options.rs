@@ -396,6 +396,15 @@ pub struct OptionsState {
     /// the window. PSX mode always draws its native 240 lines. The player's
     /// machine, like the window size: `pin_retail` leaves it.
     pub render_scale: legaia_engine_camera::widescreen::RenderScale,
+    /// *Automatic quality* (the native window's row): where the graphics
+    /// card cannot keep the display's rate, the window turns the heaviest
+    /// effects off and then draws fewer lines, for the session and without
+    /// touching the options it holds down
+    /// (`legaia_render_kernels::quality_ladder`). **Default on**. No rung
+    /// steps under *No enhancements*, PSX mode or a scripted run, so
+    /// `pin_retail` leaves it alone. The page's twin is its own step-down
+    /// (`play-quality-ladder.js`), undone by the button on its note.
+    pub auto_quality: bool,
     /// Draw scripted scenes (the field's scripted-control state and the
     /// battle intro) at 4:3 with black bars while the rest of the game is
     /// widened (the *Pillarbox cutscenes* row). Off by default: widened
@@ -610,6 +619,7 @@ impl Default for OptionsState {
             integer_scale: false,
             view_aspect: legaia_engine_camera::widescreen::ViewAspect::MatchWindow,
             render_scale: legaia_engine_camera::widescreen::RenderScale::Window,
+            auto_quality: true,
             pillarbox_cutscenes: false,
             ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
             ui_layout_auto: MOBILE,
@@ -883,7 +893,8 @@ impl OptionsState {
         toml::Value::Table(kept).try_into().unwrap_or_default()
     }
 
-    /// Persist to a TOML file. Creates parent directories as needed.
+    /// Persist to a TOML file, the old one whole until the new one is.
+    /// Creates parent directories as needed.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
@@ -891,7 +902,9 @@ impl OptionsState {
             std::fs::create_dir_all(parent)?;
         }
         let text = toml::to_string(self)?;
-        std::fs::write(path, text)?;
+        // Every option of the game is in this one file: a full disk must not
+        // leave it empty.
+        legaia_app_theme::settings_file::write_whole(path, text.as_bytes())?;
         Ok(())
     }
 }

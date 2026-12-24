@@ -161,6 +161,7 @@ impl PlayWindowApp {
             mut color_order_marks,
             body_marks,
             color_body_marks,
+            color_ghost_marks,
             body_seats,
             color_body_seats,
             ghost_start,
@@ -179,7 +180,6 @@ impl PlayWindowApp {
             muscle_hub_blend,
             save_chrome_draw_vec,
             save_chrome_blend,
-            caption_draw_vec,
             chrome_draw_vec,
         } = self.build_overlay_draws(w, h, cam);
         let overlay = TextOverlay {
@@ -221,14 +221,6 @@ impl PlayWindowApp {
             draws: &muscle_hub_draw_vec,
             blend: &muscle_hub_blend,
         });
-        let caption_overlay = self
-            .caption_atlas
-            .as_ref()
-            .map(|(atlas, _, _)| TextOverlay {
-                atlas,
-                draws: &caption_draw_vec,
-                blend: &[],
-            });
         let scene_clear = self.frame_clear_color(game_over_hold);
 
         // Slot 1: logos OR title-art bands (title still
@@ -236,12 +228,7 @@ impl PlayWindowApp {
         // the save-menu chrome (panel + slot pills) when
         // Continue is active, or the menu-glyph atlas
         // (deprecated no-disc title-menu fallback) otherwise.
-        // The opdeene caption takes slot 1 when active: during the opening
-        // cutscene the boot-UI logo / title overlays are inactive (their
-        // draw vecs empty), so there is no contention.
-        let sprites_slot_1 = if !caption_draw_vec.is_empty() {
-            caption_overlay.as_ref()
-        } else if !logo_draw_vec.is_empty() {
+        let sprites_slot_1 = if !logo_draw_vec.is_empty() {
             logo_overlay.as_ref()
         } else if !title_draw_vec.is_empty() {
             title_overlay.as_ref()
@@ -312,8 +299,17 @@ impl PlayWindowApp {
             } else {
                 Vec::new()
             };
+            let own_color: Vec<usize> = if census {
+                color_body_marks
+                    .iter()
+                    .copied()
+                    .chain(color_ghost_marks.iter().map(|&(i, _)| i))
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let skip: (&[usize], &[usize]) = if census {
-                (&own, &color_body_marks)
+                (&own, &own_color)
             } else {
                 (&[], &[])
             };
@@ -446,7 +442,7 @@ impl PlayWindowApp {
                 .link_placement_places
                 .clear();
             use legaia_engine_field::camera_frame::{
-                BattleLinkClass as Link, BodyLink, battle_body_link_rank,
+                BattleLinkClass as Link, BodyLink, battle_body_link_rank, battle_ghost_link_rank,
             };
             let stage = r.occlusion_env_draws();
             let rank = |i: usize, stage: usize, fx: usize| {
@@ -464,8 +460,14 @@ impl PlayWindowApp {
                 .collect();
             // A seat at a time: its after-images, its body (the untextured
             // half behind the textured one), then its ground shadow.
-            for (k, g) in posed.battle_ghost_uploads.iter().enumerate() {
-                textured[ghost_start + k] = battle_body_link_rank(g.seat, BodyLink::Ghosts);
+            let ghosts = &posed.battle_ghost_uploads;
+            let ghost_rank = |k: usize| {
+                let seat = ghosts[k].seat;
+                let nth = ghosts[..k].iter().filter(|g| g.seat == seat).count();
+                battle_ghost_link_rank(seat, nth)
+            };
+            for k in 0..ghosts.len() {
+                textured[ghost_start + k] = ghost_rank(k);
             }
             for (&i, seat) in body_marks.iter().zip(body_seats.iter()) {
                 textured[i] = battle_body_link_rank(seat, BodyLink::Body);
@@ -483,6 +485,9 @@ impl PlayWindowApp {
                 .collect();
             for (&i, seat) in color_body_marks.iter().zip(color_body_seats.iter()) {
                 color[i] = battle_body_link_rank(seat, BodyLink::Body);
+            }
+            for &(i, k) in &color_ghost_marks {
+                color[i] = ghost_rank(k);
             }
             r.set_draw_link_rank(textured, color);
         }
@@ -579,7 +584,7 @@ impl PlayWindowApp {
             self.battle_intro_vram = Some(v);
         }
         let scene = match (battle_intro.as_ref(), self.battle_intro_vram.as_ref()) {
-            (Some(_), Some(v)) => RenderScene { vram: v, ..scene },
+            (Some(i), Some(v)) if !i.field_held() => RenderScene { vram: v, ..scene },
             _ => scene,
         };
         // A field-VM `43 12` copy that reads the display framebuffer

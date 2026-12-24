@@ -141,6 +141,12 @@ pub fn failure_detail(log: &str) -> Option<String> {
     Some(clip(&found, DETAIL_MAX))
 }
 
+/// What stopped the game, from the file its crash left
+/// ([`crate::crash_report`]), at the same length.
+pub fn crash_detail(crash: &str) -> Option<String> {
+    crate::crash_report::what(crash).map(|w| clip(&capitalise_first(w), DETAIL_MAX))
+}
+
 /// The most of a failure reason [`failure_detail`] returns (the launcher's
 /// help box holds about four lines of it).
 pub const DETAIL_MAX: usize = 72;
@@ -174,6 +180,8 @@ fn shorten_paths(s: &str) -> String {
 
 /// How many of the log's last lines a report carries.
 pub const REPORT_LOG_LINES: usize = 40;
+/// How many of the crash file's first lines a report carries.
+const REPORT_CRASH_LINES: usize = 80;
 /// A longer log line is cut to this many characters.
 const REPORT_LINE_MAX: usize = 300;
 
@@ -202,12 +210,38 @@ pub fn report_text(
         out.push_str("--- end of the log ---\n");
         let lines: Vec<&str> = log.lines().collect();
         for line in &lines[lines.len().saturating_sub(REPORT_LOG_LINES)..] {
-            let cut: String = line.chars().take(REPORT_LINE_MAX).collect();
-            match home.filter(|h| !h.is_empty()) {
-                Some(h) => out.push_str(&cut.replace(h, "~")),
-                None => out.push_str(&cut),
-            }
+            // The folder goes first: cut in the middle of it, a line would
+            // keep the account's name.
+            let line = home.map_or_else(|| line.to_string(), |h| cut_home(line, h));
+            out.extend(line.chars().take(REPORT_LINE_MAX));
             out.push('\n');
+        }
+    }
+    out
+}
+
+/// `report` with the file the crash left ([`crate::crash_report`]) under it.
+pub fn with_crash_file(mut report: String, crash: &str) -> String {
+    report.push_str("--- crash report ---\n");
+    for line in crash.lines().take(REPORT_CRASH_LINES) {
+        report.extend(line.chars().take(REPORT_LINE_MAX));
+        report.push('\n');
+    }
+    report
+}
+
+/// `text` with `home` as `~`, in each way a path under it is printed: as it
+/// is, with the doubled backslashes of a Windows path in quotes (`{:?}`),
+/// and with forward slashes.
+pub fn cut_home(text: &str, home: &str) -> String {
+    let home = home.trim_end_matches(['/', '\\']);
+    if home.is_empty() {
+        return text.to_string();
+    }
+    let mut out = text.replace(home, "~");
+    if home.contains('\\') {
+        for spelling in [home.replace('\\', "\\\\"), home.replace('\\', "/")] {
+            out = out.replace(&spelling, "~");
         }
     }
     out
@@ -279,6 +313,20 @@ mod tests {
         assert!(!r.contains("/home/someone"), "{r}");
     }
 
+    /// A path in quotes has its backslashes doubled, and a long line is not
+    /// cut inside the folder's name.
+    #[test]
+    fn a_report_names_no_windows_account_either() {
+        let home = r"C:\Users\Someone";
+        let disc = format!(r"{home}\Downloads\disc.bin");
+        let long = "x".repeat(REPORT_LINE_MAX - home.len() + 1);
+        let log = format!("open {disc}\nopen {disc:?}\nC:/Users/Someone/a\n{long}{disc}\n");
+        let r = report_text("x", "1", "It stopped.", None, Some(&log), Some(home));
+        assert!(!r.contains("Someon"), "{r}");
+        assert!(r.contains(r"open ~\Downloads\disc.bin"), "{r}");
+        assert_eq!(cut_home("/a", "/"), "/a");
+    }
+
     #[test]
     fn a_report_needs_no_log() {
         let r = report_text("x", "1", "It stopped.", None, None, None);
@@ -329,7 +377,6 @@ mod tests {
         assert_eq!(failure_detail(&long).unwrap().chars().count(), DETAIL_MAX);
     }
 
-    #[cfg(unix)]
     #[test]
     fn an_audio_underrun_is_not_a_reason() {
         let log = "[t ERROR legaia_engine_audio::native_out] audio output error: \
@@ -337,6 +384,7 @@ mod tests {
         assert_eq!(failure_detail(log), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn exit_headline_names_signals_and_codes() {
         use std::os::unix::process::ExitStatusExt;

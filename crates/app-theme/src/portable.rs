@@ -86,6 +86,24 @@ pub fn dir(name: &str) -> Option<PathBuf> {
     root().map(|r| r.join(DATA_DIR).join(name))
 }
 
+/// Where the game and the asset viewer keep their Vulkan pipeline cache
+/// (`legaia_engine_render::set_pipeline_cache_dir_unguarded`): `platform`,
+/// the platform's cache dir, under the game's name
+/// (`~/.cache/legaia-engine/pipeline-cache` on Linux,
+/// `%LOCALAPPDATA%\legaia-engine\pipeline-cache` on Windows,
+/// `~/Library/Caches/legaia-engine/pipeline-cache` on macOS), or
+/// `cache/pipeline-cache` in a portable program folder's data, made if
+/// missing. One place for both, as they build the same pipelines. Its data is
+/// the driver's own, checked against the adapter and driver on load, so a
+/// stale file costs a cold start and nothing else.
+pub fn pipeline_cache_dir(platform: Option<PathBuf>) -> Option<PathBuf> {
+    let dir = dir("cache")
+        .or_else(|| platform.map(|d| d.join("legaia-engine")))?
+        .join("pipeline-cache");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
 /// Point the Linux graphics drivers' own shader caches (Mesa's and
 /// NVIDIA's) into a portable program's data, where they would land in
 /// `~/.cache`. A location the player set stays. The drivers on Windows and

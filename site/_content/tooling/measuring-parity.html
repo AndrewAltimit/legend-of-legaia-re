@@ -1,11 +1,130 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; measuring against retail</div>
   <h1>Measuring against retail</h1>
-  <p class="lede">This page introduces the four ways the project compares the port with the original game ("retail"). They work at different scales: one routine, one moment, a stretch of time, and sound. For each, it explains what is read from the original, what is scored, and what the comparison cannot show.</p>
+  <p class="lede">How do we know the port behaves like the original game? We play the same moment on both and compare what happens. This page shows one such comparison in full, then the four kinds of comparison the project uses, what each can and cannot see, and which one to reach for. The original is called <em>retail</em> here, as in the rest of these pages.</p>
 </header>
 
+<section class="doc-section" id="example">
+  <h2>One talk, played twice</h2>
+  <p>The player stands beside a villager in Rim Elm and presses Cross. The villager turns, says a few lines, turns back and walks off. The project recorded that on the original game, in an emulator, and then on the port, starting both from the same saved moment and pressing the same button at the same time:</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A talk with one villager of Rim Elm, recorded on the original game and on the port, over 520 screen refreshes. Three rows. The way the villager faces: toward the player at refresh 52, back at 410, then round in small steps from 440 to 462. How far the villager has walked: nothing until 464, then four units every second refresh. Random numbers drawn: at 14, 28, 420, 428, 440, 456, 458, 460, 466 and 472. In every row the port&#x27;s line lies on the original&#x27;s.">
+      <defs><marker id="mp-talk" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect x="190" y="58" width="482" height="352" fill="var(--accent)" opacity="0.08"/>
+      <text class="dg-sub" x="430.962" y="50">the dialogue box is open</text>
+      <path class="dg-edge-dim" d="M187 34 V410"/>
+      <text class="dg-sub dg-start" x="181.308" y="28">player presses Cross: 50</text>
+      <path d="M120.0 180.0 H190.0 V146.7 H671.9 V180.0 H712.3 V171.7 H715.0 V163.3 H717.7 V155.0 H720.4 V146.7 H723.1 V138.3 H725.8 V130.0 H728.5 V121.7 H731.2 V113.3 H733.8 V105.0 H736.5 V96.7 H739.2 V88.3 H741.9 V80.0 H820.0" fill="none" stroke="var(--yellow, #d29922)" stroke-width="8" opacity="0.55"/>
+      <path d="M120.0 180.0 H190.0 V146.7 H671.9 V180.0 H712.3 V171.7 H715.0 V163.3 H717.7 V155.0 H720.4 V146.7 H723.1 V138.3 H725.8 V130.0 H728.5 V121.7 H731.2 V113.3 H733.8 V105.0 H736.5 V96.7 H739.2 V88.3 H741.9 V80.0 H820.0" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M120.0 300.0 H744.6 V293.8 H747.3 V287.6 H750.0 V281.3 H752.7 V275.1 H755.4 V268.9 H758.1 V262.7 H760.8 V256.4 H763.5 V250.2 H766.2 V244.0 H820.0" fill="none" stroke="var(--yellow, #d29922)" stroke-width="8" opacity="0.55"/>
+      <path d="M120.0 300.0 H744.6 V293.8 H747.3 V287.6 H750.0 V281.3 H752.7 V275.1 H755.4 V268.9 H758.1 V262.7 H760.8 V256.4 H763.5 V250.2 H766.2 V244.0 H820.0" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+      <text class="dg-label" x="108" y="100" style="text-anchor:end">Which way</text>
+      <text class="dg-label" x="108" y="120" style="text-anchor:end">they face</text>
+      <text class="dg-sub dg-start" x="200.769" y="168.667">toward the player</text>
+      <text class="dg-sub dg-start" x="677.308" y="202">back</text>
+      <text class="dg-sub dg-start" x="752.692" y="102">away</text>
+      <text class="dg-label" x="108" y="274" style="text-anchor:end">Distance</text>
+      <text class="dg-label" x="108" y="294" style="text-anchor:end">walked</text>
+      <text class="dg-sub dg-start" x="200.769" y="290">standing still</text>
+      <text class="dg-label" x="108" y="356" style="text-anchor:end">Random</text>
+      <text class="dg-label" x="108" y="376" style="text-anchor:end">numbers</text>
+      <path d="M138.8 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M157.7 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M685.4 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M696.2 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M712.3 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M733.8 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M736.5 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M739.2 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M747.3 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M755.4 340 V362" stroke="var(--yellow, #d29922)" stroke-width="5" opacity="0.75"/>
+      <path d="M138.8 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M157.7 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M685.4 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M696.2 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M712.3 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M733.8 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M736.5 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M739.2 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M747.3 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path d="M755.4 366 V388" stroke="var(--accent)" stroke-width="2.4"/>
+      <path class="dg-edge-dim" d="M120 410 V416"/>
+      <text class="dg-sub" x="120" y="434">0</text>
+      <path class="dg-edge-dim" d="M255 410 V416"/>
+      <text class="dg-sub" x="254.615" y="434">100</text>
+      <path class="dg-edge-dim" d="M389 410 V416"/>
+      <text class="dg-sub" x="389.231" y="434">200</text>
+      <path class="dg-edge-dim" d="M524 410 V416"/>
+      <text class="dg-sub" x="523.846" y="434">300</text>
+      <path class="dg-edge-dim" d="M658 410 V416"/>
+      <text class="dg-sub" x="658.462" y="434">400</text>
+      <path class="dg-edge-dim" d="M793 410 V416"/>
+      <text class="dg-sub" x="793.077" y="434">500</text>
+      <text class="dg-sub dg-start" x="120" y="460">time, in screen refreshes (60 a second)</text>
+      <path d="M560 455 H600" stroke="var(--yellow, #d29922)" stroke-width="8" opacity="0.55"/>
+      <text class="dg-sub dg-start" x="608" y="460">the original</text>
+      <path d="M715 455 H755" stroke="var(--accent)" stroke-width="2.4"/>
+      <text class="dg-sub dg-start" x="763" y="460">the port</text>
+    </svg>
+    <figcaption>One talk in Rim Elm, on the original in an emulator and on the port, from the same saved moment and the same button press. The thick line is the original and the thin line is the port. On these three rows they agree at every one of the 520 refreshes.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><table class="data-table compact stack"><thead><tr><th>What happens</th><th>Original</th><th>Port</th></tr></thead><tbody><tr><td>The villager turns to the player</td><td data-label="Original">52</td><td data-label="Port">52</td></tr><tr><td>The box closes and the villager turns back</td><td data-label="Original">410</td><td data-label="Port">410</td></tr><tr><td>The villager starts to turn away in steps</td><td data-label="Original">440</td><td data-label="Port">440</td></tr><tr><td>The villager starts to walk</td><td data-label="Original">464</td><td data-label="Port">464</td></tr><tr><td>Random numbers drawn</td><td data-label="Original">10, last at 472</td><td data-label="Port">10, last at 472</td></tr></tbody></table><p>Times are in screen refreshes from the start of the recording; the player presses Cross at 50.</p></div>
+  <p>Three things in the picture are worth noticing:</p>
+  <ul class="bullets">
+    <li><strong>The times match, not only the actions.</strong> On both, the villager turns on refresh 52, two after the press, and starts to walk on refresh 464.</li>
+    <li><strong>The random numbers match.</strong> The game draws its chance from one stream of numbers. If the port drew one too many, the next villager to pick a random step could pick another one.</li>
+    <li><strong>Only what was recorded is compared.</strong> This says nothing about any other villager. The project&rsquo;s set of talks therefore presses Cross at one placed character after another, town by town (<a href="walk-film.html#npc-talks">NPC talks</a>).</li>
+  </ul>
+  <p>To repeat it, with a disc image and the recordings:</p>
+<pre><code>scripts/ci/npc-talks.py --only town01_field_card_boot:52</code></pre>
+  <h3 id="four-views">The same talk through each comparison</h3>
+  <p>A recording is one of four kinds of comparison. Each sees a different part of this talk, and each is blind to something the others catch:</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Comparison</th><th>What it sees here</th><th>What it cannot see here</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#routine">One routine</a></td><td>The code that walks and turns characters gives the original&rsquo;s result on many generated inputs, not only this one (<code>motion_vm.rs</code>)</td><td>That the port calls it on refresh 440 and not 441, or at all</td></tr>
+      <tr><td><a href="#instant">One moment</a></td><td>At the saved moment, before the press, every character stands and faces as in the original, and 0.9997 of the picture&rsquo;s pixels are identical</td><td>The talk: nothing moves in a single moment</td></tr>
+      <tr><td><a href="#time">A stretch of time</a></td><td>Everything in the figure</td><td>Any other villager, or the same one after a different press</td></tr>
+      <tr><td><a href="#sound">Sound</a></td><td>That the town&rsquo;s music plays the original&rsquo;s notes</td><td>Where the villager walks</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="choosing">
+  <h2>Which comparison answers which question</h2>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Question</th><th>Use</th><th>You need</th></tr></thead>
+    <tbody>
+      <tr><td>Is this damage, price or timer computed as in the original?</td><td><a href="retail-kernel-differential.html">Kernel differential</a></td><td>A disc</td></tr>
+      <tr><td>Does this scene look right?</td><td><a href="retail-compare.html">Comparison corpus</a>, image channel</td><td>A disc and a save state there</td></tr>
+      <tr><td>Why do these pixels differ?</td><td><a href="pixel-reasons.html">Register of pixel reasons</a></td><td>Nothing: it is a page</td></tr>
+      <tr><td>Does this spell run in the right order and length?</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a></td><td>A recording</td></tr>
+      <tr><td>Does this character walk, turn or talk as in the original?</td><td><a href="walk-film.html">Walk film</a></td><td>A recording</td></tr>
+      <tr><td>Does this minigame keep time?</td><td><a href="minigame-film.html">Minigame film</a></td><td>A recording</td></tr>
+      <tr><td>Do two long runs drift apart, and where?</td><td><a href="gate-replay.html">Gate replay</a></td><td>A disc and an emulator</td></tr>
+      <tr><td>Does the music or a sound effect match?</td><td><a href="../subsystems/audio-internals.html">Audio oracles</a></td><td>A save state; a recording for waveforms</td></tr>
+      <tr><td>Can the game be finished?</td><td><a href="full-game-ladder.html">Full-game ladder</a></td><td>A disc; it compares nothing with the original</td></tr>
+      <tr><td>Do the desktop and the browser behave alike?</td><td><a href="host-drift.html">Host drift</a></td><td>Nothing for the source check</td></tr>
+      <tr><td>What is not measured at all yet?</td><td><a href="capture-coverage.html">Capture coverage</a></td><td>Nothing: it is a page</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="working-a-difference">When something looks wrong</h3>
+  <p>When something looks wrong, follow these steps:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Reproduce the difference.</b><span>Run the comparison that shows it on that one state or cast, and keep the number. The <a href="../reference/re-do-not-re-walk.html">falsified register</a> lists explanations that seemed right before they were measured.</span></li>
+    <li><b>Narrow to a routine.</b><span>If the gap points at one piece of arithmetic, put the routine in the kernel differential: it runs in seconds and shows which side is wrong.</span></li>
+    <li><b>Check the time axis.</b><span>If single frames agree and the sequence looks wrong, record a film. It shows late phases and missing camera moves between the save states.</span></li>
+    <li><b>Re-measure the same way.</b><span>Report a fix with the numbers before and after, from the same command, and keep changes to the game separate from harness seats.</span></li>
+  </ol>
+  <p><a href="retail-oracle-method.html">The retail-oracle method</a> describes the method for other projects: states, seeding, channels, baselines and grades of evidence. <a href="capture-coverage.html">Capture coverage</a> lists what the corpus does not cover yet.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance">
-  <h2>The four comparisons</h2>
+  <h2>The four comparisons in detail</h2>
   <p>"Retail's side" is where the data about the original game comes from. "Scores" is what the port is compared on.</p>
   <div class="table-wrap">
   <table class="stack">
@@ -18,27 +137,6 @@
     </tbody>
   </table>
   </div>
-  <h3 id="terms">Terms</h3>
-  <p>The <a href="../reference/glossary.html">glossary</a> has the full list.</p>
-  <dl class="kv terms">
-    <dt>Save state</dt><dd>An emulator's snapshot of the running retail game: its RAM and its video memory (VRAM). The project keeps a library of them.</dd>
-    <dt>Kernel</dt><dd>A Rust function that holds one of the game's rules on its own, so a test can call it directly beside the retail routine it ports.</dd>
-    <dt>R3000</dt><dd>The PlayStation's CPU. The interpreter executes retail's machine code directly.</dd>
-    <dt>Vsync</dt><dd>One refresh of the display. Recordings take one row per vsync.</dd>
-    <dt>libsnd, SPU</dt><dd>Sony's sound library, which the game links, and the PlayStation's sound chip.</dd>
-    <dt>Ratchet</dt><dd>A committed baseline that a run is compared against. The run fails when a score falls below it.</dd>
-  </dl>
-  <h3 id="around">Other checks</h3>
-  <p>Some checks come before these four: what the disc's bytes are, and which routine a Rust function implements. <a href="verification-ladder.html">The verification ladder</a> lists all the checks in order.</p>
-  <p>Others test the port without comparing it with the original:</p>
-  <ul class="bullets">
-    <li>the <a href="full-game-ladder.html">full-game ladder</a> (New Game to credits on pad input alone);</li>
-    <li>the <a href="soak-harness.html">soak harness</a> (seeded random play looking for panics and softlocks);</li>
-    <li><a href="host-drift.html">host drift</a>, its <a href="host-drift.html#host-pair">host pair run</a> and the <a href="frame-hash.html">browser frame hash</a> (the window and the page running one engine the same way);</li>
-    <li><a href="determinism-replay.html">record / replay</a> (the same input twice gives the same bytes);</li>
-    <li>the <a href="frame-bench.html#cost-ratchet">cost ratchet</a> (draws and allocations per frame, counted, not timed).</li>
-  </ul>
-  <p><a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every check with what it covers and what it does not.</p>
 </section>
 
 <section class="doc-section" id="the-picture">
@@ -183,9 +281,9 @@
   <p>Frames are paired on the game's own clock and not on real time. The rows of a cast are grouped by one key: the <a href="../subsystems/battle-action.html">action state</a>, or inside a cast module the module's own phase byte. The two lists of keys are then aligned by longest common subsequence. A phase that one side skips therefore appears as a row with one side empty, and the rows after it stay aligned.</p>
   <p>A retail screenshot shows the frame built two passes earlier, counted in the ends of the game's own vsync waits. Two things make simpler counts wrong. A pass that takes longer than its frame step keeps its image on screen for as long as it runs, and a pass's state can be in RAM a vsync before its frame counter changes. So a count of vsyncs or of frame-counter steps is not enough to place a screenshot. <a href="../subsystems/cast-pipeline.html">A cast, end to end</a> follows the same two clocks through the battle code.</p>
   <h3 id="time-reading">Film scores</h3>
-  <p>Two retail recordings of one cast are not byte-identical, so a difference smaller than that is noise. A film's block score is therefore only reported, before and after a change, against a committed table (<a href="cast-sequence-oracle.html#image-table">the image table</a>).</p>
-  <p>Values that can match exactly do have baselines. <code>film-strict.py</code> holds the Seru, enemy, arts, strike and item sets' identical pixels and frames (<a href="cast-sequence-oracle.html#strict-score">the strict film score</a>). <code>film-cues.py</code> holds the sound cues of the committed film sets. A cue that stops playing fails there, although the picture hardly changes. A walk film's <code>rand()</code> words, and the battle-end, field sound and cutscene sets, have baselines too (<a href="verification-ladder.html#rung-5-ratcheted">films, level 5</a>).</p>
-  <p>A low film score does not always mean a wrong routine. Some effects depend on random numbers, and look different when the engine reaches them after a different number of <code>rand()</code> calls. The film logs retail's random value every vsync and can give it to the engine at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>), which separates the two causes.</p>
+  <p>Two retail recordings of one cast are not byte-identical, so a difference smaller than that is noise. A film's block score is therefore only reported, before and after a change, against a committed table (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
+  <p>Values that can match exactly do have baselines. <code>film-strict.py</code> holds the Seru, enemy, arts, strike and item sets' identical pixels and frames (<a href="cast-sequence-oracle-scores.html#strict-score">the strict film score</a>). <code>film-cues.py</code> holds the sound cues of the committed film sets. A cue that stops playing fails there, although the picture hardly changes. A walk film's <code>rand()</code> words, and the battle-end, field sound and cutscene sets, have baselines too (<a href="verification-ladder.html#rung-5-ratcheted">films, level 5</a>).</p>
+  <p>A low film score does not always mean a wrong routine. Some effects depend on random numbers, and look different when the engine reaches them after a different number of <code>rand()</code> calls. The film logs retail's random value every vsync and can give it to the engine at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>), which separates the two causes.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">Limits</p>
     <p>A film cannot show a difference smaller than the one between two retail recordings. It covers only what it recorded: one cast from one state, or one walk with one set of button presses.</p>
@@ -227,16 +325,33 @@
   <p>Detail, tables and the per-state readings are on <a href="../subsystems/audio-internals.html">audio internals</a>.</p>
 </section>
 
-<section class="doc-section" id="choosing">
-  <h2>Choosing a comparison</h2>
-  <p>When something looks wrong, follow these steps:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Reproduce the difference.</b><span>Run the comparison that shows it on that one state or cast, and keep the number. The <a href="../reference/re-do-not-re-walk.html">falsified register</a> lists explanations that seemed right before they were measured.</span></li>
-    <li><b>Narrow to a routine.</b><span>If the gap points at one piece of arithmetic, put the routine in the kernel differential: it runs in seconds and shows which side is wrong.</span></li>
-    <li><b>Check the time axis.</b><span>If single frames agree and the sequence looks wrong, record a film. It shows late phases and missing camera moves between the save states.</span></li>
-    <li><b>Re-measure the same way.</b><span>Report a fix with the numbers before and after, from the same command, and keep changes to the game separate from harness seats.</span></li>
-  </ol>
-  <p><a href="retail-oracle-method.html">The retail-oracle method</a> describes the method for other projects: states, seeding, channels, baselines and grades of evidence. <a href="capture-coverage.html">Capture coverage</a> lists what the corpus does not cover yet.</p>
+<section class="doc-section" id="other-checks">
+  <h2>Other checks</h2>
+  <span id="around"></span>
+  <p>Some checks come before these four: what the disc's bytes are, and which routine a Rust function implements. <a href="verification-ladder.html">The verification ladder</a> lists all the checks in order.</p>
+  <p>Others test the port without comparing it with the original:</p>
+  <ul class="bullets">
+    <li>the <a href="full-game-ladder.html">full-game ladder</a> (New Game to credits on pad input alone);</li>
+    <li>the <a href="soak-harness.html">soak harness</a> (seeded random play looking for panics and softlocks);</li>
+    <li><a href="host-drift.html">host drift</a>, its <a href="host-drift.html#host-pair">host pair run</a> and the <a href="frame-hash.html">browser frame hash</a> (the window and the page running one engine the same way);</li>
+    <li><a href="determinism-replay.html">record / replay</a> (the same input twice gives the same bytes);</li>
+    <li>the <a href="frame-bench.html#cost-ratchet">cost ratchet</a> (draws and allocations per frame, counted, not timed).</li>
+  </ul>
+  <p><a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every check with what it covers and what it does not.</p>
+</section>
+
+<section class="doc-section" id="words">
+  <h2>Terms</h2>
+  <span id="terms"></span>
+  <p>The <a href="../reference/glossary.html">glossary</a> has the full list.</p>
+  <dl class="kv terms">
+    <dt>Save state</dt><dd>An emulator's snapshot of the running retail game: its RAM and its video memory (VRAM). The project keeps a library of them.</dd>
+    <dt>Kernel</dt><dd>A Rust function that holds one of the game's rules on its own, so a test can call it directly beside the retail routine it ports.</dd>
+    <dt>R3000</dt><dd>The PlayStation's CPU. The interpreter executes retail's machine code directly.</dd>
+    <dt>Vsync</dt><dd>One refresh of the display. Recordings take one row per vsync.</dd>
+    <dt>libsnd, SPU</dt><dd>Sony's sound library, which the game links, and the PlayStation's sound chip.</dd>
+    <dt>Ratchet</dt><dd>A committed baseline that a run is compared against. The run fails when a score falls below it.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">

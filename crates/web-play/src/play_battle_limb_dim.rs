@@ -163,7 +163,7 @@ impl LegaiaRuntime {
     /// Battle mesh `i`'s packet-colour stream with the limb dimming applied
     /// (the rest stream when nothing dims), then flattened to each
     /// primitive's first corner when the body draws on handler bank 2
-    /// (`BattleActorDrawPlan::apply_flat_bank_colours`, as the native window
+    /// (`battle_body_blend::apply_flat_bank_rgba`, as the native window
     /// does; a body the table renderer draws keeps its corners) - same layout as `play_battle_actor_flat_rgba`. Empty when the
     /// mesh has no stream.
     pub fn play_battle_actor_limb_rgba(&self, i: u32) -> Vec<u8> {
@@ -192,8 +192,12 @@ impl LegaiaRuntime {
                 .battle_render
                 .as_ref()
                 .and_then(|b| b.actor_indices(i as usize))
+            && blend.flat_bank()
         {
-            blend.apply_flat_bank_colours(out.as_chunks_mut::<4>().0, indices);
+            legaia_engine_battle::battle_body_blend::apply_flat_bank_rgba(
+                out.as_chunks_mut::<4>().0,
+                indices,
+            );
         }
         if let Some(word) = self.lit_row_word(i) {
             self.shade_lit_rows(i, word, &mut out);

@@ -166,6 +166,8 @@ The engine keys from `VabProgram::key_range_tones`, the first `key_tones` rows. 
 
 <a id="tone-attributes-the-engine-uses-and-the-ones-it-can-ignore"></a>
 
+For example, an invented bank uses only slots 0 and 5. It has two tone pages, so program 5 reads page 1. If tone 1 of that page covers keys 60 to 127 with `center` 72, a note on key 60 selects that tone, twelve keys below its centre, and `VabBank`'s pitch for it is `0x800`, half of the `0x1000` that plays a sample at 44.1 kHz.
+
 ## Tone attributes
 
 Each 32-byte tone (`VagAtr`) carries the standard Sony fields. A disc-wide census of every tone (424 banks, ~23k tones; `engine-audio/tests/real_vab_tone_attributes.rs`) fixes which the retail data actually populates:

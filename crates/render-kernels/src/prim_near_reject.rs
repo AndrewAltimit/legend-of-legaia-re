@@ -39,7 +39,7 @@ pub const NEAR_OTZ: i32 = 0x10;
 pub const PRIM_REF_FLOATS: usize = 13;
 
 /// One vertex's primitive-corner record. `n` (lane 3) is the corner count -
-/// `3` or `4` - or `0` when the vertex has no single owning primitive, which
+/// `3`, `4`, or `5` for a quad drawn both sides ([`MASKED_QUAD`]) - or `0` when the vertex has no single owning primitive, which
 /// the shaders read as "never reject".
 pub type PrimRef = [f32; PRIM_REF_FLOATS];
 
@@ -60,6 +60,38 @@ pub fn screen_z(view_depth: f32) -> i32 {
         return 0;
     }
     ((view_depth + SZ_FLOAT_SLACK).floor() as i64).clamp(0, 0xFFFF) as i32
+}
+
+/// The `SZ` of the model vertex `c` under the depth row `row` (a clip
+/// matrix's `w` row) at `sz_per_w` units each: `RTPS` floors the rotated
+/// vertex, over `q3.12` entries, apart from the matrix's whole translation.
+/// The twin of the vertex stages' `prim_sz` / `primSz`, so a primitive the
+/// host sorts links where one the stages place does. Whole entries over a
+/// whole vertex run in integers: four corners each read a unit up through
+/// [`SZ_FLOAT_SLACK`] move a sum past the next entry.
+pub fn corner_sz(row: [f32; 4], c: [f32; 3], sz_per_w: f32) -> i32 {
+    let row = row.map(|v| v * sz_per_w);
+    let t = f64::from((row[3] + SZ_FLOAT_SLACK).floor());
+    let q = [row[0] * 4096.0, row[1] * 4096.0, row[2] * 4096.0];
+    let whole = q.iter().all(|v| (v - v.round()).abs() < 0.03)
+        && c.iter().all(|v| (v - v.round()).abs() < 0.002);
+    let r = if whole {
+        let sum: i64 = q
+            .iter()
+            .zip(c)
+            .map(|(q, c)| q.round() as i64 * c.round() as i64)
+            .sum();
+        (sum >> 12) as f64
+    } else {
+        let sum: f32 = q
+            .iter()
+            .zip(c)
+            .map(|(q, c)| (q + 0.0625).floor() / 4096.0 * c)
+            .sum();
+        f64::from((sum + SZ_FLOAT_SLACK).floor())
+    };
+    // A corner with no number saturates low, as `screen_z`'s does.
+    (r + t).clamp(0.0, 65535.0) as i32
 }
 
 /// `AVSZ3` / `AVSZ4` over the corners' `SZ`, with the dispatcher's
@@ -114,6 +146,67 @@ pub fn shader_params_linked(
         (None, Some((sz_per_w, shift))) => [0.0, sz_per_w, shift as f32, NEAR_OTZ as f32],
         _ => shader_params(cut, span_h),
     }
+}
+
+/// The depth (`SZ`) the farthest corner of a primitive must reach for a wide
+/// clean frame to keep it past the polygon-size limit ([`keep_long`]).
+///
+/// A long panel beside the camera - the walls of `juui1`'s tunnel, for
+/// one - runs from behind the eye far into the
+/// scene, so its near corners are garbled and its span is past the limit.
+/// Retail skips it, and the hole mostly falls outside the 4:3 picture; a
+/// wider or pulled-back view shows it as a black wedge that comes and goes
+/// with the camera. What the limit is there to keep off (a pillar at the
+/// lens) stands wholly near the eye. The panels measured reach past `1200`.
+/// Shader twins: `PRIM_LONG_REACH`.
+pub const LONG_REACH_SZ: i32 = 1024;
+
+/// [`LONG_REACH_SZ`] for a wide view of a shot a script stages
+/// ([`LongReach::Sky`]). The script framed the shot against the limit, which
+/// keeps a room's near wall off the picture, so only a panel of a sky that
+/// far off stays. `korout`'s dome surrounds the bridge: the panel beside the
+/// lens is skipped, and a wide view of the shot showed black there.
+/// Shader twins: `PRIM_SKY_REACH`.
+pub const SKY_REACH_SZ: i32 = 8192;
+
+/// Which primitives past the polygon-size limit a clean frame keeps because
+/// it shows more of the scene than retail's (`field_view_window::long_reach`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LongReach {
+    /// None: retail's picture.
+    #[default]
+    Off,
+    /// Those reaching [`LONG_REACH_SZ`] ahead.
+    Panels,
+    /// Those reaching [`SKY_REACH_SZ`] ahead.
+    Sky,
+}
+
+/// [`shader_params`] for a frame that keeps the oversize primitives `reach`
+/// names. Carried in the near floor's lane: its sign, and a half on top for
+/// [`LongReach::Sky`]. A PSX-mode frame ignores it, and the near reject
+/// itself is unchanged.
+pub fn keep_long(params: [f32; 4], reach: LongReach) -> [f32; 4] {
+    let floor = match reach {
+        LongReach::Off => params[3],
+        LongReach::Panels => -params[3],
+        LongReach::Sky => -params[3] - 0.5,
+    };
+    [params[0], params[1], params[2], floor]
+}
+
+/// Whether [`keep_long`] keeps a primitive whose corners sit at
+/// `view_depths` past the polygon-size limit.
+pub fn long_kept(params: [f32; 4], view_depths: &[f32]) -> bool {
+    let reach = if params[3].fract() == 0.0 {
+        LONG_REACH_SZ
+    } else {
+        SKY_REACH_SZ
+    };
+    params[3] < 0.0
+        && view_depths
+            .iter()
+            .any(|&w| screen_z(w * params[1]) >= reach)
 }
 
 /// The view depth (clip `w`) that `buckets` ordering-table slots span under
@@ -470,9 +563,16 @@ pub fn projection_aspect_fix(vp: &[f32; 16], h: f32) -> f32 {
 /// every primitive touching such a vertex is written with `n = 0` and is never
 /// rejected, which keeps a shared edge from tearing.
 pub fn prim_corner_refs(positions: &[[f32; 3]], indices: &[u32]) -> Vec<PrimRef> {
-    prim_corner_plan(positions.len(), indices)
-        .iter()
-        .map(|&entry| prim_corner_ref(entry, positions))
+    let plan = prim_corner_plan(positions.len(), indices);
+    let mut marks = vec![0; plan.len()];
+    mark_masked_quads(&plan, indices, positions, &mut marks);
+    plan.iter()
+        .zip(marks)
+        .map(|(&entry, mark)| {
+            let mut rec = prim_corner_ref(entry, positions);
+            rec[3] = prim_ref_count_lane(rec[3], mark);
+            rec
+        })
         .collect()
 }
 
@@ -548,6 +648,20 @@ pub fn prim_corner_plan_into(
         groups.push(([a[0], a[1], a[2], 0], 3));
         i += 1;
     }
+    // A primitive and its reversed twin are two draws of one packet, so both
+    // records hold the corners in the packet's order, the order a mesh writes
+    // its vertices in (a mirrored copy turns its triangles round, not its
+    // vertices): the walks break ties by it.
+    for g in 1..groups.len() {
+        let (first, twin) = (groups[g - 1], groups[g]);
+        if first.1 == twin.1 && is_reversed_twin(&first.0, &twin.0, twin.1) {
+            for (corners, _) in &mut groups[g - 1..=g] {
+                if corners[1] > corners[2] {
+                    corners.swap(1, 2);
+                }
+            }
+        }
+    }
     // A vertex owned by more than one primitive disqualifies all of them.
     let owner = &mut scratch.owner;
     owner.clear();
@@ -579,6 +693,19 @@ pub fn prim_corner_plan_into(
             plan[v as usize] = rec;
         }
     }
+}
+
+/// Whether the `n` corners `twin` are `first`'s one constant further on in the
+/// vertex list with the middle two swapped: a mesh that writes a primitive
+/// drawn both sides once a winding (`engine-scene-host`'s
+/// `backdrop_shell_mesh`).
+fn is_reversed_twin(first: &[u32; 4], twin: &[u32; 4], n: u8) -> bool {
+    let step = twin[0].wrapping_sub(first[0]);
+    let at = |v: u32| v.wrapping_add(step);
+    step != 0
+        && twin[1] == at(first[2])
+        && twin[2] == at(first[1])
+        && (n < 4 || twin[3] == at(first[3]))
 }
 
 /// The ordinal of each vertex's primitive in its mesh, in draw order, and how
@@ -618,6 +745,78 @@ pub fn prim_link_ordinals_into(plan: &[[u32; 5]], indices: &[u32], ordinals: &mu
     next
 }
 
+/// The bit of a link ordinal that marks its vertex's quad as one drawn both
+/// sides ([`mark_masked_quads`]); [`prim_ref_count_lane`] reads it.
+pub const MASKED_QUAD: u32 = 1 << 31;
+
+/// Set [`MASKED_QUAD`] on the ordinal of every vertex of a quad that is
+/// followed by its own reversed twin, and of the twin: how a mesh writes a
+/// primitive retail draws under the double-sided `NCLIP` mask
+/// (`engine-scene-host`'s `backdrop_shell_mesh`). The twin's corners are the
+/// quad's, one constant further on in the vertex list; its triangles take the
+/// middle two the other way round, and the two records do not
+/// ([`prim_corner_plan_into`]).
+///
+/// A flat textured one drops whole when its first half has no area on screen
+/// ([`masked_flat_quad_dropped`]). A host marks after it places the ordinals.
+pub fn mark_masked_quads(
+    plan: &[[u32; 5]],
+    indices: &[u32],
+    positions: &[[f32; 3]],
+    ordinals: &mut [u32],
+) {
+    let tris = indices.as_chunks::<3>().0;
+    let mut i = 0;
+    while i + 3 < tris.len() {
+        let rec = |t: usize| plan.get(tris[t][0] as usize).copied().unwrap_or([0; 5]);
+        let quad = rec(i);
+        if quad[4] != 4 {
+            i += 1;
+            continue;
+        }
+        let twin = rec(i + 2);
+        let [a, b, c, d, _] = quad;
+        let step = twin[0].wrapping_sub(a);
+        let paired = twin[4] == 4
+            && step != 0
+            && tris[i + 2] == [0, 2, 1].map(|k| tris[i][k].wrapping_add(step))
+            && [b, c, d].map(|v| v.wrapping_add(step)) == [twin[1], twin[2], twin[3]]
+            && [a, b, c, d].iter().all(|&v| {
+                let at = |v: u32| positions.get(v as usize);
+                at(v).is_some() && at(v) == at(v.wrapping_add(step))
+            });
+        if !paired {
+            i += 2;
+            continue;
+        }
+        for &v in quad[..4].iter().chain(&twin[..4]) {
+            if let Some(o) = ordinals.get_mut(v as usize) {
+                *o |= MASKED_QUAD;
+            }
+        }
+        i += 4;
+    }
+}
+
+/// Whether the flat-textured quad leaf drops a quad drawn under the
+/// double-sided mask, from its first three corners' packet points: only when
+/// they span no area.
+///
+/// The leaf tests the first half's `NCLIP` area and, unless it is above zero,
+/// the second's, each `and`ed with the dispatcher's mask first: `blez` at
+/// `0x80044E78`, `bgez` to the exit at `0x80044EAC`. Under the double-sided
+/// mask `0x7FFFFFFF` an area is never negative, so one of zero falls through
+/// to a second test that always leaves. The Gouraud leaves branch the other
+/// way on a tie and keep such a quad.
+///
+/// Both hosts' vertex stages hold the same test (`masked_flat_quad_dropped`,
+/// `maskedFlatQuadDropped`) on a PSX-mode frame.
+///
+/// REF: FUN_80044DC8 (the winding test of a masked quad)
+pub fn masked_flat_quad_dropped(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> bool {
+    nclip(a, b, c) & 0x7FFF_FFFF == 0
+}
+
 /// Ordinals per unit of a [`PrimRef`]'s count lane: the lane holds
 /// `n + ordinal / PRIM_ORDINAL_SCALE` ([`prim_ref_count_lane`]), so the
 /// fraction stays under a half up to a million primitives and every test of
@@ -626,12 +825,14 @@ pub fn prim_link_ordinals_into(plan: &[[u32; 5]], indices: &[u32], ordinals: &mu
 pub const PRIM_ORDINAL_SCALE: f32 = 2_097_152.0;
 
 /// A [`PrimRef`]'s count lane carrying its primitive's link ordinal
-/// ([`prim_link_ordinals`]). `n = 0` stays `0`.
+/// ([`prim_link_ordinals`]), a [`MASKED_QUAD`]'s count one up at `5`. `n = 0`
+/// stays `0`.
 pub fn prim_ref_count_lane(n: f32, ordinal: u32) -> f32 {
     if n < 2.5 {
         return n;
     }
-    n + ordinal.min(0x7_FFFF) as f32 / PRIM_ORDINAL_SCALE
+    let masked = if ordinal & MASKED_QUAD != 0 { 1.0 } else { 0.0 };
+    n + masked + (ordinal & !MASKED_QUAD).min(0x7_FFFF) as f32 / PRIM_ORDINAL_SCALE
 }
 
 /// The ordering-table entry a primitive links at, from its corners' view
@@ -643,7 +844,11 @@ pub fn ot_entry(view_depths: &[f32], far_corner: bool, sz_per_w: f32, ot_shift: 
     for (s, &w) in sz.iter_mut().zip(view_depths) {
         *s = screen_z(w * sz_per_w);
     }
-    let sz = &sz[..n];
+    ot_entry_sz(&sz[..n], far_corner, ot_shift)
+}
+
+/// [`ot_entry`] from the corners' `SZ` ([`corner_sz`]).
+pub fn ot_entry_sz(sz: &[i32], far_corner: bool, ot_shift: u32) -> i32 {
     if far_corner {
         return (sz.iter().copied().max().unwrap_or(0) >> ot_shift) >> 2;
     }
@@ -653,6 +858,35 @@ pub fn ot_entry(view_depths: &[f32], far_corner: bool, sz_per_w: f32, ot_shift: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Korb battle's backdrop wall in `kor_party_vahn`'s closing shot:
+    /// four corners whose sum is `40191`, on entry `627` with the mist behind
+    /// it. The third corner's product is `7065.989`; read a unit up, the wall
+    /// went to `628` and the mist drew over it.
+    #[test]
+    fn a_product_just_under_a_unit_keeps_its_entry() {
+        let row = [
+            14268.0 / 4096.0,
+            3196.0 / 4096.0,
+            7372.0 / 4096.0,
+            3544.9016,
+        ];
+        let wall = [
+            [542.0, 0.0, 2253.0],
+            [542.0, -967.0, 2253.0],
+            [1081.0, 0.0, 2253.0],
+            [1081.0, -967.0, 2253.0],
+        ];
+        let sz = wall.map(|c| corner_sz(row, c, 1.0));
+        assert_eq!(sz, [9486, 8732, 11364, 10609]);
+        assert_eq!(ot_entry_sz(&sz, false, 2), 627);
+        assert_eq!(corner_sz([f32::NAN; 4], wall[0], 1.0), 0);
+        assert_eq!(corner_sz([0.0, 0.0, -1.0, 0.0], wall[0], 1.0), 0);
+        // Off the grid: entries floor to q3.12, the sum and the translation
+        // each to a whole unit.
+        let off = corner_sz([1.00013, 0.0, 0.0, 10.75], [100.5, 0.0, 0.0], 1.0);
+        assert_eq!(off, 110);
+    }
 
     /// A 4:3 view (or none) keeps the PSX screen's 320 (staged as `0`); a
     /// widened native target is its own width at 240 lines.
@@ -688,6 +922,68 @@ mod tests {
             }
         }
         assert_eq!(prim_ref_count_lane(0.0, 9), 0.0);
+    }
+
+    /// A quad and its reversed twin are marked, whichever primitives stand
+    /// round them; a quad beside another quad, a twin that moved and a
+    /// triangle pair are not. The lane then counts `5` over the same ordinal.
+    #[test]
+    fn a_quad_beside_its_reversed_twin_is_marked() {
+        let quad = [
+            [0.0, 0.0, 0.0],
+            [9.0, 0.0, 0.0],
+            [0.0, 9.0, 0.0],
+            [9.0, 9.0, 1.0],
+        ];
+        // A triangle, a lone quad, then a quad and its twin.
+        let mut pos = vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 0.0]];
+        for _ in 0..3 {
+            pos.extend(quad);
+        }
+        let fwd = |b: u32| [b, b + 1, b + 2, b + 1, b + 3, b + 2];
+        let rev = |b: u32| [b, b + 2, b + 1, b + 1, b + 2, b + 3];
+        let mut idx = vec![0, 1, 2];
+        idx.extend(fwd(3));
+        idx.extend(fwd(7));
+        idx.extend(rev(11));
+        let marked = |pos: &[[f32; 3]], idx: &[u32]| -> Vec<bool> {
+            let refs = prim_corner_refs(pos, idx);
+            refs.iter().map(|r| r[3] == 5.0).collect()
+        };
+        let want: Vec<bool> = (0..15).map(|v| v >= 7).collect();
+        assert_eq!(marked(&pos, &idx), want);
+        let mut moved = pos.clone();
+        moved[14][2] += 1.0;
+        assert!(marked(&moved, &idx).iter().all(|m| !m));
+        assert!(marked(&pos, &idx[..15]).iter().all(|m| !m));
+        // Both records are the packet's, whichever of the two is turned, so
+        // both draws walk one outline.
+        let mut turned = rev(0).to_vec();
+        turned.extend(fwd(4));
+        assert!(marked(&pos[3..11], &turned).iter().all(|&m| m));
+        let plan = prim_corner_plan(8, &turned);
+        assert_eq!((plan[0], plan[4]), ([0, 1, 2, 3, 4], [4, 5, 6, 7, 4]));
+        let refs = prim_corner_refs(&pos, &idx);
+        assert_eq!(refs[7], refs[11]);
+        let plan = prim_corner_plan(6, &[0, 1, 2, 3, 5, 4]);
+        assert_eq!(plan[4], [3, 4, 5, 5, 3]);
+        // Two triangles, each beside its twin.
+        let tris = [0, 1, 2, 3, 5, 4];
+        let tri_pos = [pos[0], pos[1], pos[2], pos[0], pos[1], pos[2]];
+        assert!(marked(&tri_pos, &tris).iter().all(|m| !m));
+
+        let lane = prim_ref_count_lane(4.0, 0x7_FFFF | MASKED_QUAD);
+        assert_eq!(lane.floor(), 5.0);
+        assert_eq!((lane.fract() * PRIM_ORDINAL_SCALE) as u32, 0x7_FFFF);
+    }
+
+    /// Only a first half of no area drops a masked quad, whichever way it
+    /// winds.
+    #[test]
+    fn a_masked_flat_quad_drops_on_an_edge_on_first_half() {
+        assert!(masked_flat_quad_dropped([199, 18], [177, 18], [231, 18]));
+        assert!(!masked_flat_quad_dropped([199, 18], [177, 18], [231, 19]));
+        assert!(!masked_flat_quad_dropped([199, 18], [231, 19], [177, 18]));
     }
 
     /// A battle entry is sixteen `SZ` of mean depth: a triangle and a quad of

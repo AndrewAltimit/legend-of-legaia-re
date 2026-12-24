@@ -11,7 +11,7 @@
 //! or longer when its own cost runs past it.
 //!
 //! The venue's frames sit either side of the `0x1FF` rung, so the step moves
-//! with the phase. PCSX-Redux films of `minigame_fishing_retail_shore` with
+//! with the phase and with the venue. PCSX-Redux films of `minigame_fishing_retail_shore` with
 //! the ring beside the pond's words read each frame's entry: the shore
 //! `578..635`, the hub menu `589..650`, the wind-up `590` (step `3`); the
 //! power meter `488..504` and the flight `495..510`, which fall to step `2`
@@ -23,7 +23,11 @@
 //! fight, which seats one a frame, sits at `680..714`; the catch close-up's frames
 //! run past `0x2D0` (step `4`, spans of `5..6` vsyncs: the frame runner prices
 //! `minigame_fishing_retail_catch_lift`'s driver at `1241..1319` hblanks);
-//! the plate `501..516` (step `2`).
+//! the plate `501..516` (step `2`). That shore is Vidna's; Buma's frames cost
+//! `33..62` less phase by phase ([`BUMA_WORK`]), so three rings leave its
+//! line on step `2` where they lift Vidna's to `3`. Every figure is the
+//! recompiler core's: the interpreter a breakpoint film runs on stores about
+//! `8` more a frame, which alone lifts Vidna's flight past `511`.
 //!
 //! [`PondPacer`] runs that law over [`frame_work`]'s price of each frame.
 //!
@@ -45,20 +49,67 @@ pub const FRAME_END_HBLANKS: u32 = 6;
 /// (`li v0,2` / `sw v0,-0x4628(v1)` at `0x801CF33C..0x801CF344`).
 pub const POND_STEP_FLOOR: u8 = 2;
 
-/// A frame on the shore (states `0xA..0xC`, the no-lure screen) and through
-/// the wind-up: the venue, the party and the HUD (`578..636` on the films).
-pub const SHORE_WORK: u32 = 588;
-/// A frame with the hub menu up (states `0x64..0x7A`, `589..650`).
-pub const HUB_WORK: u32 = 610;
-/// The cast wind-up `0xD` (`587..592`).
-pub const WIND_UP_WORK: u32 = 590;
-/// The power meter `0x14` (`488..504`).
-pub const POWER_WORK: u32 = 495;
-/// The lure in flight `0x15` (`495..510`).
-pub const FLIGHT_WORK: u32 = 504;
-/// The lure in the water `0x19` with no lure ring live (`487..489` on a long
-/// cast, `494..496` on a short one).
-pub const WATER_WORK: u32 = 490;
+/// What each phase's frame costs at one venue, in PCSX-Redux hblanks. The two
+/// ponds draw different ground, so they price apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VenueWork {
+    /// A frame on the shore (states `0xA..0xC`, the no-lure screen).
+    pub shore: u32,
+    /// A frame with the hub menu up (states `0x64..0x7A`).
+    pub hub: u32,
+    /// The cast wind-up `0xD`.
+    pub wind_up: u32,
+    /// The power meter `0x14`.
+    pub power: u32,
+    /// The lure in flight `0x15`.
+    pub flight: u32,
+    /// The lure in the water `0x19` with no lure ring live.
+    pub water: u32,
+    /// The plate's first frames after the lift seats it (sub-state `2`, then
+    /// the showcase states `0x20` / `0x21` as the camera cuts and tilts). The
+    /// ring clamps the run past `0x2D0`; `740` stands for those.
+    pub plate_open: &'static [u32],
+    /// The plate held (state `0x22`).
+    pub plate: u32,
+}
+
+/// Buma (`DAT_801D90D0 == 0`), off films of its shore, hub, a reeled wait and
+/// a catch: shore `532..543`, hub `541..564`, wind-up `528..546`, meter
+/// `454..465`, flight `460..463`, idle line `457..460`, plate `449..461`.
+pub const BUMA_WORK: VenueWork = VenueWork {
+    shore: 541,
+    hub: 548,
+    wind_up: 541,
+    power: 455,
+    flight: 460,
+    water: 458,
+    plate_open: &[
+        610, 614, 740, 740, 740, 740, 740, 740, 740, 740, 704, 667, 610, 573, 572, 534, 485,
+    ],
+    plate: 450,
+};
+
+/// Vidna (`DAT_801D90D0 == 1`): shore `578..636`, hub `589..650`, wind-up
+/// `587..592`, meter `488..504`, flight `495..510`, idle line `487..489` on a
+/// long cast and `494..496` on a short one, plate `501..516`.
+pub const VIDNA_WORK: VenueWork = VenueWork {
+    shore: 588,
+    hub: 610,
+    wind_up: 590,
+    power: 495,
+    flight: 504,
+    water: 490,
+    plate_open: &[
+        637, 645, 740, 740, 740, 740, 740, 740, 740, 740, 740, 717, 662, 620, 582, 544,
+    ],
+    plate: 503,
+};
+
+/// The table of venue `venue` (`DAT_801D90D0`).
+pub const fn venue_work(venue: usize) -> &'static VenueWork {
+    if venue == 0 { &BUMA_WORK } else { &VIDNA_WORK }
+}
+
 /// What a hooked fish adds to a water frame past its rings: the fish's
 /// actor and the catch HUD (fitted with [`LURE_RING_WORK`] and
 /// [`LURE_RING_LIFE`] over a reeled wait and a fight).
@@ -72,31 +123,25 @@ pub const LURE_RING_WORK: u32 = 10;
 pub const LURE_RING_LIFE: u16 = 60;
 /// The landing's splash parts beside its ring, priced as rings: a short
 /// cast's landing frames store `526`, then `513` for six frames, over a
-/// water frame of `495`. The fit of [`WATER_WORK`], [`LURE_RING_WORK`],
+/// water frame of `495`. The fit of Vidna's
+/// [`VenueWork::water`], [`LURE_RING_WORK`],
 /// [`LURE_RING_LIFE`] and this over three films of reeled waits, fights and
-/// idle lines calls the next frame's step right on `95%` of the water frames.
+/// idle lines calls the next frame's step right on `95%` of the water frames;
+/// the same three over Buma's water price call `95%` of its films' frames.
 pub const LANDING_SPLASH_RINGS: usize = 2;
 /// The catch close-up (state `0x1E`, line-actor sub-state `4`): the frame
 /// runner prices its driver at `1241..1319` hblanks, the ring keeps `0x2BC`
 /// and the films span its frames `5..6` vsyncs.
 pub const CLOSE_UP_WORK: u32 = 1250;
-/// The plate's first frames after the lift seats it (sub-state `2`, then the
-/// showcase states `0x20` / `0x21` as the camera cuts and tilts), from the
-/// films' ring.
-pub const PLATE_OPEN_WORK: [u32; 16] = [
-    637, 645, 740, 740, 740, 740, 740, 740, 740, 740, 740, 717, 662, 620, 582, 544,
-];
-/// The plate held (state `0x22`, `501..516`).
-pub const PLATE_WORK: u32 = 503;
-
 /// What one pond frame's own work costs, in PCSX-Redux hblanks with the
 /// vblank interrupt: what the ring stores for it.
 ///
-/// `phase` is the phase the frame ran in, `hub` whether the hub menu owned
+/// `at` is the venue's table, `phase` is the phase the frame ran in, `hub` whether the hub menu owned
 /// it, `lifting` whether the catch's lift (the close-up) ran, `plate_frame`
 /// the frame's ordinal on the plate once the lift has seated it, and
 /// `live_rings` the lure rings alive at the frame's end.
 pub fn frame_work(
+    at: &VenueWork,
     phase: PondPhase,
     hub: bool,
     lifting: bool,
@@ -104,21 +149,22 @@ pub fn frame_work(
     live_rings: u32,
 ) -> u32 {
     if hub {
-        return HUB_WORK;
+        return at.hub;
     }
     let rings = live_rings * LURE_RING_WORK;
     match phase {
-        PondPhase::Idle | PondPhase::NoLure => SHORE_WORK,
-        PondPhase::WindUp => WIND_UP_WORK,
-        PondPhase::Power => POWER_WORK,
-        PondPhase::Flight => FLIGHT_WORK + rings,
-        PondPhase::Waiting | PondPhase::Snapped => WATER_WORK + rings,
-        PondPhase::Hooked => WATER_WORK + HOOKED_WORK + rings,
+        PondPhase::Idle | PondPhase::NoLure => at.shore,
+        PondPhase::WindUp => at.wind_up,
+        PondPhase::Power => at.power,
+        PondPhase::Flight => at.flight + rings,
+        PondPhase::Waiting | PondPhase::Snapped => at.water + rings,
+        PondPhase::Hooked => at.water + HOOKED_WORK + rings,
         PondPhase::Landed if lifting => CLOSE_UP_WORK,
-        PondPhase::Landed => PLATE_OPEN_WORK
+        PondPhase::Landed => at
+            .plate_open
             .get(plate_frame as usize)
             .copied()
-            .unwrap_or(PLATE_WORK),
+            .unwrap_or(at.plate),
     }
 }
 
@@ -170,6 +216,12 @@ impl PondPacer {
     /// The step the next frame runs on (`DAT_1F800393`).
     pub fn step(&self) -> u8 {
         self.step
+    }
+
+    /// Stand on `step` for the frame about to run
+    /// ([`super::PondSession::seat_frame`]).
+    pub(super) fn seat_step(&mut self, step: u8) {
+        self.step = step;
     }
 
     /// The newest ring entry: what the last frame stored.
@@ -238,7 +290,7 @@ mod tests {
     #[test]
     fn the_shore_runs_at_step_three() {
         let mut p = PondPacer::default();
-        let w = frame_work(PondPhase::Idle, false, false, 0, 0);
+        let w = frame_work(&VIDNA_WORK, PondPhase::Idle, false, false, 0, 0);
         assert!(run(&mut p, w, 20).iter().all(|&(s, st)| s >= 2 && st == 3));
     }
 
@@ -247,8 +299,16 @@ mod tests {
     #[test]
     fn the_meter_falls_to_the_floor_sixteen_frames_on() {
         let mut p = PondPacer::default();
-        run(&mut p, frame_work(PondPhase::WindUp, false, false, 0, 0), 5);
-        let steps = run(&mut p, frame_work(PondPhase::Power, false, false, 0, 0), 20);
+        run(
+            &mut p,
+            frame_work(&VIDNA_WORK, PondPhase::WindUp, false, false, 0, 0),
+            5,
+        );
+        let steps = run(
+            &mut p,
+            frame_work(&VIDNA_WORK, PondPhase::Power, false, false, 0, 0),
+            20,
+        );
         assert!(steps[..15].iter().all(|s| s.1 == 3));
         assert!(steps[15..].iter().all(|s| s.1 == 2));
     }
@@ -258,7 +318,16 @@ mod tests {
     #[test]
     fn the_rings_set_the_waiting_lines_step() {
         let mut p = PondPacer::default();
-        let water = |p: &PondPacer| frame_work(PondPhase::Waiting, false, false, 0, p.live_rings());
+        let water = |p: &PondPacer| {
+            frame_work(
+                &VIDNA_WORK,
+                PondPhase::Waiting,
+                false,
+                false,
+                0,
+                p.live_rings(),
+            )
+        };
         for _ in 0..20 {
             let w = water(&p);
             let span = p.end_frame(w);
@@ -280,7 +349,14 @@ mod tests {
         let mut entries = Vec::new();
         for _ in 0..60 {
             p.seat_rings(1);
-            let w = frame_work(PondPhase::Hooked, false, false, 0, p.live_rings());
+            let w = frame_work(
+                &VIDNA_WORK,
+                PondPhase::Hooked,
+                false,
+                false,
+                0,
+                p.live_rings(),
+            );
             let span = p.end_frame(w);
             (0..span).for_each(|_| p.vsync());
             entries.push(w);
@@ -294,8 +370,24 @@ mod tests {
     #[test]
     fn the_close_up_steps_at_four() {
         let mut p = PondPacer::default();
-        let steps = run(&mut p, frame_work(PondPhase::Landed, false, true, 0, 0), 4);
+        let steps = run(
+            &mut p,
+            frame_work(&VIDNA_WORK, PondPhase::Landed, false, true, 0, 0),
+            4,
+        );
         assert!(steps.iter().all(|&(s, st)| s == 5 && st == 4));
         assert_eq!(p.newest(), 0x2BC);
+    }
+
+    /// Buma's idle line and its landing hold the floor, where Vidna's landing
+    /// lifts to `3`; six live rings lift Buma too.
+    #[test]
+    fn buma_needs_more_rings_to_lift_its_line() {
+        let step = |at: &VenueWork, rings| {
+            step_of_cost(frame_work(at, PondPhase::Waiting, false, false, 0, rings))
+        };
+        assert_eq!((step(venue_work(0), 0), step(venue_work(1), 0)), (2, 2));
+        assert_eq!((step(venue_work(0), 3), step(venue_work(1), 3)), (2, 3));
+        assert_eq!(step(venue_work(0), 6), 3);
     }
 }

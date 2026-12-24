@@ -229,10 +229,24 @@ confirms the page and the remaining inputs:
   (`elapsed != 0`) is the same "not the first frame" signal.
 - The FT4 handler's near cutoff reads scratch `0x1F80037E = 0x10`, applied to the `AVSZ4`
   result.
-- `ZSF4` is `0x400` (shift word zero), so a primitive's OT depth is the plain four-corner SZ
-  average.
+- `ZSF4` is `0x400 >> s` with `s` the scratch byte `0x1F8003A4`. That byte is `4` through the
+  whole transition (game mode `9`), where the field holds `3` and the fight `2`; two walk films read
+  it at the entry of `FUN_80043390` and `FUN_80044DC8` over the scatter, spin-up, curtain and swirl.
+  A primitive's OT depth is therefore its four-corner SZ average over `16`, and the near cutoff
+  drops every quad whose average is under `0x100`. The packet links at `OTZ & 0xFFFC` of the
+  table's bytes, a whole word.
 
 ### Port
+
+`battle_intro::tile_projection` holds the shift (`INTRO_OT_SHIFT`), the scale it gives and the
+link rule for every style. PCSX-Redux's software GPU drops a quad wider than the draw limit whole,
+where the console drops it a triangle at a time; the port keeps the console's rule and takes the
+emulator's only under the PCSX-Redux instrument.
+
+In retail mode `BattleIntro::draw_pass` draws one pass per game frame at the clock it finds and
+leaves that frame's step on it. The first pass belongs to the init's own frame and draws nothing,
+so the clock runs `0, 2, 5, 8` from a field at step `2`. With smooth motion on,
+`BattleIntro::advance_to` draws every vsync.
 
 `battle_intro_tiles::tile_face_quads` is the ten-primitive packet,
 `render-kernels::battle_intro::emit_tile` the projection + accept chain (with `euler_rot_psx` as

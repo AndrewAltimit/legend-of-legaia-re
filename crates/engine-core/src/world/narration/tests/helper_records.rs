@@ -102,6 +102,62 @@ fn a_spawned_record_takes_its_first_slice_in_the_frame_that_spawned_it() {
     assert_eq!(stepped(&w), [false, true]);
 }
 
+/// A clip that first slice restarts takes the bind's step and the frame's own
+/// tick, as retail's placement list is walked after the record: `eddoman`
+/// `P2[7]`'s `A2 15 0F` reads `32` at rate `8` and frame step `2`.
+#[test]
+fn a_clip_restarted_in_the_spawn_pass_takes_the_frames_tick_too() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let poke = [0xA2, 0x15, 0x02, 0x4A, 0x10, 0x00, 0x21];
+    let (mf, man) = man_with_p2_records(&[p2_record(&[], &poke)], 0, 0);
+    let mut w = World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.clock.game_tick_live = true;
+    w.clock.game_tick_fired = true;
+    w.clock.frame_step = 2;
+    w.locomotion.scene_clip_meta = vec![(40, false, 1); 2];
+    w.field_vm.channels = vec![FieldChannel {
+        placement_index: 4,
+        ctx: FieldCtx {
+            script_id: 0x15,
+            field_6a: 8,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    assert!(w.install_helper_record(&mf, &man, 0));
+    w.step_last_helper_in_spawn_pass();
+    let c = w
+        .npcs
+        .clip_cursors
+        .get(&4)
+        .expect("the poke binds the clip");
+    assert_eq!((c.anim_id, c.cursor), (2, 32));
+}
+
+/// A modal record whose first field frame runs ahead of it takes its first
+/// slice on the next game frame, not on the vsync behind the owed one.
+#[test]
+fn a_record_behind_an_owed_frame_waits_for_the_next_game_frame() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    let mut w = World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.clock.game_tick_live = true;
+    w.cutscene.record_frames_owed = 1;
+    w.cutscene.timeline = Some(CutsceneTimeline::new(vec![0x4A, 0xFF, 0x7F], 0));
+    let mut stepped = Vec::new();
+    for fired in [true, false, true] {
+        w.clock.game_tick_fired = fired;
+        w.step_cutscene_timeline();
+        stepped.push(w.cutscene.timeline.as_ref().is_some_and(|t| t.stepped));
+    }
+    assert_eq!(stepped, [false, false, true]);
+}
+
 #[test]
 fn helper_record_honors_c1_one_shot_gate() {
     // C1 blocks the spawn when ANY listed flag is set (the one-shot
@@ -231,4 +287,41 @@ fn an_ordinary_line_takes_the_rows_a_card_left_up() {
         }
     }
     panic!("the line never opened and closed (held {held}, boxed {boxed})");
+}
+
+/// A record that reaches its own end leaves the player where it put him, off
+/// the walkable floor or not: `town0e`'s epilogue parks the party there for
+/// the last shot. Only a record the frame cap cuts short re-seats him.
+#[test]
+fn a_finished_record_leaves_the_player_inside_a_wall() {
+    use crate::world::{FIELD_GRID_LEN, FIELD_GRID_STRIDE};
+    let (mf, man) = man_with_p2_records(&[p2_record(&[], &[0x2E, 0x1A])], 0, 0);
+    let mut w = World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    let mut grid = vec![0u8; FIELD_GRID_LEN];
+    for row in 60..70 {
+        for col in 60..70 {
+            grid[row * FIELD_GRID_STRIDE + col] = 0xF0;
+        }
+    }
+    w.load_field_collision_grid(&grid);
+    w.load_field_object_cells(&[0x00u8, 0x10].repeat(FIELD_GRID_LEN));
+    w.player_actor_slot = Some(0);
+    w.actors[0].active = true;
+    let parked = (65 * 128 + 64, 65 * 128 - 64);
+    (
+        w.actors[0].move_state.world_x,
+        w.actors[0].move_state.world_z,
+    ) = parked;
+    let spawn = (0xA40, 0xA40);
+    w.props.resolved_cold_spawn = Some(spawn);
+    assert_eq!(w.field_walk_component_size(parked.0, parked.1), 0);
+    assert!(w.field_collision_boxed_in(parked.0, parked.1, 64));
+    assert!(w.field_walk_component_size(spawn.0, spawn.1) > 0);
+
+    assert!(w.install_helper_record(&mf, &man, 0));
+    w.step_helper_contexts();
+    assert!(w.field_vm.helper_contexts.is_empty(), "the record ended");
+    let ms = &w.actors[0].move_state;
+    assert_eq!((ms.world_x, ms.world_z), parked);
 }

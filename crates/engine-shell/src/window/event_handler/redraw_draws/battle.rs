@@ -141,8 +141,12 @@ impl<'m> DrawCtx<'_, 'm> {
         let battle_ghost_uploads = &store.posed.battle_ghost_uploads;
         let DrawLists {
             draws,
+            color_draws,
             nclip_marks,
+            color_nclip_marks,
             order_marks,
+            color_order_marks,
+            color_ghost_marks,
             ..
         } = out;
         use legaia_engine_battle::battle_afterimage as ai;
@@ -151,7 +155,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // behind its body; the eye push is the stand-in a depth buffer needs.
         let by_link = self.r.prim_link_order_active();
         let eye = ai::camera_eye_from_vp(&actor_cam.to_cols_array()).filter(|_| !by_link);
-        for g in battle_ghost_uploads {
+        for (k, g) in battle_ghost_uploads.iter().enumerate() {
             if by_link {
                 order_marks.push((draws.len(), legaia_engine_render::DRAW_ORDER_FAR_BUCKETS));
             }
@@ -176,21 +180,32 @@ impl<'m> DrawCtx<'_, 'm> {
             // The walk's `+0x78 = 0x1000` (`0x800493D8`): the DPCS output is
             // the far colour whatever the prim's baked colour, so the cue
             // is a constant full weight toward the ghost colour.
+            let mvp = if g.exact {
+                self.cam
+            } else {
+                actor_cam * push * g.model
+            };
+            let cue = Some(legaia_engine_render::DrawCue {
+                far: ai::ghost_far_colour(g.color),
+                near_z: -1.0,
+                far_z: 0.0,
+                max_ir0: ai::ghost_ir0(self.r.psx_mode(), g.shattered),
+                blend: None,
+            });
             draws.push(SceneDraw {
                 mesh: &g.mesh,
-                mvp: if g.exact {
-                    self.cam
-                } else {
-                    actor_cam * push * g.model
-                },
-                cue: Some(legaia_engine_render::DrawCue {
-                    far: ai::ghost_far_colour(g.color),
-                    near_z: -1.0,
-                    far_z: 0.0,
-                    max_ir0: ai::ghost_ir0(self.r.psx_mode()),
-                    blend: None,
-                }),
+                mvp,
+                cue,
             });
+            if let Some(mesh) = g.color_mesh.as_ref() {
+                let at = color_draws.len();
+                if by_link {
+                    color_order_marks.push((at, legaia_engine_render::DRAW_ORDER_FAR_BUCKETS));
+                }
+                color_nclip_marks.push((at, g.nclip));
+                color_ghost_marks.push((at, k));
+                color_draws.push(ColorSceneDraw { mesh, mvp, cue });
+            }
         }
     }
 }

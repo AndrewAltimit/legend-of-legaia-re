@@ -1,0 +1,235 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; boss scripts</div>
+  <h1>Expansion packs: boss scripts</h1>
+  <p class="lede">A script replaces a pack monster&rsquo;s battle AI. The modder lists the moves it may use, when it changes phase, what it announces and whom it calls for help, and on each of its turns the script picks the action and the target. The moves are the retail monster&rsquo;s own swings and the retail game&rsquo;s spells, so the pack supplies only the decisions.</p>
+</header>
+
+<section class="doc-section" id="example">
+  <h2>One boss, start to finish</h2>
+  <p>A script is a table under a monster in <a href="expansion-pack-battle.html"><code>battle.toml</code></a>. This one is modelled on the Cinder Warden, a boss of the <a href="../guides/sample-pack.html">sample pack</a>, with a helper and a last stand added. Its two spells are Fire Breath (<code>0x25</code>) and Lava Breath (<code>0x46</code>). The figure shows the fight it makes:</p>
+<pre><code>[monsters.cinder_warden.script]
+target = "random"
+immune = ["sleep", "confuse", "stone"]
+last_stand = { line = "warden_last" }
+enrage = { when = { round = 15 }, line = "warden_inferno", attack = { mul = 1.25 } }
+
+[[monsters.cinder_warden.script.phases]]      # phase 1 opens the fight
+moves = [
+    { attack = 0, weight = 3 },               # the base monster's first swing
+    { spell = 0x25, weight = 1, cooldown = 2 },
+]
+
+[[monsters.cinder_warden.script.phases]]
+when = { hp_below_pct = 50 }
+line = "warden_rage"
+attack = { mul = 1.3 }
+summon = ["pyre_wisp"]
+moves = [
+    { attack = 2, hits = 2, weight = 3, target = "lowest_hp" },
+    { spell = 0x46, weight = 2, charge = true, charge_line = "warden_charge" },
+]</code></pre>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Cinder Warden&#x27;s fight against its HP. From 100 to 50 percent, phase 1: the first swing, or spell 0x25 on a two-turn cooldown. At 50 percent phase 2 begins with a line, attack times 1.3 and a Pyre Wisp called in. Its moves are a double swing at the weakest member and spell 0x46 announced a turn ahead. The enrage begins at round 15 whatever the HP. The first lethal blow leaves it at 1 HP.">
+      <defs><marker id="bs-ex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start dg-start" x="20" y="28">HP of the Cinder Warden, falling as the fight goes on</text>
+      <rect class="dg-node" x="20" y="48" width="400" height="130" rx="5"/>
+      <rect class="dg-node-accent" x="420" y="48" width="400" height="130" rx="5"/>
+      <rect class="dg-node-warn" x="820" y="48" width="40" height="130" rx="5"/>
+      <text class="dg-label dg-start dg-start" x="34" y="74">phase 1 opens the fight</text>
+      <text class="dg-label dg-start dg-start" x="434" y="74">phase 2: when hp_below_pct = 50</text>
+      <text class="dg-sub dg-start" x="34" y="104">3 in 4: swing 0</text>
+      <text class="dg-sub dg-start" x="34" y="128">1 in 4: Fire Breath, then two turns off</text>
+      <text class="dg-sub dg-start" x="434" y="104">line, attack x1.3, calls a Pyre Wisp</text>
+      <text class="dg-sub dg-start" x="434" y="128">3 in 5: swing 2, twice, at the lowest HP</text>
+      <text class="dg-sub dg-start" x="434" y="152">2 in 5: Lava Breath, announced a turn ahead</text>
+      <text class="dg-sub dg-start" x="20" y="200">100 %</text>
+      <text class="dg-sub dg-start" x="420" y="200">50 %</text>
+      <rect class="dg-node-ok" x="420" y="232" width="310" height="72" rx="5"/>
+      <text class="dg-label" x="575" y="263.5">enrage: when round = 15</text>
+      <text class="dg-sub" x="575" y="283.5">whatever the HP: line, attack x1.25</text>
+      <rect class="dg-node" x="20" y="232" width="360" height="72" rx="5"/>
+      <text class="dg-label" x="200" y="263.5">the whole fight</text>
+      <text class="dg-sub" x="200" y="283.5">immune to sleep, confuse and stone</text>
+      <rect class="dg-node-warn" x="750" y="232" width="112" height="72" rx="5"/>
+      <text class="dg-label" x="806" y="263.5">last stand</text>
+      <text class="dg-sub" x="806" y="283.5">once, at 1 HP</text>
+      <path class="dg-edge" d="M840 178 V230" marker-end="url(#bs-ex)"/>
+      <path class="dg-edge" d="M580 232 V180" marker-end="url(#bs-ex)"/>
+    </svg>
+    <figcaption>One script as a fight. Phases follow the monster's HP here; the enrage watches the round and applies over whichever phase stands; the last stand catches the first blow that would kill.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ul class="bullets"><li>100 to 50 % HP, phase 1: swing 0 three times in four, or spell <code>0x25</code> with a two-turn cooldown.</li><li>Below 50 %, phase 2: a line, attack &times;1.3, a Pyre Wisp called in; a double swing at the weakest member, or spell <code>0x46</code> announced a turn ahead.</li><li>From round 15, whatever the HP: the enrage, attack &times;1.25.</li><li>The first lethal blow leaves it at 1 HP.</li></ul></div>
+  <p>The lines are names from the pack&rsquo;s <a href="expansion-pack-quests.html#dialogtoml"><code>dialog.toml</code></a>. A pack monster without a script keeps its base monster&rsquo;s AI, and so does one whose script lists no phases; a fight with no scripted monster in it never reaches the script runtime.</p>
+</section>
+
+<section class="doc-section" id="script-keys">
+  <h2>The script table</h2>
+  <p>The <code>script</code> table itself takes five keys, all optional:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>target</code></td><td data-label="type">string</td><td data-label="default"><code>"random"</code></td><td>The script's targeting rule (<a href="#boss-picks">targets</a>).</td></tr>
+      <tr><td><code>[[...script.phases]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The phases, in order (<a href="#boss-phases">phases</a>).</td></tr>
+      <tr><td><code>enrage</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>A phase keyed on the round alone (<a href="#boss-enrage">enrage</a>).</td></tr>
+      <tr><td><code>immune</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Statuses that never take hold.</td></tr>
+      <tr><td><code>last_stand</code></td><td data-label="type">table</td><td data-label="default">unset</td><td><code>{ line }</code>: the first lethal blow holds at 1 HP.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="doc-section" id="turn">
+  <h2>What runs when</h2>
+  <p>The script runtime touches a fight at five points:</p>
+  <ol class="steps">
+    <li><b>Round opens</b><span>phase checks for every scripted seat; pending summons take free seats &middot; <code>World::expansion_boss_round_start</code></span></li>
+    <li><b>Its turn</b><span>phase checks again, then the pick: a due charged move, or one weighted draw &middot; <code>World::expansion_boss_pick</code></span></li>
+    <li><b>Charge</b><span>a telegraphed pick spends the turn; its banner stands &middot; <code>MonsterAction::Wait</code></span></li>
+    <li><b>Act</b><span>a swing through the attack band, or a spell through the cast band &middot; the retail paths</span></li>
+    <li><b>Each frame</b><span>immunities stripped, banners dequeued, the last stand's catch-all &middot; <code>World::expansion_boss_frame</code></span></li>
+  </ol>
+</section>
+
+<section class="doc-section" id="boss-moves">
+  <h2>Moves</h2>
+  <p>A move is either one of the base monster's own swings or a spell from the disc's spell table; the script picks, the disc supplies the action.</p>
+  <ul class="bullets">
+    <li><code>attack = n</code> is the <code>n</code>th (0-based) swing of the base monster's attack list: its archive swing records, the entries the retail picker rolls over (tags <code>0x0C..=0x1F</code> with an AGL cost, listed by <code>asset monster-archive --id N</code> and by the workbench's swing picker). The move stages that entry through the ordinary attack band, so the clip, the hit events and the swing's power byte are the disc's. <code>hits</code> chains the swing up to eight times in one turn.</li>
+    <li><code>spell = id</code> is a spell-table id, cast through the retail cast path as a pack monster's <code>spells</code> list is: MP debit, cast band, the move-power record and impact status. A capture-class special (a streamed cast module) resolves off the disc table as the retail monster AI's own scripted casts do. A cast the monster cannot afford from its live MP falls back to a physical strike, as in retail.</li>
+  </ul>
+  <p>A move never carries a number of its own. Its keys say which disc action to use and how the script picks it:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>attack</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>A swing index; a move sets <code>attack</code> or <code>spell</code>, never both.</td></tr>
+      <tr><td><code>spell</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>A spell-table id.</td></tr>
+      <tr><td><code>hits</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td><code>attack</code> only: chain the swing this many times, <code>1..=8</code>.</td></tr>
+      <tr><td><code>weight</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>Relative weight of the pick; zero is an error.</td></tr>
+      <tr><td><code>target</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The move's own targeting rule; unset, the phase's or the script's.</td></tr>
+      <tr><td><code>charge</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Telegraph the move: it lands a turn after it is picked.</td></tr>
+      <tr><td><code>charge_line</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The dialog line the charge banner shows; needs <code>charge</code>.</td></tr>
+      <tr><td><code>charge_sound</code></td><td data-label="type">sound ref</td><td data-label="default">unset</td><td>The sound the charge turn plays.</td></tr>
+      <tr><td><code>cooldown</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The monster's own turns before the move may be picked again.</td></tr>
+      <tr><td><code>ignore_mp</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td><code>spell</code> only: cast whatever MP is left, spending none.</td></tr>
+    </tbody>
+  </table>
+  <p>A swing index past the base's list, or a spell id the disc does not hold, makes that turn fall back to the retail pick. The disc-gated test <code>expansion_boss_script_disc</code> checks every sample-pack move against the disc.</p>
+</section>
+
+<section class="doc-section" id="boss-phases">
+  <h2>Phases</h2>
+  <p><code>phases</code> is an ordered list. The first opens the fight and takes no <code>when</code>. Each later one begins when any condition its <code>when</code> sets holds:</p>
+  <table class="keys">
+    <thead><tr><th><code>when</code> key</th><th>Type</th><th>Holds when</th></tr></thead>
+    <tbody>
+      <tr><td><code>hp_below_pct</code></td><td data-label="type">integer</td><td>The monster's HP is below this percent of its maximum.</td></tr>
+      <tr><td><code>round</code></td><td data-label="type">integer</td><td>The battle has reached this round (the first is <code>1</code>).</td></tr>
+      <tr><td><code>allies_down</code></td><td data-label="type">integer</td><td>At least this many monsters of the fight have fallen.</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li>Forward only: a monster healed back above a threshold stays in its phase.</li>
+    <li>When the checks run: as each round opens and at the top of each of the monster's turns; one check may begin several phases in order.</li>
+  </ul>
+  <p>A phase applies its changes once, as it begins:</p>
+  <table class="keys">
+    <thead><tr><th>Phase key</th><th>Type</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>line</code></td><td data-label="type">string</td><td>A pack dialog line shown as the battle banner.</td></tr>
+      <tr><td><code>moves</code></td><td data-label="type">list of tables</td><td>The weighted move list; a phase that lists none keeps the moves before it.</td></tr>
+      <tr><td><code>target</code></td><td data-label="type">string</td><td>The phase's targeting rule.</td></tr>
+      <tr><td><code>attack</code>, <code>defence</code>, <code>agility</code>, <code>speed</code>, <code>intelligence</code></td><td data-label="type">integer or <code>{ mul = x }</code></td><td>Set or scale the monster's live battle stat and its base half.</td></tr>
+      <tr><td><code>element</code></td><td data-label="type">integer</td><td>The monster's element (<code>0..=7</code>); the affinity matrix reads it as attacker and defender, so it changes what the monster resists.</td></tr>
+      <tr><td><code>heal_pct</code></td><td data-label="type">integer</td><td>Restores this percent of maximum HP.</td></tr>
+      <tr><td><code>summon</code></td><td data-label="type">list</td><td>Monsters seated into free monster seats at the next turn boundary (<a href="#boss-summons">summons</a>).</td></tr>
+      <tr><td><code>music</code>, <code>sound</code></td><td data-label="type">music ref, sound ref</td><td>Music that cross-fades in as the phase begins, and a sound played then (<a href="expansion-pack-audio.html#boss-music-phases-and-telegraphs">audio</a>).</td></tr>
+      <tr><td><code>flash</code></td><td data-label="type"><code>{ color, frames }</code></td><td>A full-screen flash of <code>color</code> fading out over <code>frames</code> (default <code>30</code>).</td></tr>
+      <tr><td><code>tint</code></td><td data-label="type"><code>{ color, frames, mode }</code></td><td>A colour held over the battle from this phase on, ramped in over <code>frames</code> (default <code>40</code>); <code>[0, 0, 0]</code> clears an earlier phase's.</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li>Tint modes: a tint is added (<code>mode = "add"</code>, a glow) or taken off (<code>"subtract"</code>, a shade).</li>
+    <li>Limits: a flash is <code>1..=600</code> frames and not black, a tint ramp at most <code>600</code> frames (validator errors).</li>
+    <li>Where they draw: the flash and the tint are the battle's own screen layer (<code>BattleRuntime::phase_screen</code>, the cutscene screen layer's type), drawn by both hosts with a cutscene's under the battle HUD text (<code>World::expansion_cutscene_screen</code>); the fight's end clears them.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="boss-picks">
+  <h2>Picks, targets and telegraphs</h2>
+  <ul class="bullets">
+    <li>The pick: each turn draws once from the battle RNG over the standing moves' <code>weight</code>s (no draw when only one move is ready), so a fight replays bit for bit.</li>
+    <li>Cooldowns: <code>cooldown</code> keeps a move out of the draw for that many of the monster's own turns; with every move cooling, the one nearest ready is used.</li>
+    <li>The target: <code>target</code> picks among the living party: <code>random</code> (one draw), <code>lowest_hp</code>, <code>highest_attack</code>, and <code>healer</code> (a member who knows an ally-side spell, the most MP first; with none, the most MP).</li>
+    <li>Order of precedence: a move's own rule comes first, then the phase's, then the script's (<code>random</code> by default). A spell whose shape is not one enemy - the whole party, an ally - keeps its shape's targets.</li>
+    <li>The telegraph: a move with <code>charge = true</code> is telegraphed: the turn it is picked the monster only gathers power, <code>charge_line</code> (or a generic "gathering power" line) stands as the banner, and <code>charge_sound</code> plays. On its next turn the move lands with no draw.</li>
+    <li>MP: a spell move casts through the retail cast path, which turns a cast the monster cannot afford into a swing. <code>ignore_mp = true</code> casts it whatever MP is left and spends none, so a scripted signature spell always lands; the validator refuses it on a swing.</li>
+    <li>How <code>ignore_mp</code> spends none: the pick tops the monster's MP up by the spell's cost, which the cast band's debit takes back.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="boss-enrage">
+  <h2>Enrage, immunities, last stand</h2>
+  <p>Three script-level tables apply across phases:</p>
+  <ul class="bullets">
+    <li><code>enrage</code> is a phase keyed on <code>when.round</code> alone that applies over whatever phase stands, once; its <code>moves</code>, when set, replace the phases' for the rest of the fight. With no <code>line</code> its banner reads "&lt;name&gt; is enraged!".</li>
+    <li><code>immune</code> lists statuses that never take hold (<code>venom</code>, <code>toxic</code>, <code>numb</code>, <code>sleep</code>, <code>confuse</code>, <code>rot</code>, <code>curse</code>, <code>stone</code>): every battle frame strips them, tracker entry and status-word bits, before anything reads them.</li>
+    <li><code>last_stand</code> holds the first lethal blow of the fight at 1 HP, with its <code>line</code> (or "&lt;name&gt; refuses to fall!") as the banner. The next lethal blow kills.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="boss-banners">
+  <h2>Banners</h2>
+  <p>Every line shows on the battle's timed-message line, the one the wave banner uses, for its hold (about two seconds). A banner raised while another stands queues behind it, so a phase change and a charge on one turn read one after the other.</p>
+  <p>A banner is one row: the line's first page, rows joined, and the validator warns past 40 characters.</p>
+  <p>Three banners have stock wording. Each reads a line of the pack's own <code>dialog.toml</code> when the pack has it, so a pack written in another language words them its way; without it the engine's English wording stands. In each, <code>&lt;name&gt;</code> reads as the boss's name.</p>
+  <table>
+    <thead><tr><th>Stock banner</th><th>Dialog line</th><th>Engine wording</th></tr></thead>
+    <tbody>
+      <tr><td>An enrage with no <code>line</code></td><td><code>boss_enraged</code></td><td><code>&lt;name&gt; is enraged!</code></td></tr>
+      <tr><td>A charge with no <code>charge_line</code></td><td><code>boss_charging</code></td><td><code>&lt;name&gt; is gathering power!</code></td></tr>
+      <tr><td>A last stand with no <code>line</code></td><td><code>boss_last_stand</code></td><td><code>&lt;name&gt; refuses to fall!</code></td></tr>
+    </tbody>
+  </table>
+<pre><code>[lines.boss_last_stand]
+text = "&lt;name&gt; ne tombe pas !"</code></pre>
+</section>
+
+<section class="doc-section" id="boss-summons">
+  <h2>Summons</h2>
+  <p>A summon takes a free monster seat - one whose monster has fallen, or one the layout has not yet used - through the wave seating path, at the next safe point:</p>
+  <ul class="bullets">
+    <li>a phase that changes as a round opens seats it before the initiative seed, so it acts in that round;</li>
+    <li>a phase that changes on the boss's own turn mid-round seats it as that turn ends, before the next actor is picked (the seam a wipe's wave arrives on), and it first acts the round after.</li>
+  </ul>
+  <p>Either way its mesh binds on both hosts and it joins the fight's spoils. When the summons need more seats than the layout has, the monster block widens and the standing monsters move to the wider layout's seats. A summon with no free seat (four standing) is dropped.</p>
+  <p>Summons fight in the same battle, so they count toward the <a href="expansion-pack-battle.html#one-version">one-version rule</a> with the formation's waves.</p>
+</section>
+
+<section class="doc-section" id="boss-validation">
+  <h2>Validation</h2>
+  <p><code>BattleSection::problems</code> refuses:</p>
+  <ul class="bullets">
+    <li>a first phase with a <code>when</code> or no moves, or a later phase with no <code>when</code>;</li>
+    <li>an <code>hp_below_pct</code> outside <code>1..=99</code>, a <code>round</code> of 0, or an <code>allies_down</code> of 0;</li>
+    <li><code>hp_below_pct</code> thresholds that do not fall phase by phase;</li>
+    <li>a move with both or neither of <code>attack</code> and <code>spell</code>;</li>
+    <li><code>hits</code> outside <code>1..=8</code> or without <code>attack</code>;</li>
+    <li>a zero <code>weight</code>;</li>
+    <li>a <code>charge_line</code> without <code>charge</code>, or an <code>ignore_mp</code> without <code>spell</code>;</li>
+    <li>an enrage keyed on anything but <code>round</code>;</li>
+    <li>an unknown summon, or more than four summons in a phase;</li>
+    <li>more than eight phases or twelve moves;</li>
+    <li>a duplicated immunity.</li>
+  </ul>
+  <p>Every <code>line</code> and <code>charge_line</code> must name a dialog line of the pack.</p>
+  <p class="hint">The <a href="../tooling/expansion-workbench.html">expansion workbench</a>'s battle tab edits scripts phase by phase, with the base monster's swings and the disc's spells in the move pickers.</p>
+</section>
+
+<section class="doc-section" id="code">
+  <h2>In the code</h2>
+  <p class="callout callout-provenance">Parser <code>legaia_expansion_format::boss_script</code>, kernel <code>legaia_engine_expansion::boss_script</code>, <code>World</code> hooks in <code>crates/engine-core/src/world/expansion_boss.rs</code>.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also"><span class="see-also-label">Pack pages</span> <a href="expansion-pack-battle.html">Battles and progression</a> &middot; <a href="expansion-pack-audio.html#boss-music-phases-and-telegraphs">Boss music and sounds</a> &middot; <a href="expansion-pack-quests.html">Quests and dialogue</a> &middot; <a href="expansion-pack-cutscenes.html">Cutscenes</a> &middot; <a href="../subsystems/battle.html">Battle</a></div>
+</section>

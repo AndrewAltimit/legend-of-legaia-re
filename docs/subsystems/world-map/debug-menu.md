@@ -215,7 +215,8 @@ are read from the instruction stream.
 It tests the two action buttons first, against the **held** mask `_DAT_8007B874` and the two
 configurable button masks at `0x800846D0` / `0x800846D4`. Either returns immediately (SFX `0x36`
 -> `1`, SFX `0x37` -> `2`) without touching the cursor. Then it tests Up (`0x1000`) and Down
-(`0x4000`) against the **newly-pressed** mask `_DAT_8007BB84`, both without an `else`, so a frame
+(`0x4000`) against the cursor word `_DAT_8007BB84` ([new presses, and a held direction again on
+its repeat](panel-actors.md#pad-words)), both without an `else`, so a frame
 carrying both edges runs both steps.
 
 | | `wrap == 0` | `wrap != 0` |

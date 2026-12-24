@@ -489,6 +489,15 @@ impl AmbientMotion {
         self.wander_phase = 0;
     }
 
+    /// What a field-VM seat does to the stream: the `0x23`, `4C 51` and
+    /// `4C C3` arms each end on `sb zero,0x8b` (`0x801DECC0`, `0x801E1A80`,
+    /// `0x801E2874`), the low byte of the wait cursor, so a parked wait
+    /// starts over from the seat.
+    // REF: FUN_801DE840
+    pub fn restart_wait(&mut self) {
+        self.cursor &= 0xFF00;
+    }
+
     /// The `0x05` wait arm's **touch-wake** head, retail
     /// `0x8003882C..0x8003887C`.
     ///

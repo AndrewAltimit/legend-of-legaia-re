@@ -117,7 +117,8 @@ Retail rejects the back faces of every field mesh. Each per-prim handler
 behind `FUN_80043390` runs `NCLIP` after the `RTPT` and ANDs the signed area
 with a mask before the sign test - in the quad handler `FUN_80043768`,
 `mfc2 s2,$24` / `and s2,s2,s3` / `blez s2` at `0x80043808..0x80043818` - and
-a quad is kept when either of its two triangles faces the eye. The dispatcher
+a quad is kept when either of its two triangles faces the eye (the leaves
+differ on an [edge-on half](dispatch.md#winding-test)). The dispatcher
 loads the mask as `0xFFFFFFFF` and lowers it to `0x7FFFFFFF` (every area
 non-negative, so both sides draw) only when its colour argument carries bit
 `0x08000000` (`0x80043520..0x80043540`).
@@ -137,7 +138,8 @@ The port arms the rejection through one kernel both hosts read,
 | Field (`SceneMode::Field`), and a cutscene camera on any other non-overworld mode | back faces culled (mode `2`). Drawn both-sided, a sky dome seen from outside paints its outer shell over the scene (`korout`, `retona`) |
 | Dance hall | culled. It is a field-shaped pass: game mode `0x19` is one of the three `FUN_80026CE4` runs the decoration pass `FUN_801F7088` for, and a live dance capture has its placed actors' colour words at `0x40808080` ([`minigame-dance.md`](../minigame-dance.md#the-camera-keyframe-track)) |
 | World map | the ground both sides (its continent terrain's winding parity is the world-map pass's); every object draw past it (decorations, landmarks, actors) culled under the field's parity (`camera_frame::world_map_object_nclip`, [world map](../world-map/render-paths.md#per-slot-delta-vs-scus-sibling)) |
-| Battle stage, other minigame venues | both sides |
+| Battle stage | both sides |
+| Other minigame venues | both sides, less the far face of a sheet modelled twice in the clean frame (`venue_link::mark_twins`) |
 | Battle **bodies** | culled per draw under the field's parity, word `2` (`BattleActorDrawPlan::nclip_mode`; `Renderer::set_draw_nclip` natively, the placement `nclip` on the play page) |
 | **Draw-kind-4 nodes** (default-arm and sprite-arm meshes) in battle and the field-shaped passes, and the ground shadows | front faces only when the colour word lacks the double-sided bit (`FxMeshModel::single_sided`; both hosts drop the rest through `effect_draws::retail_front_faces` before upload / bake and draw what is left both-sided) |
 | **Mesh parts** (summon and move-FX parts drawing an effect-library mesh) in the same passes | the same, per part (`FxPartModel::single_sided`): the native pass culls the resolved mesh before upload, the play page bakes it culled |
@@ -288,7 +290,8 @@ corners (a split quad's two triangles share one record; a vertex two
 primitives weld is never rejected); the stage computes the same integer
 `OTZ` from the draw's matrix and parks a rejected primitive's corners outside
 the clip volume. `camera_frame::prim_near_cut` picks the shift per pass -
-field and battle only, never under the debug orbit. The native renderer
+field and battle only, never under the debug orbit. The battle floor takes no such cut
+([a tile behind the eye](../battle-stage-camera/background.md#a-tile-behind-the-eye)). The native renderer
 stages it with `Renderer::set_prim_near_reject`, the play page with
 `TmdRenderer.setPrimNear`.
 

@@ -26,6 +26,13 @@ impl LegaiaRuntime {
         Some((actor_idx, mesh, ids))
     }
 
+    /// [`Self::body_color_rest`]'s mesh under the after-image ghost word.
+    fn ghost_color_rest(&self, i: u32) -> Option<legaia_tmd::mesh::ColorMesh> {
+        let (_, mut mesh, _) = self.body_color_rest(i)?;
+        legaia_engine_world_views::battle_draws::ghost_color_words(&mut mesh);
+        Some(mesh)
+    }
+
     /// [`Self::body_color_rest`] with the body's draw plan applied: the
     /// colour word's blend onto the words, bank 2's flat colours, and the Rot
     /// limb dimming.
@@ -115,6 +122,62 @@ impl LegaiaRuntime {
                     .collect();
                 crate::play_battle_limb_dim::mark_cue_skip(&mut out, &skip);
                 out
+            })
+            .unwrap_or_default()
+    }
+
+    /// The untextured half's `[cba, tsb]` stream as the body's after-image
+    /// ghosts draw it (`battle_draws::ghost_color_words`, the native window's
+    /// `build_battle_ghost_uploads`): additive, whatever word the body itself
+    /// draws under.
+    pub fn play_battle_actor_ghost_color_cba_tsb(&self, i: u32) -> Vec<u16> {
+        self.ghost_color_rest(i)
+            .map(|m| m.blend.iter().flat_map(|&b| [0, b]).collect())
+            .unwrap_or_default()
+    }
+
+    /// The fill stream beside [`Self::play_battle_actor_ghost_color_cba_tsb`],
+    /// flat per primitive. The ghost's full-weight cue replaces the colour.
+    pub fn play_battle_actor_ghost_color_rgba(&self, i: u32) -> Vec<u8> {
+        self.ghost_color_rest(i)
+            .map(|m| {
+                m.colors
+                    .iter()
+                    .flat_map(|c| [c[0], c[1], c[2], 0])
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The untextured half's object-local positions with ghost `g`'s own clip
+    /// morph blended in, as `play_battle_actor_ghost_morph` gives the textured
+    /// half's. Empty when the ghost's frame held no active lane.
+    pub fn play_battle_actor_ghost_color_morph(&self, i: u32, g: u32) -> Vec<f32> {
+        let Some((actor_idx, src)) = self
+            .battle_render
+            .as_ref()
+            .and_then(|b| b.actor_color_src(i as usize))
+        else {
+            return Vec::new();
+        };
+        let Some(host) = self.scene_host.host() else {
+            return Vec::new();
+        };
+        legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world)
+            .iter()
+            .filter(|d| d.actor_slot as usize == actor_idx)
+            .nth(g as usize)
+            .and_then(|d| {
+                host.world
+                    .battle_ghost_morphed_tmd(actor_idx, &d.morphs, &src.0)
+            })
+            .map(|tmd| {
+                legaia_tmd::mesh::tmd_to_color_mesh(&tmd, &src.1)
+                    .positions
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect()
             })
             .unwrap_or_default()
     }

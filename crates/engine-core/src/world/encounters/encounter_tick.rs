@@ -238,6 +238,29 @@ impl World {
         self.tick_battle_intro();
     }
 
+    /// Retail's mode word reads `8` or `9`: the encounter's load window or its
+    /// spin. The scene mode here stays the field's across both, so what retail
+    /// gates on the word (the cue drainer's voice count, an emitter's key-on)
+    /// asks this beside it.
+    pub fn in_battle_intro(&self) -> bool {
+        self.battle.intro.is_some() || self.encounters.intro_load_hold.is_some()
+    }
+
+    /// Whether the cue ring drains under the field's voice limit: retail's
+    /// mode `3` (the field, the overworlds' too) and `0x17`, the card mode a
+    /// pause menu runs in. Every other mode, the encounter's `8` / `9`
+    /// included, sounds one voice more of each cue, which is what the third
+    /// tone of the battle-start cues (`0x1F`, `0x4D`) needs.
+    ///
+    /// REF: FUN_80016B6C (`0x80016BAC..0x80016BBC`)
+    pub fn cue_ring_in_field_family(&self) -> bool {
+        use legaia_engine_mode::mode::SceneMode;
+        matches!(
+            self.mode,
+            SceneMode::Field | SceneMode::WorldMap | SceneMode::Menu
+        ) && !self.in_battle_intro()
+    }
+
     /// The mode-`8` load window ahead of a transition's first tick: `true`
     /// on each tick of it, when the session neither counts nor ticks the
     /// intro. The encounter jolt starts with it (the entity SM's `0xFF`

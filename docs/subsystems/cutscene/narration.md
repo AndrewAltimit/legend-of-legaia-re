@@ -368,9 +368,8 @@ level `0xFFF` (fully cued to black), and `0D FFBC` ramps the level to `0`: the f
 `new_game_cutscene_intro_a` capture holds both nodes on the actor lists (`+0x56 = 4`,
 `+0x9E = 0x4000`, `+0x52 = 0x400`) and their two `GT4` packets in the ordering table, shadow
 first. The engine spawns and draws the same two parts
-([`effect_sprite_arm`](../../../crates/engine-effects/src/effect_sprite_arm.rs)); the image-blit
-overlay below predates that and still draws its own fade on a beat of its own, about 160 frames
-ahead of the parts.
+([`effect_sprite_arm`](../../../crates/engine-effects/src/effect_sprite_arm.rs)) on
+both hosts, and nothing else draws the caption.
 
 #### Evidence
 
@@ -388,13 +387,7 @@ Cold-boot probes in `scripts/pcsx-redux/` rule out every text path:
 
 #### Port
 
-The host draws the caption as one centered, alpha-tinted sprite. On entering `opdeene`,
-[`cutscene_caption::decode_opdeene_caption`](../../../crates/engine-scene/src/cutscene_caption.rs)
-locates the TIM in PROT 0749's LZS sections and decodes it to RGBA (its background palette entry
-is `0x0000`, so `psx_tim::decode_rgba8` gives it alpha 0), stored on `World::cutscene.caption`.
-[`World::tick`](../../../crates/engine-core/src/world/frame_tick/mode_tick.rs) fades
-`caption_alpha` in after the first crawl block scrolls out (`World::cutscene.narration_seq == 1`
-and narration inactive) and back out after a ~2 s hold (`CAPTION_HOLD_FRAMES`) or when the second
-crawl opens, whichever comes first. The host uploads the image once as a sprite atlas and emits
-one centered, alpha-tinted `SpriteDraw`. Disc-gated oracle:
-`crates/engine-scene-host/tests/opdeene_caption_playback.rs`.
+The two parts are ambient move-VM nodes like any other, so the port has no caption code: the image
+is whatever the disc's TIM holds, in the language of that disc. The disc-gated test
+`crates/engine-scene-host/tests/opdeene_caption_playback.rs` holds that no caption part draws
+before the first crawl has scrolled out and that the face and its shadow draw after it.

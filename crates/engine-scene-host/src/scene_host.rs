@@ -28,7 +28,8 @@ pub enum SceneTickEvent {
 /// Sub-op semantics mirror retail field-VM op `0x35` - see
 /// [`docs/subsystems/script-vm.md`] for the full table. The hook only
 /// receives sub-ops that change playback state (1 and 9 = start, 2 = stop
-/// and rewind, 3 = key-off pause - both routed to [`BgmDirector::pause`] -,
+/// and rewind [`BgmDirector::stop_source`], 3 = key-off pause
+/// [`BgmDirector::pause`],
 /// 4 = re-attach from the top, 8 = re-attach, `0xA` = unhalt-pause
 /// swap-commit);
 /// other sub-ops are control words that the host can route without
@@ -47,13 +48,21 @@ pub trait BgmDirector {
     fn start(&mut self, bgm_id: u16, seq_bytes: &[u8]) {
         let _ = (bgm_id, seq_bytes);
     }
-    /// Op-`0x35` sub-ops `2` and `3` - both set the pause bit (`0x801E0138`,
-    /// `0x801E015C`). Key off what is sounding and hold the track.
+    /// Op-`0x35` sub-op `3` - set the pause bit (`0x801E015C`). Key off what
+    /// is sounding and hold the track where it is.
     fn pause(&mut self) {}
+    /// Op-`0x35` sub-op `2` (`0x801E0138`) and a timed release's expiry - set
+    /// the pause bit and stop the slot (`FUN_800266E0`), which also puts the
+    /// score back at its start, tempo and channels included. A director that
+    /// keeps no sequencer state treats it as [`Self::pause`].
+    fn stop_source(&mut self) {
+        self.pause();
+    }
     /// Op-`0x35` sub-op `4` - clear the pause bit and re-attach the slot
     /// (`0x801E0180`, `FUN_80026478`). Retail's re-attach replays the
-    /// sequence from its **start** (`FUN_800628F0` resets the read cursor
-    /// before it sets the play flag), so a director rewinds before it opens.
+    /// sequence from its first event (`FUN_800628F0` resets the read cursor
+    /// before it sets the play flag) and leaves the pending wait, the tempo
+    /// and the sounding notes as they stand.
     fn resume(&mut self) {}
     fn stop(&mut self) {}
     /// Start a **global-pool** track (`bgm_id >= 2000`) that carries its own
@@ -494,6 +503,9 @@ pub struct SceneHost {
     /// ([`scene_entry::DoorBgmClose`]). `None` outside such a hold, where the
     /// close is immediate.
     pub(crate) bgm_door_close: Option<scene_entry::DoorBgmClose>,
+    /// Vsyncs of the held door's poll loop that read the scene's track, ahead
+    /// of the side-band bank's share (`0` where the door keeps the music).
+    pub(crate) door_track_read: u16,
     /// A battle's return holds the frame in the retail-faithful mode, and the
     /// close of the battle score and the field track's start wait for the
     /// init's own clock ([`scene_entry::BattleReturnBgm`]). `None` outside such a hold.
@@ -510,8 +522,8 @@ mod battle_intro_inputs;
 mod battle_stage;
 pub use battle_stage::{
     ARENA_STAGE_SCENE, BackdropHalf, BackdropLinkWalk, BattleStageLayers, BattleStageResources,
-    backdrop_copy_nclip, backdrop_shell_color_mesh, backdrop_shell_mesh, backdrop_shell_nclip,
-    backdrop_slot_1_basis, backdrop_slot_1_gte_model,
+    backdrop_copy_nclip, backdrop_ribbon_fade, backdrop_shell_color_mesh, backdrop_shell_mesh,
+    backdrop_shell_nclip, backdrop_slot_1_basis, backdrop_slot_1_gte_model,
 };
 mod effects;
 pub mod expansion_cards;
@@ -533,8 +545,8 @@ pub use minigame_warp::{
 pub use scene_entry::{
     BeatTrigger, DoorTaken, FmvHandoffOutcome, HeldReason, PICKER_BEATS_THAT_LEAVE,
     PICKER_ENTRY_BEATS, PICKER_ENTRY_BEATS_HELD, PICKER_SEAT_OVERRIDES, PickerEntryBeat,
-    PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_scene_build, main_entry_decode_steps,
-    picker_entry_beat, picker_seat_override, streamed_pack_read_vsyncs,
+    PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_cost_table, field_scene_build,
+    main_entry_decode_steps, picker_entry_beat, picker_seat_override, streamed_pack_read_vsyncs,
 };
 
 #[cfg(test)]

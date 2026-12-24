@@ -107,8 +107,8 @@ impl World {
     /// ([`Self::field_npc_near_rejected`]'s test).
     // REF: FUN_8001ADA4
     pub fn field_clone_near_rejected(&self, pos: [f32; 3]) -> bool {
-        self.npcs.cull_camera.as_ref().is_some_and(|cam| {
-            let depth = super::field_frame_cost::placed_cull_gte(cam)
+        self.draw_walk_camera().is_some_and(|cam| {
+            let depth = super::field_frame_cost::placed_cull_gte(&cam)
                 .rtps(pos.map(|c| c as i16))
                 .mac[2];
             super::field_frame_cost::walker_near_rejected(depth, true, false)

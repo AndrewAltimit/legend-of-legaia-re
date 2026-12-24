@@ -106,3 +106,6 @@ legaia-engine-cast.workspace = true
 # The disc-gated battle ladders load cast overlays in their loaded form.
 legaia-overlay-images.workspace = true
 toml.workspace = true
+
+[lints]
+workspace = true

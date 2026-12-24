@@ -63,7 +63,8 @@ pub fn fallback_panel_draws(
             origin,
             scale,
         };
-        let mut win = shop_window_draws(inputs, shop, state, cursor);
+        let staged = crate::shop::shop_staged_item(inputs.world, shop, state, cursor);
+        let mut win = shop_window_draws(inputs, shop, state, staged);
         // Every shop hand is kind `0` of `FUN_8002B994`, in the mode its
         // window's call passes (the list `FUN_801D4868` and the picker
         // `FUN_801D56FC` by the cursor word, the quantity window
@@ -74,12 +75,17 @@ pub fn fallback_panel_draws(
             inputs.world,
         );
         out.windows.texts.extend(win.texts);
-        let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms);
+        let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms, None);
         out.windows.texts.extend(marks.texts);
         out.windows.sprites.extend(marks.sprites);
         // The Point Card toast over the rest.
         out.windows.texts.extend(win.toast_texts);
-        let toast = ss::shop_marker_draws(&ctx, &win.toast_marks, &[]);
+        let toast = ss::shop_marker_draws(
+            &ctx,
+            &win.toast_marks,
+            &[],
+            crate::shop::toast_page_mark(inputs.world, &win.toast_marks),
+        );
         out.windows.texts.extend(toast.texts);
         out.windows.sprites.extend(toast.sprites);
         if matches!(

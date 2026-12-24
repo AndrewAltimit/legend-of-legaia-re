@@ -16,6 +16,13 @@ scripts/ci/widescreen-sweep.py --out /scratch/ws --filter town01 --keep
 scripts/ci/widescreen-sweep.py --out /scratch/ws --report           # rank what ran
 ```
 
+`--shape` sets the window's width over its height (a 21:9 monitor is 2.389) and `--ui-layout`
+the HUD preset, so a sweep can run in the mode a player has. The default is a phone's shape
+with the original layout.
+
+The sweep draws on a magenta clear (`LEGAIA_DIAG_CLEAR_RGB`), a colour no scene holds. A pixel
+that shows it is one nothing drew to, which a black clear hides behind a dark room.
+
 It needs a display, a disc and a `release-test` build of `legaia-engine`. One window runs at
 a time; `--shard 1/3` and its siblings split a sweep over runs that share an `--out`. Every
 group together is over a thousand cases, a few hours on one run. A case with a result is skipped, so a stopped sweep goes on where it was; `--again`
@@ -33,7 +40,9 @@ runs it anyway. It is not a gate: it ranks suspects for a person to look at. Eve
 | `records` | Every other partition-2 record that stages the camera or the tile window, through `--play-record` |
 
 A record runs against the launch's flags, so a beat that reads state its predecessors set may
-stop early or stage an empty room.
+stop early or stage an empty room. It also starts from the launch position: a room outside that
+position's latched walk region does not draw, and its actors stand on the clear colour. The
+4:3 twin shows the same.
 
 ## The twins
 
@@ -48,6 +57,14 @@ report names such a case.
 | `cull-edge` | The wide frame's 16:9 middle against the 16:9 frame, edge band included: a body or tile dropped at a widened edge is whole in the wider view |
 | `void` | Clear colour in a margin well past the column's own share of it |
 | `streak` | Rows of one colour across a whole margin beside a row that varies: a primitive pulled to the widened edge |
+| `gap` | The marker clear colour in the column or either margin: nothing drew there |
+| `flat` | One flat colour over most of the frame, black apart: the camera inside geometry |
+| `dark` | A black frame |
+
+`gap`, `flat` and `dark` measure the wide frame alone. The first says nothing about the
+widening until the three shares are read together: a gap in the column is retail's too, and a
+gap in a margin only is either the end of the map or a tile the window left out. Running the
+record again with `retail_view_window = false` in `legaia-options.toml` tells those two apart.
 
 ## Reading a suspect
 
@@ -61,7 +78,9 @@ and `result.json`. These readings are not defects:
   ([the visible-tile window in widescreen](../subsystems/renderer-port/widescreen.md#the-window-grows-across-the-line-of-sight)).
 - A soft glow in `column`. A lamp past the 4:3 edge lights the ground inside it only where the
   lamp is in view.
-- `void` in a room or cave that ends past the 4:3 edge, the authored margins
+- `column` over a dialogue box or a panel under a layout that scales or spreads the HUD. The
+  Wide Large box is larger than the 4:3 frame's.
+- `void` or `gap` in a room or cave that ends past the 4:3 edge, the authored margins
   [listed there](../subsystems/renderer-port/widescreen.md), and beside the 2D-only screens.
 - A thin `cull-edge` outline round everything at the default 480 lines: a 16:9 frame is
   853⅓ pixels wide there, so it stands a fraction of a pixel off. `--lines 720` has none.

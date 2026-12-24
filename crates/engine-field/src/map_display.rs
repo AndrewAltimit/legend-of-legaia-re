@@ -36,11 +36,11 @@
 //! (`legaia_engine_core::world::World::tick_map_display`), because it is a
 //! move-VM part like any other and draws through the field part pass.
 //!
-//! Retail draws a frame of the display every five vsyncs (its cost cap), so
-//! the pan steps a tile and the fades a level per five vsyncs. The port's
+//! Retail draws a frame of the display every five or six vsyncs, by the
+//! kingdom, so the pan steps a tile and the fades a level that often. The port's
 //! smooth display (an enhancement, `WorldToggles::smooth_map_display` in
 //! `legaia-engine-core`) keeps those speeds but pays them out a vsync at a
-//! time: [`MapDisplay::pan_smooth`] moves the camera a fifth of a tile a
+//! time: [`MapDisplay::pan_smooth`] moves the camera a slice of a tile a
 //! vsync and [`MapDisplay::fade_grey_between`] steps the fade between the
 //! frame's level and the next.
 //!
@@ -360,7 +360,7 @@ impl MapDisplay {
 
     /// One vsync of the smooth pan: the held d-pad moves the camera a tile
     /// (`PAN_STEP`) over `vsyncs` vsyncs - retail's speed, a tile a
-    /// five-vsync frame - in integer slices that sum to the tile exactly
+    /// frame - in integer slices that sum to the tile exactly
     /// (`0x80 * (k + 1) / n - 0x80 * k / n`). A tile once started is
     /// finished in the direction it latched, so the camera rests on whole
     /// tiles as retail's does. Only the seated interactive mode pans; any

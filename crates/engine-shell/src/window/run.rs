@@ -313,6 +313,13 @@ fn enter_launch_scene(
                 resume.scene.clone()
             };
             let landing = session.resume_save(sf, &target, field_live_opts);
+            // The harness lands a save state this way
+            // (`retail_compare::resume_state`): taken between two frames, its
+            // next one opens a whole step later, not on the first tick.
+            if std::env::var_os("LEGAIA_SEAT_STATE_PHASE").is_some() {
+                session.host.world.clock.actor_vsync_accum = 0;
+                session.host.world.ambient.clut_vsync_accum = 0;
+            }
             log::info!(
                 "play-window: --resume-save landed {} ({:?})",
                 landing.kind(),
@@ -732,7 +739,29 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
 
     // The scene's render resources and the UI assets, decoded before the
     // renderer exists.
-    let scene_res = build_window_scene_resources(&session)?;
+    #[cfg(feature = "oracles")]
+    let film_window = if std::env::var_os("LEGAIA_DIAG_FILM_WINDOW").is_some() {
+        // The film's session replaces the launch's; the spare one stands in
+        // for it while the seed finishes.
+        let spare = crate::host_setup::open_boot_session(scene, false, extracted_root, disc)?;
+        legaia_parity::retail_compare::film_window::FilmWindow::seat(&mut session, spare)?
+    } else {
+        None
+    };
+    #[cfg_attr(not(feature = "oracles"), allow(unused_mut))]
+    let mut scene_res = build_window_scene_resources(&session)?;
+    // A walk film opens behind the seat's settle, whose palette edits and
+    // VRAM copies stand in the session's own image. A minigame builds its
+    // venue over the scene's.
+    #[cfg(feature = "oracles")]
+    if let Some(res) = session
+        .host
+        .resources
+        .as_ref()
+        .filter(|_| film_window.as_ref().is_some_and(|f| f.walks()))
+    {
+        scene_res.vram = res.vram.clone();
+    }
     log::info!(
         "play-window: scene '{}', {} TMDs, {} TIMs",
         scene,
@@ -781,6 +810,13 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         extracted_root,
         disc,
     });
+    #[cfg(feature = "oracles")]
+    {
+        if let Some(film) = &film_window {
+            film.seat_overlay(&mut app.menu_runtime);
+        }
+        app.film_window = film_window.map(std::cell::RefCell::new);
+    }
     app.apply_launch_options(fidelity);
     app.launch_switches = Some(launch_switches);
     // Which fidelity toggles this session runs off retail, once the launch

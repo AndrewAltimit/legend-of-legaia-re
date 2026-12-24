@@ -28,6 +28,8 @@
  * site/wasm/ is `../wasm/...`; shipped packs are `../lang/<code>.yaml`.
  */
 
+import { discProblem } from './disc-problem.js';
+
 let wasmMod = null;
 
 async function ensureWasm() {
@@ -1015,9 +1017,22 @@ async function openDisc(file) {
     const buf = new Uint8Array(await file.arrayBuffer());
     setStatus('Reading the text on your disc (a few seconds) ...');
     await tick();
+    // The session in use stays until this disc has been read: a refused
+    // file must not take the open pack with it.
+    let wb = null;
+    let disc = null;
+    try {
+      wb = mod.Workbench.open(buf);
+      disc = JSON.parse(wb.disc_report());
+    } catch (e) {
+      if (wb) wb.free();
+      setStatus(`${file.name} can't be used. ${discProblem(e && e.message ? e.message : String(e))}`, 'err');
+      // The page does not keep a file it cannot use for the next visit.
+      return { rejected: true };
+    }
     if (S.wb) { try { S.wb.free(); } catch (e) { /* already freed */ } }
-    S.wb = mod.Workbench.open(buf);
-    S.disc = JSON.parse(S.wb.disc_report());
+    S.wb = wb;
+    S.disc = disc;
     S.wb.start_fresh('xx');
     await afterPackChange(`Disc read: ${file.name}. Load a pack or start fresh.`);
     $('wb-lang').value = '';

@@ -39,17 +39,18 @@
       <tr><td>Desktop, Linux</td><td><code>~/.local/share/legaia-engine/saves/memcard1.mcr</code></td></tr>
       <tr><td>Desktop, Windows</td><td><code>%APPDATA%\legaia-engine\saves\memcard1.mcr</code></td></tr>
       <tr><td>Desktop, macOS</td><td><code>~/Library/Application Support/legaia-engine/saves/memcard1.mcr</code></td></tr>
-      <tr><td>Desktop, with <a href="desktop-apps.html#portable-mode"><code>portable.txt</code></a></td><td><code>portable-data/legaia-engine/saves/memcard1.mcr</code> in the game's folder</td></tr>
+      <tr><td>Desktop, with <a href="playing-and-viewing.html#portable-mode"><code>portable.txt</code></a></td><td><code>portable-data/legaia-engine/saves/memcard1.mcr</code> in the game's folder</td></tr>
       <tr><td>Browser play page</td><td>A memory card kept in that browser's storage for the site</td></tr>
     </tbody>
   </table>
-  <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder. Options and key bindings are stored beside the saves (<a href="desktop-apps.html#port-saves">saves and settings files</a>). If you start <code>play-window</code> from a terminal, it uses the current directory unless you pass <code>--save-dir</code>.</p>
-  <p>In the browser, the memory card lasts as long as the browser keeps this site's data. Clearing the data deletes it, and many browsers clear it along with the browsing history or the cache, so a routine clean-up can lose a game. A private window, another browser or another computer starts with an empty card. Export your saves to a file regularly: <em>Export</em> on the memory card in its slot (a card with saves you have not exported yet shows <em>not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel. The exported card loads in an emulator too, and importing the file brings the game back.</p>
+  <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder. Options and key bindings are stored beside the saves (<a href="playing-and-viewing.html#where-files-live">saves and settings files</a>). If you start <code>play-window</code> from a terminal, it uses the current directory unless you pass <code>--save-dir</code>.</p>
+  <p>In the browser, the memory card lasts as long as the browser keeps this site's data. Clearing the data deletes it, and many browsers clear it along with the browsing history or the cache, so a routine clean-up can lose a game. A private window, another browser or another computer starts with an empty card.</p>
+  <p>Export your saves to a file regularly: <em>Export</em> on the memory card in its slot (a card with saves you have not exported yet shows <em>not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel. The exported card loads in an emulator too, and importing the file brings the game back.</p>
 
   <h3 id="emulator-saves">Can I use my saves from an emulator?</h3>
   <p>Yes. The desktop and the browser both read emulator memory cards (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, single-save <code>.mcs</code>).</p>
   <ul class="bullets">
-    <li>On the desktop, drop the card on the launcher or right-click <em>Saves folder</em>. It becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="desktop-apps.html#port-memory-card">saves from another emulator</a>).</li>
+    <li>On the desktop, drop the card on the launcher or right-click <em>Saves folder</em>. It becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="playing-and-viewing.html#memory-cards">saves from another emulator</a>).</li>
     <li>On the play page, import it on the <em>Saves</em> panel or put it in a card slot.</li>
   </ul>
   <p>You can also take saves from the port to an emulator: <code>memcard1.mcr</code> is an ordinary PlayStation card image, and so is a card exported from the play page.</p>
@@ -76,7 +77,8 @@
   <ul class="bullets">
     <li>about a second on a still or black screen while the pause menu or a shop loads, and again on the way back to the map;</li>
     <li>three to four seconds of black behind each door while the next scene loads (longer when the music changes);</li>
-    <li>two to three seconds of black on the way into a battle, and five to seven on the way back.</li>
+    <li>two to three seconds of black on the way into a battle or a Muscle Dome round, and five to seven on the way back from a battle;</li>
+    <li>almost two seconds of black when you back out of the Save or Load screen.</li>
   </ul>
   <p>It also uses the original's timing on the field and the world map. A button press takes effect two screen refreshes later, and a very short tap can be missed. Your character moves once per game frame, and the <kbd>L1</kbd> map draws twelve frames a second. Otherwise the port responds to a press at once and moves both on every screen refresh, at the same speeds.</p>
 
@@ -97,7 +99,7 @@
       <tr><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing (off, TAA, DLSS)</td><td>off</td></tr>
     </tbody>
   </table>
-  <p>Changes to gameplay, such as Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers and the EXP rate, are also in the launcher and on the play page. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
+  <p>Changes to gameplay, such as Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers and the EXP rate, are also in the launcher and on the play page. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="playing-and-viewing.html#window-keys">keys of the port</a>.</p>
 
   <h3 id="psx-look">Can it look like a PlayStation picture?</h3>
   <p>Yes. Turn on <em>PlayStation pixel look</em> in the launcher, the <kbd>F12</kbd> panel or the play page (<code>--psx-render</code> in a terminal). It draws the console's 240-line picture (320x240, wider in widescreen), enlarged, with the original's wobbling vertices and colour dithering. It is off by default and changes only the picture. To play with the original rules as well, set <em>Look and feel</em> to <em>Original</em>.</p>
@@ -149,6 +151,9 @@
   </table>
   <p>To change the keys and buttons, use <em>Key Config</em> (press Select on the pause menu's Options screen) or the launcher's <em>Controls</em> page. The mouse moves the camera: drag to turn it, use the wheel to zoom, and double-click to reset it.</p>
 
+  <h3 id="run">How do I run?</h3>
+  <p>Hold Cross, Square or R1 while you walk. To run all the time, change <em>Field Move</em> on the pause menu's Options screen; the same buttons then make you walk.</p>
+
   <h3 id="pause-menu">How do I open the menu?</h3>
   <p>Press Triangle, as in the original, or Start. On the desktop, <kbd>F12</kbd> (or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens the port's own settings panel and pauses the game. Pressing <kbd>Esc</kbd> twice quits the desktop game, so save first.</p>
 
@@ -187,7 +192,8 @@
     <li>From a terminal, <code>play-window --party noa,gala</code> starts with that party.</li>
   </ul>
   <p>A character who has not joined yet gets the stats the game gives them when they join. One who has already joined keeps their level, equipment and arts. The story flags do not change, so the story does not know that someone joined early.</p>
-  <p>Terra is not on the desktop list. In the original she never joins the field party; she is a computer-controlled companion in Noa's battles at certain points in the story, and the game adds her by itself. If you name her on the play page or with <code>--party</code> (<code>noa,terra</code>), she joins in the same way: in battle only, last, computer-controlled, beside one or two others. This sets her companion flag, which stays set until the story clears it.</p>
+  <p>Terra is not on the desktop list. In the original she never joins the field party; she is a computer-controlled companion in Noa's battles at certain points in the story, and the game adds her by itself.</p>
+  <p>If you name her on the play page or with <code>--party</code> (<code>noa,terra</code>), she joins in the same way: in battle only, last, computer-controlled, beside one or two others. This sets her companion flag, which stays set until the story clears it.</p>
   <p>To change levels, money and items, see <a href="playing-and-viewing.html#cheats">cheats</a>.</p>
 </section>
 
@@ -197,14 +203,15 @@
   <h3 id="expansion">What is an expansion pack, and where do I get one?</h3>
   <p>An expansion pack adds new content made for the port, such as maps, quests, fights, trading cards and game modes. It plays with your own disc and contains no data from it. Every release includes a sample pack.</p>
   <ul class="bullets">
-    <li>On the desktop, the launcher's <em>Mods...</em> button opens the page where you turn packs on.</li>
+    <li>On the desktop, the launcher's <em>Mods</em> button opens the page where you turn packs on.</li>
     <li>On the play page, load the disc, then open the <em>Mods</em> panel above the picture and choose an <code>.lxpack</code> file.</li>
     <li>You can also drop the file on the launcher or the play page. A <code>.ppf</code> disc patch works the same way (<a href="installing-mods.html">installing mods</a>).</li>
   </ul>
   <p>While a pack is on, press Select in the pause menu to open its Journal. See <a href="playing-expansion-packs.html">Playing an expansion pack</a> and <a href="making-expansion-packs.html">Making expansion packs</a>.</p>
 
   <h3 id="pal-disc">Can I play with a European (PAL) disc, in French, German, Italian or Spanish?</h3>
-  <p>The French, German, Italian and Spanish discs play as an experiment in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies. The opening, the first town, its pause menu and a battle have been checked on all four discs. Shops, minigames and the rest of the story have not been. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
+  <p>The French, German, Italian and Spanish discs play as an experiment in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies.</p>
+  <p>The opening, the first town, its pause menu and a battle have been checked on all four discs. Shops, minigames and the rest of the story have not been. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
   <p>The game runs at the USA disc's speed by default. The <em>PAL speed (50 Hz)</em> setting, shown while a PAL disc is in use, plays at the PAL game's slower 50&nbsp;Hz pace.</p>
   <p>The English European and Japanese discs do not play. The randomizer, the ROM patcher, translations and mods need the USA disc, so to combine one of those languages with them, use a USA disc and a translation.</p>
 
@@ -259,13 +266,17 @@
   </ul>
 
   <h3 id="stopped">What do I do if the game stops with an error?</h3>
-  <p>If you started the game from the launcher, the launcher opens again and shows the reason. Press <em>Play</em> to continue from just before the game stopped. You can copy the report from the launcher for an issue; the full log is <code>legaia-engine-game.log</code> in the saves folder (<a href="desktop-apps.html#port-launcher">the launcher</a>).</p>
+  <p>If you started the game from the launcher, the launcher opens again and shows the reason. Press <em>Play</em> to continue from just before the game stopped. You can copy the report from the launcher for an issue; the full log is <code>legaia-engine-game.log</code> in the saves folder (<a href="launcher.html">the launcher</a>).</p>
 
   <h3 id="android-closes">Why does the Android app close when a game starts?</h3>
   <p>Some phone graphics drivers crash while the game prepares its graphics. Open the app again: it remembers the failed start and tries a workaround, which draws the same picture. The launcher says when one is in use. If it says there are none left, send the report from its message box (<a href="android.html#trouble">Android troubleshooting</a>).</p>
 
   <h3 id="no-sound">Why does the play page have no sound?</h3>
   <p>Browsers allow sound only after you click or press a key on the page. Also check the page's volume slider and <kbd>F2</kbd> (mute).</p>
+
+  <h3 id="slow-desktop">Why is the desktop game slow?</h3>
+  <p>If the graphics card cannot keep up, the game turns its heaviest effects down after a few seconds: first ambient occlusion, then the number of lines it draws, then lamp shadows. A line at the bottom of the picture says so. It lasts until you close the game, and your settings are not changed. <em>Automatic quality</em> in the settings (<kbd>F12</kbd>) shows what is turned down and the name of the graphics card in use; turn it off to have everything back.</p>
+  <p>On a laptop with two graphics chips the game asks for the faster one. Windows can overrule that under <em>Settings &gt; System &gt; Display &gt; Graphics</em>: add <code>legaia-engine.exe</code> there and pick <em>High performance</em>. If it is still slow, turn <em>Ambient occlusion</em> off, lower <em>Resolution</em> in the game's settings (<kbd>F12</kbd>), or turn on <em>PlayStation pixel look</em>, which draws the original 320&times;240 picture. To save battery, start the game with <code>LEGAIA_GPU=low</code> set and it uses the slower chip.</p>
 
   <h3 id="slow">Why is the play page slow, or why did the lighting turn off?</h3>
   <p>On a slow machine the page lowers its quality to keep the frame rate: it turns enhancements off and draws a smaller picture for the session. A message beside the picture says so, with a <em>Put it back</em> button. Your saved settings are not changed. The page does all its work on one thread, so the desktop game runs faster on the same machine.</p>
@@ -278,8 +289,8 @@
     <thead><tr><th>Where</th><th>Copy the report</th></tr></thead>
     <tbody>
       <tr><td>Desktop game, still running</td><td><kbd>F12</kbd>, <em>Tools</em> page, <em>Copy report</em> (written to <code>legaia-report.txt</code> in the saves folder where there is no clipboard)</td></tr>
-      <tr><td>Desktop game that stopped with an error</td><td>In the launcher, <kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on its help box; the full log is <code>legaia-engine-game.log</code> in the saves folder</td></tr>
-      <tr><td>Legaia Explorer</td><td><em>Copy report</em> on its error banner</td></tr>
+      <tr><td>Desktop game that stopped with an error</td><td>In the launcher, <kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on its help box; <kbd>Ctrl</kbd>+<kbd>L</kbd> opens the crash file; the full log is <code>legaia-engine-game.log</code> in the saves folder</td></tr>
+      <tr><td>Legaia Explorer</td><td><em>Copy report</em> on its error banner, which also comes back after a crash</td></tr>
       <tr><td>Browser play page</td><td><em>Copy report</em> in the disc panel above the picture</td></tr>
     </tbody>
   </table>
@@ -299,7 +310,7 @@
   <div class="see-also">
     <span class="see-also-label">Guides</span>
     <a href="desktop-apps.html">Desktop apps</a>
-    <a href="playing-and-viewing.html">Playing and viewing</a>
+    <a href="playing-and-viewing.html">Playing the game</a>
     <a href="playing-expansion-packs.html">Playing an expansion pack</a>
     <a href="playing-online.html">Playing online</a>
     <a href="../play.html">Play in the browser</a>

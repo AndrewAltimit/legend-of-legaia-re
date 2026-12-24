@@ -190,8 +190,8 @@ pub(crate) fn fx_source() -> String {
     );
     let src = rewrite(
         &src,
-        "@fragment\nfn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32>",
-        "fn fs_main(in: VsOut, front_facing: bool) -> vec4<f32>",
+        "@fragment\nfn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32>",
+        "fn fs_main(in: VsOut, host_facing: bool) -> vec4<f32>",
     );
     format!("{src}\n{LINK_VERTEX_WGSL}\n{STAGE_RULE_WGSL}\n{FX_FRAGMENT_WGSL}")
 }
@@ -359,9 +359,18 @@ pub(super) fn build(
         writes: true,
         compare: wgpu::CompareFunction::Greater,
     };
-    let key_vram_module = pipes.module("stage key shader (vram mesh)", key_vram_source());
-    let key_color_module = pipes.module("stage key shader (colour mesh)", key_color_source());
-    let fx_module = pipes.module("stage effect shader", fx_source());
+    // PSX mode encodes none of these passes ([`StageGate`]).
+    let clean = |src| {
+        if cfg!(target_os = "android") {
+            src
+        } else {
+            look_source(src, Look::Clean)
+        }
+    };
+    let key_vram_module = pipes.module("stage key shader (vram mesh)", clean(key_vram_source()));
+    let key_color_module =
+        pipes.module("stage key shader (colour mesh)", clean(key_color_source()));
+    let fx_module = pipes.module("stage effect shader", clean(fx_source()));
     let key_vram = declare(
         pipes,
         &key_vram_module,
@@ -542,7 +551,7 @@ impl Renderer {
             }),
             occlusion_query_set: None,
             multiview_mask: None,
-            timestamp_writes: None,
+            timestamp_writes: super::gpu_time::pass("stage key pass"),
         });
         if let Some((x, y, w, h)) = viewport {
             rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);

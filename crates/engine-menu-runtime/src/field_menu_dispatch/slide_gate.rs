@@ -6,19 +6,24 @@
 
 use super::FieldMenuSubsession;
 use legaia_engine_core::world::World;
-use legaia_engine_menus::equip_session::EquipState;
-use legaia_engine_menus::field_menu::{FieldMenuPhase, FieldMenuSession};
-use legaia_engine_menus::menu_slide_lock::MenuScreen;
-use legaia_engine_menus::pause_screens::{PauseItemsFocus, UseRoute};
+use legaia_engine_menus::equip_session::{EquipSession, EquipState};
+use legaia_engine_menus::field_menu::{FieldMenuOutcome, FieldMenuPhase, FieldMenuSession};
+use legaia_engine_menus::list_frame::ListView;
+use legaia_engine_menus::menu_slide_lock::{MenuScreen, STEP_ARRANGE, STEP_NOTICE, SUBSCREEN_EXIT};
+use legaia_engine_menus::pause_screens::{
+    PauseItemsFocus, PauseItemsSession, SpecialUsePhase, UseRoute,
+};
 use legaia_engine_menus::save_select::SaveSelectMode;
-use legaia_engine_menus::spell_menu::SpellMenuPhase;
+use legaia_engine_menus::spell_menu::{SpellMenuPhase, SpellMenuSession};
+use legaia_engine_system::input::PadButton;
 
 /// A port-only screen (the Arts editor, the expansion Journal): no retail
 /// sub-screen, no program, no lock.
 pub const PORT_ONLY_SUBSCREEN: u8 = 0xFF;
 
-/// The retail sub-screen (`DAT_801E46A4`) the pause menu stands on, `None`
-/// once the root session is done.
+/// The retail sub-screen (`DAT_801E46A4`) the pause menu stands on: the exit
+/// once the player backed out of the root, `None` once a sub-screen ended the
+/// menu.
 pub fn pause_screen(
     menu: &FieldMenuSession,
     sub: Option<&FieldMenuSubsession>,
@@ -31,6 +36,7 @@ pub fn pause_screen(
             sub.map(subsession_screen)
                 .unwrap_or_else(|| MenuScreen::at(row.retail_subscreen())),
         ),
+        FieldMenuPhase::Done(FieldMenuOutcome::Closed) => Some(MenuScreen::at(SUBSCREEN_EXIT)),
         FieldMenuPhase::Done(_) => None,
     }
 }
@@ -38,32 +44,10 @@ pub fn pause_screen(
 /// The retail sub-screen an open sub-session stands on.
 pub fn subsession_screen(sub: &FieldMenuSubsession) -> MenuScreen {
     match sub {
-        FieldMenuSubsession::Items(s) => match s.focus {
-            PauseItemsFocus::Command => MenuScreen::at(0x05),
-            // The target pick is the apply screen (`0x09` all-party and
-            // `0x0A` single-target run the same program).
-            PauseItemsFocus::List if s.target_select() => MenuScreen::at(0x0A),
-            PauseItemsFocus::List => MenuScreen::at(0x06),
-            PauseItemsFocus::ThrowOutList => MenuScreen::at(0x07),
-            PauseItemsFocus::ThrowOutConfirm => MenuScreen::step(0x07, 1),
-            PauseItemsFocus::SpecialRoute => match s.special_use().map(|u| u.route) {
-                Some(UseRoute::DoorOfLight) => MenuScreen::at(0x0B),
-                Some(UseRoute::DoorOfWind) => MenuScreen::at(0x0C),
-                Some(UseRoute::Incense) => MenuScreen::at(0x0D),
-                _ => MenuScreen::at(0x06),
-            },
-        },
+        FieldMenuSubsession::Items(s) => items_screen(s),
         FieldMenuSubsession::Equip { picking: true, .. } => MenuScreen::at(0x12),
-        FieldMenuSubsession::Equip { session, .. } => match session.state() {
-            EquipState::ItemPicker { .. } => MenuScreen::at(0x14),
-            _ => MenuScreen::at(0x13),
-        },
-        FieldMenuSubsession::Spells(s) => MenuScreen::at(match s.phase() {
-            SpellMenuPhase::CharSelect { .. } | SpellMenuPhase::Done(_) => 0x0E,
-            SpellMenuPhase::SpellSelect { .. } => 0x0F,
-            SpellMenuPhase::GroupConfirm { .. } => 0x10,
-            SpellMenuPhase::TargetSelect { .. } => 0x11,
-        }),
+        FieldMenuSubsession::Equip { session, .. } => equip_screen(session),
+        FieldMenuSubsession::Spells(s) => spells_screen(s),
         FieldMenuSubsession::ListOrder(_) | FieldMenuSubsession::Status(_) => MenuScreen::at(0x15),
         FieldMenuSubsession::Config(_) => MenuScreen::at(0x17),
         FieldMenuSubsession::Save(s) => MenuScreen::at(match s.mode() {
@@ -74,6 +58,61 @@ pub fn subsession_screen(sub: &FieldMenuSubsession) -> MenuScreen {
             MenuScreen::at(PORT_ONLY_SUBSCREEN)
         }
     }
+}
+
+fn items_screen(s: &PauseItemsSession) -> MenuScreen {
+    match s.focus {
+        PauseItemsFocus::Command if s.arranging() => MenuScreen::step(0x05, STEP_ARRANGE),
+        PauseItemsFocus::Command => MenuScreen::at(0x05),
+        // The target pick is the apply screen (`0x09` all-party and
+        // `0x0A` single-target run the same program).
+        PauseItemsFocus::List if s.target_select() => MenuScreen::at(0x0A),
+        PauseItemsFocus::List => MenuScreen::at(0x06),
+        PauseItemsFocus::ThrowOutList => MenuScreen::at(0x07),
+        PauseItemsFocus::ThrowOutConfirm => MenuScreen::step(0x07, 1),
+        PauseItemsFocus::SpecialRoute => match s.special_use().map(|u| u.route) {
+            Some(UseRoute::DoorOfLight) => MenuScreen::at(0x0B),
+            Some(UseRoute::DoorOfWind) => MenuScreen::at(0x0C),
+            Some(UseRoute::Incense) => MenuScreen::at(0x0D),
+            _ => MenuScreen::at(0x06),
+        },
+    }
+}
+
+fn equip_screen(s: &EquipSession) -> MenuScreen {
+    match s.state() {
+        EquipState::ItemPicker { .. } => MenuScreen::at(0x14),
+        _ => MenuScreen::at(0x13),
+    }
+}
+
+fn spells_screen(s: &SpellMenuSession) -> MenuScreen {
+    MenuScreen::at(match s.phase() {
+        SpellMenuPhase::CharSelect { .. } | SpellMenuPhase::Done(_) => 0x0E,
+        SpellMenuPhase::SpellSelect { .. } => 0x0F,
+        // The step back has stored the list's id (`0x801D9564`).
+        _ if s.leaving_cast() => 0x0F,
+        SpellMenuPhase::GroupConfirm { .. } => 0x10,
+        SpellMenuPhase::TargetSelect { .. } => 0x11,
+    })
+}
+
+/// [`pause_screen`] with the notice step: while the notice an apply screen
+/// raised is up ([`World::menu`]`.apply_notice`), the screen stands on
+/// [`STEP_NOTICE`], whose programs open and close the notice's window.
+fn lock_screen(
+    world: &World,
+    menu: &FieldMenuSession,
+    sub: Option<&FieldMenuSubsession>,
+) -> Option<MenuScreen> {
+    let screen = pause_screen(menu, sub)?;
+    Some(
+        if world.menu.apply_notice && matches!(screen.subscreen, 0x0A | 0x10 | 0x11) {
+            MenuScreen::step(screen.subscreen, STEP_NOTICE)
+        } else {
+            screen
+        },
+    )
 }
 
 /// One pause-menu frame of the window-slide input lock: call once per menu
@@ -90,18 +129,113 @@ pub fn pause_slide_gate(
     menu: Option<&FieldMenuSession>,
     sub: Option<&FieldMenuSubsession>,
 ) -> bool {
-    let screen = menu.and_then(|m| pause_screen(m, sub));
+    let screen = menu.and_then(|m| lock_screen(world, m, sub));
     let delta = legaia_engine_menus::menu_slide_lock::MENU_FRAME_DELTA;
     let coin_row =
         world.system_flag_test(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW);
     let state = &mut world.menu;
     state.widgets.rewrite_money_box(coin_row);
-    state.pause_slide_lock.frame(
+    let open = state.pause_slide_lock.frame(
         &mut state.widgets,
         state.widget_scripts.as_ref(),
         screen,
         delta,
-    )
+    );
+    if state.widget_scripts.is_some() {
+        state
+            .pause_list_frame
+            .step(screen, sub.and_then(kernel_list_row), open);
+    }
+    open
+}
+
+/// The selected row of the list window the open sub-session hands to the
+/// kind-4 list kernel (`FUN_80032A44`), `None` on a screen a picker drives
+/// ([`legaia_engine_menus::list_frame`]). Such a list steps its cursor on the
+/// frame's own edge word, a frame ahead of the pickers.
+pub fn kernel_list_row(sub: &FieldMenuSubsession) -> Option<usize> {
+    match sub {
+        FieldMenuSubsession::Items(s) => match s.focus {
+            PauseItemsFocus::List if s.target_select() => None,
+            PauseItemsFocus::List | PauseItemsFocus::ThrowOutList => Some(s.list_cursor()),
+            // The destination list keeps the item it was opened from staged.
+            PauseItemsFocus::SpecialRoute => s
+                .special_use()
+                .is_some_and(|u| u.phase == SpecialUsePhase::PickDestination)
+                .then(|| s.list_cursor()),
+            _ => None,
+        },
+        FieldMenuSubsession::Spells(s) => match s.phase() {
+            SpellMenuPhase::SpellSelect { cursor, .. } => Some(usize::from(*cursor)),
+            _ => None,
+        },
+        FieldMenuSubsession::Equip {
+            session,
+            picking: false,
+            ..
+        } => match session.state() {
+            EquipState::ItemPicker { cursor, .. } => Some(usize::from(cursor)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The edge an open sub-session reads this frame: on a kernel list in the
+/// retail-faithful pad mode, a confirm or cancel waits for the next frame's
+/// handler ([`legaia_engine_menus::list_frame::ListFrame::take_edge`]).
+pub(super) fn list_edge(sub: &FieldMenuSubsession, edge: u16, world: &mut World) -> u16 {
+    if world.toggles.immediate_pad
+        || world.input.screen_immediate()
+        || world.menu.widget_scripts.is_none()
+        || kernel_list_row(sub).is_none()
+    {
+        return edge;
+    }
+    let decide = PadButton::Cross.mask() | PadButton::Circle.mask();
+    world.menu.pause_list_frame.take_edge(edge, decide)
+}
+
+/// How the Items screen's list window draws this frame.
+pub fn items_list_view(world: Option<&World>, s: &PauseItemsSession) -> ListView {
+    match s.focus {
+        PauseItemsFocus::List if s.target_select() => ListView::default(),
+        // The command window's hand stands still while Arrange has the list
+        // away (`ori 0x1000` at `0x801D7DBC`).
+        PauseItemsFocus::Command if s.arranging() => ListView {
+            live: false,
+            ..ListView::default()
+        },
+        PauseItemsFocus::Command | PauseItemsFocus::ThrowOutConfirm => ListView::default(),
+        _ => list_view(world, items_screen(s)),
+    }
+}
+
+/// How the Magic screen's spell list draws this frame.
+pub fn spells_list_view(world: Option<&World>, s: &SpellMenuSession) -> ListView {
+    match s.phase() {
+        SpellMenuPhase::SpellSelect { .. } => list_view(world, spells_screen(s)),
+        _ => ListView::default(),
+    }
+}
+
+/// How the Equip screen's candidate list draws this frame. On the slot browse
+/// `live` is whether window 22 draws its second pass: `FUN_801D21C0` skips it
+/// while the walker's pass of this frame left a window moving
+/// (`0x801D23E0..0x801D23E8`).
+pub fn equip_list_view(world: Option<&World>, s: &EquipSession) -> ListView {
+    match s.state() {
+        EquipState::Done => ListView::default(),
+        EquipState::SlotPicker { .. } => ListView {
+            live: s.slot_cursor_hidden() || world.is_none_or(|w| w.menu.widgets.slide_latch() == 0),
+            ..ListView::default()
+        },
+        EquipState::ItemPicker { .. } => list_view(world, equip_screen(s)),
+    }
+}
+
+fn list_view(world: Option<&World>, screen: MenuScreen) -> ListView {
+    world.map_or_else(ListView::default, |w| w.menu.pause_list_frame.view(screen))
 }
 
 /// Whether the next [`pause_slide_gate`] lets the pad through: the lock has
@@ -117,9 +251,24 @@ pub fn pause_slide_settled(
     if world.menu.widget_scripts.is_none() {
         return true;
     }
-    let screen = menu.and_then(|m| pause_screen(m, sub));
+    let screen = menu.and_then(|m| lock_screen(world, m, sub));
     let lock = &world.menu.pause_slide_lock;
     lock.screen() == screen && !lock.opening_later() && world.menu.widgets.slide_latch() == 0
+}
+
+/// Whether a host drops the pause menu now: its session has an outcome, and
+/// a menu the player backed out of has slid its windows off. Retail's cancel
+/// requests sub-screen `0x00`, which closes every window and writes the exit
+/// code once the slide latch is back at zero. Without the overlay's programs
+/// there is no slide and the outcome is the close.
+///
+/// REF: FUN_801DD12C (`0x801DD15C..0x801DD19C`)
+pub fn pause_menu_finished(world: &World, menu: Option<&FieldMenuSession>) -> bool {
+    match menu.and_then(|m| m.outcome()) {
+        None => false,
+        Some(FieldMenuOutcome::Closed) => pause_slide_settled(world, menu, None),
+        Some(_) => true,
+    }
 }
 
 /// Where the pause menu's draw places each window this frame
@@ -134,7 +283,7 @@ pub fn pause_window_origins<const N: usize>(
     sub: Option<&FieldMenuSubsession>,
 ) -> Option<[Option<(i32, i32)>; N]> {
     let scripts = world.menu.widget_scripts.as_ref()?;
-    let screen = pause_screen(menu?, sub)?;
+    let screen = lock_screen(world, menu?, sub)?;
     if screen.subscreen == PORT_ONLY_SUBSCREEN {
         return None;
     }
@@ -144,7 +293,8 @@ pub fn pause_window_origins<const N: usize>(
     let mut origins = world.menu.widgets.live_origins(&managed, pending)?;
     // A window the screen has yet to open draws nothing. Out of reach of its
     // park, where the window leaving for the same park would lie over it.
-    if !pending && lock.opening_later() {
+    let arranging = screen == MenuScreen::step(0x05, STEP_ARRANGE);
+    if !pending && (lock.opening_later() || arranging) {
         for (o, managed) in origins.iter_mut().zip(managed) {
             if managed && o.is_none() {
                 *o = Some((NOT_OPENED, NOT_OPENED));
@@ -186,7 +336,7 @@ pub fn pause_screen_carry(
     sub: Option<&FieldMenuSubsession>,
 ) -> Option<(bool, ClosingWindows)> {
     world.menu.widget_scripts.as_ref()?;
-    let screen = pause_screen(menu?, sub)?;
+    let screen = lock_screen(world, menu?, sub)?;
     if screen.subscreen == PORT_ONLY_SUBSCREEN {
         return None;
     }
@@ -194,4 +344,19 @@ pub fn pause_screen_carry(
         world.menu.pause_slide_lock.screen() != Some(screen),
         world.menu.widgets.closing_origins(),
     ))
+}
+
+/// Whether the screen `sub` stands on (`None`: the root list) was requested
+/// by this frame's press and has not run its phase 0. Retail still draws the
+/// screen the press left, with its hand held still, so the new screen's
+/// cursors have made no call yet.
+pub fn pause_screen_requested(world: &World, sub: Option<&FieldMenuSubsession>) -> bool {
+    let screen = sub.map_or(MenuScreen::at(0x01), subsession_screen);
+    world.menu.widget_scripts.is_some()
+        && screen.subscreen != PORT_ONLY_SUBSCREEN
+        && world
+            .menu
+            .pause_slide_lock
+            .screen()
+            .is_some_and(|seen| seen.subscreen != screen.subscreen)
 }

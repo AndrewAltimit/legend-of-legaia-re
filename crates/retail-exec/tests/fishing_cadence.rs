@@ -1172,7 +1172,7 @@ fn the_catch_waits_for_the_rod_and_the_close_up_as_retail_does() {
         // just cleared: not drawn on the close-up's frames.
         assert_eq!(
             cpu.calls.contains(&CATCH_HUD),
-            PondSession::catch_hud_drawn(PondPhase::Landed, PondPhase::Landed),
+            PondSession::catch_hud_drawn(PondPhase::Landed),
             "{at}: the catch HUD"
         );
         shown[usize::from(due)] += 1;

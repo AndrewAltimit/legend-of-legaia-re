@@ -53,11 +53,14 @@ mod field_app;
 mod first_run;
 mod goto;
 mod loaders;
+mod loading;
 mod mesh_bounds;
 mod pad_keymap;
+mod remember;
 mod scene_files;
 mod seq_play;
 mod stage_view;
+mod text;
 mod tmd_view;
 mod world_app;
 
@@ -229,9 +232,10 @@ enum Cmd {
         /// copy the way retail does. Defaults to a sibling of PROT_DAT.
         #[arg(long)]
         scus: Option<PathBuf>,
-        /// Start at this entry index.
-        #[arg(long, default_value_t = 0)]
-        start: u32,
+        /// Start at this entry index. Defaults to the entry this archive
+        /// showed when the viewer last closed.
+        #[arg(long)]
+        start: Option<u32>,
     },
     /// Display a Legaia TMD as a flat-shaded, auto-rotating 3D mesh.
     /// PATH may be a single `.tmd` file, or a directory in which case the
@@ -361,7 +365,7 @@ enum Cmd {
     },
     /// Boot a battle scene driven by the engine-vm battle-action state
     /// machine. Loads the canonical battle bundle (PROT 865-890), spawns
-    /// 3 party + 5 monster actor slots, and ticks `World::tick` each frame
+    /// 3 party + 4 monster actor slots, and ticks `World::tick` each frame
     /// in `SceneMode::Battle`. HUD shows the current `ActionState`,
     /// queued action, per-slot liveness, and any `BattleEndCause` the SM
     /// emits. Cycles through canned actions on input so the loop is
@@ -481,6 +485,20 @@ fn main() -> std::process::ExitCode {
     if let Some((rgba, w, h)) = window_icon_rgba() {
         legaia_engine_render::window::set_app_icon(rgba, w, h);
     }
+    // In the game's data folder, where a player already finds its reports.
+    if let Some(dir) = legaia_app_theme::portable::dir("legaia-engine")
+        .or_else(|| dirs::data_dir().map(|d| d.join("legaia-engine")))
+    {
+        legaia_app_theme::crash_report::install(
+            "asset-viewer",
+            legaia_release_version::VERSION,
+            &dir,
+        );
+    }
+    // The game's own cache: a scene the game has drawn opens without a build.
+    if let Some(dir) = legaia_app_theme::portable::pipeline_cache_dir(dirs::cache_dir()) {
+        legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);
+    }
     // Whether the view came from the desktop dialog: then a failure is said
     // in a dialog too, there being no terminal to print it in.
     let mut from_dialog = false;
@@ -496,7 +514,7 @@ fn main() -> std::process::ExitCode {
                     prot_dat,
                     cdname: None,
                     scus: None,
-                    start: 0,
+                    start: None,
                 }
             }
             None if !at_terminal => {
@@ -508,7 +526,7 @@ fn main() -> std::process::ExitCode {
                     prot_dat,
                     cdname: None,
                     scus: None,
-                    start: 0,
+                    start: None,
                 }
             }
             None => {
@@ -543,6 +561,7 @@ struct CmdArgs {
 
 fn run(cmd: Cmd) -> Result<()> {
     let args = CmdArgs { cmd };
+    let remembered = remember::Remembered::load();
 
     if let Cmd::Seq {
         seq,
@@ -902,6 +921,7 @@ fn run(cmd: Cmd) -> Result<()> {
                     .and_then(|p| cdname::parse(&p).ok())
             };
             let backdrop_mirror = load_backdrop_mirror_table(scus.as_deref(), &prot_dat);
+            let start = start.unwrap_or_else(|| remembered.entry_of(&prot_dat));
             log::info!(
                 "PROT {}: {} entries, starting at {}",
                 prot_dat.display(),
@@ -916,6 +936,7 @@ fn run(cmd: Cmd) -> Result<()> {
                     backdrop_mirror,
                     current: start,
                     last_count: 0,
+                    path: prot_dat,
                 }),
                 None,
                 None,
@@ -962,6 +983,8 @@ fn run(cmd: Cmd) -> Result<()> {
         fatal: None,
         goto: Default::default(),
         base_title: String::new(),
+        detail: None,
+        remembered,
         font: browser::find_font(
             &std::env::args_os()
                 .skip(1)

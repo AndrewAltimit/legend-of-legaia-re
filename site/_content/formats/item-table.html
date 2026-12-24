@@ -4,6 +4,30 @@
   <p class="lede">The names, descriptions and shop prices of all items are in one static table of 256 entries in the main executable, <code>SCUS_942.54</code>. An item is identified by a one-byte id, which is also used by dialogue text, monster drops, the <a href="steal-table.html">steal table</a> and the shops. The price in this table is the one the shops charge; there are no per-shop prices.</p>
 </header>
 
+<section class="doc-section" id="id-to-effect">
+  <h2>From an item id to its effect</h2>
+  <p>This table says what an item is called and what it costs. It does not say what the item does. For that it holds two bytes, a <em>kind</em> and an <em>index</em>, which lead to a record in another table:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three items and the tables behind them. Survival Knife, id 0x22: its item record has kind 1 and index 0x21, which selects equipment row 0x21, attack plus 6 for all three characters. Healing Leaf, id 0x77: kind 2 and index 0, which selects effect descriptor 0, a 200 HP heal. Life Ring, id 0xC0: kind 2 and index 0x40, which selects effect descriptor 0x40, whose last byte names passive effect 0, maximum HP plus 10 percent.">
+      <defs><marker id="it-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub" x="80" y="26">the item</text><text class="dg-sub" x="280" y="26">its record in this table</text><text class="dg-sub" x="510" y="26">the record that is selected</text><text class="dg-sub" x="755" y="26">what it does</text>
+      <rect class="dg-node" x="10" y="44" width="140" height="50" rx="4"/><text class="dg-label" x="80" y="65">Survival Knife</text><text class="dg-sub" x="80" y="83">item id 0x22</text><rect class="dg-node-accent" x="195" y="44" width="170" height="50" rx="4"/><text class="dg-label" x="280" y="65">kind 1, index 0x21</text><text class="dg-sub" x="280" y="83">equipment</text><rect class="dg-node" x="410" y="44" width="200" height="50" rx="4"/><text class="dg-label" x="510" y="65">equipment row 0x21</text><text class="dg-sub" x="510" y="83">00 06 00 00 00 40 07 40</text><rect class="dg-node-ok" x="655" y="44" width="200" height="50" rx="4"/><text class="dg-label" x="755" y="65">attack +6</text><text class="dg-sub" x="755" y="83">all three can wield it</text>
+      <path class="dg-edge" d="M150 69 H191" marker-end="url(#it-a)"/><path class="dg-edge" d="M365 69 H406" marker-end="url(#it-a)"/><path class="dg-edge" d="M610 69 H651" marker-end="url(#it-a)"/>
+      <rect class="dg-node" x="10" y="124" width="140" height="50" rx="4"/><text class="dg-label" x="80" y="145">Healing Leaf</text><text class="dg-sub" x="80" y="163">item id 0x77</text><rect class="dg-node-accent" x="195" y="124" width="170" height="50" rx="4"/><text class="dg-label" x="280" y="145">kind 2, index 0x00</text><text class="dg-sub" x="280" y="163">item</text><rect class="dg-node" x="410" y="124" width="200" height="50" rx="4"/><text class="dg-label" x="510" y="145">effect descriptor 0x00</text><text class="dg-sub" x="510" y="163">00 00 86 41</text><rect class="dg-node-ok" x="655" y="124" width="200" height="50" rx="4"/><text class="dg-label" x="755" y="145">heals 200 HP</text><text class="dg-sub" x="755" y="163">amount in a fourth table</text>
+      <path class="dg-edge" d="M150 149 H191" marker-end="url(#it-a)"/><path class="dg-edge" d="M365 149 H406" marker-end="url(#it-a)"/><path class="dg-edge" d="M610 149 H651" marker-end="url(#it-a)"/>
+      <rect class="dg-node" x="10" y="204" width="140" height="50" rx="4"/><text class="dg-label" x="80" y="225">Life Ring</text><text class="dg-sub" x="80" y="243">item id 0xC0</text><rect class="dg-node-accent" x="195" y="204" width="170" height="50" rx="4"/><text class="dg-label" x="280" y="225">kind 2, index 0x40</text><text class="dg-sub" x="280" y="243">item</text><rect class="dg-node" x="410" y="204" width="200" height="50" rx="4"/><text class="dg-label" x="510" y="225">effect descriptor 0x40</text><text class="dg-sub" x="510" y="243">00 00 80 00</text><rect class="dg-node-ok" x="655" y="204" width="200" height="50" rx="4"/><text class="dg-label" x="755" y="225">maximum HP +10%</text><text class="dg-sub" x="755" y="243">passive effect 0x00</text>
+      <path class="dg-edge" d="M150 229 H191" marker-end="url(#it-a)"/><path class="dg-edge" d="M365 229 H406" marker-end="url(#it-a)"/><path class="dg-edge" d="M610 229 H651" marker-end="url(#it-a)"/>
+    </svg>
+    <figcaption>One item of each sort. The kind says which table comes next, and the index says which record in it.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li>Kind 1 is a weapon or a piece of armour. The index selects a row of the <a href="equipment-table.html">equipment table</a>: five stat bonuses, who can wear it, and where.</li>
+    <li>Kind 2 is everything else. The index selects a descriptor in the <a href="item-effect-table.html">item-effect table</a>: the sort of effect, whom it reaches, and where it can be used. Healing amounts are in a further small table.</li>
+    <li>An accessory is also kind 2. The last byte of its descriptor is the number of a <a href="accessory-passive-table.html">passive effect</a>, such as more HP or a guard against poison. On a consumable that byte is <code>0x41</code>, which means none.</li>
+  </ul>
+  <p>Several items can share one record, so a change to a record changes all of them. Spells do not use item ids; they have <a href="spell-table.html">a table and a numbering of their own</a>.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">

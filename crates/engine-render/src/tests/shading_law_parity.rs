@@ -2558,7 +2558,7 @@ fn both_hosts_interpolate_the_gpus_own_bytes() {
                                 corners[0].clone(),
                                 corners[1].clone(),
                                 Val::u(&[4]),
-                                Val::B(vec![false]),
+                                Val::u(&[0]),
                             ],
                         )
                         .ok()
@@ -2699,4 +2699,78 @@ fn a_folded_quad_takes_its_own_half_on_both_hosts() {
         }
     }
     assert!(second > 500 && covered > 10, "{second} {covered}");
+}
+
+/// Both hosts name the same packets as a Gouraud textured quad with an edge-on
+/// half, which retail links whichever way the other half faces
+/// (`0x80045634..0x80045668`, and the flat bank's leaf at
+/// `0x80045A38..0x80045A6C`): PSX mode, four corners, the Gouraud group's tag
+/// with or without the flat packet's, and no area in either half on the stage's
+/// whole pixels.
+#[test]
+fn a_gt4_with_an_edge_on_half_is_kept_on_both_hosts() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_fragment_glsl());
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut wgsl = Machine::new(&native, no_fetch());
+    let mut glsl = Machine::new(&page, no_fetch());
+    let ty = wgsl.function("gt4_half_edge_on").arguments[0].ty;
+    let names = wgsl.struct_member_names(ty);
+    let Val::Struct(zero) = wgsl.zero(ty) else {
+        unreachable!()
+    };
+    // The first half, then the second, then neither on a line.
+    let quads = [
+        (
+            [248.0, 248.0, 205.0, 209.0],
+            [81.0, 81.0, 118.0, 109.0],
+            true,
+        ),
+        ([10.0, 60.0, 10.0, 35.0], [10.0, 10.0, 60.0, 35.0], true),
+        ([10.0, 60.0, 10.0, 60.0], [10.0, 10.0, 60.0, 60.0], false),
+    ];
+    const GT4: u32 = 0x4000;
+    const FT4: u32 = 0x0400;
+    for (x, y, edge_on) in quads {
+        for (tsb, n, snap) in [
+            (GT4, 4u32, 1.0),
+            (GT4, 4, 0.0),
+            (GT4, 3, 1.0),
+            (GT4 | FT4, 4, 1.0),
+            (FT4, 4, 1.0),
+            (0, 4, 1.0),
+        ] {
+            let word = Val::f(&[320.0, 240.0, snap, 0.0]);
+            wgsl.set_uniform("psx_params", word.clone());
+            glsl.set_uniform("u_psx", word);
+            let mut vals: HashMap<&str, Val> = HashMap::new();
+            vals.insert("quad_x", Val::f(&x));
+            vals.insert("quad_y", Val::f(&y));
+            vals.insert("prim_n", Val::u(&[n]));
+            vals.insert("cba_tsb", Val::u(&[0, tsb]));
+            let frag = shader_eval::by_name(&names, &vals, &zero);
+            glsl.set_global("v_corner_x", Val::f(&x));
+            glsl.set_global("v_corner_y", Val::f(&y));
+            glsl.set_global("v_prim_n", Val::I(vec![n as i32]));
+            let kept = |m: &mut Machine<'_>, f: &str, a: Vec<Val>| {
+                let f = m.function(f);
+                match m.call(f, a).ok().flatten() {
+                    Some(Val::B(b)) => b[0],
+                    other => panic!("{other:?}"),
+                }
+            };
+            let want = edge_on && tsb & GT4 != 0 && n == 4 && snap > 0.0;
+            let here = format!("{x:?} {y:?} tsb {tsb:#x} n {n} snap {snap}");
+            assert_eq!(
+                kept(&mut wgsl, "gt4_half_edge_on", vec![frag]),
+                want,
+                "native {here}"
+            );
+            assert_eq!(
+                kept(&mut glsl, "gt4HalfEdgeOn", vec![Val::u(&[tsb])]),
+                want,
+                "page {here}"
+            );
+        }
+    }
 }

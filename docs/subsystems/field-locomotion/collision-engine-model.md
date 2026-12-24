@@ -77,6 +77,8 @@ Retail runs the touched placement's record through the dialog SM whatever it con
 
 An undrawn placement can stand in for a speaker the probe cannot reach: its interaction raises the other actor's touched mark (`B1 <id> 08`), and the context runner `FUN_80039B7C` then steps that actor's record. The port reads such placements at scene entry (`placement_talk_proxy_target`). `concnow` P1[26] is the gate guards' proxy. Disc-gated: `engine-scene-host/tests/talk_proxy_disc.rs`.
 
+Some proxies hand the talk on only when a test holds. `ropeway` P1[22], [23], [26], [27], [56] and [57] and `ropeway2` P1[21], [22], [25], [26], [63] and [64] test the player's tile against two boxes first, so a press from the wrong side of the counter does nothing. `balden` and `balden2` P1[24] test story flag `0x5AB`, and `uru` P1[8..=14] carry text of their own on the other arm; those run as ordinary talk records. The proxy's box stands where the actor stands, not on the tile its record header names: a spawn section can have moved it.
+
 <a id="a-shop-counter-is-a-talk-proxy-too"></a>
 
 ## Shop counters

@@ -286,7 +286,8 @@ pub fn block_range_for_name(map: &IndexMap, name: &str) -> Option<(u32, u32)> {
 /// (the `.MAP` + sidecars) and bleeds in the *next* block's first two - the
 /// mis-framing behind the historical rikuroa/geremi MAN mixup.
 ///
-/// Head defines whose raw start sits inside the TOC's header rows
+/// Head defines whose raw start names a boot-screen region the extraction does
+/// not number
 /// (`raw_start < RAW_TOC_INDEX_OFFSET`: `init_data 0`, `gameover_data 1`)
 /// keep their legacy unshifted windows - the `-2` conversion has no content
 /// to land on there, and the entries they name (`0000_init_data`, ...) are

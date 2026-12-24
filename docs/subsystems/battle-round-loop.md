@@ -96,7 +96,7 @@ The MAN formation-row index the roll produces and the `World::tables.formation_t
 
 The roll's anti-repeat latch `_DAT_8007B605` is one global, `0xFF` on the executable's image, and only the roll writes it. Scene entry leaves it alone, so a scene's first roll still tests the last scene's formation row; `EncounterState::last_formation` carries it between trackers.
 
-`World::force_encounter(row)` starts a named row through the same phases. It is the engine side of `play-window --battle` ([playing-and-viewing.md](../guides/playing-and-viewing.md#getting-into-a-battle-on-purpose)), and it does not call `enter_battle_from_formation` directly, so the harness tests the normal path.
+`World::force_encounter(row)` starts a named row through the same phases. It is the engine side of `play-window --battle` ([playing-from-a-terminal.md](../guides/playing-from-a-terminal.md#starting-a-battle)), and it does not call `enter_battle_from_formation` directly, so the harness tests the normal path.
 
 ### Scripted-battle entry (`3E FF <row>`)
 
@@ -352,7 +352,7 @@ The port counts the same way. The results frame opens on the first sequencer pas
 
 The player cannot shorten the results. The sequencer's results arm reads no pad word, and the fade's gate tests only the hold, `ctx[+0xB]`, the phase and `ctx[+0xC]` (`0x8004F770..0x8004F7B0`). The only pad read is [phase 0's pose select](#win-pose). A level-up adds its window and the jingle `0x50` on the results frame and takes no extra time. The level-up jingle starts one vsync after the results frame, and the battle music is not paused or lowered for it. The recordings are in the [case notes](battle-round-loop/case-notes.md#results-hold-and-jingle). Grade `disassembly` + `capture`.
 
-The pass that commits the win pose takes longer than the others, because it decodes an `"ME"` animation stream (`jal 0x8002B28C` at `0x8004BCC8`). The pacer `FUN_80016B6C` stores every frame's cost in its history, so that pass raises the frame step for the following passes and the hold runs `256` or `257` vsyncs where a constant step gives `254`. The port charges the same cost to the pass (`frame_clock::me_decode_work`, `VICTORY_PICK_PASS_WORK`, `VICTORY_RESULTS_PASS_WORK`). The measurement is in the [case notes](battle-round-loop/case-notes.md#cost-of-the-win-pose-pass).
+The pass that commits the win pose takes longer than the others, because it decodes an `"ME"` animation stream (`jal 0x8002B28C` at `0x8004BCC8`). The pacer `FUN_80016B6C` stores every frame's cost in its history, so that pass raises the frame step for the following passes and the hold runs `256` or `257` vsyncs where a constant step gives `254`. The port charges the same cost to the pass (`frame_clock::me_decode_work`, `VICTORY_BANK_PASS_WORK`, `VICTORY_RESULTS_PASS_WORK`). The measurement is in the [case notes](battle-round-loop/case-notes.md#cost-of-the-win-pose-pass).
 
 #### Escape exit
 
@@ -362,7 +362,9 @@ The port applies the subtraction on the camera step under the escape shot (`run_
 
 After an escape the battle also waits for the teardown read. Once the phase halfword is at `0x43` or over, the frame driver's exit gate reads the still-loading byte `ctx[+0xB]`. While that is set it stores `0x42` back and runs the frame (`0x80046DC0..0x80046DD4`), whose sequencer pass adds the step again. The byte belongs to the [teardown staging](minigame-muscle-dome.md#what-arms-the-load): the escape arm frees the enemy buffers and ticks the staged load of PROT 0978 once a pass (`ctx[+0xC]` `1 -> 2`, `0x8004E64C..0x8004E6E4`). A won fight runs the same read during its results hold, so its fade is never delayed. A party wipe arms no staging (`ctx[+0xC]` stays `0`).
 
-The port holds a flee's exit the same way where it keeps retail's load holds (`VictorySequence::teardown_load_left`, `ESCAPE_TEARDOWN_FRAMES`). `WorldToggles::skip_load_holds` leaves on the fade, as the port's instant loads do everywhere. On a seeking drive the hold is `16` vsyncs longer, the surplus a Mednafen win's staging runs over PCSX-Redux's (not measured on a flee). The measured flee is in the [case notes](battle-round-loop/case-notes.md#escape-exit). Grade `disassembly` + `capture`.
+The loader (`FUN_80025358`, then `FUN_801F6B24` in the overlay it loads) steps one state of its word `DAT_8007B6C8` a pass. States `0`, `6`, `8`, `0xA`, `0xC` and `0x10` start a read, the odd states behind them poll it (`FUN_8003DE7C(1)`), and `0x12` answers done. The reads are PROT 0978 itself (2 sectors), four strips of `0x10` sectors, and the scene pack in as many sectors as the largest free heap block holds, at most `0xC5` (`_DAT_8007B6FC`). A read ends on a pass, so the length of the wait follows the frame step: `192` vsyncs past the signal at two vsyncs a pass, `210` at three.
+
+The port runs the same walk where it keeps retail's load holds (`engine-battle::victory::TeardownLoad`). It has no such heap, so the last read is the recorded `145` sectors. `WorldToggles::skip_load_holds` leaves on the fade, as the port's instant loads do everywhere. On a seeking drive the last read is `16` vsyncs longer, the surplus a Mednafen win's staging runs over PCSX-Redux's (not measured on a flee). The measured flees are in the [case notes](battle-round-loop/case-notes.md#escape-exit). Grade `disassembly` + `capture`.
 
 #### Win pose
 
@@ -453,7 +455,7 @@ The results frame opens one framed window per outcome through the battle HUD's e
 
 The string is the only difference between the two windows. Each element id indexes the SCUS screen-element placement table (`0x80076C10 + id * 0x18`, `legaia_ui_formats::screen_elements`), not the pause menu's window descriptor table.
 - Neither id has a labelled arm in the spawner's jump table (`0x801CEB68`, indexed by `id - 0xA`). Both take the default post-switch tail (`0x801D91D4..0x801D93DC`), which registers the record's box through `FUN_8003541C` and slides it with `FUN_801DB7B0`.
-- Records `0x41` and `0x42` are byte-identical on the disc: widget pair `(3, 3)` (the corner-framed window), content box `288 x 42`, node kind `0x0D` (which the layout dispatcher `FUN_80030628` fills with nothing), sliding from `(16, 236)` to `(16, 160)`. Outset by the frame's six pixels, that box matches the band measured off a retail framebuffer.
+- Records `0x41` and `0x42` are byte-identical on the disc: widget pair `(3, 3)` (the corner-framed window), content box `288 x 42`, node kind `0x0D` (which the layout dispatcher `FUN_80030628` fills with nothing), with table seats `(16, 236)` and `(16, 162)`. The tail takes two rows off both (`addiu v0,v0,-0x2` at `0x801D92F4`, `0x801D9368`, `0x801D93CC`), so the window glides `234` to `160`; a RAM image inside the rise holds that pair in the glide record. Outset by the frame's six pixels, that box matches the band measured off a retail framebuffer.
 
 `FUN_801D84C0` writes the string pointer of each element at battle start (`sw` at `0x801D8500` / `0x801D84F0`):
 
@@ -933,13 +935,9 @@ The bank maps cue ids (the `kind` byte the art-record `HitCue` and the overlay s
 
 Each `ItemEntry` has an `ItemEffect` (Heal / Cure / Revive / Stat-up / Spirit-up / Capture / Escape / Damage / KeyItem) keyed by the real retail item id (Healing Leaf = `0x77`, Antidote = `0x7E`). `apply_effect(effect, &TargetSnapshot) -> ItemOutcome` is the pure resolver.
 
-`World::use_item(item_id, target_slot)` is the shared apply kernel for the battle Item command and the field menu: it builds the `TargetSnapshot` from the live actor, resolves the outcome and writes it back. `StatRaised` (the permanent stat-up consumables - Power Tonic, Vital Tonic) goes through `apply_stat_raise`:
+`World::use_item(item_id, target_slot)` is the shared apply kernel for the battle Item command and the field menu: it builds the `TargetSnapshot` from the live actor, resolves the outcome and writes it back.
 
-- an HP / MP-max raise bumps the persistent character record and the live actor's caps, refilling the gained amount;
-- a combat-stat raise lands in the record's `+0x110` live-stat block that `seed_party_battle_stats` re-derives from, so the gain shows at once and survives a save;
-- combat stats cap at the record's per-stat cap constant, HP / MP max at 9999.
-
-The disc's permanent stat-ups take `World::apply_stat_up_item`, whose result the retail kernel differential holds to `FUN_800402F4` ([`retail-kernel-differential.md`](../tooling/retail-kernel-differential.md)). The arm above is for a pack's or a synthetic catalog's `StatRaised` item, which no retail item reaches.
+The permanent stat-ups (`ItemEffect::StatUp`: the *Water* line, Honey, Miracle Water) take `World::apply_stat_up_item`. The increments and caps come from the disc's item-effect table (HP `9999`, AGL `280`, the rest `999`): the base window is raised, the live combat stats follow by what the base gained, and the live HP / MP maxima are rebuilt from the base as the stat aggregator does. Current HP / MP are not refilled. The retail kernel differential holds the result to `FUN_800402F4` ([`retail-kernel-differential.md`](../tooling/retail-kernel-differential.md)).
 
 ### Arts command input
 

@@ -121,7 +121,7 @@ frames = 300</code></pre>
     <li>Straight where it can: a walk goes straight from stop to stop where that line keeps to open ground.</li>
     <li>Round a wall where it must. Where the line would cross a wall, the leg goes round on the collision grid instead: an A* search over the grid's open 64-unit sub-cells, pulled taut into the fewest straight legs (<code>World::field_walk_path</code>). So naming a tile across the room walks the actor round the table.</li>
     <li>No way round: a leg with no way round - its end on a wall, or a region the grid does not join - walks straight as before, so a <code>path</code> still steers a walk exactly where the author wants it.</li>
-    <li>Presence: a pack NPC's <code>present</code> gate (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) keeps it off the map until it holds; a <code>show</code> step brings it on for the visit.</li>
+    <li>Presence: a pack NPC's <code>present</code> gate (<a href="expansion-pack-map-objects.html#npcs">map NPCs</a>) keeps it off the map until it holds; a <code>show</code> step brings it on for the visit.</li>
     <li>Hiding: <code>hide</code> parks it on retail's own off-map hide box (<code>FIELD_OFFMAP_HIDE_XZ</code>), which keeps it out of every draw, the talk probe and the collision boxes on both hosts.</li>
   </ul>
 

@@ -626,15 +626,17 @@ pub fn party_compare_panel_fields(
     out
 }
 
-/// Resolve a compare-panel ink-staging id to an RGBA tint. `7` / `6` / `1`
-/// are the same string-CLUT rows the records screen pins; `4` is the green
+/// Resolve a compare-panel ink-staging id to an RGBA tint. `7` / `6` are the
+/// string-CLUT rows the records screen pins, `1` the blue-violet one a fall
+/// takes (the arrow primitive `FUN_8003C1F8` decodes under the same
+/// `0x7F86 + id` CLUT as a string); `4` is the green
 /// pen (the "Equipped" note reads green on the retail shop capture - the
 /// same staging the skill-passive lines use) and `9` the orange one.
 pub fn compare_panel_ink(staging: u8) -> [f32; 4] {
     match staging {
         INK_DEFAULT => crate::MENU_TEXT_WHITE,
         INK_RISE => crate::MENU_TEXT_GOLD,
-        INK_FALL => crate::MENU_TEXT_TEAL,
+        INK_FALL => crate::MENU_TEXT_BLUE,
         INK_EQUIPPED => crate::MENU_TEXT_GREEN,
         INK_CANNOT_EQUIP => crate::MENU_TEXT_ORANGE,
         _ => crate::MENU_TEXT_WHITE,

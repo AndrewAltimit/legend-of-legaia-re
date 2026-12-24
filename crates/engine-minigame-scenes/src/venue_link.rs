@@ -6,6 +6,24 @@
 
 use std::ops::Range;
 
+/// Tag the two faces of every sheet a body models twice, once a side, on the
+/// CBA words of `mesh` (`legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT`).
+///
+/// Retail's `NCLIP` draws the face turned to the camera. A clean frame draws a
+/// venue's bodies with no winding test and one depth for both faces, so
+/// whichever the mesh lists first covered the other; the shaders drop the far
+/// face of a tagged pair. PSX mode tests every primitive itself, and lets the
+/// ones retail draws from both sides through, so its hosts take the words
+/// through [`untagged`].
+pub fn mark_twins(mesh: &mut legaia_tmd::mesh::VramMesh) {
+    legaia_tmd::mesh::mark_double_sided_pairs(mesh);
+}
+
+/// A vertex's words without [`mark_twins`]' tag.
+pub fn untagged([cba, tsb]: [u16; 2]) -> [u16; 2] {
+    [cba & !legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT, tsb]
+}
+
 /// Where a run's primitives link in PSX mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VenueLink {

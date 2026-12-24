@@ -286,6 +286,14 @@ impl LegaiaRuntime {
             &host.world.object_render_scales(),
             &|r, x, z| host.world.object_floor_follow_y(&follow, r, x, z),
         ));
+        // The sea past the map's edge, which a wide map display reaches (the
+        // native window's call at its ground upload).
+        if is_world_map
+            && !self.page_toggles.retail
+            && let Some(hf) = self.field.as_mut().and_then(|f| f.ground.as_mut())
+        {
+            legaia_engine_scene::sea_apron::extend(hf);
+        }
         // Volumetric fog: where the ground is, so the bank lies on it and
         // spills off its rims - the call the native window makes at its
         // scene load (`install_fog_ground`), over the same static draws:
@@ -516,6 +524,18 @@ impl LegaiaRuntime {
         }
     }
 
+    /// A `CC F8 50` re-staged the player's model, or the party's lead moved:
+    /// rebuild the rig from the new mesh, the native window's twin
+    /// (`rebind_live_npc_models` there drains the same signal).
+    pub(crate) fn follow_player_rig_change(&mut self) {
+        if let Some(h) = self.scene_host.host_mut()
+            && h.world.take_player_rig_change()
+        {
+            legaia_engine_session::scene_actors::bind_lead_rig(h, self.locomotion_anm.as_ref());
+            self.build_player_rig();
+        }
+    }
+
     /// Resolve the lead's field-form mesh out of the global TMD pool (PROT 0874
     /// §0, seeded by `enter_field_scene`). The clips the world ticks into the
     /// player actor's `pose_frame` are the world's, bound by
@@ -574,10 +594,8 @@ impl LegaiaRuntime {
         if let Some(b) = bones {
             tmd.objects.truncate(b);
         }
-        let (mut base, object_ids, shading) =
+        let (base, object_ids, shading) =
             legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &g.raw);
-        // The window's colour half carries its packet kind; so does this.
-        legaia_tmd::mesh::tag_hybrid_fill_packets(&mut base, &shading);
         if base.indices.is_empty() {
             crate::console_log("play: the lead's field mesh has no renderable prims");
             return;

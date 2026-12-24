@@ -12,13 +12,21 @@
 --                         row per change of the held word, where bit N of the
 --                         mask is probe.BTN index N - the engine pad word, so
 --                         a `LEGAIA_DIAG_TICK_DIGEST` run's pad replays as is.
---      LEGAIA_POKE        `V:X:Z` entries: write the player's `+0x14` / `+0x18`
+--      LEGAIA_POKE        `V:X:Z[:H]` entries (H the heading `+0x26`, retail's
+--                         space; with one the camera's focus moves along and the
+--                         map window at `0x1F800384` opens, or a placement far
+--                         from the state's seat never probes): write the player's `+0x14` / `+0x18`
 --                         on vsync V (world units), so a beat's walk-on tile
 --                         is reached without the walk. The engine side's is
 --                         LEGAIA_RC_WALK_POKE.
+--      LEGAIA_RAM_POKE    `V:ADDR:WIDTH:VALUE` entries (hex address, width 1/2/4,
+--                         value decimal or 0x): write a word of RAM on vsync V, to
+--                         put an item in the bag or a counter near its limit.
 --      LEGAIA_PAGE_AFTER  page every box: Cross for four vsyncs once the pager
 --                         state `_DAT_801F2734` has stood for this many on a
 --                         state that waits for the pad. The engine side's is LEGAIA_RC_WALK_PAGE.
+--      LEGAIA_PAGE_TO     the last vsync that paging presses on, for a screen
+--                         behind the talk that reads Cross itself.
 --      LEGAIA_RUN_AWAY    1 = run from a fight the film walks into (RIGHT at
 --                         the round prompt, LEFT at its confirm, a tap every 40
 --                         vsyncs) and leave the pad alone once the field is
@@ -32,7 +40,11 @@
 --      LEGAIA_SHOT_EVERY  vsyncs between screenshots (`shot_<v>.raw` + `.meta`,
 --                         scripts/pcsx-redux/raw2png.py); 0 (the default) takes none.
 --      LEGAIA_SHOT_FROM / LEGAIA_SHOT_TO  the vsync window the shots cover.
---      LEGAIA_WATCH       comma list of RAM words (hex addresses) to log
+--      LEGAIA_FILM_FRAMES 1: keep every displayed frame beside the rows, each
+--                         with the pass that drew it (lib/probe/film_frames.lua:
+--                         passes.csv, frames.csv, frames.raw). Breakpoints:
+--                         run without --fast.
+--      LEGAIA_WATCH       comma list of RAM or scratchpad words (hex) to log
 --                         once a vsync as u32, into walk_film_watch.csv.
 --      LEGAIA_WRITES      `A-B`: from vsync A to B, log every store to the
 --                         player's `+0x14` / `+0x16` / `+0x18`, the eye and
@@ -81,6 +93,7 @@
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
+local film_frames = require("probe.film_frames")
 
 local SSTATE = probe.getenv("LEGAIA_SSTATE", "")
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 600)
@@ -155,10 +168,19 @@ local function page_press(state)
     return down
 end
 
-local pokes = {}
-for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
-    pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
+local ram_pokes = {}
+for v, a, w, val in string.gmatch(probe.getenv("LEGAIA_RAM_POKE", ""), "(%d+):(%x+):(%d):(%w+)") do
+    v = tonumber(v)
+    ram_pokes[v] = ram_pokes[v] or {}
+    table.insert(ram_pokes[v], { tonumber(a, 16), tonumber(w), tonumber(val) })
 end
+local pokes = {}
+for entry in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "[^,]+") do
+    local v, x, z, h = string.match(entry, "^(%d+):(%-?%d+):(%-?%d+):?(%d*)$")
+    if v == nil then error("LEGAIA_POKE: " .. entry) end
+    pokes[tonumber(v)] = { tonumber(x), tonumber(z), tonumber(h) }
+end
+local PAGE_TO = probe.getenv_num("LEGAIA_PAGE_TO", 1e9)
 
 local WRITES_FROM, WRITES_TO = string.match(probe.getenv("LEGAIA_WRITES", ""), "^(%d+)-(%d+)$")
 WRITES_FROM, WRITES_TO = tonumber(WRITES_FROM), tonumber(WRITES_TO)
@@ -349,10 +371,12 @@ probe.run({
     on_arm = function()
         probe.env.write_manifest("autorun_field_walk_film.lua",
             { sstate = SSTATE, frames = FRAMES, pad = SCRIPT })
+        if film_frames.wanted() then film_frames.arm() end
         return {}
     end,
     on_capture = function(_, el)
         writes_el = el
+        film_frames.vsync(el)
         if WRITES_FROM and el == WRITES_FROM then
             local pl = probe.read_u32(PLAYER_PTR)
             if probe.in_ram(pl) then arm_writes(pl) end
@@ -376,7 +400,7 @@ probe.run({
             -- like a box.
             local state = (probe.read_u32(0x801F2734) or 1) % 256
             if (probe.read_u32(0x8007B450) or 0) > 1 then state = 0x100 end
-            if page_press(state) then want[probe.BTN.CROSS] = true end
+            if page_press(state) and el <= PAGE_TO then want[probe.BTN.CROSS] = true end
         end
         if RUN_AWAY then
             local mode = probe.read_u32(GAME_MODE) % 256
@@ -400,7 +424,18 @@ probe.run({
             if probe.in_ram(pl) then
                 probe.write_u16(pl + 0x14, pokes[el][1] % 0x10000)
                 probe.write_u16(pl + 0x18, pokes[el][2] % 0x10000)
+                if pokes[el][3] then
+                    probe.write_u16(pl + 0x26, pokes[el][3])
+                    probe.write_u32(FOCUS_X, -pokes[el][1] % 0x100000000)
+                    probe.write_u32(FOCUS_Z, -pokes[el][2] % 0x100000000)
+                    local pad = PCSX.getScratchPtr()
+                    for i, b in ipairs({ 0, 0, 0x7F, 0x7F }) do pad[0x384 + i - 1] = b end
+                end
             end
+        end
+        for _, p in ipairs(ram_pokes[el] or {}) do
+            local write = p[2] == 1 and probe.write_u8 or p[2] == 2 and probe.write_u16 or probe.write_u32
+            write(p[1], p[3])
         end
         if SAVE_AT[el] then
             local path = probe.out_path(string.format("film_%d.rawsstate", el))
@@ -418,7 +453,7 @@ probe.run({
         end
         if wfh then
             local vals = {}
-            for i, a in ipairs(WATCH) do vals[i] = string.format("%d", probe.read_u32(a) or 0) end
+            for i, a in ipairs(WATCH) do vals[i] = string.format("%d", (a >= 0x1F800000 and a < 0x1F800400 and probe.read_scratch_u32 or probe.read_u32)(a) or 0) end
             wfh:write(el .. "," .. table.concat(vals, ",") .. "\n")
         end
         local p = probe.read_u32(PLAYER_PTR)

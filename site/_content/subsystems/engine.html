@@ -1,14 +1,79 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; engine reimplementation</div>
   <h1>Engine reimplementation</h1>
-  <p class="lede">The engine is a Rust port of Legend of Legaia, written from scratch for the North American release (<code>SCUS-94254</code>). It reads all of its assets from the user's own disc image and reimplements the original runtime: scripts, movement, battle, menus, sound and movies. This page explains how the engine is put together, how a frame runs, and which settings change the result. Reference pages cover the <a href="engine-knobs.html">settings</a>, the <a href="engine-internals.html">crates</a> and the <a href="engine-runtime.html">runtime</a> in detail.</p>
+  <p class="lede">The engine is a Rust port of Legend of Legaia, written from scratch for the North American release (<code>SCUS-94254</code>). It reads all of its assets from the user's own disc image and runs the game natively or in a browser. This page explains how the engine is put together, how a frame runs, and how the default game differs from the original.</p>
 </header>
 
 <section class="doc-section" id="what-it-is">
   <h2>Overview</h2>
-  <p>The port opens a user-supplied disc image directly (<code>--disc</code>, with no extraction step). It runs natively on winit and wgpu, and in the browser as WASM, and both versions run the same simulation code. The repository and the releases contain no Sony data.</p>
-  <p>The code is written from the project's reverse-engineering record, which consists of Ghidra disassembly dumps and emulator captures. It is not translated from the executable and is not a recompilation of it. The approach is the same as that of ScummVM and OpenRCT2. <a href="#legal-posture">Legal boundary</a> describes what may and may not be committed.</p>
-  <p>The engine can run in two ways. The <strong>retail-faithful</strong> mode reproduces the original game as measured. The default mode adds enhancements such as lighting, widescreen and smoother motion, and each one can be switched off. The table defines the terms used on this page.</p>
+  <p>The port opens a disc image directly (<code>--disc</code>, with no extraction step). It runs natively on winit and wgpu, and in the browser as WASM. Both versions run the same simulation code; only the outermost layer, the <strong>host</strong>, differs.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The engine in five layers from the disc up. The disc image is read by the format parsers. Kernels hold the rules and interpreters. The engine core owns the world and runs the tick. The session and screens are shared by both hosts. The hosts are the desktop window and the browser page. The renderer and the sound code sit beside the core and read its state.">
+      <defs><marker id="en-lay" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="14" y="36">Hosts</text>
+      <text class="dg-sub dg-start" x="14" y="56">window, input, sound device</text>
+      <rect class="dg-node-accent" x="250" y="10" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="348" y="42.5">Desktop window</text>
+      <rect class="dg-node-accent" x="460" y="10" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="558" y="42.5">Browser page</text>
+      <rect class="dg-node-accent" x="670" y="10" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="768" y="42.5">Headless runs</text>
+      <path class="dg-edge" d="M558 64 V78" marker-end="url(#en-lay)"/>
+      <text class="dg-label dg-start" x="14" y="106">Session</text>
+      <text class="dg-sub dg-start" x="14" y="126">the game loop, written once</text>
+      <rect class="dg-node" x="250" y="80" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="348" y="112.5">Game loop</text>
+      <rect class="dg-node" x="460" y="80" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="558" y="112.5">Shops and inns</text>
+      <rect class="dg-node" x="670" y="80" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="768" y="112.5">Music director</text>
+      <path class="dg-edge" d="M558 134 V148" marker-end="url(#en-lay)"/>
+      <text class="dg-label dg-start" x="14" y="176">Core</text>
+      <text class="dg-sub dg-start" x="14" y="196">the simulated world</text>
+      <rect class="dg-node-ok" x="250" y="150" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="348" y="182.5">World and its tick</text>
+      <rect class="dg-node-ok" x="460" y="150" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="558" y="182.5">Scene loading</text>
+      <rect class="dg-node-ok" x="670" y="150" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="768" y="182.5">Pause menu</text>
+      <path class="dg-edge" d="M558 204 V218" marker-end="url(#en-lay)"/>
+      <text class="dg-label dg-start" x="14" y="246">Kernels</text>
+      <text class="dg-sub dg-start" x="14" y="266">rules, with no world or GPU</text>
+      <rect class="dg-node" x="250" y="220" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="348" y="252.5">Script interpreters</text>
+      <rect class="dg-node" x="460" y="220" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="558" y="252.5">Battle, field, menus</text>
+      <rect class="dg-node" x="670" y="220" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="768" y="252.5">Draw lists</text>
+      <path class="dg-edge" d="M558 274 V288" marker-end="url(#en-lay)"/>
+      <text class="dg-label dg-start" x="14" y="316">Formats</text>
+      <text class="dg-sub dg-start" x="14" y="336">bytes in, typed data out</text>
+      <rect class="dg-node" x="250" y="290" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="348" y="322.5">Archive, LZS</text>
+      <rect class="dg-node" x="460" y="290" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="558" y="322.5">Models, textures</text>
+      <rect class="dg-node" x="670" y="290" width="196" height="54" rx="5"/>
+      <text class="dg-label" x="768" y="322.5">Sound, text, saves</text>
+      <rect class="dg-node-warn" x="250" y="366" width="616" height="46" rx="5"/>
+      <text class="dg-label" x="558" y="394.5">The user's disc image</text>
+      <path class="dg-edge" d="M558 344 V364" marker-end="url(#en-lay)"/>
+    </svg>
+    <figcaption>The engine as layers. Each layer uses only those below it, and only the hosts touch a window, a browser canvas or an audio device. The <a href="#crate-layout">crate structure</a> section names the crates.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv stack">
+      <dt>Hosts</dt><dd>Window, input, sound device: desktop window, browser page, headless runs.</dd>
+      <dt>Session</dt><dd>The game loop, written once: game loop, shops and inns, music director.</dd>
+      <dt>Core</dt><dd>The simulated world: the world and its tick, scene loading, pause menu.</dd>
+      <dt>Kernels</dt><dd>Rules, with no world or GPU: script interpreters; battle, field and menus; draw lists.</dd>
+      <dt>Formats</dt><dd>Bytes in, typed data out: archive and LZS; models and textures; sound, text and saves.</dd>
+      <dt>The user's disc image</dt><dd>What the formats layer reads.</dd>
+    </dl>
+    <p>The engine as layers. Each layer uses only those below it, and only the hosts touch a window, a browser canvas or an audio device. The <a href="#crate-layout">crate structure</a> section names the crates.</p>
+  </div>
+  <p>The engine can run in two ways. The <strong>retail-faithful</strong> mode reproduces the original game as measured. The default mode adds enhancements such as lighting, widescreen and smoother motion, and each one can be switched off.</p>
+  <p>The code is written from the project's reverse-engineering record, which consists of Ghidra disassembly dumps and emulator captures. It is not translated from the executable and is not a recompilation of it. The approach is the same as that of ScummVM and OpenRCT2. The repository and the releases contain no Sony data, and <a href="#legal-posture">Legal boundary</a> describes what may and may not be committed.</p>
+  <h3 id="terms">Terms</h3>
   <dl class="kv terms">
     <dt>Retail</dt><dd>The original game as shipped, and its measured behaviour (<a href="../reference/glossary.html#t-retail">glossary</a>).</dd>
     <dt>Retail-faithful mode</dt><dd>The engine with every enhancement off. All measurements against the original run in this mode.</dd>
@@ -21,23 +86,32 @@
   </dl>
 </section>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>Components</h2>
-  <dl class="kv">
-    <dt>Programs</dt><dd><code>legaia-engine</code> natively (the launcher, <code>play-window</code> on winit + wgpu, the headless <code>play</code>) and, as WASM running the same engine, the site's <a href="../play.html">play page</a> and <a href="../minigames.html">minigames page</a>.</dd>
-    <dt>Simulation</dt><dd>One <code>World::tick</code> per retail vsync, fixed 60 Hz, deterministic; shared by every host.</dd>
-    <dt>Session</dt><dd><code>engine-session::BootSession</code> is the game loop that both play hosts tick. A host supplies input, the draw target and audio output.</dd>
-    <dt>Rendering</dt><dd>Native: wgpu with a software model of the PlayStation's video memory (VRAM). Browser: the site's WebGL renderer, fed by the same wgpu-free draw kernels.</dd>
-    <dt>Audio</dt><dd>A from-scratch model of the 24-voice PlayStation sound chip (SPU) plus a sequencer shaped like Sony's SsAPI; cpal natively, WebAudio in the browser.</dd>
-    <dt>Verification</dt><dd>Comparisons with emulator save states (save-hash scenarios, a VRAM diff, mode / audio / simulation traces, a retail comparison corpus), a record / replay determinism format, a soak harness, and host-drift gates. See <a href="#how-we-know">verification</a>.</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="two-modes">
   <h2>Retail-faithful and enhanced modes</h2>
-  <p>Retail behaviour is the reference for the port. The disassembly dumps, the format documents and the parity oracles establish what the original does, including its damage arithmetic, random-number stream, script pacing and save layout, and the engine reproduces that in its retail-faithful mode. <code>legaia-engine play-window --retail</code>, the <em>No enhancements</em> row of the window's <code>F12</code> panel, or the play page's <em>Retail-faithful</em> box selects it.</p>
+  <p>Retail behaviour is the reference for the port. The disassembly dumps, the format documents and the parity oracles establish what the original does, including its damage arithmetic, random-number stream, script pacing and save layout, and the engine reproduces that in its retail-faithful mode. <code>legaia-engine play-window --retail</code>, the <em>No enhancements</em> row of the window's <code>F12</code> panel, or the play page's box of the same name selects it.</p>
   <p>The default mode is enhanced. An enhancement is on by default where it is clearly better to play with, and off while it is still being developed. Turning one off restores the retail result bit for bit.</p>
-  <p>The default enhancements are lighting with a time of day, lamp lights and shadows; ambient occlusion; walls that fade when they hide the player; a widescreen view; free-angle movement instead of 8-way; controls read on the vsync they are pressed; motion and camera moves drawn every vsync; shorter loading pauses; a more distant camera; a photosensitivity guard; and fixes for several defects in the original. <a href="#fidelity">Settings and enhancements</a> lists each one with its default, its key and its launch flag.</p>
+  <figure class="screenshot wipe-compare">
+    <div class="wipe-stage">
+      <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
+             poster="../img/widescreen-wipe.jpg" aria-hidden="true">
+        <source src="../assets/widescreen-wipe.webm" type="video/webm">
+        <source src="../assets/widescreen-wipe.mp4" type="video/mp4">
+      </video>
+      <img class="wipe-poster" src="../img/widescreen-wipe.jpg" width="1280" height="720" alt="" loading="lazy">
+      <div class="wipe-before" aria-hidden="true"></div>
+      <div class="wipe-guides" aria-hidden="true"></div>
+      <span class="wipe-label wipe-label-before">4:3 original</span>
+      <span class="wipe-label wipe-label-after">16:9 widescreen</span>
+      <div class="wipe-handle" role="slider" tabindex="0" aria-label="Comparison divider: the original 4:3 picture to its left, 16:9 widescreen to its right"></div>
+      <button class="wipe-toggle" type="button" aria-pressed="false" aria-label="Pause the video">
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
+      </button>
+    </div>
+    <figcaption>Drag the divider to compare the original 4:3 picture (left) with 16:9 (right). Both come from the same frames, and the dashed lines mark the edges of the 4:3 picture.</figcaption>
+  </figure>
+  <script src="../js/wipe-compare.js"></script>
+  <p>The default enhancements are lighting with a time of day, lamp lights and shadows; ambient occlusion; walls that fade when they hide the player; a widescreen view; free-angle movement instead of 8-way; controls read on the vsync they are pressed; motion and camera moves drawn every vsync; shorter loading pauses; a more distant camera; a photosensitivity guard; and fixes for several defects in the original. The <a href="engine-knobs.html">settings reference</a> lists each one with its default, its key and its launch flag.</p>
 </section>
 
 <section class="doc-section" id="status">
@@ -53,191 +127,184 @@
   </ul>
 </section>
 
-<section class="doc-section" id="goal-non-goals">
-  <h2>Goals and non-goals</h2>
-  <p>The goal is a playable port of the NA release on modern systems, native (Rust + wgpu) and in the browser (WASM). The engine is built and measured against the NA disc. The French, German, Italian and Spanish PAL discs also play, as an experiment, through per-build relocation maps (<a href="../reference/pal-builds.html">PAL builds</a>); the English European and Japanese discs do not. The patcher, translations and mods need the NA disc.</p>
-  <p>The simulation must be deterministic. It uses a seeded random-number generator and a fixed timestep, which record / replay depends on.</p>
-  <p>The following are outside the project's scope:</p>
-  <ul class="bullets">
-    <li>Decompilation or static recompilation of <code>SCUS_942.54</code>. No byte-matching decompile is attempted and nothing is auto-translated from the MIPS. The Rust is written from format docs and the traced dumps, and per-opcode tests use synthetic bytecode.</li>
-    <li>Removing the retail-faithful mode. Departures from retail are implemented as toggles, so that a claim of fidelity can still be tested. A quirk of the original is preserved in the faithful mode and may be improved outside it.</li>
-    <li>Re-authoring the game's assets. Textures, meshes, samples and sequences come from the user's disc at runtime. Nothing is upscaled, redrawn or bundled.</li>
-  </ul>
-  <p>Modding and translation are part of the project. The <a href="../tooling/randomizer.html">randomizer</a> (in the browser through the <a href="../tooling/rom-patcher.html">ROM patcher</a>) and the <a href="../tooling/translation.html">language packs</a> patch a user-supplied <code>.bin</code> and do not touch the engine. Features proven in the patcher, such as randomizer logic, softlock fixes and tuning sliders, are expected to become engine toggles (<a href="#patcher-features-and-the-engine">below</a>).</p>
-  <p><strong>Expansion packs</strong> add new content made for the port: maps, fights and bosses, a level curve, quests, trading cards and game modes. A pack is loaded beside the user's disc and refers to disc content only by coordinate (<a href="../formats/expansion-pack.html">expansion pack format</a>). With no pack loaded, the hooks have no effect and the retail game plays bit for bit. The port's own game modes (<a href="expansion-modes.html">expansion modes</a>) and <a href="netplay.html">netplay</a> are built on the same interface.</p>
-</section>
-
 <section class="doc-section" id="crate-layout">
   <h2>Crate structure</h2>
   <p>The port is a stack of small crates, and each crate may depend only on those below it. The format parsers contain no engine code, the script interpreters contain no GPU or audio code, and the simulation does not draw. Only the hosts at the top open a window, a browser canvas or an audio device. The browser version is therefore the same engine linked to a different host crate.</p>
-  <p>The <a href="../crates.html">crate map</a> is an interactive version of this diagram, generated from the workspace's manifests. The role of each crate is listed under <a href="engine-internals.html#engine-crates">engine crates</a>.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 900 950" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crate dependency layers, top to bottom. Hosts: engine-shell (native window and the legaia-engine binary), web-play (the browser play page) over web-minigames (the minigames page), both shipped in the web-viewer WASM bundle, asset-viewer. Host glue: parity (oracles, native only), and engine-session (BootSession and the BGM director) with engine-screens (shop, prize, inn and banner screens), both written once and ticked by both play hosts. Engine: engine-render (wgpu), engine-audio (SPU and sequencer) and engine-core (World, the tick, battle loop) with engine-scene-host (SceneHost) and engine-menu-runtime (the pause menu) directly above it, over engine-scene (scene resolution and loading, no World, also linked by engine-minigame-scenes for the dance and fishing venues). Below them the World-free kernel crates in ranks, each linking only lower-ranked ones: engine-minigame-scenes and engine-battle-loop (the battle loop's state and the steps over it alone) at rank 6, over engine-battle-menus (the battle command picker and the Muscle Dome match session), which with engine-menus sits over engine-minigames, beside engine-fishing (ranks 5 to 4); then engine-ui, engine-field, engine-effects, engine-battle and engine-cast (the slot-B cast module bodies) at rank 3; then render-kernels and engine-battle-vm at rank 2; then engine-camera, engine-motion-vm, engine-mode, engine-dev-menu (the developer-menu bodies) and engine-title (the title front end) at rank 1; then engine-vm, engine-dialog and engine-system at the bottom. Under the kernels sit the format-family crates and under those the per-format parser crates.">
-      <defs><marker id="en-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-edge-label" x="888" y="22" text-anchor="end">hosts</text>
-      <rect class="dg-node-accent" x="60" y="30" width="230" height="56" rx="5"/>
-      <text class="dg-label" x="175" y="54">engine-shell</text><text class="dg-sub" x="175" y="72">window + legaia-engine CLI</text>
-      <rect class="dg-node-accent" x="335" y="30" width="230" height="56" rx="5"/>
-      <text class="dg-label" x="450" y="54">web-play</text><text class="dg-sub" x="450" y="72">browser hosts, in both bundles</text>
-      <rect class="dg-node" x="610" y="30" width="230" height="56" rx="5"/>
-      <text class="dg-label" x="725" y="54">asset-viewer</text><text class="dg-sub" x="725" y="72">standalone format viewer</text>
-      <rect class="dg-group" x="330" y="112" width="552" height="86" rx="6"/>
-      <text class="dg-edge-label" x="342" y="126">written once, ticked by both play hosts</text>
-      <rect class="dg-node" x="30" y="130" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="135" y="154">parity</text><text class="dg-sub" x="135" y="172">oracles + retail compare</text>
-      <rect class="dg-node" x="345" y="134" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="450" y="158">engine-session</text><text class="dg-sub" x="450" y="176">BootSession + BGM director</text>
-      <rect class="dg-node" x="660" y="134" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="765" y="158">engine-screens</text><text class="dg-sub" x="765" y="176">shop / prize / inn / banner</text>
-      <rect class="dg-node" x="30" y="230" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="135" y="254">engine-render</text><text class="dg-sub" x="135" y="272">wgpu + software PSX VRAM</text>
-      <rect class="dg-node" x="345" y="230" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="450" y="254">engine-audio</text><text class="dg-sub" x="450" y="272">SPU model + sequencer</text>
-      <rect class="dg-node-ok" x="660" y="230" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="765" y="254">engine-core</text><text class="dg-sub" x="765" y="272">World, the tick, battle loop</text>
-      <rect class="dg-node" x="660" y="326" width="210" height="56" rx="5"/>
-      <text class="dg-label" x="765" y="350">engine-scene</text><text class="dg-sub" x="765" y="368">scene loading, no World</text>
-      <rect class="dg-group" x="20" y="416" width="862" height="352" rx="6"/>
-      <text class="dg-edge-label" x="34" y="434">World-free kernels: every edge in here is a row of crate-layering.toml</text>
-      <text class="dg-sub dg-start" x="34" y="471">rank 6</text>
-      <rect class="dg-node" x="100" y="446" width="170" height="40" rx="5"/>
-      <text class="dg-label" x="185" y="471">engine-minigame-scenes</text>
-      <rect class="dg-node" x="283" y="446" width="150" height="40" rx="5"/>
-      <text class="dg-label" x="358" y="471">engine-battle-loop</text>
-      <text class="dg-sub dg-start" x="34" y="523">rank 5-4</text>
-      <rect class="dg-node" x="100" y="498" width="150" height="40" rx="5"/>
-      <text class="dg-label" x="175" y="523">engine-battle-menus</text>
-      <rect class="dg-node" x="263" y="498" width="135" height="40" rx="5"/>
-      <text class="dg-label" x="330.5" y="523">engine-minigames</text>
-      <rect class="dg-node" x="411" y="498" width="110" height="40" rx="5"/>
-      <text class="dg-label" x="466" y="523">engine-menus</text>
-      <rect class="dg-node" x="534" y="498" width="120" height="40" rx="5"/>
-      <text class="dg-label" x="594" y="523">engine-fishing</text>
-      <text class="dg-sub dg-start" x="34" y="575">rank 3</text>
-      <rect class="dg-node" x="100" y="550" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="172" y="575">engine-ui</text>
-      <rect class="dg-node" x="253" y="550" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="325" y="575">engine-field</text>
-      <rect class="dg-node" x="406" y="550" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="478" y="575">engine-effects</text>
-      <rect class="dg-node" x="559" y="550" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="631" y="575">engine-battle</text>
-      <rect class="dg-node" x="712" y="550" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="784" y="575">engine-cast</text>
-      <text class="dg-sub dg-start" x="34" y="627">rank 2</text>
-      <rect class="dg-node" x="100" y="602" width="180" height="40" rx="5"/>
-      <text class="dg-label" x="190" y="627">render-kernels</text>
-      <rect class="dg-node" x="295" y="602" width="180" height="40" rx="5"/>
-      <text class="dg-label" x="385" y="627">engine-battle-vm</text>
-      <text class="dg-sub dg-start" x="34" y="679">rank 1</text>
-      <rect class="dg-node" x="100" y="654" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="172.5" y="679">engine-camera</text>
-      <rect class="dg-node" x="252" y="654" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="324.5" y="679">engine-motion-vm</text>
-      <rect class="dg-node" x="404" y="654" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="476.5" y="679">engine-mode</text>
-      <rect class="dg-node" x="556" y="654" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="628.5" y="679">engine-dev-menu</text>
-      <rect class="dg-node" x="708" y="654" width="145" height="40" rx="5"/>
-      <text class="dg-label" x="780.5" y="679">engine-title</text>
-      <text class="dg-sub dg-start" x="34" y="731">rank 0</text>
-      <rect class="dg-node" x="100" y="706" width="180" height="40" rx="5"/>
-      <text class="dg-label" x="190" y="731">engine-vm</text>
-      <rect class="dg-node" x="295" y="706" width="180" height="40" rx="5"/>
-      <text class="dg-label" x="385" y="731">engine-dialog</text>
-      <rect class="dg-node" x="490" y="706" width="180" height="40" rx="5"/>
-      <text class="dg-label" x="580" y="731">engine-system</text>
-      <path class="dg-edge" d="M185 486 L175 496" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M330 486 L215 496" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M390 486 L455 496" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M250 518 L261 518" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M411 518 L400 518" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge-dim" d="M875 596 L875 742" marker-end="url(#en-arrow)"/>
-      <text class="dg-edge-label" x="865" y="618" text-anchor="end">a crate links only</text>
-      <text class="dg-edge-label" x="865" y="633" text-anchor="end">lower-ranked crates</text>
-      <rect class="dg-group" x="20" y="800" width="862" height="52" rx="6"/>
-      <text class="dg-label" x="451" y="822">format families: container-, scene-, actor-, minigame-, ui-formats, game-tables, overlay-images</text>
-      <text class="dg-sub" x="451" y="840">the Legaia-specific formats; disc-audit measures the whole disc over them</text>
-      <rect class="dg-group" x="20" y="884" width="862" height="52" rx="6"/>
-      <text class="dg-label" x="451" y="906">parser crates: bytes, iso, prot, lzs, tim, tmd, vab, seq, xa, mes, anm, mdt, art, font, save, mdec</text>
-      <text class="dg-sub" x="451" y="924">engine-agnostic: typed data in memory, never wgpu, winit or cpal</text>
-      <path class="dg-edge" d="M135 86 L135 128" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M250 86 L360 110" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M450 86 L450 110" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge-dim" d="M60 86 L60 108 L10 108 L10 258 L28 258" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge-dim" d="M840 58 L893 58 L893 250 L872 250" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M240 158 L343 162" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M450 190 L450 228" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M540 190 L680 228" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M765 190 L765 228" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M765 286 L765 324" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M690 286 L560 414" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M765 382 L765 414" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M135 286 L135 414" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge-dim" d="M190 446 L190 400 L700 400 L700 384" marker-end="url(#en-arrow)"/>
-      <text class="dg-edge-label" x="420" y="396">dance + fishing venues</text>
-      <path class="dg-edge" d="M451 768 L451 798" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M451 852 L451 882" marker-end="url(#en-arrow)"/>
-      <text class="dg-edge-label" x="143" y="350">engine-ui, render-kernels</text>
-      <text class="dg-edge-label" x="16" y="212">native only</text>
-    </svg>
-    <figcaption>Arrows point at what a crate links; layers are drawn as bands and only the edges that cross a layer are shown. The browser host links <code>engine-session</code>, <code>engine-screens</code> and <code>engine-ui</code> but not <code>engine-render</code>, so it carries no wgpu; <code>parity</code> and <code>engine-render</code> are reached only from the native shell. <code>engine-render</code> and <code>engine-audio</code> do not depend on <code>engine-core</code>: the renderer uses the draw-list kernels and the audio stack uses the sound parsers. <code>engine-screens</code> also links <code>engine-ui</code>, and the crates above the kernel band link the format crates directly as well as through it. No crate re-exports another, so a path always names the crate that contains the code.</figcaption>
-  </figure>
-  <p>The dependencies among the <code>World</code>-free kernel crates are listed in <code>scripts/ci/crate-layering.toml</code>, and a gate fails any <code>Cargo.toml</code> that departs from the table. Each crate&rsquo;s rank is derived from its row: <code>engine-system</code>, <code>engine-dialog</code> and <code>engine-vm</code> at the bottom, then the shared camera <code>engine-camera</code>, <code>engine-mode</code> and the motion VMs, then the battle VM and <code>render-kernels</code>, then the cast modules <code>engine-cast</code> with the battle, effect and field kernels, then the draw-list kernels, fishing, the other minigames and the scene loader <code>engine-scene</code>, then the menus and the minigame scenes. A kernel crate does not reach <code>engine-core</code> or a host. Edges that a crate&rsquo;s role alone does not explain are listed in the table with the items that need them.</p>
+  <p>The <a href="engine-internals.html#crate-diagram">crate diagram</a> draws every engine crate and what it links, and the <a href="../crates.html">crate map</a> is an interactive version generated from the workspace's manifests. The role of each crate is listed under <a href="engine-internals.html#engine-crates">engine crates</a>.</p>
+  <p>The dependencies among the kernel crates are listed in <code>scripts/ci/crate-layering.toml</code>, and a gate fails any <code>Cargo.toml</code> that departs from the table. A kernel crate does not reach <code>engine-core</code> or a host.</p>
   <p>See <a href="engine-internals.html#crate-layering">crate layering</a>, the <a href="engine-internals.html#dependency-table">dependency table</a> and <a href="engine-internals.html#the-layering-gate">the layering gate</a>.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Components</h2>
+  <dl class="kv">
+    <dt>Programs</dt><dd><code>legaia-engine</code> natively (the launcher, <code>play-window</code> on winit + wgpu, the headless <code>play</code>) and, as WASM running the same engine, the site's <a href="../play.html">play page</a> and <a href="../minigames.html">minigames page</a>.</dd>
+    <dt>Simulation</dt><dd>One <code>World::tick</code> per retail vsync, fixed 60 Hz, deterministic; shared by every host.</dd>
+    <dt>Session</dt><dd><code>engine-session::BootSession</code> is the game loop that both play hosts tick. A host supplies input, the draw target and audio output.</dd>
+    <dt>Rendering</dt><dd>Native: wgpu with a software model of the PlayStation's video memory (VRAM). Browser: the site's WebGL renderer, fed by the same wgpu-free draw kernels.</dd>
+    <dt>Audio</dt><dd>A from-scratch model of the 24-voice PlayStation sound chip (SPU) plus a sequencer shaped like Sony's SsAPI; cpal natively, WebAudio in the browser.</dd>
+    <dt>Verification</dt><dd>Comparisons with emulator save states (save-hash scenarios, a VRAM diff, mode / audio / simulation traces, a retail comparison corpus), a record / replay determinism format, a soak harness, and host-drift gates. See <a href="#how-we-know">verification</a>.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="runtime-architecture">
   <h2>Runtime architecture</h2>
   <p>Each frame, the host passes the session a controller state and the camera angle. The session runs the mode seat and the scene host, the scene host ticks the world, and the world runs each VM through a host trait implemented in <code>engine-core</code>. Rendering and audio read the state that the world reports and do not write to it.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame data flow: a host (play-window or the browser) ticks BootSession in engine-session, which drives the ModeSeat (engine-mode) and the SceneHost in engine-scene-host; the SceneHost ticks World, which drives the VMs of engine-vm, engine-motion-vm and engine-battle-vm through host traits. World state is projected into draw lists by engine-ui and engine-screens and drawn by the host's renderer; the BGM director turns sound events into sequencer and SPU work in engine-audio.">
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One frame of the port. The host passes a controller state to the session. The session runs the mode seat, and through the scene host the world. The world runs each interpreter through a host trait. The world state then feeds the draw lists and renderer, and the music director feeds the sound code; neither writes back.">
       <defs><marker id="en-rt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="20" y="30" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="105" y="54">host</text><text class="dg-sub" x="105" y="72">pad, camera, draw, audio</text>
-      <rect class="dg-node" x="230" y="30" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="315" y="54">BootSession</text><text class="dg-sub" x="315" y="72">engine-session</text>
-      <rect class="dg-node" x="440" y="30" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="525" y="54">ModeSeat</text><text class="dg-sub" x="525" y="72">engine-mode</text>
-      <rect class="dg-node" x="440" y="110" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="525" y="134">SceneHost</text><text class="dg-sub" x="525" y="152">engine-scene-host</text>
-      <rect class="dg-node-ok" x="440" y="190" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="525" y="214">World</text><text class="dg-sub" x="525" y="232">engine-core</text>
-      <rect class="dg-group" x="650" y="20" width="200" height="300" rx="6"/>
-      <text class="dg-edge-label" x="662" y="38">the VM crates</text>
-      <rect class="dg-node" x="665" y="46" width="170" height="34" rx="4"/><text class="dg-label" x="750" y="67">Field VM</text>
-      <rect class="dg-node" x="665" y="90" width="170" height="34" rx="4"/><text class="dg-label" x="750" y="111">Move VM</text>
-      <rect class="dg-node" x="665" y="134" width="170" height="34" rx="4"/><text class="dg-label" x="750" y="155">Motion VMs</text>
-      <rect class="dg-node" x="665" y="178" width="170" height="34" rx="4"/><text class="dg-label" x="750" y="199">Effect VM</text>
-      <rect class="dg-node" x="665" y="222" width="170" height="34" rx="4"/><text class="dg-label" x="750" y="243">Battle action SM</text>
-      <rect class="dg-node" x="665" y="266" width="170" height="34" rx="4"/><text class="dg-label" x="750" y="287">Window-widget VM</text>
-      <rect class="dg-node" x="20" y="190" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="105" y="214">draw lists</text><text class="dg-sub" x="105" y="232">engine-ui, engine-screens</text>
-      <rect class="dg-node" x="20" y="270" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="105" y="294">renderer</text><text class="dg-sub" x="105" y="312">wgpu native / WebGL web</text>
-      <rect class="dg-node" x="230" y="270" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="315" y="294">engine-audio</text><text class="dg-sub" x="315" y="312">sequencer + SPU</text>
-      <path class="dg-edge" d="M190 58 L228 58" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M400 58 L438 58" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M400 70 L420 70 L420 138 L438 138" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M525 166 L525 188" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M610 218 L640 218 L640 63 L663 63" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M640 107 L663 107" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M640 151 L663 151" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M640 195 L663 195" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M640 218 L640 239 L663 239" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge" d="M640 239 L640 283 L663 283" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge-dim" d="M440 218 L192 218" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge-dim" d="M105 246 L105 268" marker-end="url(#en-rt-arrow)"/>
-      <path class="dg-edge-dim" d="M315 86 L315 268" marker-end="url(#en-rt-arrow)"/>
-      <text class="dg-edge-label" x="610" y="182">Host traits</text>
-      <text class="dg-edge-label" x="320" y="210" text-anchor="middle">state, read-only</text>
-      <text class="dg-edge-label" x="323" y="180">BGM director</text>
+      <rect class="dg-node-accent" x="12" y="20" width="170" height="66" rx="5"/>
+      <text class="dg-label" x="97" y="48.5">Host</text>
+      <text class="dg-sub" x="97" y="68.5">pad, camera</text>
+      <rect class="dg-node" x="238" y="20" width="180" height="66" rx="5"/>
+      <text class="dg-label" x="328" y="48.5">BootSession</text>
+      <text class="dg-sub" x="328" y="68.5">engine-session</text>
+      <rect class="dg-node" x="474" y="20" width="170" height="66" rx="5"/>
+      <text class="dg-label" x="559" y="48.5">ModeSeat</text>
+      <text class="dg-sub" x="559" y="68.5">engine-mode</text>
+      <rect class="dg-node" x="474" y="116" width="170" height="66" rx="5"/>
+      <text class="dg-label" x="559" y="144.5">SceneHost</text>
+      <text class="dg-sub" x="559" y="164.5">engine-scene-host</text>
+      <rect class="dg-node-ok" x="474" y="212" width="170" height="66" rx="5"/>
+      <text class="dg-label" x="559" y="240.5">World</text>
+      <text class="dg-sub" x="559" y="260.5">engine-core</text>
+      <rect class="dg-group" x="690" y="14" width="180" height="344" rx="6"/>
+      <text class="dg-sub dg-start" x="702" y="35">Interpreters</text>
+      <rect class="dg-node" x="704" y="48" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="780" y="73.5">Field VM</text>
+      <rect class="dg-node" x="704" y="98" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="780" y="123.5">Move VM</text>
+      <rect class="dg-node" x="704" y="148" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="780" y="173.5">Motion VMs</text>
+      <rect class="dg-node" x="704" y="198" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="780" y="223.5">Effect VM</text>
+      <rect class="dg-node" x="704" y="248" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="780" y="273.5">Battle actions</text>
+      <rect class="dg-node" x="704" y="298" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="780" y="323.5">Window VM</text>
+      <rect class="dg-node" x="12" y="212" width="170" height="66" rx="5"/>
+      <text class="dg-label" x="97" y="240.5">Draw lists</text>
+      <text class="dg-sub" x="97" y="260.5">engine-ui</text>
+      <rect class="dg-node" x="12" y="300" width="170" height="66" rx="5"/>
+      <text class="dg-label" x="97" y="328.5">Renderer</text>
+      <text class="dg-sub" x="97" y="348.5">wgpu or WebGL</text>
+      <rect class="dg-node" x="238" y="300" width="180" height="66" rx="5"/>
+      <text class="dg-label" x="328" y="328.5">engine-audio</text>
+      <text class="dg-sub" x="328" y="348.5">sequencer, SPU</text>
+      <path class="dg-edge" d="M182 53 H236" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge" d="M418 46 H472" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge" d="M418 64 H446 V149 H472" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge" d="M559 182 V210" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge" d="M644 245 H688" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge-dim" d="M474 245 H184" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge-dim" d="M97 278 V298" marker-end="url(#en-rt-arrow)"/>
+      <path class="dg-edge-dim" d="M328 86 V298" marker-end="url(#en-rt-arrow)"/>
+      <text class="dg-edge-label" x="340" y="238">state, read only</text>
+      <text class="dg-edge-label" x="338" y="180">music</text>
     </svg>
     <figcaption>Solid arrows are calls; dashed lines are data read for presentation. The VMs reach the game only through host traits implemented over <code>World</code>, so <code>engine-vm</code>, <code>engine-motion-vm</code> and <code>engine-battle-vm</code> contain no GPU or audio code. The field VM&rsquo;s <code>FieldHost</code> combines fourteen supertraits, one per concern.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="steps steps-vertical">
+      <li><b>Host</b><span>Reads the pad and holds the camera. Passes a controller state to the session.</span></li>
+      <li><b>BootSession</b><span><code>engine-session</code>. Runs ModeSeat (<code>engine-mode</code>), and the world through SceneHost (<code>engine-scene-host</code>). Its music goes to <code>engine-audio</code> (sequencer, SPU).</span></li>
+      <li><b>World</b><span><code>engine-core</code>. Runs the interpreters: Field VM, Move VM, Motion VMs, Effect VM, Battle actions, Window VM.</span></li>
+      <li><b>Draw lists</b><span><code>engine-ui</code>. Reads the world's state and does not write it.</span></li>
+      <li><b>Renderer</b><span>wgpu or WebGL.</span></li>
+    </ol>
+    <p>The VMs reach the game only through host traits implemented over <code>World</code>, so <code>engine-vm</code>, <code>engine-motion-vm</code> and <code>engine-battle-vm</code> contain no GPU or audio code. The field VM&rsquo;s <code>FieldHost</code> combines fourteen supertraits, one per concern.</p>
+  </div>
   <h3 id="frame-model">Frame timing</h3>
   <p>The port distinguishes three rates.</p>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A timeline of twelve simulation ticks, one per sixtieth of a second. A 144 hertz display draws between two and three pictures per tick. A game frame with step 2 lasts two ticks and one with step 3 lasts three ticks.">
+      <defs><marker id="en-ft" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="14" y="40">Tick</text>
+      <text class="dg-sub dg-start" x="14" y="60">simulation, 60 a second</text>
+      <rect class="dg-node-ok" x="230" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="254" y="49.5">1</text>
+      <rect class="dg-node-ok" x="282" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="306" y="49.5">2</text>
+      <rect class="dg-node-ok" x="334" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="358" y="49.5">3</text>
+      <rect class="dg-node-ok" x="386" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="410" y="49.5">4</text>
+      <rect class="dg-node-ok" x="438" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="462" y="49.5">5</text>
+      <rect class="dg-node-ok" x="490" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="514" y="49.5">6</text>
+      <rect class="dg-node-ok" x="542" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="566" y="49.5">7</text>
+      <rect class="dg-node-ok" x="594" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="618" y="49.5">8</text>
+      <rect class="dg-node-ok" x="646" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="670" y="49.5">9</text>
+      <rect class="dg-node-ok" x="698" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="722" y="49.5">10</text>
+      <rect class="dg-node-ok" x="750" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="774" y="49.5">11</text>
+      <rect class="dg-node-ok" x="802" y="24" width="48" height="40" rx="5"/>
+      <text class="dg-label" x="826" y="49.5">12</text>
+      <text class="dg-label dg-start" x="14" y="104">Display frame</text>
+      <text class="dg-sub dg-start" x="14" y="124">a 144 Hz monitor</text>
+      <rect class="dg-node" x="230.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="251.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="273.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="295.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="316.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="338.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="360.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="381.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="403.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="425.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="446.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="468.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="490.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="511.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="533.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="555.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="576.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="598.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="620.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="641.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="663.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="685.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="706.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="728.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="750.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="771.7" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="793.3" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="815.0" y="88" width="18.7" height="40" rx="2"/>
+      <rect class="dg-node" x="836.7" y="88" width="18.7" height="40" rx="2"/>
+      <text class="dg-label dg-start" x="14" y="168">Game frame, step 2</text>
+      <text class="dg-sub dg-start" x="14" y="188">an ordinary town</text>
+      <rect class="dg-node-accent" x="230" y="152" width="100" height="40" rx="5"/>
+      <text class="dg-label" x="280" y="177.5">frame</text>
+      <rect class="dg-node-accent" x="334" y="152" width="100" height="40" rx="5"/>
+      <text class="dg-label" x="384" y="177.5">frame</text>
+      <rect class="dg-node-accent" x="438" y="152" width="100" height="40" rx="5"/>
+      <text class="dg-label" x="488" y="177.5">frame</text>
+      <rect class="dg-node-accent" x="542" y="152" width="100" height="40" rx="5"/>
+      <text class="dg-label" x="592" y="177.5">frame</text>
+      <rect class="dg-node-accent" x="646" y="152" width="100" height="40" rx="5"/>
+      <text class="dg-label" x="696" y="177.5">frame</text>
+      <rect class="dg-node-accent" x="750" y="152" width="100" height="40" rx="5"/>
+      <text class="dg-label" x="800" y="177.5">frame</text>
+      <text class="dg-label dg-start" x="14" y="232">Game frame, step 3</text>
+      <text class="dg-sub dg-start" x="14" y="252">a heavy scene</text>
+      <rect class="dg-node-accent" x="230" y="216" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="306" y="241.5">frame</text>
+      <rect class="dg-node-accent" x="386" y="216" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="462" y="241.5">frame</text>
+      <rect class="dg-node-accent" x="542" y="216" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="618" y="241.5">frame</text>
+      <rect class="dg-node-accent" x="698" y="216" width="152" height="40" rx="5"/>
+      <text class="dg-label" x="774" y="241.5">frame</text>
+      <path class="dg-edge" d="M230 280 H846" marker-end="url(#en-ft)"/>
+      <text class="dg-sub dg-start" x="14" y="285">time, 0.2 seconds</text>
+    </svg>
+    <figcaption>The three rates over a fifth of a second. The tick is fixed. The display draws as often as the monitor allows. The step decides how many ticks one frame of the original game covers.</figcaption>
+  </figure>
   <dl class="kv stack terms">
     <dt>The tick</dt><dd>One <code>World::tick</code> is one retail vsync: a sixtieth of a second of simulated time. The simulation runs at a fixed 60 Hz and is deterministic, on every host.</dd>
     <dt>The display frame</dt><dd>What the host draws, at the monitor's refresh rate. A 144 Hz monitor draws more than one display frame per tick, and a slow machine draws fewer.</dd>
@@ -245,8 +312,9 @@
   </dl>
   <p>Retail runs one simulation step per vsync and does not catch up after a slow frame, so a slow frame slows the game. The port draws at the display's refresh rate instead and converts display frames into ticks with shared rules (<code>engine-field::frame_step</code>). A display frame runs as many whole 1/60 s ticks as have elapsed, up to four, and carries the remainder. A backlog beyond four is dropped (<code>SimStepper::drain</code>).</p>
   <p>The pause menu, the name-entry prompt and a movie use up a frame's ticks without ticking the world. For the pause menu this matches retail, whose mode handler runs no frame driver. In a shop, both hosts also skip the rest of the tick and keep only the menu session and the sound-effect scheduler, as retail's shop mode does.</p>
-  <p>Retail measures how long each frame took. It steps by the longest of its last sixteen frame times, with a minimum of 2 for field scenes and the world map alike (<code>FUN_80016B6C</code>, the step in <code>DAT_1F800393</code>). A field scene's cost depends on what it draws, and about a quarter of the catalogued field states run at 3 for that reason. The engine does not run at PlayStation speed, so it estimates the cost of each field frame from what the retail render passes would walk and applies the same rule to the estimate. The models are selected in the <a href="#knobs-pacing">frame-pacing table</a> below.</p>
-  <p>Details are on the runtime page: <a href="engine-runtime.html#the-frame-model">the frame model</a>, <a href="engine-runtime.html#the-field-frame-cost-model">the field frame-cost model</a>, <a href="engine-runtime.html#the-derived-field-frame-cost-model">the derived field frame-cost model</a>, <a href="engine-runtime.html#where-a-field-frames-time-goes">time spent in a field frame</a>, <a href="engine-runtime.html#how-world-is-laid-out">layout of <code>World</code></a>, <a href="engine-runtime.html#the-mode-seat">the mode seat</a>, <a href="engine-runtime.html#one-off-work-a-frames-tick-runs">one-off work in a tick</a> and the <a href="engine-runtime.html#architectural-principles">architectural principles</a>.</p>
+  <p>Retail measures how long each frame took. It steps by the longest of its last sixteen frame times, with a minimum of 2 for field scenes and the world map alike (<code>FUN_80016B6C</code>, the step in <code>DAT_1F800393</code>). A field scene's cost depends on what it draws, and about a quarter of the catalogued field states run at 3 for that reason.</p>
+  <p>The engine does not run at PlayStation speed, so it estimates the cost of each field frame from what the retail render passes would walk and applies the same rule to the estimate. The models are selected by the <a href="engine-frame-pacing.html">frame-pacing settings</a>.</p>
+  <p>Details: <a href="engine-runtime.html#the-frame-model">the frame model</a>, <a href="engine-field-frame-cost.html#the-field-frame-cost-model">the field frame-cost model</a>, <a href="engine-derived-frame-cost.html#the-derived-field-frame-cost-model">the derived field frame-cost model</a>, <a href="engine-field-frame-cost.html#where-a-field-frames-time-goes">time spent in a field frame</a>, <a href="engine-runtime.html#how-world-is-laid-out">layout of <code>World</code></a>, <a href="engine-runtime.html#the-mode-seat">the mode seat</a>, <a href="engine-field-frame-cost.html#one-off-work-a-frames-tick-runs">one-off work in a tick</a> and the <a href="engine-runtime.html#architectural-principles">architectural principles</a>.</p>
 </section>
 
 <section class="doc-section" id="hosts">
@@ -279,7 +347,7 @@
   <p>The <a href="../tooling/host-drift.html">host-drift</a> gates check for features wired into one host and not another.</p>
 
   <h3 id="browser-host" data-doc-sub="the-browser-host">The browser host</h3>
-  <p>The WASM target runs the engine itself. <code>legaia_web_play::runtime::LegaiaRuntime</code> holds a <code>SceneHost</code> (<code>crates/engine-scene-host/src/scene_host.rs</code>), so the browser executes the same field / event VM, free-movement controller, floor sampler, NPC motion VMs, interaction probe and inline-dialogue runner as the native window. The play page holds a <code>BootSession</code> over its WebAudio output, built over a scene host that it assembles in memory from the disc image.</p>
+  <p>The WASM target runs the engine itself. <code>legaia_web_play::runtime::LegaiaRuntime</code> holds a <code>SceneHost</code> (<code>crates/engine-scene-host/src/scene_host.rs</code>), so the browser executes the same field VM, free-movement controller, floor sampler, NPC motion VMs, interaction probe and inline-dialogue runner as the native window. The play page holds a <code>BootSession</code> over its WebAudio output, built over a scene host that it assembles in memory from the disc image.</p>
   <p>Each frame, the page passes the engine a pad word and the camera azimuth (so that the d-pad is camera-relative), ticks it, and draws the result through the site's shared WebGL TMD renderer instead of <code>engine-render</code>'s wgpu path.</p>
   <p>It runs:</p>
   <ul class="bullets">
@@ -304,241 +372,60 @@
     <li>the <a href="../tooling/determinism-replay.html">record / replay</a> format requires the same input file to produce bit-identical state traces twice.</li>
   </ul>
   <p>Enhancements are applied after the point that these checks measure, so changing one does not affect replays or the oracles.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The retail simulation of damage, RNG, scripts and saves produces the faithful frame. The parity oracles, replays and retail comparison measure that frame. Enhancement toggles are layered after it and only change what the play hosts show, so a toggle cannot move an oracle.">
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 232" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The retail simulation of damage, random numbers, scripts and saves produces the faithful frame, which the comparisons measure. Enhancements are applied after that point and only change the frame the player sees.">
       <defs><marker id="en-fid-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="16" y="34" width="190" height="72" rx="5"/>
-      <text class="dg-label" x="111" y="62">retail simulation</text><text class="dg-sub" x="111" y="82">damage, RNG, scripts, saves</text>
-      <rect class="dg-node" x="248" y="34" width="170" height="72" rx="5"/>
-      <text class="dg-label" x="333" y="62">faithful frame</text><text class="dg-sub" x="333" y="82">no toggle on</text>
-      <rect class="dg-node" x="460" y="34" width="190" height="72" rx="5"/>
-      <text class="dg-label" x="555" y="56">enhancement toggles</text><text class="dg-sub" x="555" y="76">lighting, fog, see-through</text><text class="dg-sub" x="555" y="92">walls, camera, movement</text>
-      <rect class="dg-node-ok" x="692" y="34" width="172" height="72" rx="5"/>
-      <text class="dg-label" x="778" y="62">what you see</text><text class="dg-sub" x="778" y="82">window or browser</text>
-      <rect class="dg-node-ok" x="228" y="162" width="210" height="72" rx="5"/>
-      <text class="dg-label" x="333" y="190">parity oracles</text><text class="dg-sub" x="333" y="210">replays, retail comparison</text>
-      <path class="dg-edge" d="M206 70 H246" marker-end="url(#en-fid-ah)"/>
-      <path class="dg-edge" d="M418 70 H458" marker-end="url(#en-fid-ah)"/>
-      <path class="dg-edge" d="M650 70 H690" marker-end="url(#en-fid-ah)"/>
-      <path class="dg-edge" d="M333 106 V160" marker-end="url(#en-fid-ah)"/>
-      <path class="dg-edge-dim" d="M438 198 H778 V108" marker-end="url(#en-fid-ah)"/>
-      <text class="dg-edge-label" x="342" y="138">measured here</text>
-      <text class="dg-edge-label" x="608" y="190" text-anchor="middle">every toggle off = this path, bit for bit</text>
+      <rect class="dg-node-accent" x="12" y="30" width="200" height="76" rx="5"/>
+      <text class="dg-label" x="112" y="53.5">Simulation</text>
+      <text class="dg-sub" x="112" y="73.5">damage, random</text>
+      <text class="dg-sub" x="112" y="93.5">numbers, scripts</text>
+      <rect class="dg-node" x="268" y="30" width="190" height="76" rx="5"/>
+      <text class="dg-label" x="363" y="63.5">Faithful frame</text>
+      <text class="dg-sub" x="363" y="83.5">no enhancement</text>
+      <rect class="dg-node-warn" x="514" y="30" width="190" height="76" rx="5"/>
+      <text class="dg-label" x="609" y="63.5">Enhancements</text>
+      <text class="dg-sub" x="609" y="83.5">light, view, motion</text>
+      <rect class="dg-node-ok" x="748" y="30" width="120" height="76" rx="5"/>
+      <text class="dg-label" x="808" y="53.5">Picture</text>
+      <text class="dg-sub" x="808" y="73.5">what is</text>
+      <text class="dg-sub" x="808" y="93.5">played</text>
+      <path class="dg-edge" d="M212 68 H266" marker-end="url(#en-fid-ah)"/>
+      <path class="dg-edge" d="M458 68 H512" marker-end="url(#en-fid-ah)"/>
+      <path class="dg-edge" d="M704 68 H746" marker-end="url(#en-fid-ah)"/>
+      <rect class="dg-node" x="268" y="158" width="190" height="60" rx="5"/>
+      <text class="dg-label" x="363" y="183.5">Comparisons</text>
+      <text class="dg-sub" x="363" y="203.5">replays, oracles</text>
+      <path class="dg-edge" d="M363 106 V156" marker-end="url(#en-fid-ah)"/>
     </svg>
-    <figcaption>Enhancements are applied after the frame that the oracles measure. Switching all of them off gives the faithful frame. How the two render switches combine is drawn on the <a href="renderer.html#psx-mode">renderer page</a>.</figcaption>
+    <figcaption>The comparisons with the original read the frame before any enhancement is applied, so a setting cannot change their result.</figcaption>
   </figure>
-
   <h3 id="one-definition-of-retail-faithful">Selecting retail-faithful mode</h3>
-  <p>The knobs live in three places: the persisted options (<code>OptionsState</code>, the file <code>legaia-options.toml</code>), the world's toggles (<code>WorldToggles</code>, reached as <code>World::toggles</code>) and the native window's launch flags. Each has one function that sets its share to retail and one that reads back what is off it:</p>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Where</th><th>Sets it to retail</th><th>Reads what is off retail</th></tr></thead>
-    <tbody>
-      <tr><td>Persisted options</td><td><code>OptionsState::pin_retail</code></td><td><code>OptionsState::retail_deviations</code></td></tr>
-      <tr><td>World toggles</td><td><code>WorldToggles::pin_retail</code></td><td><code>WorldToggles::retail_deviations</code></td></tr>
-      <tr><td><code>play-window</code> launch</td><td><code>--retail</code> (<code>LaunchFidelity::retail</code>)</td><td>-</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <h4 id="retail-switch"><code>--retail</code> and <em>No enhancements</em></h4>
-  <p><code>play-window --retail</code> turns every enhancement off and applies both pins for the session, writing nothing back: the options pin, and the world pin through the session switch set both hosts share (<code>legaia_engine_session::session_switches::SessionSwitches::apply</code>, which the browser's retail mode calls too). <code>--dynamic-lighting</code> beside it keeps enhanced lighting on (the retail-compare enhanced smoke tier); the flags that force a single enhancement, tweak or tuning value (<code>--no-ssao</code>, <code>--smart-monsters</code>, <code>--exp-rate</code> and the rest of that family) conflict with it.</p>
-  <p>Both hosts also take it live. The page's <em>No enhancements</em> box and the window's <code>F12</code> row of that name pin or release the options mid-game and re-apply the launch's switch set with <code>retail</code> flipped; the page's tweak boxes and the window's tweak rows re-apply it with the switch changed.</p>
-  <p>Released, the set gives back exactly what the pin lowered: the launch switches return to their launch values, and the two port guards no switch carries (the hop landing guard, the off-axis battle entry) return to the engine default (<code>retail_released_returns_every_switch_it_lowered</code>).</p>
-  <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has landed, and under <code>--retail</code> the list is empty. The retail-compare image child also runs under <code>--retail</code>, so an enhancement added to <code>LaunchFidelity::retail</code> is automatically off in that comparison.</p>
-  <h4 id="look-and-feel">The <em>Look and feel</em> preset</h4>
-  <p>Both hosts also offer one setting over everything that changes how the game looks or plays: the launcher's and the <code>F12</code> panel's <em>Look and feel</em> row and the play page's selector of the same name (<code>legaia_engine_session::look_and_feel</code>). It reads <strong>Enhanced</strong> (every row it covers is at its first-start value), <strong>Original</strong> (the retail-faithful switch plus PSX rasterisation; the rows under it keep their values) or <strong>Custom</strong> (any other mix). The window, the sound levels and the menu colours are not part of it.</p>
-  <h4 id="picture-preset">The <em>Picture</em> preset</h4>
-  <p>A second row covers the picture filters alone (texture filter, temporal AA, anti-aliasing, sharpening, colour grade, display filter): the launcher's and the <code>F12</code> panel's <em>Picture</em> row and the play page's selector (<code>legaia_engine_session::picture_preset</code>). It reads <strong>Crisp</strong> (every filter off, the first-start picture), <strong>Smooth</strong> (temporal AA, xBR textures, 20% sharpening), <strong>Scanlines</strong>, <strong>CRT</strong> (the CRT filter with CRT gamma), <strong>LCD</strong>, or <strong>Custom</strong> for any other mix. Temporal AA is read as on or off, so a stored DLSS reads as Smooth, and the upscale quality is not part of the preset.</p>
-  <h4 id="no-environment-reads">Environment variables</h4>
-  <p>Engine code does not read environment variables for gameplay switches, because a <code>wasm32</code> build has no process environment and the browser could not set them. A native session copies its environment switches onto <code>WorldToggles</code> in one place (<code>legaia_engine_session::native::apply_env_world_toggles</code>, on every native session open); the play page has a setter for each player-facing one (<code>set_battle_frame_cadence</code>, <code>set_arts_saved_list</code>, <code>set_smart_monsters</code>, <code>set_world_map_markers</code>).</p>
-  <p>The frame-cost measurement switches (<code>LEGAIA_BATTLE_FRAME_SPAN</code>, <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_PARTY_STEP</code>, <code>LEGAIA_BATTLE_GPU_COST</code>, <code>LEGAIA_BATTLE_POLY_SOURCE</code>, <code>LEGAIA_BATTLE_CD_TIMING</code>, <code>LEGAIA_FIELD_FRAME_COST</code>, <code>LEGAIA_FISHING_FRAME_COST</code>) have no page setter: the page runs each at its <code>WorldToggles::new</code> value. Tier 15 of the <a href="../tooling/host-drift.html#tiers">host-drift gate</a> fails on a new environment read in an engine crate.</p>
-  <p>A bare <code>World</code> is not set to retail. <code>WorldToggles::new</code> holds every <code>World::toggles</code> knob at its listed default (the photosensitivity slew, the entry pulse, the load-hold skip, the immediate pad, the smooth walk and map display and the default-on tweaks among them), so that a host without options support still gets the defaults. A headless comparison against retail has to call <code>pin_retail</code>.</p>
-
-  <h3 id="current-knobs-and-defaults">Current knobs and defaults</h3>
-  <p>The columns of the tables are:</p>
-  <ul class="bullets">
-    <li><strong>Knob</strong>: the name shown by the launcher, the window's <code>F12</code> panel and the play page. The link goes to the full entry in the <a href="engine-knobs.html">settings reference</a>, which names the field in code and every control.</li>
-    <li><strong>Default</strong>: the value on a first start. It is the same on the native window and the browser play page unless the cell says otherwise, because both read the same <code>OptionsState</code> defaults and the same <code>WorldToggles</code>.</li>
-    <li><strong>Key, launch flag</strong>: a bare key name (<code>I</code>, <code>F9</code>) is a hotkey that works on both hosts (<code>legaia_engine_session::hotkeys::HOST_HOTKEYS</code>). A <code>--flag</code> is the <code>legaia-engine play-window</code> flag that forces the knob for one session. The browser's equivalent is the checkbox or selector in the play page's settings, which is remembered.</li>
-    <li><strong>Under <code>--retail</code></strong>: what the retail-faithful switch does to the knob. "Unchanged" means that the knob does not affect fidelity (a setting of the player's machine, or a timing model that measures retail in both positions).</li>
-  </ul>
-  <p>To set one knob to retail, give it the value in the last column with its key, its flag or its settings row.</p>
-
-  <h4 id="knobs-picture">Picture</h4>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-enhanced-lighting">Enhanced lighting</a></td><td>Time-of-day mood, lamp lights, emissives, halos over the baked shading</td><td><strong>on</strong></td><td><code>I</code>; <code>--no-dynamic-lighting</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-lamp-shadows">Lamp shadows</a></td><td>Shadow maps for the lamp lights</td><td>on</td><td><code>Y</code>; <code>--no-dyn-shadows</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-time-of-day">Time of day</a></td><td>Which mood enhanced lighting uses</td><td><code>auto</code></td><td><code>F8</code> cycles</td><td>inert (lighting off)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-see-through-walls">See-through walls</a></td><td>Geometry hiding the player dissolves around them</td><td><strong>on</strong></td><td><code>F4</code>; <code>--no-occlusion-fade</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-ambient-occlusion">Ambient occlusion</a></td><td>Contact shadows from a depth + normal pre-pass</td><td><strong>on</strong> (off on Android)</td><td><code>Home</code>; <code>--no-ssao</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-ground-fog">Ground fog</a></td><td>A drifting mist bank characters part</td><td>off (maturing)</td><td><code>F9</code>; <code>--no-volumetric-fog</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-bloom">Bloom</a></td><td>Bright pixels bleed a soft glow</td><td>off</td><td><code>F10</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-aspect">Aspect</a> (widescreen)</td><td>The 3D view widens; menus stay in the 4:3 column</td><td><strong>Match window</strong></td><td><code>--aspect</code>, <code>--no-widescreen</code></td><td>4:3</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-resolution">Resolution</a></td><td>Internal render resolution</td><td>Window</td><td><code>--render-scale</code></td><td>unchanged</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-pillarbox-cutscenes">Pillarbox cutscenes</a></td><td>Scripted field shots ease back to 4:3 with bars</td><td>off</td><td><code>--pillarbox-cutscenes</code></td><td>moot at 4:3</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-ui-layout">UI layout</a></td><td>HUD, dialogue, menus and shops anchored to the wide frame, optionally larger</td><td><strong>Wide Large</strong></td><td><code>--ui-layout</code></td><td>Original</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-psx-rasterisation">PlayStation pixel look</a> (PSX rasterisation)</td><td>Native 240 lines (320&times;240 at 4:3), vertex snap, dither: on is the retail look</td><td>off (clean)</td><td><code>--psx-render</code></td><td>unchanged</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-semi-blend">Semi-transparency blend</a></td><td>Retail's blend arithmetic</td><td><strong>on</strong> (it is retail)</td><td>-</td><td>on</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-entry-pulse">Living ground pulse</a></td><td>A rolling vertex morph at scene entry</td><td>on</td><td><code>--no-entry-pulse</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-reduce-flashing">Reduce flashing</a></td><td>Slew-limits strobing palette animations</td><td><strong>on</strong></td><td>-</td><td>off</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h4 id="knobs-movement">Movement and controls</h4>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-free-angle-movement">Free-angle movement</a></td><td>Any walking angle instead of 4 / 8-way</td><td><strong>on</strong> on both hosts; off in a bare <code>World</code></td><td><code>R</code></td><td>off (8-way)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-action-movement">Action movement</a></td><td>A platformer controller in place of the walk</td><td>off</td><td><code>--action-movement</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-instant-controls">Instant controls</a></td><td>The pad is read on the vsync it is pressed</td><td><strong>on</strong></td><td><code>--no-instant-controls</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-smooth-motion">Smooth motion</a> (four toggles)</td><td>Walk, map display, camera and actors move every vsync</td><td><strong>on</strong></td><td><code>--no-smooth-motion</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-skip-loading-pauses">Skip loading pauses</a></td><td>Skips the black holds retail spends waiting on the CD</td><td><strong>on</strong></td><td><code>--load-pauses</code></td><td>off (holds run)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-cast-speed">Cast speed controls</a></td><td>Doubles a long cast's speed, or skips to its hit and then to the next turn</td><td><strong>on</strong> on both hosts; off in a bare session</td><td>Cross / Triangle during a cast</td><td>off (every cast in full)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-hop-landing-guard">Ledge-hop landing guard</a></td><td>Refuses a hop the player could not walk out of</td><td><strong>on</strong></td><td>-</td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-edge-collision">Leading-edge wall probes</a></td><td>Retail's three-probe wall footprint</td><td><strong>on</strong> on both hosts; off in a bare <code>World</code></td><td><code>--no-edge-collision</code></td><td>unchanged (it is retail)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-solid-npcs">Solid NPCs</a></td><td>Retail's actor-collision probes on NPCs</td><td><strong>on</strong> on both hosts</td><td><code>--no-solid-npcs</code></td><td>unchanged (it is retail)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-live-npcs">Live NPCs</a></td><td>The villagers' ambient wander</td><td><strong>on</strong> on both hosts and headless</td><td><code>--no-live-npcs</code></td><td>unchanged</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-run-button">Field run button</a></td><td>Which buttons invert the Field Move option</td><td>retail's <code>Cross | R1</code> plus Square</td><td>-</td><td>unchanged</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h4 id="knobs-camera">Camera and field drawing</h4>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-camera-distance">Camera distance</a></td><td>How far back the follow camera sits</td><td><code>Far</code> (1.35&times; retail)</td><td><code>T</code> cycles</td><td><code>Retail</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-camera-distance">Debug orbit camera</a></td><td>Swaps in the host's own wide vantage</td><td>off</td><td><code>F3</code></td><td>unchanged</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-follow-knobs">Drag orbit, drag tilt, wheel zoom</a></td><td>The player steers the follow camera</td><td>identity (the retail shot)</td><td>mouse; double-click resets</td><td>unchanged</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-off-axis-battle-entry">Off-axis battle entry</a></td><td>A fight's far framing orbits from the field camera's side</td><td><strong>on</strong></td><td>-</td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-static-window">Original prop culling</a> (retail object window)</td><td>A sub-area's props draw only inside the camera's region box</td><td><strong>on</strong> (it is retail)</td><td>-</td><td>on</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-view-window">Original ground culling</a> (retail tile crop)</td><td>Ground and scenery cells draw only in the camera's tile window</td><td><strong>on</strong> (it is retail)</td><td>-</td><td>on</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-ground-drop">Field ground drop</a></td><td>Depth-tests flat ground eight units lower off retail's vantage</td><td>follows the framing; not a knob</td><td>-</td><td>unchanged; follows framing and PSX rasterisation</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h4 id="knobs-gameplay">Battle and gameplay tweaks</h4>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-heal-numbers">Heal numbers</a></td><td>A green number over a healed character</td><td>off</td><td><code>--heal-numerals</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-arts-saved-list">Saved-chain Arts list</a></td><td>The Arts command opens a saved-chain list</td><td>off</td><td><code>--arts-saved-list</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-smart-monsters">Smarter monsters</a></td><td>Monsters target the lowest-HP member</td><td>off</td><td><code>--smart-monsters</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-shiny-seru">Shiny Seru</a></td><td>Rare stronger capturable enemies</td><td><strong>on</strong></td><td><code>--no-shiny-seru</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-flee-exp">Run-away EXP</a></td><td>An escape banks 5% of the fight's EXP</td><td>off</td><td><code>--flee-exp</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-exp-rate">EXP rate</a></td><td>Scales every monster's EXP reward</td><td><code>1x</code></td><td><code>--exp-rate MULT</code></td><td><code>1x</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-gold-rate">Gold rate</a></td><td>Scales every monster's gold reward</td><td><code>1x</code></td><td><code>--gold-rate MULT</code></td><td><code>1x</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-fortress-fix">Fortress battles fix</a></td><td>Ignores a stale "no battles" flag</td><td><strong>on</strong></td><td><code>--no-fortress-encounter-fix</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-tetsu-spar-fix">Tetsu spar order fix</a></td><td>A spar fought early no longer strands a quest</td><td><strong>on</strong></td><td><code>--no-tetsu-spar-fix</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-jewel-fix">Boss casts respect jewels</a></td><td>Boss cinematic casts honour jewels and guards</td><td>off</td><td><code>--jewel-fix</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-freeze-guard">Battle freeze guard</a></td><td>Re-seeds a stuck HP readout</td><td><strong>on</strong></td><td><code>--no-hp-readout-guard</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-stone-scale-fix">Stoned foes keep their size</a></td><td>A Stoned monster returns at full size</td><td><strong>on</strong></td><td><code>--no-stone-scale-fix</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-bio-castle">Bio Castle from any side</a></td><td>The castle's door opens from every side</td><td><strong>on</strong></td><td><code>--no-bio-castle-approach</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-bonus-drop">Bonus equipment drops</a></td><td>A 5% extra equipment roll per win</td><td>off</td><td><code>--equipment-drops</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-save-anywhere">Save anywhere</a></td><td>The Save row works in every scene</td><td>off</td><td><code>--save-anywhere</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-battle-tuning">Battle tuning</a> (five sliders)</td><td>Enemy strength, enemy attack count, Spirit AP, AP from damage, Seru catch rate</td><td>retail: <code>1x</code>, <code>1x</code>, <code>32</code>, <code>100</code>, each Seru's own</td><td><code>--enemy-stat-scale</code>, <code>--enemy-attack-count</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code></td><td>retail</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-run-rules">Run rules</a></td><td>Difficulty, New Game+, ironman, randomizer, Boss Rush</td><td>retail rules; the rules screen <strong>on</strong></td><td>-</td><td>screen off</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h4 id="knobs-pacing">Frame pacing</h4>
-  <p>Each of these selects how the engine works out the game's <a href="#frame-model">frame step</a>. Both positions measure retail, so <code>--retail</code> does not change them. The <em>Switch</em> column names the environment variable that raises or lowers each on a native session (<code>0</code> lowers, <code>1</code> raises); the play page runs each at its default unless the row names a page control.</p>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Switch</th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-battle-cadence">Retail battle cadence</a></td><td>The whole battle pass once a battle frame, not once a vsync</td><td><strong>on</strong></td><td><code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Retail battle cadence" box</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-battle-census">Battle census cost and span law</a></td><td>A battle frame priced off the primitives it links, spanning retail's <code>VSync</code> law</td><td><strong>on</strong></td><td><code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_FRAME_SPAN</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-battle-surface">Command-surface cost</a></td><td>Prices each frame a battle command surface stands on</td><td><strong>on</strong></td><td><code>LEGAIA_BATTLE_SURFACE_COST</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-battle-derived">Derived battle frame cost</a></td><td>Prices a battle frame from the derived table</td><td>off</td><td><code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-battle-grounded">Grounded battle frame cost</a></td><td>Prices a battle frame as one table of retail's own routines, each on its own path</td><td>off</td><td><code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-field-frame-cost">Field frame cost</a></td><td>A field frame's step off its price, not the floor of 2</td><td><strong>on</strong></td><td><code>LEGAIA_FIELD_FRAME_COST</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-derived-frame-cost">Derived field frame cost</a></td><td>The per-unit cycle table instead of fitted weights</td><td><strong>on</strong></td><td><code>LEGAIA_DERIVED_FRAME_COST=0</code> restores the fitted model</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-placed-walk">Placed objects by the draw walk</a></td><td>Counts a placed object only where retail's draw walk reaches it</td><td><strong>on</strong></td><td><code>LEGAIA_FIELD_COST_PLACED_WALK</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-deco-outcomes">Decoration primitives by outcome</a></td><td>Prices each scenery polygon by what its draw path does with it</td><td><strong>on</strong></td><td><code>LEGAIA_H_DECO_OUTCOMES</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-exact-paths">Field loops priced by path</a></td><td>Prices the scenery, cell, stair and script loops by the path each takes</td><td><strong>on</strong></td><td><code>LEGAIA_FIELD_COST_EXACT_PATHS</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-field-cd-timing">Field voice pacing</a> (CD timing)</td><td>Which machine's CD response a voiced field frame reads</td><td>console in play; PCSX-Redux in every harness</td><td><code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "PCSX-Redux voice pacing" box (<code>set_field_pcsx_cd_timing</code>)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-battle-cd-timing">Battle voice pacing</a> (CD timing)</td><td>Which machine's CD response a voiced battle frame reads</td><td>console in play; PCSX-Redux in every harness</td><td><code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "PCSX-Redux battle voice pacing" box (<code>set_battle_pcsx_cd_timing</code>)</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-fishing-frame-cost">Fishing frame cost</a></td><td>A fishing frame's step off its per-phase price</td><td><strong>on</strong></td><td><code>LEGAIA_FISHING_FRAME_COST</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The remaining measurement switches are listed <a href="engine-knobs.html#knob-more-cost-switches">with their entries</a>.</p>
-
-  <h4 id="knobs-host">Sound, saving and the host</h4>
-  <p>These settings belong to the player's machine or to the host program. They do not affect fidelity, so <code>--retail</code> does not change the sound levels or the focus pause. Quick save is the exception and is refused in retail mode.</p>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, where to set it</th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-volume">Music / sound-effect level</a></td><td>Two engine-only mixer buses</td><td><code>8</code> / <code>8</code> (the retail mix)</td><td>Launcher rows, play page sliders, <code>bgm_volume</code> / <code>sfx_volume</code> in the options file</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-master-volume">Master volume</a></td><td>Overall output level, both hosts</td><td><code>25</code> (percent)</td><td>Launcher row and the page's master slider, <code>master_volume</code> in each options store; <code>F2</code> mutes</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-mono">Mono output</a></td><td>Folds the finished mix to mono</td><td>off</td><td>Launcher and play page row, <code>downmix_mono</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-pause-unfocused">Pause when not focused</a></td><td>Holds the game while its window or tab is not in front</td><td>off</td><td>Launcher and play page row, <code>pause_on_focus_loss</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-quick-save">Quick save / quick load</a></td><td>One key writes the running game to one slot; another lands it</td><td>available; off in retail mode</td><td><code>PgUp</code> / <code>PgDn</code></td></tr>
-      <tr><td><a href="engine-knobs.html#knob-vr">WebXR VR mode</a></td><td>Stereo presentation on the site's WebGL pages</td><td>off</td><td>The site's pages; not the wgpu path</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-quality-step-down">Quality step-down</a></td><td>On missed cadence, sheds enhancements and scales the canvas</td><td>armed, provisional</td><td>Browser only; <code>?autoquality=0</code> unarms it</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h4 id="knobs-always-on">Port behaviours without a switch</h4>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th>Behaviour</th><th>What the port does</th><th>What retail does</th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine-knobs.html#knob-solo-spar">Solo Tetsu spar</a></td><td>Seats Vahn alone in the sparring tutorial</td><td>No override; the story's party is Vahn alone there</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-arts-dedup">Arts list kept a set</a></td><td>An arts book for a listed art inserts nothing</td><td>No membership check; a second copy lists the art twice</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-mystic-shield">Mystic Shield rumble honours the vibration row</a></td><td>Keeps the vibration test, so Off stays off</td><td>Shakes the pad with the row set Off</td></tr>
-      <tr><td><a href="#leavable">Start leaves a minigame</a></td><td>One exit shared by all five minigames</td><td>A different control in a different overlay per game</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h4 id="host-hotkeys">Hotkeys</h4>
-  <p>The key table is shared by both hosts (<code>HOST_HOTKEYS</code> in <code>crates/engine-session/src/hotkeys.rs</code>). No key in it can be bound to a pad button. The native window adds <code>F11</code> or <code>Alt+Enter</code> for fullscreen and <code>F12</code> for its settings panel.</p>
-  <div class="table-wrap">
+  <p id="retail-switch"><code>play-window --retail</code>, the <em>No enhancements</em> row of the window's <code>F12</code> panel, or the play page's box of that name switches every enhancement off. The state is applied by one function for the saved options and one for the world's toggles, and a second function in each place reports what is still different from the original (<a href="engine-knobs.html#for-contributors">how the switch works in the code</a>).</p>
+  <h3 id="current-knobs-and-defaults">Current settings</h3>
+  <p>The <a href="engine-knobs.html">settings reference</a> has every setting with its default, its key, its launch flag and the effect of the retail-faithful mode:</p>
   <table class="data-table">
-    <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+    <thead><tr><th>Group</th><th>Examples</th></tr></thead>
     <tbody>
-      <tr><td><code>F1</code></td><td>Diagnostics readout</td></tr>
-      <tr><td><code>F2</code></td><td>Sound mute</td></tr>
-      <tr><td><code>F3</code></td><td>Debug camera (only while walking around)</td></tr>
-      <tr><td><code>F4</code></td><td>See-through walls</td></tr>
-      <tr><td><code>F6</code></td><td>Cheat: fill the party's AP gauge</td></tr>
-      <tr><td><code>F7</code></td><td>Cheat: random encounters on / off</td></tr>
-      <tr><td><code>F8</code></td><td>Time of day (cycles)</td></tr>
-      <tr><td><code>F9</code></td><td>Ground fog</td></tr>
-      <tr><td><code>F10</code></td><td>Bloom</td></tr>
-      <tr><td><code>I</code></td><td>Enhanced lighting</td></tr>
-      <tr><td><code>Y</code></td><td>Lamp shadows</td></tr>
-      <tr><td><code>T</code></td><td>Camera distance (cycles Retail, Far, Farther; only while walking around)</td></tr>
-      <tr><td><code>R</code></td><td>Free-angle movement (only while walking around)</td></tr>
-      <tr><td><code>Home</code></td><td>Ambient occlusion</td></tr>
-      <tr><td><code>End</code></td><td>Reload the active expansion pack (only while walking around)</td></tr>
-      <tr><td><code>Print Screen</code></td><td>Save the frame on screen as a PNG</td></tr>
-      <tr><td><code>Page Up</code> / <code>Page Down</code></td><td>Quick save / quick load</td></tr>
+      <tr id="knobs-picture"><td><a href="engine-knobs.html#knob-details-picture">Picture</a></td><td>Lighting, fog, anti-aliasing, widescreen, resolution, the PlayStation pixel look</td></tr>
+      <tr id="knobs-movement"><td><a href="engine-knobs.html#knob-details-movement">Movement and pacing</a></td><td>Free-angle walking, instant controls, smooth motion, skipped loading pauses</td></tr>
+      <tr id="knobs-camera"><td><a href="engine-knobs.html#knob-details-camera">Camera and drawn area</a></td><td>Camera distance, orbit and zoom, the original's object culling</td></tr>
+      <tr id="knobs-gameplay"><td><a href="engine-knobs.html#knob-details-gameplay">Battle and gameplay</a></td><td>Defect fixes, EXP and gold rates, save anywhere, battle tuning</td></tr>
+      <tr id="knobs-host"><td><a href="engine-knobs.html#knob-details-host">Sound, saving and host</a></td><td>Volumes, mono, quick save, pause when unfocused</td></tr>
+      <tr id="knobs-always-on"><td><a href="engine-knobs.html#knob-details-always-on">Without a switch</a></td><td>Four behaviours that always differ from the original</td></tr>
+      <tr id="host-hotkeys"><td><a href="engine-knobs.html#host-hotkeys">Hotkeys</a></td><td>The function keys and letters shared by both hosts</td></tr>
+      <tr id="knobs-pacing"><td><a href="engine-frame-pacing.html">Frame pacing</a></td><td>Models of the original's frame cost, for measurement</td></tr>
     </tbody>
   </table>
-  </div>
-  <p>"Only while walking around" means that the key is refused while a front-end screen is open (the publisher logos, the title, a save-select screen, the pause menu, the game-over panel), and the host shows a notice saying so (<code>HostHotkey::refused</code>). An options key edits the persisted options and is remembered.</p>
+  <p id="look-and-feel">Two presets set many of them at once: <a href="engine-knobs.html#look-and-feel"><em>Look and feel</em></a> (Enhanced, Original or Custom) and <a id="picture-preset" href="engine-knobs.html#picture-preset"><em>Picture</em></a> (Crisp, Smooth, Scanlines, CRT, LCD). <span id="no-environment-reads">Engine code reads no environment variables for them, because a browser has none</span> (<a href="engine-knobs.html#no-environment-reads">details</a>).</p>
 
   <h3 id="two-directions">Shading and rasterisation defaults</h3>
-  <p>Shading follows retail by default. The game's textured and colour mesh paths have no runtime light source: the mesh's baked colour word goes through the GTE depth cue (<code>DPCS</code>) and is applied as <code>texel * colour / 128</code>. The exception is the light-source rows (TMD group flags <code>0x10..=0x17</code>), which the field dispatcher sends to its <code>NCCS</code> / <code>NCCT</code> handlers and which shade through the GTE light (<a href="shading.html">shading</a>). Enhanced lighting is applied on top and has no effect when it is off. The interactive hosts turn it on, and parity captures turn it off. See <code>crates/engine-render/src/dyn_light.rs</code> and <a href="renderer.html">renderer</a>.</p>
+  <p>Shading follows retail by default. The game's textured and colour mesh paths have no runtime light source: the mesh's baked colour word goes through the GTE depth cue (<code>DPCS</code>) and is applied as <code>texel * colour / 128</code>.</p>
+  <p>The exception is the light-source rows (TMD group flags <code>0x10..=0x17</code>), which the field dispatcher sends to its <code>NCCS</code> / <code>NCCT</code> handlers and which shade through the GTE light (<a href="shading.html">shading</a>). Enhanced lighting is applied on top and has no effect when it is off. The interactive hosts turn it on, and parity captures turn it off. See <code>crates/engine-render/src/dyn_light.rs</code> and <a href="renderer.html">renderer</a>.</p>
   <p>Rasterisation does not follow retail by default. <code>psx_mode</code> is off, so the image is sharper than a PlayStation's: it is drawn at the window's resolution, with no sub-pixel vertex snap and no 15-bit ordered dither. PSX mode draws the whole frame on the native 240 lines, which is 320&times;240 at 4:3 and wider in widescreen (426&times;240 at 16:9) (<a href="renderer-port.html#the-native-target">the native-resolution target</a>). Its 4:3 frame is what the retail-compare image channel scores.</p>
   <p>Affine texture mapping has no switch. The PlayStation has no perspective-correct texturing, and the mesh path reproduces that on both hosts, including the texture distortion it causes.</p>
 
   <h3 id="patcher-features-and-the-engine">Patcher features and the engine</h3>
-  <p>Fixes and gameplay options from the disc patcher become engine switches, so that the port offers them without a patched disc. The ones carried so far are held in one <code>GameplayTweaks</code> value in the session switch set that both hosts apply, and appear as the gameplay rows above from Shiny Seru to the battle tuning sliders.</p>
+  <p>Fixes and gameplay options from the disc patcher become engine switches, so that the port offers them without a patched disc. The ones carried so far are held in one <code>GameplayTweaks</code> value in the session switch set that both hosts apply, and appear in the <a href="engine-knobs.html#knob-details-gameplay">gameplay settings</a> from Shiny Seru to the battle tuning sliders.</p>
   <p>Every patcher feature is classified on <a href="gameplay-tweaks.html#classification">gameplay tweaks</a>:</p>
   <ul class="bullets">
     <li>retail defects the port avoids by construction and so cannot occur in it - the approach park (softlock), the Conkram freeze, the charm victory freeze, the arts banner width;</li>
@@ -548,20 +435,21 @@
 
   <h3 id="leavable" data-doc-sub="leaving-a-minigame">Leaving a minigame</h3>
   <p>Every mode the player can enter needs an exit on every host, or entering it is a softlock. In retail, each of the five minigames quits through its own overlay: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.</p>
-  <p>The engine therefore adds one of its own. <code>World::poll_minigame_escape</code> makes Start leave whichever minigame is running, through that game's own <code>exit_*</code>, so the cash-out, leg report or point bank match a deliberate exit. The Baka Fighter attract card is the exception, because it reads Start as its own begin button. The escape closes the mode-24 round trip (<code>World::minigame_return_warp</code>) when the entry came through a door warp. It runs in <code>World::tick</code>, so both hosts have it. <code>SceneHost::drain_minigame_warp</code> covers the failure cases, where a script armed a warp that could not be entered.</p>
+  <p>The engine therefore adds one of its own. <code>World::poll_minigame_escape</code> makes Start leave whichever minigame is running, through that game's own <code>exit_*</code>, so the cash-out, leg report or point bank match a deliberate exit. The Baka Fighter attract card is the exception, because it reads Start as its own begin button.</p>
+  <p>The escape closes the mode-24 round trip (<code>World::minigame_return_warp</code>) when the entry came through a door warp. It runs in <code>World::tick</code>, so both hosts have it. <code>SceneHost::drain_minigame_warp</code> covers the failure cases, where a script armed a warp that could not be entered.</p>
   <p class="provenance">Tested by <code>engine-shell/tests/casino_floor_softlock.rs</code>, which enters each of the five through the door warp and checks that a pad press leaves it.</p>
 </section>
 
 <section class="doc-section" id="scene-picker">
   <h2>The scene picker</h2>
   <p>In the game, the player reaches a scene through a door, and the door's script says where they arrive. A scene chosen from a list has no door, so the host has to decide where to place the party, which story flags to set and which cutscene to open on. The browser's scene picker, the native <code>--scene</code> flag and the <code>F12</code> Scenes page share the code for this.</p>
-  <p>The entries are in the <a href="engine-knobs.html#scene-picker">settings reference</a>:</p>
+  <p>The rules are on the <a href="engine-scene-picker.html">scene picker</a> page:</p>
   <ul class="bullets cols-2">
-    <li id="s-scene-entry-without-a-door" data-doc-sub="scene-entry-without-a-door"><a href="engine-knobs.html#scene-entry-without-a-door">Host responsibilities</a></li>
-    <li id="s-picker-door-arrivals" data-doc-sub="picker-door-arrivals"><a href="engine-knobs.html#picker-door-arrivals">Choosing the arrival position</a></li>
-    <li id="s-reviewed-picker-seats" data-doc-sub="reviewed-arrival-positions"><a href="engine-knobs.html#reviewed-picker-seats">Reviewed arrival positions</a></li>
-    <li id="s-selector-entry-beats" data-doc-sub="opening-a-scene-on-its-cutscene"><a href="engine-knobs.html#selector-entry-beats">Opening a scene on its cutscene</a></li>
-    <li id="s-pass-through-scenes" data-doc-sub="pass-through-scenes"><a href="engine-knobs.html#pass-through-scenes">Pass-through scenes</a></li>
+    <li id="s-scene-entry-without-a-door" data-doc-sub="scene-entry-without-a-door"><a href="engine-scene-picker.html#scene-entry-without-a-door">Host responsibilities</a></li>
+    <li id="s-picker-door-arrivals" data-doc-sub="picker-door-arrivals"><a href="engine-scene-picker.html#picker-door-arrivals">Choosing the arrival position</a></li>
+    <li id="s-reviewed-picker-seats" data-doc-sub="reviewed-arrival-positions"><a href="engine-scene-picker.html#reviewed-picker-seats">Reviewed arrival positions</a></li>
+    <li id="s-selector-entry-beats" data-doc-sub="opening-a-scene-on-its-cutscene"><a href="engine-scene-picker.html#selector-entry-beats">Opening a scene on its cutscene</a></li>
+    <li id="s-pass-through-scenes" data-doc-sub="pass-through-scenes"><a href="engine-scene-picker.html#pass-through-scenes">Pass-through scenes</a></li>
   </ul>
 </section>
 
@@ -572,7 +460,7 @@
   <table class="data-table stack">
     <thead><tr><th>VM</th><th>Retail entry</th><th>Port</th><th>Scope</th></tr></thead>
     <tbody>
-      <tr><td><a href="script-vm.html">Field / event VM</a></td><td><code>FUN_801DE840</code>, 43 opcodes</td><td><code>engine-vm/src/field.rs</code>, <code>FieldHost</code></td><td>Cross-context dispatch, the op-<code>0x49</code> tristate, the <code>0x4C</code> sub-dispatchers</td></tr>
+      <tr><td><a href="script-vm.html">Field VM</a></td><td><code>FUN_801DE840</code>, 43 opcodes</td><td><code>engine-vm/src/field.rs</code>, <code>FieldHost</code></td><td>Cross-context dispatch, the op-<code>0x49</code> tristate, the <code>0x4C</code> sub-dispatchers</td></tr>
       <tr><td><a href="move-vm.html">Move VM</a></td><td><code>FUN_80023070</code>, 71 opcodes + 61 <code>0x2F</code> sub-opcodes (<code>FUN_801D362C</code>)</td><td><code>engine-vm/src/move_vm.rs</code></td><td>The 61-sub-opcode overlay extension included</td></tr>
       <tr><td><a href="motion-vm.html">Motion VMs</a></td><td><code>FUN_8003774C</code>, <code>FUN_80038158</code></td><td><code>engine-motion-vm/src/motion_vm.rs</code></td><td>Pursue / patrol / face-target; scripted motion and story-flag writes</td></tr>
       <tr><td><a href="effect-vm.html">Effect VM</a></td><td><code>FUN_801DE914</code> / <code>FUN_801DFDF0</code> / <code>FUN_801E0080</code></td><td><code>engine-vm/src/effect_vm.rs</code></td><td>Slot pool, init / spawn / tick</td></tr>
@@ -593,24 +481,24 @@
   <table class="data-table stack">
     <thead><tr><th>System</th><th>Module</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>Game-mode driver</td><td><code>engine-mode::mode</code> (<code>GameMode</code>, <code>ModeEntry</code>, <code>ModeDriver</code>, <code>ModeSeat</code>); <code>World</code> side in <code>engine-core::world::mode_world</code></td><td>The 28-entry mode table at SCUS <code>0x8007078C</code>, with its INIT staging and the transition edge. Boot starts in <code>MainInit</code>, as retail does.</td></tr>
-      <tr><td>Title screen</td><td><code>engine-title::title::TitleSession</code></td><td><code>FadeIn &rarr; PressStart &rarr; MainMenu &rarr; Done</code>, with a no-save fallback. The real title sheet (PROT 0890 at <code>0x14228</code>, 256x256 8bpp) is decoded by <code>title_screen_atlas</code>. Layout: <a href="boot.html#title-overlay-state">boot</a>.</td></tr>
-      <tr><td>Save select</td><td><code>engine-menus::save_select::SaveSelectSession</code></td><td>Slot-list browse with Load / Save / Delete confirms. See <a href="save-screen.html">save screen</a>.</td></tr>
-      <tr><td>Encounters</td><td><code>engine-battle::encounter</code></td><td>Per-scene table, step-driven random battle trigger, 5-phase transition.</td></tr>
-      <tr><td>Battle</td><td><code>engine-core</code> round loop over <code>engine-battle-loop</code>, <code>engine-battle</code> and <code>engine-battle-vm</code></td><td>Runs end to end: seats, all six commands, Tactical Arts with Miracle / Super expansion, status ticks, AP gauge, spoils. The party is assembled from the player battle files' equipment sections. <code>engine-battle::target_picker</code> is the target cursor. See <a href="battle.html">battle</a>.</td></tr>
-      <tr><td>Equipment</td><td><code>engine-menus::equipment</code></td><td>The typed 8-slot model and the catalog, overridable per id (<code>EquipmentCatalog::set</code>).</td></tr>
-      <tr><td>Seru capture + spell learning</td><td><code>engine-battle::seru_learning</code></td><td>Per-character per-Seru point accumulator with banner session.</td></tr>
-      <tr><td>Tactical Arts chain editor</td><td><code>engine-battle::tactical_arts_editor</code></td><td>Menu-side compose / name / save flow with a per-character library.</td></tr>
-      <tr><td>Field scenes + dialogue</td><td><code>engine-scene-host</code>, <code>engine-core</code>, <code>engine-field</code>, <code>engine-scene</code>, <code>engine-dialog</code></td><td>Scenes load and run their own MAN bytecode: locomotion, NPC placements, door and minigame warps. <code>World::step_inline_dialogue</code> ports the retail dialog state machine <code>FUN_80039B7C</code> through the field VM (<code>play-window --simple-dialogue</code> opts out to the segment-pool fallback).</td></tr>
-      <tr><td>Dialog text</td><td><code>legaia-mes::DialogPlayer</code></td><td>Paces glyph / spacing / substitution / page-break events; both hosts render the <code>DialogSnapshot</code> at the retail geometry (<code>FUN_801D84D0</code>, the per-frame line pager). Encoding: <a href="../formats/mes.html">MES</a> (<code>FUN_8003CA38</code> / <code>FUN_80036044</code> / <code>FUN_80036888</code> / <code>FUN_80036514</code>).</td></tr>
+      <tr><td>Game-mode driver</td><td><code>engine-mode::<wbr>mode</code> (<code>GameMode</code>, <code>ModeEntry</code>, <code>ModeDriver</code>, <code>ModeSeat</code>); <code>World</code> side in <code>engine-core::<wbr>world::<wbr>mode_world</code></td><td>The 28-entry mode table at SCUS <code>0x8007078C</code>, with its INIT staging and the transition edge. Boot starts in <code>MainInit</code>, as retail does.</td></tr>
+      <tr><td>Title screen</td><td><code>engine-title::<wbr>title::<wbr>TitleSession</code></td><td><code>FadeIn &rarr; PressStart &rarr; MainMenu &rarr; Done</code>, with a no-save fallback. The real title sheet (PROT 0890 at <code>0x14228</code>, 256x256 8bpp) is decoded by <code>title_screen_atlas</code>. Layout: <a href="boot.html#title-overlay-state">boot</a>.</td></tr>
+      <tr><td>Save select</td><td><code>engine-menus::<wbr>save_select::<wbr>SaveSelectSession</code></td><td>Slot-list browse with Load / Save / Delete confirms. See <a href="save-screen.html">save screen</a>.</td></tr>
+      <tr><td>Encounters</td><td><code>engine-battle::<wbr>encounter</code></td><td>Per-scene table, step-driven random battle trigger, 5-phase transition.</td></tr>
+      <tr><td>Battle</td><td><code>engine-core</code> round loop over <code>engine-battle-loop</code>, <code>engine-battle</code> and <code>engine-battle-vm</code></td><td>Runs end to end: seats, all six commands, Tactical Arts with Miracle / Super expansion, status ticks, AP gauge, spoils. The party is assembled from the player battle files' equipment sections. <code>engine-battle::<wbr>target_picker</code> is the target cursor. See <a href="battle.html">battle</a>.</td></tr>
+      <tr><td>Equipment</td><td><code>engine-menus::<wbr>equipment</code></td><td>The typed 8-slot model and the catalog, overridable per id (<code>EquipmentCatalog::<wbr>set</code>).</td></tr>
+      <tr><td>Seru capture + spell learning</td><td><code>engine-battle::<wbr>seru_learning</code></td><td>Per-character per-Seru point accumulator with banner session.</td></tr>
+      <tr><td>Tactical Arts chain editor</td><td><code>engine-battle::<wbr>tactical_arts_editor</code></td><td>Menu-side compose / name / save flow with a per-character library.</td></tr>
+      <tr><td>Field scenes + dialogue</td><td><code>engine-scene-host</code>, <code>engine-core</code>, <code>engine-field</code>, <code>engine-scene</code>, <code>engine-dialog</code></td><td>Scenes load and run their own MAN bytecode: locomotion, NPC placements, door and minigame warps. <code>World::<wbr>step_inline_dialogue</code> ports the retail dialog state machine <code>FUN_80039B7C</code> through the field VM (<code>play-window --simple-dialogue</code> opts out to the segment-pool fallback).</td></tr>
+      <tr><td>Dialog text</td><td><code>legaia-mes::<wbr>DialogPlayer</code></td><td>Paces glyph / spacing / substitution / page-break events; both hosts render the <code>DialogSnapshot</code> at the retail geometry (<code>FUN_801D84D0</code>, the per-frame line pager). Encoding: <a href="../formats/mes.html">MES</a> (<code>FUN_8003CA38</code> / <code>FUN_80036044</code> / <code>FUN_80036888</code> / <code>FUN_80036514</code>).</td></tr>
       <tr><td>Menus</td><td><code>engine-menus</code>, with the <code>World</code> side in <code>engine-menu-runtime</code></td><td>The pause menu's two-level stack: items, magic, equip, status, options.</td></tr>
       <tr><td>Shop / inn / level-up</td><td><code>engine-menus</code> (shop, inn), <code>engine-battle</code> (level-up)</td><td>Stock from the MAN, prices from the item table; inns as scripted dialogue; the XP curve and growth tables read from the executable.</td></tr>
-      <tr><td>Save / load</td><td><code>engine-save-state</code> (<code>WorldSaveState::save_full</code> / <code>load_full</code>), <code>legaia_save</code></td><td>LGSF files (<a href="#the-lgsf-save-format">below</a>) and real memory-card blocks patched in place (<code>legaia_save::card::write_block</code>).</td></tr>
+      <tr><td>Save / load</td><td><code>engine-save-state</code> (<code>WorldSaveState::<wbr>save_full</code> / <code>load_full</code>), <code>legaia_save</code></td><td>LGSF files (<a href="#the-lgsf-save-format">below</a>) and real memory-card blocks patched in place (<code>legaia_save::<wbr>card::<wbr>write_block</code>).</td></tr>
       <tr><td>Audio</td><td><code>engine-session</code>'s BGM director, <code>engine-audio</code></td><td>Script-driven BGM with retail's hard cuts; SFX cues fired against the bank each cue's category names.</td></tr>
       <tr><td>Minigames</td><td><code>engine-minigames</code>, <code>engine-fishing</code>, <code>engine-minigame-scenes</code></td><td>The warp minigames as suspending scene modes with their own rules engines.</td></tr>
       <tr><td>Movies</td><td><code>play-str</code>, <code>mdec</code></td><td>STR video through the from-scratch MDEC decoder with XA audio in sync (<a href="cutscene.html">cutscene</a>).</td></tr>
-      <tr><td>Expansion packs</td><td><code>engine-expansion</code> (<code>World::expansion</code>), <code>expansion-format</code></td><td>Inert with no pack. Battles, quests, maps, cards: <a href="../formats/expansion-pack.html">expansion pack format</a>.</td></tr>
-      <tr><td>The port's own modes</td><td><code>engine-modes</code>, seated under <code>SceneMode::Expansion</code></td><td>Poker, Grid Duel, golf, racing, prop hunt: <a href="expansion-modes.html">expansion modes</a>.</td></tr>
+      <tr><td>Expansion packs</td><td><code>engine-expansion</code> (<code>World::<wbr>expansion</code>), <code>expansion-format</code></td><td>Inert with no pack. Battles, quests, maps, cards: <a href="../formats/expansion-pack.html">expansion pack format</a>.</td></tr>
+      <tr><td>The port's own modes</td><td><code>engine-modes</code>, seated under <code>SceneMode::<wbr>Expansion</code></td><td>Poker, Grid Duel, golf, racing, prop hunt: <a href="expansion-modes.html">expansion modes</a>.</td></tr>
       <tr><td>Netplay</td><td><code>engine-netplay</code> over <code>netplay</code></td><td>Rooms, roaming avatars, networked modes: <a href="netplay.html">netplay</a>.</td></tr>
     </tbody>
   </table>
@@ -618,6 +506,9 @@
 
   <h3 id="the-lgsf-save-format">The LGSF save format</h3>
   <p>LGSF is the engine's own save file (<code>crates/save/src/ext.rs</code>). It is versioned and backward-compatible: each version adds an extension behind a sentinel, where the previous reader stops.</p>
+  <details class="disclosure">
+    <summary>The versions and optional blocks of the file</summary>
+    <div class="disclosure-body">
   <div class="table-wrap">
   <table class="data-table cmd">
     <thead><tr><th>Version</th><th>Adds</th></tr></thead>
@@ -634,13 +525,15 @@
       <tr><td><code>LGXA</code> trailer (optional)</td><td>The options screen's nine config words, one byte each (Battle Camera, Select Attack, Battle Command, Field Move, Field HP Display, Sound, the three vibration rows).</td></tr>
       <tr><td><code>LGXB</code> trailer (optional)</td><td>The retail live game-state window (<a href="save-screen.html">save screen</a>).</td></tr>
       <tr><td><code>LGXC</code> trailer (optional)</td><td>The previous scene's label.</td></tr>
-      <tr><td><code>LGXD</code> trailer (optional)</td><td>One expansion pack's progress, an opaque <code>LXP1</code> block (<a href="../formats/expansion-pack-quests.html#saves">expansion pack quests: saves</a>).</td></tr>
+      <tr><td><code>LGXD</code> trailer (optional)</td><td>One expansion pack's progress, an opaque <code>LXP1</code> block (<a href="../formats/expansion-pack-saves.html">expansion pack quests: saves</a>).</td></tr>
       <tr><td><code>LGXF</code> trailer (optional)</td><td>The run's rules, Boss Rush and ironman run id, versioned JSON (<a href="run-rules.html#saves-and-replays">run rules: saves and replays</a>).</td></tr>
       <tr><td><code>LGXG</code> trailer (optional)</td><td>The records screen's battle and escape tallies (<code>u32 battles</code>, <code>u32 escapes</code>; <a href="save-screen.html#the-records-tallies">save screen: the records tallies</a>).</td></tr>
       <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html#4c-d3-the-timed-flag-scheduler">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block carries the same four words at <code>+0x460..+0x484</code>.</td></tr>
     </tbody>
   </table>
   </div>
+    </div>
+  </details>
   <p>Each optional trailer is emitted only when it has something to carry, so a save without one is the same bytes as before the trailer existed. The writer emits the highest version any populated field requires; readers accept every earlier one. The retail-card bridge carries the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html#the-engine-ext-blob-in-the-unread-tail">save screen: the engine ext blob in the unread tail</a>).</p>
 </section>
 
@@ -657,6 +550,9 @@
 <section class="doc-section" id="the-asset-viewer">
   <h2>The asset viewer</h2>
   <p><code>crates/asset-viewer</code> is a standalone winit binary that loads the disc, navigates PROT entries (the numbered entries of the game's main archive) and renders or plays them. Everything it draws goes through the same crates the engine uses.</p>
+  <details class="disclosure">
+    <summary>Subcommands</summary>
+    <div class="disclosure-body">
   <div class="table-wrap">
   <table class="data-table cmd">
     <thead><tr><th>Subcommand</th><th>What it shows</th></tr></thead>
@@ -676,6 +572,22 @@
   </table>
   </div>
   <p>The PROT browser dispatch handles <code>tim_passthrough</code>, <code>tim_pack</code>, <code>data_field_streaming</code>, <code>scene_tmd_stream</code>, <code>scene_vab_stream</code>, and a VAB byte-search fallback for any class with embedded banks.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="goal-non-goals">
+  <h2>Goals and non-goals</h2>
+  <p>The goal is a playable port of the NA release on modern systems, native (Rust + wgpu) and in the browser (WASM). The engine is built and measured against the NA disc. The French, German, Italian and Spanish PAL discs also play, as an experiment, through per-build relocation maps (<a href="../reference/pal-builds.html">PAL builds</a>); the English European and Japanese discs do not. The patcher, translations and mods need the NA disc.</p>
+  <p>The simulation must be deterministic. It uses a seeded random-number generator and a fixed timestep, which record / replay depends on.</p>
+  <p>The following are outside the project's scope:</p>
+  <ul class="bullets">
+    <li>Decompilation or static recompilation of <code>SCUS_942.54</code>. No byte-matching decompile is attempted and nothing is auto-translated from the MIPS. The Rust is written from format docs and the traced dumps, and per-opcode tests use synthetic bytecode.</li>
+    <li>Removing the retail-faithful mode. Departures from retail are implemented as toggles, so that a claim of fidelity can still be tested. A quirk of the original is preserved in the faithful mode and may be improved outside it.</li>
+    <li>Re-authoring the game's assets. Textures, meshes, samples and sequences come from the user's disc at runtime. Nothing is upscaled, redrawn or bundled.</li>
+  </ul>
+  <p>Modding and translation are part of the project. The <a href="../tooling/randomizer.html">randomizer</a> (in the browser through the <a href="../tooling/rom-patcher.html">ROM patcher</a>) and the <a href="../tooling/translation.html">language packs</a> patch a user-supplied <code>.bin</code> and do not touch the engine. Features proven in the patcher, such as randomizer logic, softlock fixes and tuning sliders, are expected to become engine toggles (<a href="#patcher-features-and-the-engine">below</a>).</p>
+  <p><strong>Expansion packs</strong> add new content made for the port: maps, fights and bosses, a level curve, quests, trading cards and game modes. A pack is loaded beside the user's disc and refers to disc content only by coordinate (<a href="../formats/expansion-pack.html">expansion pack format</a>). With no pack loaded, the hooks have no effect and the retail game plays bit for bit. The port's own game modes (<a href="expansion-modes.html">expansion modes</a>) and <a href="netplay.html">netplay</a> are built on the same interface.</p>
 </section>
 
 <section class="doc-section" id="legal-posture">
@@ -733,14 +645,11 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="engine-knobs.html">Settings reference</a>
-    <a href="engine-internals.html">Crates and layering</a>
-    <a href="engine-runtime.html">Runtime architecture</a>
     <a href="../architecture.html">Architecture</a>
     <a href="boot.html">Boot sequence</a>
     <a href="renderer.html">Renderer</a>
     <a href="shading.html">Shading</a>
-    <a href="script-vm.html">Field / event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="vm-inventory.html">VM inventory</a>
     <a href="audio.html">Audio</a>
     <a href="../play.html">Play the port</a>

@@ -116,6 +116,12 @@ fn overlay_walked(in: VsOut) -> bool {
     return (in.flags & 0x2000u) != 0u;
 }
 
+// Whether each half of the quad covers the packet's box, its own walk picking
+// the pixels (`screen_prim::FLAG_HALVES_BOXED`).
+fn overlay_halved(in: VsOut) -> bool {
+    return (in.flags & 0x4000u) != 0u;
+}
+
 // How far the texel coordinates move across a pixel ([`smooth_texel`]). Every
 // entry takes it first (`gpu_fragment`), ahead of any `discard`: a derivative
 // taken after one is undefined beside the dropped pixels on a driver that ends
@@ -142,7 +148,7 @@ fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     let textured = (in.flags & 1u) != 0u;
     let host = prim_host_point(in.clip_pos.xy, z);
     var t = prim_tri_at(in.pkt_x, in.pkt_y, 4u, host);
-    if quad_folded(in.pkt_x, in.pkt_y, 4u) {
+    if overlay_halved(in) || quad_folded(in.pkt_x, in.pkt_y, 4u) {
         // A folded quad's halves lie on one side of their shared edge, so the
         // side test names the first for both. Theeder's beam core on a tip
         // the projector clamped is such a quad, a corner wrapped across the
@@ -160,6 +166,9 @@ fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
         // gives a pixel on it to the first. The console's fill rule gives it
         // to the half on its right.
         t = PrimTri(vec3<i32>(in.pkt_x.yzw), vec3<i32>(in.pkt_y.yzw));
+    }
+    if overlay_halved(in) && !tri_span_has(t, vec2<i32>(floor(in.clip_pos.xy))) {
+        discard;
     }
     let second = all(t.x == vec3<i32>(in.pkt_x.yzw)) && all(t.y == vec3<i32>(in.pkt_y.yzw));
     if textured {

@@ -18,7 +18,9 @@ Both hosts run the span test in the same vertex stage as the near reject
 `primSxy`), armed in battle and on the field (`camera_frame::prim_gpu_span_h`:
 the battle camera's `H = 256`, the field camera's own `_DAT_8007B6F4`, riding
 the parameters' enable lane). A split quad is dropped only when both halves
-exceed the limit.
+exceed the limit. The 2D quads take the same limit (`screen_prim::gpu_wrap_packets`):
+Turning Laser's glow has the corners `(183, 130)`, `(185, 130)`, `(-1024, 1023)` and
+`(-1022, 1023)` on one pass, and retail shows none of it.
 
 The limit reads the corners the GTE wrote, so the span test takes them through
 the GTE's register limits first (`prim_near_reject::gte_screen_offset`): `IR1` /
@@ -91,6 +93,26 @@ draws beyond that, garbled corners aside: `orb_summon_mid_cast`'s clean frame
 shows a sliver of a near body in its bottom-left corner that the console, and
 the Mednafen capture, leave out. PSX mode keeps the console's limit, or the
 capture's emulator's.
+
+A field frame that shows more than retail's picture - widescreen, a distance
+preset, a re-aimed view (`field_view_window::long_reach`) - also keeps an
+oversize primitive that runs far ahead of the eye, with a corner at `SZ` `1024`
+or more (`prim_near_reject::keep_long`, `LONG_REACH_SZ`). The walls of
+`juui1`'s tunnel are long panels that
+start behind the eye, so their near corners are garbled. Retail skips them, and
+the holes fall at or past the edge of its 4:3 picture. A wider view showed them
+as black wedges that came and went as the camera moved. A pillar beside the
+lens stands wholly near the eye and is still skipped. The near reject applies as
+before: without it, dark stair panels a few units from the eye cover a corner of
+`koin3` and `korb2`. 
+
+A shot a script stages is framed against the limit, so a 4:3 view of one skips
+what the console skips. `edbylon`'s near wall stands between the camera and the
+beds, and drawing it blacked out the left of the picture. A wide view keeps a
+panel that reaches `SZ` `8192` (`LongReach::Sky`, `SKY_REACH_SZ`), farther than a
+room's wall. That is a sky's: `korout`'s dome surrounds the bridge, and without
+the panel beside the lens the wide view of the bridge shots showed black at the
+left.
 
 <a id="a-near-body-that-survives-the-limit"></a>
 

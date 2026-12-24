@@ -122,33 +122,29 @@ impl LegaiaRuntime {
                 (m.sub.is_none(), save)
             })
             .unwrap_or((true, false));
-        // An item use's `0x25` keys on the call after its confirm, with or
-        // without an edge (`PauseItemsSession::use_cue_pending`).
+        // An item use's `0x25` keys on the call after its confirm, and an
+        // Arrange's `0x36` on its sort, with or without an edge
+        // (`PauseItemsSession::cue_owed`).
         let use_cue_owed = matches!(
             self.play_menu_sub_session(),
-            Some(FieldMenuSubsession::Items(s)) if s.use_cue_pending
+            Some(FieldMenuSubsession::Items(s)) if s.cue_owed()
         );
-        if (edge != 0 || use_cue_owed) && !save_sub {
+        if (edge != 0 || use_cue_owed || self.menu.notice_held()) && !save_sub {
             let _ = self.play_menu_edge_blip(edge, start_closes_menu);
         }
-        // Window 7 (spell level-up notice) owns the pad while armed: retail's
-        // cast sub-screens stall on the confirm | cancel masks after the
-        // widget-VM `[open window 7]` script (`0x801E4D50` / `0x801E4D78`),
-        // and nothing else on the pad moves. Same pre-empt as the native
-        // window's field-menu arm.
-        if self.menu.dismiss_spell_level_notice(
-            pressed(edge, PadButton::Cross),
-            pressed(edge, PadButton::Circle),
-            pressed(edge, PadButton::Triangle),
-        ) {
-            return;
-        }
-        // Window 8 (art learned): the Items use sub-screen's same stall.
-        if self.menu.dismiss_art_learned_notice(
-            pressed(edge, PadButton::Cross),
-            pressed(edge, PadButton::Circle),
-            pressed(edge, PadButton::Triangle),
-        ) {
+        // Windows 7 (spell level-up) and 8 (art learned) own the pad while
+        // armed: retail's apply sub-screens stall on the confirm | cancel
+        // masks after the widget-VM `[open window N]` script, and nothing
+        // else on the pad moves. Same pre-empt as the native window's
+        // field-menu arm.
+        if let Some(host) = self.scene_host.host_mut()
+            && self.menu.dismiss_menu_notice(
+                &mut host.world,
+                pressed(edge, PadButton::Cross),
+                pressed(edge, PadButton::Circle),
+                pressed(edge, PadButton::Triangle),
+            )
+        {
             return;
         }
         // Sub-screen active: route to its session, then check for exit.
@@ -375,10 +371,14 @@ impl LegaiaRuntime {
             }
         }
         // Circle on the root list (or a sub-session that asked to close the
-        // menu entirely) finishes the session; restore the suspended scene
+        // menu entirely) finishes the session, once a backed-out menu's
+        // windows have slid off; restore the suspended scene
         // mode and drop the menu, exactly as `close_field_menu` does.
-        let outcome = self.root_menu().and_then(|m| m.outcome());
-        if let Some(FieldMenuOutcome::Closed | FieldMenuOutcome::Confirmed(_)) = outcome {
+        let finished = self
+            .scene_host
+            .host()
+            .is_some_and(|h| field_menu_dispatch::pause_menu_finished(&h.world, self.root_menu()));
+        if finished {
             self.play_menu_close();
         }
     }

@@ -142,9 +142,8 @@ impl LegaiaRuntime {
                     "play_tile_actor_mesh: slot {slot} has no template"
                 ))
             })?;
-        let (mut mesh, object_ids, shading) =
+        let (mesh, object_ids, shading) =
             legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&global.tmd, &global.raw);
-        legaia_tmd::mesh::tag_hybrid_fill_packets(&mut mesh, &shading);
         let flat = crate::packet_color::hybrid(&mesh, &shading);
         self.tile_mesh = Some((slot as u8, mesh, object_ids, flat));
         Ok(slot)

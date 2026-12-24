@@ -411,7 +411,8 @@ pub struct TutorialEmission {
     /// Boxes to show, in emission order.
     pub boxes: Vec<TutorialBox>,
     /// The handler took the "wrong lesson / wrong input - try again" exit
-    /// (`0x801F7628`), so the battle flow must rewind to the prompt.
+    /// (`0x801F7628`), so the countdown holds the refused screen and
+    /// ends in a Cancel press.
     pub rewind: bool,
 }
 
@@ -839,8 +840,7 @@ impl BattleTutorial {
     /// Retail also calls it on every wrong-lesson rewind (`0x801F7184` and
     /// siblings), where the expiry injects a Cancel press. The engine arms it
     /// there too, so the rewind holds the command flow for the same 360
-    /// vsyncs (or until a press); its rewind reopens the command menu
-    /// directly ([`TutorialEmission::rewind`]) rather than at the expiry.
+    /// vsyncs (or until a press) and ends in the same Cancel press.
     ///
     /// PORT: FUN_801F7628
     pub fn arm_countdown(&mut self) {

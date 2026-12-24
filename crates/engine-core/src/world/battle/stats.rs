@@ -257,12 +257,17 @@ impl World {
         if let Some(cam) = self.battle.camera.as_mut() {
             cam.arm_escape_shot();
         }
-        self.battle.flee_frame = Some(self.battle_frame_id());
+        self.battle.stage_fled = true;
     }
 
     /// The anim tick's head on a stage the party has fled: each seat past the
-    /// party halts its own node (`+0x10 |= 8`) on the first pass after the
-    /// escape raised `0x8007BD60 & 0x80`, so the party runs off alone. A
+    /// party halts its own node (`+0x10 |= 8`) on the first walk that finds
+    /// `0x8007BD60 & 0x80` up, so the party runs off alone. The escape raises
+    /// the bit in the action SM, behind the pass's node ticks, so the halt is
+    /// the next walk's; that walk's draw also shows the escape pass's camera
+    /// and positions, which is the picture the port draws on the escape's own
+    /// pass. No picture holds the run and the monsters together
+    /// (`rugi_flee`'s recording). A
     /// fight whose first formation cell is Cort's `0xB5` keeps them. The port
     /// stands a halted seat on the summon band's hidden words, and keeps the
     /// lit ones for the separation pass (`BattleState::flee_halted`).
@@ -270,12 +275,7 @@ impl World {
     /// PORT: FUN_80047430 (`0x80047484..0x800474C8`)
     pub(in crate::world) fn clear_fled_stage(&mut self) {
         const CORT_CELL: u8 = 0xB5;
-        if self
-            .battle
-            .flee_frame
-            .is_none_or(|f| f == self.battle_frame_id())
-            || self.battle_formation_cell(0) == CORT_CELL
-        {
+        if !self.battle.stage_fled || self.battle_formation_cell(0) == CORT_CELL {
             return;
         }
         for slot in usize::from(self.party.party_count)..self.actors.len() {

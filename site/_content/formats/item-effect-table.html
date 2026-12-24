@@ -4,23 +4,10 @@
   <p class="lede">The game has one small table that says what each usable item does: the kind of effect (heal HP, restore MP, cure an ailment, revive, raise a stat, escape a dungeon), whether it applies to one ally or the whole party, and whether it can be used in the field menu, in battle, both or neither. The amounts restored are in a second table. Both are fixed data in the main executable, <code>SCUS_942.54</code>.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>In the game</dt><dd>every item use from the field menu or the battle Item command; which items are greyed out where</dd>
-    <dt>Where</dt><dd>SCUS VA <code>DAT_800752C0</code> (file <code>0x65AC0</code>), ending where the <a href="spell-table.html">spell table</a> begins; heal amounts at <code>0x8007655C</code></dd>
-    <dt>Reached by</dt><dd>item id &rarr; subtype byte in its <a href="item-table.html">item-name record</a> &rarr; <code>DAT_800752C0[subtype * 4]</code></dd>
-    <dt>Magic</dt><dd>none - a fixed table in <code>SCUS_942.54</code></dd>
-    <dt>Size / stride</dt><dd>130 &times; 4-byte records</dd>
-    <dt>Retail readers</dt><dd>menu-usability gate, field list builder, apply handler (<a href="#how-we-know">evidence</a>)</dd>
-    <dt>Parser</dt><dd><code>legaia_game_tables::item_effect::ItemEffectTable</code> (<code>from_scus</code>, <code>heal_amounts</code>, <code>restore_amount</code>, <code>stat_effect</code>)</dd>
-    <dt>Confidence</dt><dd>Confirmed - Ghidra-traced readers; the parsed bytes cross-check against each item's on-disc description string</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="overview">
   <h2>From an item to its effect</h2>
-  <p>Using an item takes three lookups. The item id gives a <em>subtype</em> in the <a href="item-table.html">item-name table</a>, the subtype chooses a four-byte descriptor in this table, and for healing items the descriptor's tier chooses an amount from the <a href="#heal-amounts">heal-amount table</a>.</p>
+  <p>Using an item takes three lookups. The picture <a href="item-table.html#id-to-effect">from an item id to its effect</a> sets this path beside the ones for equipment and accessories.</p>
+  <p>The item id gives a <em>subtype</em> in the <a href="item-table.html">item-name table</a>, the subtype chooses a four-byte descriptor in this table, and for healing items the descriptor's tier chooses an amount from the <a href="#heal-amounts">heal-amount table</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Using a Healing Leaf, item 0x77. Its record in the item table gives subtype 0. Descriptor 0 in this table is class 0, heal HP, tier 0, flags 0x86: one ally, usable in battle and in the field. Tier 0 in the heal-amount table is 200, so the item restores 200 HP, or less if the character is missing less.">
       <defs><marker id="ie-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -56,6 +43,20 @@
       </tbody>
     </table>
   </aside>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>In the game</dt><dd>every item use from the field menu or the battle Item command; which items are greyed out where</dd>
+    <dt>Where</dt><dd>SCUS VA <code>DAT_800752C0</code> (file <code>0x65AC0</code>), ending where the <a href="spell-table.html">spell table</a> begins; heal amounts at <code>0x8007655C</code></dd>
+    <dt>Reached by</dt><dd>item id &rarr; subtype byte in its <a href="item-table.html">item-name record</a> &rarr; <code>DAT_800752C0[subtype * 4]</code></dd>
+    <dt>Magic</dt><dd>none - a fixed table in <code>SCUS_942.54</code></dd>
+    <dt>Size / stride</dt><dd>130 &times; 4-byte records</dd>
+    <dt>Retail readers</dt><dd>menu-usability gate, field list builder, apply handler (<a href="#how-we-know">evidence</a>)</dd>
+    <dt>Parser</dt><dd><code>legaia_game_tables::item_effect::ItemEffectTable</code> (<code>from_scus</code>, <code>heal_amounts</code>, <code>restore_amount</code>, <code>stat_effect</code>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - Ghidra-traced readers; the parsed bytes cross-check against each item's on-disc description string</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="table-layout">

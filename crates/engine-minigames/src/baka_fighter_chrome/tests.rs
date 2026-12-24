@@ -309,6 +309,7 @@ fn afterimage_ghosts_lag_three_frames_each_and_darken() {
     assert_eq!(f.passes[0].cue, AFTERIMAGE_CUE_START);
     assert_eq!(f.passes[1].cue, AFTERIMAGE_CUE_START + AFTERIMAGE_CUE_STEP);
     assert!(f.passes.iter().all(|p| !p.drawn && !p.expired));
+    assert_eq!(f.drawn(), 0, "nothing for the frame's price");
 }
 
 #[test]
@@ -321,7 +322,7 @@ fn afterimage_ghosts_expire_on_the_clip_end() {
     // Inside the clip a ghost draws.
     let f = afterimage_pass(0b01, 0x100, 0, 0, 1, 0x40);
     assert!(f.passes[0].drawn);
-    assert_eq!(f.live_mask, 0b01);
+    assert_eq!((f.live_mask, f.drawn()), (0b01, 1));
 }
 
 #[test]
@@ -480,11 +481,15 @@ fn banner_digit_is_round_plus_one() {
 }
 
 #[test]
-fn banner_flags_track_the_parted_pose() {
-    assert!(round_banner_flags(0));
-    assert!(!round_banner_flags(30));
-    assert!(!round_banner_flags(89));
-    assert!(round_banner_flags(90));
+fn banner_blends_while_parted() {
+    assert!(round_banner_semi(0));
+    assert!(!round_banner_semi(30));
+    assert!(!round_banner_semi(89));
+    assert!(round_banner_semi(90));
+    for t in [0, 30, 89, 90] {
+        let f = round_banner_frame(t, 0);
+        assert!(f.draws.iter().all(|d| d.opaque != round_banner_semi(t)));
+    }
 }
 
 #[test]

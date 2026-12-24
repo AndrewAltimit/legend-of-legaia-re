@@ -136,6 +136,7 @@ use crate::battle_intro_styles::IntroStyle;
 use crate::vram_capture::{FIELD_CAPTURE_LAND, VramRect};
 
 mod curtain;
+mod margin_display;
 mod particles;
 mod quad_table;
 mod screen_quads;
@@ -146,6 +147,7 @@ mod tick;
 mod tile_projection;
 
 pub use curtain::*;
+pub use margin_display::{MARGIN_DISPLAY_COLS, MARGIN_DISPLAY_RECTS};
 pub use particles::*;
 pub use quad_table::*;
 pub use screen_quads::*;

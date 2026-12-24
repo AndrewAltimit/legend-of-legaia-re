@@ -617,6 +617,29 @@ impl PlayWindowApp {
         r.set_frame_persist_depth(self.session.host.world.cast_frame_persist_vsyncs());
     }
 
+    /// A film run through the window (`LEGAIA_DIAG_FILM_WINDOW`): keep the
+    /// frame of each pass, and leave once the film has run its ticks.
+    #[cfg(feature = "oracles")]
+    fn record_film_frame<'a>(
+        &self,
+        r: &legaia_engine_render::Renderer,
+        target: &dyn Fn() -> RenderTarget<'a>,
+    ) {
+        let Some(film) = self.film_window.as_ref() else {
+            return;
+        };
+        let mut film = film.borrow_mut();
+        if film.wants_frame() {
+            match r.capture_rgba_settled(target) {
+                Ok(img) => film.frame(&img.rgba, img.width, img.height),
+                Err(e) => eprintln!("film frame at tick {}: {e:#}", self.tick_no),
+            }
+        }
+        if film.done() {
+            crate::window::exit_process(0);
+        }
+    }
+
     /// The single-shot screenshot harness (phase gate, capture, exit) or
     /// the present. [`Self::arm_frame_persist`] has run for this frame.
     pub(super) fn present_frame(
@@ -629,6 +652,8 @@ impl PlayWindowApp {
         let target = |scene| present_target(scene, screen_prims, light_prims);
         #[cfg(feature = "oracles")]
         self.record_audio_wav();
+        #[cfg(feature = "oracles")]
+        self.record_film_frame(r, &|| target(scene));
         self.capture_cast_sequence_frame(r, &|| target(scene));
         self.record_sfx_log();
         // Screenshot harness: at the target tick, read the frame back
@@ -1746,6 +1771,7 @@ impl PlayWindowApp {
                     match write_recorder_png(&rec.dir.join(&name), &img) {
                         Ok(()) => {
                             rec.shots += 1;
+                            crate::window::film_host::note_shot(tick, &rec.dir.join(&name));
                             shot = name;
                         }
                         Err(e) => eprintln!("cast sequence: write {name}: {e:#}"),
@@ -1874,7 +1900,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1913,7 +1939,21 @@ impl PlayWindowApp {
                                 gw.cd_command_cycles,
                                 gw.living,
                                 gw.drawn,
-                                gw.ticked
+                                gw.ticked,
+                                // The parts by path: their work, the halts,
+                                // the effect script's seats, the commits'
+                                // range polls and the numerals drawn.
+                                gw.part_paths.map_or_else(
+                                    || "-1;0;0;0;0".to_string(),
+                                    |p| format!(
+                                        "{};{};{};{};{}",
+                                        p.work.cycles,
+                                        p.work.halts,
+                                        p.work.cues,
+                                        p.work.polls,
+                                        p.numerals
+                                    )
+                                )
                             )
                         }
                     )
@@ -2354,6 +2394,13 @@ impl PlayWindowApp {
                 }
             }
         }
+        // With the ring stood on the state's own at the gate
+        // (`LEGAIA_DIAG_FILM_CUE_RING`), what the gate tick itself drained is
+        // the replay's lead-in: retail had played it before the state, and a
+        // cue the state still held comes due on the next tick.
+        if rec.start == Some(tick) && std::env::var_os("LEGAIA_DIAG_FILM_CUE_RING").is_some() {
+            due.clear();
+        }
         for (id, kind) in &due {
             let _ = writeln!(
                 rec.sfx,
@@ -2751,6 +2798,10 @@ impl PlayWindowApp {
                 rec.shots,
                 rec.dir.display()
             );
+            #[cfg(feature = "oracles")]
+            if crate::window::film_host::end_after_hook() {
+                return;
+            }
             crate::window::exit_process(0);
         }
     }
@@ -2931,8 +2982,18 @@ impl PlayWindowApp {
         // `20.3` and `13.8` hblanks over two quiet ones' `11.6`. A film on
         // the recording's own steps stands a pass further on: its gate frame
         // runs out on the recording's step before the track's first frame
-        // (`World::seat_retail_gate_step`).
-        let lead = if world.battle.retail_step_track.is_some() {
+        // (`World::seat_retail_gate_step`). So does one whose recording opens
+        // on a frame's first vsync (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT` with the
+        // whole step left): its first row holds the pass this side opens
+        // behind the gate's, the same `rand()` word on both.
+        let whole_frame = std::env::var("LEGAIA_DIAG_CAST_SEQ_PASS_LEFT")
+            .ok()
+            .and_then(|v| {
+                let (left, step) = v.split_once(',')?;
+                Some(left.trim().parse::<u8>().ok()? >= step.trim().parse::<u8>().ok()?)
+            })
+            .unwrap_or(false);
+        let lead = if world.battle.retail_step_track.is_some() || whole_frame {
             i64::from(world.battle.frame_clock.step.max(1))
         } else {
             0

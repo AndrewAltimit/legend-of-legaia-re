@@ -160,10 +160,10 @@ when they get worse. "Report" sets are scored on demand.
 | Victory theme, results, level-up | [battle-end films](../tooling/cast-sequence-oracle/other-films.md) and the PCM `mix` channel | held |
 | Walking, chests, inn, shops' doors, emitters | [field sound films](../tooling/walk-film.md#the-field-sound-ratchet) | held |
 | Shop, item use, menus, prize counter | `menu-sound.txt` | report |
-| Music across doors and kingdom maps | `door-sound.txt` | report |
-| A fight entered from the overworld and left | [`map03_flee`](../tooling/walk-film.md#a-fight-in-a-film) | report |
+| Music across doors and kingdom maps | [`door-sound.txt`](../tooling/walk-film.md#the-field-sound-ratchet) | gated once its baseline is committed |
+| A fight entered from the overworld and left | [`map03_flee`](../tooling/walk-film.md#a-fight-in-a-film) | with `door-sound.txt` |
 | Baka Fighter, slots, dance, fishing, dome lobby | [minigame sound set](../tooling/minigame-film.md#the-sound-set) | gated once its baseline is committed |
-| Leaving a minigame | the music columns of a minigame film | report |
+| Leaving a minigame | the same set's `track` channel | gated once its baseline is committed |
 | The browser page | `host-pair.mjs --audio`, the page's mix against the desktop's | report |
 
 Three sounds have no recording to compare with: the save point's menu, the casino's coin counter and

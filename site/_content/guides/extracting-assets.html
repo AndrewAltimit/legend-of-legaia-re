@@ -15,7 +15,7 @@
   </ol>
   <div class="shot-pair">
     <figure class="screenshot">
-      <img src="../img/desktop/explorer-browse.jpg" width="1280" height="800" alt="The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right" loading="lazy">
+      <img src="../img/desktop/explorer-browse.jpg" width="1280" height="800" alt="The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview is on the right, with links to the people and music that also match" loading="lazy">
       <figcaption><em>Browse</em>: search by place name, then preview and export.</figcaption>
     </figure>
     <figure class="screenshot">
@@ -23,7 +23,7 @@
       <figcaption><em>Extract</em>: write the whole disc to a folder.</figcaption>
     </figure>
   </div>
-  <p><a href="desktop-apps.html#explorer">Desktop apps</a> describes every view, the keyboard and controller controls, and the first start on each system. Explorer writes only to folders you choose and uploads nothing.</p>
+  <p><a href="legaia-explorer.html">Legaia Explorer</a> describes every view, and the keyboard and controller controls. Explorer writes only to folders you choose and uploads nothing.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
@@ -159,7 +159,7 @@
   <p>Each music entry contains a sound bank and then the sequence (<code>[chunk header][VAB][chunk header][SEQ]</code>), so the sequence does not start at offset 0. Without <code>--offset</code>, the commands find the first valid one themselves. To list every candidate and choose one:</p>
   <div class="cli"><code>./seq find extracted/PROT/0990_music_01.BIN
 ./seq info extracted/PROT/0990_music_01.BIN --offset 0x&lt;from-find&gt;</code></div>
-  <p><code>find</code> looks for the <code>pQES</code> marker and says for each one whether the whole sequence can be read. To save a song as WAV, use <em>Music &amp; movies</em> in <a href="desktop-apps.html#explorer-media">Legaia Explorer</a>.</p>
+  <p><code>find</code> looks for the <code>pQES</code> marker and says for each one whether the whole sequence can be read. To save a song as WAV, use <em>Music &amp; movies</em> in <a href="legaia-explorer.html#explorer-media">Legaia Explorer</a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/seq.html">PsyQ SEQ</a>
@@ -172,7 +172,7 @@
   <p>The extraction copies the movies to <code>extracted/MOV/</code>. To write their frames as images:</p>
   <div class="cli"><code>./mdec scan-str extracted/MOV/MV1.STR
 ./mdec decode-str extracted/MOV/MV1.STR -o frames/</code></div>
-  <p><code>scan-str</code> lists the frames and their sizes. <code>decode-str</code> writes <code>frame_0001.png</code> and so on, or raw images with <code>--format ppm</code>, and <code>--max-frames N</code> stops early. To watch a movie with its sound, use <code>legaia-engine play-str</code> (<a href="playing-and-viewing.html#fmv">playing the movies</a>).</p>
+  <p><code>scan-str</code> lists the frames and their sizes. <code>decode-str</code> writes <code>frame_0001.png</code> and so on, or raw images with <code>--format ppm</code>, and <code>--max-frames N</code> stops early. To watch a movie with its sound, use <code>legaia-engine play-str</code> (<a href="playing-from-a-terminal.html#fmv">playing the movies</a>).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../subsystems/cutscene.html">Cutscene subsystem</a>
@@ -278,7 +278,7 @@
   <div class="see-also">
     <span class="see-also-label">Guides</span>
     <a href="getting-started.html">Getting started</a>
-    <a href="playing-and-viewing.html">Playing + viewing</a>
+    <a href="playing-and-viewing.html">Playing the game</a>
     <a href="modding-and-translation.html">Modding + translation</a>
     <a href="vrchat-world.html">VRChat world</a>
   </div>

@@ -857,7 +857,7 @@ div.play-vis-head { cursor: default; }
     <!-- What the page becomes, shown until the first picture: the stage below
          is displayed as a grid once a disc has loaded. -->
     <div class="play-preview" id="play-preview">
-      <img src="img/guides/play-page.jpg" width="920" height="858" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Vahn beside the windmill in Rim Elm, with a line naming the keys, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu" loading="lazy">
+      <img src="img/guides/play-page.jpg" width="920" height="826" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Vahn beside the windmill in Rim Elm, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu, then the switches Debug camera, Diagnostics, Free-angle movement, Cast speed controls and Reduce flashing" loading="lazy">
       <div>
         <h2>Starting a game</h2>
         <ol>
@@ -1722,10 +1722,10 @@ div.play-vis-head { cursor: default; }
     <span class="see-also-label">Reference</span>
     <a href="subsystems/engine.html">Engine reimplementation</a>
     <a href="subsystems/field-locomotion.html">Field locomotion</a>
-    <a href="subsystems/script-vm.html">Field / event VM</a>
+    <a href="subsystems/script-vm.html">Field VM</a>
     <a href="subsystems/vr-mode.html">VR mode</a>
     <a href="guides/faq.html">Player FAQ</a>
-    <a href="guides/playing-and-viewing.html">Playing natively</a>
+    <a href="guides/playing-and-viewing.html">Playing the game</a>
     <a href="viewer.html">Asset viewer</a>
     <a href="world.html">Game world</a>
   </div>
@@ -3407,10 +3407,24 @@ div.play-vis-head { cursor: default; }
       titleLast = now;
       try { return runtime.play_drain_sim_steps(dt); } catch (e) { return 1; }
     };
+    /* A screen opened or closed on this frame: the one it left has nothing to
+     * draw any more and the new one has drawn nothing yet. A second pass
+     * draws it on the same frame, as the window does; without one the canvas
+     * went black for a frame on every way into and out of the rules, Continue
+     * and Options screens. That pass runs no tick (the stepper answers none
+     * for no elapsed time). */
+    let screenChanged = false;
     const frame = () => {
       if (torn) return;
       if (gen !== startGen) { cancelThis(); return; }
       bootTitleRAF = requestAnimationFrame(frame);
+      framePass();
+      if (screenChanged) {
+        screenChanged = false;
+        if (!torn) framePass();
+      }
+    };
+    const framePass = () => {
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
       if (quietUntil && performance.now() < quietUntil) {
@@ -3538,6 +3552,7 @@ div.play-vis-head { cursor: default; }
          * returns to the title card. */
         handoff = '';
         try { runtime.boot_title_start(); } catch (e) { return finish('new_game'); }
+        screenChanged = true;
         statusEl.textContent = 'Press Start (Enter). Up/Down to choose, Z to confirm.';
       };
       if (handoff === 'rules') {
@@ -3688,6 +3703,7 @@ div.play-vis-head { cursor: default; }
       setKeyHint(outcome ? '' : `${keyFor('Start')}: start    Up / Down: choose    ${keyFor('Cross')}: confirm`);
       if (outcome === 'continue' || outcome === 'options') {
         handoff = outcome;
+        screenChanged = true;
         statusEl.textContent = outcome === 'continue'
           ? 'Pick a memory-card port, then a save block. Z confirms, X backs out.'
           : 'Options. Up/Down picks a row, Z opens it, X returns to the title.';
@@ -3701,6 +3717,7 @@ div.play-vis-head { cursor: default; }
         catch (e) { opened = false; }
         if (opened) {
           handoff = 'rules';
+          screenChanged = true;
           quietUntil = performance.now() + quietMs;
           warmFirstLoad();
           statusEl.textContent = 'New Game rules. Q/E switch tabs, Up/Down picks a row, Left/Right changes it, Z confirms, V resets the tab, Enter begins, X returns to the title. Z on the seed opens its editor, where the keyboard types. On a touch screen, tap a tab or a row, tap left or right of a value to change it, and use Begin and Back.';

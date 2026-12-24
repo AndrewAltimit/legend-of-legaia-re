@@ -1,12 +1,60 @@
 # Battle HUD and screen chrome
 
-The battle HUD is everything the battle screen draws around the fight: the actor-name plaque, the party status readout, the command chips, message and intro banners, status and element badges, the item window and the Arts announcement banner.
+The battle HUD is the flat layer drawn over the 3D fight: the command buttons, the names, HP and MP, the damage numbers, the item and magic windows and the message boxes.
 
 Retail does not draw it per frame from game state. It keeps a list of retained text actors, rebuilds that list from **disc data** at every state transition, and frames each actor with sprites looked up in two static `SCUS_942.54` tables. Those two tables, the screen-element placement table and the widget-class table, give every position, plate and palette below. A **record** on these pages is one entry of the placement table, and a **glide** is the sixteen-vsync slide that moves a record between its two positions, seat A and seat B.
 
 The geometry on this page is read out of retail's own display list (see
 [Evidence](#evidence-the-display-list-in-a-save-state)), and the port draws the
 same surface on both hosts from one shared builder.
+
+## Draw pipeline
+
+Retail's battle HUD is a list of retained text actors - `ctx[+0x1074]`, forty
+handles - that the two battle state machines rebuild at every transition.
+
+```mermaid
+flowchart TD
+    M["Menu SM FUN_801D0748"] -->|"ctx+0x06 edge"| S["FUN_801D388C(step)"]
+    S --> T["Sub-draw script PTR_DAT_801F4D34"]
+    T -->|"(record, mode) pairs"| E["FUN_801D8DE8(record, mode)"]
+    A["Action SM FUN_801E295C"] -->|"seed arms open, 0x51 band closes"| E
+    E --> P["Placement record 0x80076C10 + id * 0x18"]
+    P --> X["FUN_8003541C text actor"]
+    E --> G["FUN_801DB7B0 glide, stepped by FUN_801D9BBC"]
+    X --> D["Per-frame draw dispatcher FUN_80031D00"]
+    D --> W["FUN_8002C69C frame emitter"]
+    W --> C["Widget-class table 0x800732A4"]
+```
+
+- The **placement record** supplies an element's two seats, content box, frame
+  style, node kind and string ([layout](battle-hud/placement-arts-banner.md#placement-record-layout)).
+- The **frame style** byte is an index into the **widget-class table**, which
+  supplies the sprites, palette and seat bias ([layout](battle-hud/widget-table.md#record-layout)).
+- The **sub-draw script** decides which records are up in which phase
+  ([per-phase rule](battle-hud/round-glides.md)).
+
+Terminology: this page calls the placement record's `+0x0E` / `+0x0F` byte the
+*frame style* and its `+0x10` byte the *node kind*. Where both style bytes are
+quoted as one halfword (`0x0101`, `0x0202`) other pages call it the "kind
+pair"; it is the same field.
+
+### Evidence: the display list in a save state
+
+A mednafen battle save state carries main RAM verbatim, and libgpu leaves its
+queued primitives there as ordering-table nodes (`[u32 tag][GP0 words]`,
+`tag = len<<24 | next`). The RAM image is therefore the frame's packet stream:
+each `SPRT` carries its own `(x, y)`, `(u, v)`, `(w, h)` and CLUT id inline, and
+the `DR_TPAGE` node traversed before it fixes the texture page. Seats are
+cross-checked against a full-VRAM dump of the same frame
+(`mednafen-state vram-dump`). A walk that keeps only `SPRT` packets misses the
+`POLY_GT4` window fill and the `POLY_FT4` cursor and banner quads.
+
+Anchor states (see [`scripts/scenarios.toml`](../../scripts/scenarios.toml)): the
+Tetsu-tutorial pair `v0_1_battle_command_menu` / `v0_1_battle_command_submenu`,
+the three-member `party_battle_gobu_gobu`, and the solo action frames
+`battle_gimard_tail_fire_a` / `battle_melee_hit_spark` /
+`player_steal_skeleton_pre`.
 
 ## At a glance
 
@@ -68,54 +116,6 @@ the roster panels and the active-actor bar are mutually exclusive.
   | [active-actor bar (8,188) 304x20]      |     replaces the panels
   +----------------------------------------+ y=228   park rows: y=230..236
 ```
-
-## Draw pipeline
-
-Retail's battle HUD is a list of retained text actors - `ctx[+0x1074]`, forty
-handles - that the two battle state machines rebuild at every transition.
-
-```mermaid
-flowchart TD
-    M["Menu SM FUN_801D0748"] -->|"ctx+0x06 edge"| S["FUN_801D388C(step)"]
-    S --> T["Sub-draw script PTR_DAT_801F4D34"]
-    T -->|"(record, mode) pairs"| E["FUN_801D8DE8(record, mode)"]
-    A["Action SM FUN_801E295C"] -->|"seed arms open, 0x51 band closes"| E
-    E --> P["Placement record 0x80076C10 + id * 0x18"]
-    P --> X["FUN_8003541C text actor"]
-    E --> G["FUN_801DB7B0 glide, stepped by FUN_801D9BBC"]
-    X --> D["Per-frame draw dispatcher FUN_80031D00"]
-    D --> W["FUN_8002C69C frame emitter"]
-    W --> C["Widget-class table 0x800732A4"]
-```
-
-- The **placement record** supplies an element's two seats, content box, frame
-  style, node kind and string ([layout](battle-hud/placement-arts-banner.md#placement-record-layout)).
-- The **frame style** byte is an index into the **widget-class table**, which
-  supplies the sprites, palette and seat bias ([layout](battle-hud/widget-table.md#record-layout)).
-- The **sub-draw script** decides which records are up in which phase
-  ([per-phase rule](battle-hud/round-glides.md)).
-
-Terminology: this page calls the placement record's `+0x0E` / `+0x0F` byte the
-*frame style* and its `+0x10` byte the *node kind*. Where both style bytes are
-quoted as one halfword (`0x0101`, `0x0202`) other pages call it the "kind
-pair"; it is the same field.
-
-### Evidence: the display list in a save state
-
-A mednafen battle save state carries main RAM verbatim, and libgpu leaves its
-queued primitives there as ordering-table nodes (`[u32 tag][GP0 words]`,
-`tag = len<<24 | next`). The RAM image is therefore the frame's packet stream:
-each `SPRT` carries its own `(x, y)`, `(u, v)`, `(w, h)` and CLUT id inline, and
-the `DR_TPAGE` node traversed before it fixes the texture page. Seats are
-cross-checked against a full-VRAM dump of the same frame
-(`mednafen-state vram-dump`). A walk that keeps only `SPRT` packets misses the
-`POLY_GT4` window fill and the `POLY_FT4` cursor and banner quads.
-
-Anchor states (see [`scripts/scenarios.toml`](../../scripts/scenarios.toml)): the
-Tetsu-tutorial pair `v0_1_battle_command_menu` / `v0_1_battle_command_submenu`,
-the three-member `party_battle_gobu_gobu`, and the solo action frames
-`battle_gimard_tail_fire_a` / `battle_melee_hit_spark` /
-`player_steal_skeleton_pre`.
 
 <a id="battle-screen-chrome-packet-pinned"></a>
 ## Battle screen chrome

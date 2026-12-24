@@ -13,6 +13,11 @@
 use super::*;
 use legaia_engine_field::field_warp_tile as warp_tile;
 
+/// The clip control word `+0x62` a new player object starts with: the
+/// halfword at `+2` of its spawn template `0x800705FC` (`FUN_80020DE0`
+/// copies it at `0x80020EB8`). No hold, no clamp: the clip loops.
+pub const PLAYER_SPAWN_CLIP_WORD: u16 = 0x15;
+
 /// What one frame of the warp timer did, for the scene host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldWarpTick {
@@ -62,19 +67,29 @@ impl World {
     /// back in. Also clears the player's movement lock, as the arm does
     /// after its two fades (`0x801D2254..0x801D2264`).
     ///
-    /// The port has one fade slot where retail spawns two fade actors, so
-    /// the fade-in is held back until its `0x29`-frame start delay has run
-    /// and then replaces the fade-out, which by then is holding black.
+    /// Both fades are actors from this pass on: the fade-in runs its
+    /// `0x29`-vsync start delay beside the ramp that takes the screen down.
+    /// The lists' walk reaches them behind the dispatcher in the pass that
+    /// spawns them, so the pass that crosses already draws the first step: a
+    /// PCSX-Redux film of Rim Elm's house door (`town01`) loses `18` of `255`
+    /// on the first frame that stands the player past the crossing, and the
+    /// fade-in's first step shows `40` vsyncs behind it.
     ///
     /// REF: FUN_801D1EC4 (ported as [`warp_tile::arm_warp`]), FUN_801D58F0
     pub fn arm_field_warp(&mut self, dest: (u8, u8)) {
-        let [out, fade_in] = warp_tile::arm_warp(&mut self.locomotion.warp, dest);
-        legaia_engine_system::fade::spawn_fade(
-            &mut self.presentation.fade,
-            &warp_fade_template(&out, out.delay),
-            0,
-        );
-        self.locomotion.warp_fade_in_in = Some(i32::from(fade_in.delay));
+        let step = if self.toggles.smooth_actors {
+            0
+        } else {
+            self.field_fade_vsyncs()
+        };
+        for f in warp_tile::arm_warp(&mut self.locomotion.warp, dest) {
+            let mut seat = None;
+            legaia_engine_system::fade::spawn_fade(&mut seat, &warp_fade_template(&f, f.delay), 0);
+            if let Some(fade) = seat.as_mut().filter(|_| step > 0) {
+                fade.step_vsyncs(step);
+            }
+            self.presentation.module_fades.extend(seat);
+        }
         if let Some(slot) = self.player_actor_slot
             && let Some(actor) = self.actors.get_mut(slot as usize)
         {
@@ -87,10 +102,10 @@ impl World {
         self.locomotion.warp.timer > 0
     }
 
-    /// One frame of the warp: run the held-back fade-in's delay, count the
-    /// timer down, and on the landing frame apply the landing - the
-    /// encounter step counter re-rolled when it is spent (`0x801D1F64` /
-    /// `0x801D1F6C`), the movement lock cleared, the player seated at
+    /// One frame of the warp: count the timer down, and on the landing frame
+    /// apply the landing - the encounter step counter re-rolled when it is
+    /// spent (`0x801D1F64` / `0x801D1F6C`), the movement lock cleared, the
+    /// player seated at
     /// `(dest_x * 64 + 64, (dest_z + 1) * 64)` on the floor there, and a
     /// player `MoveTo` event so the hosts' camera re-pins the way retail's
     /// `FUN_801DAA50` call does.
@@ -117,17 +132,6 @@ impl World {
 
     fn tick_field_warp_timer(&mut self) -> FieldWarpTick {
         let delta = self.move_vm.ramp_ratio.max(1);
-        if let Some(left) = self.locomotion.warp_fade_in_in.as_mut() {
-            *left -= i32::from(delta);
-            if *left <= 0 {
-                self.locomotion.warp_fade_in_in = None;
-                legaia_engine_system::fade::spawn_fade(
-                    &mut self.presentation.fade,
-                    &warp_fade_template(&warp_tile::WARP_FADE_IN, 0),
-                    0,
-                );
-            }
-        }
         // The timer-running half opens by tagging the live `4C E1` text
         // balloon (the first pool actor whose handler is `0x801DA7F0`, found
         // through `FUN_8003CF04`) for tear-down: `ori v0, v0, 8` into its
@@ -224,13 +228,77 @@ impl World {
     /// `sw zero, _DAT_8007B6AC`) - both inside the map init `FUN_8003AEB0`.
     pub fn reset_field_warp_and_clip(&mut self) {
         self.locomotion.warp = legaia_engine_field::field_warp_tile::WarpTimer::default();
-        self.locomotion.warp_fade_in_in = None;
+        // The load frees the old scene's actors, a warp's fades with them.
+        self.presentation
+            .module_fades
+            .retain(|f| f.mode[2] == MAP_INSTALL_FADE_ID);
         self.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_IDLE;
         self.locomotion.player_party_bank = true;
         self.locomotion.clip_override = 0;
         self.locomotion.player_live_model = None;
         self.locomotion.player_rig_dirty = false;
         self.locomotion.player_rig_bound = Some(self.player_rig_source());
+    }
+
+    /// Seat the player's clip base, bank and rate as the MAN loader does on
+    /// every field load, a door's or a return's: base idle, the party-bank
+    /// bit up, rate `8` (`0x8003B304..0x8003B364`), and the clip bound anew
+    /// from the base.
+    ///
+    /// The clip control word `+0x62` is not the loader's. A door's player is
+    /// a new object whose word is the template's
+    /// ([`PLAYER_SPAWN_CLIP_WORD`], [`Self::spawn_player_clip`]); a return
+    /// from a battle or a minigame puts the old object back with its word,
+    /// and a clamp a record left on it comes down on the first game frame
+    /// the player is free ([`Self::release_free_player_clamp`]).
+    ///
+    /// The op-`4C CE` clip override is not touched: its clear at
+    /// `0x8003B6F0` sits on the loader's ordinary arm, which the
+    /// back-from-battle entry skips.
+    ///
+    /// REF: FUN_8003AEB0
+    pub(in crate::world) fn rest_player_clip(&mut self) {
+        self.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_IDLE;
+        self.locomotion.player_party_bank = true;
+        self.locomotion.player_clip_rate = legaia_engine_field::field_anim::CLIP_RATE as i16;
+        if let Some(anim) = self.locomotion.player_anim.as_mut() {
+            anim.respawn();
+        }
+    }
+
+    /// The clip words of a freshly spawned player: MAIN INIT's cold arm
+    /// spawns him from the template `0x800705FC` (`0x801D6D6C..0x801D6D7C`),
+    /// whose `+2` halfword is the clip control word, and the loader seats the
+    /// rest ([`Self::rest_player_clip`]).
+    ///
+    /// REF: FUN_801D6704, FUN_80020DE0
+    pub(in crate::world) fn spawn_player_clip(&mut self) {
+        self.rest_player_clip();
+        if let Some(slot) = self.player_actor_slot
+            && let Some(actor) = self.actors.get_mut(slot as usize)
+        {
+            actor.move_state.local_flags = PLAYER_SPAWN_CLIP_WORD;
+        }
+    }
+
+    /// Take the clamp bit off a free player's clip word. The player's tick
+    /// stores `+0x62 &= 0xFFF7` on every game frame he is neither engaged nor
+    /// under the system lock, ahead of the warp pair and so also through the
+    /// post-load hold (`0x801D1694..0x801D16D4`).
+    ///
+    /// A record can raise the clamp for a gesture and never lower it:
+    /// `town0b` `P2[26]` does (`AB F8 03`) before it starts its fight. A
+    /// player who kept it would play each clip once and stand on its last
+    /// frame.
+    ///
+    /// PORT: FUN_801D1344 (`0x801D1694..0x801D16D4`)
+    pub(in crate::world) fn release_free_player_clamp(&mut self, slot: usize) {
+        let ms = &mut self.actors[slot].move_state;
+        if ms.flags & 0x0008_0000 == 0
+            && self.flags.story_flags & crate::world::save::FIELD_SYSTEM_LOCK_BIT == 0
+        {
+            ms.local_flags &= !legaia_engine_vm::actor_tick::CLIP_CLAMP;
+        }
     }
 
     /// The tail of every map install: `FUN_8003ADAC`, the one call at the
@@ -289,49 +357,42 @@ impl World {
         }
     }
 
-    /// Lift the field out of black behind a menu-overlay screen (a shop, the
-    /// prize counter): the subtractive ramp that took it down, run back.
-    ///
-    /// Filmed on PCSX-Redux from `shop_arms_root_retock_retail` (Circle at
-    /// vsync `40`), the field is black through vsync `137`, loses `219`,
-    /// `182`, `146`, `109`, `73` and `36` of `255` on the game frames from
-    /// `139` and stands clear on `151`: `255` over
-    /// [`MENU_RETURN_FADE_FRAMES`] vsyncs.
-    pub fn spawn_menu_return_fade(&mut self) {
-        let t = legaia_engine_system::fade::FadeTemplate {
-            kind: 2,
-            duration: MENU_RETURN_FADE_FRAMES,
-            start_rgb: [0xFF; 3],
-            end_rgb: [0; 3],
-            mode: [0, 0, 0],
-        };
-        let mut seat = None;
-        legaia_engine_system::fade::spawn_fade(&mut seat, &t, 0);
-        // The screen's own black stands for the ramp's first frame: the
-        // frame that uncovers the field is already one step down.
-        if let Some(f) = seat.as_mut() {
-            f.step_vsyncs(2);
-        }
-        self.presentation.module_fades.extend(seat);
+    /// Open the field's curtain behind a menu-overlay screen (a shop, the
+    /// prize counter): the tail of the session that drew it closed
+    /// ([`MenuReturnLift`]). Called as the field takes its frames back.
+    pub fn start_menu_return_lift(&mut self) {
+        self.presentation.menu_return_lift = Some(MenuReturnLift::default());
     }
 
-    /// Whether the lift [`Self::spawn_menu_return_fade`] started is still
-    /// running. The pause-menu session that carries a shop or the prize
-    /// counter (`FUN_801ED308`, handler `0x30`) runs the lift as its ramp
-    /// and only its last phase lowers the completion gate `+0x3E`
+    /// Whether the lift [`Self::start_menu_return_lift`] started still runs.
+    /// The session's last phase lowers the completion gate `+0x3E`
     /// (`sh zero,0x3e` at `0x801ED52C`), on which `FUN_801F159C` stores the
-    /// op-`0x49` Done sentinel (`0x801F16AC`): the merchant's record moves
-    /// past its shop on the frame the field stands clear. Write-watched from
-    /// `shop_arms_root_retock_retail` with Circle at vsync `40`, `+0x3E`
-    /// drops and the sentinel lands at vsync `150`, and the op's Done arm
-    /// (`0x801E08D8`) takes it the same frame.
+    /// op-`0x49` Done sentinel (`0x801F16AC`), and the op's Done arm
+    /// (`0x801E08D8`) takes it the same frame: the merchant's record moves
+    /// past its shop a pass after the curtain is gone.
     ///
     /// REF: FUN_801ED308 (case 5), FUN_801F159C (`0x801F1678..0x801F16AC`)
     pub fn menu_return_lift_running(&self) -> bool {
-        self.presentation
-            .module_fades
-            .iter()
-            .any(|f| f.duration == MENU_RETURN_FADE_FRAMES && f.mode == [0; 3] && !f.finished())
+        self.presentation.menu_return_lift.is_some()
+    }
+
+    /// The lifting curtain's level this frame, for the wipe emitter's port
+    /// (`legaia_render_kernels::wipe_curtain`).
+    pub fn menu_return_curtain(&self) -> Option<u8> {
+        self.presentation.menu_return_lift.map(|l| l.level())
+    }
+
+    /// The lift's pass of a game frame, ahead of the frame's scripts.
+    pub(crate) fn step_menu_return_lift(&mut self) {
+        if !self.clock.game_tick_fired && self.clock.game_tick_live {
+            return;
+        }
+        let step = self.clock.frame_step;
+        if let Some(lift) = self.presentation.menu_return_lift.as_mut()
+            && !lift.pass(step)
+        {
+            self.presentation.menu_return_lift = None;
+        }
     }
 
     /// Take back what [`Self::seat_map_install_tail`] seated: its fade pair
@@ -395,6 +456,9 @@ impl World {
                 .helper_contexts
                 .iter()
                 .any(|tl| tl.dialog.is_some() || tl.holds_player())
+            // The record that opened a shop or a counter is parked on its op
+            // until the menu session's return lift is through.
+            || self.menu_return_lift_running()
     }
 
     /// The script runner's release hold, once a tick after the field frame.
@@ -452,9 +516,41 @@ impl World {
     }
 }
 
-/// Vsyncs the field takes to lift out of black behind a shop
-/// ([`World::spawn_menu_return_fade`]), the length of the fade into it.
-pub const MENU_RETURN_FADE_FRAMES: i16 = 14;
+/// Phases `3` to `5` of the menu session `FUN_801ED308` behind a shop or the
+/// prize counter: one pass with the curtain shut
+/// ([`PAUSE_WIPE_FULL`]), then [`PAUSE_WIPE_STEP`] times the frame step off
+/// its level a pass (`0x801ED4CC..0x801ED4FC`), then the pass that lowers the
+/// session's completion gate.
+///
+/// Filmed over the Retock Items Shop's Quit: the field's first pass on
+/// vsync `103`, its middle rows showing from the level's `162` on, the
+/// picture clear at `129` and the merchant's record past its op at `131`.
+///
+/// [`PAUSE_WIPE_FULL`]: legaia_engine_system::pause_wipe::PAUSE_WIPE_FULL
+/// [`PAUSE_WIPE_STEP`]: legaia_engine_system::pause_wipe::PAUSE_WIPE_STEP
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MenuReturnLift {
+    /// The level the next pass draws, `None` before the first.
+    level: Option<i32>,
+}
+
+impl MenuReturnLift {
+    fn level(self) -> u8 {
+        self.level
+            .unwrap_or(legaia_engine_system::pause_wipe::PAUSE_WIPE_FULL) as u8
+    }
+
+    /// One pass; `false` once the session has ended.
+    fn pass(&mut self, step: u8) -> bool {
+        use legaia_engine_system::pause_wipe::{PAUSE_WIPE_FULL, PAUSE_WIPE_STEP};
+        self.level = Some(match self.level {
+            None => PAUSE_WIPE_FULL,
+            Some(0) => return false,
+            Some(l) => (l - PAUSE_WIPE_STEP * i32::from(step.max(1))).max(0),
+        });
+        true
+    }
+}
 
 /// `FUN_8003ADAC`'s ramp length (`li v0,0x1e` at `0x8003AE28`).
 pub const MAP_INSTALL_FADE_FRAMES: i16 = 0x1E;
@@ -626,7 +722,7 @@ mod tests {
         w.set_encounter_step_counter(300);
         w.arm_field_warp((21, 40));
         assert!(w.field_warp_in_flight());
-        assert!(w.presentation.fade.is_some(), "the fade to black is up");
+        assert_eq!(w.presentation.module_fades.len(), 2, "both fades are up");
         let mut landed = None;
         for frame in 0..warp_tile::WARP_TIMER_FRAMES {
             match w.tick_field_warp() {
@@ -680,17 +776,34 @@ mod tests {
         );
     }
 
+    /// Smooth, the ramp starts from clear on the vsync behind the crossing.
+    /// On retail's cadence the crossing's own frame draws the first step, and
+    /// the fade-in's first shows forty vsyncs on.
     #[test]
-    fn the_fade_in_replaces_the_fade_out_after_its_delay() {
+    fn the_crossing_pass_draws_the_fades_first_step() {
         let mut w = world_with_player();
         w.arm_field_warp((0, 0));
-        let out_kind = w.presentation.fade.as_ref().unwrap().rgb();
-        assert_eq!(out_kind, [0, 0, 0], "the fade-out starts at black");
-        for _ in 0..warp_tile::WARP_FADE_IN.delay {
-            w.tick_field_warp();
+        assert_eq!(w.presentation.module_fades[0].rgb(), [0; 3]);
+        assert!(!w.presentation.module_fades[1].visible(), "still delayed");
+
+        let mut w = world_with_player();
+        w.toggles.smooth_actors = false;
+        w.clock.game_tick_live = true;
+        w.clock.game_tick_fired = true;
+        w.clock.frame_step = 2;
+        w.arm_field_warp((0, 0));
+        let level = |w: &World| w.presentation.module_fades.last().unwrap().rgb()[0];
+        assert_eq!(w.presentation.module_fades[0].rgb(), [18; 3]);
+        for _ in 0..19 {
+            w.step_screen_fades(w.field_fade_vsyncs());
         }
-        let f = w.presentation.fade.as_ref().expect("fade-in live");
-        assert_eq!(f.rgb(), [0xFF; 3], "the fade-in starts from the held black");
-        assert!(w.locomotion.warp_fade_in_in.is_none());
+        assert!(!w.presentation.module_fades.last().unwrap().visible());
+        w.step_screen_fades(w.field_fade_vsyncs());
+        assert_eq!(level(&w), 236, "the delay's last pass ramps too");
+        w.clock.game_tick_fired = false;
+        w.step_screen_fades(w.field_fade_vsyncs());
+        assert_eq!(level(&w), 236, "held between two frames");
+        w.reset_field_warp_and_clip();
+        assert!(w.presentation.module_fades.is_empty(), "a load drops them");
     }
 }

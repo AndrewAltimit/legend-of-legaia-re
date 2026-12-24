@@ -662,3 +662,192 @@ impl PartRunner {
         })
     }
 }
+
+/// One node of a battle frame's list walk `FUN_8001ADA4`, or one move-VM
+/// part's tick `FUN_80021DF4`, with what its record held as it opened.
+#[derive(Debug, Clone, Default)]
+pub struct ListNode {
+    pub frame: usize,
+    /// A part's tick, not a node of the walk.
+    pub tick: bool,
+    pub record: u32,
+    /// The draw kind `+0x56` and the sub-mode `+0x5A`.
+    pub kind: u16,
+    pub submode: u16,
+    /// `+0x10`, `+0x52`.
+    pub flags: u32,
+    pub flags52: u16,
+    /// The render scale `+0x72`, the far word `+0x42`, the shatter `+0x7A`.
+    pub scale: u16,
+    pub far: u16,
+    pub shatter: u16,
+    /// Objects of the record's model (`*(+0x44)`), `0` without one.
+    pub objects: u32,
+    /// The view depth `+0x34` as the node closes.
+    pub depth: i32,
+    /// Of a walked node: the on-screen probe `FUN_8001B73C`'s cycles, the
+    /// camera-relative matrix `FUN_8001CF50`'s and the morph stage
+    /// `FUN_8001C604`'s, all inside [`Self::cycles`].
+    pub probe: u64,
+    pub facing: u64,
+    pub morph: u64,
+    /// Cycles, the nested calls of a [`CONTEXTS`] routine left out.
+    pub cycles: u64,
+    /// The move-VM ops a tick runs, each with the cycles to the next fetch
+    /// (an extension op as `0x2F00 | sub`).
+    pub ops: Vec<(u16, u64)>,
+}
+
+/// The move VM's opcode fetch (`v1` the op, `s0` its word), its epilogue's
+/// loop test and the part tick's entry.
+const VM_FETCH: u32 = 0x8002_30C8;
+const VM_EXIT: u32 = 0x8002_4164;
+const PART_TICK: u32 = 0x8002_1DF4;
+const LIST_HEAD: u32 = 0x8001_ADF4;
+const LIST_EXIT: u32 = 0x8001_B70C;
+
+/// Every node the list walks visit and every part's tick over `frames`
+/// frames, on the recording's `steps` where given.
+pub fn list_nodes(state: &PcsxState, frames: usize, steps: &[u8]) -> Result<Vec<ListNode>> {
+    fn read(m: &mut Memory, record: u32) -> ListNode {
+        let model = m.rd32(record + 0x44);
+        let objects = if model & 0x1FFF_FFFF >= 0x1_0000 && model & 0x1FFF_FFFF < 0x20_0000 {
+            m.rd32(model).min(0xFFFF)
+        } else {
+            0
+        };
+        ListNode {
+            record,
+            kind: m.rd16(record + 0x56),
+            submode: m.rd16(record + 0x5A),
+            flags: m.rd32(record + 0x10),
+            flags52: m.rd16(record + 0x52),
+            scale: m.rd16(record + 0x72),
+            far: m.rd16(record + 0x42),
+            shatter: m.rd16(record + 0x7A),
+            objects,
+            ..Default::default()
+        }
+    }
+    #[derive(Default)]
+    struct Log {
+        open: Option<(u64, ListNode)>,
+        walks: Vec<(u64, u64, ListNode)>,
+        ticks: Vec<(u64, ListNode)>,
+        /// The leaf call being timed: which, when, where it returns.
+        leaf: Option<(usize, u64)>,
+        vm: Option<(u64, u16)>,
+        ops: Vec<(u64, u16, u64)>,
+    }
+    let mut run = BattleRunner::new(state, CONTEXTS)?;
+    let log = Rc::new(RefCell::new(Log::default()));
+    for at in [LIST_HEAD, LIST_EXIT] {
+        let l = log.clone();
+        run.run.cpu.probe(at, move |r, m, _| {
+            let mut l = l.borrow_mut();
+            if let Some((t, mut n)) = l.open.take() {
+                n.depth = m.rd32(n.record + 0x34) as i32;
+                l.walks.push((t, m.clock, n));
+            }
+            // The exit is reached with a null node too, and the head never.
+            if at == LIST_HEAD {
+                l.open = Some((m.clock, read(m, r.r[22])));
+            }
+        });
+    }
+    // The walk's own calls of three untimed leaves, from the `jal` to the
+    // instruction it returns on.
+    for (which, call, back) in [
+        (0, 0x8001_B1E0, 0x8001_B1E8),
+        (1, 0x8001_B3A0, 0x8001_B3A8),
+        (2, 0x8001_B448, 0x8001_B450),
+    ] {
+        let l = log.clone();
+        run.run.cpu.probe(call, move |_, m, _| {
+            l.borrow_mut().leaf = Some((which, m.clock));
+        });
+        let l = log.clone();
+        run.run.cpu.probe(back, move |_, m, _| {
+            let mut l = l.borrow_mut();
+            if let (Some((w, t)), Some((_, n))) = (l.leaf.take(), l.open.as_mut())
+                && w == which
+            {
+                *[&mut n.probe, &mut n.facing, &mut n.morph][which] += m.clock - t;
+            }
+        });
+    }
+    let l = log.clone();
+    run.run.cpu.probe(PART_TICK, move |r, m, _| {
+        let n = read(m, r.r[4]);
+        l.borrow_mut().ticks.push((m.clock, n));
+    });
+    for at in [VM_FETCH, VM_EXIT] {
+        let l = log.clone();
+        run.run.cpu.probe(at, move |r, m, _| {
+            let mut l = l.borrow_mut();
+            if let Some((t, op)) = l.vm.take() {
+                l.ops.push((t, op, m.clock - t));
+            }
+            if at == VM_FETCH {
+                let op = r.r[3] as u16;
+                let op = if op == 0x2F {
+                    0x2F00 | (m.rd16(r.r[16] + 2) & 0xFF)
+                } else {
+                    op
+                };
+                l.vm = Some((m.clock, op));
+            }
+        });
+    }
+    let mut out = Vec::new();
+    for frame in 0..frames {
+        if let Some(&s) = steps.get(frame) {
+            run.run.cpu.mem.wr8(crate::frame_runner::STEP, s);
+        }
+        let bf = run.frame()?;
+        let l = std::mem::take(&mut *log.borrow_mut());
+        // The outermost profiled calls strictly inside a stretch.
+        let nested = |from: u64, to: u64| -> u64 {
+            let mut end = from;
+            let mut sum = 0;
+            let mut inside: Vec<&Span> = bf
+                .spans
+                .iter()
+                .filter(|s| s.start > from && s.end <= to)
+                .collect();
+            inside.sort_by_key(|s| (s.start, std::cmp::Reverse(s.end)));
+            for s in inside {
+                if s.start >= end {
+                    sum += s.end - s.start;
+                    end = s.end;
+                }
+            }
+            sum
+        };
+        for (from, to, mut n) in l.walks {
+            n.frame = frame;
+            n.cycles = (to - from) - nested(from, to);
+            out.push(n);
+        }
+        for (at, mut n) in l.ticks {
+            let Some(s) = bf
+                .spans
+                .iter()
+                .find(|s| s.entry == PART_TICK && s.start == at)
+            else {
+                continue;
+            };
+            n.frame = frame;
+            n.tick = true;
+            n.cycles = (s.end - s.start) - nested(s.start, s.end);
+            n.ops = l
+                .ops
+                .iter()
+                .filter(|o| s.holds(o.0))
+                .map(|o| (o.1, o.2))
+                .collect();
+            out.push(n);
+        }
+    }
+    Ok(out)
+}

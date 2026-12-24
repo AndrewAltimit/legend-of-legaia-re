@@ -181,7 +181,7 @@ pub fn spell_target_panel_view_model_of(
     use crate::spell_menu::SpellMenuPhase;
     let (cursor_row, all_targets) = match s.phase() {
         SpellMenuPhase::TargetSelect { cursor, .. } => (*cursor, false),
-        _ => (0, true),
+        _ => (0, !s.leaving_cast()),
     };
     let members = s
         .targets()

@@ -4,6 +4,22 @@ An **encounter record** names the monsters of one battle: a count and up to four
 
 There is no standalone encounter file. Records live in each scene's **MAN** asset (the per-scene script and placement container, asset type `0x03`): section 0 holds a formation table plus the region table that drives random rolls. This page also covers two neighbours that share the MAN's tail-section chain and the same code cluster: the section-3 **camera-region table** and the camera's **visible tile window** at scratchpad `0x1F8003E8..EB`.
 
+## One fight
+
+The formation row `00 00 00 02 04 04 00 00`, byte by byte:
+
+| Bytes | Meaning |
+|---|---|
+| `00` | not a scripted fight |
+| `00 00` | not read |
+| `02` | two monsters |
+| `04 04` | monster id 4, twice |
+| `00 00` | empty slots |
+
+A random fight reaches such a row in four steps: the player's tile lies in a region's box; each step takes the region's rate off a counter; when the counter runs out, one row of the region's slice of the formation table is picked; its ids are copied to the formation cell, here `04 04 00 00`. A row outside every slice is started only by a script.
+
+On the site the [camera regions](#man-section-3-the-camera-region-table) and the battle-id expander have pages of their own.
+
 ## At a glance
 
 Encounter record (one formation-table row; stride 8 in retail):

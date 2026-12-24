@@ -230,10 +230,10 @@ fn a_fight_after_a_win_opens_as_the_first_did() {
     assert_opens_fresh(&w, &fresh, "win");
 }
 
-/// The field a fight returns to comes up through the field initialiser, which
-/// seeds the camera-offset accumulator `_DAT_8007BCAC = 0x3C` ahead of its
-/// warp test (`0x801D67B8`); the ease had walked it toward the battle seat's
-/// footing all fight.
+/// The field a fight returns to comes up through the field initialiser, whose
+/// MAN load zeroes the camera-offset accumulator `_DAT_8007BCAC`
+/// (`0x8003B4B0`); the ease had walked it toward the battle seat's footing
+/// all fight.
 #[test]
 fn the_field_a_fight_returns_to_reseeds_the_camera_offset() {
     let mut w = build_world();

@@ -313,7 +313,7 @@ fn both_prompt_windows_share_the_corner_cursor_inset() {
 fn the_notify_window_stacks_its_lines_and_shares_the_cursor() {
     let font = legaia_font::Font::placeholder();
     let rect = PainterRect::new(38, 100, 244, 28);
-    let lines = vec!["a".to_string(), "a".to_string()];
+    let lines = vec![b"a".to_vec(), b"a".to_vec()];
     let (draws, cursor) = notify_prompt_draws_for(&font, rect, &lines);
     let (_, prompt) = char_prompt_draws_for(&font, rect, b"line");
     assert_eq!((cursor.x, cursor.y), (prompt.x, prompt.y));

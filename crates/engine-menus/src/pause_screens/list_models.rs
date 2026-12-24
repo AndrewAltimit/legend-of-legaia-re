@@ -1,6 +1,7 @@
 //! Owned view models for the Items and Magic list screens.
 
 use super::*;
+use crate::list_frame::StagedRow;
 
 /// Ra-Seru summon spell-id block (`Palma`..`Ozma`, the egg-derived
 /// summons): these rows lead with the wider winged element icon in the
@@ -162,6 +163,16 @@ pub fn items_screen_model(s: &PauseItemsSession) -> ItemsScreenModel {
 /// (a widened list window, [`list_display_page`]). The kernel's navigation is
 /// unchanged; only how many of its pages one view holds.
 pub fn items_screen_model_paged(s: &PauseItemsSession, page_size: usize) -> ItemsScreenModel {
+    items_screen_model_staged(s, page_size, StagedRow::Hovered)
+}
+
+/// [`items_screen_model_paged`] with the info window on the row the handler
+/// staged ([`crate::list_frame`]).
+pub fn items_screen_model_staged(
+    s: &PauseItemsSession,
+    page_size: usize,
+    staged: StagedRow,
+) -> ItemsScreenModel {
     let page_size = list_display_page(page_size);
     // The Door of Wind destination list is a list window like the Use list
     // (retail window 11, driven by the same kind-4 kernel), so it projects
@@ -217,7 +228,8 @@ pub fn items_screen_model_paged(s: &PauseItemsSession, page_size: usize) -> Item
     let info = if s.focus == PauseItemsFocus::Command {
         None
     } else {
-        s.rows.get(cursor).map(|r| ItemsInfoModel {
+        let row = staged.resolve(cursor).and_then(|i| s.rows.get(i));
+        row.map(|r| ItemsInfoModel {
             name: r.name.clone(),
             count: r.count as u16,
             desc: r.desc.clone(),
@@ -346,6 +358,17 @@ pub fn magic_screen_model_paged(
     text: Option<&MenuTextTables>,
     page_size: usize,
 ) -> MagicScreenModel {
+    magic_screen_model_staged(s, text, page_size, StagedRow::Hovered)
+}
+
+/// [`magic_screen_model_paged`] with the info window on the row the handler
+/// staged ([`crate::list_frame`]).
+pub fn magic_screen_model_staged(
+    s: &SpellMenuSession,
+    text: Option<&MenuTextTables>,
+    page_size: usize,
+    staged: StagedRow,
+) -> MagicScreenModel {
     let page_size = list_display_page(page_size);
     let casters: Vec<(String, u8, u16, u16)> = s
         .party()
@@ -440,11 +463,12 @@ pub fn magic_screen_model_paged(
     // Info: the staged spell (hovered list row) - only while the hand is
     // in the list (retail gates on the staged id `DAT_801E46B0`).
     let info = if focus_list {
-        spells.get(cursor).map(|id| {
+        let row = staged.resolve(cursor);
+        row.and_then(|i| Some((i, spells.get(i)?))).map(|(i, id)| {
             let level = s
                 .party()
                 .get(caster_idx)
-                .map(|c| c.spell_level(cursor))
+                .map(|c| c.spell_level(i))
                 .unwrap_or(1);
             let desc = text
                 .and_then(|t| t.spell_desc(*id))

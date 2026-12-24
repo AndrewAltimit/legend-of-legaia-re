@@ -111,6 +111,17 @@ After a party wipe (`wipe`) the page hands its screen to its own title loop, whi
 tick and lets one animation frame through, and the trace's `pad_pump` line is not compared,
 because the page pumps no world pad under its title. The summary counts those frames.
 
+A scene that lands a save starts both hosts on the same first tick: the shared landing
+(`engine-scene-host::resume::resume_card_load`) settles the party's mesh swap by the saved
+records and opens a game frame, and each host binds the lead for the saved party. VRAM is the
+exception. The page arrives over town01 and the window from a cold start, so a rect that the
+loaded scene never uploads holds other pixels. Where a palette cycler captures such a rect
+(`teien`, the `ladder_*` scenes), `cost_parts` differs in its `cycler_*` terms from tick 2, the
+first frames are priced apart, and a menu can open a frame earlier on one host.
+
+A New Game begun off the title after a wipe starts its opening about ninety ticks sooner on the
+page, whose loading window skips the launch's wait. A scripted window opens no loading window.
+
 The score of a pair is the share of pixels that differ by more than the threshold in any channel,
 with both reduced to 320x240. The two trace texts are compared as well. The trace writes
 `bindings_parts` and `audio_recent` in full beside their digests, so a difference names the actor
@@ -147,6 +158,7 @@ Sony-derived and belongs in a scratch directory only.
 | `ed_bylon`, `ed_korout` | ending vignettes under their scripted shots; the picker lists no cutscene scene, so the page enters them from town01's |
 | `ed_walkaway`, `ed_doman` | the credits' walk out of Rim Elm (`map01` `P2[40]`: the Gate Bridge and its golden second deck) and the Usha laboratory, whose tube turns to the camera |
 | `koin6_walk`, `vozz_tree`, `vozz_tree_grown` | Sol Tower's rooms E, and East Voz Forest's Genesis Tree before and after its revival (flags `0x2AC`, `0x193`): placed objects that turn to the camera |
+| `koin6_stairs`, `juui1_tunnel` | Sol Tower's stairwell, where the Far distance preset keeps its eye out of the flight behind the lens, and `juui1`'s long wall panels, also for the widened modes |
 | `conc3_ceremony` | Conkram's ceremony (`conc3` `P2[10]`), whose placed objects a script re-stages on other models |
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
 | `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
@@ -161,6 +173,11 @@ Sony-derived and belongs in a scratch directory only.
 | `slots5_equip`, `slots5_status`, `steal5`, `steal5_after` | a run with five accessory slots through Equip and Status, and Void Accessories on a member who wears five |
 | `door_of_wind`, `badge`, `flute`, `prizes` | a Door of Wind's flight, the passive badge over the lead, a summon flute, the casino's prize counter (`LEGAIA_SEAT_PRIZE`, `debug_arm_prize_exchange`) |
 | `catch`, `level_up`, `magic_growth` | a Seru absorbed on the killing blow, a level gained, a spell's level under the growth rule |
+| `save_load` | a save written and then loaded from the pause menu, down to the music's restart |
+| `art_item` | a fight where Vahn enters Hyper Elbow by hand and a party member uses a Healing Leaf from the ring's Item window |
+| `door_house`, `door_gate` | a house door in and out within `town01`; a town gate, `map01` into `town0c` and back |
+| `battle_rikuroa` | a fight on Mt. Rikuroa, for the mist ribbon past the 4:3 frame in the widened modes |
+| `rim_elm_crowd` | `town0d` `P2[31]`: the village gathered round Songi, 41 random clip seats (flag `0x3AE` holds back the arrival's narration) |
 | `battle_vozz` | a fight among Voz Forest's trunks, whose entries hold a backdrop and a ground shadow both |
 | `cast_double`, `cast_skip` | a summon doubled by Cross and skipped by Triangle |
 | `monkey_*` | a seeded rhythm of presses over the whole pad. Where it goes does not matter, only that both go there |
@@ -287,26 +304,28 @@ for a comparison.
 
 ### Black copies of a multisampled canvas
 
-On a real GPU (ANGLE over an NVIDIA driver), a multisampled canvas copied straight after its draws
-with `drawImage` is sometimes all black: 112 of 330 frames in one fight, at regular intervals. The
-pair and the frame recorder take frames this way. The fault is in the copy and not in the picture:
+On one driver path a multisampled canvas is sometimes shown, and copied, all black: a battle frame
+comes up with its HUD, which is a canvas of its own, and no scene. The path is Chromium's GLES
+backend (`--use-angle=gl-egl`, which `--gl egl` asks for) over NVIDIA's GLES driver. There the
+browser resolves the canvas through `GL_EXT_multisampled_render_to_texture`, and the driver loses
+the picture. Screencast frames of a `map01` fight, which are what the compositor shows:
 
-| Check | Black frames |
+| Context and backend | Black frames |
 |---|---|
-| copy straight after the draw, multisampled | 112 of 330 fight frames |
-| `finish`, or a one-pixel `readPixels`, ahead of the copy | 0 of 620 |
-| multisampling off | 0 of 700 |
-| compositor screenshots of the fight in real time (what a display shows) | 0 of 120 |
-| SwiftShader, multisampled | 0 |
+| multisampled, GLES | 12 of 500, 25 of 502, 15 of 400, 14 of 402 |
+| the same with a `finish`, a `flush` or a one-pixel read after each frame | 9 of 502, 11 of 500, 23 of 501 |
+| multisampled, GLES, the extension disabled in the browser | 0 of 401 |
+| multisampled, desktop GL (`--use-angle=gl`) and Vulkan | 0 of 402, 0 of 400 |
+| not multisampled, GLES | 0 of 503, 0 of 501 |
 
-The GL state at the end of a black frame is the default one, with no write mask, scissor, bound
-framebuffer or rasteriser discard left set. The pair calls `finish` and reads one pixel before its
-copy, which brings `--gl egl` with multisampling back to the SwiftShader figures, except for about
-one black copy in a few hundred frames (`results`, one frame of 61 on each of two runs). Without
-multisampling there are none, so the pair asks for a context without it by default; `--msaa` keeps
-the page's own setting.
+The drawing buffer holds the frame on those ticks: 160 copies taken inside the frame of the same
+fight, half of them after a read, are all whole, although a `drawImage` straight after the draws
+has also come back black (112 of 330 in one fight). Neither call reaches the compositor's own
+resolve.
 
-The player's `Print Screen` on the page copies the canvas in the same way, so it also reads one
-pixel first. Shots of every frame of a fight's entry at 4:3, 16:9 and 21:9 show no black copy
-where the drawing buffer was not black. A browser automation's element screenshot uses another
-copy path, and black frames that a gate sees there come from that path.
+`sceneContextAttributes` ([`webgl-tmd.js`](../../../site/js/webgl-tmd.js)) therefore asks for a
+canvas without multisampling where the renderer string names NVIDIA and OpenGL ES, and for a
+multisampled one everywhere else. The edges there are the native window's, which is single-sample.
+The pair asks for a context without multisampling on every backend by default; `--msaa` keeps the
+page's own choice. It also calls `finish` and reads one pixel before its copy, and the player's
+`Print Screen` reads one pixel first.

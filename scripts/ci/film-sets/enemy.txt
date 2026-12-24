@@ -32,6 +32,9 @@ rugi_caruban_3_fire_breath --physical --state battle_rugi_caruban_3_fire_breath_
 rugi_gola_gola_v2_rolling_flare --physical --state battle_rugi_gola_gola_v2_rolling_flare_mid_cast --caster 4 --target 0 --pin-seed 0x12345678
 tunnelc_xain_bull_charge --physical --state battle_tunnelc_xain_bull_charge_mid_cast --caster 3 --target 0 --pin-seed 0x12345678
 tunnelc_xain_strike__5C --spell 0x5C --state battle_tunnelc_xain_strike --caster 3 --target 2 --pin-seed 0x9B05688C --retail-from captures/film-retail/tunnelc_xain_strike__5C/retail
+# The same cast recorded with its RAM image at the cast begin (LEGAIA_RAM_AT=0, LEGAIA_PRESS_UNTIL=4000): the state
+# is a round back, and the dust of the party's last strike hangs where the cast opens. The image seats it.
+tunnelc_xain_strike__5C_cast_ram --spell 0x5C --state battle_tunnelc_xain_strike --caster 3 --target 2 --pin-seed 0x9B05688C --retail-from captures/film-retail/tunnelc_xain_strike__5C_cast_ram/retail
 tunnelc_xain_terio_punch --physical --state battle_tunnelc_xain_terio_punch_mid_cast --caster 3 --target 3 --pin-seed 0x12345678
 vozz_gizam_water_column --physical --state battle_vozz_gizam_water_column_mid_cast --caster 3 --target 1 --pin-seed 0x12345678
 chitei2_kemaro_v2_pre_lava_breath__46 --spell 0x46 --state chitei2_kemaro_v2_pre_lava_breath --caster 3 --target 8 --pin-seed 0x12345678
@@ -117,8 +120,8 @@ deroa_iota_v2_paralyzing_wave --physical --state battle_deroa_iota_v2_paralyzing
 korb2_ghost_knight_neo_windhash --physical --state battle_korb2_ghost_knight_neo_windhash_mid_cast --caster 4 --target 0 --pin-seed 0x12345678
 # Plasma Strike's third burst beat deals its cue pair off rand(); the pinned seed shares no word with the
 # recording's, so --rand-track seats retail's words for the module band. Its state was saved between the
-# frame counter's turn and the backdrop's wind, which the rows cannot tell: --backdrop-ram reads the angle.
-nivora_duel_pre_plasma_strike__7B --spell 0x7B --state nivora_duel_pre_plasma_strike --caster 3 --target 0 --pin-seed 0x12345678 --rand-track --backdrop-ram captures/film-retail/nivora_duel_plasma_strike_backdrop
+# frame counter's turn and the backdrop's wind, which the rows cannot tell: --cast-ram reads the angle.
+nivora_duel_pre_plasma_strike__7B --spell 0x7B --state nivora_duel_pre_plasma_strike --caster 3 --target 0 --pin-seed 0x12345678 --rand-track --cast-ram captures/film-retail/nivora_duel_plasma_strike_backdrop
 noaru_songi_pre_genocidal_cannon__B3 --spell 0xB3 --state noaru_songi_pre_genocidal_cannon --caster 3 --target 8 --pin-seed 0x12345678 --retail-from captures/film-retail/noaru_songi_pre_genocidal_cannon__B3/retail
 noaru_songi_genocidal_cannon --physical --state battle_noaru_songi_genocidal_cannon_mid_cast --caster 3 --target 8 --pin-seed 0x12345678 --retail-from captures/film-retail/noaru_songi_genocidal_cannon/retail
 balden_orb_v2_hyper_heal --physical --state battle_balden_orb_v2_hyper_heal_mid_cast --caster 4 --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/balden_orb_v2_hyper_heal/retail

@@ -150,6 +150,12 @@ pub struct BattleIntro {
     /// The clock [`BattleIntro::advance_to`] last stepped to and the frame it
     /// emitted there.
     pub(super) last_frame: Option<(i16, IntroFrame)>,
+    /// See [`BattleIntro::hold_field`].
+    pub(super) field_held: bool,
+    /// See [`BattleIntro::style_opened`].
+    pub(super) style_opened: bool,
+    /// Where [`BattleIntro::draw_pass`]'s next frame stands on the clock.
+    pub(super) pass_clock: i16,
     /// The parts the init seated beside the style ([`IntroPartRuntime`]),
     /// `None` for an emitter armed without them.
     pub(super) parts: Option<Box<dyn IntroPartRuntime>>,
@@ -170,6 +176,9 @@ pub struct BattleIntro {
     /// 5-bit steps, for the margins' picture under the patches
     /// ([`Self::margin_backdrop_prims`]).
     pub(super) margin_wash_5: u16,
+    /// The particle styles' display past each side of the column
+    /// ([`super::margin_display`]). Empty at 4:3.
+    pub(super) margin_display: super::margin_display::MarginDisplay,
     /// Widescreen: the stage pixels the host's view shows past each side of
     /// the 320-pixel display ([`BattleIntro::set_view_widen`]). `0` (4:3)
     /// draws exactly retail's frame; a wider view widens the draw-side
@@ -268,10 +277,14 @@ impl BattleIntro {
             display_accum_back: Vec::new(),
             pending_display_frames: 0,
             last_frame: None,
+            field_held: false,
+            style_opened: false,
+            pass_clock: 0,
             parts: None,
             margin_tiles: Vec::new(),
             margin_particles: Vec::new(),
             margin_wash_5: 0,
+            margin_display: Default::default(),
             view_extra: 0,
         }
     }
@@ -417,6 +430,30 @@ impl BattleIntro {
     /// strips keep showing the field after the field has stopped being drawn.
     pub fn needs_capture(&self) -> bool {
         self.captured.is_none()
+    }
+
+    /// Whether the style (or one of the init's parts) has put geometry on
+    /// screen yet. Its first pass never does.
+    pub fn style_opened(&self) -> bool {
+        self.style_opened
+    }
+
+    /// Whether the live field still stands on screen for the transition
+    /// ([`Self::hold_field`]).
+    pub fn field_held(&self) -> bool {
+        self.field_held
+    }
+
+    /// Keep the live field on screen in place of the transition. It draws from
+    /// the scene's own VRAM: the capture stands on rects its textures use.
+    pub fn hold_field(&mut self, held: bool) {
+        self.field_held = held;
+    }
+
+    /// The page the frame draws from in place of the scene's VRAM: the
+    /// captured one, unless the field is held.
+    pub fn shown_vram(&self) -> Option<&Vram> {
+        self.captured_vram().filter(|_| !self.field_held)
     }
 
     /// The captured page, once [`BattleIntro::land_capture_rgba`] has run.
@@ -724,6 +761,22 @@ mod capture_landing_tests {
         assert_eq!(a.advance_to(38).prims, ticked, "38 holds 36's frame");
     }
 
+    /// Retail's own frames: the clock starts at `0`, each pass draws at the
+    /// clock it finds and leaves its step on it, and a vsync between two
+    /// passes keeps the last picture.
+    #[test]
+    fn a_draw_pass_runs_at_the_clock_it_finds() {
+        let mut a = bare_intro(IntroStyle::SpinUpParticles);
+        let mut b = bare_intro(IntroStyle::SpinUpParticles);
+        let mut at = 0;
+        for step in [2, 4, 3, 3] {
+            let want = b.tick(at, step).prims;
+            assert_eq!(a.draw_pass(step).prims, want);
+            assert_eq!(a.held_frame().prims, want);
+            at += i16::from(step);
+        }
+    }
+
     /// Two source rows, captured 1:1 into a 2-row rect: the top-down path
     /// lands them in order, the `with_flipped_capture` path (WebGL
     /// `readPixels` hands rows bottom-up) reverses them - and nothing else.
@@ -977,6 +1030,54 @@ mod capture_landing_tests {
                 "{style:?}: margins drew {left} / {right}"
             );
         }
+    }
+
+    /// Widescreen: the patches that fly past the column pile up there as they
+    /// do inside it. The spin-up washes nothing off, so a pixel brighter than
+    /// the flat captured picture is one an additive patch left behind.
+    #[test]
+    fn a_patchs_trail_runs_on_past_the_column() {
+        use crate::battle_intro::{CURTAIN_TRAIL_OT, MARGIN_DISPLAY_RECTS};
+        use crate::screen_prim::ScreenPrim;
+        let (w, h) = (560u32, 240u32);
+        let grey = [64u8, 64, 64, 255].repeat((w * h) as usize);
+        let level = crate::vram_capture::rgb8_to_bgr555(64, 64, 64, true) & 31;
+        let run = |widen: f32| {
+            let mut it = bare_intro(IntroStyle::SpinUpParticles).with_margin_particles(7);
+            it.set_view_widen(widen);
+            it.land_capture_rgba_widened(&grey, w, h, &Vram::new(), 1.75);
+            let mut bright = [0usize; 2];
+            for e in 0..100 {
+                // One picture under any stage column: two at one depth would
+                // hide each other by link order.
+                let mut under = [0u8; 800];
+                for p in it.advance_to(e).prims {
+                    if let ScreenPrim::Textured(q) = p
+                        && q.ot_index == CURTAIN_TRAIL_OT
+                    {
+                        let (x0, x1) = (q.xy[0].0 + 240, q.xy[1].0 + 240);
+                        under[x0 as usize..x1 as usize]
+                            .iter_mut()
+                            .for_each(|n| *n += 1);
+                    }
+                }
+                assert!(under.iter().all(|&n| n <= 1), "clock {e}");
+                let page = it.refresh_captured_page().expect("the landed page");
+                for (n, r) in bright.iter_mut().zip(MARGIN_DISPLAY_RECTS) {
+                    *n = (0..usize::from(r.h))
+                        .flat_map(|y| (0..usize::from(r.w)).map(move |x| (x, y)))
+                        .filter(|&(x, y)| {
+                            page.pixel(usize::from(r.x) + x, usize::from(r.y) + y) & 31 > level
+                        })
+                        .count()
+                        .max(*n);
+                }
+            }
+            bright
+        };
+        let [left, right] = run(1.75);
+        assert!(left > 500 && right > 500, "trails {left} / {right}");
+        assert_eq!(run(1.0), [0, 0], "nothing beside a 4:3 view");
     }
 
     /// Widescreen: at 4:3 the shatter emits exactly retail's primitives

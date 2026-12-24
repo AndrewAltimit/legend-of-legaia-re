@@ -1,109 +1,64 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; gameplay tweaks</div>
   <h1>Gameplay tweaks: patcher features in the engine</h1>
-  <p class="lede">This project has two ways to change how Legend of Legaia plays: a <a href="../tooling/randomizer.html">disc patcher</a> that edits a copy of the original disc, and switches inside the <a href="../reference/glossary.html#t-port">port</a>, the project's own engine. The disc patcher proves a change against the original game, on a console or an emulator. A change that is a fix or a gameplay option rather than new disc content is expected to graduate into an engine switch, so a player of the port gets it without patching a disc. This page sorts every patcher feature into one of three classes and lists the switches the engine carries.</p>
+  <p class="lede">The <a href="../reference/glossary.html#t-port">port</a> can change how Legend of Legaia plays: double the experience, let a boss respect an elemental jewel, keep a known freeze from happening. Each change is one switch in the desktop app and in the browser, and no disc has to be patched for it. Most of the switches began as options of the <a href="../tooling/randomizer.html">disc patcher</a>, which edits a copy of the original game.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
-  <p>Every engine switch on this page is one field of a single value that both play <a href="../reference/glossary.html#t-host">hosts</a> (the native window and the browser play page) carry.</p>
-  <dl class="kv">
-    <dt>Carrier</dt><dd><code>legaia_engine_session::session_switches::GameplayTweaks</code>, carried whole by both play hosts</dd>
-    <dt>Native window</dt><dd>At launch: the launcher&rsquo;s <em>Gameplay tweaks</em> and <em>Battle tuning</em> rows, or the <code>play-window</code> flags</dd>
-    <dt>Browser play page</dt><dd>At any time: its <em>Gameplay tweaks</em> and <em>Battle tuning</em> panels</dd>
-    <dt>Lands on</dt><dd><code>WorldToggles</code>, through <code>SessionSwitches::apply</code>; retail-faithful mode holds every switch at retail&rsquo;s value (<code>WorldToggles::pin_retail</code>)</dd>
-    <dt>Stacks with a patched disc</dt><dd>Yes: the engine&rsquo;s EXP rate multiplies a disc already patched with <code>--exp-scale</code></dd>
-  </dl>
-</section>
-
-<section class="doc-section" id="two-ways" data-doc="two-ways-a-patcher-feature-reaches-the-engine">
-  <h2>Two ways a patcher feature reaches the engine</h2>
-  <p>The engine reads its game data from whatever disc it is given, and it never executes the game&rsquo;s MIPS code. That splits the patcher in two.</p>
-  <ul class="bullets">
-    <li><strong>Data edits reach the engine on their own.</strong> A randomized drop table, a re-priced shop, a rescaled monster record or a re-routed door is bytes the engine parses at boot or scene entry.</li>
-    <li><strong>Code hooks do not.</strong> The engine runs its own Rust ports of the routines a hook patches, so a hook&rsquo;s behaviour exists in the port only when the port implements it.</li>
-  </ul>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A patcher feature is either a data edit or a code hook. A data edit is bytes in PROT.DAT or SCUS_942.54; the engine parses those bytes, so a patched disc plays patched in the port too: class c, patcher only. A code hook is MIPS spliced into the executable or an overlay, which the engine never runs. Either the defect the hook repairs lives in a structure the port does not have, class a, avoided by construction; or the port implements the behaviour itself, class b, an engine switch carried in GameplayTweaks, applied to WorldToggles, and pinned to retail in retail-faithful mode.">
-      <defs><marker id="gt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="20" y="137" width="150" height="56" rx="5"/>
-      <text class="dg-label" x="95" y="161">Patcher feature</text><text class="dg-sub" x="95" y="179">proved on retail</text>
-      <rect class="dg-node" x="220" y="40" width="190" height="56" rx="5"/>
-      <text class="dg-label" x="315" y="64">Data edit</text><text class="dg-sub" x="315" y="82">bytes in PROT.DAT / SCUS</text>
-      <rect class="dg-node" x="220" y="234" width="190" height="56" rx="5"/>
-      <text class="dg-label" x="315" y="258">Code hook</text><text class="dg-sub" x="315" y="276">MIPS the engine never runs</text>
-      <path class="dg-edge" d="M170 155 L196 155 L196 68 L218 68" marker-end="url(#gt-arrow)"/>
-      <path class="dg-edge" d="M170 175 L196 175 L196 262 L218 262" marker-end="url(#gt-arrow)"/>
-      <rect class="dg-node-ok" x="460" y="40" width="400" height="56" rx="5"/>
-      <text class="dg-label" x="660" y="64">(c) Patcher only</text><text class="dg-sub" x="660" y="82">a patched disc plays patched in the port</text>
-      <path class="dg-edge" d="M410 68 L458 68" marker-end="url(#gt-arrow)"/>
-      <rect class="dg-node" x="460" y="150" width="400" height="56" rx="5"/>
-      <text class="dg-label" x="660" y="174">(a) Avoided by construction</text><text class="dg-sub" x="660" y="192">the defect lives in a structure the port does not have</text>
-      <rect class="dg-node-accent" x="460" y="234" width="400" height="76" rx="5"/>
-      <text class="dg-label" x="660" y="258">(b) Engine switch</text><text class="dg-sub" x="660" y="276">GameplayTweaks &#8594; WorldToggles</text>
-      <text class="dg-sub" x="660" y="296">pinned to retail in retail-faithful mode</text>
-      <path class="dg-edge" d="M410 262 L436 262 L436 178 L458 178" marker-end="url(#gt-arrow)"/>
-      <path class="dg-edge" d="M410 272 L458 272" marker-end="url(#gt-arrow)"/>
+<section class="doc-section" id="example" data-doc="-">
+  <h2>What one switch does</h2>
+  <p>Take the EXP rate. A party of three beats two monsters worth 250 and 150 experience. In the original game each member gets 100. With the rate at 2, each gets 200:</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One switch followed through a won battle. Two monsters carry 250 and 150 experience. The EXP rate of 2 scales each to 500 and 300. The rest is the game&#x27;s own arithmetic: the sum 800, three quarters of it 600, split between three living members, 200 each. At the retail rate the same fight pays 100 each.">
+      <defs><marker id="gt-ex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start dg-start" x="20" y="28">EXP rate 2x</text>
+      <rect class="dg-node" x="20" y="42" width="152" height="60" rx="5"/>
+      <text class="dg-label" x="96" y="67.5">250 and 150</text>
+      <text class="dg-sub" x="96" y="87.5">monster EXP</text>
+      <rect class="dg-node-accent" x="192" y="42" width="152" height="60" rx="5"/>
+      <text class="dg-label" x="268" y="67.5">500 and 300</text>
+      <text class="dg-sub" x="268" y="87.5">switch: times 2</text>
+      <path class="dg-edge" d="M172 72 H190" marker-end="url(#gt-ex)"/>
+      <rect class="dg-node" x="364" y="42" width="152" height="60" rx="5"/>
+      <text class="dg-label" x="440" y="67.5">800</text>
+      <text class="dg-sub" x="440" y="87.5">sum of the fight</text>
+      <path class="dg-edge" d="M344 72 H362" marker-end="url(#gt-ex)"/>
+      <rect class="dg-node" x="536" y="42" width="152" height="60" rx="5"/>
+      <text class="dg-label" x="612" y="67.5">600</text>
+      <text class="dg-sub" x="612" y="87.5">three quarters</text>
+      <path class="dg-edge" d="M516 72 H534" marker-end="url(#gt-ex)"/>
+      <rect class="dg-node-ok" x="708" y="42" width="152" height="60" rx="5"/>
+      <text class="dg-label" x="784" y="67.5">200 each</text>
+      <text class="dg-sub" x="784" y="87.5">three alive</text>
+      <path class="dg-edge" d="M688 72 H706" marker-end="url(#gt-ex)"/>
+      <text class="dg-label dg-start dg-start" x="20" y="140">Retail rate, the same fight</text>
+      <rect class="dg-node" x="20" y="154" width="152" height="44" rx="5"/>
+      <text class="dg-label" x="96" y="181.5">250 and 150</text>
+      <rect class="dg-node" x="192" y="154" width="152" height="44" rx="5"/>
+      <text class="dg-label" x="268" y="181.5">no change</text>
+      <path class="dg-edge" d="M172 176 H190" marker-end="url(#gt-ex)"/>
+      <rect class="dg-node" x="364" y="154" width="152" height="44" rx="5"/>
+      <text class="dg-label" x="440" y="181.5">400</text>
+      <path class="dg-edge" d="M344 176 H362" marker-end="url(#gt-ex)"/>
+      <rect class="dg-node" x="536" y="154" width="152" height="44" rx="5"/>
+      <text class="dg-label" x="612" y="181.5">300</text>
+      <path class="dg-edge" d="M516 176 H534" marker-end="url(#gt-ex)"/>
+      <rect class="dg-node" x="708" y="154" width="152" height="44" rx="5"/>
+      <text class="dg-label" x="784" y="181.5">100 each</text>
+      <path class="dg-edge" d="M688 176 H706" marker-end="url(#gt-ex)"/>
+      <text class="dg-sub dg-start" x="364" y="224">from here on, the game’s own arithmetic</text>
     </svg>
-    <figcaption>One hook is the exception to "the engine never reads a hook": Seru trading, whose offer configuration block the engine parses out of a patched <code>SCUS_942.54</code> (<code>World::install_seru_trade_config</code>).</figcaption>
+    <figcaption>One switch, one place. The rate scales each monster’s EXP as it is read, and everything after that is the original game’s arithmetic.</figcaption>
   </figure>
-</section>
-
-<section class="doc-section" id="classification" data-doc="classification">
-  <h2>Every patcher feature falls in one of three classes</h2>
-  <p>Every patcher feature falls in exactly one class:</p>
-  <ul class="bullets">
-    <li><strong>(a) Avoided by construction.</strong> A retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.</li>
-    <li><strong>(b) Engine switch.</strong> A fix or a gameplay option that belongs in the engine. Class (b) is either <strong>carried</strong> (a switch <a href="#switches">below</a>) or <strong>open</strong> (ranked at the <a href="#open">end</a>).</li>
-    <li><strong>(c) Patcher only.</strong> Disc-content randomizers, content mods and per-record edits. Their output is a disc, the engine plays it as data, and an engine switch would be a second implementation of the same edit.</li>
-  </ul>
-
-  <h3 id="class-a">(a) Defects the port cannot reproduce</h3>
-  <table>
-    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
-    <tbody>
-      <tr><td><code>--approach-softlock-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The approach drive does not depend on a live clip, so the state-<code>0x19</code> park cannot form (<a href="battle-action-exit-gates.html">exit gates</a>).</td></tr>
-      <tr><td><code>--conkram-freeze-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>Move-VM op <code>0x3C</code>&rsquo;s keyframe pose is sized from its count, not a heap block: there is no failed allocation to copy through.</td></tr>
-      <tr><td>Charm softlock fix (ships with <code>--enemy-ally</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The victory arm keeps the acting slot only when it is a living party slot; the patch mirrors that invariant.</td></tr>
-      <tr><td>Arts name fix (ships with <code>--super-arts-pack</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The banner is centred on the name the port draws, measured each time, so there is no stale width to keep.</td></tr>
-    </tbody>
-  </table>
-
-  <h3 id="class-b">(b) Fixes and options that belong in the engine</h3>
-  <table>
-    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
-    <tbody>
-      <tr><td>Ten flags, listed under the table</td><td><span class="status-badge sb-works">(b) carried</span></td><td>One <code>WorldToggles</code> field each (<a href="#switches">below</a>).</td></tr>
-      <tr><td>(no patcher flag) the Point Card / Lippian Flute aimed at an ally</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::enemy_item_cursor_fix</code>; the patcher has no fix for this softlock.</td></tr>
-      <tr><td>(no patcher flag) state-<code>0x51</code> HP-readout park</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::hp_readout_guard</code>; the patcher has no fix for this park.</td></tr>
-      <tr><td>(no patcher flag) a Stoned monster left shrunken by Iota</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::stone_scale_fix</code>; the patcher has no fix for this oversight.</td></tr>
-      <tr><td>(no patcher flag) the Bio Castle's west-only door</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::bio_castle_approach</code>, an enhancement: the patcher does not move the door.</td></tr>
-      <tr><td><code>--enemy-stat-scale</code></td><td><span class="status-badge sb-mostly">(b) carried, uniform</span></td><td><code>WorldToggles::enemy_stat_permille</code>; the per-stat and <code>regular:</code> / <code>boss:</code> forms are open.</td></tr>
-      <tr><td>Five flags, listed under the table</td><td><span class="status-badge sb-planned">(b) open</span></td><td>Each needs engine work (<a href="#open">ranked below</a>).</td></tr>
-    </tbody>
-  </table>
-  <ul class="bullets">
-    <li><strong>The eleven carried flags:</strong> <code>--shiny-seru</code>, <code>--flee-exp</code>, <code>--exp-scale</code>, <code>--gold-scale</code>, <code>--fortress-encounter-fix</code>, <code>--jewel-fix</code>, <code>--equipment-drops</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code>, <code>--enemy-attack-count</code>.</li>
-    <li><strong>The five open flags:</strong> <code>--enemy-hp-bar</code>, <code>--enemy-ally</code>, <code>--seru-trade</code>, <code>--show-super-arts</code>, <code>--oscillating-ap</code>.</li>
-  </ul>
-
-  <h3 id="class-c">(c) Disc content the engine plays as data</h3>
-  <table>
-    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
-    <tbody>
-      <tr><td><code>--drops</code>, <code>--chests</code>, <code>--steals</code>, <code>--shops</code>, <code>--casino</code>, <code>--encounters</code></td><td>(c)</td><td>Disc tables the engine parses.</td></tr>
-      <tr><td><code>--doors</code>, house and map doors, <code>--rename-location</code></td><td>(c)</td><td>Scene MAN and place-name data.</td></tr>
-      <tr><td>Monster, move, element, spell, equipment and arts record edits</td><td>(c)</td><td>Randomized or hand-set records the engine reads.</td></tr>
-      <tr><td>Prices, starting bag, level and warps; unused enemies and items; custom items</td><td>(c)</td><td>Script literals, the new-game template and content the disc carries or gains.</td></tr>
-      <tr><td><code>--super-arts-pack</code>, <code>--delilas-challenge</code>, <code>--delilas-party</code>; texture, model and translation packs</td><td>(c)</td><td>Content mods and asset replacement.</td></tr>
-    </tbody>
-  </table>
-  <p>The full per-flag table is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/gameplay-tweaks.md#classification" target="_blank" rel="noopener"><code>docs/subsystems/gameplay-tweaks.md</code></a>.</p>
+  <div class="dg-alt-narrow"><ol class="steps"><li><b>Read</b><span>the two monsters carry 250 and 150 EXP</span></li><li><b>Switch</b><span>the 2x rate makes them 500 and 300</span></li><li><b>Sum</b><span>800</span></li><li><b>Three quarters</b><span>600</span></li><li><b>Split</b><span>three living members get 200 each; at the retail rate, 100</span></li></ol></div>
+  <p>Every switch works this way: it changes one number or one check at the place the engine reads it. Nothing is written to the disc, and no save records the switch, so a player can turn it off again at any time.</p>
+  <p>On the desktop, set it in the launcher under <em>Battle tuning</em>, or start the game window with a flag:</p>
+<pre><code>legaia-engine play-window --exp-rate 2</code></pre>
+  <p>In the browser, open the play page&rsquo;s <em>Battle tuning</em> panel, or add <code>?exp-rate=2</code> to the page address to try it for one visit. Retail-faithful mode ignores all of these and holds every switch at the original game&rsquo;s value.</p>
 </section>
 
 <section class="doc-section" id="switches" data-doc="the-carried-switches">
-  <h2>The carried switches</h2>
-  <p>The switches the engine carries today, with the <code>play-window</code> command-line flag that sets each one on the native window. "Retail mode" is the value retail-faithful mode pins the switch to.</p>
+  <h2>The switches</h2>
+  <p>The flag is the <code>play-window</code> option that moves the switch off its default. The last column is the value retail-faithful mode holds it at.</p>
   <table>
     <thead><tr><th>Switch</th><th><code>play-window</code> flag</th><th>Default</th><th>Retail mode</th></tr></thead>
     <tbody>
@@ -117,6 +72,8 @@
       <tr><td>Boss casts respect jewels</td><td><code>--jewel-fix</code></td><td>off</td><td>off</td></tr>
       <tr><td>Battle freeze guard</td><td><code>--no-hp-readout-guard</code></td><td>on</td><td>off</td></tr>
       <tr><td>Stoned foes keep their size</td><td><code>--no-stone-scale-fix</code></td><td>on</td><td>off</td></tr>
+      <tr><td>Bio Castle approach</td><td><code>--no-bio-castle-approach</code></td><td>on</td><td>off</td></tr>
+      <tr><td>Heal numerals</td><td><code>--heal-numerals</code></td><td>off</td><td>off</td></tr>
       <tr><td>Bonus equipment drops</td><td><code>--equipment-drops</code></td><td>off</td><td>off</td></tr>
       <tr><td>Save anywhere</td><td><code>--save-anywhere</code></td><td>off</td><td>off</td></tr>
       <tr><td>Action movement</td><td><code>--action-movement</code></td><td>off</td><td>off</td></tr>
@@ -124,7 +81,7 @@
       <tr><td>Enemy attack count</td><td><code>--enemy-attack-count MULT</code> (<code>0.1..=5</code>)</td><td>1x</td><td>1x</td></tr>
       <tr><td>Spirit AP</td><td><code>--spirit-ap AP</code> (<code>-100..=100</code>)</td><td>32</td><td>32</td></tr>
       <tr><td>AP from damage</td><td><code>--damage-ap AP</code> (<code>-200..=200</code>)</td><td>100</td><td>100</td></tr>
-      <tr><td>Seru catch rate</td><td><code>--seru-catch-rate PCT</code></td><td>each Seru&rsquo;s own</td><td>each Seru&rsquo;s own</td></tr>
+      <tr><td>Seru catch rate</td><td><code>--seru-catch-rate PCT</code> (<code>0..=100</code>)</td><td>each Seru&rsquo;s own</td><td>each Seru&rsquo;s own</td></tr>
     </tbody>
   </table>
   <p>A launcher or page slider cycles a fixed step list that starts at retail; the flags take any value in range.</p>
@@ -137,7 +94,7 @@
     <li>the readout guard is an identity while retail&rsquo;s readout invariant holds;</li>
     <li>the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster.</li>
   </ul>
-  <p>Shiny Seru keeps the default it shipped with. The balance changes (the jewel fix, run-away EXP and the EXP rate) default to retail.</p>
+  <p>The Bio Castle approach is an enhancement that is on by default. Shiny Seru keeps the default it shipped with. The balance changes (the jewel fix, run-away EXP and the EXP rate) default to retail.</p>
 
   <h3 id="shiny-seru">Shiny Seru</h3>
   <p>At each formation battle entry the engine rolls 2%: one capturable monster gets +35% HP / ATK / DEF / SPD, and capturing it marks the learned spell shiny (+35% damage).</p>
@@ -181,6 +138,12 @@
   <p>Iota shrinks the whole monster row and its hit stands each struck monster back at full size. But the hit skips a monster turned to stone, and the exit's restore puts back position, facing and body radius, not the scale.</p>
   <p>In the original a Stoned monster stays drawn as a sliver; the switch stands it back at full size. A cast on a row with no Stoned monster plays the same either way.</p>
 
+  <h3 id="bio-castle-approach">Bio Castle approach</h3>
+  <p>On the overworld <code>map01</code>, walking into the fused castle from any side enters it. The original game opens it from the west only (<a href="world-map-case-notes.html">world map case notes</a>).</p>
+
+  <h3 id="heal-numerals">Heal numerals</h3>
+  <p>A heal in battle throws a green number over the member, as damage does. The original game only rolls the HP figure up.</p>
+
   <h3 id="equipment-drops">Bonus equipment drops</h3>
   <p>Once per won battle, a 5% roll puts one equipment id straight into the bag, from the same pool the patcher embeds.</p>
 
@@ -206,6 +169,91 @@
   </table>
 </section>
 
+<section class="doc-section" id="two-ways" data-doc="two-ways-a-patcher-feature-reaches-the-engine">
+  <h2>Which patcher options need a switch</h2>
+  <p>The engine reads its game data from whatever disc it is given, and it never executes the game&rsquo;s MIPS code. That splits the patcher in two.</p>
+  <ul class="bullets">
+    <li><strong>Data edits reach the engine on their own.</strong> A randomized drop table, a re-priced shop, a rescaled monster record or a re-routed door is bytes the engine parses at boot or scene entry.</li>
+    <li><strong>Code hooks do not.</strong> The engine runs its own Rust ports of the routines a hook patches, so a hook&rsquo;s behaviour exists in the port only when the port implements it.</li>
+  </ul>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A patcher feature is either a data edit or a code hook. A data edit is bytes in PROT.DAT or SCUS_942.54; the engine parses those bytes, so a patched disc plays patched in the port too: class c, patcher only. A code hook is MIPS spliced into the executable or an overlay, which the engine never runs. Either the defect the hook repairs lives in a structure the port does not have, class a, avoided by construction; or the port implements the behaviour itself, class b, an engine switch carried in GameplayTweaks, applied to WorldToggles, and pinned to retail in retail-faithful mode.">
+      <defs><marker id="gt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="20" y="137" width="150" height="56" rx="5"/>
+      <text class="dg-label" x="95" y="161">Patcher feature</text><text class="dg-sub" x="95" y="179">proved on retail</text>
+      <rect class="dg-node" x="220" y="40" width="190" height="56" rx="5"/>
+      <text class="dg-label" x="315" y="64">Data edit</text><text class="dg-sub" x="315" y="82">bytes in PROT.DAT / SCUS</text>
+      <rect class="dg-node" x="220" y="234" width="190" height="56" rx="5"/>
+      <text class="dg-label" x="315" y="258">Code hook</text><text class="dg-sub" x="315" y="276">MIPS the engine never runs</text>
+      <path class="dg-edge" d="M170 155 L196 155 L196 68 L218 68" marker-end="url(#gt-arrow)"/>
+      <path class="dg-edge" d="M170 175 L196 175 L196 262 L218 262" marker-end="url(#gt-arrow)"/>
+      <rect class="dg-node-ok" x="460" y="40" width="400" height="56" rx="5"/>
+      <text class="dg-label" x="660" y="64">(c) Patcher only</text><text class="dg-sub" x="660" y="82">a patched disc plays patched in the port</text>
+      <path class="dg-edge" d="M410 68 L458 68" marker-end="url(#gt-arrow)"/>
+      <rect class="dg-node" x="460" y="150" width="400" height="56" rx="5"/>
+      <text class="dg-label" x="660" y="174">(a) Avoided by construction</text><text class="dg-sub" x="660" y="192">the defect lives in a structure the port does not have</text>
+      <rect class="dg-node-accent" x="460" y="234" width="400" height="76" rx="5"/>
+      <text class="dg-label" x="660" y="258">(b) Engine switch</text><text class="dg-sub" x="660" y="276">GameplayTweaks &#8594; WorldToggles</text>
+      <text class="dg-sub" x="660" y="296">pinned to retail in retail-faithful mode</text>
+      <path class="dg-edge" d="M410 262 L436 262 L436 178 L458 178" marker-end="url(#gt-arrow)"/>
+      <path class="dg-edge" d="M410 272 L458 272" marker-end="url(#gt-arrow)"/>
+    </svg>
+    <figcaption>One hook is the exception to "the engine never reads a hook": Seru trading, whose offer configuration block the engine parses out of a patched <code>SCUS_942.54</code> (<code>World::install_seru_trade_config</code>).</figcaption>
+  </figure>
+</section>
+
+<section class="doc-section" id="classification" data-doc="classification">
+  <h2>Three classes of patcher feature</h2>
+  <p>Every patcher feature falls in exactly one class:</p>
+  <ul class="bullets">
+    <li><strong>(a) Avoided by construction.</strong> A retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.</li>
+    <li><strong>(b) Engine switch.</strong> A fix or a gameplay option that belongs in the engine. Class (b) is either <strong>carried</strong> (a switch <a href="#switches">below</a>) or <strong>open</strong> (ranked at the <a href="#open">end</a>).</li>
+    <li><strong>(c) Patcher only.</strong> Disc-content randomizers, content mods and per-record edits. Their output is a disc, the engine plays it as data, and an engine switch would be a second implementation of the same edit.</li>
+  </ul>
+
+  <h3 id="class-a">(a) Defects the port cannot reproduce</h3>
+  <table>
+    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
+    <tbody>
+      <tr><td><code>--approach-softlock-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The approach drive does not depend on a live clip, so the state-<code>0x19</code> park cannot form (<a href="battle-action-exit-gates.html">exit gates</a>).</td></tr>
+      <tr><td><code>--conkram-freeze-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>Move-VM op <code>0x3C</code>&rsquo;s keyframe pose is sized from its count, not a heap block: there is no failed allocation to copy through.</td></tr>
+      <tr><td>Charm softlock fix (ships with <code>--enemy-ally</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The victory arm keeps the acting slot only when it is a living party slot; the patch mirrors that invariant.</td></tr>
+      <tr><td>Arts name fix (ships with <code>--super-arts-pack</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The banner is centred on the name the port draws, measured each time, so there is no stale width to keep.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="class-b">(b) Fixes and options that belong in the engine</h3>
+  <table>
+    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
+    <tbody>
+      <tr><td>Eleven flags, listed under the table</td><td><span class="status-badge sb-works">(b) carried</span></td><td>One <code>WorldToggles</code> field each (<a href="#switches">below</a>).</td></tr>
+      <tr><td>(no patcher flag) the Point Card / Lippian Flute aimed at an ally</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::enemy_item_cursor_fix</code>; the patcher has no fix for this softlock.</td></tr>
+      <tr><td>(no patcher flag) state-<code>0x51</code> HP-readout park</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::hp_readout_guard</code>; the patcher has no fix for this park.</td></tr>
+      <tr><td>(no patcher flag) a Stoned monster left shrunken by Iota</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::stone_scale_fix</code>; the patcher has no fix for this oversight.</td></tr>
+      <tr><td>(no patcher flag) the Bio Castle's west-only door</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::bio_castle_approach</code>, an enhancement: the patcher does not move the door.</td></tr>
+      <tr><td><code>--enemy-stat-scale</code></td><td><span class="status-badge sb-mostly">(b) carried, uniform</span></td><td><code>WorldToggles::enemy_stat_permille</code>; the per-stat and <code>regular:</code> / <code>boss:</code> forms are open.</td></tr>
+      <tr><td>Five flags, listed under the table</td><td><span class="status-badge sb-planned">(b) open</span></td><td>Each needs engine work (<a href="#open">ranked below</a>).</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>The eleven carried flags:</strong> <code>--shiny-seru</code>, <code>--flee-exp</code>, <code>--exp-scale</code>, <code>--gold-scale</code>, <code>--fortress-encounter-fix</code>, <code>--jewel-fix</code>, <code>--equipment-drops</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code>, <code>--enemy-attack-count</code>.</li>
+    <li><strong>The five open flags:</strong> <code>--enemy-hp-bar</code>, <code>--enemy-ally</code>, <code>--seru-trade</code>, <code>--show-super-arts</code>, <code>--oscillating-ap</code>.</li>
+  </ul>
+
+  <h3 id="class-c">(c) Disc content the engine plays as data</h3>
+  <table>
+    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
+    <tbody>
+      <tr><td><code>--drops</code>, <code>--chests</code>, <code>--steals</code>, <code>--shops</code>, <code>--casino</code>, <code>--encounters</code></td><td>(c)</td><td>Disc tables the engine parses.</td></tr>
+      <tr><td><code>--doors</code>, house and map doors, <code>--rename-location</code></td><td>(c)</td><td>Scene MAN and place-name data.</td></tr>
+      <tr><td>Monster, move, element, spell, equipment and arts record edits</td><td>(c)</td><td>Randomized or hand-set records the engine reads.</td></tr>
+      <tr><td>Prices, starting bag, level and warps; unused enemies and items; custom items</td><td>(c)</td><td>Script literals, the new-game template and content the disc carries or gains.</td></tr>
+      <tr><td><code>--super-arts-pack</code>, <code>--delilas-challenge</code>, <code>--delilas-party</code>; texture, model and translation packs</td><td>(c)</td><td>Content mods and asset replacement.</td></tr>
+    </tbody>
+  </table>
+  <p>The full per-flag table is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/gameplay-tweaks.md#classification" target="_blank" rel="noopener"><code>docs/subsystems/gameplay-tweaks.md</code></a>.</p>
+</section>
+
 <section class="doc-section" id="verification" data-doc="verification">
   <h2>How the switches are verified</h2>
   <ul class="bullets">
@@ -225,6 +273,18 @@
     <li><strong>Super Arts on the move list, oscillating AP:</strong> Battle-menu row sources.</li>
     <li><strong>Enemy ally (charm):</strong> A monster acting on the party&rsquo;s side through the round scheduler, with the victory fixup already in place.</li>
   </ol>
+</section>
+
+<section class="doc-section" id="at-a-glance" data-doc="-">
+  <h2>In the code</h2>
+  <p>Every engine switch on this page is one field of a single value that both play <a href="../reference/glossary.html#t-host">hosts</a> (the native window and the browser play page) carry.</p>
+  <dl class="kv">
+    <dt>Carrier</dt><dd><code>legaia_engine_session::session_switches::GameplayTweaks</code>, carried whole by both play hosts</dd>
+    <dt>Native window</dt><dd>At launch: the launcher&rsquo;s <em>Gameplay tweaks</em> and <em>Battle tuning</em> rows, or the <code>play-window</code> flags</dd>
+    <dt>Browser play page</dt><dd>At any time: its <em>Gameplay tweaks</em> and <em>Battle tuning</em> panels</dd>
+    <dt>Lands on</dt><dd><code>WorldToggles</code>, through <code>SessionSwitches::apply</code>; retail-faithful mode holds every switch at retail&rsquo;s value (<code>WorldToggles::pin_retail</code>)</dd>
+    <dt>Stacks with a patched disc</dt><dd>Yes: the engine&rsquo;s EXP rate multiplies a disc already patched with <code>--exp-scale</code></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

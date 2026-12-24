@@ -26,33 +26,6 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 
 <!--REGISTER-NAV:settled-->
 
-<section class="doc-section" id="overview" data-doc="how-a-thread-is-laid-out">
-  <h2>How to read this page</h2>
-  <p>A thread is one question, for example why a boss battle freezes with the camera circling, where the party's battle models come from, or which routine changes the music. A thread is settled when its answer rests on identifiable evidence: an instruction sequence, a runtime capture, or a measurement of the disc. <code>resolved</code> answers can still be wrong, so check the evidence column before relying on one.</p>
-  <p>Each area below is one table. A row gives the question, its verdict, the <a href="#grades">evidence grade</a>, and under <em>Why</em> the full answer - addresses, captures and corrections. A thread with a longer answer links to its write-up under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-settled-threads/</code> when the site is built, so this page always matches the documents. The areas are world map, battle, field, text, animation, audio, boot and rendering, followed by the project's own measuring tools.</p>
-  <dl class="kv">
-    <dt>Source of record</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/re-settled-threads.md" target="_blank" rel="noopener"><code>docs/reference/re-settled-threads.md</code></a></dd>
-    <dt>Row lifecycle</dt><dd><a href="open-rev-eng-threads.html">open</a> &rarr; settled (here) &rarr; <a href="re-do-not-re-walk.html">falsified</a> if a later reading overturns it</dd>
-    <dt>Function names</dt><dd>A <code>FUN_&lt;addr&gt;</code> in a row is described in <a href="functions.html">key functions</a></dd>
-  </dl>
-</section>
-
-<section class="doc-section" id="grades" data-doc="the-evidence-column">
-  <h2>What an evidence grade means</h2>
-  <p>Every thread is graded by what its stated evidence rests on. A thread citing more than one kind is graded by the weakest claim its conclusion depends on.</p>
-  <table>
-    <thead><tr><th>Grade</th><th>The thread cites</th></tr></thead>
-    <tbody>
-      <tr><td><span class="tag tag-done">disassembly</span></td><td>Instructions, addresses, opcode encodings, branch or store sequences read from the MIPS code. The strongest grade.</td></tr>
-      <tr><td><span class="tag tag-done">capture</span></td><td>A runtime capture: a save state, an emulator probe, a write watchpoint, a trace, or a measurement taken off the disc.</td></tr>
-      <tr><td><span class="tag tag-partial">decompiled-C</span></td><td>Ghidra's C output, a <code>FUN_x(...)</code> call signature, a Ghidra label, or a claim about store order / count / a boolean operator with no instruction behind it.</td></tr>
-      <tr><td><span class="tag tag-partial">inference</span></td><td>Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited.</td></tr>
-    </tbody>
-  </table>
-  <p><code>decompiled-C</code> marks a claim that nobody has yet confirmed against the instructions; it does not mean the claim is wrong. Three kinds of claim carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>.</p>
-  <p>A <code>disassembly</code> grade needs the instruction addresses in its cell. A row that names a function and a behaviour without an address should be treated as unchecked. Re-audits of such rows have found a "nothing increments it" beside an add-one, a "neither subtracts HP" beside two HP stores, and a pad test in a gap in a function dump. A checked row gives the addresses that prove it.</p>
-</section>
-
 <section class="doc-section" id="subjects" data-doc="index-by-subject">
   <h2>Find a subject</h2>
   <p>Press a word to show only the threads that mention it, or type your own in the box below. An address (<code>8001ADA4</code>), a scene name (<code>town01</code>) or a monster's name also works.</p>
@@ -101,6 +74,33 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 
 <!--REGISTER:settled-->
 
+<section class="doc-section" id="overview" data-doc="how-a-thread-is-laid-out">
+  <h2>How to read this page</h2>
+  <p>A thread is one question, for example why a boss battle freezes with the camera circling, where the party's battle models come from, or which routine changes the music. A thread is settled when its answer rests on identifiable evidence: an instruction sequence, a runtime capture, or a measurement of the disc. <code>resolved</code> answers can still be wrong, so check the evidence column before relying on one.</p>
+  <p>Each area above is one table. A row gives the question, its verdict, the <a href="#grades">evidence grade</a>, and under <em>Why</em> the full answer - addresses, captures and corrections. A thread with a longer answer links to its write-up under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-settled-threads/</code> when the site is built, so this page always matches the documents. The areas are world map, battle, field, text, animation, audio, boot and rendering, followed by the project's own measuring tools.</p>
+  <dl class="kv">
+    <dt>Source of record</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/re-settled-threads.md" target="_blank" rel="noopener"><code>docs/reference/re-settled-threads.md</code></a></dd>
+    <dt>Row lifecycle</dt><dd><a href="open-rev-eng-threads.html">open</a> &rarr; settled (here) &rarr; <a href="re-do-not-re-walk.html">falsified</a> if a later reading overturns it</dd>
+    <dt>Function names</dt><dd>A <code>FUN_&lt;addr&gt;</code> in a row is described in <a href="functions.html">key functions</a></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="grades" data-doc="the-evidence-column">
+  <h2>What an evidence grade means</h2>
+  <p>Every thread is graded by what its stated evidence rests on. A thread citing more than one kind is graded by the weakest claim its conclusion depends on.</p>
+  <table>
+    <thead><tr><th>Grade</th><th>The thread cites</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag tag-done">disassembly</span></td><td>Instructions, addresses, opcode encodings, branch or store sequences read from the MIPS code. The strongest grade.</td></tr>
+      <tr><td><span class="tag tag-done">capture</span></td><td>A runtime capture: a save state, an emulator probe, a write watchpoint, a trace, or a measurement taken off the disc.</td></tr>
+      <tr><td><span class="tag tag-partial">decompiled-C</span></td><td>Ghidra's C output, a <code>FUN_x(...)</code> call signature, a Ghidra label, or a claim about store order / count / a boolean operator with no instruction behind it.</td></tr>
+      <tr><td><span class="tag tag-partial">inference</span></td><td>Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited.</td></tr>
+    </tbody>
+  </table>
+  <p><code>decompiled-C</code> marks a claim that nobody has yet confirmed against the instructions; it does not mean the claim is wrong. Three kinds of claim carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>.</p>
+  <p>A <code>disassembly</code> grade needs the instruction addresses in its cell. A row that names a function and a behaviour without an address should be treated as unchecked. Re-audits of such rows have found a "nothing increments it" beside an add-one, a "neither subtracts HP" beside two HP stores, and a pad test in a gap in a function dump. A checked row gives the addresses that prove it.</p>
+</section>
+
 <section class="doc-section" id="see-also" data-doc="related-pages">
   <h2>See also</h2>
   <div class="see-also">
@@ -123,6 +123,7 @@ details.reg-writeup > summary { font-size: 0.9rem; }
   var rows = Array.prototype.slice.call(document.querySelectorAll('.reg-table tbody tr'));
   var areas = Array.prototype.slice.call(document.querySelectorAll('.reg-area'));
   rows.forEach(function (r) { r._t = r.textContent.toLowerCase(); });
+  var byFilter = [];
   function apply() {
     var terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     var shown = 0;
@@ -131,9 +132,12 @@ details.reg-writeup > summary { font-size: 0.9rem; }
       r.classList.toggle('reg-hide', !ok);
       if (ok) shown++;
     });
+    byFilter.splice(0).forEach(function (f) { f.open = false; });
     areas.forEach(function (a) {
       var any = !terms.length || a.querySelector('.reg-table tbody tr:not(.reg-hide)');
       a.classList.toggle('reg-empty', !any);
+      var fold = a.querySelector('.reg-fold');
+      if (fold && terms.length && any && !fold.open) { fold.open = true; byFilter.push(fold); }
     });
     count.textContent = terms.length ? shown + ' of ' + rows.length + ' threads' : rows.length + ' threads';
   }
@@ -148,3 +152,4 @@ details.reg-writeup > summary { font-size: 0.9rem; }
   apply();
 })();
 </script>
+<script src="../js/moved-ids.js"></script>

@@ -164,7 +164,7 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
         .into_iter()
         .filter(|&n| {
             let rec = game_anchors::u32_at(ram, n + 0x48);
-            (live(n) || (cones && cone_killed_on_screen(ram, n, lag)))
+            (live(n) || ((cones || glows) && part_killed_on_screen(ram, n, lag)))
                 && SLOT_B.contains(&rec)
                 && (per_pass.contains(&rec)
                     || (cones && ELEMENT_CHANGE_CONE_RECORDS.contains(&rec))
@@ -183,9 +183,9 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
             } else {
                 &[]
             };
-            // A cone its program killed on the pass before the RAM's stopped
+            // A part its program killed on the pass before the RAM's stopped
             // ticking there: its words are that pass's, one step short of
-            // the lag ([`cone_killed_on_screen`]), and its level, however it
+            // the lag ([`part_killed_on_screen`]), and its level, however it
             // stands on the clamp, is taken back the rest.
             let killed = game_anchors::u32_at(ram, n + 0x10) & 0x8 != 0;
             let lag = if killed {
@@ -267,9 +267,14 @@ fn killed_pass_step(ram: &[u8]) -> i32 {
     i32::from(pass_steps(ram)[0])
 }
 
-/// Whether Element Change cone `node` (one of
+/// The Rogue strikes' ray (PROT 0964, `FUN_801F8BF8` arm 1): four a volley,
+/// a volley every twelve vsyncs.
+const ROGUE_STRIKE_RAY: u32 = 0x801F_9008;
+
+/// Whether an Element Change cone (one of
 /// [`ELEMENT_CHANGE_CONE_RECORDS`](legaia_engine_cast::cast_module_camera::ELEMENT_CHANGE_CONE_RECORDS)
-/// past the emitter) is dead in the RAM but drew on the displayed frame.
+/// past the emitter) or a Rogue strike's ray ([`ROGUE_STRIKE_RAY`]) is dead
+/// in the RAM but drew on the displayed frame.
 ///
 /// Each cone's program fades it out at `+0x90 = 512` (`64` a vsync) and kills
 /// it when its last wait runs out, the oldest cone of the fan first, one every
@@ -286,15 +291,22 @@ fn killed_pass_step(ram: &[u8]) -> i32 {
 /// short of the lag, the still draws retail's frame pixel for pixel, where a
 /// level one vsync of fade either side of `0xF00` leaves it well short.
 ///
-/// A dead cone counts while the lag reaches past its death pass, its wait
+/// A ray narrows at `+0xCA = -96` (`12` a vsync) over its last wait and dies
+/// at width `0`. `battle_rugi_rogue_rogue_thunder_mid_cast` and
+/// `battle_rugi_rogue_rogue_flame_mid_cast` hold a volley of four dead on
+/// wait `-8` beside five live ones, `96` of wait apart; the frame on screen
+/// drew the four a pass before they closed.
+///
+/// A dead part counts while the lag reaches past its death pass, its wait
 /// inside the one pass's countdown (`8` a vsync).
-fn cone_killed_on_screen(ram: &[u8], node: u32, lag: i32) -> bool {
+fn part_killed_on_screen(ram: &[u8], node: u32, lag: i32) -> bool {
     use legaia_engine_cast::cast_module_camera::ELEMENT_CHANGE_CONE_RECORDS;
     let step = killed_pass_step(ram);
     let wait = i32::from(game_anchors::i16_at(ram, node + 0x54));
+    let rec = game_anchors::u32_at(ram, node + 0x48);
     game_anchors::u32_at(ram, node + 0x0C) == PART_TICK
         && game_anchors::u32_at(ram, node + 0x10) & 0x8 != 0
-        && ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&game_anchors::u32_at(ram, node + 0x48))
+        && (ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&rec) || rec == ROGUE_STRIKE_RAY)
         && lag > step
         && (-8 * step..=0).contains(&wait)
 }
@@ -1063,14 +1075,25 @@ const GHOST_RING_ID_MIN: u8 = 0x11;
 /// bits the stamp filled. `battle_menu_rugi_barra_retail` stands `35` vsyncs
 /// past the round-end regen's cue: Vahn's lanes hold `743 / 743 / 280` (his
 /// yellow `1023 / 1023 / 0`), Gala's blue `743`.
+///
+/// A body felled on the RAM's own pass has its death arm raised (`+0x21C ==
+/// 2`) and not yet run: that arm stores the blend `0x1000` every time
+/// (`sw s3,0xc(s1)` at `0x80050240`), so any other blend is the decay arm's
+/// last word and dates the displayed frame as before.
+/// `minigame_muscle_dome_retail_tornado_flame` holds `0x940` there, six
+/// vsyncs past the `0xA00` on screen.
 pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u16, Option<u32>)> {
     const NEUTRAL: u32 = 0x2008_0200;
     const FLASH: u32 = 0x2000;
     let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
-    if !in_ram(p) || game_anchors::u8_at(ram, p + 0x21C) != 0 {
+    if !in_ram(p) {
         return None;
     }
     let blend = game_anchors::u32_at(ram, p + 0x0C);
+    let felled = game_anchors::u8_at(ram, p + 0x21C) == 2 && blend != 0x1000;
+    if game_anchors::u8_at(ram, p + 0x21C) != 0 && !felled {
+        return None;
+    }
     let word = game_anchors::u32_at(ram, p + 0x04);
     // A dim let go eases home with no blend left, its lanes feeding the
     // distance fade (`zora_glare_petrify_post`: three seats on `280`, the

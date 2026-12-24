@@ -24,6 +24,7 @@ const ARMED_RECORD: u32 = 0x8007_B450;
 const INCENSE_NOTICE_RECORD: u32 = 0x801F_2278;
 
 /// Everything read off one retail state.
+#[derive(Clone)]
 pub struct RetailObs {
     pub scene: String,
     /// `0x80084540`: the raw CDNAME define of the scene actually loaded.
@@ -194,6 +195,19 @@ pub struct RetailObs {
     /// The field-VM contexts the state holds
     /// ([`crate::retail_compare_script`]).
     pub scripts: crate::retail_compare_script::RetailScripts,
+    /// The flat indices of the record contexts ahead of the ambient emitter
+    /// on actor list `0` ([`records_ahead_of_emitter`]).
+    pub records_ahead_of_emitter: Vec<u16>,
+    /// A screen-effect widget is linked behind a record context on actor
+    /// list `0` ([`widget_behind_records`]).
+    pub widget_behind_records: bool,
+    /// The flat indices of actor list `2`'s contexts in link order.
+    pub placement_link_order: Vec<u16>,
+    /// The credits latch (`_DAT_8007B9B8`): the ending theme is up and the
+    /// chain's loads poll no track.
+    pub credits_latch: bool,
+    /// The field-BGM source `0x8007052C` is open (`_DAT_80070534`).
+    pub field_bgm_open: bool,
     /// The field VM's script-counter slot table (`0x801C6460`, signed
     /// halfwords). It sits outside the save window, so the card-load seed
     /// cannot restore it; scripts keep timers in it (the door-fade
@@ -300,6 +314,10 @@ pub struct RetailObs {
     /// counter `_DAT_8007B858`, the loader's member `gp+0xA7C` and section
     /// `gp+0xA68`. Field and world-map states only.
     pub battle_prestage: Option<[u8; 5]>,
+    /// The seek-ahead starter's stage word `0x8007B9C8` while the busy byte
+    /// `0x8007B648` still reads the `0x80` it armed (`FUN_80019794` restarts
+    /// on any other).
+    pub xa_seek_stage: Option<u8>,
     /// Sectors the CD driver's read in flight asked for (`gp+0x97C`,
     /// `0x8007BC94`): equal to [`Self::cd_read_sectors_left`] while none has
     /// arrived, so the read still has its first-sector latency to run.
@@ -369,6 +387,21 @@ pub struct RetailObs {
     /// The live ambient parts' move-VM program words ([`retail_part_vm`]),
     /// which the walk film seats so the parts' waits run in retail's phase.
     pub part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// The options screen's nine config words, which a card load restores.
+    pub options: Option<legaia_save::card::RetailOptions>,
+    /// The script runner's yielded latch `DAT_80073F02` (`lbu v0,0x3f02(v1)`
+    /// at `0x80039F1C`): a film that opens inside a record owes the release
+    /// hold when the record ends.
+    pub script_yield_latch: bool,
+    /// The live sheets whole ([`super::seeds::retail_whole_parts`]), for a
+    /// film whose seed holds no part of their record.
+    pub whole_parts: Vec<legaia_engine_core::world::ambient::AmbientPartSeed>,
+    /// The keyframe-pose parts' pose blocks
+    /// ([`super::seeds::retail_part_keyframes`]), seated with [`Self::part_vm`].
+    pub part_keyframes: Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>,
+    /// The CLUT-walk actors ([`super::seeds::retail_clut_walk`]), which the
+    /// film's window stands its own walkers on.
+    pub clut_walk: legaia_engine_scene::clut_walk_anim::ClutWalkSeat,
     /// A battle state's field ambient parts as the battle parked them
     /// ([`retail_stashed_part_vm`]), handed to the child as
     /// `LEGAIA_DIAG_RETURN_PART_VM` and seated on the field's first frame
@@ -390,6 +423,9 @@ pub struct RetailObs {
     /// place-name banner a door leaves up - for a field state, handed to the
     /// image child as `LEGAIA_SEAT_BALLOON` (`none` when it drew none).
     pub balloon: Option<Option<legaia_engine_dialog::text_balloon::TextBalloon>>,
+    /// The same balloon where the state's own instant holds it
+    /// ([`super::seeds::retail_live_balloon`]), for a film.
+    pub live_balloon: Option<legaia_engine_dialog::text_balloon::TextBalloon>,
     /// The Incense wear-off notice is up: the field overlay's notice record
     /// ([`INCENSE_NOTICE_RECORD`]) is the armed entry context
     /// `_DAT_8007B450`. Handed to the image child as
@@ -399,6 +435,10 @@ pub struct RetailObs {
     /// ([`retail_scroll_rects`]), handed to the image child as a
     /// `LEGAIA_SEAT_VRAM_RECTS` file.
     pub scroll_rects: Vec<SeededVramRect>,
+    /// The live scroller rects as the state's VRAM holds them, not
+    /// taken back to the displayed frame: a film stands on the state's own
+    /// instant.
+    pub scroll_rects_now: Vec<SeededVramRect>,
     /// The dance hall's captured palettes ([`retail_cell_sources`]), handed to
     /// the image child as a `LEGAIA_SEAT_CELL_SOURCES` file.
     pub cell_sources: Vec<SeededVramRect>,
@@ -559,6 +599,9 @@ pub struct RetailObs {
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_PLAY_CLOCK`.
     pub play_counter: Option<u32>,
+    /// The play counter's own word at the save, for a film's seat: it moves
+    /// a frame step at the end of each game frame (`FUN_80016B6C`).
+    pub play_word: u32,
     /// The player's heading `+0x26` (retail space, `0` = -Z), when it still
     /// equals the arrival facing `_DAT_80073EFC` the entry script's `4C 3A`
     /// gave it; `None` once the pad has turned the player.
@@ -594,6 +637,9 @@ pub struct RetailObs {
     /// sidecar with `tint` rows: a blend the RAM's pass holds spent, in place
     /// of `ram_read::displayed_tint_blend`'s reading of the RAM.
     pub displayed_tints: Vec<super::displayed_sidecar::TintRow>,
+    /// Where that pass drew each battle seat's body, from a sidecar with
+    /// `body` rows, in place of the walk-backs off the RAM's rings.
+    pub displayed_bodies: Vec<super::displayed_sidecar::BodyRow>,
 }
 
 /// One field actor's heading as a retail state holds it.
@@ -852,6 +898,9 @@ impl RetailObs {
                     game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
                 ]
             }),
+            xa_seek_stage: (matches!(class, StateClass::Field)
+                && game_anchors::u8_at(ram, 0x8007_B648) == 0x80)
+                .then(|| game_anchors::u32_at(ram, 0x8007_B9C8).min(4) as u8),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
@@ -871,6 +920,9 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            live_balloon: (class == StateClass::Field)
+                .then(|| super::seeds::retail_live_balloon(ram))
+                .flatten(),
             balloon: (class == StateClass::Field)
                 .then(|| retail_balloon(ram))
                 .flatten(),
@@ -887,6 +939,23 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            options: ram
+                .get(0x8_4140..)
+                .and_then(legaia_save::card::read_retail_options),
+            script_yield_latch: ram.get(0x7_3F02).is_some_and(|b| *b != 0),
+            whole_parts: if matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat
+            {
+                super::seeds::retail_whole_parts(ram)
+            } else {
+                Vec::new()
+            },
+            part_keyframes: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                super::seeds::retail_part_keyframes(ram)
+            } else {
+                Vec::new()
+            },
+            clut_walk: Default::default(),
             return_part_vm: Vec::new(),
             return_streams: Vec::new(),
             return_field: RetailStashedField::default(),
@@ -896,6 +965,7 @@ impl RetailObs {
                 Vec::new()
             },
             scroll_rects: Vec::new(),
+            scroll_rects_now: Vec::new(),
             cell_sources: if class == StateClass::Minigame {
                 retail_cell_sources(ram)
             } else {
@@ -1063,6 +1133,15 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            records_ahead_of_emitter: records_ahead_of_emitter(ram),
+            widget_behind_records: widget_behind_records(ram),
+            placement_link_order: actor_list(ram, 0x8007_C354)
+                .into_iter()
+                .filter(|n| n.0 == 0x8003_BC08)
+                .map(|n| n.1)
+                .collect(),
+            credits_latch: ram.get(0x7_B9B8..0x7_B9BC).is_some_and(|w| w != [0; 4]),
+            field_bgm_open: ram.get(0x7_0534..0x7_0538).is_some_and(|w| w != [0; 4]),
             object_exempt: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_object_exempt_bits(ram)
             } else {
@@ -1093,6 +1172,7 @@ impl RetailObs {
             .then(|| retail_cursor_timers(ram)),
             play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
                 .then(|| retail_play_counter(ram)),
+            play_word: game_anchors::u32_at(ram, 0x8008_4570),
             // Only while the player still faces the way the entry stood it:
             // after a pad turn the heading is walk history the seat does
             // not replay.
@@ -1136,6 +1216,7 @@ impl RetailObs {
             displayed: None,
             displayed_actors: Vec::new(),
             displayed_tints: Vec::new(),
+            displayed_bodies: Vec::new(),
         };
         // A walking capture's frame is two passes old ([`super::walk_rewind`]);
         // a focus off the player is a poked or script-carried seat, which
@@ -1234,6 +1315,100 @@ pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) ->
 /// The field talk controller's handler (`FUN_801D27E0`, the leader swap).
 pub const TALK_CONTROLLER_HANDLER: u32 = 0x801D_27E0;
 
+/// Stand the records the state's scene load spawned ahead of the ambient
+/// emitter, as the state's list holds them ([`records_ahead_of_emitter`]),
+/// and the placements in the state's own link order.
+/// A harness seat: the seed installs them after the load.
+pub fn seat_emitter_order(session: &mut NativeSession, retail: &RetailObs) {
+    let world = &mut session.host.world;
+    if retail.widget_behind_records {
+        world.field_vm.widget_linked_tick = Some(u64::MAX);
+    }
+    let Some(man) = world.field_vm.channels_man.clone() else {
+        return;
+    };
+    let Ok(file) = legaia_scene_formats::man_section::parse(&man) else {
+        return;
+    };
+    let [n0, n1, _] = file.header.partition_counts.map(|n| n.max(0) as usize);
+    let order: Vec<usize> = retail
+        .placement_link_order
+        .iter()
+        .filter_map(|&f| usize::from(f).checked_sub(n0))
+        .filter(|&i| i < n1)
+        .collect();
+    world.seat_placement_link_order(&order);
+    for &flat in &retail.records_ahead_of_emitter {
+        let Some((start, _, len)) = usize::from(flat).checked_sub(n0 + n1).and_then(|i| {
+            legaia_scene_formats::field_disasm::partition_record_span(&file, &man, 2, i)
+        }) else {
+            continue;
+        };
+        let body = &man[start..start + len];
+        for tl in world
+            .cutscene
+            .timeline
+            .iter_mut()
+            .chain(&mut world.field_vm.helper_contexts)
+            .filter(|tl| tl.bytecode.as_slice() == body)
+        {
+            tl.ahead_of_emitter = true;
+        }
+    }
+}
+
+/// The record contexts (tick word `FUN_8003BC08`) list `0` holds ahead of
+/// the ambient emitter (`FUN_801D6058`), by the flat index at `+0x50`: the
+/// ones the scene's load spawned. Empty without an emitter on the list.
+fn records_ahead_of_emitter(ram: &[u8]) -> Vec<u16> {
+    let mut ahead = Vec::new();
+    for (tick, flat) in actor_list_0(ram) {
+        match tick {
+            0x801D_6058 => return ahead,
+            0x8003_BC08 => ahead.push(flat),
+            _ => {}
+        }
+    }
+    Vec::new()
+}
+
+/// Whether list `0` holds one of the four screen-effect widgets (mask,
+/// sprite, panel, letterbox) behind a record context.
+fn widget_behind_records(ram: &[u8]) -> bool {
+    use legaia_engine_field::actor_handler as h;
+    let widgets = [
+        h::VA_SCREEN_SPRITE,
+        h::VA_SCREEN_MASK,
+        h::VA_SCREEN_PANEL,
+        h::VA_SCREEN_LETTERBOX,
+    ];
+    actor_list_0(ram)
+        .into_iter()
+        .skip_while(|n| n.0 != 0x8003_BC08)
+        .any(|n| widgets.contains(&n.0))
+}
+
+/// The nodes of actor list `0` (`_DAT_8007C34C`), as [`actor_list`].
+fn actor_list_0(ram: &[u8]) -> Vec<(u32, u16)> {
+    actor_list(ram, 0x8007_C34C)
+}
+
+/// The nodes of the actor list headed at `head`, in walk order: each one's
+/// tick word (`+0x0C`) and flat index (`+0x50`).
+fn actor_list(ram: &[u8], head: u32) -> Vec<(u32, u16)> {
+    let word = |va: u32| {
+        let at = (va & 0x1F_FFFF) as usize;
+        ram.get(at..at + 4)
+            .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let (mut node, mut nodes) = (word(head), Vec::new());
+    while node >> 24 == 0x80 && nodes.len() < 512 {
+        nodes.push((word(node + 0x0C), word(node + 0x50) as u16));
+        node = word(node);
+    }
+    nodes
+}
+
 /// Seat the field talk controller a save holds alive
 /// ([`RetailObs::talk_controller`]): the seed's replay starts after the
 /// op-`0x43` sub-`2` arm that spawned it, so without it the swap a script
@@ -1285,7 +1460,10 @@ pub fn prestage_read_left_at_save(retail: &RetailObs) -> u32 {
 
 /// Seat the battle pre-stage on the state's words, with the read in flight
 /// its own when the machine stands on a poll of it (stage `1`, or loader
-/// state `2`, `7` or `9`): [`prestage_read_left_at_save`]. A harness seat;
+/// state `2`, `7` or `9`) or a seek-ahead's stage `1` does: the starter's
+/// stage `0` parks the loader over a read it leaves running, and waits it
+/// out (`garmel_zeto_defeat_pre_line`, five vsyncs into a six-sector
+/// section): [`prestage_read_left_at_save`]. A harness seat;
 /// `LEGAIA_RC_NO_PRESTAGE_SEAT=1` keeps the seed's, which its replayed field
 /// entry armed.
 pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
@@ -1295,7 +1473,8 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
     let Some([stage, loader, settle, member, section]) = retail.battle_prestage else {
         return;
     };
-    let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9));
+    let parked_over = retail.xa_seek_stage == Some(1);
+    let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9)) || parked_over;
     let read_left = if polling {
         prestage_read_left_at_save(retail).min(0xFFFF) as u16
     } else {
@@ -1391,6 +1570,11 @@ impl RetailObs {
     /// count is time since the effect was seated - for the Mystic Shield's
     /// page scroller (`0x80078720`), an earlier turn the replay never runs.
     pub(super) fn seat_scroll_rects(&mut self, ram: &[u8], vram: Option<&[u8]>) {
+        if let Some(v) = vram
+            && matches!(self.class, StateClass::Field | StateClass::WorldMap)
+        {
+            self.clut_walk = super::seeds::retail_clut_walk(ram, v);
+        }
         // The field the battle returns to keeps its ambient parts parked in
         // VRAM ([`retail_stashed_part_vm`]).
         if let Some(v) = vram
@@ -1444,6 +1628,7 @@ impl RetailObs {
             )
         {
             self.scroll_rects = retail_scroll_rects(ram, v);
+            self.scroll_rects_now = retail_scroll_rects_lagged(ram, v, 0);
             self.panel = retail_panel(ram);
             self.sprite_widgets = retail_has_sprite_widget(ram);
             self.sprite_seats = retail_sprite_seats(ram);
@@ -2015,7 +2200,7 @@ impl RetailObs {
             player_battle: true,
             ..Default::default()
         };
-        let _landing = session.resume_save(save, &self.scene, &opts);
+        super::save_flags::resume_state(&mut session, save, &self.scene, &opts);
         let block = &session.host.world.terrain.map_region_block;
         let Some(table) = RegionTable::parse(block) else {
             return false;
@@ -2140,6 +2325,7 @@ impl RetailObs {
         if self.class == StateClass::Battle {
             self.displayed = Some(d);
             self.displayed_tints = sidecar.displayed_tints(&d);
+            self.displayed_bodies = sidecar.displayed_bodies(&d);
             return;
         }
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
@@ -2550,6 +2736,31 @@ pub fn read_retail(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
     })
 }
 
+/// Write `ADDR:WIDTH:VALUE` entries (hex address, a width of 1, 2 or 4,
+/// decimal value) into a state's RAM, the words the film's recorder pokes on
+/// its first vsync (`LEGAIA_RAM_POKE`), so both sides start on them.
+fn poke_ram(ram: &mut [u8], pokes: &str) -> Result<()> {
+    for poke in pokes.split(',').filter(|p| !p.is_empty()) {
+        let bad = || anyhow::anyhow!("RAM poke {poke:?} is not ADDR:WIDTH:VALUE");
+        let mut it = poke.split(':');
+        let (Some(at), Some(width), Some(value), None) =
+            (it.next(), it.next(), it.next(), it.next())
+        else {
+            return Err(bad());
+        };
+        let at = u32::from_str_radix(at, 16).map_err(|_| bad())? as usize & 0x1F_FFFF;
+        let width: usize = width.parse().map_err(|_| bad())?;
+        let value: u32 = value.parse().map_err(|_| bad())?;
+        if !matches!(width, 1 | 2 | 4) {
+            return Err(bad());
+        }
+        ram.get_mut(at..at + width)
+            .ok_or_else(bad)?
+            .copy_from_slice(&value.to_le_bytes()[..width]);
+    }
+    Ok(())
+}
+
 fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
     match entry.emulator {
         "mednafen" => {
@@ -2587,7 +2798,10 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             Ok(obs)
         }
         _ => {
-            let (st, gpu) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, scus)?;
+            let (mut st, gpu) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, scus)?;
+            if let Ok(pokes) = std::env::var("LEGAIA_SEAT_WALK_RAM") {
+                poke_ram(st.main_ram_mut(), &pokes)?;
+            }
             let frame = gpu
                 .as_ref()
                 .and_then(|g| display_frame(st.main_ram(), &g.vram, g.display_crop_rect()));

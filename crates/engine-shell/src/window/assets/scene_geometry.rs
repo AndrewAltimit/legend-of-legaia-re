@@ -115,8 +115,15 @@ pub(super) struct SceneGeometry {
             Vec<Option<legaia_tmd::mesh::LitVertex>>,
         ),
     >,
+    /// `meshes` index -> the shell of a sky mesh
+    /// (`PlayWindowApp::field_sky_shells`).
+    pub(super) sky_shells:
+        std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>,
     pub(super) posed_placement_meshes: PosedPlacementMeshes,
     pub(super) posed_tmds: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    /// The light samples of each posed mesh in its rest pose, parallel to
+    /// `posed_tmds`.
+    pub(super) posed_emitters: Vec<Vec<legaia_render_kernels::scene_lighting::EmitterSample>>,
     pub(super) world_map_hf: Option<UploadedVramMesh>,
     /// The CPU copy the visible-tile crop re-uploads a cropped index
     /// list from (`ground_crop` in `handle_redraw`).
@@ -138,8 +145,10 @@ impl SceneGeometry {
             tmd_vram_emitters: vec![Vec::new(); tmd_count],
             tmd_color_emitters: vec![Vec::new(); tmd_count],
             lit_sources: std::collections::HashMap::new(),
+            sky_shells: std::collections::HashMap::new(),
             posed_placement_meshes: PosedPlacementMeshes::new(),
             posed_tmds: Vec::new(),
+            posed_emitters: Vec::new(),
             world_map_hf: None,
             ground_src: None,
             ground_census: None,
@@ -257,6 +266,7 @@ impl PlayWindowApp {
             tmd_vram_emitters,
             tmd_color_emitters,
             lit_sources,
+            sky_shells,
             ..
         } = geo;
         // The CPU half of every mesh's build runs in parallel - each reads
@@ -346,6 +356,9 @@ impl PlayWindowApp {
                     {
                         lit_sources.insert(meshes.len(), (vmesh.clone(), lit_vertices));
                     }
+                    if let Some(shell) = legaia_engine_scene::scene_assembly::sky_shell(&vmesh) {
+                        sky_shells.insert(meshes.len(), shell);
+                    }
                     tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
                     census.resize(meshes.len(), None);
                     census.push(mesh_census(&vmesh));
@@ -390,6 +403,7 @@ impl PlayWindowApp {
             lit_sources,
             posed_placement_meshes,
             posed_tmds,
+            posed_emitters,
             ..
         } = geo;
         if let Some(bundle) = scene_bundle {
@@ -431,9 +445,29 @@ impl PlayWindowApp {
                 // Same hybrid coplanar resolution as the static env
                 // meshes above (and the web `build_hybrid_env_mesh_posed`).
                 legaia_tmd::mesh::resolve_hybrid(&mut vmesh, &mut cmesh);
-                legaia_render_kernels::scene_lighting::tag_emissive_meshes(
+                let curated = legaia_render_kernels::scene_lighting::tag_emissive_meshes(
                     &rtmd.raw, &mut vmesh, &mut cmesh, &res.vram,
                 );
+                // A posed prop's lamps light the scene as a static one's do.
+                let mut emitters = legaia_render_kernels::scene_lighting::vram_mesh_emitters(
+                    &vmesh.positions,
+                    &vmesh.cba_tsb,
+                    &vmesh.colors,
+                    &vmesh.indices,
+                    Some((&res.vram, &vmesh.uvs)),
+                );
+                emitters.extend(legaia_render_kernels::scene_lighting::color_mesh_emitters(
+                    &cmesh.positions,
+                    &cmesh.colors,
+                    &cmesh.blend,
+                    &cmesh.indices,
+                ));
+                emitters.extend(
+                    curated
+                        .as_ref()
+                        .map(legaia_render_kernels::scene_lighting::curated_mesh_sample),
+                );
+                posed_emitters.push(emitters);
                 // Retain the raw TMD so the draw pass can re-pose this prop
                 // at whatever frame its clip is on.
                 let mut slot = PosedMesh {
@@ -518,9 +552,15 @@ impl PlayWindowApp {
             ..
         } = geo;
         if let Some(scene) = self.session.host.scene.as_ref()
-            && let Ok(Some(hf)) = scene.walk_heightfield(&self.session.host.index)
+            && let Ok(Some(mut hf)) = scene.walk_heightfield(&self.session.host.index)
             && !hf.indices.is_empty()
         {
+            // The sea past the map's edge, which a wide map display reaches
+            // (the play page's call too).
+            if legaia_engine_scene::scene::is_world_map_scene(&scene.name) && !self.retail_session()
+            {
+                legaia_engine_scene::sea_apron::extend(&mut hf);
+            }
             let vmesh = heightfield_to_vram_mesh(&hf);
             // Each vertex also carries its cell's four corners, so the
             // overworld draws the cell at its ordering-table bucket's

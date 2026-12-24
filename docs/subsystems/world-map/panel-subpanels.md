@@ -225,7 +225,7 @@ row's 3-byte key, then seeks the row whose `FUN_8003CE9C(row + 0xC)` matches the
 
 `FUN_801E9F64` (659 bytes, `overlay_world_map_walk_801e9f64.txt`) is the **input** half of the dev
 menu: a 20-case dispatcher on `ctx[+0x9e] - 3` (table `0x801CF294`). Each case edits one row's
-value from the newly-pressed mask `_DAT_8007BB84` (Right `0x2000` up, Left `0x8000` down). The
+value from the cursor word `_DAT_8007BB84` ([edges and repeat](panel-actors.md#pad-words); Right `0x2000` up, Left `0x8000` down). The
 counter `_DAT_8007B6D0` wraps in a 12-bit ring, the rate `_DAT_801F2E8C` clamps to `[1, 255]`, the
 BGM index `_DAT_801F2E90` cycles the sentinel-terminated (`0x58`) table at `0x801F2E94`, and later
 arms poke per-character party records. Port: the two integer bounding kernels and the pad-edge

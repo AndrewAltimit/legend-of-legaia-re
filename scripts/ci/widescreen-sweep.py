@@ -38,6 +38,9 @@ REPO = Path(__file__).resolve().parents[2]
 # draws it whole, three times the frame time for the same answers.
 LINES = 480
 SHAPE = 1592 / 720
+# The clear colour a sweep draws on (`LEGAIA_DIAG_CLEAR_RGB`): no scene holds it,
+# so a pixel of this colour is one nothing drew to.
+MARK = (255, 0, 255)
 # A pixel differs when a channel moves by more than this; the enhanced
 # lighting's own differences (a lamp past the 4:3 edge) stay mostly under it.
 STEP = 24
@@ -200,7 +203,14 @@ def measure(frames: dict[str, Path]) -> dict:
     wide = load(frames["wide"])
     h, w, _ = wide.shape
     x0, x1 = column(w, h, 4 / 3)
-    lit = wide.max(2) > 2
+    undrawn = (np.abs(wide - np.array(MARK)).max(2) <= 4)
+    gap = [round(float(p.mean()), 4) for p in (undrawn[:, :x0], undrawn[:, x0:x1], undrawn[:, x1:])]
+    # The largest share of the frame's 16-pixel blocks that hold one flat
+    # colour: a black frame, or a lens buried in one polygon.
+    b = wide[: h // 16 * 16, : w // 16 * 16].reshape(h // 16, 16, w // 16, 16, 3)
+    flat16 = round(float((np.ptp(b, axis=(1, 3)).max(2) <= 6).mean()), 4)
+    dark = round(float((wide.max(2) <= 6).mean()), 4)
+    lit = (wide.max(2) > 2) & ~undrawn
     void = [round(float(1 - p.mean()), 4) for p in (lit[:, :x0], lit[:, x0:x1], lit[:, x1:])]
     # A row of one colour across a whole margin that the column beside it does
     # not carry on: a primitive stretched to the widened edge.
@@ -210,7 +220,8 @@ def measure(frames: dict[str, Path]) -> dict:
         flat = (np.ptp(m, axis=1).max(1) <= 2) & (m.max((1, 2)) > 2) & (np.ptp(b, axis=1).max(1) > 8)
         streak = max(streak, float(flat.mean()))
     return dict(n43=twin(load(frames["4x3"]), wide, 4 / 3), n169=twin(load(frames["16x9"]), wide, 16 / 9),
-                again=bool((load(frames["again"]) != wide).any()), void=void, streak=round(streak, 4))
+                again=bool((load(frames["again"]) != wide).any()), void=void,
+                gap=gap, flat=flat16, dark=dark, streak=round(streak, 4))
 
 
 def suspicion(m: dict) -> dict[str, float]:
@@ -221,16 +232,20 @@ def suspicion(m: dict) -> dict[str, float]:
         "cull-edge": max(m["n169"]["core"] / 0.001, m["n169"]["edge"] / 0.05),
         "void": (max(left, right) - mid) / 0.25 if mid < 0.5 else 0.0,
         "streak": m["streak"] / 0.05,
+        "gap": max(m["gap"]) / 0.01,
+        "flat": (m["flat"] - m["dark"]) / 0.6,
+        "dark": m["dark"] / 0.98,
     }
 
 
-def run_case(exe: Path, c: dict, out: Path, lines: int) -> tuple[object, float]:
+def run_case(exe: Path, c: dict, out: Path, lines: int, shape: float, layout: str) -> tuple[object, float]:
     d = out / c["name"]
     d.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "XMODIFIERS": "@im=none", "LEGAIA_CAPTURE_NO_PRESENT": "1",
-           "LEGAIA_SCREENSHOT_WINDOW": f"{round(lines * SHAPE / 2) * 2}x{lines}", **c["env"]}
+           "LEGAIA_DIAG_CLEAR_RGB": "%02x%02x%02x" % MARK,
+           "LEGAIA_SCREENSHOT_WINDOW": f"{round(lines * shape / 2) * 2}x{lines}", **c["env"]}
     cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=24G", str(exe), "play-window", "--no-audio",
-           *c["args"], "--aspect", "window", "--ui-layout", "original", "--screenshot-aspects", "4:3,16:9",
+           *c["args"], "--aspect", "window", "--ui-layout", layout, "--screenshot-aspects", "4:3,16:9",
            "--screenshot-dir", str(d), "--screenshot-every", str(c["every"]), "--screenshot-last-tick", str(c["last"])]
     if c["pad"]:
         cmd += ["--pad-script", c["pad"]]
@@ -299,7 +314,7 @@ def report(out: Path, pattern: str) -> None:
             print(f"  no frames or failed: {r['name']} (exit {r['rc']}, {len(r['rows'])} ticks)")
         if any(m["again"] for m in r["rows"]):
             print(f"  control differs (a second draw of one tick is not the first): {r['name']}")
-    for test in ("column", "cull-edge", "void", "streak"):
+    for test in ("column", "cull-edge", "void", "streak", "gap", "flat", "dark"):
         hits = sorted(((worst(r).get(test, (0, 0)), r["name"]) for r in results), reverse=True)
         hits = [h for h in hits if h[0][0] >= 1]
         print(f"\n{test}: {len(hits)} suspects")
@@ -315,6 +330,9 @@ def main() -> int:
     ap.add_argument("--shard", metavar="K/N", help="every Nth case from the Kth, to split a sweep over runs")
     ap.add_argument("--exe", type=Path, default=REPO / "target/release-test/legaia-engine")
     ap.add_argument("--lines", type=int, default=LINES, help="the window's height, a multiple of 240")
+    ap.add_argument("--shape", type=float, default=SHAPE, help="the window's width over its height")
+    ap.add_argument("--ui-layout", default="original",
+                    help="the UI layout preset; a preset that spreads the HUD shows it in `column` too")
     ap.add_argument("--jobs", type=int, default=3, help="measuring processes; the window runs one at a time")
     ap.add_argument("--keep", action="store_true", help="leave the full frames on disk")
     ap.add_argument("--again", action="store_true", help="run cases that already have a result")
@@ -349,7 +367,7 @@ def main() -> int:
         for i, c in enumerate(cases, 1):
             if (a.out / c["name"] / "result.json").exists() and not a.again:
                 continue
-            rc, secs = run_case(a.exe, c, a.out, a.lines)
+            rc, secs = run_case(a.exe, c, a.out, a.lines, a.shape, a.ui_layout)
             waiting[pool.submit(measure_case, c["name"], a.out / c["name"], rc, secs, a.keep)] = i
             # Frames wait on disk until measured: hold the next run while behind.
             while len(waiting) > 2 * a.jobs or any(f.done() for f in waiting):

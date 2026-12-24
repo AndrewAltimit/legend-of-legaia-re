@@ -44,9 +44,18 @@ Gobu's results, with Vahn alone, read the other way, `18` under: the party short
 
 ## The grounded table on films
 
-Filmed plain, the grounded table scores higher on every set that prices frames: arts `.9896` against `.9790` over `71` films, strikes `.9898` against `.9850` over `71`, enemy casts `.9866` against `.9839` over `61`, items `.9666` against `.9606` over `13`. Every cue lands. Twelve films fall by more than `.01` and `21` lose identical frames ([the table](frame-cost-case-notes.md#grounded-table-on-the-film-sets)). What is left is the list walk's price a node path, the acting seat's own tick and the polled frames that stand within `20` hblanks of a vsync's edge.
+The grounded table's unit prices hold on a fight off the average mix of triangles and quads. On each plain film's opening, up to its first pass off retail's steps, the film's median error reads (hblanks):
 
-Pass by pass on the recordings' steps, its decodes, walker and grid match the retail runner's to a fraction of a hblank. The interrupt level that moved between fights is the GPU DMA's, which the table counts ([the corrections from three strikes](frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
+| Set | Films | Fitted price, rms | Grounded table, rms | Over `4` hblanks off, fitted / grounded |
+|---|---:|---:|---:|---|
+| Party arts | `66` | `8.2` | `2.3` | `42` / `2` |
+| Monster strikes | `143` | `6.7` | `1.7` | `66` / `5` |
+
+The error left has no slope against a frame's primitives (correlation `.003`). On King Frog's strike all `17` passes whose cost the ring holds unclamped stand within `4` hblanks of retail, where the fitted price reads `6` to `15` high. Two fights still sit apart: Cort's, whose parts run longer bytecode than the mean, and one art's `0x52` frames, `11` low.
+
+Filmed plain, the table is nearer retail on arts (`.9910` against `.9804`), strikes (`.9957` against `.9922`) and enemy casts (`.9862` against `.9832`). Sixteen of those `404` films still fall past `.01`: seven arts and strikes and nine casts. Most part on one pass that stands within a few hblanks of a step threshold ([the films](frame-cost-case-notes.md#films-that-fall-with-the-table)). No change of prices fixes them together: the passes miss in both directions, and moving the level trades one film for another.
+
+Pass by pass on the recordings' steps, the table's decodes, walker and grid match the retail runner's to a fraction of a hblank. The interrupt level that moved between fights is the GPU DMA's, which the table counts ([the corrections from three strikes](frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
 
 ## Battle ends on a full party
 
@@ -191,4 +200,4 @@ Some strikes are low for other reasons. Medusa's strike, Windhash, Spoon's Hyper
 
 ## Next step
 
-The thread closes with a price that holds on a fight off the average mix of primitives. The terms have to be grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and then checked on the offsets of Neo Grude, King Frog and Mush Mush and on Koru's arm-4 line.
+The unit prices are settled in the grounded table. What keeps it opt-in is the battle-end gate, which reads `24` rows under its baseline with it, and the passes at a threshold. A move-VM part is priced by its own path ([paths of a part](frame-cost-grounded.md#a-parts-paths)); an acting seat's tick is still a mean ([the terms](frame-cost-grounded.md#effect-of-a-single-pass)).

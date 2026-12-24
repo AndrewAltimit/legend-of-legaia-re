@@ -72,6 +72,9 @@ impl PlayWindowApp {
             self.options_state.enhanced_lighting = self.dynamic_lighting;
         }
         if apply_options_hotkey(&mut self.options_state, hotkey) {
+            if let Some(row) = crate::launcher::OptionRow::for_hotkey(hotkey) {
+                self.quality_choice(row);
+            }
             self.session.apply_option_knobs(&self.options_state, None);
             self.persist_and_apply_options();
         }

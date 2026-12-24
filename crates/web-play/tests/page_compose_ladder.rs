@@ -122,6 +122,10 @@ fn open_row(rt: &mut LegaiaRuntime, row: usize) {
         rt.play_menu_press(DOWN);
     }
     rt.play_menu_press(CROSS);
+    // A Load / Save row's screen draws once the root list has slid off.
+    for _ in 0..legaia_engine_menus::save_select::CARD_OPEN_SLIDE_FRAMES {
+        rt.play_menu_input(0);
+    }
 }
 
 /// Sit on the "Now checking" beat until the grid comes up: a first probe's
@@ -431,6 +435,8 @@ fn rung2_the_save_panel_wears_all_three_info_modes() {
         for _ in 0..cell {
             rt.play_menu_press(RIGHT);
         }
+        // The grid draws its cursor ahead of the pad's step.
+        rt.play_menu_press(0);
         let draws = menu_draws(rt);
         unwind(rt);
         draws

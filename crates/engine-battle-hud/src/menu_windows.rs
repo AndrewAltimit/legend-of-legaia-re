@@ -25,7 +25,7 @@ pub fn battle_spell_menu_model(
     if world.mode != legaia_engine_mode::mode::SceneMode::Battle {
         return None;
     }
-    if world.dialog.current.is_some() || world.dialog.inline.is_some() {
+    if crate::battle_box_up(world) {
         return None;
     }
     let leaving = crate::surface_record_leaving(world, 0x18);
@@ -119,7 +119,7 @@ pub fn battle_item_menu_model(
     if world.mode != legaia_engine_mode::mode::SceneMode::Battle {
         return None;
     }
-    if world.dialog.current.is_some() || world.dialog.inline.is_some() {
+    if crate::battle_box_up(world) {
         return None;
     }
     // The cancel back to the ring (step `6`) sends the window off as it

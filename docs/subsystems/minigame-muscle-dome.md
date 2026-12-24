@@ -177,7 +177,7 @@ The course descriptor's round count is the length - 8 / 8 / 13 - except on the *
 | 11 | `0x382` | 11 |
 | 12 | `0x471` | 12 |
 
-Retail applies them in that order and lets a later one overwrite an earlier one, so a run missing all three stops at 12 rather than at 8; the port reproduces that. "Course exhausted" is `round >= cap` (`0x801CEDB8`).
+"Course exhausted" is `round >= cap` (`0x801CEDB8`), tested on every arena entry. Because a flag is consulted only from its own round on (`slti` at `0x801CED38`, `0x801CED60`, `0x801CED88`), the first missing flag ends the course: a run missing all three stops at 8. The tests do overwrite one another in order, but a course that has already ended never reaches the later ones.
 
 <a id="which-arm-decides-a-leg-was-survived"></a>
 
@@ -1150,7 +1150,23 @@ On the play hosts a leg is an ordinary battle. Retail's fight start `FUN_801D151
 | formation cell `DAT_8007BD0C` = the rung's monster, slots 1..3 cleared | `0x801D15A4..0x801D15BC` | a one-slot `FormationDef` through `World::enter_battle_from_formation` |
 | `DAT_8007BD60 = 0x80` | `0x801D156C` | `header_flags != 0`: the scripted-fight byte battle init derives from it (`(x >> 5) & 4`) |
 | `_DAT_80084540 = 0x4C6` (`other6`) | `0x801D1558` | `battle.map_id`; `SceneHost::battle_stage_entry` names `other6`'s stage stream (variant `0x80 & 0x1F = 0`), extraction **1225** |
-| game mode `0x14` | `0x801D15B8` | `SceneMode::Battle`, `battle.return_mode = SceneMode::MuscleDome`; retail's `BattleInit` (`FUN_80055B6C`) stands on CD loads - the loader machine `FUN_80052770` and the drive-status test `FUN_8003DE7C` - so the vsyncs a capture spends in mode `0x14` (48 on PCSX-Redux from the welcome state) are drive time, which the port's synchronous loads do not spend |
+| game mode `0x14` | `0x801D15B8` | `SceneMode::Battle`, `battle.return_mode = SceneMode::MuscleDome`; the load behind it is [its own section](#the-legs-load) |
+
+<a id="the-legs-load"></a>
+
+**The load.** The round card fades to black, and the screen stays black until the fight's
+entry fade: no picture is up. On PCSX-Redux from `minigame_muscle_dome_retail_round_card`
+the fight start stores mode `0x14` on vsync `162`, mode `0x15` follows on `210`, the stage
+loader returns on `304` and the first lit frame is `312`. The init `FUN_80055B6C` asks for the battle
+overlay (`FUN_8003EBE4(3)` at `0x80055DAC`). In a field fight the intro has read it and the
+call returns at once (`beq` at `0x8003EC18`); here the arena's overlay is the resident one,
+so the init reads PROT 0898's `81` sectors. The leg's one species then loads inside the
+stage loader's pass, ahead of the stage stream's `39` sectors. Grade `disassembly` +
+`capture`.
+
+The port models both reads (`battle_load::BattleLoad`, its `overlay` field) and waits them
+out on black where it keeps retail's load holds; with the default instant loads the fight
+opens at once.
 
 The leg's fighter is Vahn alone: the hub's prologue stores the present-party list `DAT_8007BD10 = [1, 0, 0]` every frame (`0x801CF884..0x801CF8A0`), so retail offers no fighter pick *(disassembly)*. The port swaps the party list for one record and puts it back at the exit; the record is `World::muscle_fighter_record`, retail's Vahn unless a host picks Noa or Gala (`World::set_muscle_fighter`, the minigames page's "Fight as" through `play_mg_set_muscle_fighter`) - a port option, refused for a record the roster does not fill.
 

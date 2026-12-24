@@ -210,6 +210,9 @@ impl DialogApp {
             return Vec::new();
         };
         let mut out = Vec::new();
+        // Laid out at the font's own size, enlarged at the end.
+        let k = crate::text::scale(surface);
+        let (w, h) = (surface.0 / k as u32, surface.1 / k as u32);
         let white = [1.0, 1.0, 1.0, 1.0];
         let dim = [0.7, 0.85, 1.0, 1.0];
         let yellow = [1.0, 0.95, 0.55, 1.0];
@@ -230,7 +233,6 @@ impl DialogApp {
         out.extend(text_draws_for(&layout, (8, 26), dim));
 
         // Centered "dialog box" - pen near the lower-third of the surface.
-        let (w, h) = surface;
         let pen_x = ((w as i32) / 6).max(16);
         let pen_y = ((h as i32) * 2 / 3).max(64);
         let layout = self.font.layout(&self.page_glyphs);
@@ -258,7 +260,7 @@ impl DialogApp {
             out.extend(text_draws_for(&layout, (8, log_y), dim));
             log_y -= 14;
         }
-        out
+        crate::text::enlarge(out, k)
     }
 
     fn upload_font(&mut self) {
@@ -309,7 +311,7 @@ impl ApplicationHandler for DialogApp {
             }
         };
         let size = window.inner_size();
-        let renderer = match Renderer::new(window.clone(), size.width, size.height) {
+        let renderer = match Renderer::new_with(window.clone(), size.width, size.height, false) {
             Ok(r) => r,
             Err(e) => {
                 log::error!("Renderer::new: {e:#}");

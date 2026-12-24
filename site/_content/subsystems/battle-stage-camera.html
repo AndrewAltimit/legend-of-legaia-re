@@ -1,114 +1,100 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle stage and camera</div>
   <h1>Battle stage and camera</h1>
-  <p class="lede">A battle is fought on a <strong>stage</strong> made of a generated ground grid, a backdrop mesh shaped like half a bowl and drawn twice, and the combatants. A scripted camera films it: on each battle frame one dispatcher selects one of ten framings, and the camera eases toward that framing. This page describes the field-to-battle transition, the stage, the camera, and the frame step that sets how fast the camera moves. Measurements from individual recordings are on <a href="battle-stage-camera-case-notes.html">case notes</a>, and the port's model of battle frame time is on <a href="battle-frame-cost.html">battle frame cost</a>.</p>
+  <p class="lede">A battle has no arena of its own. The game makes one from three parts: a flat floor generated on every frame, a piece of scenery shaped like half a bowl and drawn twice, and the combatants on fixed seats. A scripted camera films it. On each battle frame the game selects one of ten framings, such as &ldquo;close-up of the member choosing a command&rdquo;, and the camera eases towards it. This page covers the stage, the framings and who selects them.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Ground</dt><dd>Procedural grid emitter <code>func_0x801d02c0</code> (battle overlay), the sole draw call of the battle-mode render; the grid has no geometry file</dd>
-    <dt>Backdrop</dt><dd>The scene's own backdrop mesh stream, selected by scene data into <code>_DAT_8007B864</code>; registered once, drawn by two actors</dd>
-    <dt>Stage colour</dt><dd>Depth-cue pass <code>FUN_80050120</code> (ambient <code>0x8007B7B0</code>, far colour <code>0x8007BB48</code>)</dd>
-    <dt>Camera pose</dt><dd>Rotation trio <code>0x8007B790</code> (pitch / yaw / roll, 4096 = one turn), translation trio <code>0x800840B8</code>, projection distance <code>H = 256</code></dd>
-    <dt>Framing</dt><dd>Dispatcher <code>FUN_801D5854(actor, case)</code>, ten-entry jump table at <code>0x801CEA00</code> (PROT 0898)</dd>
-    <dt>Tween</dt><dd>Builder <code>FUN_801D829C</code>, walker <code>FUN_8002149C</code></dd>
-    <dt>Intro</dt><dd>Transition overlay PROT 0979, tick <code>FUN_801CF5BC</code>, five visual styles</dd>
-    <dt>Port</dt><dd><code>scene-formats::battle_backdrop</code>, <code>engine-battle-vm::battle_cam_script</code> / <code>battle_camera</code> / <code>battle_attack_camera</code>; both hosts only read the pose</dd>
-  </dl>
-  <p>Terms used on this page:</p>
-  <dl class="kv terms">
-    <dt>Pass</dt><dd>One run of the battle code, which is one battle frame. A <a href="../reference/glossary.html#t-vsync-pass-frame-step">pass</a> lasts one to four vertical blanks (<em>vsyncs</em>, a sixtieth of a second each).</dd>
-    <dt>Case</dt><dd>One of the ten framings the camera dispatcher can select.</dd>
-    <dt>Arm</dt><dd>One branch of a routine's jump table or switch, such as one state of the action state machine or one numbered arm of a <a href="../reference/glossary.html#t-cast-module">cast module</a>.</dd>
-    <dt>Seat</dt><dd>A combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters), or the authored stage position that slot stands on (<a href="battle.html#battle-background">battle</a>). The text says which is meant.</dd>
-    <dt>Film</dt><dd>A <a href="../reference/glossary.html#t-still-film">frame-by-frame recording</a> of one action on retail (under the PCSX-Redux emulator), paired with the port playing the same action (<a href="../tooling/cast-sequence-oracle.html#physical">cast-sequence oracle</a>).</dd>
-    <dt>Retail, port, hosts</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the shipped game. The <a href="../reference/glossary.html#t-port">port</a> is this project's Rust engine. Its two <a href="../reference/glossary.html#t-host">hosts</a> on this page are the native window and the browser play page.</dd>
-  </dl>
-</section>
-
-<section class="doc-section" id="intro">
-  <h2>Field-to-battle transition</h2>
-  <p>A separate overlay runs the transition. It captures the last field frame once and draws one of five visual styles from that capture:</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Style</th><th>Retail tick</th></tr></thead>
-    <tbody>
-      <tr><td>Scatter particles</td><td><code>FUN_801CFDA0</code></td></tr>
-      <tr><td>Scatter with spin-up (boss entry)</td><td><code>FUN_801D0370</code></td></tr>
-      <tr><td>Tile shatter</td><td><code>FUN_801D0D24</code></td></tr>
-      <tr><td>Swirl fan</td><td><code>FUN_801D1888</code> / <code>FUN_801D1A20</code></td></tr>
-      <tr><td>Screen-strip curtain</td><td><code>FUN_801D11D0</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The transition lasts 132 display frames, or 252 for the swirl. Every battle entry uses it: a random encounter, a scripted fight, and a world-map contact. The scripted-fight bit of the per-battle flags selects the spin-up style. The curtain renders to a texture, and only its row pass reaches the screen.</p>
-
-  <h3>Accumulated drawing</h3>
-  <p>The screen is not cleared during the transition, so the particle styles draw over their own earlier frames.</p>
-  <ul class="bullets">
-    <li><strong>Spin-up</strong> keeps the field visible behind its particles.</li>
-    <li><strong>Scatter</strong>, which three formations use, darkens the screen slightly every frame. The parts of the field that have not yet moved are redrawn at rest and keep their brightness. Where a patch has flown away the field fades out over about half a second, and each flying patch leaves a fading trail. The fade rate was read from a frame-by-frame recording of one of those fights. The effect redraws every third frame, so the trails are separate squares. A patch that has moved off adds its light to whatever it passes over, so the field brightens where patches cross.</li>
-    <li><strong>Swirl</strong> accumulates its white discs and late bands. It redraws every second or third frame at first and every fourth once the bands break up. The port redraws on the same frames.</li>
-  </ul>
-  <p>Both hosts keep a model of the uncleared screen for the two particle styles and the curtain, which reproduces the fade. Without it, a patch that leaves would expose black.</p>
-
-  <h3 id="the-battle-load">Battle load</h3>
-  <p>Retail shows a black screen for about 2.7 seconds between the transition&rsquo;s last frame and the fight. It reads the first monster, seats the party, reads the other monsters and the arena, and then draws. During the load only the battle music runs; there is no camera movement, random roll or sound cue.</p>
-  <p>With loading pauses enabled, the port waits as long as those reads take on the console&rsquo;s drive. By default they are skipped and the fight opens as soon as the transition ends.</p>
-
-  <h3>Random numbers</h3>
-  <p>The styles use the game&rsquo;s single <code>rand()</code> stream. The transition&rsquo;s setup draws the tile shatter&rsquo;s spawn delays and corner jitter, and the spin-up&rsquo;s particle delays, from it. On the console an encounter met while walking takes 706 draws in the setup and none for the rest of the transition. The port takes the same draws at the same point, so the same seed gives the same transition and leaves the stream in the same state for the fight.</p>
-
-  <h3>Captured frame</h3>
-  <p>Retail copies the displayed framebuffer. Both hosts of the port read back their finished frame on the tick the transition starts. The capture includes the 3D pass with any enabled enhancements (lighting and time of day, ground fog, see-through walls, glow) and the screen layers over it (retail&rsquo;s fog-pool particles, drop shadows, light pools, fades). It excludes the transition&rsquo;s own layer, which is drawn from the capture. With the enhancements off, the capture is the faithful frame.</p>
-  <p>Retail draws a 224-row area from VRAM row 4 and copies the display from row 0. Every style&rsquo;s texture coordinates therefore expect drawn row <em>d</em> at <code>v = d + 4</code>, with the rows around the frame cleared to transparent, and the port places its capture the same way. If the frame were placed at <code>v = 0</code>, the shatter would start four rows too high and the tile grid&rsquo;s wrapped last row would show below retail&rsquo;s 224 rows.</p>
-</section>
 
 <section class="doc-section" id="stage" data-doc-sub="battle-background">
   <h2>Stage</h2>
-  <p>The stage consists of a floor generated each frame and the field scene's backdrop mesh, placed around the combatants twice.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top-down view of the battle stage: a square ground grid of 28 by 28 cells centred on the origin, the party seated on one side and the monsters on the other, surrounded by a circular backdrop shell made of an authored half bowl and a second mirrored copy of the same mesh. The camera sits outside the combatants looking at the formation centre and orbits it while idle.">
-      <defs><marker id="bsc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <path class="dg-node" d="M300 210 A180 180 0 0 1 660 210" />
-      <path class="dg-node-accent" d="M660 210 A180 180 0 0 1 300 210" />
-      <text class="dg-label" x="480" y="52">authored half</text><text class="dg-sub" x="480" y="68">backdrop mesh, copy A</text>
-      <text class="dg-label" x="480" y="372">second copy</text><text class="dg-sub" x="480" y="408">same mesh, mirrored or rotated, copy B</text>
-      <rect class="dg-group" x="380" y="110" width="200" height="200"/>
-      <path class="dg-edge-dim" d="M380 160 L580 160 M380 210 L580 210 M380 260 L580 260 M430 110 L430 310 M480 110 L480 136 M480 154 L480 270 M480 288 L480 310 M530 110 L530 310"/>
-      <text class="dg-sub" x="480" y="104">ground grid: 28 &#215; 28 cells, pitch 0x200</text>
-      <circle class="dg-node-ok" cx="440" cy="235" r="9"/><circle class="dg-node-ok" cx="480" cy="250" r="9"/><circle class="dg-node-ok" cx="520" cy="235" r="9"/>
-      <text class="dg-sub" x="480" y="282">party seats</text>
-      <circle class="dg-node-warn" cx="450" cy="170" r="9"/><circle class="dg-node-warn" cx="510" cy="170" r="9"/>
-      <text class="dg-sub" x="480" y="148">monster seats</text>
-      <rect class="dg-node" x="60" y="180" width="150" height="60" rx="4"/>
-      <text class="dg-label" x="135" y="204">Camera</text><text class="dg-sub" x="135" y="222">TR (0, 1280, 7680)</text>
-      <path class="dg-edge" d="M210 210 L374 210" marker-end="url(#bsc-arrow)"/>
-      <path class="dg-edge-dim" d="M135 180 A345 345 0 0 1 300 60" marker-end="url(#bsc-arrow)"/>
-      <text class="dg-edge-label" x="20" y="96">idle orbit</text>
-      <rect class="dg-node" x="700" y="180" width="160" height="60" rx="4"/>
-      <text class="dg-label" x="780" y="204">Field scenery</text><text class="dg-sub" x="780" y="222">remains loaded</text>
+  <p>Every fight uses the same plan. The two sides face each other across the centre, the floor runs under both, and the two halves of the backdrop stand around them.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 624" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plan of the battle stage, drawn to scale in the units of the seat table. The party stands on the left and the monsters on the right, 1650 units apart. Around them lies the ground grid, whose edge is far outside the drawing. The backdrop shell is two half circles, copy A and copy B, about 2889 units from the centre. The camera of the round prompt circles the centre at 1980 units.">
+      <defs><marker id="bsc-st" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-node" d="M300 23.1 A288.9 288.9 0 0 0 300 600.9"/>
+      <path class="dg-node-accent" d="M300 23.1 A288.9 288.9 0 0 1 300 600.9"/>
+      <path d="M44.0 178.1 V445.9 M166.1 56.0 H433.9" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M95.2 108.2 V515.8 M96.2 107.2 H503.8" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M146.4 67.3 V556.7 M55.3 158.4 H544.7" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M197.6 41.9 V582.1 M29.9 209.6 H570.1" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M248.8 27.7 V596.3 M15.7 260.8 H584.3" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M300.0 23.1 V600.9 M11.1 312.0 H588.9" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M351.2 27.7 V596.3 M15.7 363.2 H584.3" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M402.4 41.9 V582.1 M29.9 414.4 H570.1" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M453.6 67.3 V556.7 M55.3 465.6 H544.7" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M504.8 108.2 V515.8 M96.2 516.8 H503.8" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <path d="M556.0 178.1 V445.9 M166.1 568.0 H433.9" stroke="var(--dg-line)" stroke-width="0.6" opacity="0.55" fill="none"/>
+      <circle cx="300" cy="312" r="198" class="dg-edge-dim"/>
+      <circle class="dg-node-ok" cx="217.5" cy="312.0" r="11"/><path class="dg-edge" d="M228.5 312.0 h16" marker-end="url(#bsc-st)"/>
+      <circle class="dg-node-ok" cx="222.5" cy="372.0" r="11"/><path class="dg-edge" d="M233.5 372.0 h16" marker-end="url(#bsc-st)"/>
+      <circle class="dg-node-ok" cx="222.5" cy="252.0" r="11"/><path class="dg-edge" d="M233.5 252.0 h16" marker-end="url(#bsc-st)"/>
+      <circle class="dg-node-warn" cx="382.5" cy="252.0" r="11"/><path class="dg-edge" d="M371.5 252.0 h-16" marker-end="url(#bsc-st)"/>
+      <circle class="dg-node-warn" cx="375.0" cy="312.0" r="11"/><path class="dg-edge" d="M364.0 312.0 h-16" marker-end="url(#bsc-st)"/>
+      <circle class="dg-node-warn" cx="382.5" cy="372.0" r="11"/><path class="dg-edge" d="M371.5 372.0 h-16" marker-end="url(#bsc-st)"/>
+      <path d="M102 312 L222 237 L222 387 Z" fill="var(--dg-accent)" opacity="0.13"/>
+      <rect class="dg-node-accent" x="89" y="302" width="26" height="20" rx="4"/>
+      <path class="dg-edge" d="M102 328 A198 198 0 0 0 134 420" marker-end="url(#bsc-st)"/>
+      <circle cx="217" cy="220" r="11" fill="var(--dg-accent)"/><text x="217" y="224.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">1</text>
+      <circle cx="383" cy="220" r="11" fill="var(--dg-accent)"/><text x="383" y="224.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">2</text>
+      <circle cx="420" cy="460" r="11" fill="var(--dg-accent)"/><text x="420" y="464.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">3</text>
+      <circle cx="45" cy="222" r="11" fill="var(--dg-accent)"/><text x="45" y="226.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">4</text>
+      <circle cx="555" cy="222" r="11" fill="var(--dg-accent)"/><text x="555" y="226.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">5</text>
+      <circle cx="98" cy="284" r="11" fill="var(--dg-accent)"/><text x="98" y="288.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">6</text>
+      <circle cx="622" cy="70" r="11" fill="var(--dg-accent)"/><text x="622" y="74.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">1</text>
+      <text class="dg-label dg-start" x="642" y="75">Party seats</text>
+      <text class="dg-sub dg-start" x="642" y="95">three, facing the monsters</text>
+      <circle cx="622" cy="158" r="11" fill="var(--dg-accent)"/><text x="622" y="162.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">2</text>
+      <text class="dg-label dg-start" x="642" y="163">Monster seats</text>
+      <text class="dg-sub dg-start" x="642" y="183">one to four</text>
+      <circle cx="622" cy="246" r="11" fill="var(--dg-accent)"/><text x="622" y="250.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">3</text>
+      <text class="dg-label dg-start" x="642" y="251">Ground grid</text>
+      <text class="dg-sub dg-start" x="642" y="271">512-unit cells, out to 7168</text>
+      <circle cx="622" cy="334" r="11" fill="var(--dg-accent)"/><text x="622" y="338.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">4</text>
+      <text class="dg-label dg-start" x="642" y="339">Backdrop, copy A</text>
+      <text class="dg-sub dg-start" x="642" y="359">the mesh as it is on the disc</text>
+      <circle cx="622" cy="422" r="11" fill="var(--dg-accent)"/><text x="622" y="426.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">5</text>
+      <text class="dg-label dg-start" x="642" y="427">Backdrop, copy B</text>
+      <text class="dg-sub dg-start" x="642" y="447">the same, turned or mirrored</text>
+      <circle cx="622" cy="510" r="11" fill="var(--dg-accent)"/><text x="622" y="514.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="12.5">6</text>
+      <text class="dg-label dg-start" x="642" y="515">Camera, round prompt</text>
+      <text class="dg-sub dg-start" x="642" y="535">circles the centre at 1980</text>
     </svg>
-    <figcaption>Top view of the stage, not to scale. The grid is a full plane centred on the actors and covers the ground at every orbit angle. The shell is half a bowl, and its second copy completes the circle.</figcaption>
+    <figcaption>The stage from above, to scale, for a fight of three against three. Distances are in the units of the <a href="battle.html#battle-background">seat table</a>. The shell&rsquo;s radius of about 2889 is that of the overworld backdrop, and stages differ in it and in which way the half opens.</figcaption>
   </figure>
-
-  <h3>Ground grid</h3>
+  <div class="dg-alt-narrow"><ul>
+    <li><strong>Party seats:</strong> three, about 800 units left of the centre, facing the monsters.</li>
+    <li><strong>Monster seats:</strong> one to four, about 800 units on the other side.</li>
+    <li><strong>Ground grid:</strong> cells of 512 units, reaching about 7168 units from the centre.</li>
+    <li><strong>Backdrop, copy A:</strong> half a bowl, as it is on the disc.</li>
+    <li><strong>Backdrop, copy B:</strong> the same mesh, turned or mirrored, which closes the circle.</li>
+    <li><strong>Camera at the round prompt:</strong> circles the centre at 1980 units.</li>
+  </ul></div>
+  <h3 id="ground-grid">Floor</h3>
+  <p>The floor is not stored in a file. A routine generates a flat grid of 28 &times; 28 cells, each <code>0x200</code> (512) units wide, on every frame and stretches one 64&times;64 texture over each cell. It is large enough to cover the ground at every camera angle, and it moves with the camera in whole cells, so the pattern never appears to slide.</p>
+  <p>The floor is drawn before everything else and hides nothing, not even geometry that extends below it. The port tests the floor against depth like any other mesh. As a result Zeto&rsquo;s Call Wave rays only fan upward in the port, whereas in retail they fan all the way round him over the floor.</p>
+  <details class="disclosure">
+    <summary>Grid routine: passes, position and culls</summary>
+    <div class="disclosure-body">
   <p>A routine built on the <a href="../reference/glossary.html#t-gte">GTE</a> (the PlayStation's geometry coprocessor) generates a flat tiled grid every frame in two steps. It first transforms each grid point and writes a visibility byte per cell, and then emits four gouraud-textured quads for each visible cell.</p>
   <p>One 64&times;64 texel window is stretched over each cell. The tiling is deterministic: the routine uses no random numbers and mirrors no corners. The grid has one extra cell on the depth axis, so it is slightly off centre.</p>
   <p id="the-grid-follows-the-focus">The grid moves with the camera in whole cells. Before the grid is drawn, the frame's render pass builds a matrix for it from the camera's rotation and eye offset and the low nine bits of the stored camera focus. The focus height is left out of that offset. Every other battle draw uses the full focus. The grid therefore sits at its cells plus the focus rounded up to a whole cell, at the focus height, and a camera that raises its focus moves the bodies on screen while the floor stays where it was (<a href="battle-stage-camera-case-notes.html#seru-close-up">example</a>).</p>
   <p>The plane is not completely flat. The emitter packs each corner's X into the coprocessor word that also carries Y, so the half of the grid with negative X sits one unit higher than the rest, and the dividing line moves with the cells. The texture looks the same at any focus.</p>
   <p>The desktop window and the browser draw this plane with the same shift, using one engine function for the shift and one for the cells that survive the culls. The grid routine loads no matrix of its own, so its culls use the shifted matrix, and the port's frame-cost model counts the same shifted cells.</p>
   <p id="where-the-grid-sorts">Every grid quad is linked into one entry at the far end of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the depth-sorted list the GPU draws from, far to near). The floor is therefore drawn first and never hides anything drawn after it, including geometry that extends below the floor plane. The port depth-tests the grid like any other mesh. As a result Zeto's Call Wave rays only fan upward in the port, whereas in retail they fan all the way round him over the floor.</p>
+    </div>
+  </details>
 
-  <h3 id="stage-stream-selection">Backdrop selection</h3>
+  <h3 id="backdrop">Backdrop</h3>
+  <p>The scenery comes from the field scene the encounter happened in. Its mesh is authored as half a bowl. It is registered once and drawn by two actors, and two per-stage tables (mirror and outdoor) decide how the second copy is placed (<a href="battle-stage-camera-case-notes.html#two-copies">evidence for the two copies</a>).</p>
+  <span id="stage-stream-selection"></span>
   <p>A scene bundle carries one backdrop mesh stream per sub-area, and the battle uses the one the chunk walker last recorded. The choice comes from scene data and is not always the first stream in the block. Rim Elm, for example, carries four sub-area backdrops, and the sparring match uses the second.</p>
   <p>The block is the one named by the map id word, which the start of a fight can change. A Muscle Dome leg uses the arena data file&rsquo;s backdrop (extraction 1225) while the field under it stays <code>koin1</code>.</p>
 
-  <h3>Backdrop shell</h3>
-  <p>The shell is authored as half a bowl. In every stage entry the mesh barely crosses its own centre plane. It is registered once and drawn by two actors, and a per-stage mirror table and an outdoor table decide how the second copy is placed (<a href="battle-stage-camera-case-notes.html#two-copies">evidence for the two copies</a>).</p>
+  <details class="disclosure">
+    <summary>Which faces of the two copies are drawn</summary>
+    <div class="disclosure-body">
   <p>The two copies are culled differently. The backdrop arm passes the primitive dispatcher the node&rsquo;s colour word with a flag that, for the mirrored copy only, lowers the winding mask so that the quad leaf&rsquo;s back-face test (<code>NCLIP</code>) cannot fail. The mirrored copy therefore draws both sides of every face, and the unmirrored copy draws only its front faces. The ribbon faces the arena&rsquo;s centre and the camera stands outside its ring, so the quads of the unmirrored copy between the camera and the fighters face away and are dropped. Both play hosts pass the same per-draw <code>NCLIP</code> word.</p>
-
+    </div>
+  </details>
   <h3 id="near-colour-and-depth-cue">Floor colour</h3>
   <p>The grid has no light source. The GTE depth-cues each lattice vertex from a colour register that another pass rewrites once a frame. The value is the stage base colour plus <code>0x404040</code>. Normally the base is <code>0x808080</code>, so the floor&rsquo;s near colour is <code>0xC0</code> per channel and the texel is brightened by half before the cue blends it toward the far colour.</p>
   <p>The base colour changes at two points in a fight:</p>
@@ -116,11 +102,78 @@
     <li><strong>Opening.</strong> The stage loader <code>FUN_800513F0</code> sets the base low, and the backdrop pass <code>FUN_80050120</code> raises it every frame, so the floor fades in. The loader runs a few units into the <a href="#camera">entry sweep</a>, and the first step of the ramp runs in that same pass. The port holds the floor until its own sweep counter reaches the same point. The counter values are on <a href="battle-stage-camera-case-notes.html#first-steps">case notes</a>.</li>
     <li><strong>Casts.</strong> A latch in the battle context reverses the ramp toward a dark floor. The summon close-up raises it every pass. The capture-class cast route and the Spirit / Item pre-arm raise it once on the way into their bands.</li>
   </ul>
+
+  <h3 id="world-scale">Scale of the numbers</h3>
+  <p>Battle meshes are small: a party member is a couple of hundred units tall. The battle draws every actor and the backdrop at four times their size, and the camera&rsquo;s distances are written for the enlarged scene. The far framing&rsquo;s eye distance of 7680, for example, is measured to a formation whose seat positions are &plusmn;800 before the scale. The figures on this page divide camera distances by four.</p>
+  <details class="disclosure">
+    <summary>Scale in the port</summary>
+    <div class="disclosure-body">
+  <p>The scale is the battle mode&rsquo;s base matrix, <code>DAT_8007BF10</code>, a uniform 4.0 in every catalogued battle state.</p>
+  <p>The scale belongs to the battle mode, so a fight whose stage stream does not resolve still draws its actors and effects at 4&times;. Both play hosts take it from one function (<code>legaia_engine_session::battle_fx::battle_world_scale</code>). Anything drawn at 1&times; by mistake would orbit at four times the intended radius, and on a centred formation at the far framing the error is not visible. A test therefore projects every retail seat position through both the ground and the actors at every framing and requires the same pixel. The floor&rsquo;s depth-cue window is not scaled, because it is keyed on view depth under a camera already in view units.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="camera">
-  <h2>Camera</h2>
-  <p>The view is an Euler pose:</p>
+  <h2>Framings</h2>
+  <p>A framing says where the camera should be. It gives a point to look at, a yaw (turn), a pitch (tilt) and an offset, and the dispatcher <code>FUN_801D5854</code> builds one from an actor and a case number from 0 to 9. The next figure places five of the cases on the stage.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five camera positions drawn from above for a fight of three against three. Case 9, the round prompt, is farthest out behind the party. Case 6, an action that has just started, is behind the actor and to one side. Case 1, the enemy cursor, is right behind the commanding member. Case 2, the end of the entry sweep, is close behind the middle of the stage. Case 0, the command ring, is in front of the member, between the two rows, and looks back.">
+      <defs><marker id="bsc-sh" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path d="M84.2 160.0 L146.2 198.8 L146.2 121.2 Z" fill="var(--dg-accent)" opacity="0.2"/>
+      <path class="dg-edge-dim" d="M84.2 160.0 L500.0 160.0"/>
+      <path d="M437.4 88.5 L365.6 74.7 L393.5 147.0 Z" fill="var(--dg-accent)" opacity="0.2"/>
+      <path class="dg-edge-dim" d="M437.4 88.5 L326.8 160.0"/>
+      <path d="M154.8 160.0 L216.8 198.8 L216.8 121.2 Z" fill="var(--dg-accent)" opacity="0.2"/>
+      <path class="dg-edge-dim" d="M154.8 160.0 L326.8 160.0"/>
+      <path d="M349.5 160.0 L411.5 198.8 L411.5 121.2 Z" fill="var(--dg-accent)" opacity="0.2"/>
+      <path class="dg-edge-dim" d="M349.5 160.0 L500.0 160.0"/>
+      <path d="M144.3 342.5 L215.5 326.0 L160.7 271.2 Z" fill="var(--dg-accent)" opacity="0.2"/>
+      <path class="dg-edge-dim" d="M144.3 342.5 L326.8 160.0"/>
+      <circle class="dg-node-ok" cx="326.8" cy="160.0" r="13"/>
+      <circle class="dg-node-ok" cx="337.2" cy="286.0" r="13"/>
+      <circle class="dg-node-ok" cx="337.2" cy="34.0" r="13"/>
+      <circle class="dg-node-warn" cx="673.2" cy="34.0" r="13"/>
+      <circle class="dg-node-warn" cx="657.5" cy="160.0" r="13"/>
+      <circle class="dg-node-warn" cx="673.2" cy="286.0" r="13"/>
+      <circle cx="84.2" cy="160.0" r="12" fill="var(--dg-accent)" stroke="var(--dg-surface)"/><text x="84.2" y="164.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="13">9</text>
+      <circle cx="437.4" cy="88.5" r="12" fill="var(--dg-accent)" stroke="var(--dg-surface)"/><text x="437.4" y="93.0" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="13">0</text>
+      <circle cx="154.8" cy="160.0" r="12" fill="var(--dg-accent)" stroke="var(--dg-surface)"/><text x="154.8" y="164.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="13">1</text>
+      <circle cx="349.5" cy="160.0" r="12" fill="var(--dg-accent)" stroke="var(--dg-surface)"/><text x="349.5" y="164.5" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="13">2</text>
+      <circle cx="144.3" cy="342.5" r="12" fill="var(--dg-accent)" stroke="var(--dg-surface)"/><text x="144.3" y="347.0" text-anchor="middle" fill="var(--bg)" font-weight="700" font-size="13">6</text>
+      <text class="dg-sub" x="334.1" y="322">party</text>
+      <text class="dg-sub" x="674.3" y="322">monsters</text>
+      <text class="dg-label dg-start" x="500" y="165">+</text>
+      <text class="dg-sub dg-start" x="506" y="184">centre</text>
+      <path class="dg-edge" d="M40 370 H145" marker-end="url(#bsc-sh)"/>
+      <text class="dg-sub dg-start" x="40" y="358">500 units</text>
+    </svg>
+    <figcaption>Five framings from above, in seat units, computed from the formulas in the table. The wedge is the width of the view, and the dashed line runs to the point the camera looks at. The member at the middle seat is choosing or acting. Case 6 is drawn for the first frame of an attack at its closest distance.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ul>
+    <li><strong>Case 9, round prompt:</strong> 1980 units behind the party, looking at the centre.</li>
+    <li><strong>Case 6, action starts:</strong> 1229 units behind the actor and to one side.</li>
+    <li><strong>Case 1, enemy cursor:</strong> 819 units behind the commanding member, looking at the target.</li>
+    <li><strong>Case 2, end of the entry sweep:</strong> 717 units behind the centre.</li>
+    <li><strong>Case 0, command ring:</strong> about 627 units in front of the member, between the rows, looking back.</li>
+  </ul></div>  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Case</th><th>Shot</th><th>Pitch</th><th>Translation</th><th>Looks at</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>member close-up (ring, arts input, pickers)</td><td>32</td><td><code>(-512, height[char], 2457)</code></td><td>the member</td></tr>
+      <tr><td><code>1</code></td><td>target cursor on one enemy</td><td><code>0x100</code></td><td><code>(0, 0x600, 3276)</code></td><td>the commanding member</td></tr>
+      <tr><td><code>2</code></td><td>the entry sweep's close-in</td><td>0</td><td><code>(0, 0x600, 0x700)</code></td><td>acting actor, or the origin</td></tr>
+      <tr><td><code>3</code></td><td>target cursor on one ally</td><td>32</td><td><code>(0, height, 2457)</code></td><td>the ally</td></tr>
+      <tr><td><code>4</code> / <code>5</code></td><td>none; whole-side cursors go directly to the shared tail</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><code>6</code></td><td>per-action framing</td><td>0</td><td><code>(0, 0x500, ctx[+0x6D0])</code></td><td>acting actor, live position</td></tr>
+      <tr><td><code>7</code></td><td>post-strike two-shot</td><td>0</td><td>as case 6</td><td>attacker-target midpoint</td></tr>
+      <tr><td><code>8</code></td><td>end of action</td><td>by target state</td><td>by target state</td><td>the target</td></tr>
+      <tr><td><code>9</code></td><td>far framing (round prompt)</td><td>32</td><td><code>(0, 1280, max(span &times; 3, 0x800))</code></td><td>formation centre</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The third number of a translation is the distance. The routine converts a raw distance <code>z</code> as <code>(z &lt;&lt; 8) / 0xA0</code>, so cases 2, 6, 7 and 9 are given here raw, and cases 0, 1 and 3 converted.</p>
+  <h3 id="pose">Pose</h3>
   <figure class="formula">
     <pre>screen = H &times; (R&middot;v + TR) / depth
 R = Rx(pitch) &times; Ry(yaw)</pre>
@@ -128,7 +181,58 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   </figure>
   <p>The projection distance and base matrix are constant through every phase, and only the pose changes. The reference pose is the far framing of the round prompt: pitch 32 (about 2.8&deg; of down-tilt), no roll, <code>TR = (0, 1280, 7680)</code>, looking at the world origin, with yaw set by the idle orbit.</p>
 
-  <h3 id="how-a-frames-camera-is-chosen">Camera control</h3>
+  <h3 id="easing">Easing</h3>
+  <p>The camera does not jump to a new framing. Each battle frame it covers about a sixth of the distance that remains, so it starts fast and slows down as it arrives.</p>
+  <figure class="diagram ">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Step chart of the distance left to a new framing. If the step were fixed, the camera would arrive after six battle frames. Because the step is worked out again from the remaining distance each frame, 83, 69, 58, 48, 40 and 33 per cent are left after the first six frames, and 11 per cent after twelve.">
+      <defs><marker id="bsc-e" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-edge-dim" d="M70 205.0 H810"/>
+      <text class="dg-edge-label" x="60" y="209" text-anchor="end">0%</text>
+      <path class="dg-edge-dim" d="M70 122.5 H810"/>
+      <text class="dg-edge-label" x="60" y="126.5" text-anchor="end">50%</text>
+      <path class="dg-edge-dim" d="M70 40.0 H810"/>
+      <text class="dg-edge-label" x="60" y="44" text-anchor="end">100%</text>
+      <path d="M70 40 L430 205" stroke="var(--dg-ink-dim)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>
+      <polyline class="dg-edge" points="70.0,40.0 130.0,67.5 190.0,90.4 250.0,109.5 310.0,125.4 370.0,138.7 430.0,149.7 490.0,159.0 550.0,166.6 610.0,173.0 670.0,178.4 730.0,182.8 790.0,186.5"/>
+      <circle cx="70" cy="40.0" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-edge-label" x="70" y="225" text-anchor="middle">0</text>
+      <circle cx="130" cy="67.5" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="138" y="59.5">83%</text>
+      <circle cx="190" cy="90.4" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="198" y="82.4167">69%</text>
+      <text class="dg-edge-label" x="190" y="225" text-anchor="middle">2</text>
+      <circle cx="250" cy="109.5" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="258" y="101.514">58%</text>
+      <circle cx="310" cy="125.4" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="318" y="117.428">48%</text>
+      <text class="dg-edge-label" x="310" y="225" text-anchor="middle">4</text>
+      <circle cx="370" cy="138.7" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="378" y="130.69">40%</text>
+      <circle cx="430" cy="149.7" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="438" y="141.742">33%</text>
+      <text class="dg-edge-label" x="430" y="225" text-anchor="middle">6</text>
+      <circle cx="490" cy="159.0" r="4" fill="var(--dg-accent)"/>
+      <circle cx="550" cy="166.6" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-edge-label" x="550" y="225" text-anchor="middle">8</text>
+      <circle cx="610" cy="173.0" r="4" fill="var(--dg-accent)"/>
+      <circle cx="670" cy="178.4" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-edge-label" x="670" y="225" text-anchor="middle">10</text>
+      <circle cx="730" cy="182.8" r="4" fill="var(--dg-accent)"/>
+      <circle cx="790" cy="186.5" r="4" fill="var(--dg-accent)"/>
+      <text class="dg-sub dg-start" x="798" y="178.494">11%</text>
+      <text class="dg-edge-label" x="790" y="225" text-anchor="middle">12</text>
+      <text class="dg-sub dg-start" x="444" y="195">if the step were fixed</text>
+      <text class="dg-edge-label" x="430" y="245" text-anchor="middle">battle frames after the new framing is set</text>
+    </svg>
+    <figcaption>Distance left to a new framing at the usual two vsyncs per battle frame. The nominal duration is twelve vsyncs, which is six battle frames. The dashed line is a move that kept its first step.</figcaption>
+  </figure>
+  <p>The target and the step table are rebuilt from the live actor record on every pass, so the camera tracks a moving actor. Each rebuild (<code>FUN_801D829C</code>) divides the remaining distance by the duration again. A pass therefore covers about a sixth of what remains, and the camera is still approaching after its nominal twelve frames. Captured step tables match this formula exactly. The routine that applies the steps to the live pose is the <em>walker</em> (<code>FUN_8002149C</code>).</p>
+  <p>The cast driver&rsquo;s shots use the same formula: a six-frame shot covers two thirds of its distance on a four-vsync pass (<a href="battle-stage-camera-case-notes.html#tween-cases">comparison with a film</a>).</p>
+</section>
+
+<section class="doc-section" id="how-a-frames-camera-is-chosen">
+  <h2>Who selects the framing</h2>
+<span id="intro"></span><span id="the-battle-load"></span><span id="the-battle-entry-fade"></span>  <p>The seconds before the first framing, in which the field breaks apart and the fight is loaded, are on <a href="battle-transition.html">transition from the field</a>.</p>
   <p>Three parts of the game control the camera in turn. All three call the same dispatcher.</p>
   <ol class="seq">
     <li id="the-battle-entry-sweep"><strong>Entry sweep</strong>, run by the SCUS frame driver. The camera rises and pulls in from battle init's pose and ends with case 2.</li>
@@ -175,7 +279,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
       <path class="dg-edge" d="M440 284 L440 304 L131 304 L131 322" marker-end="url(#bsc-own-arrow)"/>
       <rect class="dg-node" x="16" y="324" width="230" height="48" rx="5"/>
       <text class="dg-label" x="131" y="344">tween builder</text>
-      <text class="dg-sub" x="131" y="361">FUN_801D829C, re-armed each pass</text>
+      <text class="dg-sub" x="131" y="361">FUN_801D829C, every pass</text>
       <rect class="dg-node" x="300" y="324" width="230" height="48" rx="5"/>
       <text class="dg-label" x="415" y="344">walker</text>
       <text class="dg-sub" x="415" y="361">FUN_8002149C steps the pose</text>
@@ -187,39 +291,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     </svg>
     <figcaption>Battle camera control flow. The dispatcher builds the target, the tween builder turns it into steps, and the walker applies them to the pose that both hosts read. The per-art attack camera is called at the end of the dispatcher.</figcaption>
   </figure>
-
-  <h3 id="the-battle-entry-fade">Entry fade</h3>
-  <p>Every fight starts with a full-screen fade. Battle init holds the screen on one colour until the stage loads, four counter units into the entry sweep. The stage loader then fades the fight in over <code>0x14</code> frames. The colour matches the end of the <a href="#intro">transition</a>: white after the spin-up and swirl styles and the scatter style's third form, and black after every other.</p>
-  <p>The same loader pass hides the evolved Cort until his arrival module places him, and that module waits for the sweep to end.</p>
-
-  <h3>Framings</h3>
-  <p>The dispatcher takes an actor and a case number. Each case sets a pitch, a translation and a point to look at.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Case</th><th>Shot</th><th>Pitch</th><th>Translation</th><th>Looks at</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code></td><td>member close-up (ring, arts input, pickers)</td><td>32</td><td><code>(-512, height[char], 2457)</code></td><td>the member</td></tr>
-      <tr><td><code>1</code></td><td>target cursor on one enemy</td><td><code>0x100</code></td><td><code>(0, 0x600, &hellip;)</code></td><td>the commanding member</td></tr>
-      <tr><td><code>2</code></td><td>the entry sweep's close-in</td><td>0</td><td><code>(0, 0x600, 0x700)</code></td><td>acting actor, or the origin</td></tr>
-      <tr><td><code>3</code></td><td>target cursor on one ally</td><td>32</td><td><code>(0, height, 2457)</code></td><td>the ally</td></tr>
-      <tr><td><code>4</code> / <code>5</code></td><td>none; whole-side cursors go directly to the shared tail</td><td>-</td><td>-</td><td>-</td></tr>
-      <tr><td><code>6</code></td><td>per-action framing</td><td>0</td><td><code>(0, 0x500, ctx[+0x6D0])</code></td><td>acting actor, live position</td></tr>
-      <tr><td><code>7</code></td><td>post-strike two-shot</td><td>0</td><td>as case 6</td><td>attacker-target midpoint</td></tr>
-      <tr><td><code>8</code></td><td>end of action</td><td>by target state</td><td>by target state</td><td>the target</td></tr>
-      <tr><td><code>9</code></td><td>far framing (round prompt)</td><td>32</td><td><code>(0, 1280, max(span &times; 3, 0x800))</code></td><td>formation centre</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h3>Easing</h3>
-  <p>The target and the step table are rebuilt from the live actor record on every pass, so the camera tracks a moving actor. Each rebuild divides the remaining distance by the duration again. A pass therefore covers about a sixth of what remains, and the camera is still approaching after its nominal twelve frames. Captured step tables match this formula exactly. The routine that applies the steps to the live pose is the <em>walker</em> (<code>FUN_8002149C</code>).</p>
-  <p>The cast driver&rsquo;s shots use the same formula: a six-frame shot covers two thirds of its distance on a four-vsync pass (<a href="battle-stage-camera-case-notes.html#tween-cases">comparison with a film</a>).</p>
-
-  <h3 id="idle-orbit-and-resting-yaw">Idle orbit</h3>
-  <p>Battle init sets the yaw to zero. While no action is running, two routines decrement it by twice the frame step: the battle tick while the flow byte is on a prompt, and the action state machine in its setup states. The orbit does not depend on the state machines&rsquo; progress, so a <a href="battle-action-exit-gates.html">battle that has stopped advancing</a> shows as a camera that orbits indefinitely.</p>
-  <p>The port changes where the prompt&rsquo;s orbit starts. At yaw 0 the camera looks along the axis on which the two rows of seat positions face each other, and the rows overlap on screen. The port's round prompt therefore starts from the field camera's azimuth, moved out of that range. The opening keeps retail's zero, because the entry sweep and the enemy-name hold frame the whole enemy party under the intro banner from that direction, and the camera then turns to the stored azimuth as the prompt's far framing takes over. This is a design choice of the port and has a toggle. The retail-faithful mode keeps retail's zero throughout.</p>
-
-  <h3>Prompt and target cursor</h3>
+  <h3 id="prompt-and-target-cursor">Prompt and target cursor</h3>
   <p>The menu driver calls the dispatcher on every cursor step, with a case that depends on the cursor&rsquo;s scope:</p>
   <ul class="bullets">
     <li><strong>Attack cursor</strong> (the prompt&rsquo;s Auto, and the ring&rsquo;s Attack arm under the Automatic option): case 1 on the commanding member.</li>
@@ -228,28 +300,41 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   </ul>
   <p>Between rounds the action state byte reads <code>0xFF</code>, and the round prompt, the cursor and the commit confirm are framed by the menu driver alone. The port uses the action state for framing only while the round executes.</p>
 
-  <h3>Per-art attack camera</h3>
-  <p><code>FUN_801D71B8</code> can replace the framing with a closer shot during an art. The dispatcher calls it at the end, after the selected case has set its tween, so it overrides cases 6, 7 and 8. Case 7 is the one that films most art swings, in the strike loop. The routine:</p>
-  <ol class="seq">
-    <li>tests the target's live HP first, so it never overrides the framing of a death;</li>
-    <li>sets a new, closer pose from the actor;</li>
-    <li>runs an arm selected by character and art. An art with no arm returns here and keeps the case's framing;</li>
-    <li>starts a much shorter tween.</li>
-  </ol>
-  <p>The arm offsets come from the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>.</p>
-
-  <h3>Battle Camera option</h3>
-  <p>The options row (Close / Normal / Far) does not change the camera distance. It is read in four places and reduces camera movement during actions. Far skips the yaw drift, the setup-band orbit and the per-art override. Normal and Far skip case 8's dead-target and live-target arms.</p>
-
-  <h3>World scale</h3>
-  <p>Battle meshes are small: a party member is a couple of hundred units tall. The battle mode&rsquo;s base matrix, <code>DAT_8007BF10</code>, enlarges them with a uniform scale of 4.0 in every catalogued battle state. Every actor is drawn under that matrix, including the backdrop, which is registered as an ordinary background actor. The camera&rsquo;s translations are authored in the scaled space. The far framing&rsquo;s eye distance of 7680, for example, is measured to a formation whose seat positions are &plusmn;800 before the scale.</p>
-  <p>The scale belongs to the battle mode, so a fight whose stage stream does not resolve still draws its actors and effects at 4&times;. Both play hosts take it from one function (<code>legaia_engine_session::battle_fx::battle_world_scale</code>). Anything drawn at 1&times; by mistake would orbit at four times the intended radius, and on a centred formation at the far framing the error is not visible. A test therefore projects every retail seat position through both the ground and the actors at every framing and requires the same pixel. The floor&rsquo;s depth-cue window is not scaled, because it is keyed on view depth under a camera already in view units.</p>
+  <h3 id="idle-orbit-and-resting-yaw">Idle orbit</h3>
+  <p>Battle init sets the yaw to zero. While no action is running, two routines decrement it by twice the frame step: the battle tick while the flow byte is on a prompt, and the action state machine in its setup states. The orbit does not depend on the state machines&rsquo; progress, so a <a href="battle-action-exit-gates.html">battle that has stopped advancing</a> shows as a camera that orbits indefinitely.</p>
+  <p>The port changes where the prompt&rsquo;s orbit starts. At yaw 0 the camera looks along the axis on which the two rows of seat positions face each other, and the rows overlap on screen. The port's round prompt therefore starts from the field camera's azimuth, moved out of that range. The opening keeps retail's zero, because the entry sweep and the enemy-name hold frame the whole enemy party under the intro banner from that direction, and the camera then turns to the stored azimuth as the prompt's far framing takes over. This is a design choice of the port and has a toggle. The retail-faithful mode keeps retail's zero throughout.</p>
 </section>
 
 <section class="doc-section" id="between-actors">
-  <h2>Camera between actions</h2>
-  <p>The camera is not reset between one combatant's action and the next. The end-of-action gate, state <code>0x5A</code> of the action state machine, frames the finished actor once more: case 8 for an Attack, nothing for a Run, case 6 otherwise.</p>
-  <p>The setup states <code>0x00</code>, <code>0x0A</code> and <code>0x0B</code> set no new framing, so the current tween continues and the yaw turns. It orbits backward in <code>0x00</code> and <code>0x0B</code> and on the round&rsquo;s first wait. After an earlier turn, the wait arm <code>0x0A</code> moves it forward with the yaw counter instead (the turns-begun counter <code>0x801F69D0</code>, read at <code>0x801E2B9C</code>). The next actor&rsquo;s seed <code>0x0C</code> then tweens from that shot to its own case 6. Only a round&rsquo;s first actor starts from the far framing, which the prompt&rsquo;s case 9 set.</p>
+  <h2>Camera during an action</h2>
+  <figure class="diagram timing-strip ts-wide" style="--ticks: 13">
+    <div class="ts-lane"><span class="ts-name">Action</span>
+      <span class="ts-bar" style="--at:0; --len:2">walk</span>
+      <span class="ts-bar" style="--at:2; --len:3">hits</span>
+      <span class="ts-bar" style="--at:5; --len:2">return</span>
+      <span class="ts-bar" style="--at:7; --len:2">gate</span>
+      <span class="ts-bar" style="--at:9; --len:4">next turn: wait, walk</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Framing</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:2">case 6</span>
+      <span class="ts-bar ts-ok" style="--at:2; --len:3">case 7</span>
+      <span class="ts-bar ts-warn" style="--at:5; --len:4">case 8</span>
+      <span class="ts-bar ts-dim" style="--at:9; --len:2">none</span>
+      <span class="ts-bar ts-accent" style="--at:11; --len:2">case 6</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Looks at</span>
+      <span class="ts-bar" style="--at:0; --len:2">actor</span>
+      <span class="ts-bar" style="--at:2; --len:3">both</span>
+      <span class="ts-bar" style="--at:5; --len:4">the target</span>
+      <span class="ts-bar" style="--at:9; --len:2">same</span>
+      <span class="ts-bar" style="--at:11; --len:2">actor</span>
+    </div>
+    <figcaption>One plain attack and the start of the next turn. Widths show the order and not the time. An art with an entry in the attack-camera table replaces the framing for a while with a closer shot.</figcaption>
+  </figure>
+  <p>The camera is not reset between one combatant&rsquo;s action and the next. Only a round&rsquo;s first actor starts from the far framing, which the prompt&rsquo;s case 9 set. Every later one starts from the last shot of the turn before.</p>
+  <h3 id="gate-and-setup-states">Between two turns</h3>
+  <p>The end-of-action gate, state <code>0x5A</code> of the action state machine, frames the finished actor once more: case 8 for an Attack, nothing for a Run, case 6 otherwise.</p>
+  <p>The setup states <code>0x00</code>, <code>0x0A</code> and <code>0x0B</code> set no new framing, so the current tween continues and the yaw turns. It orbits backward in <code>0x00</code> and <code>0x0B</code> and on the round&rsquo;s first wait. After an earlier turn, the wait arm <code>0x0A</code> moves it forward with the yaw counter instead (the turns-begun counter <code>0x801F69D0</code>, read at <code>0x801E2B9C</code>). The next actor&rsquo;s seed <code>0x0C</code> then tweens from that shot to its own case 6.</p>
   <p>Retail&rsquo;s framing calls run inside the action state machine&rsquo;s arms, before the pass&rsquo;s animation tick. The port&rsquo;s camera runs after the whole pass, so it keeps the values retail would have read at the time of the call. This affects four cases, each <a href="battle-stage-camera-case-notes.html#between-actors-measured">checked against a recording</a>:</p>
   <ul class="bullets">
     <li>At the gate, the camera frames the finished actor even if the next actor is started in the same tick.</li>
@@ -260,84 +345,61 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>The <em>Done band</em> is states <code>0x50</code> to <code>0x52</code> of the action state machine, which hold the per-action framing after the strike until the gate <code>0x5A</code>.</p>
   <p>Framing calls made by a cast module use the pass&rsquo;s yaw counter after it has drifted, and a value the module stores there is not drifted again on that pass (<a href="battle-stage-camera-case-notes.html#a-modules-call-into-case-8">example</a>).</p>
 
+  <h3 id="per-art-attack-camera">Close-ups during an art</h3>
+  <p><code>FUN_801D71B8</code> can replace the framing with a closer shot during an art. The dispatcher calls it at the end, after the selected case has set its tween, so it overrides cases 6, 7 and 8. Case 7 is the one that films most art swings, in the strike loop. The routine:</p>
+  <ol class="seq">
+    <li>tests the target's live HP first, so it never overrides the framing of a death;</li>
+    <li>sets a new, closer pose from the actor;</li>
+    <li>runs an arm selected by character and art. An art with no arm returns here and keeps the case's framing;</li>
+    <li>starts a much shorter tween.</li>
+  </ol>
+  <p>The arm offsets come from the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>.</p>
+
   <h3 id="an-all-target-item-frames-the-group">All-target items</h3>
   <p>The item band passes the camera its target byte unchecked, so a Healing Bloom asks it to frame &ldquo;seat&rdquo; 8, the code for the whole party. The routine converts that to case 9 (<code>0x801D58C8..0x801D58F0</code>), which has an arm for the two group codes (<code>0x801D6EF4..0x801D6F60</code>). It looks at the middle of the row from three times the row&rsquo;s width, at pitch <code>0x20</code>, half a turn from the user&rsquo;s facing, and reaches that pose in <code>0xE</code> frames. The port is <code>GroupFraming</code>, checked against the retail code by a differential test.</p>
   <p class="provenance">Gate arm <code>0x801E6428..0x801E6470</code>; orbit stores <code>0x801E2A3C..0x801E2A6C</code> and <code>0x801E5BE4..0x801E5C04</code>, wait-arm drift <code>0x801E2BC0..</code>; seed tween <code>0x801E2D50</code>. Port: <code>battle_cam_script::end_of_action_phase</code>, <code>BattleCamera::set_phase_on_state</code>.</p>
-</section>
-
-<section class="doc-section" id="clip-clock">
-  <h2>Camera during a cast</h2>
+  <h3 id="clip-clock">Camera during a cast</h3>
   <p>During a spell the camera's yaw follows the caster's animation. The cast driver's case <code>0xA</code> sets its yaw target to <code>node[+0x68] * 2 + 0x700 - facing</code> on every pass of the magic band, so the target moves with the clip: 24 units a pass at the usual cursor step of 12. The animation cursor is read in retail's own sixteenths, including the bits below a keyframe. Rounding it down to a keyframe gives a target up to 30 units short.</p>
   <p>The finishing arm of a capture cast also clears the style byte <code>ctx+0xD</code>, so the Done band frames from the default side. Bodies without that store keep the half turn.</p>
+  <p>The framings each spell sets for itself are on <a href="cast-module-camera.html">cast modules: camera</a>.</p>
 </section>
 
-<section class="doc-section" id="smooth-battle-camera">
-  <h2>Smooth battle camera (enhancement)</h2>
-  <p>The battle pass runs once a battle frame, and the frame then waits out its step. The camera and every body therefore move every two to four vsyncs, which gives 15 to 30 poses a second in an entry sweep or a summon&rsquo;s fly-round. By default the port draws intermediate poses on every vsync (the <em>smooth camera</em>, the same switch as for cutscenes; off under <code>--retail</code>).</p>
-
-  <h3>Interpolation</h3>
-  <p>A battle camera follows the live bodies, so its next pose is not known in advance. The draw therefore runs one battle frame behind and interpolates from the previous frame to the live one according to how much of the frame has elapsed. The same phase is used for:</p>
+<section class="doc-section" id="options">
+  <h2>What a player can change</h2>
+  <span id="battle-camera-option"></span><span id="smooth-battle-camera"></span>
   <ul class="bullets">
-    <li>the camera;</li>
-    <li>each body&rsquo;s position, facing and parts;</li>
-    <li>every effect (the summon and move effects&rsquo; parts, the particle sprites);</li>
-    <li>shadows, weapon trails, the streak ribbons and damage numbers.</li>
+    <li><strong>Battle Camera</strong> (Close / Normal / Far) does not change the camera distance. It is read in four places and reduces camera movement during actions. Far skips the yaw drift, the setup-band orbit and the per-art override. Normal and Far skip case 8&rsquo;s dead-target and live-target arms.</li>
+    <li><strong>Smooth camera</strong> is an enhancement of the port, on by default. It draws in-between positions, so the camera and the bodies move on every display refresh (<a href="battle-smooth-camera.html">smooth battle camera</a>).</li>
+    <li><strong>Angle of the round prompt.</strong> The port starts the prompt&rsquo;s orbit from the field camera&rsquo;s direction, where retail starts at zero (<a href="#idle-orbit-and-resting-yaw">idle orbit</a>).</li>
   </ul>
-  <p>A body the camera follows therefore stays still on screen, as in the original, and an effect attached to a body stays on it. Screen shake is not interpolated. A looping particle that returns to its start is drawn there at once.</p>
-
-  <h3>Shadows, damage numbers and after-images</h3>
-  <p>These are placed relative to the body as it is drawn. If they were placed from the stored body, each would stand still for a frame and then jump while the body moved smoothly, which at the end of an art appeared as jitter in the meshes and the damage number.</p>
-  <ul class="bullets">
-    <li><strong>The shadow</strong> sits under the middle of the drawn pose, as in the original. Placed from the stored pose, it separated briefly from a monster standing up after a knockdown.</li>
-    <li><strong>A damage number</strong> stays one frame behind its body, as in the original. It rises and grows slightly every vsync, and a new number appears where it was created.</li>
-    <li><strong>An after-image</strong> follows the drawn body at the same distance as it follows the stored one, turned the way the body is drawn.</li>
-  </ul>
-
-  <h3>Exceptions</h3>
-  <p>Some changes are drawn immediately, without interpolation:</p>
-  <ul class="bullets">
-    <li><strong>Camera cuts:</strong> a change of camera control, or a jump larger than the opening step of a glide (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). All bodies and effects are placed at once with it. Smaller steps are interpolated; in the original&rsquo;s camera recordings almost all of them are the first step of a glide.</li>
-    <li><strong>Bodies that are placed</strong> by the game instead of moving there.</li>
-    <li><strong>The formation recentre.</strong> When an attack starts, the game puts the target on the stage origin, shifts every combatant by one vector in one frame and moves the camera&rsquo;s focus by the same amount, so the picture keeps its composition. Interpolating this made the whole formation slide across the floor.</li>
-    <li><strong>Bodies with a part that jumps</strong> (a part moved <code>512</code> units in a frame). The root and the pose are placed together.</li>
-    <li><strong>New and finished effects.</strong> A new effect is drawn where it spawned, and a finished one disappears at once.</li>
-  </ul>
-  <h3>Limb rotation</h3>
-  <p>Each part&rsquo;s rotation is interpolated along the short arc between its two orientations (quaternion interpolation), and its position along a straight line. An art chain can turn the body by a quarter turn between one clip&rsquo;s last frame and the next clip&rsquo;s first, and a spin kick turns a hand by most of a half turn in one frame. With per-angle interpolation, the whole pose was placed at once while the body&rsquo;s position was still moving, so the new pose appeared at the old position for one vsync. A part turned by nearly half a turn (<code>1792</code> units) is drawn at its final orientation, because the short arc may not be the direction the clip intended.</p>
-  <p>The game&rsquo;s keyframes sometimes switch between the two equivalent angle triples of one orientation. Compared angle by angle, that switch looks like a half turn, and it made one of Vahn&rsquo;s limbs move ahead of his body for a vsync when he was hit. Interpolating the orientation avoids this.</p>
-
-  <h3>Side effects</h3>
-  <p>The fight never reads the interpolated values. The rules, the frame cost and the <code>rand()</code> stream use the stored state, and with the option off the frame is identical to the original&rsquo;s. The frame cost counts after-images at their stored positions, because counting them where they are drawn changed the length of frames and therefore the fight.</p>
-  <p>The 3D picture is delayed by one battle frame. Menus, cursors and the controller are not delayed. The name plaques and the active-member bar that slide in and out around each action, and the results windows after a fight, are interpolated on the same phase as the bodies. A button press shows at once in the menus. The camera's response starts one vsync later than the original's and finishes one battle frame later. The see-through ghost a body becomes when the camera is close to it is decided from the live camera, so it can appear one frame early.</p>
 </section>
 
 <section class="doc-section" id="frame-pacing">
-  <h2>Battle frame time</h2>
-  <p>The camera and the bodies move once per pass, so the length of a pass determines their speed. Retail measures how long its frames take and lengthens the pass to fit. The port does not emulate a PlayStation CPU, so it estimates the cost of each frame from what the frame contains. Costs are counted in <strong>hblanks</strong> (horizontal blanks). The formula below uses 263 of them per vsync.</p>
+  <h2>Speed of the camera</h2>
+<span id="the-frame-step"></span><span id="a-frames-span"></span>  <p>The camera and the bodies move once per battle frame, by an amount scaled with the length of that frame: one to four vsyncs, usually two. A frame that costs more to draw lasts longer. How retail measures this and how the port estimates it are on <a href="battle-frame.html#pacing">battle frame: frame length</a>.</p>
+</section>
 
-  <h3 id="the-frame-step">Frame step</h3>
-  <p>The frame driver measures the cost of each frame and converts it into a <strong>frame step</strong> of one to four vsyncs (usually two, or three or four in heavy summon close-ups). The action state machine, the camera walker, effect waits and root motion all scale by the step. The driver keeps the costs of the last sixteen frames in a ring buffer and takes the step from the highest of them.</p>
-  <p>A step computed on one pass applies to the next. The first frame of an expensive draw therefore still runs at the previous, shorter step (<a href="battle-frame-cost-case-notes.html#steps-in-casts">example</a>).</p>
-  <p>By default the port uses retail&rsquo;s cadence: the whole battle pass runs once per frame, at the default step of two, and every counter is tested once per pass and reduced by the step. The <em>Retail battle cadence</em> toggle (<code>WorldToggles::battle_sm_frame_cadence</code>, see <a href="engine.html#fidelity">engine</a>) turns this off. The battle then steps every vsync and its timers are reduced by one. In retail&rsquo;s battle captures, the cadence matches retail&rsquo;s frame on at least as many states as the per-vsync pass, with the largest gain in summon close-ups.</p>
-
-  <h3 id="a-frames-span">Frame span</h3>
-  <p>The step is the minimum length of a frame. If the work runs past the step's last vertical blank, the frame continues to the first blank after the work ends. <code>VSync(n)</code> waits for the count to reach its target, then for the next blank, and then stores the frame's base, so the length of a frame is:</p>
-  <figure class="formula">
-    <pre>span = max(step, (cost + 20) / 263 + 1)</pre>
-    <figcaption>In vsyncs; <code>cost</code> is the frame's cost in hblanks.</figcaption>
-  </figure>
-  <p>The <code>20</code> hblanks cover work done after the cost is recorded (the vblank handler, <code>VSync</code>'s return, the ring update). The formula comes from the disassembly and the constant from emulator recordings.</p>
-  <p>No battle overlay calls <code>VSync</code> or <code>DrawSync</code>, so a frame exceeds its step only because of its cost. The longest frames are those that run while a voice clip is read, because polling the CD takes CPU time, and those with the after-image ghosts of a Super Art&rsquo;s slow motion, each of which repeats the body&rsquo;s draw.</p>
-
-  <h3>Cost model in the port</h3>
-  <p>Every polygon of a battle object goes through one per-primitive dispatcher (<code>FUN_80043390</code>). A frame&rsquo;s CPU work therefore depends mainly on the number of polygons it links into the ordering table. The port estimates the cost in three steps:</p>
-  <ol class="seq">
-    <li>A <em>census</em> of world state counts what retail would link: the backdrop, the visible grid cells, each posed body, ghosts, shadows and effect parts. It applies retail&rsquo;s own rules for dropping primitives. It runs in the scene host&rsquo;s tick, so every host gets the same count.</li>
-    <li>Each counted unit has a price in hblanks, added to a base cost per frame. While a voice clip is read, the work is multiplied by the share of CPU time the polls take.</li>
-    <li>The total goes through the same sixteen-frame ring and the same span formula as in retail.</li>
-  </ol>
-  <p>Inside a summon or an enemy cast, a module arm that has been recorded uses the step read from the recording.</p>
-  <p>The default prices were fitted to emulator recordings. Two opt-in tables, derived and grounded, take their values from cycle counts in the retail interpreter. A console and PCSX-Redux take different amounts of time for the same frame, and the port can model either. The prices, measurements and switches are on <a href="battle-frame-cost.html">battle frame cost</a>.</p>
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference</h2>
+    <dl class="kv">
+    <dt>Ground</dt><dd>Procedural grid emitter <code>func_0x801d02c0</code> (battle overlay), the sole draw call of the battle-mode render; the grid has no geometry file</dd>
+    <dt>Backdrop</dt><dd>The scene's own backdrop mesh stream, selected by scene data into <code>_DAT_8007B864</code>; registered once, drawn by two actors</dd>
+    <dt>Stage colour</dt><dd>Depth-cue pass <code>FUN_80050120</code> (ambient <code>0x8007B7B0</code>, far colour <code>0x8007BB48</code>)</dd>
+    <dt>Camera pose</dt><dd>Rotation trio <code>0x8007B790</code> (pitch / yaw / roll, 4096 = one turn), translation trio <code>0x800840B8</code>, projection distance <code>H = 256</code></dd>
+    <dt>Framing</dt><dd>Dispatcher <code>FUN_801D5854(actor, case)</code>, ten-entry jump table at <code>0x801CEA00</code> (PROT 0898)</dd>
+    <dt>Tween</dt><dd>Builder <code>FUN_801D829C</code>, walker <code>FUN_8002149C</code></dd>
+    <dt>Transition</dt><dd><a href="battle-transition.html">Field-to-battle transition</a>, overlay PROT 0979, tick <code>FUN_801CF5BC</code>, five visual styles</dd>
+    <dt>Port</dt><dd><code>scene-formats::battle_backdrop</code>, <code>engine-battle-vm::battle_cam_script</code> / <code>battle_camera</code> / <code>battle_attack_camera</code>; both hosts only read the pose</dd>
+  </dl>
+  <p>Terms used on this page:</p>
+  <dl class="kv terms">
+    <dt>Pass</dt><dd>One run of the battle code, which is one battle frame. A <a href="../reference/glossary.html#t-vsync-pass-frame-step">pass</a> lasts one to four vertical blanks (<em>vsyncs</em>, a sixtieth of a second each).</dd>
+    <dt>Case</dt><dd>One of the ten framings the camera dispatcher can select.</dd>
+    <dt>Arm</dt><dd>One branch of a routine's jump table or switch, such as one state of the action state machine or one numbered arm of a <a href="../reference/glossary.html#t-cast-module">cast module</a>.</dd>
+    <dt>Seat</dt><dd>A combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters), or the authored stage position that slot stands on (<a href="battle.html#battle-background">battle</a>). The text says which is meant.</dd>
+    <dt>Film</dt><dd>A <a href="../reference/glossary.html#t-still-film">frame-by-frame recording</a> of one action on retail (under the PCSX-Redux emulator), paired with the port playing the same action (<a href="../tooling/cast-sequence-oracle-alignment.html#physical">cast-sequence oracle</a>).</dd>
+    <dt>Retail, port, hosts</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the shipped game. The <a href="../reference/glossary.html#t-port">port</a> is this project's Rust engine. Its two <a href="../reference/glossary.html#t-host">hosts</a> on this page are the native window and the browser play page.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -346,6 +408,9 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle-stage-camera-case-notes.html">Stage and camera case notes</a>
+    <a href="battle-transition.html">Field-to-battle transition</a>
+    <a href="battle-smooth-camera.html">Smooth battle camera</a>
+    <a href="battle-frame.html">Battle frame</a>
     <a href="battle-frame-cost.html">Battle frame cost</a>
     <a href="battle.html">Battle</a>
     <a href="battle-action.html#how-it-works">Action state machine</a>

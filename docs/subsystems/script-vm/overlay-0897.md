@@ -88,7 +88,7 @@ which of the 52 `PTR_FUN_801F33B4` state machines a `49 <sub_op>` runs:
 801f145c  lbu   v0,0x0(a1)       ; sub_op = *operand
 801f1460  addiu a2,v1,0x33a4     ; a2 = 0x801F33A4
 801f1468  lb    v0,0x0(v0)       ; slot = (i8)table[sub_op]
-801f1470  beq   v0,a0,0x801f14b0 ; -1 -> leave +0x50 at the spawn value
+801f1470  beq   v0,a0,0x801f14b0 ; -1 -> keep the 7 stored at 0x801F140C
 801f14ac  sh    v0,0x50(s4)      ; else install the handler
 ```
 
@@ -98,7 +98,7 @@ The length is the VM's own bound (op `0x49` rejects `sub_op > 0xD`,
 
 | sub-op | slot | routine |
 |---|---|---|
-| `0`, `1`, `7`, `0xD` | `-1` | no screen; `+0x50` stays at the spawn value (slot `0`) |
+| `0`, `1`, `7`, `0xD` | `-1` | no screen of its own; `+0x50` keeps slot `7`, the state pick |
 | `2` | `0x21` | `FUN_801EED58` - the **code lock** (below) |
 | `3` | `0x22` | `FUN_801F03F0` - the **name-entry** screen above |
 | `4` | `0x23` | `FUN_801EF014` |
@@ -164,8 +164,11 @@ hosts through `legaia_engine_screens::field_messages`.
 ### Panel window motion
 
 A panel window does not appear in place. It travels from its record's park
-position to its rest over twelve display frames (`pos = rest + (park - rest) *
-left / 12`, truncating) and back out when its screen closes it, and the latch
+position to its rest over twelve display frames and back out when its screen
+closes it. The walk `FUN_80031AE4` places it at `from + (to - from) * t / 12`
+with the way gone truncated (`0x80031C6C..0x80031CDC`), so the two ways round
+apart by a pixel: `bubu1`'s Genesis Tree notice opens through `-55, -44, -33`
+and closes through `-10, -21, -32`. The latch
 `_DAT_8007BB80` holds the pad off every screen of the family while one moves. A
 film of `bubu1` `P2[1]` at frame step `2` reads the confirm's cue and the
 script's next op fourteen vsyncs apart: the pass that takes the press and six

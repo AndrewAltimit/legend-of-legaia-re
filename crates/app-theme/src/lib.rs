@@ -11,6 +11,8 @@
 //! [`game_exit`] is the wording the launcher and Explorer share for a game
 //! that stopped with an error.
 //!
+//! [`crash_report`] is the file a crash of any of them leaves.
+//!
 //! [`disc_text`] is the wording they share for a disc image that was cut
 //! short.
 //!
@@ -44,6 +46,7 @@
 // `game_exit` speaks in exit statuses and owned strings.
 extern crate std;
 
+pub mod crash_report;
 pub mod disc_text;
 pub mod drop_backend;
 pub mod folder_list;

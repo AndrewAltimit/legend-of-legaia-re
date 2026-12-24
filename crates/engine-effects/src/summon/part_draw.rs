@@ -137,6 +137,11 @@ pub struct SummonPartRuntime {
 }
 
 impl SummonPartRuntime {
+    /// Whether the part's record seats a library mesh.
+    pub fn holds_mesh(&self) -> bool {
+        is_mesh_sel(self.model_sel)
+    }
+
     /// Whether retail's walk still holds this part's node: a running part,
     /// or a halted one fewer than three walks on ([`Self::halted_walks`]).
     pub fn walk_linked(&self) -> bool {
@@ -287,6 +292,15 @@ impl SummonPartDraw {
             && self.object_effect_kind == 0
     }
 
+    /// The colour word's depth cue over packet colours.
+    pub fn cue_colours(&self, colours: &mut [[u8; 3]]) {
+        if self.colour.ir0 != 0 {
+            for c in colours {
+                *c = self.colour.cue(*c);
+            }
+        }
+    }
+
     /// Apply the model draw's per-part render state to a local-space mesh:
     /// the shatter word, the render scale, then each packet's colour
     /// through the colour word's depth cue with its ABE / ABR ORed into the
@@ -310,11 +324,7 @@ impl SummonPartDraw {
                 *p = p.map(|v| v * k);
             }
         }
-        if self.colour.ir0 != 0 {
-            for c in &mut mesh.colors {
-                *c = self.colour.cue(*c);
-            }
-        }
+        self.cue_colours(&mut mesh.colors);
         let abr = u16::from(self.colour.abr) << 5;
         let semi = if self.colour.semi {
             legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT
@@ -356,11 +366,7 @@ impl SummonPartDraw {
                 *p = p.map(|v| v * k);
             }
         }
-        if self.colour.ir0 != 0 {
-            for c in &mut mesh.colors {
-                *c = self.colour.cue(*c);
-            }
-        }
+        self.cue_colours(&mut mesh.colors);
         if self.colour.semi {
             mesh.blend.resize(mesh.positions.len(), 0);
             for b in &mut mesh.blend {

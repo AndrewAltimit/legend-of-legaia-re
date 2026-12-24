@@ -126,8 +126,12 @@ impl World {
             BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },
             // The `0x67` arm counts `ctx[+0x6CE]` from its battle-start
-            // zero; only the victory / wipe fade frame seeds it at 2.
-            BattleEndCause::Escaped => VictoryPhase::Exit { phase: 0 },
+            // zero; only the victory / wipe fade frame seeds it at 2. The
+            // sequencer runs behind the action SM (`jal 0x8004E568` at
+            // `0x800470E4`), so the signal's own pass adds the first step.
+            BattleEndCause::Escaped => VictoryPhase::Exit {
+                phase: u16::from(self.battle.pass_step()),
+            },
         };
         let mut seq = VictorySequence {
             cause,
@@ -143,12 +147,8 @@ impl World {
             reward_wait: 0,
             // A flee's exit waits out the teardown staging's read; the
             // port's instant loads skip it with the other load holds.
-            teardown_load_left: if cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds
-            {
-                escape_teardown_window(seeking)
-            } else {
-                0
-            },
+            teardown_load: (cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds)
+                .then(|| TeardownLoad::new(seeking)),
             head_request_up: None,
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
@@ -176,9 +176,10 @@ impl World {
                 // The command-flow escape paths (spell / item) reach here
                 // without the SM's `0x66` arm; give them its fade.
                 if self.presentation.fade.is_none() {
-                    self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
+                    self.spawn_battle_pass_fade(
                         &legaia_engine_system::fade::escape_fade_template(),
-                    ));
+                        0,
+                    );
                 }
             }
         }
@@ -224,14 +225,19 @@ impl World {
             self.victory_seat_char(seq.pose_actor),
         );
         self.set_victory_camera_depth(depth);
-        self.stage_victory_sequencer_work(
-            legaia_engine_battle_loop::frame_clock::VICTORY_PICK_PASS_WORK,
-        );
+        // Phase 2's bank install falls on a pass of its own where the two
+        // reads are timed apart; a one-span hold has no such pass, and keeps
+        // its work here.
+        if seq.reward_wait == 0 {
+            self.stage_victory_sequencer_work(
+                legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
+            );
+        }
     }
 
     /// The results sequencer's own work on one of its heavy passes, priced
     /// into the pass in flight beside the win pose's decode
-    /// (`frame_clock::VICTORY_PICK_PASS_WORK`), under the same toggle: both
+    /// (`frame_clock::VICTORY_BANK_PASS_WORK`), under the same toggle: both
     /// are the commit passes' CPU work the census does not count.
     // REF: FUN_8004E568
     fn stage_victory_sequencer_work(&mut self, work: u16) {
@@ -375,13 +381,17 @@ impl World {
         if seq.cause == BattleEndCause::PartyWipe {
             self.try_party_wipe_bark();
         }
-        // The staging's read runs on the drive's clock, a vsync a tick. The
-        // gate reads the byte the pass before stored, so the count the pass
-        // enters on is what it tests.
-        let teardown_reading = seq.teardown_load_left != 0;
-        seq.teardown_load_left = seq.teardown_load_left.saturating_sub(1);
+        // The driver's gate stands ahead of the sequencer, whose escape arm
+        // ticks the staging: it reads the byte the pass before stored.
+        let teardown_reading = seq.teardown_load.is_some();
+        if let Some(load) = seq.teardown_load.as_mut() {
+            load.tick();
+            if self.battle.pass_step() != 0 && !load.step(self.audio.battle_xa_busy_frames != 0) {
+                seq.teardown_load = None;
+            }
+        }
         if let Some(live) = self.battle.victory.as_mut() {
-            live.teardown_load_left = seq.teardown_load_left;
+            live.teardown_load = seq.teardown_load;
         }
         // The sequencer's head reads the request before this pass's stream
         // tick can drop it; the yaw counter's step follows that reading.
@@ -421,7 +431,12 @@ impl World {
                     };
                 } else if self.battle.pass_step() != 0 && seq.reward_wait != 0 {
                     // Phase 2 on the first pass once the clip is in: it
-                    // starts the second read, which phase 4 waits out.
+                    // installs the voice bank (`jal 0x8001E54C` at
+                    // `0x8004ED68`) and starts the second read, which
+                    // phase 4 waits out.
+                    self.stage_victory_sequencer_work(
+                        legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
+                    );
                     seq.phase = VictoryPhase::Loading {
                         frames_left: seq.reward_wait,
                     };

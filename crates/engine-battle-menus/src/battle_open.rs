@@ -13,8 +13,8 @@
 //! | `2` pre-emptive | `<leader>('s team) surprised the enemy.` | ordinary round; the monsters sit it out |
 //!
 //! The singular / plural pick is `0x801DA274`: the byte at `DAT_8007BD10 + 1`
-//! (the present-party list's **second** slot) decides, so a party with nobody
-//! in slot 1 gets the solo line. The name is substituted into the `0xC1` token
+//! (the present-party list's **second** slot) decides: nobody (`0`) or Terra
+//! (`4`) beside the leader gets the solo line. The name is substituted into the `0xC1` token
 //! by `FUN_8003CBF8`, with the operand set to `DAT_8007BD10[0] - 1` - the
 //! party **leader**, not the acting member.
 //!
@@ -44,6 +44,9 @@ pub const BANNER_FRAMES: u16 = 0x78;
 /// ordinary open skips.
 pub const PLAIN_OPEN_FRAMES: u16 = 0x5A;
 
+/// Terra's character id: she fights beside Noa, who is still named alone.
+const TERRA_ID: u8 = 4;
+
 /// The tutorial-box style the port raises the banner with: left margin, top
 /// anchor, self-dismissing. Retail's own banner is a different emitter
 /// (`FUN_8003541C` direct, `x = 0x10`, `y = 0x0C`, `w = 0x120`), so the port's
@@ -56,23 +59,26 @@ pub const BANNER_BOX_STYLE: u8 = 0;
 pub enum FormationBanner {
     /// `ctx[+0x290] == 1` - the monsters got the drop.
     Ambushed,
-    /// `ctx[+0x290] == 2` with two or more party members present.
+    /// `ctx[+0x290] == 2` with another party member in the second seat.
     TeamSurprisedEnemy,
-    /// `ctx[+0x290] == 2` with a solo party (retail: nothing in present-party
-    /// slot 1).
+    /// `ctx[+0x290] == 2` with nobody, or Terra, in the second seat.
     SoloSurprisedEnemy,
 }
 
 impl FormationBanner {
-    /// The banner a roll + party size calls for, or `None` for an ordinary
-    /// open - which is retail's own `beqz` skip at `0x801DA2E4`, not an
-    /// omission.
-    pub fn for_formation(advantage: FormationAdvantage, party_count: u8) -> Option<Self> {
+    /// The banner a roll calls for, or `None` for an ordinary open - which is
+    /// retail's own `beqz` skip at `0x801DA2E4`, not an omission. `second` is
+    /// the character id (`1..`) in the party's second seat, `0` when empty.
+    ///
+    /// REF: FUN_801D9D3C (`0x801DA274..0x801DA2A4`)
+    pub fn for_formation(advantage: FormationAdvantage, second: u8) -> Option<Self> {
         match advantage {
             FormationAdvantage::None => None,
             FormationAdvantage::BackAttack => Some(Self::Ambushed),
-            FormationAdvantage::Preemptive if party_count >= 2 => Some(Self::TeamSurprisedEnemy),
-            FormationAdvantage::Preemptive => Some(Self::SoloSurprisedEnemy),
+            FormationAdvantage::Preemptive if matches!(second, 0 | TERRA_ID) => {
+                Some(Self::SoloSurprisedEnemy)
+            }
+            FormationAdvantage::Preemptive => Some(Self::TeamSurprisedEnemy),
         }
     }
 
@@ -166,15 +172,16 @@ mod tests {
         );
     }
 
-    /// The plural pick is party size, which is retail's present-party slot-1
-    /// test in the port's own seating.
+    /// The leader is named alone with an empty second seat, or with Terra in it.
     #[test]
     fn the_preemptive_line_picks_singular_for_a_solo_party() {
-        assert_eq!(
-            FormationBanner::for_formation(FormationAdvantage::Preemptive, 1),
-            Some(FormationBanner::SoloSurprisedEnemy)
-        );
-        for n in 2..=3 {
+        for n in [0, 4] {
+            assert_eq!(
+                FormationBanner::for_formation(FormationAdvantage::Preemptive, n),
+                Some(FormationBanner::SoloSurprisedEnemy)
+            );
+        }
+        for n in 1..=3 {
             assert_eq!(
                 FormationBanner::for_formation(FormationAdvantage::Preemptive, n),
                 Some(FormationBanner::TeamSurprisedEnemy)

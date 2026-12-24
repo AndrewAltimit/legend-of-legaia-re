@@ -248,7 +248,8 @@ and no console has been recorded. Grade `capture`, on an emulator.
 
 `WorldToggles::battle_console_twin_cost` (`LEGAIA_BATTLE_CONSOLE_TWIN=1`, off by default) prices a
 census frame on the console twin `console_cost::frame_hblanks` alone. The default keeps the fitted
-price's level and rescales it, and on the one string measured that level is `6` to `22` hblanks
+price's level and rescales it, except on a summon's opening and a capture band, which take the twin
+([the opening](frame-cost-summon-films.md#sectors-in-the-price)). On the one string measured the fitted level is `6` to `22` hblanks
 high. The toggle stays off because it lowers the one cast's `cast_corr` score:
 its prices are the nearer ones a pass at a time, and a few hblanks short on the frames at the
 step-`4` rung ([measurements](frame-cost-case-notes.md#console-twin-on-the-rage-string)). Grade `capture`.
@@ -278,14 +279,17 @@ Grade `capture` for the passes, the emulator's source for the model.
 
 #### Passes of a battle's end
 
-The pose pick and the results frame work `31` and `33` hblanks over the passes beside them on this
+The voice banks' install and the results frame work `31` and `33` hblanks over the passes beside them on this
 clock, the decode left out, which is what PCSX-Redux's traces read
-(`frame_clock::VICTORY_PICK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
+(`frame_clock::VICTORY_BANK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
 the drive and the SPU. Mednafen's own frames hold about `110` hblanks more on each. Both passes
 install a sound bank, a `4864`-word SPU transfer the game waits out, and the first also sends a
 read's three commands; those are the machine's waits. They are not priced, because the sources in
 hand disagree on the transfer's rate, so the first of the two costs `553` and raises step `3` on
 Mednafen and stays on `2` on the port. Grade `capture` (runner and Mednafen).
+
+The install is phase 2's, a pass behind the pick. On this clock the port runs the two phases on one
+pass, so the work stands on that one.
 
 A shout's commands load its own pass from its seek's end, and the port times them there. No console has been timed ([its frame cost](#a-real-consoles-frame-cost)): on hardware the rate is Mednafen's model of the cache.
 

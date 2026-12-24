@@ -165,16 +165,23 @@ impl PlayWindowApp {
         if entered {
             self.rebuild_scene_render_state();
         }
-        // Hand the score from the title theme to the loaded scene: stop, then
-        // re-play the world's own op-0x35 track when it is a global-pool id.
-        // Under the loading window both wait for it to leave.
+        self.hand_score_to_landing();
+        entered
+    }
+
+    /// Hand the score to the scene a save landed in: stop what sounds, then
+    /// re-play the world's own op-0x35 track when it is a global-pool id. A
+    /// scene whose entry script starts no track (the music was already playing
+    /// when the save was written) is silent without it. Under the loading
+    /// window both wait for it to leave. The page's
+    /// `play_bgm_title_handoff` is the twin.
+    pub(super) fn hand_score_to_landing(&mut self) {
         if let Some(bgm) = self.session.bgm.as_mut() {
             bgm.stop();
-            // The scene load rests the level the fade left at 0.
+            // The scene load rests the level the title's fade left at 0.
             bgm.rest_audio_level();
         }
         self.session.restore_field_bgm();
-        entered
     }
 
     /// Run the loading window's frame. `true` when it drew the frame, which

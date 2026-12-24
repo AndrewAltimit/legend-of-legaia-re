@@ -74,6 +74,8 @@
       <tr><td>6</td><td>Re-attach the slot - unless bit 1 is set - latch the loaded track index, and reset the counter to stage 0</td></tr>
     </tbody>
   </table>
+  <p>Stages 0 to 2 cost a game frame each, however long the frame runs, and stages 0 and 1 wait while the drive is busy. A track asked for in a scene&rsquo;s first frames can start late for that reason: the <code>opurud</code> scene of the opening asks for one on the frame the battle effect file starts to load, and the swap waits two frames for the drive.</p>
+  <p>The side-band bank has a slot of its own in the same poller. A bank for sound slot 3 (requests 2000 to 2999) comes in one read of 56 vsyncs. A bank for slot 6 (1000 to 1999, or 3000 and up) comes in two, of 43 and 36.</p>
   <p>The figure follows one swap that the script owns from start to finish; the table after it lists every bit of the flag word.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 428" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A script-owned track swap. The script's sub-op 9 stores the new track id and sets flag bit 0. The poller waits for the CD to go idle, arms a 30-frame settle and, because bit 0 is set, leaves the old track on the slot; it kicks the load, waits for the read and the settle and sets bit 3, then stalls while bit 0 is set and bit 4 is clear. The script's sub-op 0xA sees bit 3, detaches and closes the old track, sets bit 4 and clears bit 1. The poller clears bits 0, 3 and 4, installs the score, re-attaches the slot and latches the loaded index.">
@@ -88,12 +90,12 @@
       <text x="280" y="64" class="dg-edge-label" text-anchor="middle">sub-op 9: store the new id, set bit 0</text>
       <path d="M730 94 L754 94 L754 108 L733 108" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="720" y="104" class="dg-edge-label" text-anchor="end">stage 0: wait for CD idle, arm a 30-frame settle</text>
-      <rect x="452" y="120" width="396" height="22" rx="3" class="dg-node-warn"/><text x="650" y="135" class="dg-sub">bit 0 set: the old track keeps the slot</text>
+      <rect x="452" y="120" width="396" height="22" rx="3" class="dg-node"/><rect x="452" y="120" width="396" height="22" rx="3" class="dg-node-warn"/><text x="650" y="135" class="dg-sub">bit 0 set: the old track keeps the slot</text>
       <path d="M730 158 L754 158 L754 172 L733 172" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="720" y="168" class="dg-edge-label" text-anchor="end">stages 2, 3: kick the payload load, wait for the read</text>
       <path d="M730 198 L433 198" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="580" y="192" class="dg-edge-label" text-anchor="middle">stage 4: settle elapsed, set bit 3</text>
-      <rect x="452" y="216" width="396" height="22" rx="3" class="dg-node-warn"/><text x="650" y="231" class="dg-sub">stall while bit 0 is set and bit 4 is clear</text>
+      <rect x="452" y="216" width="396" height="22" rx="3" class="dg-node"/><rect x="452" y="216" width="396" height="22" rx="3" class="dg-node-warn"/><text x="650" y="231" class="dg-sub">stall while bit 0 is set and bit 4 is clear</text>
       <path d="M430 262 L133 262" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="280" y="256" class="dg-edge-label" text-anchor="middle">sub-op 0xA sees bit 3</text>
       <path d="M130 286 L154 286 L154 300 L133 300" class="dg-edge" marker-end="url(#ah-hs)"/>
@@ -174,7 +176,7 @@
     <figcaption>One mid-scene start, measured on retail from <code>retock</code> (word <code>2001</code>); <code>town01</code> with <code>2045</code> lands within a vsync of it, and so do a 27-sector and a 101-sector track started from <code>retock</code>. The read sets the length of the wait. A script that commits with sub-op <code>0xA</code> or issues a second sub-op 9 stalls on the same clock.</figcaption>
   </figure>
   <h3 id="pause-replay">Replay with sub-op 4</h3>
-  <p>Sub-op 4 plays the track again from its first event; it does not resume where the pause left off. The pause raises a status flag and keeps the cursor, but libsnd's play core rewinds the cursor to the start for every mode before it plays.</p>
+  <p>Sub-op 4 plays the track again from its first event; it does not resume where the pause left off. The pause raises a status flag and keeps the cursor, but libsnd's play core rewinds the cursor to the start for every mode before it plays. The play core resets nothing else: tempo, the wait before the next event, sounding notes and channel settings go back to their defaults only at a stop (sub-op 2). A replay over a running track keeps all four.</p>
 </section>
 
 <section class="doc-section" id="ssapi">

@@ -91,6 +91,8 @@ struct Scenario {
     /// (`WorldCheats::cheat_set_coins`, the page's `cheat_apply("coins")`);
     /// `0` seats none.
     coins: u64,
+    /// Bag items given on both hosts before the first frame.
+    items: &'static [u8],
     /// What the native run must also have reached, beyond [`Self::exercised`]
     /// (a scene state the trace folds away).
     requires: &'static [Require],
@@ -243,6 +245,10 @@ fn native_trace(disc: &str, sc: &Scenario, cadence: Cadence) -> NativeRun {
     if sc.coins > 0 {
         use legaia_engine_cheats::cheats::WorldCheats;
         w.session_mut().host.world.cheat_set_coins(sc.coins);
+    }
+    for &id in sc.items {
+        use legaia_engine_cheats::cheats::WorldCheats;
+        w.session_mut().host.world.cheat_give_item(id, 1);
     }
     let mut out = vec![host_trace::sample_with_overlay(
         w.session(),
@@ -408,6 +414,9 @@ fn page_trace(
     if sc.coins > 0 {
         let _ = rt.cheat_apply("coins", sc.coins as f64, "");
     }
+    for id in sc.items {
+        let _ = rt.cheat_give_item(&id.to_string(), 1);
+    }
     let mut d = PageDriver {
         rt,
         prev: 0,
@@ -564,6 +573,7 @@ fn town01_walk_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -582,6 +592,7 @@ fn town01_pause_menu_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -600,6 +611,7 @@ fn fogged_field_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[Require::Fog],
     };
     let parted = run_views(&sc, ALL, &[STAGE, WIDE_21_9]);
@@ -629,6 +641,7 @@ fn world_map_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[Require::PricedWorldMap],
     };
     let parted = run_views(&sc, ALL, &[STAGE, WIDE_21_9]);
@@ -670,6 +683,7 @@ fn field_party_hud_panel_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[Require::HudPanel],
     };
     let parted = run_views(&sc, ALL, &[STAGE, WIDE_21_9]);
@@ -688,6 +702,7 @@ fn encounter_and_battle_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run_views(&sc, &[Cadence::Hz60, Cadence::Hz30], &[STAGE, WIDE_21_9]);
@@ -783,6 +798,7 @@ fn prologue_skip_and_naming_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -837,6 +853,7 @@ fn naming_grid_auto_repeat_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -855,6 +872,7 @@ fn village_dialogue_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -897,6 +915,7 @@ fn shop_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -943,6 +962,7 @@ fn shop_list_auto_repeat_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -990,6 +1010,7 @@ fn pause_menu_auto_repeat_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -1040,6 +1061,7 @@ fn option_hotkey_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -1097,6 +1119,7 @@ fn battle_to_exit_frames_match_across_hosts() {
         battle_pad: Some(fight_pad),
         warps: &[],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -1168,6 +1191,7 @@ fn minigame_scenario(
         battle_pad: None,
         warps: warp,
         coins: 300,
+        items: &[],
         requires: &[],
     }
 }
@@ -1238,6 +1262,7 @@ fn game_mode_seat_frames_match_across_hosts() {
             (680, MODE_LEAVE, "Backquote"),
         ],
         coins: 0,
+        items: &[],
         requires: &[],
     };
     let parted = run(&sc, ALL);
@@ -1282,6 +1307,54 @@ fn pause_menu_start_close_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        items: &[],
+        requires: &[],
+    };
+    let parted = run(&sc, ALL);
+    assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
+}
+
+/// Open the Items screen, use the bag's second item on its first target, close the
+/// notice it raises, and back out.
+fn use_item_pad(t: u32, _: &HostTraceFrame) -> u16 {
+    // The new game's Healing Leaf stands on the row above the book.
+    tap(t, 50, START)
+        | tap(t, 190, DOWN)
+        | [110, 160, 210, 260, 340]
+            .into_iter()
+            .fold(0, |w, at| w | tap(t, at, CROSS))
+}
+
+fn raised_a_notice(tr: &[HostTraceFrame]) -> Result<(), String> {
+    let up = |f: &HostTraceFrame| f.overlay.as_ref().is_some_and(|o| o.notice);
+    let Some(first) = tr.iter().position(up) else {
+        return Err("no notice came up".into());
+    };
+    if tr.last().is_none_or(up) || !tr.last().unwrap().menu.0 {
+        return Err("the notice never closed over the open menu".into());
+    }
+    if tr[0].bag == tr.last().unwrap().bag || tr[first - 1].party == tr[first].party {
+        return Err("the use spent or taught nothing".into());
+    }
+    Ok(())
+}
+
+/// A Hyper-Art book used from the pause menu: its notice slides in, holds the
+/// pad, slides out, and the spent stack's screen goes back to the list, on
+/// the same ticks on both hosts.
+#[test]
+fn art_book_notice_frames_match_across_hosts() {
+    let sc = Scenario {
+        scene: "town01",
+        pad: use_item_pad,
+        ticks: 420,
+        exercised: raised_a_notice,
+        arm_shop: None,
+        hotkeys: &[],
+        battle_pad: None,
+        warps: &[],
+        coins: 0,
+        items: &[0x8F],
         requires: &[],
     };
     let parted = run(&sc, ALL);

@@ -1,8 +1,106 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; encounter record</div>
   <h1>Encounter record format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">An encounter record describes the enemies of one fight: three header bytes, a monster count, and up to four monster ids. Random fights and scripted fights both use it. Starting a fight points a field actor at a record, and one routine copies the ids into the cell that the battle loader reads. This page covers the record, the random roll, the region tables in the scene's MAN file, and the camera regions stored beside them.</p>
+  <p class="lede">An encounter record is the list of enemies in one fight: up to four monster numbers and a count. Each town and dungeon has a table of them, and random fights and bosses both come from it. This page follows one random fight from the player's step to the list the battle reads, then gives the record, the ways a fight can start, the random roll, and the tables that hold it all.</p>
 </header>
+
+<section class="doc-section" id="one-fight">
+  <h2>From a step to a fight</h2>
+  <p>A scene's script file (its <em>MAN</em>) has a table of possible fights, called <em>formations</em>, and a list of regions. A region is a box of floor tiles with an encounter rate and a range of rows in the formation table.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A random fight in four steps. The player stands on a tile inside region B of an invented dungeon map. The region row of B says: rate 12, first formation 2, number of formations 3. So the game picks one of the rows 2, 3 and 4 of the formation table; here row 3, whose bytes are 00 00 00 02 04 04 00 00: not scripted, two reserved bytes, 2 monsters, numbers 4 and 4. The two numbers are copied to the enemy list in memory, 04 04 00 00.">
+      <defs><marker id="encex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="24">1. Where is the player?</text>
+      <rect class="dg-node" x="8" y="40" width="236" height="190" rx="5"/>
+      <rect class="dg-group" x="20" y="52" width="100" height="70" rx="5"/>
+      <text class="dg-label" x="70" y="82.5">A</text>
+      <text class="dg-sub" x="70" y="102.5">no fights</text>
+      <rect class="dg-node-accent" x="110" y="110" width="122" height="108" rx="5"/>
+      <text class="dg-label dg-start" x="122" y="132">B</text>
+      <rect class="dg-node-ok" x="165" y="150" width="20" height="20" rx="10"/>
+      <text class="dg-sub" x="175" y="190">player</text>
+      <text class="dg-label dg-start" x="300" y="24">2. The row of region B</text>
+      <path class="dg-edge" d="M232 165 H296" marker-end="url(#encex)"/>
+      <rect class="dg-node" x="300" y="40" width="150" height="44" rx="0"/>
+      <text class="dg-sub dg-start" x="312" y="68">box of tiles</text>
+      <text class="dg-label" x="438" y="68" style="text-anchor:end">B</text>
+      <rect class="dg-node" x="300" y="88" width="150" height="44" rx="0"/>
+      <text class="dg-sub dg-start" x="312" y="116">rate</text>
+      <text class="dg-label" x="438" y="116" style="text-anchor:end">12</text>
+      <rect class="dg-node" x="300" y="136" width="150" height="44" rx="0"/>
+      <text class="dg-sub dg-start" x="312" y="164">first row</text>
+      <text class="dg-label" x="438" y="164" style="text-anchor:end">2</text>
+      <rect class="dg-node" x="300" y="184" width="150" height="44" rx="0"/>
+      <text class="dg-sub dg-start" x="312" y="212">rows</text>
+      <text class="dg-label" x="438" y="212" style="text-anchor:end">3</text>
+      <text class="dg-label dg-start" x="520" y="24">3. Pick one of its rows</text>
+      <rect class="dg-node" x="552" y="40" width="240" height="30" rx="0"/>
+      <text class="dg-label dg-code" x="672" y="60.5">00 00 00 01 04 00 00 00</text>
+      <text class="dg-sub dg-code dg-start" x="520" y="60">0</text>
+      <rect class="dg-node" x="552" y="72" width="240" height="30" rx="0"/>
+      <text class="dg-label dg-code" x="672" y="92.5">00 00 00 01 07 00 00 00</text>
+      <text class="dg-sub dg-code dg-start" x="520" y="92">1</text>
+      <rect class="dg-node-accent" x="552" y="104" width="240" height="30" rx="0"/>
+      <text class="dg-label dg-code" x="672" y="124.5">00 00 00 02 07 07 00 00</text>
+      <text class="dg-sub dg-code dg-start" x="520" y="124">2</text>
+      <rect class="dg-node-ok" x="552" y="136" width="240" height="30" rx="0"/>
+      <text class="dg-label dg-code" x="672" y="156.5">00 00 00 02 04 04 00 00</text>
+      <text class="dg-sub dg-code dg-start" x="520" y="156">3</text>
+      <rect class="dg-node-accent" x="552" y="168" width="240" height="30" rx="0"/>
+      <text class="dg-label dg-code" x="672" y="188.5">00 00 00 03 04 07 04 00</text>
+      <text class="dg-sub dg-code dg-start" x="520" y="188">4</text>
+      <rect class="dg-node" x="552" y="200" width="240" height="30" rx="0"/>
+      <text class="dg-label dg-code" x="672" y="220.5">01 00 00 01 49 00 00 00</text>
+      <text class="dg-sub dg-code dg-start" x="520" y="220">5</text>
+      <path class="dg-edge" d="M450 158 H512" marker-end="url(#encex)"/>
+      <text class="dg-sub dg-start" x="800" y="220">a boss</text>
+      <text class="dg-label dg-start" x="8" y="274">Row 3 opened</text>
+      <rect class="dg-node" x="150" y="254" width="90" height="50" rx="0"/>
+      <text class="dg-label" x="195" y="274.5">00</text>
+      <text class="dg-sub" x="195" y="294.5">scripted?</text>
+      <rect class="dg-group" x="240" y="254" width="120" height="50" rx="0"/>
+      <text class="dg-label" x="300" y="274.5">00 00</text>
+      <text class="dg-sub" x="300" y="294.5">not read</text>
+      <rect class="dg-node-accent" x="360" y="254" width="90" height="50" rx="0"/>
+      <text class="dg-label" x="405" y="274.5">02</text>
+      <text class="dg-sub" x="405" y="294.5">how many</text>
+      <rect class="dg-node-ok" x="450" y="254" width="90" height="50" rx="0"/>
+      <text class="dg-label" x="495" y="274.5">04</text>
+      <text class="dg-sub" x="495" y="294.5">monster</text>
+      <rect class="dg-node-ok" x="540" y="254" width="90" height="50" rx="0"/>
+      <text class="dg-label" x="585" y="274.5">04</text>
+      <text class="dg-sub" x="585" y="294.5">monster</text>
+      <rect class="dg-node" x="630" y="254" width="90" height="50" rx="0"/>
+      <text class="dg-label" x="675" y="274.5">00</text>
+      <text class="dg-sub" x="675" y="294.5">empty</text>
+      <rect class="dg-node" x="720" y="254" width="90" height="50" rx="0"/>
+      <text class="dg-label" x="765" y="274.5">00</text>
+      <text class="dg-sub" x="765" y="294.5">empty</text>
+      <text class="dg-label dg-start" x="8" y="364">4. Enemy list</text>
+      <text class="dg-sub dg-start" x="8" y="384">in memory</text>
+      <rect class="dg-node-ok" x="450" y="346" width="90" height="44" rx="0"/>
+      <text class="dg-label" x="495" y="373.5">04</text>
+      <rect class="dg-node-ok" x="540" y="346" width="90" height="44" rx="0"/>
+      <text class="dg-label" x="585" y="373.5">04</text>
+      <rect class="dg-node" x="630" y="346" width="90" height="44" rx="0"/>
+      <text class="dg-label" x="675" y="373.5">00</text>
+      <rect class="dg-node" x="720" y="346" width="90" height="44" rx="0"/>
+      <text class="dg-label" x="765" y="373.5">00</text>
+      <path class="dg-edge" d="M495 304 V342" marker-end="url(#encex)"/>
+      <path class="dg-edge" d="M585 304 V342" marker-end="url(#encex)"/>
+      <text class="dg-sub dg-start" x="150" y="364">The battle loader reads these four</text>
+      <text class="dg-sub dg-start" x="150" y="384">numbers and loads the monsters.</text>
+    </svg>
+    <figcaption>A random fight on an invented map with invented rows. The game does not roll the rate as a chance: each step in the region takes it off a counter, and the fight starts when the counter runs out. Row 5 belongs to no region, so only a script can start it.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ol class="bullets">
+    <li>The player steps onto a tile inside region B of the map.</li>
+    <li>Region B's row says: rate 12, first row 2, number of rows 3. Each step takes the rate off a counter. The fight starts when it runs out.</li>
+    <li>The game picks one of the rows 2, 3 and 4 of the scene's formation table, here row 3: <code>00 00 00 02 04 04 00 00</code>.</li>
+    <li>The fourth byte is the count, 2. The two monster numbers after it, 4 and 4, are copied to the enemy list in memory, which the battle loader reads.</li>
+  </ol>
+  <p>A row that belongs to no region can only be started by a script. Boss fights are such rows.</p></div>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -15,10 +113,10 @@
     <dt>Confidence</dt><dd>Confirmed (record, reader, both arming paths); Inferred for how each inline opcode packs its three header bytes</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle.html">battle loader</a>, <a href="../subsystems/world-map.html">world-map entity tick</a>, <a href="../tooling/randomizer.html#encounters">encounter randomizer</a></dd>
   </dl>
-  <p id="glance-detail">This page also covers two neighbours that share the MAN's tail-section chain and the same code cluster:</p>
+  <p>Two parts of the same subject have their own pages:</p>
   <ul class="bullets">
-    <li>the <a href="#camera-region-table"><strong>camera-region record</strong></a> (MAN section 3, <code>[u8 count]</code> then 18-byte rows): <code>[kind][4 box bytes][mode byte][12 parameter bytes]</code>;</li>
-    <li>the camera's <a href="#view-window"><strong>visible tile window</strong></a> (scratchpad <code>0x1F8003E8..EB</code>): four signed tile offsets <code>[near X, near Z, far X, far Z]</code> from the camera's tile.</li>
+    <li><a href="camera-regions.html">Camera regions</a>: the table two sections further on in the same MAN file, and the camera's visible tile window.<span class="moved-ids" data-moved="camera-regions.html"><span id="glance-detail"></span><span id="camera-region-table"></span><span id="camera-region-detail"></span><span id="camera-kinds"></span><span id="camera-modes"></span><span id="camera-globals"></span><span id="camera-defaults"></span><span id="camera-query-sites"></span><span id="camera-region-from-the-block-to-the-live-camera-compose-ease-snap"></span><span id="camera-compose"></span><span id="camera-ease"></span><span id="camera-snap"></span><span id="camera-region-engine-port"></span><span id="view-window"></span><span id="camera-region-the-scratchpad-window-0x1f8003e8-eb"></span><span id="window-writers"></span><span id="window-consumers"></span><span id="walk-region-box"></span><span id="mirror-words"></span><span id="camera-region-the-window-is-not-cleared-with-the-scene"></span><span id="window-port"></span></span></li>
+    <li><a href="battle-id-expander.html">Battle-id expander</a>: a second way to fill the enemy list, which retail does not use.<span class="moved-ids" data-moved="battle-id-expander.html"><span id="battle-id-path"></span><span id="battle-id-detail"></span><span id="battle-id-port"></span></span></li>
   </ul>
 </section>
 
@@ -172,6 +270,9 @@
     <li><code>s5</code> is the resolved target actor, often the player context <code>_DAT_8007C364</code>.</li>
     <li>Bit 7 of the opcode byte routes byte <code>+1</code> through the system-channel resolver <code>FUN_8003C83C</code>.</li>
   </ul>
+  <details class="disclosure">
+    <summary>The opcodes, and the test before the install</summary>
+    <div class="disclosure-body">
   <p>Each opcode pairs the install with its own gate and advances the PC by 3:</p>
   <table>
     <thead><tr><th>Opcode</th><th>Install line</th><th>Notes</th></tr></thead>
@@ -190,7 +291,8 @@
     <p class="callout-title">Case <code>0x34</code> does not start a fight</p>
     <p>Case <code>0x34</code> also writes <code>actor[+0x94]</code> (<code>pbVar47 + 0xe</code> and <code>pbVar47 + 3</code>). Those writes do not raise <code>0x400</code>, and they pair with <code>actor[+0x9c]</code> / <code>actor[+0x9e]</code> zero-writes. This is a separate callback pattern.</p>
   </aside>
-
+    </div>
+  </details>
   <h3 id="arming-port">In the port</h3>
   <p>The field VM mirrors the split between a generic halt and an armed one:</p>
   <ul class="bullets">
@@ -224,8 +326,13 @@
     <li>the formation table's count byte is zero (<code>beq</code> at <code>0x801D9E68</code>);</li>
     <li>bit <code>0x8000</code> of the transient flag word <code>0x1F800394</code> is set (<code>andi v0,v0,0x8000</code> / <code>bne</code> at <code>0x801D9E7C..0x801D9E80</code>).</li>
   </ul>
+  <details class="disclosure">
+    <summary>When the bit is raised and cleared</summary>
+    <div class="disclosure-body">
   <p>That bit is up only while a menu or op-<code>0x49</code> submode is open. The installer <code>FUN_801F1278</code> clears it on entry (<code>0x801F12D0</code>) and sets it at <code>0x801F1360</code>, and <code>FUN_801F159C</code> clears it at <code>0x801F167C..0x801F1684</code> when the subsystem's <code>ctrl[+0x3E]</code> returns to zero.</p>
   <p>The same installer raises the player's engaged bit, so the pad cannot walk the player while the bit is up, and the return comes ahead of the tile resync: a tile a script seat moves the player to under the screen is the step the first call after it closes samples. The engine reads the bit as <code>World::region_reader_suspended</code> (a field-script screen is up; the pause menu leaves the field for <code>SceneMode::Menu</code>, which samples nothing) and leaves the sampled tile standing under it.</p>
+    </div>
+  </details>
   <p>Before the rate scale, the roller also returns without touching the counter on any of four holds (<code>0x801DA130..0x801DA180</code>):</p>
   <table id="random-steps-that-do-not-roll">
     <thead><tr><th>Test</th><th>What it is</th></tr></thead>
@@ -237,9 +344,13 @@
     </tbody>
   </table>
   <p>A step onto a door therefore never also starts a fight, and a step that does roll raises the same engaged bit, stopping the player for the battle intro. The engine reads the first three as <code>World::encounter_roll_held</code> and the trigger's lock as <code>World::encounter_owns_player</code>; <code>world_map_door_encounter_disc</code> pins both on <code>map01</code>'s door to <code>dolk2</code>.</p>
+  <details class="disclosure">
+    <summary>The frame on which the battle files finish loading</summary>
+    <div class="disclosure-body">
   <p>The last exit is a zero second argument (<code>0x801DA16C</code>). Apart from op <code>0x3E</code>'s region re-read, which passes a literal <code>0</code>, the caller passes the return of <code>FUN_800243F0</code>. That return is <code>0</code> only on the frame the party's battle-file streaming finishes (<code>jal 0x80052770</code> / <code>bne</code> / clear at <code>0x80024C50..0x80024C60</code>), <code>-1</code> while streaming and <code>0x80</code> once done (<code>0x80024BB4..0x80024BB8</code>). A capture of a walked run has one zero-argument call.</p>
   <p>The port has no such frame: its battle files are read whole at the fight. It does not reproduce the one step that retail's counter can skip; in retail the position of that frame depends on the drive's timing.</p>
-
+    </div>
+  </details>
   <h3 id="condition-groups" data-doc-sub="condition-groups">Condition groups</h3>
   <p>The condition array partitions the region array into consecutive groups, one per story state, and one group is live at a time. Each 4-byte condition is <code>[u16 flag_id][s16 region_count]</code>. The walk (<code>0x801d9f30..0x801d9fd8</code>) holds a region cursor starting at region 0 and reads one condition at a time:</p>
   <ul class="bullets" id="random-the-condition-array-story-flag-gated-region-groups">
@@ -296,6 +407,9 @@ _DAT_8007b5fc = (RNG % 0x1e7) - ((RNG % 0x1e7) - 0x3ce);</code></pre>
 
   <h3 id="random-engine-port-region-keyed-roll" data-doc-sub="engine-port-region-keyed-roll">Region roll in the port</h3>
   <p>The roll is ported as <code>engine-battle::region_encounter</code> (<code>PORT: FUN_801D9E1C</code>).</p>
+  <details class="disclosure">
+    <summary>Types and entry points</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li><code>RegionEncounterTable</code> (built by <code>region_encounter_table_from_man</code>) keeps each region's AABB, rate and formation slice, plus the condition partition as <code>groups</code>. The aggregated companion is <code>encounter_man::encounter_table_from_man</code>.</li>
     <li><code>RegionEncounterTracker::select_group(flag_test)</code> re-runs the condition walk each step from the live flag bank, so a flag set mid-scene swaps the region set on the next step.</li>
@@ -303,6 +417,8 @@ _DAT_8007b5fc = (RNG % 0x1e7) - ((RNG % 0x1e7) - 0x3ce);</code></pre>
     <li>The <strong>overworld</strong> installs the tracker through <code>World::set_world_map_regions</code> (rolled in <code>live_world_map_tick</code>). A <strong>field</strong> scene installs it at entry through <code>World::set_field_regions</code>; <code>World::on_field_step</code> feeds a trigger into the <code>EncounterSession</code> transition / grace state machine. A MAN with no region section falls back to the mean-rate session. Pinned by <code>crates/engine-scene-host/tests/field_region_encounter_disc.rs</code>.</li>
     <li>Scripted formations override the roll. <code>World::install_man_formation</code> and <code>World::install_encounter_from_record</code> set <code>scripted_formation_pending</code>, which <code>on_field_step</code> checks before the region path. The Tetsu fight in town01, whose effective random rate is 0%, starts this way (<code>crates/engine-session/tests/training_battle.rs</code>).</li>
   </ul>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="flags-byte" data-doc-sub="the-per-battle-flags-byte-dat_8007bd60">
@@ -401,7 +517,7 @@ _DAT_8007b5fc = (RNG % 0x1e7) - ((RNG % 0x1e7) - 0x3ce);</code></pre>
       <tr><td>0</td><td><code>_DAT_801C6EA4[+0x20]</code></td><td>Encounter section: formation, condition and region tables.</td></tr>
       <tr><td>1</td><td><code>_DAT_801C6EA4[+0x00]</code></td><td>Motion-VM script table, the per-actor <code>FUN_80038158</code> bytecode (<a href="../subsystems/motion-vm.html">motion VM</a>; decoder <code>legaia_scene_formats::man_motion</code>). Pointer advanced past the 3-byte prefix.</td></tr>
       <tr><td>2</td><td><code>_DAT_801C6EA0</code></td><td>The scene's display name, a NUL-terminated string (the entry banner and save-screen <a href="place-names.html">place name</a>). Same advance-by-3.</td></tr>
-      <tr><td>3</td><td><code>_DAT_801C6EA4[+0x04]</code></td><td><a href="#camera-region-table">Camera-region table</a>.</td></tr>
+      <tr><td>3</td><td><code>_DAT_801C6EA4[+0x04]</code></td><td><a href="camera-regions.html#camera-region-table">Camera-region table</a>.</td></tr>
       <tr><td>4</td><td><code>DAT_80073ED8</code></td><td>Field-fog region table. Advances by 4; the byte at <code>+3</code> is copied to <code>DAT_80073EDC</code>, and a zero there detaches the pointer.</td></tr>
       <tr><td>5</td><td><code>DAT_80073EE0</code></td><td>Zero-length chain terminator in every scene. The pointer is live: kingdom MANs park the world-map label table in the bytes after it (<a href="place-names.html">place names</a>).</td></tr>
     </tbody>
@@ -495,323 +611,6 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
   </details>
 </section>
 
-<section class="doc-section" id="battle-id-path" data-doc-sub="scripted-battle-id-path-fun_8005567c">
-  <h2>Battle-id expander</h2>
-  <p>The executable can fill the cell in two ways, and the record path is one. The other is a global battle id at <code>DAT_8007B7FC</code>, consumed at battle init by <code>FUN_80055B6C</code>, which calls <code>FUN_8005567C</code> (<code>SCUS_942.54</code>) to expand it into a cell shape by id band:</p>
-  <table>
-    <thead><tr><th>Battle id</th><th>Resulting cell</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code></td><td><code>[4, 4, 4, 4]</code> (four explicit <code>sb</code>s at <code>0x80055788..0x800557A4</code>), then the boss-transition arm <code>DAT_8007B64A</code> is cleared</td></tr>
-      <tr><td>in a bespoke band (<code>0x07..0x09</code>, <code>0x49..0x4D</code>, <code>0x88..0x8B</code>, <code>0xA2..0xFF</code>)</td><td><code>[id, 0, 0, 0]</code>; only <code>0xA2</code> / <code>0xA3</code> / <code>0xA4</code> additionally seed <code>DAT_8007BD10..</code> (with <code>1</code> / <code>3</code> / <code>2</code>)</td></tr>
-      <tr><td>any other non-zero</td><td><code>[id, id, id, 0]</code></td></tr>
-    </tbody>
-  </table>
-  <p>The cell <em>shape</em> tells the two paths apart: the id path writes <code>[id, id, id, 0]</code> for a plain id, while a count-1 record leaves <code>[id, 0, 0, 0]</code>.</p>
-
-  <h3 id="battle-id-detail">Use in retail</h3>
-  <p>Every traced retail fight (Tetsu, Zeto, Caruban) uses the record path, and the battle-id global has readers but no writer:</p>
-  <ul class="bullets">
-    <li>Sweeps of all 47 loaded programs (SCUS + 46 overlays) in four forms - <code>lui</code>+<code>addiu</code> stores, <code>lui</code>+<code>ori</code>, gp-relative (<code>gp = 0x8007B318</code>), pointer tables - find only readers of <code>DAT_8007b7fc</code>: <code>FUN_8005567c</code> &times;4, <code>FUN_80055b6c</code>, and the post-battle mode gate <code>FUN_80046a20</code>.</li>
-    <li>Every capture reads the global as <code>0</code>, and battle init takes its "<code>== 0</code> &rArr; preserve the record formation" branch.</li>
-  </ul>
-  <p>So retail battles all resolve through the record path and the expander is dev-harness residue (<a href="../subsystems/battle.html">battle scene</a>). Whether any retail encounter writes the global stays open.</p>
-  <p>Bosses whose ids sit in a bespoke band still use the record path, so a boss id in the bespoke band does not imply the battle-id path:</p>
-  <ul class="bullets">
-    <li>Tetsu (<code>0x4F</code>, town01) - cell <code>[0x4F,0,0,0]</code>, MAN formation row 4 (see the <a href="#worked-example">worked example</a>).</li>
-    <li>Zeto (id <code>0x4B</code>; PROT 867: HP 5000, gold 8000, exp 9000) fights in scene <code>garmel</code>. A live PCSX-Redux capture over three runs shows the entity tick <code>FUN_801DA51C</code> storing <code>[0x4B,0,0,0]</code> at the battle-launch tick, with a write-watch on <code>0x8007b7fc</code> silent across the whole fight. The engine enters through the beat record's <code>3E FF 09</code> (<code>3E FF &lt;row&gt;</code>; <code>World::trigger_scripted_battle</code>).</li>
-    <li>Caruban (id <code>0x49</code>, Mt. Rikuroa) is staged by the <code>rikuroa</code> P1[3] boss-stager placement, park-gated on first-visit flag <code>0x142</code>: <code>3E FF 11</code> &rarr; formation row 17. The engine runs it on approach (<code>World::run_boss_stager_record</code>).</li>
-  </ul>
-  <p>Mid-cast Zeto save states pin the id but not the scene: the fight is in <code>garmel</code>, not <code>jou</code>, as the live capture above shows (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>).</p>
-
-  <details class="disclosure">
-    <summary>Store order in the expander</summary>
-    <div class="disclosure-body">
-      <table>
-        <thead><tr><th>Address</th><th>Store</th><th>Effect</th></tr></thead>
-        <tbody>
-          <tr><td><code>0x80055690</code></td><td><code>sb zero, DAT_8007BD0F</code></td><td>slot 3 cleared</td></tr>
-          <tr><td><code>0x80055698</code></td><td><code>sb v0, DAT_8007BD0C</code></td><td>slot 0 = id</td></tr>
-          <tr><td><code>0x800556A0</code></td><td><code>sb v0, DAT_8007BD0D</code></td><td>slot 1 = id</td></tr>
-          <tr><td><code>0x800556A8</code></td><td><code>sb v0, DAT_8007BD0E</code></td><td>slot 2 = id</td></tr>
-        </tbody>
-      </table>
-      <aside class="callout callout-trap">
-        <p class="callout-title">Decompiler artifact</p>
-        <p>Use the disassembly for this routine. Ghidra's C ends with a synthesized <code>DAT_8007bd0d = DAT_8007bd0e;</code> and shows three fallback stores; both are reordering artifacts. Slot 1 is written directly in the prologue.</p>
-      </aside>
-    </div>
-  </details>
-
-  <h3 id="battle-id-port">In the port</h3>
-  <p><code>encounter_record::expand_battle_id</code> decodes this path and no host calls it. The engine resolves a battle through a typed <code>FormationDef</code> in <code>World::tables.formation_table</code>, so it has no four-byte cell, and the battle-id path depends on a global that nothing in retail writes. The live path is <code>EncounterRecord::parse</code>.</p>
-</section>
-
-<section class="doc-section" id="camera-region-table">
-  <h2>MAN section 3: camera regions</h2>
-  <p>Section 3 gives each part of a scene its own camera. It is <code>[u8 count]</code> then <code>count &times; 18-byte</code> records, and the query walks it first-match-wins.</p>
-  <p>Each record is a per-region camera preset in the same parameter space as the script-VM Camera Configure op <code>0x45</code> (<a href="../subsystems/cutscene-internals.html#timeline">cutscene</a>). The loader splits <code>bytes[5..17]</code> into the camera parameter block at <code>0x8007B607..0x8007B627</code>, which the camera composer <code>FUN_801DAB90</code> turns into the same staging slots op <code>0x45</code> writes.</p>
-  <div class="byte-map" role="img" aria-label="Camera-region record, 18 bytes: kind byte, four bytes of tile box or anchor, mode byte, then twelve payload bytes whose split depends on the mode">
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">kind</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+1</span><span class="bm-name">tile bbox / anchor</span><span class="bm-size">u8 &times; 4</span></div>
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+5</span><span class="bm-name">mode</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell" style="--w:10"><span class="bm-off">+6</span><span class="bm-name">camera parameters, split by mode</span><span class="bm-size">12 bytes</span></div>
-  </div>
-  <table id="camera-region-detail">
-    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
-    <tbody>
-      <tr><td><code>+0x00</code></td><td>u8</td><td><code>kind</code></td><td><code>0</code> = anchor match, <code>1</code> = tile bbox, <code>2..=0x1F</code> = region-type mask bit (against <code>_DAT_8007B8F4</code>)</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x01</code></td><td>u8[4]</td><td>box</td><td>Kind 1: <code>[minX, minZ, maxX, maxZ]</code>. Kind 0: anchor <code>(rec[1], rec[2])</code>. Mask kinds: the <a href="#view-window">visible tile window</a></td><td>Confirmed</td></tr>
-      <tr><td><code>+0x05</code></td><td>u8</td><td>mode byte</td><td>&rarr; <code>DAT_8007B607</code>; high nibble selects the parameter split</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x06</code></td><td>u8[12]</td><td>parameters</td><td>Split by mode into <code>0x8007B608..0x8007B627</code></td><td>Confirmed</td></tr>
-    </tbody>
-  </table>
-
-  <h3 id="camera-kinds">Header <code>bytes[0..5]</code></h3>
-  <p>The query <code>FUN_801DBA20</code> walks the table with <code>tile = (player_pos - 0x40) &gt;&gt; 7</code>; the first match wins (<a href="../reference/functions.html">functions</a>). Byte <code>+0</code> selects the kind of match:</p>
-  <table>
-    <thead><tr><th>Kind <code>+0</code></th><th>The record matches when</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code></td><td>the anchor <code>(rec[1], rec[2])</code> and the player tile are both inside the scratch attribute box</td></tr>
-      <tr><td><code>1</code></td><td>the player tile is inside the tile bbox (inclusive)</td></tr>
-      <tr><td><code>2..=0x1F</code></td><td>the region-type mask <code>_DAT_8007B8F4</code> has the kind's bit set</td></tr>
-    </tbody>
-  </table>
-  <p>A mask-kind record has a side-write. When its <code>byte[1] != 0</code>, the loader also copies <code>bytes[3],[4],[1],[2]</code> to scratchpad <code>0x1F8003E8..EB</code> and the mirror words <code>0x801F2778/80/7C/84</code> - the <a href="#view-window">visible tile window</a>.</p>
-  <p>The kind-0 scratch box is the walk-region AABB at scratchpad <code>0x1F800384..87</code>, and it is latched, like the region-type mask (<a href="../subsystems/field-locomotion-internals.html#room-mask">the room you landed in</a>). <code>FUN_800180EC</code> is its only writer, reached from the camera re-centres, the MAN load and <code>[4C 3D]</code>, so the box is the one for the last landing and does not change during a walk. The query therefore tests a kind-0 record against that box, not the walked-to tile&rsquo;s.</p>
-  <p>The render passes' stores to the box at PROT 0900 <code>0x801F7A34</code> / 0901 <code>0x801F737C</code> only restore the bytes the pass saved on entry. The port&rsquo;s camera reads the world's latch (<code>CameraWorld::region_attributes</code>) rather than re-latching on every tile crossing.</p>
-
-  <h3 id="camera-modes">Payload <code>bytes[5..17]</code>: the camera preset</h3>
-  <p><code>byte[5]</code> is the mode byte. Its high nibble selects the split and the build branch in <code>FUN_801DAB90</code>; the low nibble is a mode-specific strength. Mode <code>6</code> = <em>keep the current camera</em>: the loader returns without writing.</p>
-  <p>In the tables, <code>B6xx</code> = <code>0x8007B6xx</code> and <code>s16</code> = signed 16-bit LE through the operand reader <code>FUN_8003CE9C</code>. Angles are in the <code>4096 = 360&deg;</code> space, and one tile = <code>0x80</code> world units.</p>
-  <div class="table-scroll">
-  <table>
-    <thead><tr><th>Offset</th><th>Sweep split (every mode but 3 / 5 / 6)</th><th>Mode 3 (look-at anchor)</th><th>Mode 5 (fixed shot)</th></tr></thead>
-    <tbody>
-      <tr><td><code>+5</code></td><td>u8 &rarr; <code>B607</code> mode byte</td><td>same</td><td>same</td></tr>
-      <tr><td><code>+6</code></td><td>u8 &rarr; <code>B608</code> pitch sweep</td><td>s16 <code>+6..7</code> &rarr; <code>B61C</code> anchor tile X</td><td>u8 &rarr; <code>B61C</code> focus tile X</td></tr>
-      <tr><td><code>+7</code></td><td>u8 &rarr; <code>B609</code> depth sweep</td><td>(high byte of anchor X)</td><td>u8 &rarr; <code>B624</code> focus tile Z</td></tr>
-      <tr><td><code>+8</code></td><td>u8 &rarr; <code>B60A</code> floor-height pitch coupling</td><td>u8 &rarr; <code>B60A</code></td><td>s8 &rarr; <code>B620</code> height offset</td></tr>
-      <tr><td><code>+9</code></td><td>u8 &rarr; <code>B60B</code> dy + ease damping</td><td>u8 &rarr; <code>B60B</code></td><td>u8 &rarr; <code>B60B</code></td></tr>
-      <tr><td><code>+10..11</code></td><td>s16 &rarr; <code>B610</code> base yaw</td><td>s16 &rarr; <code>B620</code> anchor height</td><td>s16 &rarr; <code>B610</code> yaw</td></tr>
-      <tr><td><code>+12..13</code></td><td>s16 &rarr; <code>B60C</code> base pitch</td><td>s16 &rarr; <code>B624</code> anchor tile Z</td><td>s16 &rarr; <code>B60C</code> pitch</td></tr>
-      <tr><td><code>+14..15</code></td><td>s16 &rarr; <code>B614</code> eye depth</td><td>s16 &rarr; <code>B614</code> eye-depth bias</td><td>s16 &rarr; <code>B614</code> eye depth</td></tr>
-      <tr><td><code>+16..17</code></td><td>s16 &rarr; <code>B618</code> GTE H</td><td>s16 &rarr; <code>B618</code> GTE H</td><td>s16 &rarr; <code>B618</code> GTE H</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Mode-5 <code>B620</code> is an s8: the loader ORs <code>0xFFFFFF00</code> in when <code>byte[8] &gt;= 0x80</code>.</p>
-
-  <h4 id="camera-globals">Parameters</h4>
-  <p>The consumer is the composer <code>FUN_801DAB90</code> unless noted.</p>
-  <ul class="bullets">
-    <li><code>B607</code> - mode byte. High nibble <code>1</code> / <code>2</code>: anchor-follow with a position-proportional yaw sweep, <code>yaw = B610 &plusmn; (B607 &amp; 0xF) &middot; lerp(player X across the attribute box at scratchpad 0x1F800384/386)</code>, sign by nibble. <code>3</code> = look-at anchor, <code>4</code> = pad-analog yaw (pitch <code>B60C</code>, depth <code>B614</code>), <code>5</code> = fixed scripted shot, <code>6</code> = keep current.</li>
-    <li><code>B608</code> - pitch sweep. High nibble <code>1</code> / <code>2</code> = sweep sign about the box Z midpoint (<code>pitch = B60C &plusmn; (B608 &amp; 0xF) &middot; lerp(player Z)</code>); other values pin pitch to <code>0x1B8</code>.</li>
-    <li><code>B609</code> - depth sweep. High nibble <code>n &isin; 1..=5</code> anchors the sweep <code>(n&minus;1)/4</code> of the Z span from the box max (<code>depth = B614 + (B609 &amp; 0xF) &middot; lerp(player Z)</code>); else depth = <code>B614</code>.</li>
-    <li><p><code>B60A</code> - floor-height pitch coupling. High nibble <code>1..=4</code>: <code>pitch += (B60A &amp; 0xF) &middot; floor / 4</code>. <code>5</code>: <code>/ 8</code>, then the player's footing <code>+0x16</code> is rotated by the new pitch out of the eye height and depth: <code>dy -= cos(pitch) &middot; footing &middot; 6 &gt;&gt; 12</code> (halved when <code>DAT_8007B6A8</code> is set), <code>depth -= sin(pitch) &middot; footing &gt;&gt; 12</code>.</p><p><code>floor</code> is the floor-height sampler <code>FUN_80019278(player)</code> (not a heading), run with the MAN's own elevation LUT swapped into scratchpad <code>0x1F80035C</code> so a scripted floor-tier motion does not move the camera. <code>_DAT_8007B81C</code> is the sine table and <code>_DAT_8007B7F8</code> the same table a quarter turn on (cosine).</p></li>
-    <li><code>B60B</code> - high nibble <code>1..=0xB</code>: eye-space <code>dy = 0x200 &minus; floor &middot; (B60B &amp; 0xF)</code>; else <code>dy = 0x200</code>. The same nibble indexes the <a href="#camera-ease">ease shift table</a>.</li>
-    <li><code>B610</code> / <code>B60C</code> - base yaw / base pitch (staging struct <code>+0x06</code> / <code>+0x02</code>).</li>
-    <li><code>B614</code> - eye-space depth (<code>tr_eye.z</code>, staging <code>+0x16</code>). Mode 3 treats it as a bias.</li>
-    <li><code>B618</code> - <strong>GTE H</strong>, the projection focal length (staging <code>+0x26</code>), in every mode.</li>
-    <li><code>B61C</code> / <code>B624</code> - anchor / focus tile X / Z. Mode 3: the look-at target is world <code>(B61C&middot;0x80+0x40, B620&middot;0x20, B624&middot;0x80+0x40)</code>, with yaw and pitch aimed from it at the player (<code>FUN_80019B28</code> arctangent). Mode 5: the focus tile; <code>FUN_801DB8EC</code> writes focus <code>&minus;(tile &lt;&lt; 7) &minus; 0x40</code> and <code>FUN_801DB510</code> scrolls toward it.</li>
-    <li><code>B620</code> - mode 3: anchor height (<code>&times; 0x20</code> world units). Mode 5: s8 height offset rotated by pitch into <code>(dy, depth)</code>.</li>
-  </ul>
-
-  <h4 id="camera-defaults">Query-miss defaults</h4>
-  <p>When the query matches no record, the parameter block takes nine defaults. The stores are <code>FUN_801DE3E0</code>'s miss arm at <code>0x801DE408..0x801DE464</code>; the same nine stores sit in <code>FUN_801DBE9C</code>'s dev-only leg.</p>
-  <table>
-    <thead><tr><th>Global</th><th>Query-miss default</th></tr></thead>
-    <tbody>
-      <tr><td><code>B607</code></td><td><code>0x10</code></td></tr>
-      <tr><td><code>B608</code></td><td><code>0x10</code></td></tr>
-      <tr><td><code>B609</code></td><td><code>0x30</code></td></tr>
-      <tr><td><code>B60A</code></td><td><code>0x51</code></td></tr>
-      <tr><td><code>B60B</code></td><td><code>0x20</code></td></tr>
-      <tr><td><code>B610</code></td><td><code>0</code></td></tr>
-      <tr><td><code>B60C</code></td><td><code>0x1B8</code></td></tr>
-      <tr><td><code>B614</code></td><td><code>0x4000</code></td></tr>
-      <tr><td><code>B618</code></td><td><code>0x300</code></td></tr>
-    </tbody>
-  </table>
-
-  <h3 id="camera-query-sites">When the table is queried</h3>
-  <p>The query is <strong>script-driven</strong>. The re-query helper <code>FUN_801DE3E0(tile_x, tile_z)</code> runs the query and hands the hit to the loader <strong><code>FUN_801DBC20</code></strong>. A tile crossing does not trigger it. Its call sites are:</p>
-  <ul class="bullets">
-    <li>Three field-VM arms reach <code>FUN_801DE3E0</code>: <code>[4C 38]</code> (query at the player's tile), <code>[4C 39]</code> (query, re-conform the footing, snap) and <code>[4C C4 x z]</code> (query at an explicit tile). Op <code>0x45</code> LOAD hands the loader an inline record instead.</li>
-    <li>The player seat / warp path at <code>0x801D1FE8</code>, which runs the <code>[4C 39]</code> sequence in code.</li>
-    <li>The field per-frame update, with a query at <code>0x801D17FC</code> gated on scratchpad flag bit <code>22</code> (<code>_DAT_1F800394 &amp; 0x400000</code>). A script raises that bit with op <code>0x2E</code> operand <code>0x16</code> in eight of the disc's scenes. With the bit clear the frame only eases and clamps the focus, so the block holds while the player walks.</li>
-    <li>The arrival actor <code>FUN_801DBE9C</code>, which queries only on its dev-mode leg (<code>_DAT_8007B868 != 0</code>; retail boots that dev gate at <code>0</code>). Its retail leg never touches the block.</li>
-  </ul>
-  <p>The arrival actor's retail leg only re-pins the focus and snaps (<code>FUN_801DB8EC</code>), and what it does depends on the player's engaged bit <code>+0x10 &amp; 0x80000</code>:</p>
-  <ul class="bullets">
-    <li>An unengaged (free) player is re-pinned and snapped on the actor's first tick.</li>
-    <li>An engaged player only runs the <code>+0x54</code> countdown, which retires the actor at <code>-1</code> without a snap.</li>
-    <li>The MAN loader spawns the actor as <code>FUN_801DE478(0xF)</code>, so the <code>0xF</code> countdown spans sixteen game passes. A lock that lifts inside them is snapped on that pass; one that outlasts them leaves the scene-reset camera for the follow ease.</li>
-  </ul>
-
-  <h3 id="camera-region-from-the-block-to-the-live-camera-compose-ease-snap">Applying the camera preset</h3>
-  <p>Three routines in the field overlay (PROT 0897) apply the block to the live camera globals. The composed pose reaches those globals by one of two routes: the per-frame ease, only on frames the player moved, or the snap.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 920 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="enc-cam-title">
-      <title id="enc-cam-title">The loader FUN_801DBC20 copies a region record into the parameter block 0x8007B607..27. The composer FUN_801DAB90 builds the staging pose from the block. The staging pose reaches the live camera globals by the ease FUN_801DB510, on player movement, or by the snap FUN_801DB8EC. The clamp FUN_801DAA50 then bounds the focus words 0x80089118 and 0x80089120.</title>
-      <defs><marker id="enc-cam-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="20" y="24" width="170" height="46" rx="4"/><text class="dg-label" x="105" y="44">Region record</text><text class="dg-sub" x="105" y="60">MAN section 3, 18 bytes</text>
-      <rect class="dg-node" x="320" y="24" width="170" height="46" rx="4"/><text class="dg-label" x="405" y="44">Parameter block</text><text class="dg-sub" x="405" y="60">0x8007B607..27</text>
-      <rect class="dg-node" x="640" y="24" width="200" height="46" rx="4"/><text class="dg-label" x="740" y="44">Staging pose</text><text class="dg-sub" x="740" y="60">pitch, yaw, eye, H</text>
-      <rect class="dg-node-accent" x="640" y="166" width="200" height="46" rx="4"/><text class="dg-label" x="740" y="186">Live camera globals</text><text class="dg-sub" x="740" y="202">0x8007B790, 0x800840B8, ...</text>
-      <rect class="dg-node" x="320" y="166" width="170" height="46" rx="4"/><text class="dg-label" x="405" y="186">Focus</text><text class="dg-sub" x="405" y="202">0x80089118 / 0x80089120</text>
-      <path class="dg-edge" d="M190 47 L318 47" marker-end="url(#enc-cam-arrow)"/>
-      <text class="dg-edge-label" x="255" y="38" text-anchor="middle">load FUN_801DBC20</text>
-      <path class="dg-edge" d="M490 47 L638 47" marker-end="url(#enc-cam-arrow)"/>
-      <text class="dg-edge-label" x="565" y="38" text-anchor="middle">compose FUN_801DAB90</text>
-      <path class="dg-edge" d="M700 70 L700 164" marker-end="url(#enc-cam-arrow)"/>
-      <text class="dg-edge-label" x="692" y="112" text-anchor="end">ease FUN_801DB510</text>
-      <text class="dg-edge-label" x="692" y="127" text-anchor="end">on player movement</text>
-      <path class="dg-edge" d="M780 70 L780 164" marker-end="url(#enc-cam-arrow)"/>
-      <text class="dg-edge-label" x="788" y="120">snap FUN_801DB8EC</text>
-      <path class="dg-edge" d="M640 189 L492 189" marker-end="url(#enc-cam-arrow)"/>
-      <text class="dg-edge-label" x="566" y="180" text-anchor="middle">clamp FUN_801DAA50</text>
-    </svg>
-    <figcaption>From a section-3 record to the camera. Ease and snap are alternatives over the same staging pose; the focus clamp runs after either.</figcaption>
-  </figure>
-
-  <h4 id="camera-compose">Compose - <code>FUN_801DAB90(player, staging)</code></h4>
-  <p>The composer seeds the staging pose from the live globals (pitch <code>_DAT_8007B790</code>, yaw <code>_DAT_8007B792</code>, eye trio <code>_DAT_800840B8/BC/C0</code>, <code>H</code> <code>_DAT_8007B6F4</code>), stores the negated player X / Z and the footing as the focus, forces roll <code>0</code>, samples the floor, then overwrites pitch / yaw / eye / <code>H</code> per the mode. Every store is a halfword (<code>sh</code>); the <code>mult</code> / <code>div</code> steps wrap and truncate at 32 bits.</p>
-  <ul class="bullets">
-    <li><p>Mode 4 aims the yaw from the centre of the walk-region box <code>((x_lo + x_hi) &lt;&lt; 6, (z_lo + z_hi) &lt;&lt; 6)</code> at the player (<code>FUN_80019B28</code> bearing, <code>0</code> = +X, <code>0x400</code> = +Z: the routine's <code>0</code> is its first argument pair's axis, and the composer passes X first at <code>0x801DAD18</code>, where the motion and battle callers that read <code>0</code> = +Z pass Z first).</p><p>Before returning it masks the live yaw and the target to one turn and adds <code>0x1000</code> to whichever is below <code>0x400</code> while the other is above <code>0xC00</code>, so the ease takes the shorter direction. This is the only live global the composer writes.</p></li>
-    <li>Mode 3 depth is <code>sqrt0(dx&sup2; + dz&sup2; + (anchor_h&middot;0x20 + footing)&sup2;) &middot; (strength + 1) &middot; 6 &gt;&gt; 10 + B614 &minus; 0x4000</code>, with <code>strength = B607 &amp; 0xF</code>. <code>sqrt0</code> is the PsyQ-shaped <code>FUN_8005B0B8</code> (<code>&radic;a &middot; 64</code>, from a 192-entry mantissa table at <code>0x80078E84</code> = <code>trunc(&radic;((64+i)/64) &middot; 4096)</code>).</li>
-    <li>The bearing's 2049-entry arctangent table at <code>0x8006F4C8</code> is <code>trunc(atan(i/2048) &middot; 4096/2&pi;)</code>. Both tables are reproduced trigonometrically and pinned entry for entry by the disc-gated oracle.</li>
-  </ul>
-
-  <h4 id="camera-ease">Ease - <code>FUN_801DB510(player)</code></h4>
-  <p>The ease is called from the player actor's per-frame handler <code>FUN_801D2298</code>. It is gated on <code>DAT_8007B606</code> (retail boots it to <code>1</code>: <code>FUN_80034A6C</code> stores <code>_DAT_8007B868 == 0</code>) and on scratch lock <code>_DAT_1F800394 &amp; 0x400</code> clear.</p>
-  <p>Then, <strong>only on a frame the player's <code>(X, footing, Z)</code> changed</strong> (or <code>_DAT_1F800394 &amp; 0x40000</code> is set), it composes and walks a six-entry descriptor list at <code>0x801F2798</code> - <code>[live ptr][staging ptr][u16][u16 width]</code>, 12 bytes each, zero-pointer terminated:</p>
-  <table>
-    <thead><tr><th>Live global</th><th>Staging field</th><th>Width</th></tr></thead>
-    <tbody>
-      <tr><td><code>_DAT_8007B790</code> pitch</td><td><code>+0x02</code></td><td>2</td></tr>
-      <tr><td><code>_DAT_8007B792</code> yaw</td><td><code>+0x06</code></td><td>2</td></tr>
-      <tr><td><code>_DAT_800840B8</code> eye X</td><td><code>+0x0E</code></td><td>4</td></tr>
-      <tr><td><code>_DAT_800840BC</code> eye Y</td><td><code>+0x12</code></td><td>4</td></tr>
-      <tr><td><code>_DAT_800840C0</code> eye Z</td><td><code>+0x16</code></td><td>4</td></tr>
-      <tr><td><code>_DAT_8007B6F4</code> GTE <code>H</code></td><td><code>+0x26</code></td><td>2</td></tr>
-    </tbody>
-  </table>
-  <p>Roll has no entry; the follow camera never rolls.</p>
-  <p>Each value steps by <code>delta &gt;&gt; s</code> plus <code>sign(delta)</code>, where <code>s</code> comes from the 16-byte table at <code>0x801F2804</code> indexed by <code>B60B &gt;&gt; 4</code>: <code>[0, 5, 4, 3, 2, 6, 7, 8, 0, 0x45, 0x44, 0x43, 0, 0, 0, 0]</code>. A code <code>&gt;= 0x40</code> selects the two-shift form <code>delta &gt;&gt; (s &minus; 0x40)</code> + <code>delta &gt;&gt; (s &minus; 0x40 + 1)</code>; code <code>0</code> is a one-frame snap. A mode-5 block also eases the focus X / Z (<code>_DAT_80089118/20</code>) toward <code>&minus;(anchor_tile &lt;&lt; 7) &minus; 0x40</code>.</p>
-  <p>Because the walk is gated on movement, a player who stops mid-glide leaves the camera wherever the ease had reached.</p>
-  <p>The walk runs once a game pass, with no frame-step term in its shift (<code>0x801DB5AC..0x801DB724</code>), so the camera closes at retail's pass rate whatever the vsync count: <code>kor_field_route_walk</code>'s <a href="../tooling/walk-film.html">walk film</a> holds eye Y <code>681, 703, 720, 733</code> two vsyncs apart, and <code>kor3_field_route_walk</code> three. The port's world ticks once a vsync and banks them (<code>ZoneFollow::ease_credit</code>).</p>
-  <p>The field tick reads the player&rsquo;s lock for the ease once, before the walk (<code>0x801D1694..0x801D16C0</code>, kept in <code>s3</code>). So a door the player brushes or a walk-on record the step spawns does not stop that step&rsquo;s ease. Nothing latches a staged op-<code>0x45</code> shot either: once its record lets the player go, the first step eases off it.</p>
-  <details class="disclosure">
-    <summary>Provenance: the lock test, the stationary test and the port's order</summary>
-    <div class="disclosure-body">
-      <p>The ease's lock test is read before the walk. <code>FUN_801D1344</code> tests the player's engaged bit <code>+0x10 &amp; 0x80000</code> and the freeze bit once, at <code>0x801D1694..0x801D16C0</code>, ahead of the pad controller (<code>jal 0x801D01B0</code> at <code>0x801D16F4</code>), and keeps the answer in <code>s3</code> for the branch at <code>0x801D17DC</code> that calls the ease. A touch the walk posts (an auto-touch door the player slides along) or a walk-on record the tile dispatch spawns raises the bit after that test, so the frame's step is still eased.</p>
-      <p>The port keeps the same order: the world latches the lock at its walk gate (<code>FieldLocomotion::locked_at_walk_gate</code>), the zone follow tick gates on that latch, and the camera counts a modal timeline as holding the shot only once it has run a slice (<code>World::cutscene_timeline_holds_camera</code>).</p>
-      <p>Reading the lock live at the camera step instead freezes the focus along <code>town01</code>'s door prop at tile <code>(22, 18)</code> and across Rim Elm's stand-and-press bands (<code>town01</code> P2[12..14] and their <code>town0b..0e</code> twins, re-run every frame under the re-poll bit <code>2E 13</code>), and the focus jumps the distance it had fallen behind when the player walks clear (<code>engine-session/tests/field_follow_stall_disc.rs</code>).</p>
-      <p>The stationary test reads the pair the actor iterator copied at the top of the pass from inside the player's tick (<code>FUN_801D1344</code>), so only what that tick moved counts: the walk controller and the footing conform (<code>FUN_801D1BA0</code>).</p>
-      <p>A locked player the <code>0x10000</code> bit lets through never runs the controller, so a script carrying it reads as still, its focus is the tick's own pin ahead of the ease (<code>0x801D1724..0x801D1740</code>, the spot the pass began on), and <code>tower_field_walk</code> holds eye Y <code>609</code> for a scripted walk, stepping only on the passes the floor rises.</p>
-    </div>
-  </details>
-
-  <h4 id="camera-snap">Snap - <code>FUN_801DB8EC(player)</code></h4>
-  <p>The same compose and list walk with a plain copy (a halfword target sign-extends into the word eye globals), then <code>FUN_8003D254(H)</code>. Mode 5 sets the focus to the anchor tile outright; every other mode to the negated player position. It is called by the arrival actor's retail leg, by <code>[4C 39]</code> / <code>[4C 3E]</code>, and by the leader-swap flow.</p>
-
-  <h3 id="camera-region-engine-port">In the port</h3>
-  <p><code>camera_zone</code> (<code>legaia_engine_field::camera_zone</code>) carries the loader (<code>CameraZoneConfig::load_record</code>), the composer, the ease step and the snap. <code>Camera::zone</code> owns the block and runs them from the per-frame camera tick. Both hosts read the result through <code>camera_view::field_follow_view</code>, so the native window and the browser play page frame each scene from the same record.</p>
-  <ul class="bullets">
-    <li>Query sites are retail's: the four <code>0x4C</code> arms queue a <code>CameraZoneRequest</code> (<code>engine-core::world::camera_hooks</code>) the camera tick drains; the player seat arms the same query-conform-snap; the per-frame re-query honours scratchpad flag bit <code>22</code> (<a href="../subsystems/script-vm-menuctrl.html#0x4c-nibble-0x380x3e---the-camera-zone-arms">script vm menuctrl</a>). Nothing re-queries on a bare tile crossing.</li>
-    <li>Floor sampling goes through the MAN-header ladder, so a scripted floor-tier motion does not move the camera; a <code>4C 9E</code> whole-ladder install writes that copy too, so the camera does follow it.</li>
-    <li>The composed eye trio is divided by the base matrix's <code>6x</code> world scale (<a href="../subsystems/renderer.html#view-matrix">renderer</a>).</li>
-    <li>The focus clamp <code>FUN_801DAA50</code> runs after the ease or snap. Its script override <code>_DAT_8007B628</code> / <code>_DAT_8007B62A</code> has no port-side writer.</li>
-    <li>One divergence: a scripted shot handing the camera back snaps, as a backstop for a script that ends a shot without a <code>[4C 39]</code> / <code>[4C 3E]</code> arm. A shot whose record has let the player go is the exception: the ease handles it on the first pass the player moves, as in retail (<a href="../subsystems/script-vm-internals.html#op-45">script vm</a>).</li>
-  </ul>
-  <p>Two tests check it. <code>crates/parity/tests/field_camera_zone_oracle.rs</code> grades the port per walkable save state in three tiers (zone selection, compose against retail's staging descriptor, live pose with mid-glide states classified separately). <code>crates/engine-scene-host/tests/field_camera_zone_arms_disc.rs</code> censuses the arms disc-wide and asserts the hold-across-a-walk rule on <code>edbylon</code>.</p>
-  <p class="callout callout-provenance">The byte splits and routing are Confirmed. Loader: <code>ghidra/scripts/funcs/overlay_fishing_801dbc20.txt</code> (byte-identical across the fishing / dance / debug_menu / slot_machine captures; the <code>overlay_0897</code> and <code>overlay_baka_fighter</code> captures alias different bytes at this VA). Consumers: <code>overlay_cutscene_dialogue_801dab90.txt</code> (builder), <code>overlay_cutscene_dialogue_801dbe9c.txt</code> (arrival handler + defaults), <code>overlay_0897_801db510.txt</code> (ease), <code>overlay_0897_801db8ec.txt</code> (snap).</p>
-</section>
-
-<section class="doc-section" id="view-window" data-doc-sub="the-scratchpad-window-0x1f8003e8eb">
-  <h2>Visible tile window</h2>
-  <p id="camera-region-the-scratchpad-window-0x1f8003e8-eb">Four bytes at scratchpad <code>0x1F8003E8..EB</code> are the <strong>visible tile window</strong>: signed tile offsets from the camera's own tile to the edges of the ground the renderer draws. Every consumer loads them with <code>lb</code>. The window depends on where the player stands.</p>
-  <div class="byte-map" role="img" aria-label="Visible tile window: four signed bytes, near X, near Z, far X, far Z">
-    <div class="bm-cell" style="--w:2"><span class="bm-off">0x1F8003E8</span><span class="bm-name">near X</span><span class="bm-size">s8</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">0x1F8003E9</span><span class="bm-name">near Z</span><span class="bm-size">s8</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">0x1F8003EA</span><span class="bm-name">far X</span><span class="bm-size">s8</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">0x1F8003EB</span><span class="bm-name">far Z</span><span class="bm-size">s8</span></div>
-  </div>
-  <table>
-    <thead><tr><th>Address</th><th>Field</th><th>Mask-kind record byte</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x1F8003E8</code></td><td>near X offset (negative)</td><td><code>rec[3]</code></td></tr>
-      <tr><td><code>0x1F8003E9</code></td><td>near Z offset (negative)</td><td><code>rec[4]</code></td></tr>
-      <tr><td><code>0x1F8003EA</code></td><td>far X offset</td><td><code>rec[1]</code></td></tr>
-      <tr><td><code>0x1F8003EB</code></td><td>far Z offset</td><td><code>rec[2]</code></td></tr>
-    </tbody>
-  </table>
-
-  <h3 id="window-writers">Writers</h3>
-  <ul class="bullets">
-    <li>The entry stamp: the field draw-context primer <code>FUN_801DE37C</code> stores the constants <code>(-8, -6, 6, 10)</code> on field entry (<code>0x801DE3BC..0x801DE3DC</code>; the engine's <code>FIELD_DEFAULT_VIEW_WINDOW</code>).</li>
-    <li>A mask-kind camera-region record's side-write. The mask-kind side-write is Confirmed. Such a record's <code>bytes[1..4]</code> are therefore not the kind-1 query bbox, and the loader's <code>[3],[4],[1],[2]</code> order is the permutation that lands them in <code>[E8, E9, EA, EB]</code>.</li>
-    <li>Field-VM op <code>0x46</code> (<code>0x801DF2AC..0x801DF350</code>), either from four operands (<code>sub-op 0x24</code>: <code>[E8, E9, EA, EB] = op[1..4]</code>) or, in its 3-byte form, as a symmetric window of half-width <code>op[0] &gt;&gt; 1</code> in X about tile offset <code>-1</code> and <code>op[1] &gt;&gt; 1</code> in Z about <code>+2</code>.</li>
-  </ul>
-  <p>The window changes inside a scene. <code>scripts/pcsx-redux/autorun_w3b_view_window.lua</code> polls the four bytes each vsync: walking <code>town01</code>, the window alternates between <code>(-8, -6, 8, 12)</code> and <code>(-10, -6, 8, 14)</code> as the player crosses regions.</p>
-
-  <h3 id="window-consumers">Readers</h3>
-  <p>Four consumers read it, all disassembly-traced:</p>
-  <table>
-    <thead><tr><th>Consumer</th><th>What it does with the window</th></tr></thead>
-    <tbody>
-      <tr><td><code>FUN_801F7088</code>, the per-cell decoration pass in the slot-B render library (PROT 0900 / 0901)</td><td>Clamps the window against the walk-region AABB <code>0x1F800384..87</code>, places the emit origin and walks the columns (steps below). Sibling emitters read the same bytes (<code>0x801F6A10</code>, <code>0x801F6D6C</code> in 0900).</td></tr>
-      <tr><td><code>FUN_801DAA50</code>, the camera focus clamp (11 <code>jal</code> sites: 2 in SCUS, 9 in the field overlay)</td><td>Clamps the negated focus <code>_DAT_80089118</code> / <code>_DAT_80089120</code> so the window stays inside the walk-region AABB. Gated on <code>DAT_1F80037C != 0</code>, skipped when <code>DAT_8007B607 &gt;&gt; 4</code> is <code>5</code>, and overridden by <code>_DAT_8007B628</code> / <code>_DAT_8007B62A</code> when either is non-zero.</td></tr>
-      <tr><td><code>FUN_801D6058</code>, the ambient particle emitter</td><td>Samples spawn points across <code>(EA &minus; E8) &minus; 1</code> by <code>(EB &minus; E9) &minus; 1</code> tiles.</td></tr>
-      <tr><td><code>FUN_801EAD98</code> dev-menu rows <code>0x12..0x15</code> (<code>Coord0..Coord3</code>)</td><td>Prints all four as signed decimals; <code>FUN_801E9F64</code> is the <code>&plusmn;1</code> editor.</td></tr>
-    </tbody>
-  </table>
-  <details class="disclosure">
-    <summary>How the decoration pass turns the window into cells (<code>FUN_801F7088</code>)</summary>
-    <div class="disclosure-body">
-      <ol class="bullets">
-        <li>First cell: with <code>s = fx - (E8 &lt;&lt; 7)</code> and <code>fx</code> the stored (negated) focus <code>_DAT_80089118</code>, the column is <code>(0x7F - s) &gt;&gt; 7</code> - the world focus plus <code>E8</code> tiles, rounded up on either sign (<code>0x801F722C..0x801F72D8</code>). The row is the same over <code>_DAT_80089120</code> and <code>E9</code>. They land in scratchpad <code>0x1F8002BC</code> / <code>0x1F8002C0</code>; the focus's sub-tile remainders <code>&amp; 0x7F</code> go to <code>0x1F80030C</code> / <code>0x1F800310</code>.</li>
-        <li><p>Clamp and write back (<code>0x801F7304..0x801F7408</code>). A first column left of <code>0x384</code> moves right to it and <code>E8</code> grows by the same amount; a last column past <code>0x386</code> shrinks <code>EA</code>. In Z the bounds are <code>0x385 + 2</code> and <code>0x387 + 1</code>, each capped at <code>0x7E</code>, adjusting <code>E9</code> / <code>EB</code>. The write-back is scoped to the pass: the prologue saves <code>0x384</code>, <code>0x385</code> and <code>E8..EB</code> to <code>0x801F9064..0x801F9078</code> (<code>0x801F7178..0x801F71A4</code>) and the epilogue restores them (<code>0x801F7A00..0x801F7A5C</code>).</p><p>Only the ground emitter called at the end sees the clipped window.</p></li>
-        <li><p>Walk: the emit origin is the sub-tile remainder plus <code>(E8 &lt;&lt; 7) - 0x40</code> in X and <code>(E9 &lt;&lt; 7) - 0x140</code> in Z (<code>0x801F7434..0x801F746C</code>). The start cell steps back one column and three rows, and the pass walks the <strong>pre-clamp</strong> <code>(EA - E8) + 10</code> columns by <code>(EB - E9) + 10</code> rows (<code>sp+0x18</code> / <code>sp+0x20</code>, <code>0x801F78D4..0x801F7900</code>), skipping cells outside the region box (<code>[0x384, 0x386)</code> in X, <code>[0x385 - 1, 0x387)</code> in Z).</p><p>A drawn cell must also sit inside the clipped window widened by its record's <code>+0x1E</code> cull radius <code>r</code>: <code>1 - r &lt; i &lt; (EA - E8) + 1 + r</code> and <code>-r &lt; j &lt; (EB - E9) + 2 + r</code> (<code>0x801F7594..0x801F75D8</code>).</p></li>
-        <li>Ground: the pass ends by calling the ground emitter - <code>FUN_801F6D48</code>, or its twin <code>FUN_801F69EC</code> when <code>_DAT_8007BB4C</code> is non-zero - with the clipped first column and the clipped first row minus one. It draws the <code>0x1000</code> ground quads over <code>EA - E8</code> columns by <code>EB - E9</code> rows, both loops <code>do</code>-<code>while</code> (a non-positive count still runs once), the row wrapping <code>&amp; 0x7F</code>, with no region test of its own.</li>
-      </ol>
-    </div>
-  </details>
-
-  <h3 id="walk-region-box">Walk-region box (<code>0x1F800384..87</code>)</h3>
-  <p>The box the window is clamped against has its own writer. <code>FUN_800180EC</code> latches it from the kind-3 <code>.MAP</code> region table (<a href="field-map.html">field map</a>), on the landings listed under <a href="#camera-kinds">the kind byte</a>. The camera re-centre pair <code>FUN_80017DD4</code> / <code>FUN_80017EC8</code> runs that latch, then hands the box to the sub-area window sweep <code>FUN_801D7B50</code>, which re-plans the scene's windowed static-object list (<a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">field locomotion</a>). One re-centre moves both the ground clamp and the set of window-owned props.</p>
-
-  <h3 id="mirror-words">Mirror words</h3>
-  <p>The mirror words <code>0x801F2778 / 7C / 80 / 84</code> are <code>i32</code> copies with no reader. All three writers (the loader, and op <code>0x46</code>'s two arms) store the byte and the word from the same register. A sweep in every reference form over <code>SCUS_942.54</code> and 31 based overlay images returns those three store sites only.</p>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Searching for readers</p>
-    <p>Retail forms every scratchpad access as <code>lui rX,0x1f80; ori rX,rX,0x314; sb/lb rY,0xd4(rX)</code>, so neither <code>0x1F8003E8</code> nor <code>0x3e8</code> appears in any instruction. The base-plus-displacement walk in <code>find-gp-relative-refs.py</code> finds the readers (<a href="../tooling/address-reference-scan.html#gp-relative">address reference scan</a>).</p>
-  </aside>
-
-  <h3 id="camera-region-the-window-is-not-cleared-with-the-scene">Lifetime of the window</h3>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Scene changes</p>
-    <p>The window is set per region and is not cleared at a door. The incoming scene stamps it some frames later, so a frame drawn in between uses the window of the scene the player has left.</p>
-  </aside>
-  <p>Across a real <code>map01</code> &rarr; <code>town0c</code> door the scene-name word flips at vsync 37, while the window keeps the previous scene's values for 78 more vsyncs and is re-stamped at vsync 115 to <code>(-7, -6, 5, 7)</code>.</p>
-  <p>This is not a second stamp. It matches the primer's <code>(-8, -6, 6, 10)</code> one column in on each X side and three rows in on the far Z side - the form the decoration pass holds between its clamp and its epilogue (step 2 of the pass).</p>
-  <p>A poll can read the clipped form. A vsync poll or a save state lands on an emulator frame boundary, and on a game frame two or three vsyncs long that boundary can fall inside the render pass, where the four bytes hold the window clipped against the region box.</p>
-  <p>The retail comparison corpus scores both forms (<a href="../tooling/retail-compare.html#channels">retail compare</a>): of its field states, most hold the stored window the engine holds, and the rest (<code>mei_house_door_pcsx</code>, <code>rimelm_wall_press_left</code>, <code>ending_vignette_biron</code>, <code>uru_field_run</code>, <code>retona_field_card_boot</code>, <code>retock_inn_stay_prompt</code>) hold exactly the clip <code>field_view_window::view_cells</code> computes at their focus.</p>
-  <p>For a port:</p>
-  <ul class="bullets">
-    <li>Re-stamping on field entry with the primer's constants is right; the scene's own writers (a camera-region record's mask-kind side-write, op <code>0x46</code>) then replace it.</li>
-    <li>A fixture for this has to cross a scene. A Rim Elm house door does not: an intra-town interior is an intra-scene warp.</li>
-  </ul>
-
-  <h3 id="window-port">In the port</h3>
-  <ul class="bullets">
-    <li>The stamp order is retail's. The window is re-stamped from the primer <code>FUN_801DE37C</code> (<code>mode_entry_init::field_draw_context</code>) on every field entry through <code>Camera::reset_globals_for_scene_entry</code>, then replaced by a mask-kind record's side-write or by op <code>0x46</code> (<code>Camera::route_camera_events</code> &rarr; <code>ZoneFollow::view_window</code>).</li>
-    <li>The cells: in <code>legaia_engine_scene::field_view_window</code>, <code>view_cells</code> is steps 1-2 of the decoration pass, <code>ViewCells::decoration_visible</code> step 3's gate over the terrain draw list, <code>ViewCells::ground_visible</code> step 4's loop, and <code>field_ground::crop_indices</code> applies it to the heightfield's index list. Both play hosts ask the one policy entry <code>field_view_cells</code> per frame (<a href="../tooling/host-drift.html">host-drift</a>).</li>
-    <li>The crop walks retail's window at retail framing and a widened one under a distance preset alone (knob in the <a href="../subsystems/engine.html#fidelity">fidelity section</a>, policy in <a href="../subsystems/engine.html#phase3">engine</a>). It holds under a scripted shot as retail's does (<a href="../subsystems/engine.html#fidelity">engine</a>) and is lifted when a follow camera's focus tile falls outside the latched region box (a scripted shot keeps it there too).</li>
-  </ul>
-  <p class="callout callout-provenance">Dumps: <code>ghidra/scripts/funcs/overlay_fishing_801daa50.txt</code> (clamp), <code>overlay_dance_801f7088.txt</code> (decoration pass), <code>overlay_cutscene_dialogue_801d6058.txt</code> (ambient emitter), <code>overlay_0897_801ead98.txt</code> + <code>overlay_cutscene_mapview_801e9f64.txt</code> (dev menu).</p>
-</section>
-
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <p>Confirmed (record shape, reader, install paths, section 0 tables, camera-region table) - Inferred (per-opcode header bytes of the inline arm). The record, reader and both arming paths are read off the overlay disassembly and confirmed by save-state captures of the formation cell before and after a fight.</p>
@@ -880,7 +679,7 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
     <div class="disclosure-body">
       <ul class="bullets" id="unknowns-detail">
         <li>Per-opcode header bytes of the inline arm. Each halt-acquire opcode packs its first 3 bytes differently (target selector / sub-op / flag bits); a per-case decode is needed to read a window as "encounter from script X at PC Y". The count + ids layout at <code>+0x3..</code> is fixed by the reader.</li>
-        <li>Whether anything writes <code>DAT_8007b7fc</code>, the <a href="#battle-id-path">battle-id global</a>.</li>
+        <li>Whether anything writes <code>DAT_8007b7fc</code>, the <a href="battle-id-expander.html#battle-id-path">battle-id global</a>.</li>
         <li>A live mid-armed pointer: no catalogued save state holds an actor with <code>+0x94</code> armed; capturing one needs the one-tick window between the roll and the <code>FUN_801DA51C</code> copy.</li>
       </ul>
     </div>
@@ -892,7 +691,7 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
   <ul class="bullets">
     <li><code>crates/scene-formats::encounter_record</code> (<code>crates/scene-formats/src/encounter_record.rs</code>) - the runtime <code>EncounterRecord</code> parser, <code>expand_battle_id</code>, the Rim Elm carrier constants.</li>
     <li><code>crates/engine-battle::region_encounter</code> (<code>crates/engine-battle/src/region_encounter.rs</code>) / <code>encounter_man</code> - the <code>FUN_801D9E1C</code> region roll and the MAN formation table.</li>
-    <li><code>crates/engine-field/src/camera_zone.rs</code> - camera-region loader, composer, ease, snap, focus clamp.</li>
+    <li><code>crates/engine-field/src/camera_zone.rs</code> - the <a href="camera-regions.html">camera regions</a>.</li>
     <li><code>crates/engine-vm</code> - the field-VM dispatcher port that reads the operand and writes the actor pointer slot.</li>
     <li><code>legaia_scene_formats::man_section</code> (<code>crates/scene-formats/src/man_section.rs</code>) - MAN header walker, section chain, formation / condition / region record parsers.</li>
     <li><a href="../subsystems/world-map.html">World map</a> - world-map controller integration; <a href="../subsystems/script-vm.html">field script VM</a> - the dispatcher op-handler family that installs the pointer.</li>
@@ -911,8 +710,9 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
     <a href="man-relocation.html">MAN relocation</a>
     <a href="../subsystems/world-map.html">World map</a>
     <a href="../subsystems/battle.html">Battle scene</a>
-    <a href="../subsystems/script-vm.html">Field/event VM</a>
+    <a href="../subsystems/script-vm.html">Field VM</a>
     <a href="../tooling/randomizer.html#encounters">Encounter randomizer</a>
     <a href="../reference/re-do-not-re-walk.html">Do not re-walk</a>
   </div>
 </section>
+<script src="../js/moved-ids.js"></script>

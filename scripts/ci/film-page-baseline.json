@@ -1,0 +1,1395 @@
+{
+ "balden_verial_pre_cross_beam__58": {
+  "exact": 1.0,
+  "frames": 479,
+  "identical": 344,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "bubu2_sorcerer_strike": {
+  "exact": 1.0,
+  "frames": 163,
+  "identical": 49,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "bylon_gimard_v2_tail_fire": {
+  "exact": 1.0,
+  "frames": 223,
+  "identical": 109,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "cave01_black_piura_strike": {
+  "exact": 1.0,
+  "frames": 125,
+  "identical": 36,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "cave01_blue_piura_strike": {
+  "exact": 1.0,
+  "frames": 131,
+  "identical": 79,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "cave01_mushroom_strike": {
+  "exact": 1.0,
+  "frames": 161,
+  "identical": 90,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "cave01_red_piura_strike": {
+  "exact": 1.0,
+  "frames": 125,
+  "identical": 44,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "cave01_theeder_thunderbolt": {
+  "exact": 1.0,
+  "frames": 218,
+  "identical": 148,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "chitei2_cort_pre_guilty_cross__37": {
+  "exact": 1.0,
+  "frames": 923,
+  "identical": 616,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "chitei2_cort_pre_mystic_circle__AD": {
+  "exact": 1.0,
+  "frames": 3477,
+  "identical": 2566,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "chitei2_kemaro_lv2_strike": {
+  "exact": 1.0,
+  "frames": 219,
+  "identical": 126,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "cort_evolved_card_pre_doomsday__B4": {
+  "exact": 1.0,
+  "frames": 1340,
+  "identical": 1005,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "deene_ironman_pre_jagged_earth__35": {
+  "exact": 1.0,
+  "frames": 264,
+  "identical": 152,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "deene_lapis_lapis_wave": {
+  "exact": 1.0,
+  "frames": 837,
+  "identical": 628,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "deene_neo_bison_strike": {
+  "exact": 1.0,
+  "frames": 190,
+  "identical": 21,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "deroa_jette_clone": {
+  "exact": 1.0,
+  "frames": 403,
+  "identical": 309,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "deroa_jette_shadow_break": {
+  "exact": 1.0,
+  "frames": 1296,
+  "identical": 855,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "deroa_spoon_v2_pre_hyper_heal__2F": {
+  "exact": 1.0,
+  "frames": 352,
+  "identical": 105,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "dohaty_dohati_chaos_breath": {
+  "exact": 1.0,
+  "frames": 574,
+  "identical": 370,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "dohaty_nova_v2_scythe_wind": {
+  "exact": 1.0,
+  "frames": 267,
+  "identical": 112,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "dolk_drake_ghost_windhash": {
+  "exact": 1.0,
+  "frames": 196,
+  "identical": 80,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "dolk_skeleton_strike": {
+  "exact": 1.0,
+  "frames": 144,
+  "identical": 59,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "doman_boogie_pump_windcutter": {
+  "exact": 1.0,
+  "frames": 225,
+  "identical": 155,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "garmel_approach_noa_vs_55": {
+  "exact": 1.0,
+  "frames": 323,
+  "identical": 220,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "garmel_gala_flying_knee_mid": {
+  "exact": 1.0,
+  "frames": 280,
+  "identical": 183,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "garmel_gala_thunder_punch_open": {
+  "exact": 1.0,
+  "frames": 417,
+  "identical": 236,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "garmel_levelup_vahn": {
+  "exact": 1.0,
+  "frames": 874,
+  "identical": 416,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "garmel_noa_frost_breath_open": {
+  "exact": 1.0,
+  "frames": 367,
+  "identical": 192,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "garmel_songi_hyper_wave": {
+  "exact": 1.0,
+  "frames": 279,
+  "identical": 161,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "garmel_vahn_tornado_flame_open": {
+  "exact": 1.0,
+  "frames": 398,
+  "identical": 216,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "garmel_zeto_pre_call_wave__55": {
+  "exact": 1.0,
+  "frames": 447,
+  "identical": 400,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "garmel_zeto_pre_call_wave_all__55": {
+  "exact": 1.0,
+  "frames": 447,
+  "identical": 402,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "gaza2_card_pre_neo_star_slash__A6": {
+  "exact": 1.0,
+  "frames": 731,
+  "identical": 396,
+  "step": 1.0,
+  "worst": 0.9992
+ },
+ "geremi_spikefish_strike": {
+  "exact": 1.0,
+  "frames": 188,
+  "identical": 97,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "gimard_solo": {
+  "exact": 1.0,
+  "frames": 702,
+  "identical": 306,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "item_antidote": {
+  "exact": 1.0,
+  "frames": 330,
+  "identical": 249,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_fury_boost": {
+  "exact": 1.0,
+  "frames": 329,
+  "identical": 197,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "item_healing_berry": {
+  "exact": 1.0,
+  "frames": 329,
+  "identical": 249,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_healing_bloom": {
+  "exact": 1.0,
+  "frames": 330,
+  "identical": 160,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_lippian_flute": {
+  "exact": 1.0,
+  "frames": 2059,
+  "identical": 1425,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_magic_leaf": {
+  "exact": 1.0,
+  "frames": 330,
+  "identical": 187,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "item_phoenix": {
+  "exact": 1.0,
+  "frames": 353,
+  "identical": 171,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_point_card": {
+  "exact": 1.0,
+  "frames": 327,
+  "identical": 229,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_power_elixir": {
+  "exact": 1.0,
+  "frames": 329,
+  "identical": 170,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_soru_bread": {
+  "exact": 1.0,
+  "frames": 329,
+  "identical": 209,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_spikefish_flute": {
+  "exact": 1.0,
+  "frames": 1595,
+  "identical": 1470,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "item_wonder_elixir": {
+  "exact": 1.0,
+  "frames": 329,
+  "identical": 180,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jagaroom_van_saryu_earthquake": {
+  "exact": 1.0,
+  "frames": 679,
+  "identical": 461,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_freed_v3_water_crystals": {
+  "exact": 1.0,
+  "frames": 548,
+  "identical": 468,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_gala_black_rain_open": {
+  "exact": 1.0,
+  "frames": 410,
+  "identical": 209,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_gala_explosive_fist_open": {
+  "exact": 1.0,
+  "frames": 457,
+  "identical": 301,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_gala_heavens_drop_h6": {
+  "exact": 1.0,
+  "frames": 778,
+  "identical": 513,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_gala_lightning_storm_open": {
+  "exact": 1.0,
+  "frames": 523,
+  "identical": 345,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_gala_neo_static_raising_open": {
+  "exact": 1.0,
+  "frames": 1040,
+  "identical": 469,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_gizam_v3_water_column": {
+  "exact": 1.0,
+  "frames": 650,
+  "identical": 494,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_gizam_v3_water_hazard": {
+  "exact": 1.0,
+  "frames": 455,
+  "identical": 290,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_gola_gola_v3_rolling_flare": {
+  "exact": 1.0,
+  "frames": 374,
+  "identical": 210,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_iota_v3_paralyzing_wave": {
+  "exact": 1.0,
+  "frames": 712,
+  "identical": 505,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_kemaro_v3_lava_breath": {
+  "exact": 1.0,
+  "frames": 272,
+  "identical": 171,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_lamia_forced_strike": {
+  "exact": 1.0,
+  "frames": 333,
+  "identical": 207,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_mad_golem_forced_earthcrush": {
+  "exact": 1.0,
+  "frames": 268,
+  "identical": 139,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_nightmare_forced_fatal_decision": {
+  "exact": 1.0,
+  "frames": 2343,
+  "identical": 1874,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_nighto_v3_eye_beam": {
+  "exact": 1.0,
+  "frames": 267,
+  "identical": 199,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_noa_blizzard_bash_open": {
+  "exact": 1.0,
+  "frames": 332,
+  "identical": 200,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_noa_dragon_fangs_super_open": {
+  "exact": 1.0,
+  "frames": 671,
+  "identical": 352,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_noa_love_you_open": {
+  "exact": 1.0,
+  "frames": 864,
+  "identical": 496,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_noa_super_javelin_open": {
+  "exact": 1.0,
+  "frames": 700,
+  "identical": 444,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_noa_super_tempest_open": {
+  "exact": 1.0,
+  "frames": 779,
+  "identical": 417,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_puera_v3_death_game": {
+  "exact": 1.0,
+  "frames": 1471,
+  "identical": 1307,
+  "step": 1.0,
+  "worst": 0.9978
+ },
+ "jou_slippery_v3_moldy_breath": {
+  "exact": 1.0,
+  "frames": 385,
+  "identical": 173,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_spoon_v3_white_shield": {
+  "exact": 1.0,
+  "frames": 432,
+  "identical": 262,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_swordie_v3_vacuum_slicer": {
+  "exact": 1.0,
+  "frames": 235,
+  "identical": 178,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_theeder_v3_thunder_blast": {
+  "exact": 1.0,
+  "frames": 282,
+  "identical": 180,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_vahn_burning_flare_open": {
+  "exact": 1.0,
+  "frames": 549,
+  "identical": 306,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_vahn_chain_late": {
+  "exact": 1.0,
+  "frames": 307,
+  "identical": 175,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_vahn_fire_blow_open": {
+  "exact": 1.0,
+  "frames": 551,
+  "identical": 294,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_vahn_pyro_pummel_open": {
+  "exact": 1.0,
+  "frames": 365,
+  "identical": 177,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_vahn_tri_somersault_super_open": {
+  "exact": 1.0,
+  "frames": 842,
+  "identical": 380,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "jou_viguro_v3_thunder_burst": {
+  "exact": 1.0,
+  "frames": 454,
+  "identical": 316,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jou_zenoir_v3_grand_claw": {
+  "exact": 1.0,
+  "frames": 281,
+  "identical": 175,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "jouind_gilium_lv3_thunder_storm": {
+  "exact": 1.0,
+  "frames": 1005,
+  "identical": 697,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "kor_dead_bone_curse_all": {
+  "exact": 1.0,
+  "frames": 419,
+  "identical": 161,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "kor_gaza_165_astral_slash": {
+  "exact": 1.0,
+  "frames": 409,
+  "identical": 298,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "kor_gaza_166_astral_wave": {
+  "exact": 1.0,
+  "frames": 330,
+  "identical": 239,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "kor_ghost_knight_v_windhash": {
+  "exact": 1.0,
+  "frames": 256,
+  "identical": 219,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "kor_shade_pre_fatal_decision__5F": {
+  "exact": 1.0,
+  "frames": 2228,
+  "identical": 1954,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "korb2_aluru_cannon": {
+  "exact": 1.0,
+  "frames": 358,
+  "identical": 213,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "korb2_medusa_glare": {
+  "exact": 1.0,
+  "frames": 581,
+  "identical": 332,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "korb2_warhalf_strike": {
+  "exact": 1.0,
+  "frames": 175,
+  "identical": 81,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map01_evil_fly_strike": {
+  "exact": 1.0,
+  "frames": 230,
+  "identical": 107,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map01_frog_strike": {
+  "exact": 1.0,
+  "frames": 275,
+  "identical": 152,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map01_gobu_gobu_steal": {
+  "exact": 1.0,
+  "frames": 208,
+  "identical": 85,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map01_gomboo_steal": {
+  "exact": 1.0,
+  "frames": 216,
+  "identical": 104,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map01_green_slime_divide": {
+  "exact": 1.0,
+  "frames": 398,
+  "identical": 350,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map01_hornet_strike": {
+  "exact": 1.0,
+  "frames": 149,
+  "identical": 62,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map01_lippian_kiss_of_death": {
+  "exact": 1.0,
+  "frames": 496,
+  "identical": 428,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map01_party_noa_1243_vs_4": {
+  "exact": 1.0,
+  "frames": 273,
+  "identical": 143,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map02_death_wings_strike": {
+  "exact": 1.0,
+  "frames": 230,
+  "identical": 152,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map02_demon_fly_strike": {
+  "exact": 1.0,
+  "frames": 388,
+  "identical": 178,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map02_killer_bison_strike": {
+  "exact": 1.0,
+  "frames": 190,
+  "identical": 40,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map02_oak_slime_strike": {
+  "exact": 1.0,
+  "frames": 184,
+  "identical": 79,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map02_ogre_power_charge": {
+  "exact": 1.0,
+  "frames": 391,
+  "identical": 282,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map02_poisonous_worm_strike": {
+  "exact": 1.0,
+  "frames": 256,
+  "identical": 109,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map03_acid_slime_melt_spray": {
+  "exact": 1.0,
+  "frames": 392,
+  "identical": 238,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map03_dark_ogre_strike": {
+  "exact": 1.0,
+  "frames": 296,
+  "identical": 185,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map03_gold_bison_strike": {
+  "exact": 1.0,
+  "frames": 187,
+  "identical": 141,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map03_grude_strike": {
+  "exact": 1.0,
+  "frames": 238,
+  "identical": 115,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map03_high_mantis_strike": {
+  "exact": 1.0,
+  "frames": 259,
+  "identical": 154,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "map03_moldy_worm_strike": {
+  "exact": 1.0,
+  "frames": 244,
+  "identical": 58,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "map03_scale_lizard_earthquake": {
+  "exact": 1.0,
+  "frames": 679,
+  "identical": 505,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "nilboa_aluru_v2_aluru_cannon": {
+  "exact": 1.0,
+  "frames": 327,
+  "identical": 183,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nilboa_gi_delilas_strike": {
+  "exact": 1.0,
+  "frames": 212,
+  "identical": 97,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nilboa_koru_pre_gigaton_press__A4": {
+  "exact": 1.0,
+  "frames": 415,
+  "identical": 157,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "nilboa_koru_pre_ultra_charge__A5": {
+  "exact": 1.0,
+  "frames": 474,
+  "identical": 197,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "nilboa_lava_face_pre_fissure__32": {
+  "exact": 1.0,
+  "frames": 315,
+  "identical": 208,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nilboa_lu_delilas_strike": {
+  "exact": 1.0,
+  "frames": 229,
+  "identical": 92,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nilboa_lucifer_pre_cross_beam__58": {
+  "exact": 1.0,
+  "frames": 481,
+  "identical": 331,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nilboa_neo_grude_pre_power_up__52": {
+  "exact": 1.0,
+  "frames": 454,
+  "identical": 292,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nilboa_warfish_strike": {
+  "exact": 1.0,
+  "frames": 139,
+  "identical": 94,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nivora_duel_mid_blazing_slash": {
+  "exact": 1.0,
+  "frames": 1199,
+  "identical": 859,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "nivora_duel_pre_megaton_press__7A": {
+  "exact": 1.0,
+  "frames": 1557,
+  "identical": 1212,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "noaru_barra_v2_pre_multi_cutter__65": {
+  "exact": 1.0,
+  "frames": 254,
+  "identical": 196,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "noaru_gilium_lv2_thunder_storm": {
+  "exact": 1.0,
+  "frames": 1001,
+  "identical": 800,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "noaru_slippery_v2_pre_big_wave__56": {
+  "exact": 1.0,
+  "frames": 682,
+  "identical": 406,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "noaru_songi_chaos_flare": {
+  "exact": 1.0,
+  "frames": 1432,
+  "identical": 1158,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "noaru_songi_genocidal_cannon": {
+  "exact": 1.0,
+  "frames": 1762,
+  "identical": 1505,
+  "step": 1.0,
+  "worst": 0.9994
+ },
+ "retockin_evil_shadow_fatal_decision": {
+  "exact": 1.0,
+  "frames": 2207,
+  "identical": 1888,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "retockin_skull_knight_strike": {
+  "exact": 1.0,
+  "frames": 160,
+  "identical": 75,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "retona_king_frog_strike": {
+  "exact": 1.0,
+  "frames": 387,
+  "identical": 171,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "retona_lip_king_kiss_of_death": {
+  "exact": 1.0,
+  "frames": 498,
+  "identical": 434,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "retona_mushura_strike": {
+  "exact": 1.0,
+  "frames": 139,
+  "identical": 75,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "retona_songi_hyper_lightning": {
+  "exact": 1.0,
+  "frames": 725,
+  "identical": 473,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "retona_viguro_lv2_strike": {
+  "exact": 1.0,
+  "frames": 187,
+  "identical": 98,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "retona_viguro_v2_pre_thunder_break__30": {
+  "exact": 1.0,
+  "frames": 457,
+  "identical": 330,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "rikuroa2_golem_jagged_earth": {
+  "exact": 1.0,
+  "frames": 186,
+  "identical": 88,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "rikuroa_vahn_seru_absorb": {
+  "exact": 1.0,
+  "frames": 378,
+  "identical": 304,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "rikuroa_worm_strike": {
+  "exact": 1.0,
+  "frames": 278,
+  "identical": 102,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "ropeway_gala_flying_knee_late": {
+  "exact": 1.0,
+  "frames": 238,
+  "identical": 159,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "ropeway_mad_mantis_strike": {
+  "exact": 1.0,
+  "frames": 211,
+  "identical": 114,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "ropeway_orb_pre_jewel_beam__2D": {
+  "exact": 1.0,
+  "frames": 278,
+  "identical": 152,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "rugi_barra_windcutter": {
+  "exact": 1.0,
+  "frames": 184,
+  "identical": 118,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "rugi_berserker_2_pre_spore_gas__4F": {
+  "exact": 1.0,
+  "frames": 536,
+  "identical": 380,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "rugi_berserker_3_spore_gas": {
+  "exact": 1.0,
+  "frames": 555,
+  "identical": 442,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "rugi_caruban_3_fire_breath": {
+  "exact": 1.0,
+  "frames": 305,
+  "identical": 180,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "rugi_flee": {
+  "exact": 1.0,
+  "frames": 258,
+  "identical": 241,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "rugi_puera_v2_strike": {
+  "exact": 1.0,
+  "frames": 200,
+  "identical": 103,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "rugi_rogue_pre_rogue_flame__B2": {
+  "exact": 1.0,
+  "frames": 1349,
+  "identical": 1206,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "rugi_rogue_pre_rogue_wind__B0": {
+  "exact": 1.0,
+  "frames": 1344,
+  "identical": 1164,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "rugi_slippery_poisonous_breath": {
+  "exact": 1.0,
+  "frames": 348,
+  "identical": 182,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s81": {
+  "exact": 1.0,
+  "frames": 977,
+  "identical": 662,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s82": {
+  "exact": 1.0,
+  "frames": 1112,
+  "identical": 947,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "s83": {
+  "exact": 1.0,
+  "frames": 765,
+  "identical": 484,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s84": {
+  "exact": 1.0,
+  "frames": 1410,
+  "identical": 1218,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s85": {
+  "exact": 1.0,
+  "frames": 1274,
+  "identical": 1114,
+  "step": 1.0,
+  "worst": 0.9994
+ },
+ "s86": {
+  "exact": 1.0,
+  "frames": 1144,
+  "identical": 928,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s87": {
+  "exact": 1.0,
+  "frames": 1431,
+  "identical": 1273,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "s88": {
+  "exact": 1.0,
+  "frames": 1040,
+  "identical": 827,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s89": {
+  "exact": 1.0,
+  "frames": 1127,
+  "identical": 998,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s8A": {
+  "exact": 1.0,
+  "frames": 1490,
+  "identical": 1278,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s8B": {
+  "exact": 1.0,
+  "frames": 1799,
+  "identical": 1403,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s8C": {
+  "exact": 1.0,
+  "frames": 1455,
+  "identical": 1330,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s8D": {
+  "exact": 1.0,
+  "frames": 1265,
+  "identical": 1110,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s8E": {
+  "exact": 1.0,
+  "frames": 1569,
+  "identical": 1424,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s8F": {
+  "exact": 1.0,
+  "frames": 1914,
+  "identical": 1607,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s90": {
+  "exact": 1.0,
+  "frames": 2203,
+  "identical": 1705,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s91": {
+  "exact": 1.0,
+  "frames": 1208,
+  "identical": 1073,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s92": {
+  "exact": 1.0,
+  "frames": 1464,
+  "identical": 785,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s93": {
+  "exact": 1.0,
+  "frames": 1462,
+  "identical": 1300,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s94": {
+  "exact": 1.0,
+  "frames": 1760,
+  "identical": 1430,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s95": {
+  "exact": 1.0,
+  "frames": 2439,
+  "identical": 2247,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s99": {
+  "exact": 1.0,
+  "frames": 2800,
+  "identical": 2482,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s9A": {
+  "exact": 1.0,
+  "frames": 3017,
+  "identical": 2761,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "s9B": {
+  "exact": 1.0,
+  "frames": 3003,
+  "identical": 2708,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "s9C": {
+  "exact": 1.0,
+  "frames": 2047,
+  "identical": 1731,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s9D": {
+  "exact": 1.0,
+  "frames": 3114,
+  "identical": 2226,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s9E": {
+  "exact": 1.0,
+  "frames": 3071,
+  "identical": 2465,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "s9F": {
+  "exact": 1.0,
+  "frames": 3070,
+  "identical": 2157,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "sA0": {
+  "exact": 1.0,
+  "frames": 2805,
+  "identical": 2176,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "spirit_noa": {
+  "exact": 1.0,
+  "frames": 185,
+  "identical": 88,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "stone_gold_face_strike": {
+  "exact": 1.0,
+  "frames": 274,
+  "identical": 163,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "stone_zenoir_v2_fire_claw": {
+  "exact": 1.0,
+  "frames": 255,
+  "identical": 122,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "taiku_terror_face_pre_terror_scream__70": {
+  "exact": 1.0,
+  "frames": 483,
+  "identical": 396,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "taiku_thermo_pre_void_accessories__73": {
+  "exact": 1.0,
+  "frames": 522,
+  "identical": 332,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "taiku_zora_dark_typhoon": {
+  "exact": 1.0,
+  "frames": 1296,
+  "identical": 834,
+  "step": 1.0,
+  "worst": 0.9998
+ },
+ "teien_berserker_pre_stone_circle__B9": {
+  "exact": 1.0,
+  "frames": 941,
+  "identical": 384,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "tower_guardian_strike": {
+  "exact": 1.0,
+  "frames": 244,
+  "identical": 36,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "town01_killer_bee_strike": {
+  "exact": 1.0,
+  "frames": 143,
+  "identical": 55,
+  "step": 1.0,
+  "worst": 0.9997
+ },
+ "town01_queen_bee_strike": {
+  "exact": 1.0,
+  "frames": 130,
+  "identical": 23,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "tunnela_mad_bird_power_up": {
+  "exact": 1.0,
+  "frames": 433,
+  "identical": 233,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "tunnelb_gel_frog_strike": {
+  "exact": 1.0,
+  "frames": 265,
+  "identical": 126,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "tunnelb_mush_mush_strike": {
+  "exact": 1.0,
+  "frames": 248,
+  "identical": 27,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "tunnelb_warman_strike": {
+  "exact": 1.0,
+  "frames": 163,
+  "identical": 43,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "tunnelc_xain_bull_charge": {
+  "exact": 1.0,
+  "frames": 329,
+  "identical": 264,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "tunnelc_xain_strike__5C": {
+  "exact": 1.0,
+  "frames": 405,
+  "identical": 284,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "tunnelc_xain_terio_punch": {
+  "exact": 1.0,
+  "frames": 549,
+  "identical": 282,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "uru2_nurga_heal": {
+  "exact": 1.0,
+  "frames": 269,
+  "identical": 36,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "vell_party_vahn_2143_vs_49_28": {
+  "exact": 1.0,
+  "frames": 178,
+  "identical": 87,
+  "step": 1.0,
+  "worst": 0.9999
+ },
+ "vozz_mushrin_strike": {
+  "exact": 1.0,
+  "frames": 160,
+  "identical": 78,
+  "step": 1.0,
+  "worst": 1.0
+ },
+ "vozz_twin_tomb_strike": {
+  "exact": 1.0,
+  "frames": 214,
+  "identical": 27,
+  "step": 1.0,
+  "worst": 0.9999
+ }
+}

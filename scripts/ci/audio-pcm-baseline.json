@@ -22,7 +22,7 @@
       "cast_corr": 0.9919,
       "cast_level": -0.1044,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.6845
+      "piece_cast_corr": 0.6847
     },
     "battle_gimard_tail_fire_b": {
       "cast_core_corr": 0.9845,
@@ -62,7 +62,7 @@
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0003,
       "cast_corr": 0.9973,
-      "cast_level": -0.0079,
+      "cast_level": 0.0018,
       "piece_cast_core_corr": 1.0,
       "piece_cast_corr": 0.9958
     },
@@ -172,7 +172,7 @@
       "cast_corr": 0.9959,
       "cast_level": -0.018,
       "cast_steps_corr": 0.9959,
-      "cast_steps_level": -0.0129,
+      "cast_steps_level": -0.0128,
       "piece_cast_core_corr": 1.0,
       "piece_cast_core_steps_corr": 1.0,
       "piece_cast_corr": 0.9962,
@@ -354,7 +354,7 @@
     },
     "noa_levelup_banner": {
       "mix_lag": 0.35,
-      "mix_within": 0.875,
+      "mix_within": 0.9,
       "track_corr": 0.9991,
       "track_level": 0.016
     },
@@ -372,7 +372,7 @@
       "cast_corr": 0.9996,
       "cast_level": -0.0017,
       "mix_lag": 0.1,
-      "mix_within": 0.8421
+      "mix_within": 0.8947
     },
     "nova_summon_mid_cast": {
       "cast_core_corr": 1.0,
@@ -410,6 +410,20 @@
       "piece_cast_core_corr": 1.0,
       "piece_cast_corr": 0.9996
     },
+    "party_battle_gala_string_pre": {
+      "cast_core_corr": 0.2018,
+      "cast_core_level": 1.8662,
+      "cast_core_steps_corr": 0.9859,
+      "cast_core_steps_level": 0.0406,
+      "cast_corr": 0.342,
+      "cast_level": 1.0859,
+      "cast_steps_corr": 0.994,
+      "cast_steps_level": -0.0408,
+      "piece_cast_core_corr": 0.2019,
+      "piece_cast_core_steps_corr": 0.9859,
+      "piece_cast_corr": 0.2016,
+      "piece_cast_steps_corr": 0.9517
+    },
     "party_battle_gobu_gobu": {
       "track_corr": 0.9998,
       "track_level": 0.0017
@@ -429,17 +443,17 @@
       "piece_cast_steps_corr": 0.999
     },
     "party_battle_noa_string_pre": {
-      "cast_core_corr": 0.1964,
+      "cast_core_corr": 0.2921,
       "cast_core_level": 0.0038,
       "cast_core_steps_corr": 0.9574,
       "cast_core_steps_level": 0.0048,
-      "cast_corr": 0.3358,
-      "cast_level": -0.0089,
+      "cast_corr": 0.5951,
+      "cast_level": 0.0014,
       "cast_steps_corr": 0.932,
       "cast_steps_level": -0.0264,
-      "piece_cast_core_corr": 0.3272,
+      "piece_cast_core_corr": 0.3331,
       "piece_cast_core_steps_corr": 0.9574,
-      "piece_cast_corr": 0.3181,
+      "piece_cast_corr": 0.3237,
       "piece_cast_steps_corr": 0.8146
     },
     "party_battle_vahn_healing_leaf_pre": {
@@ -457,34 +471,34 @@
       "piece_cast_steps_corr": 0.9775
     },
     "party_battle_vahn_hyper_elbow_pre": {
-      "cast_core_corr": 0.9907,
+      "cast_core_corr": 0.9845,
       "cast_core_level": 0.0251,
-      "cast_core_steps_corr": 0.9806,
-      "cast_core_steps_level": -0.0444,
+      "cast_core_steps_corr": 0.9835,
+      "cast_core_steps_level": -0.044,
       "cast_corr": 0.7031,
-      "cast_level": -0.0396,
-      "cast_steps_corr": 0.9562,
-      "cast_steps_level": -0.0034,
+      "cast_level": -0.039,
+      "cast_steps_corr": 0.9563,
+      "cast_steps_level": -0.0032,
       "piece_cast_core_corr": 0.9907,
       "piece_cast_core_steps_corr": 0.9835,
-      "piece_cast_corr": 0.5744,
+      "piece_cast_corr": 0.5777,
       "piece_cast_steps_corr": 0.8609
     },
     "party_battle_vahn_string_pre": {
-      "cast_core_corr": 0.2231,
-      "cast_core_level": 0.2842,
+      "cast_core_corr": 0.9901,
+      "cast_core_level": 0.0103,
       "cast_core_steps_corr": 0.9901,
-      "cast_core_steps_level": 0.0087,
-      "cast_corr": 0.4696,
-      "cast_level": 0.0821,
+      "cast_core_steps_level": 0.003,
+      "cast_corr": 0.9941,
+      "cast_level": 0.0342,
       "cast_steps_corr": 0.9941,
-      "cast_steps_level": 0.0062,
+      "cast_steps_level": 0.002,
       "mix_lag": 0.1,
       "mix_within": 1.0,
-      "piece_cast_core_corr": 0.2232,
+      "piece_cast_core_corr": 0.9904,
       "piece_cast_core_steps_corr": 0.9904,
-      "piece_cast_corr": 0.2217,
-      "piece_cast_steps_corr": 0.9411
+      "piece_cast_corr": 0.874,
+      "piece_cast_steps_corr": 0.9708
     },
     "player_steal_skeleton_banner": {
       "mix_lag": 0.15,
@@ -521,7 +535,7 @@
       "track_level": 0.1014
     },
     "rim_elm_zoom_intro": {
-      "mix_lag": 0.15,
+      "mix_lag": 0.1,
       "mix_within": 1.0
     },
     "rimelm_npc_press_tetsu": {
@@ -571,6 +585,20 @@
     "terra_party_battle": {
       "track_corr": 0.9992,
       "track_level": 0.0001
+    },
+    "terra_party_battle_terra_string_pre": {
+      "cast_core_corr": 0.9774,
+      "cast_core_level": 0.0015,
+      "cast_core_steps_corr": 0.9774,
+      "cast_core_steps_level": 0.0015,
+      "cast_corr": 0.9978,
+      "cast_level": 0.1602,
+      "cast_steps_corr": 0.9978,
+      "cast_steps_level": 0.1602,
+      "piece_cast_core_corr": 0.9977,
+      "piece_cast_core_steps_corr": 0.9977,
+      "piece_cast_corr": 0.9814,
+      "piece_cast_steps_corr": 0.9814
     },
     "terra_summon_mid_cast": {
       "cast_core_corr": 1.0,

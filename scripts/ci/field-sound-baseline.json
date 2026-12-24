@@ -118,7 +118,7 @@
       },
       "level": {
         "retail": 1400,
-        "paired": 1356,
+        "paired": 1371,
         "widest": 50,
         "engine_only": 0
       },
@@ -491,13 +491,13 @@
       "cues": {
         "retail": 5,
         "paired": 5,
-        "widest": 0,
+        "widest": 8,
         "engine_only": 0
       },
       "heard": {
         "retail": 4,
         "paired": 4,
-        "widest": 1,
+        "widest": 8,
         "engine_only": 0
       },
       "word": {
@@ -509,18 +509,18 @@
       "emitter": {
         "retail": 4,
         "paired": 4,
-        "widest": 2,
+        "widest": 8,
         "engine_only": 0
       },
       "cuekey": {
         "retail": 7,
         "paired": 7,
-        "widest": 3,
+        "widest": 10,
         "engine_only": 0
       },
       "score": {
         "retail": 538,
-        "paired": 538,
+        "paired": 534,
         "widest": 1,
         "engine_only": 0
       }
@@ -587,7 +587,7 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "cuekey": {

@@ -75,6 +75,25 @@ impl World {
             .collect()
     }
 
+    /// While no creature is seated, stand the summon seat `seats[r_seat]` on
+    /// the words the installer `FUN_801F19EC` will leave (`+0x04 = -1` at
+    /// `0x801F1D5C`, `+0x21C = 0` at `0x801F1E7C`). The slot's own bytes are
+    /// whatever its last tenant left, and a tick handed those reads back as
+    /// if its arm had stored them: PROT 0913's creature then eased up from
+    /// black, where retail's eases down from white.
+    pub(in crate::world) fn stand_unseated_creature(
+        &self,
+        seats: &mut [legaia_engine_cast::cast_module_ticks::CastActorState],
+        r_seat: usize,
+    ) {
+        if self.casting.summon_actor_slot.is_none()
+            && let Some(s) = seats.get_mut(r_seat)
+        {
+            s.present_04 = u32::MAX;
+            s.render_flag = 0;
+        }
+    }
+
     /// Write a [`Self::cast_seat_row`] back; the empty seats' writes are
     /// dropped (retail's land in a struct nothing reads).
     pub(in crate::world) fn write_cast_seat_row(
@@ -169,5 +188,31 @@ impl World {
         v: &legaia_engine_cast::cast_module_ticks::CastActorState,
     ) {
         self.write_cast_view(slot, v);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tick handed the seat row before its creature is seated reads the
+    /// installer's words there, not the last tenant's, and an occupied seat
+    /// keeps its own.
+    #[test]
+    fn an_unseated_creature_reads_the_installers_words() {
+        let mut w = World::default();
+        let stale = legaia_engine_cast::cast_module_ticks::CastActorState {
+            present_04: 0,
+            render_flag: 0xFF,
+            ..Default::default()
+        };
+        let mut row = vec![stale; 8];
+        w.stand_unseated_creature(&mut row, 7);
+        assert_eq!((row[7].present_04, row[7].render_flag), (u32::MAX, 0));
+        assert_eq!((row[3].present_04, row[3].render_flag), (0, 0xFF));
+        w.casting.summon_actor_slot = Some(7);
+        row[7] = stale;
+        w.stand_unseated_creature(&mut row, 7);
+        assert_eq!((row[7].present_04, row[7].render_flag), (0, 0xFF));
     }
 }

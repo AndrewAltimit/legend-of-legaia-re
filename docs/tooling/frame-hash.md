@@ -102,7 +102,7 @@ in ninety does it, a different frame each run, in both modes, with every enhance
 Ask for a context without MSAA and it stops; SwiftShader, which keeps the page's context as it
 stands, MSAA included, never does it. So the default is SwiftShader, and `--gl egl --no-msaa` is
 the fast form, on a context that differs from a player's by that one
-attribute. Plain `--gl egl` warns. Both forms are repeatable: no tolerance is applied to either.
+attribute (on NVIDIA's GLES driver the page asks for no MSAA itself). Plain `--gl egl` warns. Both forms are repeatable: no tolerance is applied to either.
 
 PSX mode draws into a single-sample framebuffer of its own on either form, so its frames do not
 depend on the context's MSAA ([the native target](../subsystems/renderer-port/native-target.md)):

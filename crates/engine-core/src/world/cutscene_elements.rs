@@ -104,6 +104,9 @@ pub struct ElementFrame {
     pub particles: Vec<AmbientParticle>,
     /// How many elements retired this frame.
     pub retired: usize,
+    /// Cycles the ambient emitter's tick ran, its spawn calls among them;
+    /// `None` on a frame it did not run with its gate up.
+    pub emitter_cycles: Option<u32>,
 }
 
 impl ElementFrame {
@@ -216,6 +219,40 @@ impl World {
         self.fog.gate = on;
     }
 
+    /// How far the player's walk of this pass, from `before`, carries the
+    /// follow camera's stored focus. The port's camera ticks behind the world,
+    /// so the focus the world holds is the last pass's; retail's player tick
+    /// pins it (`FUN_801DB510`) before the nodes behind him run. An axis the
+    /// focus does not stand on him - a scripted shot, a region edge - holds.
+    pub(crate) fn follow_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
+        let now = self.fog_player_world_pos();
+        let Some(view) = self.npcs.cull_view.as_ref() else {
+            return [0; 2];
+        };
+        [(0, 0), (1, 2)].map(|(f, p)| {
+            if view.focus_stored[f] == -before[p] {
+                before[p] - now[p]
+            } else {
+                0
+            }
+        })
+    }
+
+    /// The overworld's element pass, where the tick owes one: behind the walk
+    /// that started at `before`, as the field's
+    /// ([`Self::follow_focus_step`]).
+    pub(crate) fn step_owed_element_pass(&mut self, before: [i32; 3]) {
+        if !std::mem::take(&mut self.cutscene.element_pass_owed) {
+            return;
+        }
+        self.cutscene.element_focus_step = self.follow_focus_step(before);
+        let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
+        let mut rng = crate::world::WorldRng::new(self.rng_state);
+        self.tick_cutscene_elements(delta, || rng.step());
+        self.diag_rand_span(self.rng_state, rng.state(), "worldmap:elements");
+        self.rng_state = rng.state();
+    }
+
     /// Run every live element for one frame and return what they asked for.
     ///
     /// `_frame_step` is retail's `DAT_1F800393`. The emitter's scene arm does
@@ -263,7 +300,10 @@ impl World {
             .npcs
             .cull_view
             .as_ref()
-            .map_or([-player_x, -player_z], |v| v.focus_stored);
+            .map_or([-player_x, -player_z], |v| {
+                let step = self.cutscene.element_focus_step;
+                [v.focus_stored[0] + step[0], v.focus_stored[1] + step[1]]
+            });
         let fog = &mut self.fog;
         // `_DAT_1F800394 & 1`, the overworld bit: the emitter's dense profile
         // and the spawner's overworld arm both key on it.
@@ -305,12 +345,21 @@ impl World {
                         y_max,
                     } = scene.span;
                     let span = [x_min, y_min, x_max, y_max];
-                    emitter.step_with(scene, &mut rand, |p, rand| {
+                    fog.spawn_cycles = 0;
+                    let before = frame.particles.len();
+                    let bursts = emitter.step_with(scene, &mut rand, |p, rand| {
                         if fog.spawn(p.x, p.y, window, trig, rand) {
                             fog.spawn_beside([p.x, p.y], span, window, trig);
                         }
                         frame.particles.push(p);
                     });
+                    if scene.enabled && emitter.state == AMBIENT_EMITTER_SCENE_ARM {
+                        let puffs = (frame.particles.len() - before) as u32;
+                        frame.emitter_cycles = Some(
+                            AmbientEmitter::scene_cycles(scene.dense, bursts, puffs)
+                                + fog.spawn_cycles,
+                        );
+                    }
                 }
             }
         }

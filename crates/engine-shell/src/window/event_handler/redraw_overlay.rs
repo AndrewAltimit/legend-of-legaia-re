@@ -22,8 +22,6 @@ pub(in crate::window) struct OverlayDraws {
     /// shop / name-entry / battle chrome.
     pub save_chrome_draw_vec: Vec<legaia_engine_ui::SpriteDraw>,
     pub save_chrome_blend: Vec<legaia_engine_render::OverlayBlendSpan>,
-    /// The opening caption quad.
-    pub caption_draw_vec: Vec<legaia_engine_ui::SpriteDraw>,
     /// The window's chrome when it draws light, from its own atlas; empty
     /// when it rides the glyph layer.
     pub chrome_draw_vec: Vec<TextDraw>,
@@ -48,7 +46,7 @@ pub(super) struct FxFrame {
     /// Each with its clip matrix (`fx_cam` times its model, or under the
     /// eye-space probe the projection alone over eye-space corners) and its
     /// far-corner link (`FxPartModel::far_corner`).
-    pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, bool)>,
+    pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, u8)>,
     /// The casters of the battle ground shadows, which are
     /// [`Self::summon_part_draws`]' last entries, one a seat in slot order.
     pub shadow_seats: SeatSet,
@@ -110,10 +108,10 @@ impl FxFrame {
         // A part whose colour word links its primitives at their farthest
         // corner takes that order word (`FxPartModel::far_corner`); it reads
         // only in PSX mode, where the battle and field draws sort by link.
-        for (mesh, mvp, far_corner) in summon_part_draws {
+        for (mesh, mvp, order) in summon_part_draws {
             nclip_marks.push((draws.len(), 0));
-            if *far_corner {
-                order_marks.push((draws.len(), DRAW_ORDER_FAR_CORNER));
+            if *order != 0 {
+                order_marks.push((draws.len(), *order));
             }
             draws.push(SceneDraw {
                 mesh,
@@ -541,42 +539,13 @@ impl PlayWindowApp {
         save_chrome_draw_vec.extend(venue_chrome);
         save_chrome_draw_vec.extend(name_entry_chrome);
         save_chrome_draw_vec.extend(battle.sprites);
-        // Opening-cutscene "It was the Seru." caption: the opdeene baked TIM
-        // (`World::cutscene.caption`) blitted centered and faded
-        // (`cutscene_caption_alpha`) over the gap between the two narration
-        // crawls. One textured quad sampling the caption atlas - the
-        // background palette entry is transparent, so only the white text
-        // draws over the scene; alpha 0 emits nothing. Placed through the
-        // stage transform the rest of the stage-space overlay uses (retail
-        // centers it horizontally, mid-screen ~y110 over the villager
-        // tableau): scaling by `h / 240` in window pixels drew it larger
-        // than the stage and off its centre whenever the window is not a
-        // stage multiple, where the page's overlay canvas is the stage.
-        let caption_draw_vec: Vec<legaia_engine_ui::SpriteDraw> = {
-            let alpha = self.session.host.world.cutscene.caption_alpha;
-            match self.caption_atlas.as_ref() {
-                Some((_, cw, ch)) if alpha > 0.001 => {
-                    let (origin, s) = self.save_select_stage(w, h);
-                    let s = s.max(1);
-                    let dw = *cw * s;
-                    let dh = *ch * s;
-                    let dx = origin.0 + (320 * s as i32 - dw as i32) / 2;
-                    let dy = origin.1 + 110 * s as i32 - dh as i32 / 2;
-                    vec![legaia_engine_ui::SpriteDraw {
-                        dst: (dx, dy, dw, dh),
-                        src: (0, 0, *cw, *ch),
-                        color: [1.0, 1.0, 1.0, alpha.clamp(0.0, 1.0)],
-                    }]
-                }
-                _ => Vec::new(),
-            }
-        };
         // The cast speed controls' hint, placed like a message window: at
         // the foot of the frame, whatever the layout (the page's call too).
         if let Some(hint) = self.session.cast_pace().hint() {
             let label = |b: &str| self.mapping.prompt_label(b, self.last_pad);
             let mut line = legaia_engine_screens::cast_pace_hint::cast_pace_hint_draws(
                 &self.font,
+                &self.session.host.world,
                 &hint,
                 label("Cross").as_deref(),
                 label("Triangle").as_deref(),
@@ -601,13 +570,23 @@ impl PlayWindowApp {
             muscle_hub_blend,
             save_chrome_draw_vec,
             save_chrome_blend,
-            caption_draw_vec,
             chrome_draw_vec,
         }
     }
 
     /// The frame's clear colour.
     pub(super) fn frame_clear_color(&self, game_over_hold: bool) -> Option<[f32; 4]> {
+        // `LEGAIA_DIAG_CLEAR_RGB=<rrggbb>`: a colour no scene holds, so a
+        // capture shows which pixels nothing draws to.
+        static MARK: std::sync::OnceLock<Option<[f32; 4]>> = std::sync::OnceLock::new();
+        if let Some(mark) = *MARK.get_or_init(|| {
+            let v = std::env::var("LEGAIA_DIAG_CLEAR_RGB").ok()?;
+            let v = u32::from_str_radix(&v, 16).ok()?;
+            let c = |shift: u32| ((v >> shift) & 0xFF) as f32 / 255.0;
+            Some([c(16), c(8), c(0), 1.0])
+        }) {
+            return Some(mark);
+        }
         // The clear colour is the shared engine-ui selector on every
         // frame, the one the browser play page reads too: retail black for
         // the boot UI, field / cutscene frames and stage battles alike
@@ -813,6 +792,10 @@ impl PlayWindowApp {
             // `HostView::pack_mode_world_prims` kernel as the page.
             pack_mode_world: self.host_view().pack_mode_world_prims(),
             cast_curtain: self.session.cast_pace().curtain(),
+            card_fade: match &self.boot_ui {
+                BootUiState::FieldMenu { sub: Some(s) } => s.card_fade(),
+                _ => 0,
+            },
             display_w: self.screen_display_w(),
             line_walk: legaia_engine_screens::screen_layers::line_walk(self.psx_render),
         };

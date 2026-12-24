@@ -1335,3 +1335,45 @@ fn an_overworld_step_stores_the_regions_battle_setup() {
         Some(2)
     );
 }
+
+/// The vertical-offset ease (`FUN_801DA390`) heads the system channel's tick,
+/// behind the player's node: it steps on the pass that moves his footing, and
+/// calls him settled by the pair the pass before ended on. A retail `map01`
+/// film walks `_DAT_8007BCAC` `108, 109, 110` with the footing
+/// `-48, -49, -51`; the fog sheets hang off that word.
+/// REF: FUN_801DA51C, FUN_801DA390
+#[test]
+fn the_offset_ease_reads_the_footing_this_pass_left_on_the_overworld() {
+    let mut w = overworld_with_player();
+    // A floor sixty-four units a tile up the map's Z.
+    w.reset_field_collision_grid();
+    w.locomotion.follow_terrain_height = true;
+    w.terrain.floor_height_lut = std::array::from_fn(|i| -(i as i16) * 64);
+    for (i, cell) in w.terrain.collision_grid.iter_mut().enumerate() {
+        *cell = (i / 0x80 % 16) as u8;
+    }
+    w.camera.scene_offset = 60;
+    w.set_pad(0);
+    for _ in 0..600 {
+        let _ = w.tick();
+    }
+    let y = |w: &World| w.actors[0].move_state.world_y;
+    let rest = i32::from(60 - y(&w));
+    assert_eq!(
+        w.camera.offset_ease, rest,
+        "at rest the ease stands on its target"
+    );
+    w.set_pad(input::PadButton::Up.mask());
+    let from = y(&w);
+    for _ in 0..60 {
+        let _ = w.tick();
+        if y(&w) != from {
+            break;
+        }
+    }
+    assert_ne!(y(&w), from, "the walk never left the level floor");
+    assert_ne!(
+        w.camera.offset_ease, rest,
+        "the ease trailed the footing by a pass"
+    );
+}

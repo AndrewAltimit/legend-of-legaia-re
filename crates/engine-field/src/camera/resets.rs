@@ -25,6 +25,7 @@ impl Camera {
         self.present = super::present::PresentLag::default();
         self.present_cut();
         self.knob_blend = KNOB_BLEND_FULL;
+        self.reset_preset_room();
         self.script_owns_focus = false;
         // The field draw context (`FUN_801DE37C`) re-stamps the visible-tile
         // window every field entry runs through, *before* the new scene's

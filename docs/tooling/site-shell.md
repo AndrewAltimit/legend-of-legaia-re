@@ -13,7 +13,7 @@ overrides.
 | Top bar | `.topbar` | Brand, zone tabs (Explore / Guides / Technical docs), search, disc chip, theme toggle, GitHub. |
 | Icon rail | `.rail` | The six top-level areas: Home, Play, Mods, Browse, Guides, Docs. |
 | Sidebar | `.sidebar` | The page list *within* the current zone. |
-| TOC rail | `.toc-rail` | Headings of the current docs page. |
+| TOC rail | `.toc-rail`, `.toc-inline` | Headings of the current docs page: a rail on a wide window, a closed box under the page header below 1400px. |
 
 The rail and the sidebar are **different destination sets**. The rail crosses
 zones; the sidebar lists pages inside one. Neither is a subset of the other, so
@@ -64,12 +64,47 @@ Three fields shape what a reader sees:
   newcomer wants. The guides' sections are short and open.
 
 Every long section is grouped, and the groups are not the sidebar's alone: a
-section's index page (`site/_content/<section>/index.html`) presents its cards
-under the same headings in the same order, and for the formats section so do
-`docs/formats/overview.md` and the formats table in `CLAUDE.md`. Moving a page
-between groups means moving it in each. Items inside a group run from overview
-to detail; a companion page (internals, a runbook, a sub-reference) is
-indented under the page it extends.
+section's index page (`site/_content/<section>/index.html`) presents its pages
+under the same subjects in the same order, after a reading order for a newcomer
+and a table of where to look something up, and for the formats section so do
+`docs/formats/overview.md`. Moving a page between groups means moving it in
+each. Items inside a group run from overview to detail.
+
+A **companion page** is indented under the page it extends and carries a `kind`
+that says how it is meant to be used:
+
+| `kind` | Shown as | For |
+|---|---|---|
+| `more` | In depth | Explains one part of the subject; read after the main page. |
+| `ref` | Reference | Tables to look something up in. |
+| `notes` | Case notes | Measurements and findings about single cases. |
+
+List companions in that order. The shell does two things with them:
+
+- **The sidebar folds them.** The parent's row gets a button with the number of
+  companions (`openFamily()`), and the list opens when the reader is on one of
+  the subject's pages. Rows with `indent` and no `kind` stay visible, which is
+  what the guides use.
+- **Each page gets a series box** (`buildSeriesBox()`, `.series-box`): under the
+  header of a companion, at the foot of the subject's main page. It lists the
+  subject's pages by kind, so a page does not carry its own table of siblings.
+  A list of more than six pages is closed up to 700px wide.
+
+A companion's label is `<subject>: <topic>`. The full label shows wherever it
+stands alone (search, prev / next, breadcrumb); the fold and the series box drop
+the prefix. Name the topic by what the page holds, not by "internals" or "part 2",
+unless the page really is a mixed reference.
+
+A subject with more than about ten companions gets a second level. A row with
+`sub: true` belongs to the companion above it (its hub) and is folded under it,
+in the sidebar and in the index page's list; the series box shows the hub with a
+count, and lists the whole group only on the group's own pages. Make the hub a
+page a reader can start from: *Cast modules: spell by spell* holds the index of
+all spells, *Packs: maps* the outline of a map file.
+
+The index page of each technical section links every page the sidebar lists in
+it, companions included; `check-site-links.py` checks that. All of them use
+`ul.subject-list`.
 
 The explore sidebar is built from `EXPLORE_GROUPS` rather than from `NAV`
 sections. A `'#Name'` entry in a group's `keys` is a subhead row there, the
@@ -117,6 +152,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Callout | `.callout` + `.callout-tip` / `-warn` / `-trap` / `-provenance` / `-limit`, optional `.callout-title` | A statement of a different kind from the prose around it: a trap, a caveat, how a claim is known, what an instrument cannot see. |
 | Status badge | `.status-badge` + `.sb-confirmed` / `-inferred` / `-unknown` / `-works` / `-mostly` / `-partial` / `-rough` / `-planned` | A confidence level or a port status, inline. |
 | Status list | `ul.status-list` (+ `.cols-2`) | Badge, name and one line per feature. |
+| Subject index | `ul.subject-list`, companions tagged with `.subject-kind` | A section index whose subjects have companion pages: the main page stands out and its companions sit under it. |
 | Card index | `.card-grid` (+ `.cols-2..4`, `.compact`) of `a.card` | A section index; a card is the link. |
 | Spec list | `dl.kv` | A fact sheet at the top of a page (key, value). |
 | Terms box | `dl.kv.terms` | The words a page uses, defined once before the page uses them. |
@@ -134,9 +170,18 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Byte map | `.byte-map` of `.bm-cell` (+ `.bm-var`) | A record or sector layout, one cell per field; `.bm-var` marks a field of no fixed length. |
 | Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
 | Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
-| Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
+| Stack table | `table.stack` (+ `.fields`) | A table of words; each row becomes a card on a phone. `layout.js` adds the class to a table that does not fit a phone ([rules](#figures-and-tables-too-wide-for-the-column)); `data-no-stack` opts out. |
+| Case | `p.case-line`, `dl.case` (`dt` the question, `dd` its answer in any blocks), then one `details.disclosure` | One glitch of the write-ups: what you see, how to make it happen, why, useful or harmful, the port; the evidence in the fold. The questions are `dt`, so they stay out of the page rail and the search index. |
+| Setting entry | `details.knob` (`summary` with `h4`, `.knob-what`, `.knob-facts`; `.knob-body`, `.knob-code`), `.knob-find` with `js/knob-filter.js` | A list of settings, or of findings, a reader scans by name and one line; an entry too short to fold is a `div.knob`; opening one shows the text, then the code names. |
+| Row filter | `.knob-find[data-rows]` with `js/table-filter.js` | A box that filters the rows of the tables below it. With `data-regions` it also names the region of a typed address (RAM map). |
+| Moved headings | `[data-moved="page.html"]` around empty `<span id>`s, with `js/moved-ids.js` | Old anchors of a section that is on another page now; leads there. The script also opens the closed `<details>` an anchor of the same page is in. |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
+| Large diagram | `figure.diagram.dg-lg` (+ `.dg-code` on a label) | A diagram drawn on a viewBox about 880 units wide: its labels read at 11px or more in the article column. |
+| Stage strip | `figure.diagram.stage-strip` > `ol` > `li` (picture, `b`, `span`) | The stages of a process, each with a picture of the screen at that moment. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
+| Shared figure | `<!--SHARED:<name>:<step>-->` in a fragment, the figure in `site/_content/_shared/<name>.html` | One figure on several pages, each page's own step marked. |
+| Timing strip | `figure.diagram.timing-strip` of `.ts-axis` and `.ts-lane`; `.ts-bar` (`--at`, `--len`) and `.ts-mark` | What happens on which vsync, beat or pass, one lane per thing that runs. HTML, so labels keep their size on a phone; add `.ts-wide` when the bars hold words: a tick then keeps the width `--ts-tick` (4rem by default) there and the strip scrolls. |
+| Screen map | `figure.diagram.screen-map` of one `<div>` per moment (an SVG with `.sm-screen`, and a `<p>`); numbered dots are `<a>` around `.sm-dot` + `.sm-num` | A game screen as a schematic whose numbers lead to the sections on its elements. |
 | Wipe slider | `figure.screenshot.wipe-compare` > `.wipe-stage`, with `js/wipe-compare.js` | A before / after divider over one video; the widescreen comparison. |
 
 The wipe slider masks one picture rather than syncing two: left of the
@@ -156,7 +201,7 @@ and render through the same rules. A card is itself the link, so it never
 contains one: a link nested in a link is closed early by the HTML parser and
 the card's remaining content lands outside it.
 
-Three of these carry a rule their class name does not state:
+Four of these carry a rule their class name does not state:
 
 - **A `dl.kv` key is an uppercase label, but a `<code>` in it is not.** The
   list uppercases its `dt`, which is right for `TOOL` or `OUTPUT` and wrong
@@ -164,6 +209,12 @@ Three of these carry a rule their class name does not state:
   stops at the code span. In a `dl.kv.stack` a `<code>` in the name is also
   an inline block, so a path moves to the next line whole; one longer than
   the line still breaks.
+- **A figure's label size is set by its width.** An SVG scales with the column,
+  so draw it 760 to 860 units wide and leave the text at the `.dg-label` /
+  `.dg-sub` sizes: the column is about 860px at a 1280px window, and the labels
+  come out at 12px or more. A smaller inline `font-size` or a 1000-unit
+  `viewBox` puts them under 11px. Labels are in the body font; `.dg-code` marks
+  one that is a byte string and has to line up.
 - **A phone alternate is a list.** The figure or table shows from 700px up
   and the `.dg-alt-narrow` block below it. Write the alternate as a `ul`,
   an `ol` or a `dl.kv.stack`: a four-column table as the alternate clips at
@@ -174,6 +225,14 @@ Three of these carry a rule their class name does not state:
   rebuilds each reading page's trail from `NAV`. A directory can serve two
   zones, so a trail built from the URL would lead a reader out of the zone they
   are in; the fragment's own no-JS breadcrumb still names the directory.
+
+A **shared figure** is written once and expanded by `_gen.py`'s
+`expand_shared`. In the file under `_content/_shared/`, the parts between
+`<!--[step]-->` and `<!--[/]-->` are kept on the page whose marker names that
+step and dropped on the others; a marker whose step the file does not hold
+stops the build. `disc-path.html` (from a disc sector to a decoded asset) is on
+the `prot`, `cdname`, `disc` and `lzs` format pages. Its links are written for
+a page in `formats/`, and its arrowhead id is unique only once per page.
 
 ### What the generator and the shell add to a doc page
 
@@ -209,16 +268,78 @@ each has a way to steer it.
   the header row is kept for assistive technology but takes no space.
   `class="cmd"` written by hand stacks a table the rule misses, and
   `data-no-stack` on a table keeps its columns.
-- **Stack-table labels.** A `table.stack` is opt-in, for a table of words
-  where a sideways scroll on a phone hides the column the row exists for.
+- **Stack-table labels.** A `table.stack` is for a table of words where a
+  sideways scroll on a phone hides the column the row exists for.
   Under 560px each row is a block: the first cell is its title, and each
   other cell sits beneath under its column's header, which the same pass
   copies into `data-label` (a hand-written `data-label` wins, and an empty
-  one prints none). A two-column table gets no labels. An offset table, or
-  one a reader compares down a column, should keep its columns and scroll.
+  one prints none). The label of a cell of 20 characters or fewer stands beside
+  it. A two-column table gets no labels. A table a reader compares down a
+  column takes `data-no-stack`.
 - **Search and the page rail.** The search index holds a page's `h2` and `h3`
   headings, and an `h4` only when it carries an `id`. The "On this page" rail
-  lists `h2` and `h3`.
+  lists `h2` and `h3`. A page is named in the results as it is in the sidebar,
+  and its `h1` is searched too.
+
+### How the search box ranks
+
+`rankSearch()` in `main.js` scores every entry against the words of the query.
+Words that carry no subject ("how", "the", "won't") are dropped, a word matches
+its other forms ("translate", "translating") and the start of a longer word, and
+`SEARCH_ALIASES` holds the words a player uses where the pages say another
+("infinite" for "endless"). A match in the title counts most, then the page's
+name, then the first 200 characters of the section. An entry needs six tenths of
+the words. Among equals, the page comes before its sections, a page a player
+opens before a technical one, and a companion page after its subject; the last
+two are the entry's `rank`, set by `_gen.py` from `NAV`. A query about something
+that does not work prefers the troubleshooting page and the FAQ.
+
+A query that is a RAM address in any spelling (`0x801E295C`, `FUN_801e295c`,
+`801E295C`) lists every section that names it, from `address-index.json`, which
+`_gen.py` builds from the whole text of the sections and the box loads on the
+first such query. The function directory and the memory map come first.
+
+### Figures and tables too wide for the column
+
+[`js/doc-figures.js`](../../site/js/doc-figures.js) runs on the pages of the doc
+sections. At 720px and below it takes each drawing whose labels would fall under
+11px and tries, in this order:
+
+1. **Parts.** Where empty vertical gaps split the drawing, the slices are set
+   one under another.
+2. **A list.** Boxes joined by arrows, and rows of boxes, are read out of the SVG
+   and written as an ordered list, with each arrow as a line under the box it
+   leaves.
+3. **Parts whose arrows cross the cut.** The arrow stops at the edge of one part
+   and goes on in the next.
+4. **Scrolling**, for scales, byte rulers and drawings that none of these fit.
+
+A folded figure keeps a button that shows the whole drawing. `data-fold` on the
+`<figure>` overrides the choice: `none` scrolls, `list` or `parts` asks for that
+form, and `data-fold="290 575"` cuts at those x positions of the viewBox. Look at
+the result at 390px after drawing a new figure: a list that reads wrongly wants
+`data-fold="none"` or a phone alternate.
+
+Tables go through `fitTables()` in `layout.js`:
+
+- On a phone, a table of up to ten columns with a column of phrases gets
+  `.stack`, and so does a byte layout of up to seven columns. A byte layout that
+  ends in its meaning gets `.stack.fields`: offset, size and type on one line,
+  the meaning below.
+- At any width, a table that still does not fit gets `.squeeze`: closer cells,
+  and code longer than 18 characters may break.
+- A table of numbers scrolls, with its first column held in place where that
+  column is narrow.
+
+What scrolls fades at the edge that has more, carries the line "Scroll sideways
+for the rest" when it is a figure, and takes the focus, so the arrow keys move
+it. `data-no-stack` keeps a table's columns.
+
+[`doc-overflow.mjs`](../../scripts/ci/doc-overflow.mjs) lists every figure and
+table that is wider than its column, per page and per width, grouped by kind.
+`--labels` adds the SVG labels under 11px, overlapping or outside the drawing.
+It needs playwright and a Chromium, which the doc gates' CI job does not have, so
+it is run by hand; `--max 390:140:35` makes it fail above those counts.
 
 ### Looking at a doc page
 
@@ -251,7 +372,10 @@ against the site sentence before adding a fragment.
 
 Three widths, each dropping one piece:
 
-- **≤1100px** - the TOC rail goes. Docs pages become sidebar + article.
+- **<1400px** - the TOC rail goes. Docs pages become sidebar + article, and the
+  same list appears as a closed "On this page" box under the header. With the
+  rail in place a 1280px window left the article 640px, and a figure drawn 860
+  units wide showed its labels at 8px.
 - **≤880px** - the icon rail goes and the sidebar becomes an off-canvas
   drawer. Content takes the full width. A hamburger appears in the top bar,
   `.sidebar-overlay` scrims the page, and the drawer opens on `.sidebar.open`.
@@ -444,7 +568,7 @@ A breakout spans its grid cell, and in the docs zone that cell sits between
 the sidebar and the TOC rail: at a 1440px viewport it is no wider than the
 docs column, so widening the page's `max-width` alone gives the exhibit
 nothing. A `.prose-page` therefore drops the TOC rail's column until the
-viewport is wide enough to hold both (the `Responsive shell` block, 1101px to
+viewport is wide enough to hold both (the `Responsive shell` block, 1400px to
 1679px), which is what lets a ten-column table sit unscrolled on a 1440px
 desktop.
 

@@ -807,6 +807,7 @@ pub fn engine_frame_with(
             std::fs::write(&file, save.write_with_resume(&resume))
                 .with_context(|| format!("write {}", file.display()))?;
             cmd.arg("--resume-save").arg(&file);
+            cmd.env("LEGAIA_SEAT_STATE_PHASE", "1");
         }
         FrameEntry::Door(flags) => {
             cmd.args(

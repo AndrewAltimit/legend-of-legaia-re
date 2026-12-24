@@ -7,7 +7,7 @@
 <section class="doc-section" id="cost-to-length">
   <h2>From work to frame length</h2>
   <p>A <em>pass</em> is one run of the battle's per-frame logic, and its length is a whole number of vertical syncs (<em>vsyncs</em>), one to four in most cases. Retail times each pass and turns the time into the length of the next one. Times are in <em>hblanks</em>, one scanline each. The port has no PlayStation CPU to time, so it replaces the measurement with a price and keeps everything after it as retail does.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
   <svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a battle frame's cost becomes its length. The port counts what the frame links (the census), prices it in hblanks, and pushes the total into retail's ring of the last sixteen frame costs. The step is read from the ring's highest entry and applies from the next pass; the span is the larger of the step and the frame's own cost in vsyncs. Below, the step thresholds: under 0xF1 hblanks step 1, under 0x1FF step 2, under 0x2D1 step 3, otherwise step 4.">
     <defs><marker id="fc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
     <rect class="dg-node" x="10" y="24" width="164" height="52" rx="4"/><text class="dg-label" x="92" y="46">Census</text><text class="dg-sub" x="92" y="64">what the frame links</text>

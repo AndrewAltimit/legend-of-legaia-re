@@ -29,6 +29,16 @@ enum Cmd {
     /// frame: record, tick handler, draw kind, sub-mode, flags and the
     /// cycles its tick ran.
     ActorTicks(UnitsArgs),
+    /// Every arrival at one of the named addresses on the first whole frame
+    /// (after `--skip`), in order: `pc,clock`. The cost of a routine's path
+    /// is the difference between two arrivals on it.
+    Marks {
+        #[command(flatten)]
+        units: UnitsArgs,
+        /// The addresses, hex, comma-separated.
+        #[arg(long)]
+        pcs: String,
+    },
     /// One actor's render-list iteration on the first whole frame (after
     /// `--skip`), broken into the actor pass's units:
     /// `unit,count,cycles,cycles_per_unit`.
@@ -179,7 +189,7 @@ enum Cmd {
         /// `parts` (every unit of each frame, its own cycles), `reached`
         /// (every routine a frame reaches, inclusive), `series` (those per
         /// frame with the pool's live children), `walker`, `prims`,
-        /// `groups`, `groupcsv`, `bodies`, `builds`, `spans`; `console`
+        /// `groups`, `groupcsv`, `bodies`, `builds`, `nodes`, `spans`; `console`
         /// (each pass's CPU window on PCSX-Redux's clock and a console's) and
         /// `irq` (the same with the vblank interrupt taken, each interrupt's
         /// cycles and the calls it reached) and `dma` (`irq` with the GPU's
@@ -333,6 +343,17 @@ fn main() -> Result<()> {
                     "{:08X},{:08X},{},{},{:08X},{}",
                     t.actor, t.handler, t.kind, t.submode, t.flags, t.cycles
                 );
+            }
+        }
+        Cmd::Marks { units, pcs } => {
+            let s = units.state.load()?;
+            let pcs = pcs
+                .split(',')
+                .map(|p| u32::from_str_radix(p.trim().trim_start_matches("0x"), 16))
+                .collect::<Result<Vec<_>, _>>()?;
+            println!("pc,clock");
+            for (pc, clock) in psx_retail_exec::field_units::marks_after(&s, units.skip, &pcs)? {
+                println!("{pc:08X},{clock}");
             }
         }
         Cmd::ActorDraws(a) => {
@@ -712,6 +733,44 @@ fn battle_cost(
                 pc = OPEN;
             }
         }
+        "blanks" => {
+            // Every vertical blank from the state on, the ones a pass's wait
+            // takes with the ones its window does: the index a sequence of
+            // score calcs is read by.
+            let mut run = FrameRunner::with_routines(s, &[]);
+            run.take_interrupts();
+            if pad_exchange {
+                run.answer_pad_exchange();
+            }
+            println!("blank,frame,state,cycles,hblanks");
+            let mut n = 0usize;
+            let mut pc = s.pc;
+            for f in 0..=frames {
+                if let Some(&step) = f.checked_sub(1).and_then(|f| steps.get(f)) {
+                    run.cpu.mem.wr8(0x1F80_0393, step);
+                }
+                run.cpu.irq_log.clear();
+                let open = psx_retail_exec::pcsx_state::FRAME_END_WAIT;
+                if run.cpu.resume(pc, open, 1, run.budget) != psx_retail_exec::Stop::Returned {
+                    bail!("blanks: frame {f} did not reach its frame end");
+                }
+                pc = open;
+                let ctx = run.cpu.mem.rd32(0x8007_BD24);
+                let state = if ctx & 0x1FFF_FFFF < 0x20_0000 && ctx != 0 {
+                    run.cpu.mem.rd8(ctx + 7)
+                } else {
+                    0
+                };
+                for i in run.cpu.irq_log.iter().filter(|i| i.bits & 1 != 0) {
+                    println!(
+                        "{n},{f},{state:#04x},{},{:.2}",
+                        i.cycles,
+                        i.cycles as f64 / PCSX_CYCLES_PER_HBLANK
+                    );
+                    n += 1;
+                }
+            }
+        }
         "reached" => {
             for (f, rows) in bc::reached_routines(s, frames)?.iter().enumerate() {
                 println!("frame {f}");
@@ -898,6 +957,37 @@ fn battle_cost(
                         sp.spent.cycles_pcsx()
                     );
                 }
+            }
+        }
+        "nodes" => {
+            println!(
+                "frame,what,record,kind,submode,flags,flags52,scale,far,shatter,objects,depth,own,probe,facing,morph,ops"
+            );
+            for n in bc::list_nodes(s, frames, steps)? {
+                println!(
+                    "{},{},{:08X},{},{},{:08X},{:04X},{:04X},{},{},{},{},{},{},{},{},{}",
+                    n.frame,
+                    if n.tick { "tick" } else { "walk" },
+                    n.record,
+                    n.kind,
+                    n.submode,
+                    n.flags,
+                    n.flags52,
+                    n.scale,
+                    n.far,
+                    n.shatter,
+                    n.objects,
+                    n.depth,
+                    n.cycles,
+                    n.probe,
+                    n.facing,
+                    n.morph,
+                    n.ops
+                        .iter()
+                        .map(|(op, c)| format!("{op:02X}:{c}"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                );
             }
         }
         "bodies" => {

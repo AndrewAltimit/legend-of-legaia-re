@@ -1,0 +1,228 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; Muscle Dome: presentation and code</div>
+  <h1>Muscle Dome: presentation and code</h1>
+  <p class="lede">The screens the <a href="minigame-muscle-dome.html">Muscle Dome</a> shows between fights, with their timing and sounds, and the strip its overlay shares with the Koru fight. The port&rsquo;s side, the assets, the RAM words and the open questions are at the end.</p>
+</header>
+
+<section class="doc-section" id="hub-screens">
+  <h2>Hub screens and timing</h2>
+  <p id="screen-envelopes">Each hub screen is a fade-in at its own rate, a hold, and a fade-out. Every step is scaled by the adaptive frame-skip factor, so the figures are ticks: frames at the normal cadence. Brightness climbs to <code>0x80</code>, a PSX textured primitive&rsquo;s neutral level.</p>
+  <p>The hub&rsquo;s screen routine also stores <code>2</code> to the game&rsquo;s frame-step floor on every call. The <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, so retail runs the hub at a game tick every two vsyncs or slower, and both parked hub captures read that step.</p>
+  <p>The port&rsquo;s hub timers run on the same step on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The arms tick once every two vsyncs on a step of <code>2</code>, so every fade runs at 30 frames a second and the tally&rsquo;s rows are counted at the same speed as in retail. A press between two ticks takes effect on the next.</p>
+  <p>The <a href="../minigames.html#play">minigames page</a>&rsquo;s dome panel steps its hub on the same cadence kernel, so its first visit holds each arm for the vsyncs retail&rsquo;s does.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of the first-visit hub screens in ticks: Welcome fades in over 32, holds 123 and cannot be skipped, fades out; the title zooms for 13; the course card fades in over 64 and holds 180, skippable; the wall drains; the ROUND card fades in over 64, holds 61, skippable, and fades out. Between rounds: INTERVAL fades in over 32, the tally rolls for a data-dependent time that one press finishes, then the ROUND card plays again.">
+      <text class="dg-label dg-start" x="30" y="26">First visit (once per contest)</text>
+      <rect class="dg-node" x="30" y="40" width="37" height="34" rx="2"/>
+      <rect class="dg-node-warn" x="67" y="40" width="141" height="34" rx="2"/>
+      <rect class="dg-node" x="208" y="40" width="37" height="34" rx="2"/>
+      <rect class="dg-node" x="245" y="40" width="15" height="34" rx="2"/>
+      <rect class="dg-node" x="260" y="40" width="74" height="34" rx="2"/>
+      <rect class="dg-node-ok" x="334" y="40" width="207" height="34" rx="2"/>
+      <rect class="dg-node" x="541" y="40" width="36" height="34" rx="2"/>
+      <rect class="dg-node" x="577" y="40" width="74" height="34" rx="2"/>
+      <rect class="dg-node-ok" x="651" y="40" width="70" height="34" rx="2"/>
+      <rect class="dg-node" x="721" y="40" width="74" height="34" rx="2"/>
+      <text class="dg-sub" x="138" y="62">Welcome 123</text>
+      <text class="dg-sub" x="297" y="62">card in</text>
+      <text class="dg-sub" x="437" y="62">course card 180</text>
+      <text class="dg-sub" x="614" y="62">ROUND in</text>
+      <text class="dg-sub" x="686" y="62">61</text>
+      <text class="dg-sub" x="758" y="62">out</text>
+      <text class="dg-edge-label" x="48" y="90" text-anchor="middle">32</text>
+      <text class="dg-edge-label" x="252" y="90" text-anchor="middle">13</text>
+      <text class="dg-edge-label" x="297" y="90" text-anchor="middle">64</text>
+      <text class="dg-edge-label" x="559" y="90" text-anchor="middle">drain</text>
+      <text class="dg-edge-label" x="614" y="90" text-anchor="middle">64</text>
+      <text class="dg-edge-label" x="758" y="90" text-anchor="middle">64</text>
+      <text class="dg-label dg-start" x="30" y="126">Between rounds</text>
+      <rect class="dg-node" x="30" y="140" width="37" height="34" rx="2"/>
+      <rect class="dg-node-ok" x="67" y="140" width="200" height="34" rx="2" stroke-dasharray="4 3"/>
+      <rect class="dg-node" x="267" y="140" width="70" height="34" rx="2"/>
+      <rect class="dg-node" x="337" y="140" width="74" height="34" rx="2"/>
+      <rect class="dg-node-ok" x="411" y="140" width="70" height="34" rx="2"/>
+      <rect class="dg-node" x="481" y="140" width="74" height="34" rx="2"/>
+      <text class="dg-sub" x="167" y="162">tally roll (press: finish)</text>
+      <text class="dg-sub" x="302" y="162">HP restore</text>
+      <text class="dg-sub" x="374" y="162">ROUND in</text>
+      <text class="dg-sub" x="446" y="162">61</text>
+      <text class="dg-sub" x="518" y="162">out</text>
+      <text class="dg-edge-label" x="48" y="190" text-anchor="middle">32</text>
+      <text class="dg-edge-label" x="374" y="190" text-anchor="middle">64</text>
+      <text class="dg-edge-label" x="518" y="190" text-anchor="middle">64</text>
+      <rect class="dg-node-warn" x="600" y="120" width="14" height="12" rx="2"/>
+      <text class="dg-edge-label" x="620" y="130">hold, cannot skip</text>
+      <rect class="dg-node-ok" x="600" y="140" width="14" height="12" rx="2"/>
+      <text class="dg-edge-label" x="620" y="150">hold, any press skips</text>
+      <rect class="dg-node" x="600" y="160" width="14" height="12" rx="2"/>
+      <text class="dg-edge-label" x="620" y="170">fade</text>
+    </svg>
+    <figcaption>Widths are to scale in ticks where the doc gives a count. Fade-ins run at <code>+4</code> (32 ticks) or <code>+2</code> (64 ticks) per tick up to <code>0x80</code>. The tally roll&rsquo;s length depends on the numbers being counted, and the INTERVAL screen fades out at <code>-2</code> per tick to a <code>0x40</code> floor before its last drain.</figcaption>
+  </figure>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Screen</th><th>Fade in</th><th>Hold</th><th>Skip</th><th>Fade out</th></tr></thead>
+    <tbody>
+      <tr><td>&ldquo;Welcome to the Muscle Dome!&rdquo;</td><td>+4 / tick, 32 ticks</td><td class="num">123 ticks</td><td>no</td><td>-4 / tick</td></tr>
+      <tr><td>Course-title art</td><td>scale ramp, 13 ticks</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td>Course card</td><td>+2 / tick, 64 ticks</td><td class="num">180 ticks</td><td>yes</td><td>the backdrop drains at -4 / tick</td></tr>
+      <tr><td>ROUND <em>n</em> card</td><td>+2 / tick, 64 ticks</td><td class="num">61 ticks</td><td>yes</td><td>-2 / tick</td></tr>
+      <tr><td>INTERVAL + tally</td><td>+4 / tick, 32 ticks</td><td>the tally roll</td><td>fast-forward</td><td>-2 / tick to <code>0x40</code>, then -4 / tick</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Skip.</strong> A skippable hold leaves on any pad-edge bit of mask <code>0xF4</code>.</li>
+    <li><strong>Tally fast-forward.</strong> A press during the roll sets a flag, after which each row moves its whole remainder in one step. Only the arena init clears it, so one press completes the screen.</li>
+    <li id="tally-cues"><strong>Tally cues.</strong> The INTERVAL screen queues four &ldquo;ka-ching&rdquo; cues, staggered and played from the arena&rsquo;s own sound bundle:</li>
+  </ul>
+  <table class="data-table compact narrow">
+    <thead><tr><th class="num">Frame</th><th>Cue queued</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td><code>0x202</code></td></tr>
+      <tr><td class="num">30</td><td><code>0x202</code></td></tr>
+      <tr><td class="num">60</td><td><code>0x202</code></td></tr>
+      <tr><td class="num">90</td><td><code>0x203</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="ringside-panel-stills">Backdrops</h3>
+  <p>The first visit has a black background. The hub runs in the mode-<code>0x19</code> overlay with the field swapped out and no 3D scene, and the arena loads only when the fight is kicked, so nothing but the hub&rsquo;s own wall and screens reaches the frame until then (port: <code>HubTimers::first_visit_up</code>, on both hosts).</p>
+  <p>That load is a black screen between the round card and the fight's fade-in, <code>150</code> vsyncs in the recorded round. The init <code>FUN_80055B6C</code> asks for the battle overlay (<code>0x80055DAC</code>). A field fight's intro has already read it; here the arena's overlay is the resident one, so its <code>81</code> sectors are read first, then the opponent and the stage. The port skips the wait by default and keeps it in the retail-faithful mode.</p>
+  <p>Between rounds the hub does not show the brick wall of the first visit. It shows a pre-rendered still of the party at the ring fence, streamed into VRAM at <code>(384, 0)</code> at the battle&rsquo;s teardown. Two stills exist, and the loader picks between them on the lead character&rsquo;s live HP: <code>int.tim</code> (extraction 1221) normally, <code>int2.tim</code> (1222), which shows a different reaction, when current HP is below half of max. A latch set on every return selects the still and not the wall. The format and the draw are on the <a href="../formats/ringside-still.html">ringside still</a> page.</p>
+</section>
+
+<section class="doc-section" id="sound">
+  <h2>Sound</h2>
+  <h3>Battle theme</h3>
+  <p>The arena loads its music itself and plays it only once a fight starts:</p>
+  <ol class="steps">
+    <li><b>Release</b><span>arena init stops both BGM sound sources: whatever was playing stops</span></li>
+    <li><b>Load</b><span>the standard battle theme (extraction 1014, sound-test #26, global <code>2026</code>) is opened, not played</span></li>
+    <li><b>Play</b><span>the fight start resumes it, past the ROUND card&rsquo;s fade-out</span></li>
+  </ol>
+  <p>The arena init runs on the door and again after every round, so the Welcome card, the course card, every ROUND card and every INTERVAL tally play without music, and each fight starts the theme from the beginning. On the way out the venue (<code>koin1</code>, whose casino-floor track is global <code>2018</code>) gets its own music back.</p>
+  <h3>Announcer</h3>
+  <p>Two XA voice lines belong to the hub: the Welcome line on the Welcome screen&rsquo;s first tick, and a ROUND line on each ROUND card&rsquo;s first tick, whose XA channel is the round index. The ROUND card state is the same on a first visit and after every round, so the announcer calls the number of every round.</p>
+  <h3>Menu sounds</h3>
+  <div class="table-wrap">
+  <table class="narrow">
+    <thead><tr><th>Cue</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="hex">0x21</td><td>accept / confirm: a direction taken, every confirm that advances the phase</td></tr>
+      <tr><td class="hex">0x22</td><td>highlight moved</td></tr>
+      <tr><td class="hex">0x23</td><td>refused / back: a blocked direction, every cancel</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The round driver carries 37 immediate cue sites over these three ids, all on the system bank. Hits use the shared battle path&rsquo;s melee impact sound.</p>
+  <p class="provenance">Release at <code>0x801CEFB4..0x801CEFDC</code>, load at <code>0x801CEF50..0x801CEF70</code> / <code>0x801CF000..0x801CF020</code>, play at <code>0x801D1544..0x801D154C</code> (<code>jal 0x80026478</code>, the installer&rsquo;s only audio call); announcer <code>XA31</code> channel <code>0x0B</code> and <code>XA32</code> channel = round. That the channel is the upcoming round&rsquo;s index on a re-entered hub is inference from the first-visit value.</p>
+</section>
+
+<section class="doc-section" id="koru-strip">
+  <h2>Koru strip</h2>
+  <p>The &ldquo;Turns Left / HP Left&rdquo; strip is part of the same battle overlay, and its turn-top code runs in every battle, but it draws only when formation slot 0 holds monster <code>0xB6</code>, <strong>Koru</strong>, the game&rsquo;s only boss fight with a turn limit. It does not appear in the dome, whose highest roster id is <code>0xAA</code>.</p>
+  <ul class="bullets">
+    <li><strong>Turns Left</strong> = <code>4 - turn counter</code>; <strong>HP Left</strong> = the opponent&rsquo;s HP as a percentage of its max.</li>
+    <li>Nothing compares the turn counter to a bound. The four turns end in Koru&rsquo;s own AI: rounds 0 to 3 cast spells <code>0xA2..0xA5</code> and round 4 casts <code>0xA1</code>, the all-party finisher.</li>
+    <li>The strip is up from each turn&rsquo;s start until Begin, and is never shown together with the per-actor name plate (retail capture: of 27 checkpoints, the three at a Begin / Run prompt show the strip).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="port">
+  <h2>In the port</h2>
+  <p>The port models the same two layers, and the same rules run on the native <code>play-window</code>, the browser play page and the site&rsquo;s <a href="../minigames.html#play">minigames page</a>, where you can play it.</p>
+  <ul class="bullets">
+    <li><strong>Rounds</strong> are ordinary battles on both play hosts (the native window and the browser play page). The fight start becomes a one-slot formation, a scripted-fight flag, the arena stage (extraction 1225) and a battle that returns to the dome; the command ring, Arts input, monster AI, hit sparks, victory pose and battle camera are the battle&rsquo;s.</li>
+    <li><strong>Run</strong> raises the contest&rsquo;s &ldquo;ran&rdquo; outcome and settles it as given up.</li>
+    <li><strong>The theme</strong> is held through the hub screens and started on the tick the hub hands the round over.</li>
+    <li><strong>The minigames page</strong> runs the contest on the play page&rsquo;s runtime (&ldquo;in the game&rsquo;s battle&rdquo;): it opens <code>koin1</code>, makes the choice in the course menu and starts the same door warp. The party level defaults to 1, matching the one retail dome capture (Vahn alone, level 1). The dome panel stays for free play against any archive monster.</li>
+    <li><strong>Contest, ladder and tally</strong> are one model (<code>engine-minigames::muscle_dome</code>: <code>DomeContest</code>, <code>settle_contest</code>, the hub envelopes), with no per-host ladder rule.</li>
+  </ul>
+  <p>Where the leg session still runs a round on its own (a monster with no catalog entry, a world-only harness, the free-play panel), a few things differ from retail: the escape roll is not modelled (Run ends the leg on the press), the Item arm always refuses, Spirit commits an empty string, and the Ra-Seru list is a status row outside the game picture.</p>
+</section>
+
+<section class="doc-section" id="internals">
+  <h2>Internals</h2>
+  <p>This section covers the arena&rsquo;s data file, the sources of the HUD art, the names of the dumps, the RAM words and the open questions.</p>
+  <details class="disclosure">
+    <summary>The arena data file (<code>other6</code>, extraction 1220..1225)</summary>
+    <div class="disclosure-body">
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Extraction</th><th>Content</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1220</td><td>hub UI art: two TIMs uploading <code>(320, 0)</code> / <code>(320, 256)</code>, CLUT rows 502 / 503</td></tr>
+          <tr><td class="num">1221 / 1222</td><td>the two ringside stills <code>int.tim</code> / <code>int2.tim</code>, headerless 16-bit, <code>320 x 256</code></td></tr>
+          <tr><td class="num">1223 / 1224</td><td>pochi fillers</td></tr>
+          <tr><td class="num">1225</td><td>the arena battle backdrop (byte-matched in the retail leg captures: the fight start points the map id <code>0x80084540</code> at <code>0x4C6</code>, so battle init loads it while the field stays <code>koin1</code>)</td></tr>
+        </tbody>
+      </table>
+      </div>
+  <p>The backdrop is an ordinary battle stage, built from three things:</p>
+  <ul class="bullets">
+    <li>an arena-shell TMD (2 objects, 367 verts) drawn twice, the second copy half-turned, to close the half-stage into a full ring;</li>
+    <li>two 4bpp texture pages at <code>(768, 0)</code> / <code>(832, 0)</code>, the second carrying the dirt tile the battle ground grid samples;</li>
+    <li>additive lamp-glow quads.</li>
+  </ul>
+  <p>Object 1, a dust decal, is removed from the draw list by the battle scene loader whenever the per-encounter byte <code>_DAT_8007B64B</code> is zero, which the arena leaves it (measured: zero writes over a driven contest), so the match interior is mist-free. That a live contest&rsquo;s backdrop pointer holds this stream is inferred, not byte-matched.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>HUD chrome texture sources</summary>
+    <div class="disclosure-body">
+      <p>The chrome resolves to five disc sources and one layout table, pinned from a live dome battle with every texture page byte-matched: the screen-element placement table at SCUS <code>0x80076C10</code> (24-byte records); the boot-gap widget TIM for chips, plates, the D-pad glyph and the AP plate; the boot-gap ASCII font; the menu-glyph atlas for small digits; the <code>etim</code> page for the red X, the art banner words and the damage numerals; and extraction 1220 for the hub strips. The dome&rsquo;s command cluster is exactly the battle&rsquo;s (centre <code>(228, 70)</code>). The AP meter has no source rect: retail draws it as two untextured gouraud strips.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Shared battle code under the <code>overlay_muscle_dome_*</code> dump names</summary>
+    <div class="disclosure-body">
+      <p>The <code>overlay_muscle_dome_*</code> dumps are the whole battle-action overlay (PROT 0898), dumped while the arena was loaded, so the prefix does not mean that a function belongs to the dome. Entries such as the round driver, the living-actor cursor <code>FUN_801D32BC</code>, the outcome-message builder <code>FUN_801D84C0</code>, the damage-popup ring <code>FUN_801F44A0</code>, the Seru-magic side-effect pair <code>FUN_801F3C34</code> / <code>FUN_801F3D3C</code>, the cast colour wash <code>FUN_801F2410</code> and the beam emitter <code>FUN_801F2E10</code> are shared battle code that runs in the dome as in any battle.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>RAM state and key functions</summary>
+    <div class="disclosure-body">
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Address</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td class="hex">_DAT_8007BAC0</td><td>special-battle word: <code>(course, round)</code> cursor + restriction bits</td></tr>
+          <tr><td class="hex">_DAT_80084440</td><td>running coin total</td></tr>
+          <tr><td class="hex">_DAT_80084444 / 48</td><td>turns taken / leg outcome (4 = ran)</td></tr>
+          <tr><td class="hex">0x800845A4</td><td>casino coin bank</td></tr>
+          <tr><td class="hex">0x8007BD0C..0F</td><td>formation cell (one writer in the arena: the installer)</td></tr>
+          <tr><td class="hex">DAT_8007BD60</td><td>bit <code>0x80</code> = party still standing</td></tr>
+          <tr><td class="hex">DAT_801D1A78</td><td>hub state</td></tr>
+          <tr><td class="hex">DAT_801D1A90 / 94</td><td>decoded course / round</td></tr>
+          <tr><td class="hex">DAT_801D1A74 / DAT_801D1ADC</td><td>gave-up flag / continuing latch</td></tr>
+          <tr><td class="hex">_DAT_801D1AE0</td><td>re-entry latch (still vs brick wall)</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>Key functions: <code>FUN_801CEA6C</code> (init / re-entry), <code>FUN_801CF870</code> (hub), <code>FUN_801CF074</code> / <code>FUN_801D1184</code> (tally), <code>FUN_801D0ED8</code> (start refill), <code>FUN_801D1510</code> (installer + theme play), <code>FUN_801D0F60</code> (settlement) in PROT 0977; <code>FUN_801F6B24</code> (ringside still streamer) in PROT 0978; <code>FUN_801D0748</code> / <code>FUN_801E295C</code> in PROT 0898; <code>FUN_80046A20</code> (battle exit selector) and <code>FUN_80026018</code> (minigame exit, coin payout) in <code>SCUS_942.54</code>.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Open questions</summary>
+    <div class="disclosure-body">
+      <ul class="bullets">
+        <li>The round driver&rsquo;s deal / interval arms outside the capture-pinned input chain are not walked arm by arm.</li>
+        <li>A retail capture of the sound-bank residency inside a round, and of a round&rsquo;s battle end (win pose and fade back to the arena).</li>
+        <li>The pennant&rsquo;s 2-pixel offset above the bar and the off-class widths, by placement-table read; the review screen&rsquo;s and Ra-Seru list window&rsquo;s piece layout.</li>
+        <li>Whether live <code>koin1</code> geometry is ordered over the ringside still in a re-entered hub.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="minigame-muscle-dome.html">Muscle Dome</a>
+    <a href="battle-hud-chrome.html">Battle HUD: plates and chips</a>
+    <a href="../formats/ringside-still.html">Ringside stills</a>
+    <a href="../formats/sfx-table.html">SFX table</a>
+  </div>
+</section>

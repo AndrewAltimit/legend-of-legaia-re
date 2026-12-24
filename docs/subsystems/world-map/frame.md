@@ -77,7 +77,9 @@ stateDiagram-v2
 `WorldMapController` models the arm and the ramp (`WorldMapEntryFade`, port of `FUN_800196A4`) and
 raises `map_display_requested` when the ramp completes; `World::tick_world_map` opens [the map
 display](map-display.md#the-map-display---prot-0981) on it. The ramp's quad reaches both hosts as
-a `FUN_80024EE4` push (`World::map_display_fade_push_args`).
+a `FUN_80024EE4` push (`World::map_display_fade_push_args`). The ramp adds a whole game frame's step
+on the frame's first vsync and holds until the next, as retail's does; the smooth map display
+(`WorldToggles::smooth_map_display`) adds one vsync's share on each instead.
 
 - The engaged-bit test is `World::world_map_player_engaged`.
 - While the ramp is live `World::step_world_map_locomotion` stops the player, as the head of

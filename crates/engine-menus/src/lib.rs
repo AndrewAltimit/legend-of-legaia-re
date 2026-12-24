@@ -32,6 +32,7 @@ pub mod inventory_use;
 pub mod item_bag;
 pub mod items;
 pub mod key_rebind;
+pub mod list_frame;
 pub mod list_order;
 pub mod menu;
 pub mod menu_arrange;

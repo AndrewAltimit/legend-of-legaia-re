@@ -73,6 +73,8 @@ link into a dependent crate.
   window-list model the shop open / Sell slide-away programs run against,
   with engine-menu-runtime's `MenuRuntime::tick` driving the edges as `FUN_801DAFD4`
   does; see [`docs/formats/window-script.md`](../../docs/formats/window-script.md)),
+  `list_frame` (which frame a kind-4 list kernel, `FUN_80032A44`, steps,
+  stages and decides on),
   `menu_open_sequence` (`FUN_801DAD6C`), `menu_slide_lock` (the
   window-slide input lock `_DAT_8007BB80` every sub-screen reads before the
   pad), `menu_cues` (which blip a frame's pad

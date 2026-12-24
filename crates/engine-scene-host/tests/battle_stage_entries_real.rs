@@ -651,3 +651,64 @@ fn the_backdrop_walk_places_every_primitive_the_meshes_hold() {
     eprintln!("[ran] {stages} stage streams");
     assert!(stages > 150, "{stages} stage streams");
 }
+
+/// Every stage stream on the disc: the mirrored second copy's quads, and no
+/// others, carry the double-sided mark (`prim_near_reject::MASKED_QUAD`) the
+/// vertex stages drop an edge-on flat quad by. A half-turned copy keeps the
+/// winding test, so none of its mesh is marked.
+#[test]
+fn the_mirrored_backdrop_copy_marks_its_quads_and_only_them() {
+    use legaia_engine_scene_host::scene_host::{BattleStageLayers, backdrop_shell_mesh};
+    use legaia_render_kernels::prim_near_reject::{prim_corner_plan, prim_corner_refs};
+    use legaia_scene_formats::battle_backdrop::{
+        SecondCopy, drawn_object_indices_gated, objects_tmd,
+    };
+    use legaia_tmd::mesh::{TSB_FLAT_QUAD_BIT, tmd_to_vram_mesh};
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ or LEGAIA_DISC_BIN missing");
+        return;
+    };
+    let host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    let (mut quads, mut flat, mut spun_flat) = (0usize, 0usize, 0usize);
+    for idx in 0..1234 {
+        let Ok(bytes) = host.index.entry_bytes(idx) else {
+            continue;
+        };
+        let Some(s) = legaia_scene_formats::scene_tmd_stream::detect(&bytes) else {
+            continue;
+        };
+        let raw = &bytes[s.tmd_range()];
+        let Ok(tmd) = legaia_tmd::parse(raw) else {
+            continue;
+        };
+        let objects = drawn_object_indices_gated(tmd.objects.len(), true);
+        let layers = BattleStageLayers::split(&objects);
+        let first = tmd_to_vram_mesh(&objects_tmd(&tmd, &layers.fixed), raw);
+        let plan = prim_corner_plan(first.positions.len(), &first.indices);
+        let marks = |second| {
+            let m = backdrop_shell_mesh(&first, second);
+            let refs = prim_corner_refs(&m.positions, &m.indices);
+            refs.iter().map(|r| r[3] == 5.0).collect::<Vec<_>>()
+        };
+        let n = first.positions.len();
+        assert!(
+            marks(SecondCopy::HalfTurn).iter().all(|m| !m),
+            "entry {idx}"
+        );
+        let mirrored = marks(SecondCopy::MirrorX);
+        for (v, &m) in mirrored.iter().enumerate() {
+            let quad = plan[v % n][4] == 4;
+            assert_eq!(m, v >= n && quad, "entry {idx} vertex {v}");
+            quads += usize::from(m);
+            flat += usize::from(m && first.cba_tsb[v % n][1] & TSB_FLAT_QUAD_BIT != 0);
+        }
+        let spun = tmd_to_vram_mesh(&objects_tmd(&tmd, &layers.spun), raw);
+        spun_flat += spun
+            .cba_tsb
+            .iter()
+            .filter(|c| c[1] & TSB_FLAT_QUAD_BIT != 0)
+            .count();
+    }
+    eprintln!("[ran] {quads} marked corners, {flat} flat; {spun_flat} flat corners on spun slots");
+    assert!(flat > 0);
+}

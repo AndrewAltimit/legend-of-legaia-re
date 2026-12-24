@@ -95,17 +95,17 @@ fn a_wipe_after_a_win_does_not_reshow_the_old_spoils() {
     assert!(battle_defeat_banner(&world).is_some());
 }
 
-/// The window spawns at its seat A (`y = 236`, record `0x42`) and glides to
+/// The window spawns at its seat A (`y = 234`, record `0x42` less the two rows the spawner takes off) and glides to
 /// its rest seat (`160`) over `0x10` frames; the stepper is the battle
 /// frame's, which keeps running under the results sequence.
 #[test]
 fn the_loss_window_glides_up_from_below_the_screen() {
     let mut world = loss_world(1, 0);
     wipe(&mut world);
-    assert_eq!(battle_defeat_banner(&world).expect("up").slide_y, 76);
+    assert_eq!(battle_defeat_banner(&world).expect("up").slide_y, 74);
     world.live_battle_tick();
     let first = battle_defeat_banner(&world).expect("up").slide_y;
-    assert!(0 < first && first < 76, "moving: {first}");
+    assert!(0 < first && first < 74, "moving: {first}");
     for _ in 0..16 {
         world.live_battle_tick();
     }

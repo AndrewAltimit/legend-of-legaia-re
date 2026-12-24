@@ -497,11 +497,13 @@ fn a_low_special_camera_drops_the_floor() {
             for _ in 0..400 {
                 c.tick(1);
             }
+            c.latch();
             assert!(c.floor_drawn());
             c.arm_glide(glide);
             for _ in 0..400 {
                 c.tick(1);
             }
+            c.latch();
             c.floor_drawn()
         })
         .collect();

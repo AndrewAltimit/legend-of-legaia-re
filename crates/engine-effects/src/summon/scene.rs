@@ -1,6 +1,7 @@
 //! `SummonScene`: seeding the parts off the overlay and ticking them through the move VM.
 
 use super::*;
+use crate::part_cost::{PartWork, TickEnd, tick_cycles};
 use legaia_render_kernels::shatter::ShatterRow;
 
 /// A running summon: every spawned part plus the model-library base the parts'
@@ -63,6 +64,23 @@ pub struct SummonScene {
     /// behind the part, so the frame's walk step is not the tail's
     /// ([`Self::tick`] takes this in place of the seat run's own report).
     pub seat_hooked: Vec<usize>,
+    /// What the parts' ticks and seats have cost since the world last took
+    /// it ([`crate::part_cost`]).
+    pub work: PartWork,
+}
+
+/// Run `part`'s move VM and total its ops' cycles
+/// ([`crate::part_cost::op_cycles`]).
+fn run_part<H: MoveHost + ?Sized>(
+    host: &mut H,
+    part: &mut SummonPartRuntime,
+) -> (ActorTickOutcome, u32) {
+    let (buf, mut pc, mut ops) = (&part.buf, part.state.pc, 0);
+    let out = move_vm::actor_tick_with(host, &mut part.state, buf, SUMMON_PART_BUDGET, |_, s| {
+        ops += crate::part_cost::op_cycles(buf.get(pc as usize).copied().unwrap_or(0));
+        pc = s.pc;
+    });
+    (out, ops)
 }
 
 impl SummonScene {
@@ -128,6 +146,7 @@ impl SummonScene {
             follow_legs: None,
             diag_hidden: Vec::new(),
             seat_hooked: Vec::new(),
+            work: PartWork::default(),
         }
     }
 
@@ -274,9 +293,13 @@ impl SummonScene {
         if !unrun {
             return false;
         }
-        match move_vm::actor_tick(host, &mut part.state, &part.buf, SUMMON_PART_BUDGET) {
+        part.state.seat_place = i;
+        let (out, ops) = run_part(host, part);
+        self.work.cycles += u64::from(crate::part_cost::SEAT_CYCLES + ops);
+        match out {
             ActorTickOutcome::Halted | ActorTickOutcome::EndOfBuffer { .. } => {
                 part.finished = true;
+                self.work.halts += 1;
             }
             _ => {}
         }
@@ -357,6 +380,22 @@ impl SummonScene {
             self.tick_part(i, host, frame_delta);
         }
         self.seat_hooked.clear();
+    }
+
+    /// Move the parts from `first` on to place `at`: what a part's own seat
+    /// run seated. The seater runs the part's program before it returns
+    /// (`FUN_80021B04`, `jal 0x80023070` at `0x80021DC0`) and the allocator
+    /// links at the list's tail (`FUN_80020454`), so those nodes stand ahead
+    /// of whatever the arm places after the part.
+    pub fn link_seats_at(&mut self, first: usize, at: usize) {
+        let n = self.parts.len().saturating_sub(first);
+        if n == 0 || at >= first {
+            return;
+        }
+        self.parts[at..].rotate_right(n);
+        for i in self.seat_hooked.iter_mut().filter(|i| **i >= at) {
+            *i += n;
+        }
     }
 
     /// The seater's own VM run for every part placed and not yet run, made
@@ -474,12 +513,17 @@ impl SummonScene {
                 // below.
                 crate::part_motion::level_block(&mut part.state, channel_delta);
             }
-            match move_vm::actor_tick(host, &mut part.state, &part.buf, SUMMON_PART_BUDGET) {
+            let (out, ops) = run_part(host, part);
+            let end = match out {
                 ActorTickOutcome::Halted | ActorTickOutcome::EndOfBuffer { .. } => {
                     part.finished = true;
+                    self.work.halts += 1;
+                    TickEnd::Halted
                 }
-                _ => {}
-            }
+                ActorTickOutcome::Waiting => TickEnd::Waiting,
+                _ => TickEnd::Ran,
+            };
+            self.work.cycles += u64::from(ops + tick_cycles(&part.state, part.holds_mesh(), end));
             if seated || is_camera_locked(&part.state) {
                 // The `+0x52 & 0x400` arm of `FUN_8001CF50` reads `+0x14`
                 // as an eye-space offset (`+0x2C = S_b * (+0x14)`,
@@ -677,6 +721,7 @@ impl SummonScene {
                     // the prim dispatcher's winding test: both sides.
                     single_sided: false,
                     tessellated: false,
+                    near_buckets: false,
                     far_corner: false,
                     object_effect_kind: s.field_42,
                     object_effect_scale: f32::from(s.field_72) / 4096.0,

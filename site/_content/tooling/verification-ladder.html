@@ -1,11 +1,31 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; verification ladder</div>
   <h1>The verification ladder</h1>
-  <p class="lede">The port is a new engine and contains none of the original's code, so its behaviour has to be checked against the original game (<a href="porting-by-reimplementation.html#measured">why</a>). This page lists the checks. Six of them form a sequence, from reading the disc's data correctly (level 1) to finishing the whole game (level 6). Each level assumes that the ones below it are sound, and each has limits that another level covers. <em>Retail</em> on this page means the original game as it was sold.</p>
+  <p class="lede">The port is a new engine and contains none of the original's code, so its behaviour has to be checked against the original game (<a href="porting-by-reimplementation.html#measured">why</a>). Six checks form a sequence, from reading the disc correctly (level 1) to finishing the whole game (level 6). Each assumes that the ones below it are sound, and each misses something that another one catches. <em>Retail</em> on this page means the original game as it was sold.</p>
 </header>
+
+<section class="doc-section" id="example" data-doc="-">
+  <h2>Six mistakes, and the level that catches each</h2>
+  <p>No single check is enough, because each kind of mistake is invisible to most of them. Suppose the port had these six:</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>The mistake</th><th>Caught by</th><th>Why the level below misses it</th></tr></thead>
+    <tbody>
+      <tr><td>The monster table is read with the wrong record length, so every monster has another one&rsquo;s HP</td><td><a href="#rung-1">1. Format docs</a></td><td>There is none below</td></tr>
+      <tr><td>A function says it is the port of the damage routine and names the address of the routine beside it</td><td><a href="#rung-2">2. Port provenance</a></td><td>The data is read correctly</td></tr>
+      <tr><td>A level-up never draws the original&rsquo;s random numbers, so the spread between characters is missing</td><td><a href="#rung-3">3. Kernel differential</a></td><td>The function names the right routine</td></tr>
+      <tr><td>The camera in one town stands a little too low</td><td><a href="#rung-4">4. Stills</a></td><td>Every camera routine is right; the engine gave it the wrong zone</td></tr>
+      <tr><td>A spell&rsquo;s sound comes half a second late</td><td><a href="#rung-5">5. Films</a></td><td>In any one frame, the picture is right</td></tr>
+      <tr><td>A door in the last castle never opens</td><td><a href="#rung-6">6. Full-game ladder</a></td><td>Nobody recorded that door</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The third row is a real one: a level-up routine in the port made none of the original&rsquo;s <code>rand()</code> calls, and passed its own unit tests (<a href="#hinge">more like it</a>). The others are examples. <a href="measuring-parity.html">Measuring against retail</a> follows one real comparison from start to finish and has a table for choosing a check by question.</p>
+</section>
 
 <section class="doc-section" id="the-ladder" data-doc="contents">
   <h2>The six levels</h2>
+  <p>The same six levels, with what each is compared with and the script that runs it:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Level</th><th>Question</th><th>Compared with</th><th>Check</th></tr></thead>
@@ -142,25 +162,6 @@
   <!--CLAIM_LIMITS-->
 </section>
 
-<section class="doc-section" id="terms" data-doc="-">
-  <h2>Terms</h2>
-  <p>The <a href="../reference/glossary.html">glossary</a> has the rest of the site's terms.</p>
-  <dl class="kv terms">
-    <dt>Retail</dt><dd>The original game as it shipped: the executable <code>SCUS_942.54</code> and the code overlays it loads from the disc, running on a PlayStation or in an emulator.</dd>
-    <dt>Port, kernel</dt><dd>A <em>port</em> is a Rust function that reimplements one retail routine and says so with a <code>// PORT: FUN_&lt;addr&gt;</code> comment, where the address is the routine's address in retail. A <em>kernel</em> is a Rust function that holds one of the game's rules on its own, without the engine's <code>World</code> state around it, so a test can call it directly beside the retail routine it ports.</dd>
-    <dt>Save state</dt><dd>An emulator's snapshot of the running retail game. It holds the machine's RAM and its video memory (VRAM), so it can be read offline without running anything.</dd>
-    <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse. The baseline may only improve. <a href="ratchet-integrity.html">Ratchet integrity</a> covers changes to the baselines.</dd>
-    <dt>Gate, report</dt><dd>A <em>gate</em> fails a commit on its own. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
-    <dt>Still, film</dt><dd>A <em>still</em> compares one frame with a save state. A <em>film</em> is a recorded sequence: the same stretch of play recorded in an emulator and in the port, compared frame by frame.</dd>
-    <dt>Oracle</dt><dd>A reference measurement taken from retail, which a check compares the port with (as opposed to the port's own earlier output). The <em>cast-sequence oracle</em> is the film tool for spells and attacks.</dd>
-    <dt>Harness seat</dt><dd>A value the comparison copies from a retail capture into the engine before measuring, because a save state does not record the history that produced it (an animation's phase, a palette cycle). "To seat" a value is to set it this way. It changes the comparison, not the game.</dd>
-    <dt>Automated player</dt><dd>The full-game ladder's test code that chooses the button presses; its pages call it <em>the hand</em>.</dd>
-    <dt>Disc-gated</dt><dd>A test that needs the user's own disc image, because the project commits no game data. Without the disc it skips.</dd>
-    <dt>R3000, GTE</dt><dd>The PlayStation's CPU, and the coprocessor the game uses for its 3D arithmetic.</dd>
-    <dt><code>rand()</code></dt><dd>The game's random number generator. Two runs that draw from it in a different order diverge even when every routine is right.</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="rung-1" data-doc="level-1-format-docs">
   <h2>Level 1: format docs</h2>
   <p>Every format the engine reads has a page that describes it byte by byte (<a href="../formats/index.html">format overview</a>). The layout is traced to the routine that reads it and has a confidence level (Confirmed, Inferred or Unknown). Each format has one parser, shared by the extraction tools and the patcher.</p>
@@ -240,24 +241,29 @@
     <li>The <a href="minigame-film.html">minigame film</a> records the dance, the Muscle Dome hub, the fishing pond or the Baka Fighter cabinet, paired on that game's own frames.</li>
   </ul>
   <h3 id="rung-5-reported">The image score</h3>
-  <p>A film's image score changes a little with every engine change, so it is reported and does not fail a commit. <code>film-images.py --report</code> compares a new run with a committed table (<a href="cast-sequence-oracle.html#image-table">the image table</a>).</p>
+  <p>A film's image score changes a little with every engine change, so it is reported and does not fail a commit. <code>film-images.py --report</code> compares a new run with a committed table (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
   <h3 id="rung-5-ratcheted">Values with a baseline</h3>
   <p>These values are exact, so each has a baseline:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>What</th><th>Check</th><th>Compares</th></tr></thead>
     <tbody>
-      <tr><td>Identical pixels</td><td><code>film-strict.py --gate</code> (<a href="cast-sequence-oracle.html#strict-score">strict score</a>)</td><td>Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to <code>scripts/ci/film-strict-baseline.json</code></td></tr>
-      <tr><td>Sound cues</td><td><code>film-cues.py --check</code> (<a href="cast-sequence-oracle.html#cue-ratchet">cue ratchet</a>)</td><td>The cues of the committed film sets, on the same clock, with <code>scripts/ci/film-cue-baseline.json</code>. The full gate films a fixed set on every run</td></tr>
+      <tr><td>Identical pixels</td><td><code>film-strict.py --gate</code> (<a href="cast-sequence-oracle-scores.html#strict-score">strict score</a>)</td><td>Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to <code>scripts/ci/film-strict-baseline.json</code></td></tr>
+      <tr><td>Sound cues</td><td><code>film-cues.py --check</code> (<a href="cast-sequence-oracle-scores.html#cue-ratchet">cue ratchet</a>)</td><td>The cues of the committed film sets, on the same clock, with <code>scripts/ci/film-cue-baseline.json</code>. The full gate films a fixed set on every run</td></tr>
       <tr><td>Random draws</td><td><code>walk-film-rand.py --check</code> (<a href="walk-film.html#the-rand-ratchet">rand ratchet</a>)</td><td>How far each field state's idle film agrees with retail's <code>rand()</code> draws</td></tr>
-      <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>
+      <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle-scores.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>
       <tr><td>Field sound</td><td><code>field-sound-films.py --check</code> (<a href="walk-film.html#the-field-sound-ratchet">field sound ratchet</a>)</td><td>Paired cue and music edges, their widest offset, and edges only the engine makes, with <code>scripts/ci/field-sound-baseline.json</code></td></tr>
+      <tr><td>Door sound</td><td><code>field-sound-films.py --set film-sets/door-sound.txt --check</code></td><td>The field sound groups over doors, kingdom maps and a fight run from</td></tr>
+      <tr><td>Cutscene sound</td><td><code>field-sound-films.py --set film-sets/cutscene-sound.txt --check</code></td><td>The field sound groups over the cutscene films' recordings</td></tr>
+      <tr><td>Played sound</td><td><code>played-sound-films.py --check</code></td><td>The level of the whole mix over doors, walks, fights and minigames against mednafen recordings, and windows only one side sounds in. <code>--check</code> skips until a baseline is accepted</td></tr>
+      <tr><td>Pictures in motion</td><td><code>motion-films.py --check</code> (<a href="walk-film.html#picture-films">picture films</a>)</td><td>Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass</td></tr>
       <tr><td>Minigame sound</td><td><code>minigame-sound-films.py --check</code> (<a href="minigame-film.html#the-sound-set">the sound set</a>)</td><td>Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes</td></tr>
+      <tr><td>NPC talks</td><td><code>npc-talks.py --check</code> (<a href="walk-film.html#npc-talks">NPC talks</a>)</td><td>The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is <code>scripts/ci/npc-talks-baseline.json</code>; until one is accepted, <code>--check</code> skips</td></tr>
       <tr><td>Cutscenes</td><td><code>cutscene-films.py --check</code> (<a href="walk-film.html#cutscene-films">cutscene films</a>)</td><td>The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with <code>scripts/ci/cutscene-baseline.json</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>In the last four sets, every film has to run. A film that does not record, or that never reaches the scene or state in its baseline, fails.</p>
+  <p>In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or that never reaches the scene or state in its baseline, fails.</p>
   <h3 id="rung-5-seats">Finding the cause of a low score</h3>
   <p>A film can score low for three reasons: the engine's frames took a different number of vsyncs, it drew different random numbers, or a routine is ported wrong. To tell them apart, a film can be run in up to three configurations (<a href="cast-sequence-oracle.html#running-it">the probe's options</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/cast-sequence-oracle/seru-set.md#the-seru-set-on-three-seats" target="_blank" rel="noopener">an example on the Seru set</a>). Each one takes one more thing from the recording:</p>
   <div class="table-wrap">
@@ -315,11 +321,11 @@
       <dt>On retail's steps and words (<code>--retail-steps --rand-track</code>)</dt><dd>The <code>rand()</code> stream is seated on retail's word as well, pass by pass. A low score is a routine the port has wrong.</dd>
     </dl>
   </div>
-  <p>The last two are only for testing, and nothing in the game uses them. A film logs retail's <code>rand()</code> value on every vsync, and can also set the engine's to it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>). Most of the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open battle questions</a> are films that match with <code>--retail-steps</code> and score low without it, which points to the frame-cost model and not to a spell.</p>
+  <p>The last two are only for testing, and nothing in the game uses them. A film logs retail's <code>rand()</code> value on every vsync, and can also set the engine's to it at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>). Most of the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open battle questions</a> are films that match with <code>--retail-steps</code> and score low without it, which points to the frame-cost model and not to a spell.</p>
   <h3 id="rung-5-pace">Timing reports</h3>
   <p>Two tables report timing. They do not fail a commit.</p>
   <ul class="bullets">
-    <li><code>film-step-agreement.py</code> shows, for each part of a cast, how many frames ran with retail's frame length (<a href="cast-sequence-oracle.html#step-agreement">the step agreement table</a>).</li>
+    <li><code>film-step-agreement.py</code> shows, for each part of a cast, how many frames ran with retail's frame length (<a href="cast-sequence-oracle-scores.html#step-agreement">the step agreement table</a>).</li>
     <li>A walk film run with <code>LEGAIA_RC_WALK_COST=1</code> records retail's frame time beside the counts and price of the engine's <a href="walk-film.html#the-game-frames-phase">field frame-cost model</a>. The model is fitted and tested on these numbers.</li>
   </ul>
   <aside class="callout callout-limit">
@@ -337,6 +343,18 @@
   </aside>
 </section>
 
+<section class="doc-section" id="hinge" data-doc="why-level-3-matters">
+  <h2>Why level 3 matters</h2>
+  <p>Levels 1 and 2 establish what the bytes are and which routine a Rust function implements. Levels 4 to 6 look at behaviour as a player sees it, in the situations that were recorded. The differential is the first level that runs the original's own code, and the only one that can test inputs that appear in no recording. It also confirms level 2: the provenance checker reports an address as verified when a differential has run it (<a href="port-provenance.html#differential">evidence from a differential</a>).</p>
+  <p>It has found errors that the other checks missed. These ports matched their dumps when read, had the right tag and passed their own unit tests, and still computed something else (<a href="retail-kernel-differential.html#what-it-has-found">findings</a>):</p>
+  <ul class="bullets">
+    <li>a level-up routine that made none of retail's <code>rand()</code> calls</li>
+    <li>an arctan table that rounded where retail truncates</li>
+    <li>a stat aggregator that was missing its grant scan</li>
+    <li>a status tick that read the tracker where retail reads the word</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="beside" data-doc="other-checks">
   <h2>Other checks</h2>
   <p>These checks answer separate questions and do not depend on the six levels.</p>
@@ -348,6 +366,7 @@
       <tr><td>Does a run stay with retail between two states?</td><td><a href="gate-replay.html">Gate replay</a>, <a href="recomp-differential.html">recomp differential</a></td><td>The engine's button presses played on retail; a recompilation's trace</td><td>Reports only</td></tr>
       <tr><td>How long does a run stay with retail with nothing realigned?</td><td><a href="free-run.html">Free-running comparison</a></td><td>The engine's button presses played on a cold-booted retail from New Game or a card load</td><td>Pictures; anything after the first long drift</td></tr>
       <tr><td>Does the browser page draw what the window draws?</td><td><a href="host-drift.html">Host drift</a> checks, the <a href="host-drift.html#host-pair">host pair run</a></td><td>The other host, on the same pad script</td><td>Retail</td></tr>
+      <tr><td>Does the page draw a filmed cast as the window does?</td><td><a href="cast-sequence-oracle-scores.html#page-film"><code>film-strict.py --page</code></a></td><td>The window&rsquo;s frame of the same game</td><td>The page&rsquo;s own tick</td></tr>
       <tr><td>Does the same input give the same run?</td><td><a href="determinism-replay.html#gate">Determinism replay</a>, <a href="frame-hash.html">frame hash</a></td><td>The same run, twice</td><td>Whether the run is right</td></tr>
       <tr><td>Does a character lose a line, or say one that retail does not?</td><td><a href="../subsystems/script-vm.html#silent-talkers">Talker sweep</a> (<code>field_talker_sweep_disc</code>)</td><td>Each silent record's own bytes, in every scene from every tile the player can stand on</td><td>Talks that depend on anything but position and story flags</td></tr>
       <tr><td>Does a script op act on the actor it names, whichever runner steps it?</td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm/scheduling.md#which-context-an-op-runs-on" target="_blank" rel="noopener">Routing census</a> (<code>field_route_census_disc</code>)</td><td>The dispatcher's <code>s5</code> swap, op family by runner</td><td>Ops behind talks and touches that the sweep does not reach</td></tr>
@@ -361,18 +380,6 @@
   <p>The full list, sorted by what each check covers, is <a href="porting-by-reimplementation.html#coverage">the coverage map</a>.</p>
 </section>
 
-<section class="doc-section" id="hinge" data-doc="why-level-3-matters">
-  <h2>Why level 3 matters</h2>
-  <p>Levels 1 and 2 establish what the bytes are and which routine a Rust function implements. Levels 4 to 6 look at behaviour as a player sees it, in the situations that were recorded. The differential is the first level that runs the original's own code, and the only one that can test inputs that appear in no recording. It also confirms level 2: the provenance checker reports an address as verified when a differential has run it (<a href="port-provenance.html#differential">evidence from a differential</a>).</p>
-  <p>It has found errors that the other checks missed. These ports matched their dumps when read, had the right tag and passed their own unit tests, and still computed something else (<a href="retail-kernel-differential.html#what-it-has-found">findings</a>):</p>
-  <ul class="bullets">
-    <li>a level-up routine that made none of retail's <code>rand()</code> calls</li>
-    <li>an arctan table that rounded where retail truncates</li>
-    <li>a stat aggregator that was missing its grant scan</li>
-    <li>a status tick that read the tracker where retail reads the word</li>
-  </ul>
-</section>
-
 <section class="doc-section" id="gates" data-doc="what-a-passing-check-means">
   <h2>What a passing check means</h2>
   <p>Each check fails on its own, and its baseline may only improve (<a href="ratchet-integrity.html">ratchet integrity</a>). A passing check shows only what that check measures. Two cases can look like a pass and are not:</p>
@@ -381,6 +388,25 @@
     <li>A comparison whose retail side comes from the engine's own model cannot disagree with it.</li>
   </ul>
   <p><a href="retail-oracle-method.html">The retail-oracle method</a> describes the method for use in another project. <a href="porting-by-reimplementation.html">Porting by reimplementation</a> has the seven porting steps that these checks belong to.</p>
+</section>
+
+<section class="doc-section" id="terms" data-doc="-">
+  <h2>Terms</h2>
+  <p>The <a href="../reference/glossary.html">glossary</a> has the rest of the site's terms.</p>
+  <dl class="kv terms">
+    <dt>Retail</dt><dd>The original game as it shipped: the executable <code>SCUS_942.54</code> and the code overlays it loads from the disc, running on a PlayStation or in an emulator.</dd>
+    <dt>Port, kernel</dt><dd>A <em>port</em> is a Rust function that reimplements one retail routine and says so with a <code>// PORT: FUN_&lt;addr&gt;</code> comment, where the address is the routine's address in retail. A <em>kernel</em> is a Rust function that holds one of the game's rules on its own, without the engine's <code>World</code> state around it, so a test can call it directly beside the retail routine it ports.</dd>
+    <dt>Save state</dt><dd>An emulator's snapshot of the running retail game. It holds the machine's RAM and its video memory (VRAM), so it can be read offline without running anything.</dd>
+    <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse. The baseline may only improve. <a href="ratchet-integrity.html">Ratchet integrity</a> covers changes to the baselines.</dd>
+    <dt>Gate, report</dt><dd>A <em>gate</em> fails a commit on its own. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
+    <dt>Still, film</dt><dd>A <em>still</em> compares one frame with a save state. A <em>film</em> is a recorded sequence: the same stretch of play recorded in an emulator and in the port, compared frame by frame.</dd>
+    <dt>Oracle</dt><dd>A reference measurement taken from retail, which a check compares the port with (as opposed to the port's own earlier output). The <em>cast-sequence oracle</em> is the film tool for spells and attacks.</dd>
+    <dt>Harness seat</dt><dd>A value the comparison copies from a retail capture into the engine before measuring, because a save state does not record the history that produced it (an animation's phase, a palette cycle). "To seat" a value is to set it this way. It changes the comparison, not the game.</dd>
+    <dt>Automated player</dt><dd>The full-game ladder's test code that chooses the button presses; its pages call it <em>the hand</em>.</dd>
+    <dt>Disc-gated</dt><dd>A test that needs the user's own disc image, because the project commits no game data. Without the disc it skips.</dd>
+    <dt>R3000, GTE</dt><dd>The PlayStation's CPU, and the coprocessor the game uses for its 3D arithmetic.</dd>
+    <dt><code>rand()</code></dt><dd>The game's random number generator. Two runs that draw from it in a different order diverge even when every routine is right.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

@@ -138,6 +138,17 @@ window names it, says whether a sound is playing or nothing can be shown, and
 names the keys onward, with a number being typed under them
 (`blank_note_lines`).
 
+The title says what the entry shows (*Picture*, *3D model*, *Sound*, *Nothing
+to show*) and the number of the last entry; the class, size and parts are the
+second line of the help. `--start N` opens at an entry; without it an archive
+opens at the entry it showed when the viewer last closed. The browse windows
+also come back where they were and as large, held to the connected monitors
+(`remember`, `legaia-asset-viewer/settings.json` in the platform config
+folder).
+
+The text of every view grows with the window (`text::scale`): one step for
+each 460x300 pixels, so a window at 200% desktop scaling reads as at 100%.
+
 A `scene_tmd_stream` entry is previewed the way retail *places* it rather than
 drawn raw: object 1 dropped, and a second copy under the stage's transform
 (`legaia_scene_formats::battle_backdrop`). The transform comes from `SCUS_942.54`,

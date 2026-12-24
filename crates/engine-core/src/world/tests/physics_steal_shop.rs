@@ -397,16 +397,26 @@ fn a_closed_shop_resumes_its_merchant_once_the_field_has_lifted() {
     let mut world = World::new();
     world.shops.shop_armed = true;
     world.shops.shop_open = false;
-    world.spawn_menu_return_fade();
+    world.start_menu_return_lift();
     assert!(world.menu_return_lift_running());
     assert_eq!(
         FieldHostImpl { world: &mut world }.op49_state(),
         Op49State::Armed,
         "the lift holds the park"
     );
-    for f in &mut world.presentation.module_fades {
-        while f.step_vsyncs(1) {}
+    world.clock.frame_step = 2;
+    let mut levels = Vec::new();
+    loop {
+        world.step_menu_return_lift();
+        let Some(level) = world.menu_return_curtain() else {
+            break;
+        };
+        levels.push(level);
     }
+    assert_eq!(
+        levels,
+        [242, 222, 202, 182, 162, 142, 122, 102, 82, 62, 42, 22, 2, 0]
+    );
     assert!(!world.menu_return_lift_running());
     assert_eq!(
         FieldHostImpl { world: &mut world }.op49_state(),

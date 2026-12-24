@@ -72,6 +72,11 @@ pub fn shop_screen_windows(phase: ShopScreenPhase, toast: bool) -> Vec<usize> {
 /// first frame, and land eleven frames later.
 pub const SHOP_SLIDE_FRAMES: u8 = crate::menu_widget::WIDGET_MOTION_FRAMES as u8;
 
+/// Where the stepper and recipient scripts (`0x801E4EB0`, `0x801E4E84`) send
+/// the buy list, window 40: `02 28 A52E`, an x of its own rather than the
+/// descriptor's park edge.
+pub const SHOP_LIST_STASH_X: i32 = 0x14A;
+
 /// Where the walker `FUN_80031AE4` has a shop window `desc` at slide
 /// `progress` (out of [`SHOP_SLIDE_FRAMES`], home at the end): a window
 /// coming in stands at `park + (home - park) * progress / 12` from the park
@@ -84,11 +89,15 @@ pub fn shop_window_origin(
     desc: &crate::menu_widget::WidgetDescriptor,
     progress: u8,
     leaving: bool,
+    stash_x: Option<i32>,
 ) -> (i32, i32) {
     let dur = i32::from(SHOP_SLIDE_FRAMES);
     let park = crate::menu_widget::park_position(desc, crate::menu_widget::ScreenBox::default());
-    let (px, py) = (i32::from(park.x), i32::from(park.y));
     let (hx, hy) = (i32::from(desc.home.x), i32::from(desc.home.y));
+    let (px, py) = match stash_x {
+        Some(x) => (x, hy),
+        None => (i32::from(park.x), i32::from(park.y)),
+    };
     let p = i32::from(progress.min(SHOP_SLIDE_FRAMES));
     if leaving {
         let q = dur - p;
@@ -155,6 +164,24 @@ impl ShopSlides {
                 .iter()
                 .all(|e| !e.2 && e.1 == SHOP_SLIDE_FRAMES && target.contains(&e.0));
         self.home = if home { self.home.saturating_add(1) } else { 0 };
+    }
+
+    /// Run a window script in the middle of a frame, after [`Self::tick`]: the
+    /// windows it opens or closes take their first step at once, since the
+    /// walker runs at the end of the handler, and no other window steps twice.
+    pub fn retarget(&mut self, target: &[usize]) {
+        for e in &mut self.entries {
+            if !e.2 && !target.contains(&e.0) {
+                *e = (e.0, e.1.saturating_sub(1), true);
+            }
+        }
+        for &id in target {
+            if !self.entries.iter().any(|e| e.0 == id) {
+                self.entries.push((id, 1, false));
+            }
+        }
+        self.entries.retain(|e| !(e.2 && e.1 == 0));
+        self.home = 0;
     }
 
     /// Ticks the window set has stood home on the target it was last stepped

@@ -408,6 +408,34 @@ fn two_landed_bonus_symbols_raise_the_anticipation_latch() {
     assert_eq!(m.anticipation(), 0, "the third stop clears it");
 }
 
+/// The composer runs ahead of the state dispatch, so the reach legend reads
+/// the latch the frame before left, coming up and going alike.
+#[test]
+fn the_reach_legend_reads_the_latch_a_frame_on() {
+    let mut m = SlotMachine::new(payouts(), 42, 50);
+    assert!(m.spin());
+    for _ in 0..SPIN_UP_FRAMES {
+        m.tick();
+    }
+    let mut show = |sym: u8| {
+        for r in 0..REEL_COUNT {
+            m.reel_pos[r] = 0;
+            m.strips[r] = [r as u8; STRIP_LEN];
+        }
+        m.strips[0][1] = sym;
+        m.strips[2][1] = sym;
+        m.stopped = [Some(0), None, Some(0)];
+        m.frame(0);
+        (m.anticipation(), m.frame_anticipation())
+    };
+    let kick = legaia_minigame_formats::slot_payout::KICK_SYMBOL_ID;
+    assert_eq!(show(kick), (2, 0));
+    assert_eq!(show(kick), (2, 2));
+    m.strips[2][1] = 0;
+    m.frame(0);
+    assert_eq!((m.anticipation(), m.frame_anticipation()), (0, 2));
+}
+
 #[test]
 fn spin_charges_the_bet_and_sequences_phases() {
     let mut m = SlotMachine::new(payouts(), 42, 50);

@@ -110,13 +110,16 @@ impl BattleState {
     }
 
     /// Drop a line whose unload glide has landed, and the record of a raise
-    /// that has.
+    /// that has. The dropped line stays linked
+    /// ([`BattleState::landed_banner`]).
     pub fn retire_landed_message_banner(&mut self) {
         let Some(b) = self.message_banner.as_mut() else {
             return;
         };
         match b.glide {
-            Some(g) if g.settled() && g.inbound => self.message_banner = None,
+            Some(g) if g.settled() && g.inbound => {
+                self.landed_banner = self.message_banner.take().map(|b| b.text);
+            }
             Some(g) if g.settled() => b.glide = None,
             _ => {}
         }

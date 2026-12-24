@@ -1431,7 +1431,7 @@ the same figure, so no part of the accounted share rests on a guessed magic.
 ### False leads
 
 Each of these headed the ranking at some point and none of them turned out to
-be an unrecognised format. All three were bindings: the bytes were already
+be an unrecognised format. All of them were bindings: the bytes were already
 understood somewhere, and nothing connected that understanding to the walker.
 That is the shape to expect at the top of this ranking, and it is the reason to
 read the per-class verdict column before starting work on a row.

@@ -54,7 +54,7 @@ fn ground_tables_at(ram: &[u8]) -> Vec<(u32, Vec<FloorQuad>)> {
                     _ => None,
                 })
                 .collect();
-            (quads.len() >= MIN_QUADS).then_some((ot.start, quads))
+            (quads.len() >= MIN_QUADS).then_some((table_record_start(ram, ot.start), quads))
         })
         .collect()
 }

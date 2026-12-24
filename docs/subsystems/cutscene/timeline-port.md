@@ -225,7 +225,13 @@ The loader restarts or parks on these events:
 | swap or side-band walk | zeroes the stage and parks the loader; its landing re-arms both (`0x800247E4`, `0x80024ACC`) |
 | mode switch | parks it at stage `0` and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does (`0x801E1B24`) |
 | a departure's state `0` | parks it (`0x800219A0`) |
+| a voice line's start (`FUN_8003D53C`) or a seek-ahead's stage `0` | parks it (`0x8003D57C`, `0x800197FC`); a read in flight runs on |
+| a voice line's stop (`FUN_8003EE00`) | re-arms stage and loader (`0x8003EE50`, `0x8003EE58`), or parks the loader while the mode switch stands off `0` |
 | field leader swap (`FUN_801D27E0`) | writes the new leader into the party list's head, rebuilds the battle party table from it and restarts the loader (`0x801D2B08..0x801D2B3C`) |
+
+So the reads start over behind every voice line. In `garmel`'s record 14 (Zeto's defeat) the first
+line stops on vsync `667`, the effect file's read starts on `669`, and the seek for the second
+line, at `+0x473`, waits four passes for the member section it finds on the drive.
 
 The scene host builds the read plan at a field entry (`select_sections` over PROT 863..866) and
 rebuilds it when a member's equipment changes, since case 4 selects from the live roster bytes as

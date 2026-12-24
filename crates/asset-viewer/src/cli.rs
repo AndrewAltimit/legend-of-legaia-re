@@ -62,10 +62,10 @@ impl Bundle {
                 "0890_sound_data2",
             ],
         };
-        let tim_root = root.join("tim_scan");
+        let scan_root = root.join("tim_scan");
         entries
             .iter()
-            .map(|e| tim_root.join(e))
+            .map(|e| scan_root.join(e))
             .filter(|p| p.is_dir())
             .collect()
     }

@@ -303,6 +303,14 @@ impl BattleRender {
         self.actors.iter().map(|a| a.actor_idx).collect()
     }
 
+    /// Put the meshes in seat order. The page draws them in list order, and
+    /// retail's bodies' list (`FUN_800480D8`) draws a seat at a time from seat
+    /// 0: where two bodies' primitives share an ordering-table entry, the
+    /// lower seat's paints last. A caller past the build bumps the generation.
+    fn sort_seats(&mut self) {
+        self.actors.sort_by_key(|a| a.actor_idx);
+    }
+
     /// Mesh `i`'s world actor slot, rest packet-colour stream and per-vertex
     /// object ids - what [`crate::play_battle_limb_dim`] re-colours.
     /// Bound actor mesh `i`'s triangle list (the stream
@@ -360,6 +368,7 @@ impl BattleRender {
             color_src: Some(morph_src.clone()),
             morph_src: Some(morph_src),
         });
+        self.sort_seats();
     }
 }
 
@@ -391,6 +400,7 @@ impl BattleRender {
             self.actors.push(render);
             bound += 1;
         }
+        self.sort_seats();
         bound
     }
 
@@ -402,6 +412,7 @@ impl BattleRender {
         self.vram = vram;
         self.actors.retain(|a| a.actor_idx != render.actor_idx);
         self.actors.push(render);
+        self.sort_seats();
     }
 }
 
@@ -691,6 +702,8 @@ impl LegaiaRuntime {
             ground.is_some(),
             faces.len()
         ));
+        // Built monsters first, for their texture slots; drawn by seat.
+        actors.sort_by_key(|a| a.actor_idx);
         self.battle_render = Some(BattleRender {
             vram,
             backdrop,

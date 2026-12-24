@@ -39,6 +39,9 @@ const TSB_FLAT: u16 = 0x0400;
 /// The semi-transparency enable of a TSB / blend word.
 const WORD_SEMI: u16 = 0x8000;
 
+/// A primitive's table entry from its draw's depth row and its corners.
+pub type EntryOf = fn([f32; 4], &[[f32; 3]]) -> u32;
+
 /// One mesh draw as the census reads it.
 #[derive(Debug, Clone, Copy)]
 pub struct MeshDraw<'a> {
@@ -56,6 +59,10 @@ pub struct MeshDraw<'a> {
     pub class: &'static str,
     /// The draw's `DRAW_ORDER_*` word, `0` when it links at its mean.
     pub order: u8,
+    /// The table entry of a primitive from the depth row of `mvp` and its
+    /// corners: the renderer's own arithmetic, where the host hands it over;
+    /// `None` reads the entry off the corners' clip `w` ([`battle_bucket`]).
+    pub entry: Option<EntryOf>,
 }
 
 /// One screen-space primitive (a quad in the display's own coordinates).
@@ -126,6 +133,13 @@ fn push_row(
         (0, word[1] & 0x0060)
     };
     let ws: Vec<f32> = corners.iter().map(|c| c.w).collect();
+    let ot = match d.entry {
+        Some(entry) => {
+            let at: Vec<[f32; 3]> = corners.iter().map(|c| c.local).collect();
+            entry([d.mvp[3], d.mvp[7], d.mvp[11], d.mvp[15]], &at)
+        }
+        None => battle_bucket(&ws),
+    };
     let _ = write!(
         out,
         "{{\"src\":\"{}\",\"class\":\"{}\",\"draw\":{},\"prim\":{prim},\"kind\":\"{}\",\"clut\":{clut},\"tpage\":{tpage},\"semi\":{semi},\"color\":[{},{},{}],\"ot\":{},\"order\":{},\"xy\":[",
@@ -136,7 +150,7 @@ fn push_row(
         color[0],
         color[1],
         color[2],
-        battle_bucket(&ws),
+        ot,
         d.order,
     );
     for (i, c) in corners.iter().enumerate() {
@@ -381,6 +395,7 @@ mod tests {
             draw: 3,
             class: "fx",
             order: 0,
+            entry: None,
         };
         let out = prims_jsonl([draw(Faces::Both)], &[], 320.0, 240.0);
         assert_eq!(out.lines().count(), 1);

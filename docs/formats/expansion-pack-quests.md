@@ -45,7 +45,7 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }
 | `start_battle`, `start_boss` | A `battle.toml` formation or boss fought once the quest's start line is done. |
 | `start_cutscene`, `complete_cutscene` | A `cutscenes.toml` cutscene played after the start or completion line, once the player is in the field ([`expansion-pack-cutscenes.md`](expansion-pack-cutscenes.md)). |
 
-A quest with neither `giver` nor `auto_start` starts only from a script (`World::expansion_start_quest`).
+A quest with neither `giver` nor `auto_start` starts when something else in the pack says so: a cutscene's `start_quest` step or a map trigger's `start_quest` event (`World::expansion_start_quest`).
 
 ### Prerequisites
 

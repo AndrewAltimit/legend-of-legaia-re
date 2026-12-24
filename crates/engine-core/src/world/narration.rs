@@ -308,6 +308,7 @@ impl World {
             Some(p) => roller.with_parent(p),
             None => roller,
         });
+        self.field_vm.roller_linked_tick = Some(self.frame);
         // Monotonic "which crawl block is showing" counter. Because a
         // non-blocking crawl lets the next block open the very tick the prior
         // one scrolls out (continuous crawl, no blank frame), a rising-edge
@@ -1121,6 +1122,7 @@ impl World {
     /// is left alone: the op-`0x49` installer takes that one down
     /// ([`Self::run_submode_installer`]).
     pub fn drop_press_frame_held_boxes(&mut self) {
+        self.dialog.closing_box = None;
         if let Some(id) = self.dialog.inline.as_mut() {
             drop_one_frame_held_box(&mut id.held_box);
         }
@@ -1242,6 +1244,21 @@ impl World {
             self.field_vm.dead_mover_slices = self.field_vm.dead_mover_slices.saturating_sub(1);
             self.field_vm.dead_arc_slices = self.field_vm.dead_arc_slices.saturating_sub(1);
             self.field_vm.dead_pool_slices = self.field_vm.dead_pool_slices.saturating_sub(1);
+            // A roller that retired its last page lingers as a pool actor does.
+            if self.field_vm.roller_linked_tick.is_some() && !self.cutscene_narration_active() {
+                self.field_vm.roller_linked_tick = None;
+                self.field_vm.dead_pool_slices = 2;
+            }
+            if self
+                .field_vm
+                .widget_linked_tick
+                .is_some_and(|t| t != u64::MAX)
+                && !self.presentation.fx.is_active()
+            {
+                self.field_vm.widget_linked_tick = None;
+                self.field_vm.widget_linked_before = None;
+                self.field_vm.dead_pool_slices = 2;
+            }
         }
         self.field_vm.slice_pad = None;
     }
@@ -1408,9 +1425,18 @@ impl World {
     ///
     /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
     pub fn step_walk_on_first_slice(&mut self) {
+        self.with_slice_behind_the_tick(Self::step_cutscene_timeline);
+    }
+
+    /// Run a record's `slice` behind the world tick, then give every
+    /// placement clip it bound and every object it started the frame's own
+    /// tick, which retail's walk reaches after the record.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8
+    fn with_slice_behind_the_tick(&mut self, slice: impl FnOnce(&mut Self)) {
         self.npcs.owed_frame_ticks = Some(Default::default());
         self.props.late_slice = true;
-        self.step_cutscene_timeline();
+        slice(self);
         self.props.late_slice = false;
         self.tick_late_started_props();
         let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
@@ -1440,10 +1466,24 @@ impl World {
             } else {
                 if self.clock.game_tick_fired {
                     self.cutscene.record_frames_owed -= 1;
+                    // The record is on the list the next frame walks, not
+                    // the next vsync: `opurud`'s asks for its track on the
+                    // field's second frame, behind that frame's battle-file
+                    // read, which its walk then waits out.
+                    tl.waits_next_walk = true;
                 }
                 self.cutscene.timeline = Some(tl);
                 return;
             }
+        }
+        // A record that waits for a walk takes its first slice on a game
+        // frame, as a helper's does (`Self::step_helper_contexts`).
+        if tl.waits_next_walk {
+            if !self.clock.script_slice_due() {
+                self.cutscene.timeline = Some(tl);
+                return;
+            }
+            tl.waits_next_walk = false;
         }
         self.cutscene.record_deferred = false;
         // Freeze the timeline while the name-entry overlay it spawned is open:
@@ -1524,7 +1564,9 @@ impl World {
     /// walk kernel runs from the actor tick (`FUN_8003BC08`) whether or not
     /// the record sits on a line. A landing holds its actor for the script as
     /// in the slice, and a landing on the player clears the caller's halt and
-    /// `+0x54`. `npc_walks` needs nothing: the motion VM steps those.
+    /// `+0x54`. The motion VM steps the walks of `npc_walks`; a walk it has
+    /// landed leaves the list here, or its actor would still read as held on
+    /// the slice after the box.
     ///
     /// REF: FUN_8003BC08, FUN_8003774C
     fn step_legs_under_box(
@@ -1534,6 +1576,19 @@ impl World {
         let grid = self.clock.script_frame_delta();
         if grid == 0 {
             return;
+        }
+        // A leg that landed on an earlier game frame has let its actor go,
+        // box or no box: `town0b` `P2[7]` walks flat `0x4B` up under Val's
+        // lines and moves him (`CC 4B 51`) in the slice that follows the box.
+        // REF: FUN_8003BC08
+        tl.player_landed_hold = false;
+        tl.npc_landed_hold.clear();
+        for slot in std::mem::take(&mut tl.npc_walks) {
+            if self.npcs.motions.contains_key(&slot) {
+                tl.npc_walks.push(slot);
+            } else {
+                tl.npc_landed_hold.push(slot);
+            }
         }
         if let Some((mut ramp, frames)) = tl.player_face.take() {
             if self.step_player_face_leg_by(&mut ramp, grid) {
@@ -1686,9 +1741,7 @@ impl World {
         if closed {
             let held = HeldBox::after_press(&panel, post_page_byte(&panel));
             self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-            if held.collapses {
-                self.dialog.pager_rest.collapse();
-            }
+            self.dialog.close_box(&held);
             // The card is the pager's box: a `0x24` continuation keeps its
             // rows up for the next line (`map01`'s card, which a blank card
             // then scrolls out), and any other byte closes it on the press.
@@ -1786,18 +1839,15 @@ impl World {
                 }
                 let continuation = panel.picker().map(|pk| pk.continuation);
                 let held = HeldBox::after_picker_commit(panel, continuation);
-                if held.collapses {
-                    self.dialog.pager_rest.collapse();
-                }
+                self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                self.dialog.close_box(&held);
                 tl.held_box = Some(held);
                 tl.dialog = None;
             } else if panel.is_done() {
                 tl.pc = panel.pc;
                 let held = HeldBox::after_press(panel, post_page_byte(panel));
                 self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                if held.collapses {
-                    self.dialog.pager_rest.collapse();
-                }
+                self.dialog.close_box(&held);
                 tl.held_box = Some(held);
                 tl.dialog = None;
                 end_interaction_at_post_box_byte(tl);
@@ -1814,9 +1864,7 @@ impl World {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     tl.held_box = Some(held);
                     tl.dialog = None;
                     end_interaction_at_post_box_byte(tl);
@@ -2102,7 +2150,13 @@ impl World {
     /// ([`Self::record_spawn_waits_a_walk`]: `uru` `P2[30]` and `P2[34]`)
     /// leaves its record for the next frame, and this is not called.
     ///
-    /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0
+    /// The placements and objects it pokes stand on later lists, so they take
+    /// the frame's tick behind it as they do behind a walk-on's first slice.
+    /// `eddoman` `P2[7]` restarts flat `21`'s clip (`A2 15 0F`) there and
+    /// waits on its end latch: the retail film reads the cursor at `32` on
+    /// that frame, the bind's step and the tick's.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0, FUN_800204F8
     pub fn step_last_helper_in_spawn_pass(&mut self) {
         if !self.clock.game_tick_fired {
             return;
@@ -2111,7 +2165,7 @@ impl World {
             return;
         };
         let others = std::mem::replace(&mut self.field_vm.helper_contexts, vec![tl]);
-        self.step_helper_contexts();
+        self.with_slice_behind_the_tick(Self::step_helper_contexts);
         self.field_vm.helper_contexts.splice(0..0, others);
     }
 
@@ -2160,6 +2214,7 @@ impl World {
             .iter()
             .flat_map(|t| t.halted_targets())
             .collect();
+        let mut cut_short = false;
         for i in 0..contexts.len() {
             if contexts[i].done {
                 continue;
@@ -2213,6 +2268,7 @@ impl World {
                 && !tl.done
             {
                 tl.done = true;
+                cut_short = true;
                 let cap = crate::world::CappedTimeline {
                     scene: self.active_scene_label.clone(),
                     modal: false,
@@ -2230,7 +2286,6 @@ impl World {
             }
         }
         self.field_vm.halted_elsewhere.clear();
-        let dropped = contexts.iter().any(|tl| tl.done);
         for tl in contexts.iter().filter(|tl| tl.done) {
             self.restore_owed_player_scale(&tl.bytecode, tl.pc, &tl.visited);
         }
@@ -2247,13 +2302,15 @@ impl World {
         // part of its choreography (izumi's first-visit record parks the
         // party at the spring pocket, a spot the base collision grid walls
         // in; retail plays the whole modal cutscene there and leaves the
-        // scene through the record's closing `0x3F`). If the engine's
-        // concurrent rendition ends - completed or frame-capped - with the
-        // player left standing inside a wall / off the floor (walk component
-        // size 0), re-seat them at the scene's resolved cold spawn so a
-        // partially-executed record can never strand the player where no
-        // direction unblocks.
-        if dropped
+        // scene through the record's closing `0x3F`). If the frame cap cuts
+        // the engine's rendition short with the player left inside a wall /
+        // off the floor (walk component size 0), re-seat them at the scene's
+        // resolved cold spawn so a partially-executed record can never
+        // strand the player where no direction unblocks. A record that
+        // reached its own end is left alone, as retail leaves it: `town0e`'s
+        // epilogue record parks the party off the map for its last shot and
+        // stops on a `21`, and a re-seat there turned that shot around.
+        if cut_short
             && self.field_vm.helper_contexts.is_empty()
             && matches!(self.mode, legaia_engine_mode::mode::SceneMode::Field)
             // A record that ended by leaving the scene (`chitei2`'s rescue
@@ -2344,6 +2401,22 @@ impl World {
                 }
             }
         }
+    }
+}
+
+/// The count `+0x54` a leg in flight and a `4A` on the same actor share, after
+/// the wait's visit: the wait adds the frame step and zeroes the word as it
+/// ends, so a turn it outran starts its budget over from where it stands.
+/// `town0d` `P1[28]+0x77` (`4C 85 12 00 F8`, `4A 12 00`) turns three quarters
+/// of the way in eight vsyncs and takes eighteen more for the rest.
+///
+/// REF: FUN_801DE840 (0x801E09D4..0x801E09F0), FUN_8003774C
+fn wait_on_leg_count(count: u16, delta: u16, target: u16) -> u16 {
+    let next = count.wrapping_add(delta);
+    if (next as i16) < target as i16 {
+        next
+    } else {
+        0
     }
 }
 

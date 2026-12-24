@@ -68,8 +68,6 @@ pub struct BakaChrome {
     result_life: BannerLife,
     /// The banners the cabinet's own arms spawned, each on its life.
     banners: Vec<(crate::baka_cabinet::BannerSpawn, BannerLife)>,
-    /// Whether the banner's two sprite-actor visibility flags are up.
-    banner_flags: bool,
     /// The last round whose banner line a prestage list named
     /// ([`Self::take_xa_prestage`]); `None` before the first list.
     xa_prestaged_through: Option<i32>,
@@ -137,7 +135,6 @@ impl BakaChrome {
             self.results.clear();
         }
         self.banner_live = Some(t);
-        self.banner_flags = round_banner_flags(t);
         round_banner_frame(t, round)
     }
 
@@ -207,34 +204,25 @@ impl BakaChrome {
                 None => self.results.clear(),
             }
         }
-        let mut drawn: Vec<(ChromeActor, i32)> = self.results.iter().map(|&a| (a, 0)).collect();
+        for a in &self.results {
+            out.draws
+                .extend(chrome_actor_draw(a, 0, tick.match_phase).draw);
+        }
         self.banners.retain_mut(|(b, life)| {
             let Some((fade, size)) = life.step(b.script, tick.pool_delta) else {
                 return false;
             };
-            let mode = if b.script == BannerScript::Glyph {
-                2
-            } else {
-                0
+            let actor = ChromeActor {
+                x: b.x,
+                y: b.y,
+                id: b.id,
+                size,
+                fade,
             };
-            let (id, x, y) = (b.id, b.x, b.y);
-            drawn.push((
-                ChromeActor {
-                    x,
-                    y,
-                    id,
-                    size,
-                    fade,
-                },
-                mode,
-            ));
-            true
+            let d = chrome_actor_draw(&actor, b.script.draw_mode(), tick.match_phase);
+            out.draws.extend(d.draw);
+            !d.retire
         });
-        for (a, mode) in &drawn {
-            if let Some(draw) = chrome_actor_draw(a, *mode, tick.match_phase).draw {
-                out.draws.push(draw);
-            }
-        }
         if out.xa.is_none() {
             out.xa = self.result_xa.take();
         }

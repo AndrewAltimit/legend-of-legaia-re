@@ -323,7 +323,7 @@ mod tests {
     /// was sounding, so the track plays again from its top once the gate is
     /// open - the re-attach of op-`0x35` sub-op `4`.
     #[test]
-    fn a_rewind_replays_the_track_from_its_first_event() {
+    fn a_stop_and_a_replay_start_the_track_from_its_first_event() {
         let sink = TestAudioSink::new(crate::SPU_INTERNAL_RATE);
         let bank = sink.with_spu(held_tone_bank);
         sink.attach_sequencer(Sequencer::new(held_note_seq(), bank));
@@ -334,12 +334,13 @@ mod tests {
             played.tick > 0 && played.finished,
             "the fixture ran out: {played:?}"
         );
-        sink.set_sequencer_paused(true);
-        sink.rewind_sequencer();
+        sink.stop_sequencer();
+        assert!(sink.sequencer_paused(), "a stop closes the gate");
         let p = sink.sequencer_progress().expect("still attached");
         assert_eq!(p.tick, 0, "the playhead is back on the first event");
         assert!(!p.finished, "a rewound track is live again");
-        assert_eq!(p.active_notes, 0, "nothing sounds across the rewind");
+        assert_eq!(p.active_notes, 0, "nothing sounds across the stop");
+        sink.replay_sequencer();
         sink.set_sequencer_paused(false);
         let _ = sink.render_frames(4_410);
         assert_eq!(
@@ -347,6 +348,28 @@ mod tests {
             1,
             "the opening note keys on again"
         );
+    }
+
+    /// A replay moves the read position alone: over a playing score it cuts
+    /// no note and the event it lands on waits out the delta already pending.
+    #[test]
+    fn a_replay_over_a_playing_track_keeps_its_note_and_its_wait() {
+        let sink = TestAudioSink::new(crate::SPU_INTERNAL_RATE);
+        let bank = sink.with_spu(held_tone_bank);
+        sink.attach_sequencer(Sequencer::new(held_note_seq(), bank));
+        let _ = sink.render_frames(4_410);
+        let before = sink.with_core(|c| c.sequencer.as_ref().and_then(Sequencer::pump_wait));
+        assert_eq!(
+            sink.sequencer_progress().expect("attached").active_notes,
+            1,
+            "the opening note is held"
+        );
+        assert!(before.is_some_and(|w| w > 0), "its note-off is waited for");
+        sink.replay_sequencer();
+        let after = sink.with_core(|c| c.sequencer.as_ref().and_then(Sequencer::pump_wait));
+        let p = sink.sequencer_progress().expect("attached");
+        assert_eq!((p.tick, p.active_notes), (0, 1));
+        assert_eq!(after, before, "the pending wait stands");
     }
 
     /// The drain after the gate closes is the **reverb tail**, not the
@@ -724,6 +747,26 @@ mod tests {
                 );
             }
         });
+    }
+
+    /// The close behind the field init's ramp resets every voice at once and
+    /// leaves the reverb tail to ring out by itself.
+    #[test]
+    fn a_ramped_down_close_resets_the_voices_and_keeps_the_reverb() {
+        let sink = TestAudioSink::new(crate::SPU_INTERNAL_RATE);
+        sink.with_spu(|spu| spu.set_retail_reverb());
+        let bank = sink.with_spu(held_tone_bank);
+        sink.attach_sequencer(Sequencer::new(held_note_seq(), bank));
+        let _ = sink.render_frames(22_050);
+        sink.close_ramped_down();
+        assert!(sink.sequencer_progress().is_none(), "the score is closed");
+        assert!(!sink.silence_pending(), "nothing is held for a fade");
+        sink.with_spu(|spu| assert!(spu.voices.iter().all(|v| v.is_off())));
+        let tail = sink.render_frames(2_205);
+        assert!(tail.peak > 16, "the reverb rings on: {tail:?}");
+        let _ = sink.render_frames(crate::SPU_INTERNAL_RATE as usize * 6);
+        let late = sink.render_frames(2_205);
+        assert!(late.peak <= 2, "and dies away: {late:?}");
     }
 
     /// Nothing sounding, the switch fade is immediate: no hold to wait on.

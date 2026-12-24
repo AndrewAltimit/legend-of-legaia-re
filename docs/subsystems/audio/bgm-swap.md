@@ -104,6 +104,25 @@ The settle counts down by the frame step on every call from stage 0 on (`0x80024
 under `cdmode == 2` by one, with a `VSync`). A mid-scene start therefore sounds at stage 6: the
 settle or the read, whichever is longer, plus two frames.
 
+Stages 0 to 2 cost a game frame each, however long that frame runs, and stages 0 and 1 do not pass
+while the drive is busy. A track asked for on a scene's first frames can therefore start late:
+`opurud`'s record asks for one on the frame the battle effect file starts to load, and the walk
+waits two frames for the drive. The port runs the same passes (`BgmSwapPoller::drive_pass`), held
+against retail's poller call by call in `crates/retail-exec/tests/bgm_resolver.rs`.
+
+The battle file starts a frame earlier than usual there. The poller counts two calls
+(`_DAT_8007B858`) before it reads anything for a battle, and the field init calls it at least once
+(`0x801D72D4..0x801D7320`). An init that reads a bank enters the field with the count at `0`; one
+with nothing to read enters with it at `1`. The credits read nothing at all: the poller returns at
+its entry while their one-shot latch `_DAT_8007B9B8` is up (`0x800243F4..0x8002440C`).
+
+The poller's second slot, the side-band bank, reads its banks in one of two ways. A bank for sound
+slot `3` (requests `2000..=2999`) comes in one read of `0x34800` bytes, `56` vsyncs. A bank for slot
+`6` (`1000..=1999`, or `3000` up) comes in two: `0x25800` bytes (`0x800249F8`), then the rest from
+stage `4` (`0x80024A50..0x80024A68`), `43` and `36` vsyncs. `bubu2`'s request of `3103` is
+acknowledged `104` vsyncs after its frame, and a load that asks for one (`vozz` to `map01`, `3001`)
+runs `23` vsyncs longer than one that asks for a slot-`3` bank.
+
 Three rules concern the words a script can issue during the walk:
 
 - Two script arms wait on it by running their own instruction again (`0x801DEE4C`): sub-op 9 while
@@ -170,8 +189,11 @@ closes at stage 2, about six vsyncs in.
 
 - **Clock.** `legaia_engine_system::sound_state::BgmSwapPoller` runs the walk on the vsync clock,
   stored at `AudioState::bgm_swap`. It uses the measured stage-4 time as
-  `World::BGM_SWAP_READ_VSYNCS` (62) and three game frames to the attach (the settled pass, the
-  install, the re-attach).
+  `World::BGM_SWAP_READ_VSYNCS` (56, from the stage-2 pass) and three poller passes to the attach
+  (the settled pass, the install, the re-attach). The passes are counted, not timed, so on frames
+  of three vsyncs or more the track still attaches on the frame retail attaches it.
+- **First calc.** The score's clock runs from the vblank that opens the frame after the attach
+  (`legaia_engine_session::score_shadow`), as `FUN_80062F98` finds the slot playing there.
 - **Start.** An op-`0x35` sub-op 1 or 9 that changes the word outside the field init's install
   slice starts it; the park id and the same word do not. `World::tick_bgm_swap` runs it once a
   tick, and `FieldAudioHost::bgm_ready` holds sub-ops 9 and `0xA` as retail does.
@@ -330,7 +352,11 @@ replaces a bank under a sounding note. With bit 2 clear (and no warp entry) the 
 | `0x801D6AC0` | `FUN_80062004(source, level, 0x78)` | a decrescendo: `FUN_80061EDC` clamps the amount to the sequence's current level and raises its flag `0x20`, so the field score ramps to silence over `0x78` ticks while the map reads (`FUN_8001F7C0` at `0x801D6AE8`) |
 | `0x801D6BB0..0x801D6BDC` | `FUN_800657D0(v, 0, 0)` then `FUN_800653C8(v)`, `v = 0x10..0x17` | each cue voice's shadow volume is written `0` (flags `\| 3`) before its key-off, so its release is unheard ([cue voices](loading.md#a-field-init-silences-the-cue-voices)) |
 | `0x801D7164..0x801D716C` | `FUN_800266E0` + `FUN_80026520` on `0x8007052C` | the source is detached and closed, its notes killed at the level the ramp left |
+| `0x801D717C` | `FUN_80064BD0`, a `VSync(0)` either side | every voice is reset: volume zero, release rate zero, key-off, and its record's owner set to `0xFF`, so the next score adopts no tail |
 | later | the poller, op-`0x36` sub `1` | the next track's bank and the side-band bank arrive a CD read on |
+
+None of these calls touches the reverb work area. The wet tail of the faded score rings on for
+about a second under the rest of the load (recorded on mednafen at two doors; grade `capture`).
 
 See `ghidra/scripts/funcs/overlay_dialog_mc4_801d6704.txt` (the complete dump), `80062004.txt`,
 `80061edc.txt`, `800657d0.txt`. The block runs only with the field-entry word `_DAT_8007B8B8` at
@@ -354,6 +380,9 @@ For a door:
    CD input (`AudioSink::fade_to_silence`) with the score's clock frozen. It then cuts everything
    that was sounding when the fade began: score, voices, reverb tail, and the CD-XA stream, from
    which the map read would have taken the drive. The master returns to full.
+   Under a held load the sequence's own ramp has already reached volume `1` by the close. There is
+   nothing left to fade, so the source closes at once, every voice is reset, and the reverb is left
+   to ring (`AudioSink::close_ramped_down`). The next step's hold does not apply.
 3. Until the cut the director holds the BGM commands the new scene issues, leaves its emitters and
    directly keyed voices queued on the world, stops the cue scheduler and defers the side-band and
    shared-region refills. The frame after the cut replays them in order, so the new track starts

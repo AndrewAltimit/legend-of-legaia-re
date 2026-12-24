@@ -15,6 +15,8 @@ pub mod disc_problem;
 pub mod field_actors;
 pub mod field_npc;
 pub mod field_scene_anim;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod film_draw;
 mod host_slot;
 mod packet_color;
 pub mod pad_bindings;

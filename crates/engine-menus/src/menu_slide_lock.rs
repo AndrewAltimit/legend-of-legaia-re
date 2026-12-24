@@ -69,10 +69,18 @@ impl MenuScreen {
     }
 }
 
+/// The sub-screen the root picker's cancel (`0x801D6D04`) and the ready
+/// check's Yes request: the menu's exit.
+pub const SUBSCREEN_EXIT: u8 = 0x00;
+
 /// The programs each sub-screen's phase 0 hands `FUN_801D6628`, in call
 /// order, by sub-screen id. Read off each handler's phase-0 arm (the `a0`
 /// materialised ahead of the `jal 0x801D6628`).
 pub const SUBSCREEN_ENTRY_PROGRAMS: &[(u8, &[u32])] = &[
+    // FUN_801DD12C final exit, 0x801DD15C..0x801DD164: phase 0 closes every
+    // window and phase 1 waits the latch out (0x801DD17C..0x801DD184) before
+    // it writes the exit code.
+    (SUBSCREEN_EXIT, &[0x801E_4A78]),
     // FUN_801D6B20 root picker, 0x801D6B54.
     (0x01, &[0x801E_4BC0]),
     // FUN_801D6D38 ready check, 0x801D6D7C.
@@ -143,15 +151,33 @@ pub const SUBSCREEN_CANCEL_PROGRAMS: &[(u8, u32)] = &[
 /// them, and the program the press that leaves them back to the base step
 /// runs: `(sub-screen, step, enter, leave)`.
 pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
+    // FUN_801D7C00's Arrange: the list slides out on the confirm
+    // (0x801D7DC0) and back in over the sorted bag (0x801D7E10).
+    (0x05, STEP_ARRANGE, 0x801E_4C04, 0x801E_4C0C),
     // FUN_801D8734's Yes / No: window 9 slides in over the list
     // (0x801D8878, `[04 13][01 9]`) and back out (0x801D8978 / 0x801D8A24,
     // `[0A 16][01 13][04 9]`).
     (0x07, 1, 0x801E_4C88, 0x801E_4C94),
+    // FUN_801D8308's art-learned notice: window 8 (0x801D8560 `[01 8]`,
+    // 0x801D85B8 `[04 8]`).
+    (0x0A, STEP_NOTICE, 0x801E_4C60, 0x801E_4C68),
+    // FUN_801D9280 / FUN_801D9594's spell level notice: window 7
+    // (0x801D9460 / 0x801D97CC `[01 7]`, 0x801D94AC / 0x801D9818 `[04 7]`).
+    (0x10, STEP_NOTICE, 0x801E_4D50, 0x801E_4D58),
+    (0x11, STEP_NOTICE, 0x801E_4D78, 0x801E_4D80),
     // FUN_801DC1CC's Yes / No: window 46 slides in on an affordable row
     // (0x801DC408..0x801DC41C, `[01 46]`) and out on No, cancel or the
     // commit (0x801DC4A0..0x801DC4B0 / 0x801DC66C, `[0A 44][04 46]`).
     (0x20, 1, 0x801E_4F2C, 0x801E_4F34),
 ];
+
+/// The step the Items command window stands on while Arrange has its list
+/// slid out.
+pub const STEP_ARRANGE: u8 = 1;
+
+/// The step an apply screen (`0x0A`, `0x10`, `0x11`) stands on while the
+/// notice its use raised is up.
+pub const STEP_NOTICE: u8 = 1;
 
 /// The sub-screen program addresses [`MenuWidgetScripts`] resolves for the
 /// lock: every program above.
@@ -174,6 +200,8 @@ pub struct MenuSlideLock {
     seen: Option<MenuScreen>,
     /// What the sub-screen runs once the latch is back at zero.
     next: Option<Queued>,
+    /// Frames the lock has taken on [`Self::screen`].
+    frames: u16,
 }
 
 /// A wait on the latch [`MenuSlideLock`] stands in, and what ends it.
@@ -195,11 +223,16 @@ impl MenuSlideLock {
         self.seen
     }
 
+    /// Frames the lock has taken on the screen it last saw, the one that
+    /// ran its phase 0 included.
+    pub fn frames(&self) -> u16 {
+        self.frames
+    }
+
     /// Forget the screen (the menu closed); the next screen named is a
     /// fresh open.
     pub fn reset(&mut self) {
-        self.seen = None;
-        self.next = None;
+        *self = Self::default();
     }
 
     /// Whether the screen has windows still to open: none of them is on the
@@ -239,6 +272,10 @@ impl MenuSlideLock {
             return true;
         };
         let before = self.seen.replace(now);
+        self.frames = match before {
+            Some(b) if b == now => self.frames.saturating_add(1),
+            _ => 1,
+        };
         if before == Some(now) {
             let mut open = widgets.slide_latch() == 0;
             if open && let Some(next) = self.next.take() {
@@ -301,12 +338,26 @@ impl MenuSlideLock {
 
     /// `subscreen`'s phase 0.
     fn enter(&mut self, widgets: &mut MenuWidgetState, scripts: &MenuWidgetScripts, subscreen: u8) {
+        // The Throw Out list is the Use list's window under its own id: phase
+        // 0 of FUN_801D8734 renames 15 to 16 (0x801D8794..0x801D87AC) ahead of
+        // its program, whose `[0A 16]` then finds it in place, and the cancel
+        // renames it back (0x801D8844..0x801D885C). Neither list slides.
+        match subscreen {
+            0x07 => widgets.rename(USE_LIST_WINDOW, THROW_OUT_LIST_WINDOW),
+            0x05 => widgets.rename(THROW_OUT_LIST_WINDOW, USE_LIST_WINDOW),
+            _ => {}
+        }
         for &va in entry_programs(subscreen) {
             run(widgets, scripts, va);
         }
         self.next = by_screen(SUBSCREEN_FOLLOW_PROGRAMS, subscreen).map(Queued::Follow);
     }
 }
+
+/// The bag list's window on the Use list and the command window, and on the
+/// Throw Out list.
+const USE_LIST_WINDOW: u8 = 15;
+const THROW_OUT_LIST_WINDOW: u8 = 16;
 
 /// The sub-screen every [`SUBSCREEN_CANCEL_PROGRAMS`] cancel requests: the
 /// Use list.
@@ -402,6 +453,26 @@ mod tests {
         assert!(open[12..].iter().all(|&o| o));
     }
 
+    /// The exit closes every window and has the last one off the list twelve
+    /// frames on.
+    #[test]
+    fn the_exit_slides_the_windows_out() {
+        let (mut lock, mut w, mut s) = (MenuSlideLock::default(), widgets(), scripts());
+        s.lock_programs
+            .push((0x801E_4A78, vec![0x05, 0, 0, 0, 0, 0, 0, 0]));
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x01), 20);
+        let exit = MenuScreen::at(SUBSCREEN_EXIT);
+        assert!(!lock.frame(&mut w, Some(&s), Some(exit), 1));
+        assert_eq!(w.closing_origins().len(), 1);
+        let mut n = 1;
+        while w.slide_latch() != 0 {
+            assert!(!lock.frame(&mut w, Some(&s), Some(exit), 1));
+            n += 1;
+        }
+        assert_eq!((n, lock.frames()), (12, 12));
+        assert!(w.closing_origins().is_empty());
+    }
+
     #[test]
     fn a_step_inside_a_screen_reads_the_pad_twelve_frames_after_its_press() {
         let (mut lock, mut w, s) = (MenuSlideLock::default(), widgets(), scripts());
@@ -411,6 +482,31 @@ mod tests {
         // Leaving the step closes window 46: the same wait.
         let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 13);
         assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+    }
+
+    /// The notice a cast raises slides in over the target screen and out
+    /// again, and the screen reads no pad meanwhile.
+    #[test]
+    fn a_notice_slides_in_and_out_over_its_apply_screen() {
+        let (mut lock, mut w, mut s) = (MenuSlideLock::default(), widgets(), scripts());
+        s.lock_programs.extend([
+            (0x801E_4D60, vec![0x05, 0, 0, 0, 0x01, 13, 0, 0, 0, 0, 0, 0]),
+            (0x801E_4D78, vec![0x01, 7, 0, 0, 0, 0, 0, 0]),
+            (0x801E_4D80, vec![0x04, 7, 0, 0, 0, 0, 0, 0]),
+        ]);
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x11), 20);
+        let up = MenuScreen::step(0x11, STEP_NOTICE);
+        let open = frames(&mut lock, &mut w, &s, up, 13);
+        assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+        assert!(w.closing_origins().is_empty());
+        let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x11), 4);
+        assert!(open.iter().all(|&o| !o));
+        assert_eq!(
+            w.closing_origins().iter().map(|c| c.0).collect::<Vec<_>>(),
+            [7]
+        );
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x11), 9);
+        assert!(w.closing_origins().is_empty());
     }
 
     /// The Door of Wind's list slides in once the item list has slid out, and

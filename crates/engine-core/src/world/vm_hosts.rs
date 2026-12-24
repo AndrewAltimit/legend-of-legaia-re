@@ -174,6 +174,7 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
     /// `edretoin`. It lands on the VRAM queue both hosts drain each frame, the
     /// battle queue while a battle's parts run.
     fn move_image(&mut self, src_rect: [u16; 4], dst_x: i16, dst_y: i16) {
+        self.world.ambient.image_moves = self.world.ambient.image_moves.wrapping_add(1);
         let words = [
             src_rect[0] as i16,
             src_rect[1] as i16,
@@ -278,6 +279,7 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
             disp: [state.anim_3c, state.anim_3e, state.anim_40],
             walk_successor: state.walk_successor,
             seat_run: state.seat_run,
+            place: state.seat_place,
         };
         // PROT 0925's stager writes into its caller, so its arm runs here,
         // inside the caller's step as retail's does; what it seats waits

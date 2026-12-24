@@ -376,6 +376,17 @@ fn arts_list_offset(k: f32) -> [i32; 2] {
     ]
 }
 
+/// What the item window under a prompt keeps inside the frame at scale `k`:
+/// its seat, from the stage's top edge where the prompt above it is scaled.
+fn prompted_items_rest(k: f32) -> [i32; 4] {
+    let [x, y, w, h] = crate::battle_item_ui::PROMPTED_ITEM_SCREEN;
+    if k > 1.0 {
+        [x, 0, w, y + h]
+    } else {
+        [x, y, w, h]
+    }
+}
+
 /// The edge-anchored spec at `k` (1 = *Wide*). Stage coordinates are the
 /// builders' own: see `battle_hud_layout` (roster panels at y 164, the
 /// active bar at y 188, plaques and tabs on row 8), `field_party_hud` and the
@@ -416,6 +427,16 @@ fn wide_spec(k: f32) -> LayoutSpec {
             // tabs, which stood on the top row and covered its page count.
             // A 720-line frame has no row to spare above the tabs, so there
             // it keeps the stage's scale.
+            // The item window under a sparring prompt, whose foot stands two
+            // rows over its page count. At a scale the window grows up from
+            // the middle row and the prompt down from the top edge, so it
+            // keeps the stage's scale in a frame with no row to spare and
+            // stands as far under the frame's edge as the prompt does; the
+            // panels under it have grown down by more than that.
+            LayoutRule::named("prompted-items", [140, 60, 40, 60], Centre, Middle, k)
+                .min(300, 158)
+                .keep(prompted_items_rest(k))
+                .fit(),
             LayoutRule::named("spell-window", [140, 60, 40, 60], Centre, Middle, k)
                 .min(300, 150)
                 .keep(crate::battle_item_ui::SPELL_SCREEN)
@@ -1594,8 +1615,15 @@ pub fn apply_windows_spec(
         .collect();
     // Each draw to the screen of its window: the leaving screen's, or the
     // new one's (with every draw in no window).
+    // A closing notice's draws come after the carried range and leave all the
+    // same; counted with the open screen, the part of the notice past the
+    // stage's bottom edge stretched it and moved every window up.
+    let leaving_modal = |it: &StageItem| {
+        (measure.modals.get(it.0)).is_some_and(|m| m.iter().any(|range| range.contains(&it.1)))
+            && owner(&windows, it).is_some_and(|i| windows[i].role == WindowRole::LeavingModal)
+    };
     let leaving_draw = |it: &StageItem| match leaving.get(it.0) {
-        Some(range) => range.contains(&it.1),
+        Some(range) => range.contains(&it.1) || leaving_modal(it),
         None => owner(&windows, it).is_some_and(|i| windows[i].role.is_leaving()),
     };
     for leaving_set in [false, true] {

@@ -1,21 +1,15 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; soak harness</div>
   <h1>Soak harness</h1>
-  <p class="lede">A softlock is a state the game cannot be played out of: the program still runs, and no button changes anything. The soak harness looks for softlocks, crashes and endless loops by sending random input to the game. The route ladders follow a planned path. The soak harness sends seeded random pad input to the headless engine in every playable scene and every minigame. It produces input that a player might give by accident: a confirm pressed during a door fade, the pause menu opened on the frame a battle starts, or a direction held into a picker. Every finding is saved as a <code>j-replay-v1</code> pad script that reproduces it deterministically, reduced to the input that matters.</p>
+  <p class="lede">A softlock is a state the game cannot be played out of: the program still runs, and no button changes anything. The soak harness looks for softlocks, crashes and endless loops by sending random input to the game.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>The <a href="full-game-ladder.html">route ladders</a> follow a planned path. The soak harness sends seeded random pad input to the headless engine in every playable scene and every minigame. It produces input that a player might give by accident: a confirm pressed during a door fade, the pause menu opened on the frame a battle starts, or a direction held into a picker.</p>
   <p>One run is one scene, one random seed and a number of frames. Each frame a <em>policy</em> picks the buttons, the engine advances one tick, and a set of <em>detectors</em> inspects the result.</p>
-  <dl class="kv">
-    <dt>Test</dt><dd><code>crates/engine-shell/tests/soak_harness.rs</code> - disc-gated, skips and passes without <code>LEGAIA_DISC_BIN</code></dd>
-    <dt>One run</dt><dd><code>(scene, seed, frames)</code> - nothing else; the input is a pure function of the seed and the observed session</dd>
-    <dt>Actuator</dt><dd><code>World::set_pad</code>, once per frame</dd>
-    <dt>Scene set</dt><dd>every playable CDNAME scene, the <code>0x3F</code> destinations of those scenes, the five minigames, plus <code>+rt</code>, <code>+talk</code> and <code>+shop</code> twins, the two front-end runs and the run-rules runs - nothing hand-listed</dd>
-    <dt>Output</dt><dd><code>target/soak/&lt;tag&gt;/</code>: <code>report.md</code>, <code>findings.json</code>, one reduced replay per signature</dd>
-    <dt>Regressions</dt><dd><code>scripts/replays/soak/fixed/</code> - closed findings that must never fire again</dd>
-  </dl>
-  <figure class="diagram">
+    <p>Every finding is saved as a <code>j-replay-v1</code> pad script that reproduces it deterministically, reduced to the input that matters.</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The soak loop. A seeded policy reads what holds the frame and chooses a pad mask; the pad goes into one engine tick plus the host duties; detectors check the tick for panic, softlock, script stall, battle loop and value errors. A firing detector produces a finding keyed by its signature detector, scene and location. The first occurrence is confirmed by replaying it, then reduced by zeroing pad chunks while it still fires, giving a j-replay-v1 file. When a fix lands, the replay stops reproducing and moves to the fixed directory, where it runs as a regression that fails if the signature fires again.">
       <defs><marker id="soak-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="30" width="180" height="56" rx="4"/>
@@ -49,6 +43,14 @@
     </svg>
     <figcaption>The policy and the detectors both read the session each frame, so <code>(scene, seed, frames)</code> regenerates a run exactly. A finding leaves the loop as a reduced replay; once a fix stops it reproducing, it becomes a regression.</figcaption>
   </figure>
+  <ol class="steps dg-alt-narrow">
+    <li><b>Seeded policy</b><span>reads what holds the frame and picks a pad mask</span></li>
+    <li><b>Engine tick</b><span><code>World::set_pad</code>, one tick, and the duties a host performs</span></li>
+    <li><b>Detectors</b><span>panic, hang, softlock, script_stall, battle_loop, value and others; if none fires, the next frame starts at the policy again</span></li>
+    <li><b>Finding</b><span>signature: detector | scene | location</span></li>
+    <li><b>Confirm, then reduce</b><span>a <code>j-replay-v1</code> file with the fewest presses</span></li>
+    <li><b>Regression</b><span>after the fix the replay moves to <code>fixed/</code> and fails if the signature fires again</span></li>
+  </ol>
   <h3 id="terms">Terms</h3>
   <dl class="kv terms">
     <dt>Headless engine, session</dt><dd>The port running with no window, driven by a test. <code>BootSession</code> is the object that holds one such running game.</dd>
@@ -60,6 +62,15 @@
     <dt>Replay</dt><dd>A small text file of button presses (<code>j-replay-v1</code>) that plays a run back exactly. Each finding is saved as one, <em>reduced</em> to the presses that matter.</dd>
     <dt>Pseudo-scene</dt><dd>A scene name with a suffix such as <code>+talk</code> or <code>+shop</code> that asks the harness to set something up before the random play starts.</dd>
     <dt>Record, PC</dt><dd>A record is one script attached to a scene; its PC is the position the script has reached. A script that sits on one PC is waiting for something.</dd>
+  </dl>
+  <h3 id="sheet">Reference</h3>
+  <dl class="kv">
+    <dt>Test</dt><dd><code>crates/engine-shell/tests/soak_harness.rs</code> - disc-gated, skips and passes without <code>LEGAIA_DISC_BIN</code></dd>
+    <dt>One run</dt><dd><code>(scene, seed, frames)</code> - nothing else; the input is a pure function of the seed and the observed session</dd>
+    <dt>Actuator</dt><dd><code>World::set_pad</code>, once per frame</dd>
+    <dt>Scene set</dt><dd>every playable CDNAME scene, the <code>0x3F</code> destinations of those scenes, the five minigames, plus <code>+rt</code>, <code>+talk</code> and <code>+shop</code> twins, the two front-end runs and the run-rules runs - nothing hand-listed</dd>
+    <dt>Output</dt><dd><code>target/soak/&lt;tag&gt;/</code>: <code>report.md</code>, <code>findings.json</code>, one reduced replay per signature</dd>
+    <dt>Regressions</dt><dd><code>scripts/replays/soak/fixed/</code> - closed findings that must never fire again</dd>
   </dl>
 </section>
 
@@ -86,15 +97,25 @@
     <dt><code>&lt;scene&gt;+shop</code></dt><dd>Every scene with a priced gold shop: the scene's shops are handed to the menu runtime as the merchant's op <code>0x49</code> would, since random walking almost never reaches a merchant and picks Buy.</dd>
     <dt><code>&lt;scene&gt;+talk</code></dt><dd>Every field scene: the player is stood in front of the next action-button target - NPCs first, then interact-gated props that carry a record - facing it, and the button is pressed. Encounters are disarmed; the run is there for the records.</dd>
     <dt><code>&lt;label&gt;+rage</code></dt><dd>Every roster member carries the Evil Medallion's Rage passive for the whole run, so the anim tick delegates the whole party in every battle: the command ring refuses every member, and each round must still open on <code>Begin | Run</code>, reach the commit confirm and play out on the delegated picks.</dd>
-    <dt><code>&lt;label&gt;+rules=&lt;preset&gt;</code></dt><dd>A run under the port's <a href="../subsystems/run-rules.html">run rules</a>, staged as the New Game rules screen stages them (<code>BootSession::stage_run_rules</code>). Presets: <code>easy</code>, <code>hard</code>, <code>nightmare</code>, <code>rando</code> (every randomizer part, seeded from the run seed), <code>ironman</code>, <code>hardcore</code>, <code>ngplus</code> (cycle 1; with an <code>@&lt;save&gt;</code> the save is the carry source) and <code>bossrush</code>, started through the rules screen's Start (<code>BootSession::start_run</code>). Each frame does what both hosts' <code>poll_run_rules</code> does: a due Boss Rush stage is entered and armed, its intermission or result screen takes the pad edge in place of the field tick, and ironman's autosave and erase land on the soak card; a dismissed Boss Rush result ends the run. Each story preset runs in <code>town01</code>, <code>map01</code> and <code>keikoku</code>, the Boss Rush from <code>town01</code>.</dd>
+    <dt><code>&lt;label&gt;+rules=&lt;preset&gt;</code></dt><dd><p>A run under the port's <a href="../subsystems/run-rules.html">run rules</a>, staged as the New Game rules screen stages them (<code>BootSession::stage_run_rules</code>).</p>
+      <p>Presets: <code>easy</code>, <code>hard</code>, <code>nightmare</code>, <code>rando</code> (every randomizer part, seeded from the run seed), <code>ironman</code>, <code>hardcore</code>, <code>ngplus</code> (cycle 1; with an <code>@&lt;save&gt;</code> the save is the carry source) and <code>bossrush</code>, started through the rules screen's Start (<code>BootSession::start_run</code>).</p>
+      <p>Each frame does what both hosts' <code>poll_run_rules</code> does: a due Boss Rush stage is entered and armed, its intermission or result screen takes the pad edge in place of the field tick, and ironman's autosave and erase land on the soak card; a dismissed Boss Rush result ends the run.</p>
+      <p>Each story preset runs in <code>town01</code>, <code>map01</code> and <code>keikoku</code>, the Boss Rush from <code>town01</code>.</p></dd>
     <dt><code>...@&lt;save&gt;</code></dt><dd>Any label can lift a library-card save (<code>town01+rt@PRO-14</code>) and play the scene with that save's party, bag and story flags, so late-game scenes are soaked with the party they are reached with.</dd>
   </dl>
   <h3 id="talk-seats">Where a <code>+talk</code> run places the player</h3>
-  <p>A talk seat is taken only where play could put the player: on authored walk-visible floor in an open component, somewhere the walk controller's own probes let the player walk a tile away <em>and</em> come back - with every placement solid, culled ones included, since at the seat the camera still frames where the player stood (<code>son</code>'s nook seat flooded out past an NPC culled from the old view, which shut the nook once the camera followed).</p>
+  <p>A talk seat is taken only where play could put the player: on authored walk-visible floor in an open component, somewhere the walk controller's own probes let the player walk a tile away <em>and</em> come back.</p>
+  <p>Every placement counts as solid here, culled ones included, since at the seat the camera still frames where the player stood. <code>son</code>'s nook seat flooded out past an NPC culled from the old view, which shut the nook once the camera followed.</p>
   <p>An actor is faced from 112 units where it can be (a face-on walk stops 104 short of a standing NPC), a prop from 128. The seat is a function of the frame and the world, so a replay takes the same seats.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">An <code>@&lt;save&gt;</code> finding is first a question about the entry</p>
-    <p>A save run still enters its scene by name, not through a door the save's story opens. Three shapes of that are known - Rim Elm's overworld footprint walled in from <code>PRO-04</code> on, <code>korb3</code>'s default seat walled once the arrival cutscene is gated off, and <code>dream</code>'s vignettes, which pick their return scene by a flag the sleep leading there sets. They are listed in the harness's <code>SAVE_ENTRY_ARTIFACTS</code> and reported on a "known entry artifact" line rather than in the findings table.</p>
+    <p>A save run still enters its scene by name, not through a door the save's story opens. Three shapes of that are known:</p>
+    <ul class="bullets">
+      <li>Rim Elm's overworld footprint, walled in from <code>PRO-04</code> on;</li>
+      <li><code>korb3</code>'s default seat, walled once the arrival cutscene is gated off;</li>
+      <li><code>dream</code>'s vignettes, which pick their return scene by a flag the sleep leading there sets.</li>
+    </ul>
+    <p>They are listed in the harness's <code>SAVE_ENTRY_ARTIFACTS</code> and reported on a "known entry artifact" line rather than in the findings table.</p>
     <p><code>other7</code> is reported the same way from any run: it is a draft of <code>koin3</code>'s MAN that no retail path runs as a field, and its two parks - a <code>49 0B</code> Incense notice that re-arms itself, a <code>49 0E</code> past the op's sub-op bound - are retail's own; a modal record's <code>49 48</code> parks the same way.</p>
   </aside>
   <h3 id="round-trip-catch">Round-trip findings</h3>
@@ -104,7 +125,7 @@
 <section class="doc-section" id="policies" data-doc="policies">
   <h2>Policies</h2>
   <p>What the policy presses depends on what holds the frame. Every UI surface reads <code>just_pressed</code>, so a press is a tap: the wanted mask on one frame, neutral on the next.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>State</th><th>Policy</th></tr></thead>
     <tbody>
       <tr><td>field / overworld</td><td>segments of held walks (straight or diagonal, sometimes with Cross taps), Cross / Circle mashing, a Start tap, idle, and chaos (random masks of everything but Start)</td></tr>
@@ -179,6 +200,9 @@
   <div class="cli"><code>cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::soak_smoke</code></div>
   <p>A long soak is report-only unless <code>LEGAIA_SOAK_STRICT=1</code>:</p>
   <div class="cli"><code>LEGAIA_SOAK_SEEDS=30 LEGAIA_SOAK_FRAMES=18000 LEGAIA_SOAK_JOBS=8 LEGAIA_SOAK_TAG=big cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::soak_long -- --nocapture</code></div>
+  <details class="disclosure" id="variables">
+    <summary>Environment variables: scenes, seeds, detector windows, reduction</summary>
+    <div class="disclosure-body">
   <table>
     <thead><tr><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -196,6 +220,8 @@
       <tr><td><code>LEGAIA_SOAK_REDUCE_LIVE</code></td><td>reduce a softlock with the pad live in its window: the neutral-pad control reduces a park on a stale screen to the same screen merely waiting for a press</td></tr>
     </tbody>
   </table>
+    </div>
+  </details>
   <p>The headless engine ticks far faster than real time, so a soak is bounded by the minimiser, not by the runs. Overflow and debug-assertion coverage comes from building the same test with those checks on, into its own target directory.</p>
 </section>
 
@@ -281,9 +307,10 @@
     <span class="see-also-label">Reference</span>
     <a href="determinism-replay.html">Determinism + replay</a>
     <a href="../subsystems/engine.html">Engine reimplementation</a>
-    <a href="../subsystems/script-vm-internals.html#engagement-and-the-system-script">Field / event VM</a>
+    <a href="../subsystems/script-vm-internals.html#engagement-and-the-system-script">Field VM</a>
     <a href="../subsystems/battle-action-exit-gates.html">Battle exit gates</a>
     <a href="full-game-ladder.html">Full-game ladder</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/soak-harness.md" target="_blank" rel="noopener">Full doc</a>
   </div>
 </section>
+<script src="../js/moved-ids.js"></script>

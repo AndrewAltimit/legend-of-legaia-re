@@ -679,11 +679,13 @@ impl LegaiaRuntime {
     /// is counted in `menu_cue_requests` either way, as
     /// [`Self::play_sfx_event`] counts it.
     pub fn play_menu_edge_blip(&mut self, edge: u16, start_closes_menu: bool) -> bool {
-        let sub = if self.menu.notice_held() {
-            None
-        } else {
-            self.play_menu_sub_session()
-        };
+        if self.menu.notice_held() {
+            return match self.menu.notice_blip(edge) {
+                Some(blip) => self.play_menu_blip(blip),
+                None => false,
+            };
+        }
+        let sub = self.play_menu_sub_session();
         let root = self
             .scene_host
             .session()

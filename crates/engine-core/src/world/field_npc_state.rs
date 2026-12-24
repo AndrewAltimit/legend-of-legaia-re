@@ -79,6 +79,12 @@ pub struct FieldNpcState {
     /// cannot be reached ([`legaia_engine_field::man_field_scripts::placement_talk_proxy_target`]).
     /// The probe admits the proxy's position and answers with the target.
     pub talk_proxies: std::collections::HashMap<u8, (u8, (i16, i16))>,
+    /// Talk proxies whose section turns the player to a placement ahead of
+    /// the hand-off: proxy slot -> the placement he faces.
+    pub talk_proxy_faces: std::collections::HashMap<u8, u8>,
+    /// Talk proxies whose section tests before it hands off, by proxy slot.
+    pub talk_proxy_gates:
+        std::collections::HashMap<u8, legaia_engine_field::man_field_scripts::TalkProxyGate>,
     /// Per-talkable-NPC spawn world position `(world_x, world_z)`, keyed by the
     /// same `slot` as [`crate::world::FieldNpcState::dialog`]. Populated at field-scene entry
     /// from the MAN actor placements. The interaction probe
@@ -235,6 +241,12 @@ pub struct FieldNpcState {
     /// The same for the player's walk or turn a talk parked on
     /// ([`legaia_engine_field::inline_dialogue::InlineDialogue::player_walk`]).
     pub(crate) talk_player_landed: Option<u64>,
+    /// The frame a talk proxy handed its touch to a speaker the actor walk
+    /// had already passed: the speaker's record starts on the next game
+    /// frame ([`World::drive_inline_dialogue`]).
+    ///
+    /// [`World::drive_inline_dialogue`]: crate::world::World::drive_inline_dialogue
+    pub(crate) talk_handed_at: Option<(u64, u8)>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
     /// Slots of [`Self::glide_legs`] a record that ended this tick handed
@@ -374,14 +386,15 @@ pub struct FieldNpcState {
     /// cue to the hosts; an op-`0x4B` sequence cue removes the entry, since
     /// what then plays is not one move. Cleared with the cue queue.
     pub clip_current: std::collections::HashMap<u8, u8>,
-    /// The NPC slots whose clip stands frozen since a model re-stage. The
+    /// The NPC slots whose clip stands frozen: `+0x5C = 0` since a model re-stage. The
     /// re-stage `FUN_80024E08` zeroes the move id `+0x5C`, and the clip
     /// consumer `FUN_800204F8` steps nothing while it reads `<= 0`
     /// (`blez a0,0x80020730` at `0x8002052C`), so the cursor `+0x68` and
     /// the clip pointer `+0x4C` keep what they held and the model draw
     /// `FUN_8001B964` poses the new mesh off them every frame
     /// (`lhu v0,0x68(s0)` / `lw s8,0x4c(s0)` at `0x8001BAC0`). The next
-    /// move a script writes releases it.
+    /// move a script writes releases it. A script's own move `0`
+    /// ([`crate::world::World::stop_npc_move`]) leaves the same words.
     pub clip_held: std::collections::BTreeSet<u8>,
     /// Each NPC cursor as it stood before the anim tick of the frame in
     /// [`Self::clip_cursors`] last stepped it, with that frame: the port
@@ -443,12 +456,12 @@ pub struct FieldNpcState {
     /// The frame's ambient streams wait behind the walk-on dispatch
     /// ([`crate::world::World::run_owed_field_npc_ambient`]).
     pub(crate) ambient_owed: bool,
-    /// The anim-control word `+0x62` an `A2` poke's own consumer call saw
-    /// (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
+    /// The anim-control word `+0x62` and the rate `+0x6A` an `A2` poke's own
+    /// consumer call saw (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
     /// bind at the cue drain: the bind's step runs under it, ahead of the
-    /// `AC` / `AB` ops the record runs after the poke
+    /// `AC` / `AB` / `4C 41` ops the record runs after the poke
     /// ([`crate::world::World::drain_field_anim_cues`]).
-    pub(crate) poke_flags: std::collections::BTreeMap<u8, u16>,
+    pub(crate) poke_flags: std::collections::BTreeMap<u8, (u16, i16)>,
     /// The bone count each animated NPC's clip was first bound with, keyed
     /// by placement slot - the count the hosts cut its mesh to. A re-target
     /// to a clip of another count is refused
@@ -512,6 +525,8 @@ impl FieldNpcState {
             dialog: std::collections::HashMap::new(),
             dialog_prologue: std::collections::HashMap::new(),
             talk_proxies: std::collections::HashMap::new(),
+            talk_proxy_faces: std::collections::HashMap::new(),
+            talk_proxy_gates: std::collections::HashMap::new(),
             positions: std::collections::HashMap::new(),
             entry_positions: std::collections::HashMap::new(),
             headings: std::collections::HashMap::new(),
@@ -530,6 +545,7 @@ impl FieldNpcState {
             rotate_legs: std::collections::BTreeMap::new(),
             landed_ticks: std::collections::BTreeMap::new(),
             talk_player_landed: None,
+            talk_handed_at: None,
             glide_legs: std::collections::BTreeMap::new(),
             glide_legs_handed: std::collections::BTreeSet::new(),
             models: std::collections::BTreeMap::new(),

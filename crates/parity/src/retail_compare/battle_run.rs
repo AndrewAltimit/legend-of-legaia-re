@@ -749,6 +749,22 @@ pub(super) fn run_battle(
     report.channels = ch;
 }
 
+/// The retail seats whose node mode word `+0x08` carries the near-camera ghost
+/// bits (`FUN_8004DC68`'s `0x83000000`) on the displayed pass, as
+/// `LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS`; `None` for a sidecar with no `tint` rows.
+pub(super) fn displayed_ghost_seats(tints: &[super::displayed_sidecar::TintRow]) -> Option<String> {
+    use legaia_engine_battle_vm::battle_action::GHOST_BITS;
+    let seats: Vec<String> = tints
+        .iter()
+        .filter(|t| t.mode & GHOST_BITS != 0)
+        .map(|t| t.seat.to_string())
+        .collect();
+    (!tints.is_empty()).then(|| match seats.is_empty() {
+        true => "none".to_string(),
+        false => seats.join(","),
+    })
+}
+
 /// The battle frame through `play-window --battle` (the fight's MAN row, or
 /// its formation cell where no row carries it), when the retail frame is not
 /// a fade.
@@ -1795,6 +1811,25 @@ pub(super) fn battle_image(
             legaia_engine_capture::camera_align::cam_pose_to_env(&p),
         ));
     }
+    // ... and the bodies that pass drew as near-camera ghosts, off the
+    // sidecar's `tint` rows.
+    if let Some(ghosts) = displayed_ghost_seats(&retail.displayed_tints) {
+        env.push(("LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS", ghosts));
+    }
+    // ... and where it drew them, off its `body` rows.
+    if !retail.displayed_bodies.is_empty() {
+        let bodies: Vec<String> = retail
+            .displayed_bodies
+            .iter()
+            .map(|b| {
+                format!(
+                    "{}:{}:{}:{}:{}:{}",
+                    b.seat, b.x, b.z, b.heading, b.clip, b.cursor
+                )
+            })
+            .collect();
+        env.push(("LEGAIA_SEAT_BATTLE_DRAWN_BODIES", bodies.join(",")));
+    }
     match crate::retail_compare_image::engine_frame_with(
         exe,
         opts.extracted,
@@ -1878,5 +1913,32 @@ mod shiny_patch_tests {
         assert!(is_shiny_seru_patch(Some("shiny-seru")));
         assert!(!is_shiny_seru_patch(Some("party swap")));
         assert!(!is_shiny_seru_patch(None));
+    }
+}
+
+#[cfg(test)]
+mod displayed_ghost_tests {
+    use super::displayed_ghost_seats;
+    use crate::retail_compare::displayed_sidecar::TintRow;
+
+    fn row(seat: u8, mode: u32) -> TintRow {
+        TintRow {
+            pass: 1,
+            seat,
+            lanes: 0x2008_0200,
+            mode,
+            blend: 0,
+            arm: 0,
+            colour: 0,
+            weight: 0,
+        }
+    }
+
+    #[test]
+    fn the_mode_word_names_the_ghosted_seats() {
+        assert_eq!(displayed_ghost_seats(&[]), None, "no rows, no seat");
+        assert_eq!(displayed_ghost_seats(&[row(4, 0)]).unwrap(), "none");
+        let rows = [row(0, 0x8300_0000), row(2, 0), row(3, 0x8300_0000)];
+        assert_eq!(displayed_ghost_seats(&rows).unwrap(), "0,3");
     }
 }

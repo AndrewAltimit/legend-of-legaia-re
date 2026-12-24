@@ -22,16 +22,12 @@
 use legaia_engine_battle::battle_tutorial::{TUTORIAL_ARM_FLAG, TutorialLesson};
 use legaia_engine_battle_menus::battle_flow::BattleFlowState;
 use legaia_engine_system::input::PadButton::{self, *};
-use legaia_engine_ui::ui_layout::audit::{self, FaultKind};
+use legaia_engine_ui::ui_layout::audit;
 use legaia_web_play::runtime::LegaiaRuntime;
 use std::collections::BTreeMap;
 
 /// The page's default preset, and the other wide one.
 const PRESETS: [&str; 2] = ["wide-large", "wide"];
-
-/// The battle item window's page count, two rows under a one-line prompt:
-/// see `engine-shell`'s `window_integrity_disc::ITEM_PAGE_COUNT`.
-const ITEM_PAGE_COUNT: [f32; 4] = [249.0, 34.0, 305.0, 42.0];
 
 const CANVASES: [(u32, u32); 4] = [(1790, 888), (1852, 908), (1920, 1080), (1366, 768)];
 
@@ -106,9 +102,6 @@ impl Page {
         for p in &placed {
             self.checked += 1;
             for f in audit::faults(p, settled) {
-                if f.kind == FaultKind::Overlap && f.before.contains(&ITEM_PAGE_COUNT) {
-                    continue;
-                }
                 let e = self
                     .faults
                     .entry(format!("{at} {:?}", f.kind))
@@ -270,6 +263,10 @@ fn walk(astray: bool, least_prompts: usize) {
     for i in 0..4 {
         p.until(BattleFlowState::TurnPrompt);
         assert_eq!(p.lesson().map(|l| l.raw()), Some(i as u8), "lesson {i}");
+        // Two of the stand-in's blows can fell a level-one Vahn, and a lost
+        // fight teaches no further lesson.
+        let lead = &mut p.rt.world_mut().actors[0].battle;
+        lead.hp = lead.max_hp;
         if astray {
             for r in refused[i] {
                 p.play(r);

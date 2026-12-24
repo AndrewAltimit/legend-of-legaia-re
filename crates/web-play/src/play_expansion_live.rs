@@ -433,6 +433,8 @@ impl LegaiaRuntime {
             let cg = &mut w.terrain.collision_grid;
             let n = g.len().min(cg.len());
             cg[..n].copy_from_slice(&g[..n]);
+            // A fight's return puts back the walls as they were latched.
+            w.terrain.latch_shipped_map();
         }
         true
     }

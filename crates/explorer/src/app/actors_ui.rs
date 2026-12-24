@@ -177,6 +177,25 @@ impl ActorsState {
         }
     }
 
+    /// Show the people of `place` in the list.
+    pub(crate) fn show_people(&mut self, lib: &Arc<crate::Library>, place: &'static str) {
+        self.list = Some(List::People);
+        self.people_filter.clear();
+        self.open_place(lib, place);
+    }
+
+    /// The places of `lib` with people in them whose name or scene label
+    /// holds `query`.
+    pub(crate) fn places_named(&mut self, lib: &crate::Library, query: &str) -> Vec<Place> {
+        let q = query.to_lowercase();
+        self.places
+            .get_or_insert_with(|| people::places(lib))
+            .iter()
+            .filter(|p| p.name.to_lowercase().contains(&q) || p.id.contains(&q))
+            .copied()
+            .collect()
+    }
+
     /// The party members and monsters of `lib` whose name holds `query`.
     pub(crate) fn named(&mut self, lib: &crate::Library, query: &str) -> Vec<(String, Pick)> {
         let q = query.to_lowercase();
@@ -409,11 +428,11 @@ impl App {
                             for r in rows.iter().filter(shown) {
                                 let sel = st.pick == Some(Pick::Monster(r.id));
                                 let text = format!(
-                                    "{:3}  {:<16} {:<7} HP {}",
+                                    "{:3}  {:<16} HP {:<5} {}",
                                     r.id,
                                     r.name,
-                                    r.badge.unwrap_or(""),
-                                    r.hp
+                                    r.hp,
+                                    r.badge.unwrap_or("")
                                 );
                                 let row = ui.selectable_label(sel, RichText::new(text).monospace());
                                 if row.clicked() {

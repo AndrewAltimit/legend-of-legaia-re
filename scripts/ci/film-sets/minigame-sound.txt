@@ -16,6 +16,9 @@
 #   fishing_reel    the same fight on retail's own frames: the reel's whirr and the rod's creaks
 #   fishing_break   a cast and a broken line, the same way
 #   fishing_menu    the pond's menu and the prize list
+#   fishing_leave   the pond's menu left for the overworld: the load, then the map's track
+#   slots_quit      the machine left: the casino's track plays across the load
+#   dance_leave     a song with no press, and the hall's judging behind the load
 baka minigame_baka_fighter_retail_attract baka 3000 30-33:START,CROSS@50+20 --shift 2
 slots minigame_slot_machine_retail_reels slots 1600 SQUARE/CIRCLE/CROSS@40+20 --shift 2
 slots_picker minigame_slot_machine_retail_reels slots 700 30-33:TRIANGLE,150-153:DOWN,180-183:DOWN,280-283:CROSS,480-483:CROSS --shift 2
@@ -26,3 +29,6 @@ fishing_catch minigame_fishing_retail_shore fishing 1800 - --policy
 fishing_reel minigame_fishing_retail_shore fishing 1240 - --policy --replay
 fishing_break minigame_fishing_retail_shore fishing 1080 - --policy fishing_snap --replay
 fishing_menu minigame_fishing_retail_shore fishing 500 30-33:TRIANGLE,60-63:DOWN,80-83:DOWN,100-103:DOWN,130-133:CROSS,200-203:DOWN,230-233:CIRCLE --shift 2
+fishing_leave minigame_fishing_retail_shore fishing 1300 30-33:TRIANGLE,60-63:DOWN,81-84:DOWN,99-102:DOWN,120-123:DOWN,159-162:CROSS --shift 2
+slots_quit minigame_slot_machine_retail_reels slots 1000 30-33:TRIANGLE,60-63:DOWN,90-93:CROSS --shift 2
+dance_leave minigame_dance_retail_ready dance 4800 CROSS@3540+40 --shift 3

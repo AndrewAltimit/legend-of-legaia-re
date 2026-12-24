@@ -106,6 +106,11 @@ impl World {
     ///
     /// REF: FUN_800204F8 (the re-point at `0x8002057C..0x800205A8`)
     pub(crate) fn play_object_prop_clip(&mut self, key: u16, clip: u8, flags: u16, rate: i16) {
+        // Move `0` binds nothing and stops the consumer (`0x8002052C`).
+        if clip == 0 {
+            self.hold_object_prop_clip(key);
+            return;
+        }
         let meta = self.props.bank.clip_meta(clip);
         let late = self.slice_after_prop_tick();
         // The move write a re-stage's hold waits on.
@@ -251,12 +256,18 @@ impl World {
         }
         let late = self.slice_after_prop_tick();
         if let Some(p) = self.object_prop_mut(key as u16) {
-            // A held clip's tick moved nothing this frame, so a release in
-            // a late slice still has the frame's step to take.
-            let released = p.anim.flags & legaia_engine_scene::field_env::ANIM_HOLD != 0
-                && changed & legaia_engine_scene::field_env::ANIM_HOLD != 0
-                && flags.1 & legaia_engine_scene::field_env::ANIM_HOLD == 0;
-            if late && released {
+            // A tick that moved nothing this frame leaves a late slice's
+            // change the frame's step to take: a released hold, or a clip
+            // resting on its clamped end that is turned round (`kor3`'s lift
+            // doors, `AB 03 07` over the end latch; the retail film has them
+            // a step in on the record's first pass).
+            use legaia_engine_scene::field_env::{ANIM_CLAMP, ANIM_END, ANIM_HOLD, ANIM_REVERSE};
+            let was = p.anim.flags;
+            let released = was & changed & ANIM_HOLD != 0;
+            let resting = ANIM_CLAMP | ANIM_END;
+            let turned = was & (resting | ANIM_HOLD) == resting
+                && changed & (ANIM_REVERSE | ANIM_CLAMP) != 0;
+            if late && (released || turned) {
                 self.props.late_ticks.push(key as u16);
             }
             let Some(p) = self.object_prop_mut(key as u16) else {
@@ -487,9 +498,10 @@ impl World {
         }
         ch.ctx.move_id = u16::from(clip);
         ch.ctx.local_flags = flags;
+        let rate = ch.ctx.field_6a;
         self.npcs.anim_cues.insert(slot, (1, clip, Vec::new()));
         self.npcs.poked_cues.insert(slot);
-        self.npcs.poke_flags.insert(slot, flags);
+        self.npcs.poke_flags.insert(slot, (flags, rate));
         self.script_npc_move(slot, clip);
         true
     }
@@ -631,7 +643,22 @@ impl World {
         let mut last = self
             .field_interact_probe_hit()
             .map(|(slot, at)| FieldInteractLink::Placement { slot, at });
-        let mut touch = last.is_some();
+        // A placement with no line of its own is a touch-class actor of the
+        // same walk, so a hit on it lets the post through to a later object:
+        // `jiji` `P1[8]` (`25 21 21`) stands on the weapon counter `P0[7]`,
+        // which is not of the class, and a press at the counter opens the shop.
+        let mut touch = last.is_some()
+            || self.channel_view().iter().any(|c| {
+                if c.object_bind || c.ctx.flags & 3 != 0 || c.ctx.flags & 0x4002_0000 == 0 {
+                    return false;
+                }
+                let (x, z) = u8::try_from(c.placement_index)
+                    .ok()
+                    .and_then(|slot| self.npcs.positions.get(&slot).copied())
+                    .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
+                (px - i32::from(x)).abs() < FIELD_INTERACT_BOX_HALF
+                    && (pz - i32::from(z)).abs() < FIELD_INTERACT_BOX_HALF
+            });
         for (i, c) in self.props.colliders.iter().enumerate() {
             if !c.solid || self.prop_collider_exempt(c) {
                 continue;
@@ -790,9 +817,8 @@ impl World {
                     }
                     let continuation = panel.picker().map(|pk| pk.continuation);
                     let held = HeldBox::after_picker_commit(panel, continuation);
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                    self.dialog.close_box(&held);
                     id.held_box = Some(held);
                     id.panel = None;
                     // The branch runs in the commit's own call, as after a
@@ -809,9 +835,7 @@ impl World {
                     id.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     id.held_box = Some(held);
                     id.panel = None;
                     end_prop_talk_at_post_box_byte(&mut id);
@@ -827,9 +851,7 @@ impl World {
                         id.pc = panel.pc;
                         let held = HeldBox::after_press(panel, post_page_byte(panel));
                         self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                        if held.collapses {
-                            self.dialog.pager_rest.collapse();
-                        }
+                        self.dialog.close_box(&held);
                         id.held_box = Some(held);
                         id.panel = None;
                         end_prop_talk_at_post_box_byte(&mut id);
@@ -920,6 +942,7 @@ impl World {
         let mut parked = false;
         // Where the record's own `23 <x> <z>` seated the prop this slice.
         let mut own_seat: Option<(i32, i32)> = None;
+        self.dialog.stepping_prop = true;
         {
             let mut host = FieldHostImpl { world: self };
             let mut budget = legaia_engine_field::inline_dialogue::INLINE_DIALOGUE_STEP_BUDGET;
@@ -1364,6 +1387,7 @@ impl World {
                 parked = true;
             }
         }
+        self.dialog.stepping_prop = false;
         // The landing's `+0x54` clear, after the slice (see the head).
         // REF: FUN_8003774C (0x80038008..0x80038028), FUN_8003BC08
         if leg_landed {
@@ -1797,6 +1821,14 @@ pub(in crate::world) fn step_npc_word_op(
     {
         return FieldStepResult::Advance { next_pc: id.pc + 3 };
     }
+    if b == 0xAD
+        && id.bytecode.get(id.pc + 2) == Some(&8)
+        && id
+            .npc_slot
+            .is_some_and(|caller| host.world.npc_clip_latch_behind(caller, slot))
+    {
+        return FieldStepResult::Halt { final_pc: id.pc };
+    }
     let Some(ci) = host
         .world
         .field_vm
@@ -1852,9 +1884,16 @@ pub(in crate::world) fn step_npc_word_op(
 /// The actor-word ops a prop run routes onto another placed object
 /// ([`World::cross_context_object_prop`]): the clip-control word `+0x62`
 /// (`2B` / `2C` / `2D`, `4C 35` / `4C 36`), the flag word `+0x10` (`31` /
-/// `32` / `33`), the rate `+0x6A` (`4C 41`), the move `+0x5C` (`22`) and the
-/// model `+0x64` (`4C 50`). Any other op on an object keeps the stand-in
-/// context.
+/// `32` / `33`), the rate `+0x6A` (`4C 41`), the move `+0x5C` (`22`), the
+/// model `+0x64` (`4C 50`) and the tests that read those words: the clip
+/// cursor (`4C 8C`, `+0x68`) and the bits of `+0x10` and `+0x62` (`4C A0`,
+/// `4C A1`). Any other op on an object keeps the stand-in context.
+///
+/// The tests are how a house shuts its street doors: the inner door's record
+/// ends on `CC <id> A0 00 05 00` / `26 1D 00` / `CC <id> 8C 18 00` for each,
+/// which skips the shutting run unless that door stands open (its exempt bit
+/// `+0x10 & 1` up). Asked of the inner door's own words the answer was always
+/// no, and the door the player came through stayed open behind him.
 ///
 /// The last two arms run on the resolved actor like the rest (`s5`:
 /// `0x801DEA88..0x801DEAB8`, `0x801E1818`). `korb3`'s two big switches re-stage a
@@ -1864,7 +1903,10 @@ pub(in crate::world) fn step_npc_word_op(
 fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
     match bytecode.get(pc).map(|b| b & 0x7F) {
         Some(0x22 | 0x2B..=0x2D | 0x31..=0x33) => true,
-        Some(0x4C) => matches!(bytecode.get(pc + 2), Some(0x35 | 0x36 | 0x41 | 0x50)),
+        Some(0x4C) => matches!(
+            bytecode.get(pc + 2),
+            Some(0x35 | 0x36 | 0x41 | 0x50 | 0x8C | 0xA0 | 0xA1)
+        ),
         _ => false,
     }
 }
@@ -1998,6 +2040,24 @@ impl World {
             .map(|a| a.cursor)
     }
 
+    /// Step the bank's player cursor at the player's own rate `+0x6A`
+    /// ([`crate::world::FieldLocomotion::player_clip_rate`]): retail has one
+    /// clip on one actor, and the port's end-latch spin reads this copy.
+    /// `bylon` `P1[47]` doubles the rate (`CC F8 41 20 ..`), bows Vahn with
+    /// `A2 F8 2D` and waits on `AD F8 08`.
+    ///
+    /// REF: FUN_800204F8
+    pub(crate) fn sync_player_script_clip_rate(&mut self) {
+        let rate = self.locomotion.player_clip_rate.max(1);
+        if let Some(clip) = self
+            .props
+            .bank
+            .actor_clip_mut(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET)
+        {
+            clip.rate = rate;
+        }
+    }
+
     pub(crate) fn bind_player_script_clip(&mut self, move_id: u8) {
         use legaia_engine_field::field_player_clip::ClipBank;
         let fallback = self.player_clip_frames_hint();
@@ -2020,6 +2080,7 @@ impl World {
             meta,
             fallback,
         );
+        self.sync_player_script_clip_rate();
         if let Some(id) = self.player_move_cue(&pick) {
             self.locomotion.player_move_cues.push(id);
         }
@@ -2869,6 +2930,20 @@ mod tests {
         }
         assert_eq!(door(&w).cursor, 6 * 16 - 1);
         assert_ne!(door(&w).flags & ANIM_END, 0);
+
+        // Turned round by a record's late slice, the resting clip still has
+        // the frame's step to take; one that is moving took it already.
+        w.clock.frame_step = 1;
+        w.props.late_slice = true;
+        w.field_vm.in_spawned_record_slice = true;
+        let at = door(&w).flags;
+        w.poke_object_prop_words(0, (at, (at | ANIM_REVERSE) & !ANIM_END), (12, 12));
+        w.tick_late_started_props();
+        assert_eq!(door(&w).cursor, 5 * 16 + 3);
+        let at = door(&w).flags;
+        w.poke_object_prop_words(0, (at, at & !ANIM_REVERSE), (12, 12));
+        w.tick_late_started_props();
+        assert_eq!(door(&w).cursor, 5 * 16 + 3);
 
         // The other record's prop stayed parked.
         let other = w.props.bank.props[&(2, 2)].anim;

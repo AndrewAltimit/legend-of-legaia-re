@@ -57,3 +57,34 @@ fn text_draws_translate_layout_to_screen_space() {
     assert_eq!(d0.src, (g0.atlas_x, g0.atlas_y, g0.width, g0.height));
     assert_eq!(d0.color, color);
 }
+
+/// A pixel centre on a texel boundary reads one texel whichever triangle of
+/// the quad covers it, and the nudge moves no other pixel.
+#[test]
+fn a_scaled_quads_boundary_pixels_read_one_side() {
+    use crate::renderer::texel_tie_nudge;
+    for (dst, src) in [
+        (56u32, 16u32),
+        (54, 12),
+        (27, 8),
+        (48, 16),
+        (15, 16),
+        (9, 9),
+    ] {
+        let tie = texel_tie_nudge(dst, src);
+        for px in 0..dst {
+            // Twice the centre's texel, in units of `1 / dst`: exact.
+            let twice = (2 * px + 1) * src;
+            let at = twice as f32 / (2 * dst) as f32;
+            let on_boundary = twice.is_multiple_of(2 * dst);
+            assert!(!on_boundary || tie > 0.0, "{dst}/{src} pixel {px}");
+            if tie > 0.0 {
+                // The rounding either triangle can be off by.
+                for err in [-5e-5, 5e-5] {
+                    let texel = (at - tie + err).floor() as u32;
+                    assert_eq!(texel, (twice - 1) / (2 * dst), "{dst}/{src} pixel {px}");
+                }
+            }
+        }
+    }
+}

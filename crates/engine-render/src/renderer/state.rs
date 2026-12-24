@@ -77,9 +77,9 @@ pub struct Renderer {
     pub(super) display_filter: std::cell::Cell<display_filter::DisplayFilter>,
     /// Whether a filtered native frame keeps whole-step scales.
     pub(super) display_filter_whole_steps: std::cell::Cell<bool>,
-    /// The SSAO enhancement's pre-pass, passes and targets, built on the
-    /// first frame it runs ([`Renderer::set_ssao`]).
-    pub(super) ssao_pass: std::cell::RefCell<Option<ssao::SsaoPass>>,
+    /// The SSAO enhancement's pre-pass, passes and targets; the
+    /// pipelines build with the renderer's others ([`Renderer::set_ssao`]).
+    pub(super) ssao_pass: std::cell::RefCell<ssao::SsaoPass>,
     /// Whether SSAO is on (default off).
     pub(super) ssao_on: std::cell::Cell<bool>,
     /// The 3D scene's texture filter ([`Renderer::set_texture_filter`]).
@@ -98,14 +98,14 @@ pub struct Renderer {
     pub(super) stage_links: stage_links::StageLinkPipes,
     pub(super) stage_key_target: std::cell::RefCell<Option<stage_links::StageKeyTarget>>,
     pub(super) stage_fx_from: std::cell::Cell<Option<usize>>,
-    /// The scene pipelines' group-2 layout (lights + shadow maps), kept for
-    /// the pipelines built after construction (the SSAO pre-pass).
-    pub(super) scene_lights_bgl: wgpu::BindGroupLayout,
     pub(super) instance: wgpu::Instance,
     pub(super) adapter_line: String,
     /// `None` while the platform holds the window back
     /// ([`Renderer::release_surface`]).
     pub(super) surface: Option<wgpu::Surface<'static>>,
+    /// Time spent waiting on the display and the graphics card since
+    /// [`Renderer::take_wait`].
+    pub(super) wait: std::cell::Cell<std::time::Duration>,
     /// What [`Renderer::set_window_overlay`] draws over the finished frame.
     pub(super) window_overlay: std::cell::RefCell<Option<window_overlay::WindowOverlayPass>>,
     pub(super) device: wgpu::Device,
@@ -143,9 +143,9 @@ pub struct Renderer {
     /// [`Self::vram_mesh_pipeline`] but binds [`Self::scene_uniforms_bgl`]
     /// at group 0 (with `has_dynamic_offset = true`) so a single render
     /// pass can draw N actors with one bind group + N dynamic offsets.
-    pub(super) scene_vram_mesh_pipeline: Pipe,
+    pub(super) scene_vram_mesh_pipeline: PerLook<Pipe>,
     /// Scene-layout twins of [`Self::vram_mesh_blend_pipelines`].
-    pub(super) scene_vram_mesh_blend_pipelines: [Pipe; 4],
+    pub(super) scene_vram_mesh_blend_pipelines: PerLook<[Pipe; 4]>,
     /// Lines pipeline shadowing the scene path (uses the scene-uniforms
     /// dynamic-offset layout). Used by [`Self::render`] when a `Scene`
     /// carries `overlay_lines`.
@@ -153,14 +153,14 @@ pub struct Renderer {
     /// Untextured vertex-colour mesh pipeline shadowing the scene path (same
     /// scene-uniforms dynamic-offset layout, no VRAM group). Draws a `Scene`'s
     /// `color_draws` (`F*`/`G*` props).
-    pub(super) scene_color_mesh_pipeline: Pipe,
+    pub(super) scene_color_mesh_pipeline: PerLook<Pipe>,
     /// PSX semi-transparency blend pipelines for
     /// [`Self::scene_color_mesh_pipeline`], one per ABR mode 0..=3 (see
     /// [`psx_blend`]). Unlike the textured blend pass there is no per-texel
     /// STP gate: an untextured ABE prim blends *all* its pixels, so the
     /// fragment entries just emit the interpolated vertex colour (mode 3
     /// pre-scaled by 0.25) and the fixed-function blend state does the rest.
-    pub(super) scene_color_mesh_blend_pipelines: [Pipe; 4],
+    pub(super) scene_color_mesh_blend_pipelines: PerLook<[Pipe; 4]>,
     pub(super) scene_uniforms_bgl: wgpu::BindGroupLayout,
     pub(super) scene_uniforms_bg: std::cell::RefCell<wgpu::BindGroup>,
     pub(super) scene_uniforms_buf: std::cell::RefCell<wgpu::Buffer>,
@@ -245,6 +245,9 @@ pub struct Renderer {
     /// Retail's 5-bit texture modulation on the 2D overlay
     /// ([`Self::set_ui_psx_tint`]). Default `true`.
     pub(super) ui_psx_tint: std::cell::Cell<bool>,
+    /// One texel a boundary pixel on the 2D overlay
+    /// ([`Self::set_texel_ties`]). Default `true`.
+    pub(super) texel_ties: std::cell::Cell<bool>,
     /// Count of [`Self::upload_vram`] calls; stamps each [`UploadedVram`]
     /// with a strictly-increasing generation (see
     /// [`UploadedVram::generation`]).
@@ -518,6 +521,7 @@ impl Renderer {
     /// `false` (smooth, full-precision modern rendering).
     pub fn set_psx_mode(&self, enable: bool) {
         self.psx_mode.set(enable);
+        self.prefer_look();
     }
 
     /// The game's own dither word (`_DAT_8007BA66`, field op `4C ED`), which
@@ -559,6 +563,7 @@ impl Renderer {
     /// against a PCSX-Redux capture. No effect off the native target.
     pub fn set_psx_texel_rule(&self, rule: PsxTexelRule) {
         self.psx_texel_rule.set(rule);
+        self.prefer_look();
     }
 
     /// The texel rule in force ([`Self::set_psx_texel_rule`]).
@@ -636,6 +641,13 @@ impl Renderer {
     /// colours apply either way.
     pub fn set_ui_psx_tint(&self, enable: bool) {
         self.ui_psx_tint.set(enable);
+    }
+
+    /// Read a scaled overlay quad's boundary pixels from one side in both its
+    /// triangles (`texel_tie_nudge`). Default `true`; a `--retail` session
+    /// turns it off. PSX mode never takes it.
+    pub fn set_texel_ties(&self, enable: bool) {
+        self.texel_ties.set(enable);
     }
 
     /// Read the overlay tint mode ([`Self::set_ui_psx_tint`]).
@@ -1414,7 +1426,7 @@ impl Renderer {
     /// `span_h` arms the GPU's polygon-size limit on top
     /// ([`legaia_render_kernels::prim_near_reject::gpu_span_rejected`]).
     pub fn set_prim_near_reject(&self, cut: Option<(f32, u32)>, span_h: Option<f32>) {
-        self.set_prim_near_reject_linked(cut, span_h, None);
+        self.set_prim_near_reject_linked(cut, span_h, None, Default::default());
     }
 
     /// [`Self::set_prim_near_reject`], with the `(sz_per_w, ot_shift)` a
@@ -1422,14 +1434,19 @@ impl Renderer {
     /// it runs no near reject (`link`, the overworld's
     /// `camera_frame::prim_link_scale`;
     /// [`legaia_render_kernels::prim_near_reject::shader_params_linked`]).
+    /// `reach`: the oversize primitives a frame that shows more than
+    /// retail's picture keeps
+    /// ([`legaia_render_kernels::prim_near_reject::keep_long`]).
     pub fn set_prim_near_reject_linked(
         &self,
         cut: Option<(f32, u32)>,
         span_h: Option<f32>,
         link: Option<(f32, u32)>,
+        reach: legaia_render_kernels::prim_near_reject::LongReach,
     ) {
-        self.prim_near
-            .set(legaia_render_kernels::prim_near_reject::shader_params_linked(cut, span_h, link));
+        use legaia_render_kernels::prim_near_reject as pnr;
+        let params = pnr::shader_params_linked(cut, span_h, link);
+        self.prim_near.set(pnr::keep_long(params, reach));
     }
 
     /// The GTE's register limits under PSX mode
@@ -1507,11 +1524,12 @@ impl Renderer {
         Ok(())
     }
 
-    /// How many of the render pipelines are built, of how many: a host whose
+    /// How much of the building of the game's render pipelines is done, of
+    /// how much, each counted by about how long it takes: a host whose
     /// renderer builds them ahead ([`Renderer::new`]) can show a loading
     /// screen until the two are equal instead of waiting in a draw.
     pub fn pipelines_built(&self) -> (usize, usize) {
-        self.pipe_keeper.built(PipelineTier::Scene)
+        self.pipe_keeper.built(PipelineTier::Battle)
     }
 
     /// [`Self::pipelines_built`] counting only the pipelines of `tier` and
@@ -1521,10 +1539,46 @@ impl Renderer {
         self.pipe_keeper.built(tier)
     }
 
+    /// What a process of its own needs to be told to fill the pipeline cache
+    /// for the game's window ([`Renderer::prepare_pipelines`]), or `None`
+    /// with nothing to do: this program has filled it for this screen format
+    /// and driver before, or there is no cache to fill (no directory named,
+    /// not Vulkan).
+    pub fn pipeline_needs(&self) -> Option<String> {
+        self.pipe_keeper.needs()
+    }
+
     /// The pixel size a [`TextOverlay`]'s draw rectangles are laid out in:
     /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
         self.surface_size()
+    }
+
+    /// How long [`Self::render`] has waited on the display and the graphics
+    /// card since the last call: the swapchain's acquire and present, where
+    /// a frame blocks when the card is behind. The rest of a frame's time is
+    /// the host's own. Always zero in a browser, whose frames never block.
+    pub fn take_wait(&self) -> std::time::Duration {
+        self.wait.take()
+    }
+
+    /// Run `f`, its time counted as waiting ([`Self::take_wait`]).
+    pub(super) fn waiting<T>(&self, f: impl FnOnce() -> T) -> T {
+        #[cfg(target_arch = "wasm32")]
+        return f();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let began = std::time::Instant::now();
+            let out = f();
+            self.wait.set(self.wait.get() + began.elapsed());
+            out
+        }
+    }
+
+    /// Hand `work` to the graphics card (`pipes::frame_lock`).
+    pub(super) fn submit(&self, work: impl IntoIterator<Item = wgpu::CommandBuffer>) {
+        let _driver = pipes::frame_lock();
+        self.queue.submit(work);
     }
 
     /// The graphics adapter, its backend and its driver.
@@ -1582,6 +1636,8 @@ pub(super) struct SortedOverlay {
     /// Its quad's triangles when it stages as one quad
     /// (`screen_prim::run_tris`); `None` draws it unmerged.
     pub tris: Option<legaia_render_kernels::screen_prim::QuadTris>,
+    /// It samples no texture: such quads merge whether or not they overlap.
+    pub untextured: bool,
     /// Its index in the under list's scene-sorted primitives, the order a
     /// frame with no blend pass draws them in.
     pub source: usize,

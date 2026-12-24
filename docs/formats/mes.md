@@ -12,6 +12,19 @@ MES is the container and text encoding for Legaia's dialog. A message is a strea
 | Parser | `crates/mes` (`legaia_mes`: `interp`, `dialog_box`, `picker`) |
 | Engine port | `crates/engine-dialog` (`dialog_window`, `dialog_pacing`, `dialog_picker_slide`, `dialog`), `crates/engine-field` (`inline_dialogue`) |
 
+## One line
+
+An invented line, decoded with `crates/mes`:
+
+```
+1F 47 6F 6F 64 20 64 61 79 2C 20 C1 00 2E 00 24
+|  G  o  o  d     d  a  y  ,     |     .  |  |
+lead                          party name  |  control byte: next page
+                              of member 0 end of line
+```
+
+The plain letters sit at their ASCII codes in the [dialog font](dialog-font.md). `C1 00` is replaced with the name when the line is drawn. If another line followed instead of `24`, it would go on the next row of the same page.
+
 ## Variants
 
 | Variant | Discriminator | Notes |
@@ -314,7 +327,7 @@ After `0x25` the idle state `1` draws nothing, so the box lasts the press's own 
 A post-page byte outside the table stores `9` like `0x48` (`li a2,0x9` at `0x801D8FE0`, stored before the byte is tested), so the box collapses; `0x4C FF`'s idle `7` clears the rows and still takes the box branch, so it leaves an empty frame up until the next line.
 
 A picker's commit dispatches the same way on its continuation byte (`0x801D9530..0x801D95A4`): it stores `0`, then `3` for a raw `0x24`, `9` for `0x48` or `6` for `0x4C FF`. `retock`'s innkeeper ends its stay offer on `2A .. 24`, so "Do you want to stay the night?" stays up, with no picker, through Vahn's nod on "Yes" (`A2 F8 04`, `AD F8 08`) until "Thank you!" loads beneath it.
-The port keeps the dismissed panel's rows as `InlineDialogue::held_box` / `CutsceneTimeline::held_box` (`OwnedDialogPanel::held_after_press`), until the next line for a `0x24` and for one tick otherwise, and both hosts draw it when no box is typing. The next line goes on in the same window (`OwnedDialogPanel::resumed_at_segment`): the dialog SM adds one to the idle `4` as it stores the line (`0x80039FDC..0x80039FF0`), and state `5` types beneath the held rows or scrolls first when they fill the window. The `0xA` collapse and the empty `7` frame are drawn for that one tick as the plain box; the collapse's clock is kept ([below](#between-two-boxes-the-collapse-and-the-rest)).
+The port keeps the dismissed panel's rows as `InlineDialogue::held_box` / `CutsceneTimeline::held_box` (`OwnedDialogPanel::held_after_press`), until the next line for a `0x24` and for one tick otherwise, and both hosts draw it when no box is typing. The next line goes on in the same window (`OwnedDialogPanel::resumed_at_segment`): the dialog SM adds one to the idle `4` as it stores the line (`0x80039FDC..0x80039FF0`), and state `5` types beneath the held rows or scrolls first when they fill the window. The empty `7` frame is drawn for that one tick as the plain box; the `0xA` collapse folds the box shut ([below](#between-two-boxes-the-collapse-and-the-rest)).
 
 The picker states are reached only through this press: a prompt that ends on a picker open byte waits in `0x19` with the advance hand like any other page, and the menu opens on the confirm. The stores of `0x11` / `0x13` / `0x15` / `0x17` at `0x801D9058..0x801D909C` are the only writers of those four states in the pager, and they sit behind `0x19`'s press test (`0x801D8FCC..0x801D8FD0`). The engine does the same: `OwnedDialogPanel` leaves a picker prompt waiting, `advance_page` (the press) opens the menu and the next confirm commits the choice. The `--simple-dialogue` fallback panel keeps an immediate open (`opening_menu_at_wait`), because its host has no page-turn press.
 
@@ -352,6 +365,8 @@ So the pager rests after every closed box, and a box a script opens inside the r
 A box opened with the rest run out types on its second call (state `2` on vsync 309, `0x0B` on 311 in the same film). A `0x24` continuation stores `3`, a `0x25` stores `0` and a `4C FF` stores `6` (`0x801D901C..0x801D903C`): none collapses and none rests, so the line behind a `4C FF` types on the second call in the box still up (`jouind` `P2[4]`, `bubu2` `P2[2]`). A `0x48` turn inside one conversation takes the same collapse and rest with its rows cleared. A picker's commit is the other way round: it stores `0` before it tests its continuation byte (`0x801D9548`), so it collapses and rests on a `0x48` continuation only, and the box after a `Yes` that continues on a label's `0x1F` (the Disco King's lesson offer, `koin3` `P2[5]`) loads at once; the port's `HeldBox::after_picker_commit`.
 
 Engine side: `legaia_engine_dialog::dialog_window::PagerRest`, held at `World::dialog.pager_rest`, takes one call a game frame from the world's tick; a press that closes a box (`HeldBox::collapses`) starts it, and while its call is the frame's no panel loads, types or reads a press. The `0x48` turn's own collapse stays inside `RowWindow`.
+
+`DialogState::closing_box` holds the box while it folds, so both hosts draw the collapse whether or not the talk that owned it still runs (`dialog_screens::dialog_snapshot`). At frame step 2 a three-row box goes out 45, 33, 20 and 8 pixels tall over eight vsyncs; the last is the two borders back to back, with no fill (`geremi` `P1[64]` on PCSX-Redux). No box folds under a battle or a menu session, whose overlays load over the pager's.
 
 A rested call is a return at the pager's head (`0x801D8630..0x801D864C`, to the epilogue `0x801D9C0C`), not a missing call, so a box the record opens inside the rest keeps the game frame's call grid through it and takes its first live call on the frame the rest runs out on. The port keeps that grid by running every pager call on a game frame ([below](#the-pager-on-the-game-frames)): `jouind` `P2[4]`'s second box opens in state `2` on vsync 1704, types from 1722 and waits from 1756 on retail and in the port. 
 

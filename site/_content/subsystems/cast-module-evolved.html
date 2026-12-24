@@ -1,0 +1,207 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; Gola Gola to Barra</div>
+  <h1>Cast modules: Gola Gola to Barra <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">Notes on four stronger summons: Gola Gola, Mushura, Aluru and Barra. For each, the notes say what the module does to the creature, the monsters, the camera and the effects, and which engine routine carries it. The words used here are under <a href="cast-module-rules.html#terms">terms</a>, and what the port&rsquo;s directors share is on <a href="cast-module-summon-directors.html">how summon directors work</a>.</p>
+</header>
+
+<!--SHARED:cast-notes-index:evolved-->
+
+<section class="doc-section" id="gola-gola">
+  <h2>Gola Gola</h2>
+  <span id="gola-gola-after-images"></span>
+  <p>Gola Gola strikes every living monster in the row, then shatters. The closing arms tint, hide and shatter (<code>World::apply_gola_gola_writes</code>):</p>
+  <ul>
+    <li>Arm <code>0xB</code> tints the creature (<code>+0x21C = 7</code>).</li>
+    <li>Arm <code>0xC</code> blanks the row (colour <code>0</code>, <code>+0x21C = 7</code>).</li>
+    <li>Arm <code>0xD</code> shows the row turned away from the caster and places the creature on <code>0x3FF</code>.</li>
+    <li>Arm <code>0xE</code> hides the creature and shatters it.</li>
+  </ul>
+  <p>Arm <code>0xB</code>'s pass also gives the attack clip its after-images. It stores the solo byte <code>1</code> into the creature record's fourth part entry, clip <code>3</code> (<code>lw v0,0x58(v0)</code> off the record <code>0x801C9358</code>, <code>sb s7,0x87(v0)</code> at <code>0x801F72FC</code>), over the disc's <code>0</code>. A <code>--ghost-trace</code> recording of <code>s8C</code> holds seat 7's ghosts at depths <code>2</code> and <code>4</code> from arm <code>0xC</code>'s rate ramp to the cast's end (<code>GOLA_GOLA_SOLO_FLAG</code>).</p>
+  <p>When arm <code>0xE</code> shatters the creature, its ghosts shatter with it (<a href="battle-actor-rendering.html#the-after-image-ghost-walk-fun_80049348">shattering bodies</a>). Drawn whole, they would appear across arm <code>0xE</code>'s shot as an olive copy of the body. The arm reads <code>.953</code> with them shattered and <code>.897</code> with them drawn whole. With both, <code>s8C</code> reads <code>.9605</code> against <code>.9601</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>Gola Gola's arm <code>0xD</code>.</strong> Its exit shot reads the yaw global back after the pass's own drift (<code>0x801F74F0..0x801F74FC</code>, the read at <code>0x801F7630</code>), so its yaw gap is zero and the drift of arm <code>0xE</code> runs on it (<code>gola_gola_direct</code>).</p>
+</section>
+
+<section class="doc-section" id="mushura">
+  <h2>Mushura</h2>
+  <span id="band-exits"></span>
+  <p>Mushura runs down the victim's lane, then chases the monsters around the stage and hits each one it reaches. The module has no other hit, so the band folds nothing for it. The chase's hits clamp to live HP and are what kills. Grades in this section are <code>disassembly</code> + <code>capture</code> unless noted.</p>
+  <span id="mushuras-victim-steps-back-before-the-stampede"></span>
+  <p>As the creature falls, Mushura pushes its victim a sixth of its body's width further away and turns it to face straight down the lane. The reaction to the first hit then slides it back along that line. Without both steps the victim stops short, and the creature reaches it as soon as its rampage begins and knocks it the other way.</p>
+  <span id="mushuras-rampage-picks-one-target-a-frame"></span>
+  <p>On each frame of the stampede the creature hits whatever it reaches, picks a new target at random if it has reached its current one, and turns toward it.</p>
+  <p>The port makes the pick once a frame too; picking on every display tick could change the target several times in a frame and send the creature elsewhere. A victim hit dead ahead also turns to the creature's right, not its left, so it is knocked the way retail knocks it.</p>
+  <p>As the creature lands, Mushura slows its idle to three quarters for the rest of the cast, which thins the dust it kicks up. With these three rules the port's Mushura draws retail's random numbers to the end of the cast, runs the same path and scores <code>.978</code>, against <code>.934</code> without them.</p>
+
+  <h3 id="opening-clip">Opening clip</h3>
+  <span id="mushura-seat-arm"></span>
+  <p>The seat arm increments the creature's <code>+0x1DC</code> right behind its installer call (<code>0x801F6E64..0x801F6E70</code>), over the clip bytes the installer zeroed. The new node's first tick therefore commits idle <code>0</code> at once, and the commit's decay raises the installer's rate <code>2</code> to <code>4</code>, as a bump an earlier cast left on the seat does. A retail recording holds seat 7's <code>+0x21D</code> at <code>4</code> from arm 6 on, the walk clip's cursor climbing <code>32</code> a pass.</p>
+  <p>At rate <code>2</code> the walk's effect frames (<code>FUN_801DEA50</code>'s pool spawns, <code>ra 0x801DEEA4</code> on a write watch of the master slots) would emit half the dust, and the cast's <code>rand()</code> stream would differ from retail's from arm 6. With the bump, the stream is within a word or two of retail's at the start of arms 7, 8 and 9.</p>
+  <p>The bump is bit 0 over the playing clip's own id, so the node's first tick advances and then commits idle <code>0</code> again (the cursor zero at <code>0x8004B064..0x8004B068</code>). The seat pass ends on cursor <code>0</code>, as the recording's first creature row reads.</p>
+  <p>A commit path that takes no staged byte equal to the playing clip would put the walk a pass ahead; <code>World::run_seat_pass_node_tick</code> makes the rewind. With both the <code>0x8D</code> film reads <code>.934</code> against <code>.931</code> (arms 6..8 <code>.98</code> to <code>.999</code>).</p>
+
+  <h3 id="run-and-fall">Run and fall</h3>
+  <span id="mushura-idle-rate"></span>
+  <p><code>World::apply_mushura_run</code> carries the creature's fall and spin down the victim's lane in arms 6..8:</p>
+  <ul>
+    <li><p><strong>Victim.</strong> Arm 6's pass steps it back a sixth of its body radius (<code>*(+0x22C)[+0x58] / 6</code> into <code>+0x38</code>, the <code>0x2AAAAAAB</code> divide at <code>0x801F6FB0..0x801F7000</code>: <code>112</code> on Gobu Gobu's <code>672</code>).</p><p>Arm 7's pre-hit turns it down the lane (<code>+0x46 = 0x800</code> at <code>0x801F7254</code>, whatever it staged). The reaction staged there (clip 4, then 5) then slides it straight back to <code>z = 426</code> before arm 9's <code>+0xCA</code>, as a retail RAM image holds it.</p></li>
+    <li><strong>Banking.</strong> The fall of arms 7 and 8 banks the creature, <code>-sin(word * 32) / 8</code> (<code>0x801F70A8..0x801F70D4</code>), level on arm 8's pass.</li>
+    <li><p><strong>Idle rate.</strong> Arm 8's pass writes <code>3</code> into the rate byte <code>+0x78</code> of the entry the creature's cast record <code>0x801C9348[4]</code> points at from <code>+0x4C</code> (<code>0x801F7324..0x801F7338</code>), idle <code>0</code>'s.</p><p>The entry is archive RAM, so every later commit keeps the byte, and from arm 9 on the idle advances <code>24</code> a pass instead of <code>32</code>, as the recording's cursors read. Its walk dust (<code>FUN_801DEA50</code>) falls with it. Without the store the cast emits seven more dust spawns in arm 9, <code>19</code> <code>rand()</code> words, and every later draw of the cast is offset from retail's.</p></li>
+    <li><strong>Tint.</strong> Arm 9's pass points the creature at its target and sets the soft-red word. Arm <code>0xA</code> sets the steady red word with the additive mode word <code>+0x08 = 0x81000000</code>, cleared on arm <code>0xB</code>'s pass.</li>
+  </ul>
+
+  <h3 id="chase">Chase</h3>
+  <span id="mushura-run"></span><span id="mushura-reach"></span><span id="mushura-chase-once-a-pass"></span>
+  <p>In arm <code>0xC</code> each monster in reach with no clip playing takes a quartered roll, and the creature closes on a target, replacing it with another once in reach: <code>do t = rand() % 4 + 3 while t == old</code> (<code>0x801F7ABC..0x801F7AE8</code>), over the four monster seats whether or not a monster is there.</p>
+  <p><strong>Once a pass.</strong> The hit loop, the change of target and the turn run once on the pass's opening tick, the turn by the pass's own frame step. A <code>--watch</code> of the target word <code>0x801F8154</code> reads one store a pass, the seats <code>5, 3, 5, 4</code> and then <code>3</code> held for ten passes. Run on each of a pass's one-vsync ticks, an empty seat would come up several times a pass.</p>
+  <p><strong>Turn.</strong> The bearing reads the target's body pair <code>+0x3C</code> / <code>+0x40</code> (<code>0x801F7B18</code>). The facing moves <code>(step * scalar) &lt;&lt; 3</code> and holds when within that of the bearing rather than snapping (<code>0x801F7B8C..0x801F7C24</code>). The creature banks <code>+0x48</code> by <code>step * scalar</code> toward the turn, clamped at <code>-0x100</code> / <code>0x100</code> and levelled on the bearing (<code>0x801F7BC4..0x801F7D10</code>), and arm <code>0xD</code> levels it (<code>0x801F7DBC..0x801F7E64</code>).</p>
+  <p><strong>Reach.</strong> The test is <code>FUN_8004E2F0(7, seat)</code>, whose attacker size is seat 7's record <code>0x801C9348[4]</code>, the cast record the seat arm copied in (<code>32</code> for Mushura in a retail RAM image). A monster is in reach under <code>3 * (32 + size) / 5 * 16</code>.</p>
+  <p>A chase target on an empty seat reads its body pair as <code>(0, 0)</code> and, through the seat's null record pointer, its size from RAM <code>0x1F</code>, which holds <code>0x81</code> in every retail image. It is therefore in reach from anywhere near the field and is replaced on the next pass, so the creature keeps chasing the row (<code>World::mushura_chase</code>).</p>
+  <p><strong>Struck body.</strong> The victim turns a quarter off the creature by the bearing onto its body pair <code>+0x3C</code> / <code>+0x40</code> (<code>0x801F79F8</code>). A body dead ahead (<code>bne a0,s1</code> at <code>0x801F7A40</code> not taken) draws one <code>rand()</code> it never reads and takes <code>+0xC00</code>, the side that a bearing past the creature's own takes (<code>0x801F7A48..0x801F7A60</code>).</p>
+  <p>A <code>--range-trace</code> recording reads Gobu Gobu's facing <code>0xC00</code> off the first hit, which finds it straight down the creature's line. The port draws the <code>rand()</code> and takes <code>+0xC00</code> too. Turned <code>0x400</code> without the draw, its knock-back would walk it the other way, and the chase would read it in reach on different passes from retail.</p>
+  <p><strong>Fire trail.</strong> Each pass of the chase creates a trail disc on the creature it has just banked (<code>sh v0,0x48(s4)</code> at <code>0x801F7D10</code>, then <code>addiu a1,s4,0x44</code> / <code>jal 0x80021B04</code> at <code>0x801F7D68..0x801F7D74</code>). The creature anchor's <code>a1</code> is the seat's whole angle trio <code>+0x44..+0x48</code>, so every disc keeps that pass's bank for its life: a <code>--retail-parts</code> recording holds each at <code>+0x28 = 0x100</code> or <code>0xF00</code> through the turns.</p>
+  <p>Placed on the facing alone, the discs would lie flat and the trail would be wider and brighter than retail's. Any record a module creates on <code>creature + 0x34</code> / <code>creature + 0x44</code> takes the pitch and roll with the facing (<code>World::stage_module_arm_spawns</code>).</p>
+  <p>With the per-pass chase, the struck body's turn and the idle rate, the <code>0x8D</code> film holds retail's stream to the end of the cast and reads <code>.978</code> against <code>.934</code> (arm 9 <code>1.000</code> against <code>.975</code>, arm <code>0xC</code> <code>.954</code> against <code>.797</code>).</p>
+
+  <h3 id="closing-shot">Closing shot</h3>
+  <span id="mushura-arm-d"></span>
+  <p>Arm <code>0xD</code> frames every pass on the focus pair <code>0x80089118</code> / <code>0x80089120</code> itself, the camera's own focus, so the focus holds where arm <code>0xC</code>'s last glide left it. Framed on the creature instead, the focus would move from <code>(720, 262)</code> to <code>(817, 520)</code> through the arm. Held, the <code>0x8D</code> film's camera error reads <code>0</code> px against <code>21.0</code>, image <code>.984</code> against <code>.978</code>. Port: <code>ModuleCamState::live_focus</code>. Grade <code>capture</code> + docs (the focus trio, <a href="battle-action-helpers.html">battle action helpers</a>).</p>
+  <p>Arms 0 and 1 show the latched victim the band's freeze hid (<code>World::apply_mushura_writes</code>).</p>
+</section>
+
+<section class="doc-section" id="prot-0916-aluru">
+  <h2>Aluru (PROT 0916)</h2>
+  <p>Aluru assembles from shards and fires a horizontal beam of light. One roll decides whether the beam kills the victim outright or damages it. Port: <code>cast_module_camera::aluru_direct</code> carries the whole chain (<code>ModuleProfile::director_body</code>, hit arm <code>0x12</code>): the gates on the band word, every shot and the arms 5 / 6 yaw drift, the captions, the spawn calls of arms 3, 4, 9 and 14, the creature's assembly and the band spread.</p>
+  <p>The victim of Aluru's instant kill does not flinch. On the kill path the module never rolls the hit, so the victim plays no reaction and gains no spirit.</p>
+
+  <h3 id="kill-roll">Kill roll</h3>
+  <span id="arm-0-the-verdict"></span><span id="the-two-ways-the-cast-ends"></span><span id="port"></span>
+  <p>Arm <code>0</code> draws the verdict into <code>0x801F9010</code> (<code>0</code> kills): <code>rand() % (0x11 - level) &lt; 8</code> kills, where <code>level</code> is the caster's level for the spell. A scripted fight (<code>ctx[+0x287]</code>) against a record with <code>+0x20</code> set skips the draw and never kills, unless the victim carries <code>+0x16E</code> bit <code>4</code>. <code>World::draw_aluru_verdict</code> draws it once per cast on the world's <code>rand()</code> stream, with Nighto's skip rule.</p>
+  <p><strong>Kill.</strong> The path runs over three arms:</p>
+  <ul>
+    <li><strong>Arm <code>0</code></strong> trains the spell. It adds <code>0xC</code> to the caster's XP word for the cast spell (<code>+0x5D0</code> off <code>0x80084140</code>, <code>0x801F6E7C..0x801F6E88</code>; the slot the <code>+0x13D</code> search found, <code>0x20</code> when it found none) unless the special-battle word <code>_DAT_8007BAC0</code> is up. The kill waives the fold, so this is the cast's whole gain. On an unlearned spell it is what the level check at <code>0x36</code> levels on, raising the "magic level increased" banner.</li>
+    <li><strong>Arm <code>0x11</code>'s leaving pass</strong> zeroes the victim's HP (<code>0x801F7E14</code>) and adds one to the caster's record <code>+0x9C</code> (<code>0x801F7E48..0x801F7E58</code>). It composes the "has been annihilated" line from the victim's name <code>+0x1BC</code> and the overlay string at <code>0x801F8FEC</code> into <code>0x801F9014</code> (<code>FUN_8003CA78</code> / <code>FUN_8003CAC4</code> at <code>0x801F7E54</code> / <code>0x801F7E64</code>), with <code>0x800774AC</code> pointed at it.</li>
+    <li><strong>Arm <code>0x13</code></strong> breaks the victim up (<code>+0x1BA += 2 * frame * scalar</code>, <code>0x801F81AC</code>). As it ends it stores <code>0xFF</code> and raises banner element <code>0x5B</code> (<code>FUN_801D8DE8(0x5B, 0)</code> at <code>0x801F87BC</code>, <code>ctx[+0x18] = 0x5B</code>). A retail Done band shows the line under the magic-level banner.</li>
+  </ul>
+  <p>The line and the tally are ported (<a href="cast-module-rules.html#instant-kills-records-and-result-lines">instant kills</a>). <code>World::apply_summon_body_writes</code> makes the kill path's HP and colour-word stores and waives the fold.</p>
+  <p><strong>Damage.</strong> The path rolls <code>FUN_801DD0AC(0x12, 7, victim)</code> as arm <code>0x12</code> leaves for <code>0x13</code> (<code>0x801F85A8</code>), steps on to arm <code>0x14</code>, and stores <code>0xFF</code> once the victim has settled.</p>
+
+  <h3 id="the-beam">The beam</h3>
+  <span id="arm-15-the-wash-the-records-the-creature-hidden"></span><span id="arms-0x11-to-0x13-the-beam-of-light"></span>
+  <p>The tick draws the beam inline (<code>0x801F7E74..0x801F8548</code>) as four full-width <code>0x3B</code> <code>POLY_G4</code>: a white core line at <code>y = 0x70</code>, with a green-tinted band above and below it and a yellow one either side. All four are under ABR 1, by a <code>SetDrawMode</code> of tpage <code>0x3F</code> linked after them at the same entry, the framing depth <code>ctx[+0x6D0] &gt;&gt; 3</code>.</p>
+  <p>Arm <code>0x11</code> draws them once at rest on the pass its <code>ctx[+0x6D8]</code> drain runs out. Arms <code>0x12</code> and <code>0x13</code> grow that word by <code>rate * speed</code> a pass and draw them every pass spread by <code>(i16)ctx[+0x6D8] / 24</code> rows, until it passes <code>192 * speed</code> (<code>capture</code>: arm <code>0x12</code> 35 vsyncs, <code>0x13</code> 160).</p>
+  <p>The victim appears as a dark figure in front of the glow, because it is nearer than the framing depth and draws after the bands. The port tests the bands at that entry's depth (<code>cast_aluru::aluru_band_prims_linked</code>). Drawn over the finished scene they would wash the victim out: arm <code>0x12</code> then reads <code>.972</code> and arm <code>0x13</code> <code>.969</code> on the <code>0x8E</code> film. <code>World::aluru_band_draw</code> hands the spread to <code>legaia_render_kernels::cast_aluru</code> in both hosts' screen layers.</p>
+
+  <h3 id="band-word">Band word</h3>
+  <span id="arms-3-and-4-hold-the-band-in-0x35"></span>
+  <p>Aluru's arms 3 and 4 run in the band's state <code>0x35</code>, because arm 3's countdown is the band word itself. The pass that finds the drive idle stores <code>ctx[+0x6D8] = scalar * 20</code> (<code>0x801F703C</code>), and arm 4 drains it by <code>step * scalar</code> (<code>0x801F7058..0x801F7064</code>) on top of the action SM's own <code>step</code> a pass.</p>
+  <p><code>0x35</code> re-reads the word after the stager call and leaves only once it is negative, so retail enters <code>0x36</code> on the pass arm 5 opens (<code>160</code>, <code>133</code>, .. <code>25</code>, then <code>-2</code> at step <code>3</code> on the <code>0x8E</code> film).</p>
+  <p>PROT 0916 therefore shares the word with the SM (<code>BAND_WORD_MODULES</code>, <a href="cast-module-camera.html#summon-band-camera">the band word</a>). With the countdown on the director alone the SM's word would be <code>0</code> from arm 3 on, and the band would leave for <code>0x36</code> on arm 4's first pass.</p>
+  <p>That also gives arm 4 another frame-step key: it would run a vsync a pass where retail runs step <code>3</code>, and its white flare (<code>0x801F8B3C</code>) would stop at level <code>4096</code> where retail's last pass reaches <code>4864</code>. On <code>--retail-steps --rand-track</code> arm 5 reads <code>.979</code> against <code>.662</code> and the film <code>.978</code> against <code>.930</code> (plain <code>.965</code> against <code>.942</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="assembly">Assembly</h3>
+  <span id="arm-4-the-assembly"></span>
+  <p><strong>Stores on arm 4.</strong> Arm 4's leaving pass seats the creature (<code>jal 0x801F19EC</code> at <code>0x801F7074</code>) and sets it up to form out of shards from the floor up:</p>
+  <ul>
+    <li>Colour word <code>+0x04 = 0x3FFFFFFF</code>, blend <code>+0x0C = 0x1000</code> and <code>+0x21C = 0xFF</code> (<code>0x801F70AC..0x801F7134</code>), so every lane is at <code>0x3FF</code> and the tint pass draws the shards white.</li>
+    <li>Its node's deformation byte <code>+0x6D = 1</code> (<code>sb t3,0x6d(v0)</code> at <code>0x801F71B8</code>, <code>t3</code> the <code>1</code> the prologue spills to <code>sp+0x3C</code>).</li>
+    <li>That row of the table <code>0x8007BE60</code> (<code>0x801F71BC..0x801F71D8</code>): offset <code>(0, 0, 0)</code>, <code>+6 = -0x800</code>, flags <code>0xC</code>. This is the view-Y sweep with shrink that PROT 0912 re-forms Freed under, its front starting twice as far down (<a href="renderer.html#shatter">renderer</a>).</li>
+    <li>The shatter word <code>+0x1BA = 0x800</code>, drained to <code>0x400</code> and <code>0</code> through arms 5 and 6.</li>
+  </ul>
+  <p>Arm 6's exit drops <code>+0x21C</code> (<code>sb zero,0x21c(s2)</code> at <code>0x801F7430</code>), which hands the white word back to the tint ease. The host can seat the creature's mesh after arm 4's pass, so the port applies the stores on the first pass of arms 4..6 the seat exists on (<code>World::apply_aluru_seat_writes</code>). Ahead of the seat, the installer's reset would undo them.</p>
+  <p>On <code>party_basic_attack_vs_gobu_gobu</code> <code>0x8E</code>, arms 5 and 6 read <code>.701</code> / <code>.731</code> with row 1 and <code>.684</code> / <code>.682</code> with the default row, whose shards are strewn over the screen.</p>
+  <p><strong>Palette.</strong> The white beyond the colour word's doubling is the creature's own palette. Arm 4's four spawn records (<code>0x801F8F4C..0x801F8FC4</code>) are mode-3 CLUT cyclers over <code>(0..0x50, 486)</code> with saturation <code>-181</code> and value <code>+181</code> (retail <code>parts.csv</code>), and a retail RAM / VRAM read on arm 5 holds that row near white (<code>(208..248)</code> grey ramps where arm 6's end reads <code>(104..152)</code>).</p>
+  <p>Row <code>486</code> is the creature's because the seat installer always uploads its pool into battle texture slot 2 (<code>li a3,0x2</code> in <code>jal 0x80055468</code>'s delay slot, <code>0x801F1D14</code>; <a href="../formats/summon-readef.html#actor-record-slot">summon-readef</a>). The port seats the creature in slot 2 too, and arms 5 and 6 read <code>.753</code> / <code>.811</code>. In the first slot past the monsters' the cyclers would whiten an empty row.</p>
+  <p><strong>Victim on a kill.</strong> The kill path's arm <code>0x11</code> pass rewrites that row as offset <code>(0, 0, -0x200)</code> with the same front and flags and points the victim's node at it (<code>0x801F7DD8..0x801F7E0C</code>), so the victim also comes apart from the floor up.</p>
+
+  <h3 id="back-off">Back-off</h3>
+  <span id="arm-14-backs-the-creature-off"></span>
+  <p>From arm 15 on the creature walks backward. Arm 14's leaving pass writes <code>-16</code> into the creature's running clip entry (<code>lw v0,-0x6CA8(v0)</code> / <code>lw v1,0x50(v0)</code> / <code>sh v0,0xc(v1)</code> at <code>0x801F7994..0x801F79A8</code>), beside its fade spawn and the <code>scalar * 55</code> countdown; the disc's speed is <code>0</code>. A negative root speed steps every pass with no range test (<code>bltz</code> at <code>0x80047D3C</code>).</p>
+  <p>A <code>--watch</code> of its <code>+0x38</code> on the <code>0x8E</code> film reads only the anim tick's root-motion store (<code>0x80047DC0</code>), <code>-24</code> a step-<code>3</code> pass, <code>z</code> <code>-2307</code> to <code>-3075</code> over arms 15..18. <code>World::apply_aluru_seat_writes</code> makes the store. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="seats-and-fades">Seats and fades</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Arm</th><th>Writes</th></tr></thead>
+    <tbody>
+      <tr><td>4</td><td>The victim that the band hid gets <code>+0x21C = 0</code> (<code>sb zero,0x21c(s3)</code> at <code>0x801F71E0</code>, <code>s3</code> the caster's <code>+0x1DD</code> seat)</td></tr>
+      <tr><td>7</td><td>The victim's neutral word (<code>0x801F74C0..0x801F74D0</code>), so the far shots of arms 13 and 14 hold it in frame</td></tr>
+      <tr><td>15</td><td>Parks the held fade over the blast at <code>ctx[+0x102C]</code> (<code>0x801F7BC4..0x801F7C24</code>), ends the three arm-14 records through their handles (<code>0x801F7B24..0x801F7B64</code>) and hides the creature</td></tr>
+      <tr><td><code>0x11</code></td><td>The victim on rate <code>1</code> and the flat <code>0xC8</code> tint (the grey silhouette), turned to the creature's facing plus <code>0x800</code>; arms <code>0x12</code> / <code>0x13</code> hold that while its clip is <code>0</code></td></tr>
+      <tr><td><code>0x12</code>, damage path</td><td>The victim on rate <code>2</code>, impact <code>2</code>, <code>+0x21C = 0</code>, beside the roll</td></tr>
+      <tr><td><code>0xFF</code></td><td>Hides the victim</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Arms <code>0x12</code> and <code>0x13</code> share their tail. Its end sits behind <code>word &gt; 3 * scalar &lt;&lt; 6</code> (<code>slt</code> at <code>0x801F86AC</code>), so the kill of the parked fade and the <code>0x1E</code>-frame white fall that replaces it run only on arm <code>0x13</code>'s last pass.</p>
+
+  <h3 id="not-carried">Not carried</h3>
+  <p>The arm <code>0x14</code> framing focuses the victim's seat rather than its <code>+0x3C</code> / <code>+0x40</code> pair. Arm <code>0xFF</code>'s hide on a living victim is not carried, because the write that shows it again is not read.</p>
+</section>
+
+<section class="doc-section" id="barra">
+  <h2>Barra</h2>
+  <p>Barra flies up through the sky with its victim, turns over with it and dives back at the arena.</p>
+
+  <h3 id="barras-victim">Victim</h3>
+  <span id="barra-seat-writes"></span>
+  <p>PROT 0917 carries its victim up, round and down with the creature, and the engine applies those writes beside the director (<code>World::apply_barra_writes</code>). Below, <code>w</code> is the module word <code>0x801F934C</code> and <code>drop</code> the word at <code>0x801F935E</code>; in the disassembly <code>s3</code> is the victim and <code>s4</code> the creature.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Arm</th><th>Writes</th></tr></thead>
+    <tbody>
+      <tr><td>4 (pass)</td><td>Saves the victim's pose and facing and places it on the stage origin</td></tr>
+      <tr><td>5 (pass)</td><td>Stores <code>0x801F935E = trunc(victim[+0x3E] * 4 / 3)</code> and shows the creature at <code>(0, drop - 0x1000, -0x2000)</code></td></tr>
+      <tr><td>6</td><td>Flies the creature on an arc (<code>sin((w &lt;&lt; 11) / 160) - 0x1000</code> up, <code>(w &lt;&lt; 14) / 160 - 0x2000</code> out) while <code>w &lt;= 0xA0</code>, the victim on it from <code>0x51</code>; its pass sets the victim <code>drop</code> under the creature and halves the victim's rate (<code>0x801F7338</code>)</td></tr>
+      <tr><td>9</td><td>Turns both round a circle, <code>z = 2 sin 8w</code>, <code>y = cos 8w - 0x1000</code>, the victim <code>drop</code> off it along the radius, both pitched <code>+0x44 = 8w</code>; its pass leaves them at <code>y = -0x800</code>, pitched <code>0xC00</code> into the dive</td></tr>
+      <tr><td><code>0xB</code></td><td>Lowers both <code>8 p</code> a pass; its pass tints both green (<code>+0x21C = 8</code>, the presentation tick's arm 8) and cuts onto the creature (focus <code>z = 2 drop</code>)</td></tr>
+      <tr><td><code>0xC</code> (pass)</td><td>Holds both at <code>y = -0x2000</code>, removes the tint, and doubles the creature's rate <code>+0x21D</code> (<code>sll v1,v1,1</code> at <code>0x801F7B84</code>), so clip <code>3</code> runs out into clip <code>4</code> in time</td></tr>
+      <tr><td><code>0xD</code></td><td>Drops the victim <code>16 p</code> a pass to the ground and flies the creature on <code>y = trunc(15 sin 12w / 8) - 0x2000</code>, <code>z = 0x1000 - 2 drop - cos 12w</code>, pitch <code>12w + 0xC00</code>; the landing restores the victim's rate (<code>0x801F7EA4</code>)</td></tr>
+      <tr><td><code>0xE</code></td><td>Continues the creature's flight</td></tr>
+      <tr><td><code>0xF</code></td><td>Draws the creature off, and on its pass puts the victim back on its saved seat and facing</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Arm <code>0xF</code> also runs the target-size framing <code>FUN_801F0348</code> on every pass (<code>jal</code> at <code>0x801F805C</code>) before its shot reads <code>ctx[+0x6D0]</code> and frames the victim's display pair. The pitch is <code>BattleActor::render_pitch</code>, composed by both hosts as <code>Rx(-pitch)</code> outside the facing (the frame flip conjugates it).</p>
+
+  <h3 id="barras-sky">Sky</h3>
+  <p>From arm 7 on, the sky behind Barra scrolls. Arm 6's pass starts the colour wash in scanline mode <code>1</code> (<code>0x801F73D0..0x801F7400</code>, height <code>8</code>, no wobble, alpha <code>0x80</code>), so the sky is the uploaded page resampled line by line from an origin that moves. The tick keeps two words, <code>u</code> at <code>0x801F9360</code> and <code>v</code> at <code>0x801F9362</code>, which arm 0 zeroes and the arms move with <code>p</code>:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>Every pass</th><th>On the pass</th></tr></thead>
+    <tbody>
+      <tr><td>7</td><td><code>v += 4p</code>, <code>u -= p</code> (<code>0x801F7484..0x801F74A8</code>)</td><td></td></tr>
+      <tr><td>8</td><td><code>u -= p</code> (<code>0x801F75A0</code>)</td><td><code>v = 0x2000</code>, <code>u -= 0x6000</code> (<code>0x801F7650..0x801F7664</code>)</td></tr>
+      <tr><td>9</td><td><code>v -= 4p</code> (<code>0x801F76A8..0x801F76BC</code>)</td><td></td></tr>
+      <tr><td><code>0xA</code></td><td><code>v -= 2p</code> (<code>0x801F7800..0x801F7818</code>)</td><td></td></tr>
+      <tr><td><code>0xB</code></td><td><code>v -= p</code> (<code>0x801F78B0..0x801F78BC</code>)</td><td><code>v = 0</code>, <code>u -= 0x6000</code> (<code>0x801F793C..0x801F794C</code>)</td></tr>
+      <tr><td><code>0xC</code></td><td><code>v += 8p</code> while the wash alpha it ramps down lasts (<code>0x801F7AEC..0x801F7AFC</code>)</td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The tick epilogue (<code>0x801F8230..0x801F82A0</code>) stores <code>u &gt;&gt; 8</code> as the wash's start <code>u</code> <code>ctx[+0x285]</code> and <code>v &gt;&gt; 8</code>, clamped to <code>0..=0x20</code>, as its start row <code>ctx[+0x286]</code> on every busy pass, and the Done arm stores both <code>0</code>.</p>
+  <p>The words are register arithmetic the presentation decode cannot fold, so the port carries them by hand (<code>cast_module_camera::barra_backdrop_scroll</code>). Drawn from <code>(0, 0)</code> throughout, the sky would not move, and arms 7 to <code>0xB</code> of the Gobu Gobu film (<code>0x8F</code>) read <code>.75</code> to <code>.92</code> on retail's steps; with the scroll they read <code>.97</code> to <code>1.00</code>.</p>
+
+  <h3 id="barras-drive-seek-and-climb">Drive seek and climb</h3>
+  <p>Barra seeks the drive on arm 1's way out, and arm 2 waits for it. Arm 1 climbs TR y to <code>0x800</code> over some hundred and thirty passes (<code>slti</code> at <code>0x801F6CF8</code>), then tests the side-band stage <code>ctx[+0x276]</code> and seeks (<code>jal 0x8003EAE4</code> at <code>0x801F6D5C</code>).</p>
+  <p>Arm 2 polls the read (<code>jal 0x8003F2B8</code> at <code>0x801F6D7C</code>) before it creates its three records; a <code>0x8F</code> recording holds arm 2 four frames. The port issues the seek on the pass that leaves arm 1 (<code>World::module_seek_on_arm_exit</code>, as PROT 0905's).</p>
+  <p>Issued as arm 1 opens, as for a module whose seek arm opens on the call, the poll would never hold, and every seat would be four passes and four <code>rand()</code> words short of retail's from arm 2 on. With the right pass the <code>0x8F</code> film holds retail's words to the end of the cast on retail's steps. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>The climb's gate reads the TR y global itself (<code>lw a1,0x4(0x800840B8)</code> at <code>0x801F6CF0</code>). Arm 1's first climb lands on the pass whose walker stores arm 0's one-frame cut back on its endpoint, so that climb is lost and the arm climbs <code>128</code> more times, leaving at TR y <code>2048</code> and pitch <code>3584</code>.</p>
+  <p>The port's module-side copy (<code>ModuleCamState::tr_y</code>) reads the battle camera's TR y on every tick. A copy that keeps the lost climb would let the arm go a vsync early at <code>2040</code> / <code>3588</code>, an offset the rest of the cast holds. On the real word the <code>0x8F</code> film's camera holds retail's pose on every paired row. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="barras-dive-parts">Dive parts</h3>
+  <span id="barra-stage-byte"></span><span id="barra-clouds"></span>
+  <p>Barra's dive parts follow the creature's and the victim's seats, not their drawn poses. Arm <code>0xB</code> creates five records at <code>z = -2 * word</code> (<code>0x801F7998..0x801F79B8</code>), and the word is the creature seat's own <code>z</code>, which arm 6 walked back by it.</p>
+  <p>A <code>--retail-parts</code> recording holds the five, and the streak rings that the fifth's stager creates through arm <code>0xC</code>, at the seat's <code>456</code>, where the display pair, carried ahead by the flying clip's root, reads <code>503</code>. Read off the pair, every streak of the dive would be <code>47</code> units off retail's, around a camera that is among them (arm <code>0xC</code> <code>.961</code> on retail's steps, <code>1.000</code> on the seat).</p>
+  <p>The first four of those records fall with the victim. They are kept in the handle block <code>0x801F932C</code>, and arm <code>0xC</code>'s pass and every pass of arm <code>0xD</code> copy the victim's position trio <code>+0x34..+0x3B</code> over each (<code>lwl</code> / <code>lwr</code> off the victim, <code>swl</code> / <code>swr</code> to the handle's <code>+0x14</code>, <code>0x801F7BA0..0x801F7C30</code> and <code>0x801F7D34..0x801F7DC4</code>).</p>
+  <p>The cone falls from <code>-8192</code> and ends round the victim on the floor. Left on their first position the four would hang in the sky over the creature (<code>World::barra_dive_parts_on_victim</code>; on the victim, arms <code>0xD</code> to <code>0xF</code> read <code>1.000</code>, <code>.990</code> and <code>.999</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>Stage byte.</strong> The module's stage byte <code>ctx[+0x278]</code> is ported by hand too (<code>cast_module_camera::barra_stage_byte</code>): <code>2</code> on the passes of arms 2, 4 and <code>0xC</code>, <code>3</code> on arm 3's, and <code>3</code> in arm 6 only on the passes whose arc word has reached <code>0xA1</code> (<code>slti</code> at <code>0x801F7100</code>, the store at <code>0x801F71F4</code>).</p>
+  <p>Applied at arm 6's entry, as a decoded store is, it would remove the dimmed ground that retail keeps through the first half of the arc.</p>
+  <p><strong>Clouds.</strong> The white pulses over arm 7 are clouds flying at the camera, one every four passes. The emitter <code>0x801F8B18</code> calls stager arm 1 once a pass (<code>SLOT_B_HOOK</code> then <code>WAIT 1</code>), and arm 1 creates one of four records <code>0x801F8B40</code> / <code>0x801F8B78</code> / <code>0x801F8BB0</code> / <code>0x801F8BE8</code> by the module word <code>0x801F9364</code>, stepping it <code>(w + 1) &amp; 3</code> (<code>0x801F83DC..0x801F848C</code>).</p>
+  <p>The four are one record but for their texture band: each draws a quarter of the cloud page (<code>v</code> <code>0..63</code>, <code>64..127</code>, <code>128..191</code>, <code>192..255</code>) as a <code>0x800</code>-wide sprite flying at the lens for <code>31</code> vsyncs.</p>
+  <p>The frame whitens as a sprite of the cycle reaches the lens, so a pulse lasts twelve vsyncs at step <code>3</code> and sixteen at <code>4</code>, and is irregular because retail's arm-7 frames run a mix of the two.</p>
+  <p>The pulses follow the frame step and not the <code>rand()</code> stream, since their phase is the pass count since arm 6's pass created the emitter. On the engine's own steps they drift a frame or two off retail's and arm 7 reads <code>.75</code>; on <code>--retail-steps</code> they match pair for pair and it reads <code>.995</code>.</p>
+
+  <h3 id="barra-mushura-and-jedo">Leaving</h3>
+  <p>Arm <code>0xD</code> steps the countdown word by <code>p / 8</code> a pass as the creature arcs (<code>0x801F7CB0..0x801F7CE0</code>), and arm <code>0xE</code> climbs on from that value to <code>0x56</code>, a third of its length from zero. Arm <code>0xE</code>'s pass puts the creature into the defeat fade (<code>+0x21C = 2</code>, <code>+0x225 = 2</code>, <code>0x801F7FE4..</code>), so it is gone when arm <code>0xF</code> frames the struck row.</p>
+</section>
+

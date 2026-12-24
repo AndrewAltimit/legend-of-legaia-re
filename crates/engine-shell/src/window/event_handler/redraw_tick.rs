@@ -303,6 +303,10 @@ impl PlayWindowApp {
             // the pause menu) returns before its tail, so it moves no NPC
             // clip: the players step in the tail's `drain_anim_cues`.
             self.sim_tick();
+            #[cfg(feature = "oracles")]
+            if let Some(film) = self.film_window.as_mut() {
+                film.get_mut().after_tick(&self.session);
+            }
             // The cast speed controls: a doubled cast runs a second tick
             // this step, a skipped one as many as the frame has time for.
             while self
@@ -499,10 +503,7 @@ impl PlayWindowApp {
                         legaia_engine_session::audio_director::RETAIL_MENU_CONFIRM_CUE,
                     );
                 }
-                self.tick_menu_sfx();
-                self.tick_field_party_hud();
-                self.prev_pad = self.pad;
-                return false;
+                // The accept's frame is the field's: its tick follows.
             }
             TickOwner::OverlayScreen | TickOwner::Field(_) => {}
         }
@@ -511,7 +512,10 @@ impl PlayWindowApp {
         // prologue's 3D keeps playing under the crawl in retail, so the tick
         // and its whole tail still run). Under a suspending screen the field
         // is frozen below.
-        let neutral = !matches!(owner, TickOwner::Field(false));
+        let neutral = !matches!(
+            owner,
+            TickOwner::Field(false) | TickOwner::PauseMenuOpened(_)
+        );
         let field_pad = if neutral { 0 } else { self.pad };
         let field_pad = self.step_simple_dialog_picker(field_pad);
         let field_suspended = owner == TickOwner::OverlayScreen;
@@ -825,6 +829,32 @@ impl PlayWindowApp {
             }
             self.pad = scripted_pad | scripted_key_pad | gate_pad | end_pad;
         }
+        #[cfg(feature = "oracles")]
+        if let Some(film) = self.film_window.as_mut() {
+            let film = film.get_mut();
+            if let Some((n, at)) = film.hud_seat() {
+                self.field_party_hud.seat(n, at);
+                self.field_party_hud_scene =
+                    Some(self.session.host.world.active_scene_label.clone());
+            }
+            if let Some(options) = film.options_seat() {
+                self.options_pins
+                    .adopt_saved(&mut self.options_state, options);
+            }
+            let marquee = film.marquee_seat();
+            if let Some((anim, counter, legend)) = marquee {
+                // The composer reads the scroll ahead of the frame's own
+                // advance, and the dots their palette behind it.
+                self.slot_marquee_clock.blink = anim;
+                self.slot_marquee_clock.counter = counter.wrapping_sub(1);
+                self.slot_marquee_clock.legend_msg = Some(legend);
+            }
+            self.pad = film.before_tick(&mut self.session, &mut self.menu_runtime);
+            if marquee.is_some() {
+                // The clock starts over while the machine's art is unread.
+                self.refresh_slot_cabinet_gpu();
+            }
+        }
     }
 
     /// `--retail-steps` (`LEGAIA_CAST_STEP_TRACK`): start the film's step
@@ -888,6 +918,13 @@ impl PlayWindowApp {
             // when the replay stands on the state's own pass.
             None if super::redraw_present::step_track_lag().is_some() => {
                 super::redraw_present::AT_STATE_PASS.load(std::sync::atomic::Ordering::Relaxed)
+            }
+            // A granted flee's film opens on `0x65`, by the recorder's rule.
+            // The seats that wait on `Self::cast_film_begun` hold the state's
+            // own instant, rounds before the flee, and stay out of it.
+            None if std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run") => {
+                let w = &self.session.host.world;
+                w.battle_ctx.action_state == 0x65 && w.battle_ctx.absorbed_seru != 0
             }
             None => self.cast_film_begun(),
         }
@@ -966,6 +1003,16 @@ impl PlayWindowApp {
                         a.battle.active_target = target;
                     }
                 }
+                // The colour lanes and flash blends the state holds
+                // (`LEGAIA_DIAG_FILM_TINT`), which retail's first pass draws
+                // before its tint pass eases them. `seat_film_guard` stands
+                // them again ahead of the next step, which eases them from
+                // there: seated by it alone, the opening frame of
+                // `nilboa_aluru_v2_aluru_cannon` drew its two dimming
+                // bystanders on the replay's lanes.
+                for &(slot, blend, lanes, state) in &sc.film_tint {
+                    world.seat_film_tint(slot, blend, lanes, state);
+                }
                 // The plates and bars the capture holds landed
                 // (`LEGAIA_SEAT_HUD_GLIDES_LANDED`): the still's seat waits
                 // for the captured tick, which a film never takes, and the
@@ -1033,19 +1080,17 @@ impl PlayWindowApp {
                         legaia_engine_battle_vm::battle_ground_grid::ambient_base_rgb(word);
                 }
                 // ... and the numerals on the state's ring timers
-                // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
-                if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {
-                    let entries: Vec<(u8, i16, i32)> = v
-                        .split(',')
-                        .filter_map(|e| {
-                            let mut f = e.split(':').map(str::trim);
-                            Some((
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                            ))
-                        })
-                        .collect();
+                // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first),
+                // the one its newest pass drew for the last time included: the
+                // opening frame is that pass. An entry that goes on with a
+                // trio (`:x:y:z`) names the struck body's as that pass's
+                // readout found it.
+                if let Some(entries) = env_popup_ring("LEGAIA_FILM_POPUPS") {
+                    for (slot, trio) in env_popup_trios("LEGAIA_FILM_POPUPS") {
+                        if let Some(t) = world.battle.readout_trios.get_mut(usize::from(slot)) {
+                            *t = Some(trio);
+                        }
+                    }
                     let step = world.battle_frame_step();
                     let frame = world.battle_frame_id();
                     self.battle_hud.seat_popup_ring(&entries, step, frame);
@@ -1076,18 +1121,15 @@ impl PlayWindowApp {
                 // The recording's frame phase (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT=
                 // left,step`): the vsyncs before its next pass shows, which a
                 // save taken inside a frame leaves short of the engine's fresh
-                // one; seated only on the recording's own step. A film on
-                // retail's steps runs the gate's frame on that step first
-                // (`World::seat_retail_gate_step`).
+                // one, on the recording's step (`World::seat_gate_frame`).
                 if let Some((left, step)) = std::env::var("LEGAIA_DIAG_CAST_SEQ_PASS_LEFT")
                     .ok()
                     .and_then(|v| {
                         let (l, s) = v.split_once(',')?;
                         Some((l.trim().parse::<u8>().ok()?, s.trim().parse::<u8>().ok()?))
                     })
-                    && (world.battle.frame_clock.step == step || world.seat_retail_gate_step(step))
                 {
-                    world.seat_battle_frame_phase(left);
+                    world.seat_gate_frame(left, step);
                 }
             }
         }
@@ -1178,10 +1220,18 @@ impl PlayWindowApp {
                 // run-band row holds them (`LEGAIA_SEAT_FLEE_SEATS`): the
                 // staging halves and quarters the seats the round before
                 // left, and the replay's monsters struck on its own stream.
-                for &(seat, x, z) in &sc.flee_seats {
-                    if let Some(a) = self.session.host.world.actors.get_mut(usize::from(seat)) {
-                        a.move_state.world_x = x;
-                        a.move_state.world_z = z;
+                // The halted monsters stand with them: the separation pass
+                // pushes the runners round their bodies.
+                let world = &mut self.session.host.world;
+                let seats =
+                    legaia_engine_battle_vm::battle_slot::SeatMap::new(world.party.party_count);
+                for f in &sc.flee_seats {
+                    if let Some(a) = seats
+                        .engine(f.seat)
+                        .and_then(|e| world.actors.get_mut(usize::from(e)))
+                    {
+                        (a.move_state.world_x, a.move_state.world_z) = f.live;
+                        a.battle.seat = f.body.or(a.battle.seat);
                     }
                 }
             }
@@ -1354,6 +1404,10 @@ impl PlayWindowApp {
             Ok(_) => {}
             Err(e) => log::error!("session tick: {e:#}"),
         }
+        #[cfg(feature = "oracles")]
+        if let Some(film) = self.film_window.as_mut() {
+            film.get_mut().after_step(&mut self.session);
+        }
         // The pack maps an entered map's exits lead to start preparing on
         // worker threads once this tick's own scene rebuild is done, and
         // finished ones move into the host's cache
@@ -1434,6 +1488,11 @@ impl PlayWindowApp {
         // camera publish / sway), the Baka round chrome, and the shared
         // effect pool. Both it and tick_fishing_banners read the fishing
         // events this world tick raised.
+        if self.session.host.world.mode == SceneMode::SlotMachine {
+            // The marquee's clock counts from the machine's first frame, and
+            // its legend's words are read out of the cabinet's data.
+            self.load_slot_cabinet();
+        }
         self.tick_minigame_extras();
         // Fishing: advance the HUD's one-shot banner animations (hook /
         // reel-in / miss / auxiliary / strike splash) and cache their
@@ -1516,6 +1575,36 @@ fn attract_fmv_id(title: &legaia_engine_title::title::TitleSession) -> Option<i1
         legaia_engine_title::title::TitlePhase::Attract { fmv_id, .. } => Some(fmv_id),
         _ => None,
     }
+}
+
+/// A numeral ring as the film seats spell it, `slot:value:timer,...`, oldest
+/// first (`cast-sequence.py`'s `state_popup_ring`).
+fn env_popup_ring(name: &str) -> Option<Vec<(u8, i16, i32)>> {
+    let v = std::env::var(name).ok()?;
+    let entry = |e: &str| {
+        let mut f = e.split(':').map(str::trim);
+        Some((
+            f.next()?.parse().ok()?,
+            f.next()?.parse().ok()?,
+            f.next()?.parse().ok()?,
+        ))
+    };
+    Some(v.split(',').filter_map(entry).collect())
+}
+
+/// The trios of a popup ring's entries that carry one
+/// (`slot:value:timer:x:y:z`), by struck slot.
+fn env_popup_trios(name: &str) -> Vec<(u8, [f32; 3])> {
+    let entry = |e: &str| {
+        let f: Vec<i32> = e.split(':').filter_map(|t| t.trim().parse().ok()).collect();
+        match f[..] {
+            [slot, _, _, x, y, z] => Some((slot as u8, [x as f32, y as f32, z as f32])),
+            _ => None,
+        }
+    };
+    std::env::var(name)
+        .map(|v| v.split(',').filter_map(entry).collect())
+        .unwrap_or_default()
 }
 
 /// `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (the cast-sequence film's seat,

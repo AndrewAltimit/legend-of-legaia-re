@@ -13,3 +13,6 @@ path = "src/lib.rs"
 # (`sigaction`, `execve`), on the X11 desktops only.
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
 libc.workspace = true
+
+[lints]
+workspace = true

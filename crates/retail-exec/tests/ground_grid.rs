@@ -236,6 +236,7 @@ const RENDER: u32 = 0x8002_6F50;
 /// `shift - focus` on the eye is the translation retail loaded.
 #[test]
 fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
+    use legaia_engine_camera::psx_camera::{gte_own_matrix, set_fixed_point};
     use legaia_render_kernels::battle_intro::euler_rot_psx;
     use std::{cell::RefCell, rc::Rc};
     const ANGLES: u32 = 0x8007_B790;
@@ -264,6 +265,7 @@ fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
         s.borrow_mut().push(std::array::from_fn(|k| g.read_ctrl(k)));
     });
     let mut rng = Rng(0x464F_4353);
+    set_fixed_point(true);
     let (mut moved, mut edges) = (0, 0);
     for n in 0..20_000u32 {
         let ang: [i16; 3] = std::array::from_fn(|_| rng.next() as i16);
@@ -309,6 +311,45 @@ fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
                 "n {n} translation {k}: focus words {stored:?}, shift ({sx}, {sz})"
             );
         }
+        // The matrix the port's cell culls run under.
+        let own = gte_own_matrix(
+            ang.map(|a| f32::from(a) / 4096.0 * std::f32::consts::TAU),
+            eye.map(|e| e as f32),
+            focus,
+            4,
+            [sx, sy, sz],
+        )
+        .expect("a camera on whole words");
+        let point = [
+            (n as i32 % 57 - 28) * 0x100,
+            -1,
+            (n as i32 % 53 - 26) * 0x100,
+        ];
+        for (k, m) in own.view(point).into_iter().enumerate() {
+            let turned: i64 = (0..3)
+                .map(|c| i64::from(rot[k][c]) * i64::from(point[c]))
+                .sum();
+            let want = ((i64::from(got[5 + k] as i32) << 12) + turned) >> 12;
+            assert_eq!(m, want, "n {n} axis {k} of {point:?}");
+        }
+        // Its screen corner, against `RTPS` under the same registers and the
+        // battle's projection words.
+        let mut g = Gte::default();
+        for (k, w) in got.iter().enumerate() {
+            g.write_ctrl(k, *w);
+        }
+        g.write_ctrl(24, 160 << 16);
+        g.write_ctrl(25, 114 << 16);
+        g.write_ctrl(26, 256);
+        g.write_data(0, (point[0] as u32 & 0xFFFF) | (point[1] as u32) << 16);
+        g.write_data(1, point[2] as u32);
+        g.execute(0x0018_0001);
+        let sxy = g.read_data(14);
+        assert_eq!(
+            own.sxy(point),
+            (sxy as i16, (sxy >> 16) as i16),
+            "n {n} corner {point:?}"
+        );
         moved += u32::from(sx != 0 && sz != 0);
         edges += u32::from(v[0] == 0 || v[2] == 0);
     }

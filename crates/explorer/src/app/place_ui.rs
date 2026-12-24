@@ -66,7 +66,7 @@ impl App {
             Slot::Building(_) => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(format!("Putting {title} together..."));
+                    ui.add(egui::Label::new(format!("Putting {title} together...")).truncate());
                 });
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(100));

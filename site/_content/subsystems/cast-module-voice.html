@@ -1,0 +1,241 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; the cast voice</div>
+  <h1>Cast modules: the cast voice <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">Most casts come with a spoken line or a cry. The line is streamed from the CD, so a module has to send the drive to the right place first and wait for it. This page covers that wait, which line a module speaks, how its number leads to a file and a length, and the numbers of every module.</p>
+</header>
+
+<section class="doc-section" id="voice">
+  <h2>From the module to the line</h2>
+  <p>Each module also plays its cast's spoken line. The sections below cover how the drive is pointed at the line, which line a module speaks, how a cue id becomes a file, a channel and a length, and the per-module census.</p>
+</section>
+
+<section class="doc-section" id="voice-and-the-drive">
+  <h2>Waiting on the CD drive</h2>
+  <p>A cast's spoken line is CD-XA audio streamed from the disc, so a module has to point the drive at the voice's file before it can play it. A summon module does that over two arms.</p>
+  <p>A <strong>seek arm</strong> issues the seek (<code>FUN_8003EAE4</code>; Orb's at <code>0x801F6B98</code>). A later <strong>poll arm</strong> asks the drive whether it is done (<code>CdSync(1)</code> through <code>FUN_8003F2B8(1)</code>, <code>0x801F6BB8</code>) and returns busy until it is. The arm then calls the head cue that starts the line.</p>
+  <p>The drive is usually busy when the seek arm runs. The battle's seek-ahead selector has just sent it to the caster's fanfare file, and the module's seek command blocks the whole game loop until that earlier seek ends. A summon's voice therefore waits on two seeks, the first with the game frozen and the second with frames running under the poll.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Orb's summon as three lanes over time. The CD drive first seeks to the fanfare file the battle's selector asked for, for 27 vsyncs, then seeks to the voice file for 29 vsyncs, then reads it. The module's seek arm issues its seek and blocks the game loop for the first 27 vsyncs; its poll arm then returns busy for 29 vsyncs; when the poll reports done the head cue plays the voice. The game frame is frozen for the first span, with the audio level held, and runs normally during the second.">
+      <text class="dg-label dg-start" x="16" y="56">CD drive</text>
+      <rect class="dg-node-warn" x="200" y="38" width="216" height="30" rx="3"/>
+      <text class="dg-sub" x="308" y="57">seek: the fanfare file</text>
+      <rect class="dg-node-accent" x="416" y="38" width="232" height="30" rx="3"/>
+      <text class="dg-sub" x="532" y="57">seek: the voice file</text>
+      <rect class="dg-node-ok" x="648" y="38" width="196" height="30" rx="3"/>
+      <text class="dg-sub" x="746" y="57">streaming the voice</text>
+      <text class="dg-label dg-start" x="16" y="116">Module arms</text>
+      <rect class="dg-node-warn" x="200" y="98" width="216" height="30" rx="3"/>
+      <text class="dg-sub" x="308" y="117">seek arm: the seek blocks</text>
+      <rect class="dg-node" x="416" y="98" width="232" height="30" rx="3"/>
+      <text class="dg-sub" x="532" y="117">poll arm: busy, holds</text>
+      <path class="dg-edge" d="M648 92 L648 134"/>
+      <text class="dg-sub dg-start" x="656" y="117">head cue: the voice starts</text>
+      <text class="dg-label dg-start" x="16" y="176">Game frame</text>
+      <rect class="dg-node-warn" x="200" y="158" width="216" height="30" rx="3"/>
+      <text class="dg-sub" x="308" y="177">frozen; the duck holds</text>
+      <rect class="dg-node-ok" x="416" y="158" width="428" height="30" rx="3"/>
+      <text class="dg-sub" x="630" y="177">frames run; the summon's duck ramps under the voice</text>
+      <path class="dg-edge-dim" d="M200 210 L844 210"/>
+      <path class="dg-edge-dim" d="M200 206 L200 214 M416 206 L416 214 M648 206 L648 214"/>
+      <text class="dg-sub" x="200" y="230">0</text>
+      <text class="dg-sub" x="416" y="230">27</text>
+      <text class="dg-sub" x="648" y="230">56</text>
+      <text class="dg-sub dg-start" x="16" y="230">vsyncs from the seek arm</text>
+    </svg>
+    <figcaption>Orb's summon, stepped frame by frame from <code>orb_summon_mid_cast</code> with the module phase logged beside mednafen's drive (<code>scripts/mednafen/drive-timeline.py</code>): the seek arm holds <code>27</code> vsyncs behind the selector's seek with the audio level frozen at <code>211</code>, then the voice file's seek runs <code>29</code> vsyncs under the poll arm. Every seek of the five summon states fits one formula: <code>0.3</code> s, plus one second per full-disc traverse, plus two vsyncs of logical seek.</figcaption>
+  </figure>
+  <h3 id="the-level-lifts-to-full">CD volume reset</h3>
+  <p>A level change during a sounding clip resets the CD input's serial volume to full scale before the sequence volumes are set again. If a summon's duck is still ramping when its voice starts, the rest of the line plays at full CD volume. This happens to Orb, whose duck is still ramping because of the frozen frames.</p>
+  <h3 id="in-the-port">In the port</h3>
+  <p><code>battle_cd_drive</code> runs the drive with that seek formula, every vsync. The selector's seek starts once the side-band token drops, because retail's selector waits for it. The seek arm also polls the token before its own seek, so it first waits on the token and then freezes behind the selector's seek.</p>
+  <p>The module's own seek is issued on its seek arm. Both arms are held while the drive is busy, the head cue is skipped on a busy pass, and the audio frame is not stepped while the seek arm blocks.</p>
+  <p>The seek and poll arms are read from each image. The summon images <code>0903..0934</code> carry the pair and no capture module does. Measured against mednafen's audio output (<a href="audio-internals.html#real-pcm">real-PCM cast channel</a>), every summon's voice lands within a quarter second of retail's, at retail's level. Without that order the voices start up to a second early. Gilium's cast, whose state is inside that freeze, scores <code>0.85</code> with the order and <code>0.23</code> without.</p>
+  <h3 id="which-line-a-module-speaks">Voice line selection in the port</h3>
+  <p>The port finds a module's voice by scanning its tick for the first head-cue call in the code.</p>
+  <p>Two single-body modules fork their arm 0 on the caster's latch ahead of that call, so the first call is not always the one that runs: PROT 0946 has Big Wave's line first, while Call Wave calls <code>0x150</code> (<code>XA11</code> channel <code>0</code>), and PROT 0953 has Terio Punch's punch first, while the charge calls <code>0x159</code>. The port resolves both forks.</p>
+</section>
+
+<section class="doc-section" id="the-head-cue">
+  <h2><span id="the-casts-own-cd-xa-voice"></span>Head cue and its timing</h2>
+  <p>Near its head every module calls the cue dispatcher <code>FUN_8004FCC8</code> (a few reach the battle sound funnel <code>FUN_8004FE5C</code>) with a <strong>literal</strong> id in <code>$a0</code>.</p>
+  <p>That id selects the <code>XA*.XA</code> file, the sector-filter channel and the read span the CD-XA clip starter <code>FUN_8003D53C</code> runs with.</p>
+  <p>The choice does not depend on the caster.</p>
+  <p>The call sits on one arm of the phase byte <code>ctx[+0x279]</code>, after the arm that seeks (<code>FUN_8003EAE4</code>) and the poll of the drive (<code>FUN_8003F2B8(1)</code>). Which arm that is depends on the module (<code>module_head_cue_arm</code> walks each tick&rsquo;s dispatch):</p>
+  <ul class="bullets">
+    <li>arm <code>3</code> in PROT 0903..0905;</li>
+    <li>arm <code>4</code> in 0906..0908;</li>
+    <li>arm <code>2</code> in most of the rest;</li>
+    <li>arm <code>0</code> in the capture band from 0935.</li>
+  </ul>
+  <p>The poll holds the arm for as long as the drive takes over the seek and the one the battle&rsquo;s seek-ahead selector issued before it, which the port runs on a drive model (<a href="audio.html#summon-voice-timing">the drive holds a summon&rsquo;s voice</a>).</p>
+  <p>A cast is therefore heard well after it arms: PROT 0904's call comes <code>119</code> vsyncs into arm 2, PROT 0927's <code>3</code>.</p>
+  <p>PROT 0926&rsquo;s call is outside its tick, and raises at the arming seam.</p>
+  <p>PROT 0905 (Vera) issues its seek when it leaves the seek arm and not at the arm's head. Arm 2 (<code>0x801F6DA4</code>) drains its countdown and waits on <code>ctx[+0x276]</code> before the <code>jal 0x8003EAE4</code>. The seek therefore goes out on the pass that leaves the arm, and arm 3's <code>FUN_8003F2B8(1)</code> returns busy on its first pass (<code>World::module_seek_on_arm_exit</code>).</p>
+  <p>If the port issued it at the arm's head, the seek would be finished when arm 3 runs thirty passes later. The poll arm would then run one frame where the <code>0x83</code> recording runs two, and the rest of the cast would be one frame-driver <code>rand()</code> short.</p>
+  <p>A multi-spell module's bodies make their own calls (<code>body_head_cue</code>). Some pick the line from who is casting or from which branch arm 0 takes (<code>forked_head_cue</code>, <code>latch_forked_head_cue</code>):</p>
+  <ul class="bullets">
+    <li>Call Wave&rsquo;s <code>0x150</code> against Big Wave&rsquo;s <code>0x151</code>;</li>
+    <li>Terio Punch&rsquo;s charge <code>0x159</code> against its punch <code>0x15A</code>;</li>
+    <li>Glare is Zora&rsquo;s line or everyone&rsquo;s (<code>0x801F6ACC</code>);</li>
+    <li>PROT 0947 forks on Neo Windhash;</li>
+    <li>PROT 0961 and 0962 fork on the formation&rsquo;s first monster;</li>
+    <li>Terror Scream forks on three monster-id bands with no line outside them (<code>0x801F7758..0x801F77B8</code>);</li>
+    <li>the Rogue strikes fork on their element.</li>
+  </ul>
+  <p>PROT 0944&rsquo;s fork on the victim&rsquo;s HP (<code>0x801F6B20..0x801F6B38</code>) is not carried.</p>
+  <p>Glare also sounds when it lands, which is a sound effect and not a voice. Arm 2 of PROT 0940's <code>0x3C</code> body counts out at <code>0x801F6F30</code>, tests Stone, and on a landing calls <code>FUN_8004FE5C(0xF4, ctx[+0x13])</code> (<code>0x15B</code> for Zora, <code>0x801F7018</code>, ring id <code>0x290</code>) ahead of the guard tests. It then steps to arm 3.</p>
+  <p>The port applies the status-only cast on that pass (<code>World::fold_glare_on_its_arm</code>), right after the module tick that counted arm 2 out.</p>
+  <p>The roll is that tick&rsquo;s draw (<code>jal 0x80056798</code> at <code>0x801F6F9C</code>), the second of the pass after the frame driver&rsquo;s: <code>battle_korb2_medusa_glare_mid_cast</code>'s recording steps the seed twice across it.</p>
+  <p>Applied at the head of the next pass, the roll would take that pass's random number and miss, and the landing cue would never play (cue <code>0.000</code>). With <code>--retail-steps --rand-track</code> it lands as in retail: cue <code>1.000</code>, film <code>.903</code>, arm 3 <code>.973</code>.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>The routine <code>FUN_801F3990</code>, named the cast-audio dispatcher, is not used by casts. It emits a different, character-split band (<code>char_kind * 0x10 + 0xF8..0xFC</code>, plus <code>0x20C..0x20E</code> on the enemy leg).</p>
+  <p>A cast cannot reach it: its one caller is battle-SM state <code>0x3D</code>, entered only from <code>0x3C</code>, and the Magic arm sets <code>0x3C</code> only when the spell&rsquo;s class byte is <code>&lt; 0x14</code> and its id is <code>&lt; 0x65</code>, which the player Seru block <code>0x81..0x8B</code> fails.</p>
+  <p>The Item arm stores <code>0x3C</code> unconditionally. See <a href="battle-action-helpers.html#audio">the battle action helpers page</a>.</p>
+</section>
+
+<section class="doc-section" id="cue-id-to-file-channel-and-span">
+  <h2>Cue id to file, channel and span</h2>
+  <p>The cue dispatcher <code>FUN_8004FCC8</code> (<code>0x8004FCC8..0x8004FD7C</code> in <code>SCUS_942.54</code>) turns an id into a file, a channel and a span in six steps:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Step</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>SFX split</td><td><code>sltiu v0, s0, 0x100</code>: ids below <code>0x100</code> leave on the SFX-queue path. No upper bound</td></tr>
+      <tr><td>decline gate 1</td><td><code>ctx[+0x276] != 0</code> (pointer <code>gp+0xA0C</code> = the battle context <code>0x8007BD24</code>)</td></tr>
+      <tr><td>decline gate 2</td><td><code>FUN_8003DE7C(1) != 0</code></td></tr>
+      <tr><td>slot</td><td><code>a1 = id - 0x100</code>; slot = <code>a1 &gt;&gt; 3</code>, remapped <code>1 -&gt; 0x1A</code>, <code>3 -&gt; 0x1B</code>, <code>5 -&gt; 0x1C</code>; slot <code>n</code> is <code>XA&lt;n + 1&gt;.XA</code></td></tr>
+      <tr><td>channel</td><td><code>andi a1, a1, 7</code></td></tr>
+      <tr><td>span</td><td><code>(raw * 60 + 99) / 100</code> vsyncs, <code>raw</code> = the <code>u16</code> at <code>0x800788B8 + (id - 0x100) * 2</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The span is coded as <code>(raw &lt;&lt; 4) - raw &lt;&lt; 2</code> plus <code>0x63</code>, then the reciprocal <code>0x51EB851F</code> with <code>sra 5</code>.</p>
+  <p>The table pointer is formed <code>lui v1, 0x8008; addiu v1, v1, -0x7748; sll v0, a1, 1; addu v0, v0, v1</code> with no range check.</p>
+  <p>The table&rsquo;s real extent is <code>0x110</code> entries (ASCII text begins at index <code>0x110</code>; cast ids run to <code>0x20F</code>, index <code>0x10F</code>).</p>
+  <p>A reader that stops at <code>0x40</code> entries covers the menu / jingle band only.</p>
+  <h3 id="the-two-decline-gates">Decline gates</h3>
+  <p>A cue can resolve and still play nothing, because two gates can decline it. The battle sound funnel <code>FUN_8004FE5C</code> runs the same pair on its voice leg (<code>0x8004FE84..0x8004FEA4</code>).</p>
+  <ul class="bullets">
+    <li>
+      <p><code>ctx[+0x276]</code> is the <strong>side-band applier stage</strong>: the per-turn <code>summon.dat</code> / <code>readef.DAT</code> streaming phase byte that <code>FUN_801DABA4</code> seeds to <code>1</code> every turn and <code>FUN_801F12D0</code> steps back to <code>0</code> (<a href="../formats/summon-readef.html">the summon readef page</a>).</p>
+      <p>No CD-XA clip starts while an ME archive is streaming.</p>
+      <p>A summon module polls the byte itself before installing its actor record and raises its head cue after (PROT 0903: <code>lbu v0,0x276(s1)</code> at <code>0x801F6CC0</code>, <code>jal 0x801F19EC</code> at <code>0x801F6D3C</code>, the cue at <code>0x801F6E50</code>).</p>
+    </li>
+    <li>
+      <p><code>FUN_8003DE7C(1)</code> asks whether a data stream read is in flight.</p>
+      <p>On the retail path (<code>0x8007BA70 == 0</code>, <code>0x8007B8C2 != 0</code>) it does not read its <code>gp+0x91C</code> countdown (<code>beq v0,zero,0x8003DEE4</code> at <code>0x8003DE90</code>, the second test at <code>0x8003DF04</code>). It answers busy only while the stream queue holds a read (<code>lw v0,0x988(gp)</code> / <code>beq</code> at <code>0x8003DF70..0x8003DF78</code>, then <code>CdSync(1)</code> and the command state <code>gp+0x928</code>).</p>
+      <p>The starter <code>FUN_8003D53C</code> arms neither: it stops a data read before starting the clip (<code>0x8003D580..0x8003D59C</code>) and stores the span to <code>gp+0x918</code>.</p>
+      <p>A voice requested while the last clip sounds therefore starts over it.</p>
+      <p>Every PCSX-Redux cast film reads <code>0x8007BA70 = 0</code> and the countdown resting at the stream queue&rsquo;s <code>120</code> through clips that play, and <code>retail-exec</code>'s <code>the_voice_gate_poll_reads_the_stream_queue_not_the_clip</code> runs the routine over any countdown with the queue empty and reads idle.</p>
+      <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+    </li>
+  </ul>
+  <p>The engine passes the first gate as <code>0</code>, because its side-band is resident and not streamed. It passes the second as the side-band read's stand-in (<code>World::battle_stream_read_in_flight</code>, <code>battle_cast_cue::admit_voice_cue</code>).</p>
+  <p>A sounding clip does hold the drive word <code>0x8007BC20</code> (<code>2</code> for the clip's <code>dur</code> vsyncs, <code>AudioState::battle_xa_busy_frames</code>), which the shout's CD-busy fallback and the block grunt read.</p>
+  <p>Four dispatcher sites in the band pass an id below <code>0x100</code>, which raises a sound effect and not a voice: <code>0x22</code> at <code>0x801F88FC</code> and <code>0x801F894C</code> and <code>0x21</code> at <code>0x801F8B54</code> in PROT 0957, and <code>0x56</code> at <code>0x801F87BC</code> in PROT 0958.</p>
+  <p>None is a head cue; every head cue is <code>&gt;= 0x130</code>.</p>
+  <p>Measured (<code>capture</code>): the resolved spans match the demuxed per-channel clip lengths of <code>XA7.XA</code> channels 0..6 to within 0.05 s on all seven (<code>extracted/XA_WAV</code>).</p>
+  <p>Two live casts confirm the chain: Vera (<code>0905</code>) started <code>FUN_8003D53C(6, 1, 568)</code> and Gimard (<code>0903</code>) <code>FUN_8003D53C(6, 4, 686)</code>.</p>
+  <h3 id="two-modules-pick-their-take-at-random">Random takes</h3>
+  <p>Two modules pick between two takes at random. <code>0936</code> and <code>0937</code> call the BIOS RNG (<code>jal 0x80056798</code>), reduce it to <code>v0 % 2</code>, and add it to a base: <code>addiu a0, v0, 0x1b0</code> in <code>0936</code> and <code>addiu a0, v0, 0x1b2</code> in <code>0937</code>.</p>
+  <p>Hyper Crush speaks on <code>XA23.XA</code> channel 0 or 1 and Hyper Lightning on channel 2 or</p>
+  <p>3.</p>
+  <p>A backward scan for <code>addiu a0, zero, imm</code> reports no literal on both.</p>
+</section>
+
+<section class="doc-section" id="the-side-band-token">
+  <h2>Side-band token</h2>
+  <p>The side-band is the creature and texture data a summon streams from the disc as it opens (<code>summon.dat</code> for a summon, a <code>readef.DAT</code> group each turn). The token is the byte that says such a read is in flight. Both the voice and a summon's opening arms wait on it.</p>
+  <p>The summon invoke <code>0x32</code> seeds the applier stage <code>ctx[+0x276] = 1</code> with the base slot <code>ctx[+0x277]</code>, and <code>FUN_801F12D0</code> walks it: odd stages request a slot of <code>summon.dat</code> (<code>FUN_80055B4C</code>), even stages wait for the transfer SM <code>FUN_801F17F8</code> to land it (<code>ctx[+0x26B]</code> back to <code>0</code>) and upload it.</p>
+  <p>It stops after two slots for a <code>readef</code> group, three for a summon base below <code>0xCB</code> and four from <code>0xCB</code> up (<code>battle_action::sideband_slot_count</code>).</p>
+  <p>A PCSX-Redux capture of each read (the cast-sequence probe&rsquo;s <code>c276</code> column) runs about <code>30</code> vsyncs a slot: Mule&rsquo;s four-slot seed drops <code>119</code> vsyncs after <code>0x32</code> stores it, a two-slot turn seed <code>62</code>.</p>
+  <p>The applier runs behind the action SM, so the stage it drops is down from the next pass on. That pass finds it down in a module's seek arm and blocks inside <code>CdlSetloc</code>, having made the frame driver's <code>rand()</code> once.</p>
+  <p>Recordings of <code>0x9A</code>, <code>0x9C</code>, <code>0x9D</code> and <code>0xA0</code> show the same. On the battle frame cadence the port walks a summon's seed on passes and drops the stage at a pass's end (<code>World::close_sideband_summon_pass</code>). Run on a recording's own passes, this gives the recorded pass on all <code>29</code> Seru films.</p>
+  <p>A pass lasts as long as its own work but drains by the step measured on the frame before. A pass whose work runs over <code>263</code> hblanks on a step of <code>1</code> takes two vsyncs, and the read's clock counts the extra one (<code>BattleState::late_vsyncs</code>).</p>
+  <p>Mule&rsquo;s arm 1 pushes its anchor ahead of the stage test, and arm 0&rsquo;s one-frame cut lands over the first pass&rsquo;s push. The pass that leaves pushes for its whole step.</p>
+  <p>Off that cadence the engine&rsquo;s side-band is resident, so it keeps the byte up for that CD time alone (<code>SIDEBAND_SLOT_READ_VSYNCS</code> a slot, <code>World::tick_sideband_token</code>) and then drops it.</p>
+  <p>While it is up, a module arm that polls it holds (Horn&rsquo;s arm 2, Mule&rsquo;s arm 1; <code>cast_module_camera::sideband_wait_arm</code>), the <code>0x35</code> band word is clamped at <code>1</code>, and the Done band&rsquo;s <code>0x51</code> exit waits.</p>
+  <p>A capture replay stopped on a poll arm holds it there as well (<code>PhaseGate::sideband_wait</code>).</p>
+  <p>The per-turn <code>readef</code> seed <code>FUN_801DABA4</code> makes is not modelled: the engine&rsquo;s turn opens with the byte down.</p>
+</section>
+
+<section class="doc-section" id="per-module-cue-census">
+  <h2>Per-module cue census</h2>
+  <p>This table lists each image's <strong>head</strong> cue: the first dispatcher call inside the image's own <code>content_bytes</code>, excluding its inherited tail.</p>
+  <p>Several modules raise further cues later (<code>0955</code> has six sites, <code>0962</code> four, <code>0941</code> seven counting the funnel); those are per-phase beds.</p>
+  <p><code>0925</code> and <code>0926</code> share a cue because <code>0926</code> is the null-stager sibling of <code>0925</code>.</p>
+  <p>Two single-body modules fork their arm 0 on the caster&rsquo;s latch ahead of the call, and the scan reads the branch laid out first: PROT 0946&rsquo;s is Big Wave&rsquo;s, while Call Wave calls <code>0x150</code> (<code>XA11.XA</code> channel <code>0</code>, <code>0x801F6CF4</code>), and PROT 0953&rsquo;s is the punch, while the charge calls <code>0x159</code> (<code>0x801F6E5C</code>).</p>
+  <p>The port resolves both branches (<code>forked_head_cue</code>, <code>latch_forked_head_cue</code>).</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>PROT</th><th>Image</th><th>Site</th><th>Cue</th><th>File</th><th>Channel</th><th>Span (vsyncs)</th></tr></thead>
+    <tbody>
+      <tr><td>903</td><td><code>summon_gimard</code></td><td><code>0x801F6E50</code></td><td><code>0x134</code></td><td><code>XA7.XA</code></td><td>4</td><td>686 (11.43s)</td></tr>
+      <tr><td>904</td><td><code>summon_theeder</code></td><td><code>0x801F6CA8</code></td><td><code>0x136</code></td><td><code>XA7.XA</code></td><td>6</td><td>807 (13.45s)</td></tr>
+      <tr><td>905</td><td><code>summon_stager_x83</code></td><td><code>0x801F6E70</code></td><td><code>0x131</code></td><td><code>XA7.XA</code></td><td>1</td><td>568 (9.47s)</td></tr>
+      <tr><td>906</td><td><code>summon_gizam</code></td><td><code>0x801F6D08</code></td><td><code>0x133</code></td><td><code>XA7.XA</code></td><td>3</td><td>1141 (19.02s)</td></tr>
+      <tr><td>907</td><td><code>summon_nighto</code></td><td><code>0x801F71F4</code></td><td><code>0x135</code></td><td><code>XA7.XA</code></td><td>5</td><td>960 (16.00s)</td></tr>
+      <tr><td>908</td><td><code>summon_zenoir</code></td><td><code>0x801F6E30</code></td><td><code>0x132</code></td><td><code>XA7.XA</code></td><td>2</td><td>903 (15.05s)</td></tr>
+      <tr><td>909</td><td><code>summon_viguro</code></td><td><code>0x801F6C20</code></td><td><code>0x130</code></td><td><code>XA7.XA</code></td><td>0</td><td>1278 (21.30s)</td></tr>
+      <tr><td>910</td><td><code>summon_swordie</code></td><td><code>0x801F6CEC</code></td><td><code>0x160</code></td><td><code>XA13.XA</code></td><td>0</td><td>898 (14.97s)</td></tr>
+      <tr><td>911</td><td><code>summon_orb</code></td><td><code>0x801F6BC8</code></td><td><code>0x161</code></td><td><code>XA13.XA</code></td><td>1</td><td>935 (15.58s)</td></tr>
+      <tr><td>912</td><td><code>summon_freed</code></td><td><code>0x801F6C2C</code></td><td><code>0x162</code></td><td><code>XA13.XA</code></td><td>2</td><td>1392 (23.20s)</td></tr>
+      <tr><td>913</td><td><code>summon_nova</code></td><td><code>0x801F6D1C</code></td><td><code>0x163</code></td><td><code>XA13.XA</code></td><td>3</td><td>1630 (27.17s)</td></tr>
+      <tr><td>914</td><td><code>summon_gola_gola</code></td><td><code>0x801F6CA0</code></td><td><code>0x164</code></td><td><code>XA13.XA</code></td><td>4</td><td>1281 (21.35s)</td></tr>
+      <tr><td>915</td><td><code>summon_mushura</code></td><td><code>0x801F6D10</code></td><td><code>0x165</code></td><td><code>XA13.XA</code></td><td>5</td><td>1137 (18.95s)</td></tr>
+      <tr><td>916</td><td><code>summon_aluru</code></td><td><code>0x801F6F34</code></td><td><code>0x166</code></td><td><code>XA13.XA</code></td><td>6</td><td>1400 (23.33s)</td></tr>
+      <tr><td>917</td><td><code>summon_barra</code></td><td><code>0x801F6DE8</code></td><td><code>0x168</code></td><td><code>XA14.XA</code></td><td>0</td><td>1578 (26.30s)</td></tr>
+      <tr><td>918</td><td><code>summon_kemaro</code></td><td><code>0x801F6F80</code></td><td><code>0x169</code></td><td><code>XA14.XA</code></td><td>1</td><td>1953 (32.55s)</td></tr>
+      <tr><td>919</td><td><code>summon_spoon</code></td><td><code>0x801F6DA0</code></td><td><code>0x16a</code></td><td><code>XA14.XA</code></td><td>2</td><td>941 (15.68s)</td></tr>
+      <tr><td>920</td><td><code>summon_slippery</code></td><td><code>0x801F6CF4</code></td><td><code>0x16b</code></td><td><code>XA14.XA</code></td><td>3</td><td>1152 (19.20s)</td></tr>
+      <tr><td>921</td><td><code>summon_iota</code></td><td><code>0x801F6D70</code></td><td><code>0x16c</code></td><td><code>XA14.XA</code></td><td>4</td><td>1233 (20.55s)</td></tr>
+      <tr><td>922</td><td><code>summon_puera</code></td><td><code>0x801F6D5C</code></td><td><code>0x16d</code></td><td><code>XA14.XA</code></td><td>5</td><td>1438 (23.97s)</td></tr>
+      <tr><td>923</td><td><code>summon_gilium</code></td><td><code>0x801F6CC4</code></td><td><code>0x16e</code></td><td><code>XA14.XA</code></td><td>6</td><td>2208 (36.80s)</td></tr>
+      <tr><td>924</td><td><code>stager_ultimate_rave</code></td><td><code>0x801F6D10</code></td><td><code>0x189</code></td><td><code>XA18.XA</code></td><td>1</td><td>1713 (28.55s)</td></tr>
+      <tr><td>925</td><td><code>summon_spikefish</code></td><td><code>0x801F6D5C</code></td><td><code>0x188</code></td><td><code>XA18.XA</code></td><td>0</td><td>1487 (24.78s)</td></tr>
+      <tr><td>926</td><td><code>summon_stager_x98</code></td><td><code>0x801F6D5C</code></td><td><code>0x188</code></td><td><code>XA18.XA</code></td><td>0</td><td>1487 (24.78s)</td></tr>
+      <tr><td>927</td><td><code>summon_juggernaut</code></td><td><code>0x801F6D94</code></td><td><code>0x177</code></td><td><code>XA15.XA</code></td><td>7</td><td>2590 (43.17s)</td></tr>
+      <tr><td>928</td><td><code>summon_palma</code></td><td><code>0x801F6D9C</code></td><td><code>0x171</code></td><td><code>XA15.XA</code></td><td>1</td><td>2771 (46.18s)</td></tr>
+      <tr><td>929</td><td><code>summon_mule</code></td><td><code>0x801F6E34</code></td><td><code>0x170</code></td><td><code>XA15.XA</code></td><td>0</td><td>2706 (45.10s)</td></tr>
+      <tr><td>930</td><td><code>summon_horn</code></td><td><code>0x801F6DA0</code></td><td><code>0x173</code></td><td><code>XA15.XA</code></td><td>3</td><td>1857 (30.95s)</td></tr>
+      <tr><td>931</td><td><code>summon_jedo</code></td><td><code>0x801F6D5C</code></td><td><code>0x175</code></td><td><code>XA15.XA</code></td><td>5</td><td>2890 (48.17s)</td></tr>
+      <tr><td>932</td><td><code>summon_meta</code></td><td><code>0x801F6DF8</code></td><td><code>0x172</code></td><td><code>XA15.XA</code></td><td>2</td><td>2789 (46.48s)</td></tr>
+      <tr><td>933</td><td><code>summon_terra</code></td><td><code>0x801F6D60</code></td><td><code>0x174</code></td><td><code>XA15.XA</code></td><td>4</td><td>2844 (47.40s)</td></tr>
+      <tr><td>934</td><td><code>summon_ozma</code></td><td><code>0x801F6D60</code></td><td><code>0x176</code></td><td><code>XA15.XA</code></td><td>6</td><td>2532 (42.20s)</td></tr>
+      <tr><td>935</td><td><code>cast_earthquake</code></td><td><code>0x801F6C10</code></td><td><code>0x19c</code></td><td><code>XA20.XA</code></td><td>4</td><td>583 (9.72s)</td></tr>
+      <tr><td>936</td><td><code>cast_hyper_crush</code></td><td><code>0x801F6B30</code></td><td><code>0x1b0/0x1b1</code></td><td><code>XA23.XA</code></td><td>0/1</td><td>705/839 (11.75/13.98s)</td></tr>
+      <tr><td>937</td><td><code>cast_hyper_lightning</code></td><td><code>0x801F6AFC</code></td><td><code>0x1b2/0x1b3</code></td><td><code>XA23.XA</code></td><td>2/3</td><td>735/696 (12.25/11.60s)</td></tr>
+      <tr><td>938</td><td><code>cast_chaos_breath</code></td><td><code>0x801F6AA4</code></td><td><code>0x1ac</code></td><td><code>XA22.XA</code></td><td>4</td><td>792 (13.20s)</td></tr>
+      <tr><td>939</td><td><code>cast_spore_gas</code></td><td><code>0x801F6BB8</code></td><td><code>0x152</code></td><td><code>XA11.XA</code></td><td>2</td><td>522 (8.70s)</td></tr>
+      <tr><td>940</td><td><code>cast_glare_divide</code></td><td><code>0x801F6AEC</code></td><td><code>0x1b7</code></td><td><code>XA23.XA</code></td><td>7</td><td>539 (8.98s)</td></tr>
+      <tr><td>941</td><td><code>cast_steal</code></td><td><code>0x801F6AB0</code></td><td><code>0x155</code></td><td><code>XA11.XA</code></td><td>5</td><td>783 (13.05s)</td></tr>
+      <tr><td>942</td><td><code>cast_power_up</code></td><td><code>0x801F6A9C</code></td><td><code>0x1b6</code></td><td><code>XA23.XA</code></td><td>6</td><td>1355 (22.58s)</td></tr>
+      <tr><td>943</td><td><code>cast_curse</code></td><td><code>0x801F6A9C</code></td><td><code>0x1c3</code></td><td><code>XA25.XA</code></td><td>3</td><td>1061 (17.68s)</td></tr>
+      <tr><td>944</td><td><code>cast_guilty_cross</code></td><td><code>0x801F6B3C</code></td><td><code>0x1ad</code></td><td><code>XA22.XA</code></td><td>5</td><td>879 (14.65s)</td></tr>
+      <tr><td>945</td><td><code>cast_water_column</code></td><td><code>0x801F6AA8</code></td><td><code>0x19d</code></td><td><code>XA20.XA</code></td><td>5</td><td>441 (7.35s)</td></tr>
+      <tr><td>946</td><td><code>cast_call_wave</code></td><td><code>0x801F6C28</code></td><td><code>0x151</code></td><td><code>XA11.XA</code></td><td>1</td><td>604 (10.07s)</td></tr>
+      <tr><td>947</td><td><code>cast_v_windhash</code></td><td><code>0x801F6AEC</code></td><td><code>0x19e</code></td><td><code>XA20.XA</code></td><td>6</td><td>375 (6.25s)</td></tr>
+      <tr><td>948</td><td><code>cast_cross_beam</code></td><td><code>0x801F6CB0</code></td><td><code>0x148</code></td><td><code>XA10.XA</code></td><td>0</td><td>411 (6.85s)</td></tr>
+      <tr><td>949</td><td><code>cast_water_crystals</code></td><td><code>0x801F6E20</code></td><td><code>0x145</code></td><td><code>XA9.XA</code></td><td>5</td><td>597 (9.95s)</td></tr>
+      <tr><td>950</td><td><code>cast_rolling_flare</code></td><td><code>0x801F6AC8</code></td><td><code>0x1a8</code></td><td><code>XA22.XA</code></td><td>0</td><td>1388 (23.13s)</td></tr>
+      <tr><td>951</td><td><code>cast_chaos_flare</code></td><td><code>0x801F6C60</code></td><td><code>0x1b5</code></td><td><code>XA23.XA</code></td><td>5</td><td>1288 (21.47s)</td></tr>
+      <tr><td>952</td><td><code>cast_bloody_horns</code></td><td><code>0x801F6E88</code></td><td><code>0x15f</code></td><td><code>XA12.XA</code></td><td>7</td><td>392 (6.53s)</td></tr>
+      <tr><td>953</td><td><code>cast_terio_punch</code></td><td><code>0x801F6CDC</code></td><td><code>0x15a</code></td><td><code>XA12.XA</code></td><td>2</td><td>602 (10.03s)</td></tr>
+      <tr><td>954</td><td><code>cast_fatal_decision</code></td><td><code>0x801F6D74</code></td><td><code>0x149</code></td><td><code>XA10.XA</code></td><td>1</td><td>540 (9.00s)</td></tr>
+      <tr><td>955</td><td><code>cast_white_shield</code></td><td><code>0x801F6B0C</code></td><td><code>0x157</code></td><td><code>XA11.XA</code></td><td>7</td><td>359 (5.98s)</td></tr>
+      <tr><td>956</td><td><code>cast_water_hazard</code></td><td><code>0x801F6AB4</code></td><td><code>0x15b</code></td><td><code>XA12.XA</code></td><td>3</td><td>783 (13.05s)</td></tr>
+      <tr><td>957</td><td><code>summon_effect_table</code></td><td><code>0x801F6AF8</code></td><td><code>0x15c</code></td><td><code>XA12.XA</code></td><td>4</td><td>1012 (16.87s)</td></tr>
+      <tr><td>958</td><td><code>cast_blazing_slash</code></td><td><code>0x801F6E9C</code></td><td><code>0x198</code></td><td><code>XA20.XA</code></td><td>0</td><td>1192 (19.87s)</td></tr>
+      <tr><td>959</td><td><code>cast_megaton_press</code></td><td><code>0x801F6B80</code></td><td><code>0x199</code></td><td><code>XA20.XA</code></td><td>1</td><td>1437 (23.95s)</td></tr>
+      <tr><td>960</td><td><code>cast_plasma_strike</code></td><td><code>0x801F6AC4</code></td><td><code>0x15d</code></td><td><code>XA12.XA</code></td><td>5</td><td>849 (14.15s)</td></tr>
+      <tr><td>961</td><td><code>cast_dead_end_crisis</code></td><td><code>0x801F6AD4</code></td><td><code>0x1c1</code></td><td><code>XA25.XA</code></td><td>1</td><td>1224 (20.40s)</td></tr>
+      <tr><td>962</td><td><code>cast_blade_breath</code></td><td><code>0x801F6A90</code></td><td><code>0x1c0</code></td><td><code>XA25.XA</code></td><td>0</td><td>767 (12.78s)</td></tr>
+      <tr><td>963</td><td><code>cast_genocidal_cannon</code></td><td><code>0x801F6AD4</code></td><td><code>0x1b4</code></td><td><code>XA23.XA</code></td><td>4</td><td>1828 (30.47s)</td></tr>
+      <tr><td>964</td><td><code>cast_element_change</code></td><td><code>0x801F6C1C</code></td><td><code>0x1c4</code></td><td><code>XA25.XA</code></td><td>4</td><td>1202 (20.03s)</td></tr>
+      <tr><td>965</td><td><code>cast_doomsday</code></td><td><code>0x801F6B0C</code></td><td><code>0x1c2</code></td><td><code>XA25.XA</code></td><td>2</td><td>1910 (31.83s)</td></tr>
+      <tr><td>966</td><td><code>cast_evil_seru_magic</code></td><td><code>0x801F6B1C</code></td><td><code>0x1ae</code></td><td><code>XA22.XA</code></td><td>6</td><td>3269 (54.48s)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+

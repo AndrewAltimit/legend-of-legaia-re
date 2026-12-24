@@ -7,7 +7,11 @@ which mirror the same hrefs) and validates:
   - relative href/src targets resolve to a file that exists under site/
   - fragment links (`page.html#anchor` and bare `#anchor`) point at an
     element id that exists in the target page
+  - a page that keeps old anchors for sections now elsewhere (`data-moved`)
+    loads js/moved-ids.js, which leads an old link to the new page
 
+  - the index page of a technical section links every page the sidebar lists in
+    that section, companions included;
   - the sidebar `NAV` in site/js/layout.js and the page table `PAGES` in
     site/_gen.py agree: every NAV href is a page the generator writes, and
     every generated page has a NAV entry. The sidebar, prev / next and the
@@ -31,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import posixpath
 import re
 import sys
 from html.parser import HTMLParser
@@ -53,9 +58,11 @@ class _LinkParser(HTMLParser):
         super().__init__()
         self.links: list[tuple[str, str, int]] = []
         self.ids: set[str] = set()
+        self.moved = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         line = self.getpos()[0]
+        self.moved = self.moved or any(name == "data-moved" for name, _value in attrs)
         for name, value in attrs:
             if value is None:
                 continue
@@ -71,6 +78,24 @@ def _parse(path: Path) -> _LinkParser:
     parser = _LinkParser()
     parser.feed(path.read_text(encoding="utf-8", errors="replace"))
     return parser
+
+
+def _index_violations() -> list[str]:
+    """Pages of a section that its index page does not link."""
+    out: list[str] = []
+    for section in ("subsystems", "formats", "tooling", "reference"):
+        index = SITE / "_content" / section / "index.html"
+        linked = {
+            posixpath.normpath(posixpath.join(section, value.split("#")[0]))
+            for kind, value, _line in _parse(index).links
+            if kind == "href" and "://" not in value
+        }
+        js = (SITE / "js" / "layout.js").read_text(encoding="utf-8")
+        start = js.index(f"    label: '{section}',")
+        for href, key in NAV_ITEM.findall(js[start:js.index("\n    ],", start)]):
+            if key != f"{section}/index" and href not in linked:
+                out.append(f"site/_content/{section}/index.html: does not link '{href}', which the sidebar lists in this section")
+    return out
 
 
 NAV_ITEM = re.compile(r"\{\s*href:\s*'([^']+)'[^}]*?\bkey:\s*'([^']+)'")
@@ -122,10 +147,12 @@ def main() -> int:
     ]
     parsed: dict[Path, _LinkParser] = {p: _parse(p) for p in pages}
 
-    violations: list[str] = []
+    violations: list[str] = _index_violations()
     checked = 0
     for page, doc in parsed.items():
         rel_page = page.relative_to(REPO_ROOT)
+        if doc.moved and not any("js/moved-ids.js" in raw for _attr, raw, _line in doc.links):
+            violations.append(f"{rel_page}: keeps moved anchors but does not load js/moved-ids.js")
         for _attr, raw, line in doc.links:
             target = raw.strip()
             if not target or target.startswith(EXTERNAL_SCHEMES) or target.startswith("//"):

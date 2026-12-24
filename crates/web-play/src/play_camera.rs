@@ -79,6 +79,13 @@ impl LegaiaRuntime {
         if self.scene_host.host().is_none() {
             return FieldCameraFrame::HostDebugOrbit;
         }
+        // The distance preset comes in where scenery stands behind retail's
+        // lens (the kernel the native window's `sync_field_view` runs).
+        if let Some(f) = self.field.as_ref()
+            && let Some((host, camera)) = self.scene_host.host_cam_mut()
+        {
+            legaia_engine_world_views::preset_room::settle(&host.world, camera, &f.occluders);
+        }
         // The host's fallback focus: the loaded scene's own centre, the same
         // quantity the native window passes (`scene_aabb` mid X/Z). It backs
         // a cutscene beat that stages no focus slot with no lead actor live,
@@ -274,7 +281,7 @@ impl LegaiaRuntime {
         } else {
             0.0
         };
-        legaia_render_kernels::prim_near_reject::shader_params_linked(
+        let params = legaia_render_kernels::prim_near_reject::shader_params_linked(
             camera_frame::prim_near_cut(mode, retail_camera),
             camera_frame::prim_gpu_span_h(
                 mode,
@@ -282,8 +289,18 @@ impl LegaiaRuntime {
                 self.scene_host.camera().globals.0[9] as f32,
             ),
             camera_frame::prim_link_scale(mode, retail_camera, curve_scale),
-        )
-        .to_vec()
+        );
+        let reach = self.scene_host.host_cam().map(|(host, camera)| {
+            legaia_engine_world_views::field_view_window::long_reach(
+                &host.world,
+                mode,
+                camera,
+                !retail_camera,
+                self.page_toggles.view_widen,
+            )
+        });
+        legaia_render_kernels::prim_near_reject::keep_long(params, reach.unwrap_or_default())
+            .to_vec()
     }
 
     /// This frame's GTE register limits for the scene pass - the `[sz_per_w,

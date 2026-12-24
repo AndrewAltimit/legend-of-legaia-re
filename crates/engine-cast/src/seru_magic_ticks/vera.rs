@@ -185,6 +185,9 @@ pub fn vera_tick(
         VERA_SHOW_ARM => {
             if let Some(t) = seats.get_mut(who.victim as usize) {
                 t.render_flag = 0;
+                // `sw v0,0x4(s3)` at `0x801F6DA0`: at its own colours at
+                // once, over the zero the band's hide left.
+                t.present_04 = GIZAM_ROW_LIT_WORD;
             }
             CastArmStep::Advance
         }

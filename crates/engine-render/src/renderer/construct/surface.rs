@@ -11,7 +11,8 @@ pub(crate) struct SurfaceParts {
     pub(crate) adapter_line: String,
     /// The adapter's identity, which keys its pipeline cache.
     pub(crate) adapter_info: wgpu::AdapterInfo,
-    pub(crate) surface: wgpu::Surface<'static>,
+    /// `None` for [`open_offscreen`], which presents nothing.
+    pub(crate) surface: Option<wgpu::Surface<'static>>,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
     pub(crate) config: wgpu::SurfaceConfiguration,
@@ -64,7 +65,7 @@ where
     crate::profile::startup("instance + surface");
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
+            power_preference: power_preference(),
             compatible_surface: Some(&surface),
             force_fallback_adapter: false,
             apply_limit_buckets: false,
@@ -82,13 +83,29 @@ where
     Ok(parts)
 }
 
+/// Which of several graphics cards every window and the launcher's pipeline
+/// preparation ask for: the fast one. A laptop with two lists its integrated
+/// one first under a low-power request, and that one draws a full-HD field
+/// well under the display's rate. `LEGAIA_GPU=low` asks for the integrated one.
+pub(crate) fn power_preference() -> wgpu::PowerPreference {
+    power_preference_of(std::env::var("LEGAIA_GPU").ok().as_deref())
+}
+
+fn power_preference_of(value: Option<&str>) -> wgpu::PowerPreference {
+    match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        Some("low" | "integrated") => wgpu::PowerPreference::LowPower,
+        _ => wgpu::PowerPreference::HighPerformance,
+    }
+}
+
 /// The device every host renders through: no optional features but the
 /// pipeline cache where a host keeps one ([`super::super::pipes`]), the
 /// downlevel limits raised to the adapter's texture sizes.
 pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some("legaia engine device"),
-        required_features: super::super::pipes::cache_features(adapter),
+        required_features: super::super::pipes::cache_features(adapter)
+            | super::super::gpu_time::features(adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         memory_hints: wgpu::MemoryHints::default(),
         trace: wgpu::Trace::Off,
@@ -108,10 +125,8 @@ pub(crate) fn configure_surface(
     height: u32,
 ) -> SurfaceParts {
     let info = adapter.get_info();
-    let adapter_line = format!(
-        "{} ({:?}, {:?} backend, driver {})",
-        info.name, info.device_type, info.backend, info.driver
-    );
+    let adapter_line = adapter_line(&info);
+    legaia_app_theme::crash_report::set_gpu(&adapter_line);
     log::info!("wgpu adapter: {adapter_line}");
 
     let caps = surface.get_capabilities(adapter);
@@ -142,17 +157,95 @@ pub(crate) fn configure_surface(
             vec![view_format]
         },
     };
-    surface.configure(&device, &config);
+    {
+        // Another renderer of this process can be warming up already.
+        let _driver = super::super::pipes::driver_lock();
+        surface.configure(&device, &config);
+    }
+    super::super::gpu_time::init(&device, &queue);
     SurfaceParts {
         instance,
         adapter_line,
         adapter_info: info,
-        surface,
+        surface: Some(surface),
         device,
         queue,
         config,
         view_format,
         upscaler: None,
         upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
+    }
+}
+
+/// An adapter in one line: its name, type, backend and driver.
+fn adapter_line(info: &wgpu::AdapterInfo) -> String {
+    format!(
+        "{} ({:?}, {:?} backend, driver {})",
+        info.name,
+        info.device_type,
+        info.backend,
+        // The version is in `driver_info`, where the backend gives one.
+        format!("{} {}", info.driver, info.driver_info).trim()
+    )
+}
+
+/// The adapter and device a window would get, with no window: what a run that
+/// only fills the pipeline cache needs ([`Renderer::prepare_pipelines`]).
+/// `format` is the view format the windows on this screen use.
+pub(super) async fn open_offscreen(format: wgpu::TextureFormat) -> Result<SurfaceParts> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::PRIMARY,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: power_preference(),
+            compatible_surface: None,
+            force_fallback_adapter: false,
+            apply_limit_buckets: false,
+        })
+        .await
+        .context("request adapter")?;
+    let (device, queue) = adapter
+        .request_device(&device_descriptor(&adapter))
+        .await
+        .context("request device")?;
+    let info = adapter.get_info();
+    Ok(SurfaceParts {
+        instance,
+        adapter_line: adapter_line(&info),
+        adapter_info: info,
+        surface: None,
+        device,
+        queue,
+        config: wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width: 1,
+            height: 1,
+            present_mode: wgpu::PresentMode::AutoVsync,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: vec![],
+        },
+        view_format: format,
+        upscaler: None,
+        upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
+    })
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::power_preference_of as of;
+    use wgpu::PowerPreference::{HighPerformance, LowPower};
+
+    #[test]
+    fn the_fast_card_is_asked_for_unless_the_player_says_otherwise() {
+        assert_eq!(of(None), HighPerformance);
+        assert_eq!(of(Some("")), HighPerformance);
+        assert_eq!(of(Some("high")), HighPerformance);
+        assert_eq!(of(Some(" Low ")), LowPower);
+        assert_eq!(of(Some("integrated")), LowPower);
     }
 }

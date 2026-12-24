@@ -143,7 +143,7 @@ impl World {
         let outcome = self.tick_modes();
         // The player's `+0x1E` / `+0x20` for the next pass's offset ease:
         // the footing as this pass's records left it.
-        if self.mode == SceneMode::Field
+        if matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
             && self.clock.game_tick_fired
             && let Some(top) = self.player_footing_yz()
         {
@@ -309,6 +309,13 @@ impl World {
         // half of the edges that land on a skipped pass are lost outright.
         // See `SubmodeScreen::pad_edge_latch`.
         self.latch_submode_pad_edge();
+        // The map display's mode-13 handler (`FUN_80025F2C`) calls the render
+        // tick with `a0 = 0`, which steps past every actor-list walk
+        // (`beq s0,zero` at `0x8001657C`): while it is up the pools draw and
+        // none of them ticks. `map01`'s mist sheets stand still under it, and
+        // the scripted emitters draw no `rand()`.
+        // REF: FUN_80025F2C, FUN_80016444
+        let walks_lists = runs_master_driver && self.world_map.map_display.is_none();
         // Age the post-battle spoils panel (armed by `finish_battle`) and the
         // no-encounters-here hint (armed by `arm_live_loop`).
         self.battle.spoils_frames = self.battle.spoils_frames.saturating_sub(1);
@@ -393,6 +400,7 @@ impl World {
         // against the host's VRAM. Only accumulates while effects are live
         // (capped so an undrained host can't wind up a backlog).
         if self.clock.display_frame_step == 1
+            && self.world_map.map_display.is_none()
             && !(self.ambient.clut_fx.is_empty() && self.ambient.clut_blend_fx.is_empty())
         {
             self.ambient.clut_vsync_accum += 1;
@@ -421,26 +429,18 @@ impl World {
         // In battle on retail's cadence the fade actors (`FUN_80025000`,
         // whose ramp `FUN_80020C14` drains `DAT_1F800393` a call) tick with
         // the battle pass, a frame step at a time
-        // (`World::battle_anim_pass_vsyncs`); between passes they hold.
+        // (`World::battle_anim_pass_vsyncs`); between passes they hold. The
+        // field's take their step below, once the tick knows whether it opens
+        // a game frame.
         let pass_vsyncs = if self.mode == SceneMode::Battle {
             self.battle_anim_pass_vsyncs()
         } else {
             1
         };
         self.battle.anim_pass_vsyncs = pass_vsyncs;
-        if pass_vsyncs > 0 {
-            if let Some(fade) = &mut self.presentation.fade
-                && !fade.step_vsyncs(pass_vsyncs)
-                && !fade.holds_at_end()
-            {
-                self.presentation.fade = None;
-            }
-            self.presentation.join_next_pass_fades();
-            self.presentation
-                .module_fades
-                .retain_mut(|f| f.step_vsyncs(pass_vsyncs) || f.holds_at_end());
-            self.step_battle_entry_fade(pass_vsyncs);
-            self.casting.step_cast_hook_fades(pass_vsyncs);
+        let field = matches!(self.mode, SceneMode::Field | SceneMode::WorldMap);
+        if !field {
+            self.step_screen_fades(pass_vsyncs);
         }
         // Step the scripted global multiply tint (op `0x4C 0x12`). A ramp
         // that lands on a non-neutral target HOLDS there (a screen faded to
@@ -484,7 +484,7 @@ impl World {
         // the frame driver's discarded draw and the state machines' and the
         // module's draws, ahead of the bodies' burning puffs. The anim pass
         // runs them there (`World::tick_battle_anim_pass`).
-        if self.clock.display_frame_step == 1 && runs_master_driver {
+        if self.clock.display_frame_step == 1 && walks_lists {
             if self.mode == SceneMode::Battle && self.toggles.battle_sm_frame_cadence {
                 self.battle.walker_sweeps_owed = pass_vsyncs;
             } else {
@@ -493,7 +493,7 @@ impl World {
                 }
             }
         }
-        if runs_master_driver {
+        if walks_lists {
             self.tick_move_vms();
         }
         // Actor pool on the retail **game-tick** clock. Retail resolves one
@@ -519,21 +519,32 @@ impl World {
         }
         self.release_field_frame_cost();
         self.reprice_field_frame_in_flight();
+        self.settle_frame_vblanks();
         self.charge_score_vblank();
         self.stretch_frame_for_xa_start();
-        let cadence = self.clock.game_frame_wait();
-        let actor_tick_fired = self.clock.actor_vsync_accum >= cadence && runs_master_driver;
+        let cadence = match self.seated_frame {
+            Some(_) => self.clock.actor_vsync_accum.max(1),
+            None => self.clock.game_frame_wait(),
+        };
+        let actor_tick_fired =
+            self.opens_game_frame(self.clock.actor_vsync_accum) && runs_master_driver;
         if actor_tick_fired {
             // The field frame-cost model prices the frame
             // (`World::price_field_frame`); under a frame cost the frame
             // opens on the step the one before resolved
             // (`FrameClock::open_costed_game_frame`).
             self.price_field_frame();
+            if let Some(seat) = self.seated_frame {
+                self.clock.frame_step = seat.step;
+                self.clock.next_frame_step = None;
+                self.clock.frame_cost = seat.cost.or(self.clock.frame_cost);
+            }
             self.clock.open_costed_game_frame();
             self.delay_frame_for_opening_score();
             self.seat_field_pad_sample();
         }
         self.clock.game_tick_fired = actor_tick_fired;
+        self.clock_clut_walk(runs_master_driver, actor_tick_fired);
         // Retail's frame-begin driver services the timed sound-source
         // auto-release before anything else in the frame (`FUN_800267FC`,
         // called at `0x800169FC`), ahead of the field VM's slice. It runs
@@ -599,6 +610,10 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        if field {
+            self.step_screen_fades(self.field_fade_vsyncs());
+            self.step_menu_return_lift();
+        }
         if self.mode == SceneMode::Field {
             self.draw_player_shake_pair();
         }
@@ -616,7 +631,7 @@ impl World {
         // box or rests behind one: no box loads or types on such a call
         // (`PagerRest`).
         if self.clock.game_tick_fired || !self.clock.game_tick_live {
-            self.dialog.pager_rest_blocks = self.dialog.pager_rest.call(self.clock.frame_step);
+            self.dialog.step_pager_rest(self.clock.frame_step);
             self.spend_one_shot_box_frame();
         }
         if actor_tick_fired {
@@ -646,6 +661,8 @@ impl World {
                 self.ambient.pending_game_ticks = (self.ambient.pending_game_ticks + 1).min(600);
             }
             self.ambient.walk_pass_unbanked = self.ambient.fx.is_empty() && walks;
+        }
+        if actor_tick_fired && walks_lists {
             self.tick_actor_physics();
             // The `jalr node[+0x0C]` arm of the same walk: run the ported
             // per-frame handler kernels (the colour tween, the field VM
@@ -700,13 +717,20 @@ impl World {
         // page has scrolled off so the suspended cutscene timeline resumes.
         // The roller is an actor: the walk runs one handler pass a game
         // frame, which adds that frame's step (`FUN_80037174`,
-        // `0x80037228..0x80037250`). It counts vsyncs and runs a pass every
-        // `frame_step` of them at the world's step, which follows the step
-        // as it changes under the crawl (`cutscene_narration`).
+        // `0x80037228..0x80037250`). The pass of the frame that spawned it is
+        // the walk's behind its record; here it runs with the next frame's
+        // opening, ahead of the records, so a record waiting on the crawl
+        // reads the retirement on retail's frame. Off the game-frame clock it
+        // counts vsyncs and runs a pass every `frame_step` of them.
         let step = u16::from(self.clock.frame_step);
         let vsyncs = self.clock.display_frame_step as u32;
+        let (live, opened) = (self.clock.game_tick_live, self.clock.game_tick_fired);
         if let Some(narration) = &mut self.cutscene.narration
-            && !narration.tick_at_step(vsyncs, step)
+            && !match (live, opened) {
+                (true, true) => narration.pass_at_step(step),
+                (true, false) => true,
+                (false, _) => narration.tick_at_step(vsyncs, step),
+            }
         {
             self.cutscene
                 .crawl_released
@@ -719,40 +743,6 @@ impl World {
             &mut self.cutscene.crawl_released,
             &mut self.field_vm.channels,
         );
-        // Fade the "It was the Seru." caption image (opdeene's baked-TIM
-        // caption, `Self::cutscene_caption`). It is target-visible in the
-        // FIRST gap after a narration crawl block has shown (a block opened,
-        // `seq >= 1`, and has since scrolled out - narration inactive), and
-        // fades out on the next block or scene end (the image is cleared on
-        // scene entry). At the retail-video-pinned crawl rate the blocks run
-        // back-to-back, so the first real gap lands after the LAST crawl -
-        // the caption fades in over the held villager tableau, which is
-        // where the retail capture shows it. The smooth alpha ramp stands in
-        // for the TIM's two-CLUT fade steps.
-        //
-        // The timeline's post-crawl hold can run long, so `in_gap` alone
-        // would freeze the caption on screen. Bound it to a retail-like ~2 s
-        // beat: once it has been fully shown for `CAPTION_HOLD_FRAMES`, fade
-        // it back out and keep it hidden (the counter never resets within
-        // the scene, so the caption shows exactly once).
-        if self.cutscene.caption.is_some() {
-            const CAPTION_FADE_STEP: f32 = 0.06;
-            const CAPTION_HOLD_FRAMES: u32 = 180;
-            let in_gap = self.cutscene.narration_seq >= 1 && !self.cutscene_narration_active();
-            if in_gap && self.cutscene.caption_alpha >= 1.0 {
-                self.cutscene.caption_shown_frames =
-                    self.cutscene.caption_shown_frames.saturating_add(1);
-            }
-            let hold_elapsed = self.cutscene.caption_shown_frames >= CAPTION_HOLD_FRAMES;
-            let target = if in_gap && !hold_elapsed { 1.0 } else { 0.0 };
-            if self.cutscene.caption_alpha < target {
-                self.cutscene.caption_alpha =
-                    (self.cutscene.caption_alpha + CAPTION_FADE_STEP).min(target);
-            } else if self.cutscene.caption_alpha > target {
-                self.cutscene.caption_alpha =
-                    (self.cutscene.caption_alpha - CAPTION_FADE_STEP).max(target);
-            }
-        }
         // Tick the live `4C E1` text balloon (FUN_801DA7F0 handler; see
         // `legaia_engine_dialog::text_balloon`). The handler tests the player's
         // engaged bit (`_DAT_8007C364 +0x10 & 0x80000`, `0x801DA848..0x801DA860`),
@@ -765,7 +755,7 @@ impl World {
         // they run their length.
         let balloon_engaged = self.dialogue_owns_input()
             || !self.expansion.cutscene.locks_player() && self.player_engaged_bit();
-        if runs_master_driver && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
+        if walks_lists && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
             let engaged = balloon_engaged;
             let cadence = self.clock.display_frame_step as i16;
             if balloon.tick(engaged, cadence)
@@ -781,7 +771,7 @@ impl World {
         // both sit behind `runs_master_driver`: an actor-list handler is
         // reached only through `FUN_8002519C`, and the CARD-mode frame does not
         // walk the lists at all.
-        if runs_master_driver {
+        if walks_lists {
             self.tick_register_ramps();
         }
         // The camera vertical-offset easing `FUN_801DA390`: one call a game
@@ -793,16 +783,20 @@ impl World {
         // Its caller is a field-list handler, so it stands still while a
         // fight or a minigame holds the lists; the field init re-seeds the
         // accumulator on the way back (`World::seat_warp_field_return`).
-        // In the field it runs behind the player's tick instead (the Field
-        // arm below).
-        if actor_tick_fired && self.field_lists_walk() && self.mode != SceneMode::Field {
+        // In the field and on the overworld it runs behind the player's tick
+        // instead (the two arms below).
+        let on_foot = self.mode == SceneMode::WorldMap && self.world_map.map_display.is_none();
+        if actor_tick_fired && self.field_lists_walk() && self.mode != SceneMode::Field && !on_foot
+        {
             self.tick_camera_offset_ease();
         }
         // The three frame-delta timer templates (`0x801F2858` bars,
         // `0x801F2840` eased moves, `0x801F27EC` floor-ladder rungs) ride the
         // same gate for the same reason: all three are `+0x0C` handlers on
         // that one effect-actor list.
-        if runs_master_driver {
+        let mut element_pass = false;
+        self.cutscene.element_focus_step = [0; 2];
+        if walks_lists {
             let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
             self.tick_field_timer_actors(delta);
             // The element channel rides the same gate for the same reason -
@@ -818,8 +812,11 @@ impl World {
             // `FUN_8001E1B4`, sentinels at `0x8001E338..0x8001E364`), so the
             // emitter's node is gone for the whole transition.
             // REF: FUN_801CE8CC, FUN_8001E1B4
-            let intro_rebuilt_lists = self.battle_intro_owns_frame();
-            if actor_tick_fired && !intro_rebuilt_lists {
+            // In the field and on the overworld it runs behind the player's
+            // tick instead (the two arms below).
+            element_pass = actor_tick_fired && !self.battle_intro_owns_frame();
+            self.cutscene.element_pass_owed = element_pass && on_foot;
+            if element_pass && self.mode != SceneMode::Field && !on_foot {
                 let mut rng = crate::world::WorldRng::new(self.rng_state);
                 self.tick_cutscene_elements(delta, || rng.step());
                 self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:660");
@@ -1021,6 +1018,7 @@ impl World {
                 // (`World::tick_field_walk_regen`); its Incense zero edge
                 // raises the wear-off notice, which runs here.
                 self.locomotion.locked_at_walk_gate = self.field_player_movement_locked();
+                let before_walk = self.fog_player_world_pos();
                 self.locomotion.let_through_at_player_tick = self.flags.story_flags
                     & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG
                     != 0;
@@ -1068,14 +1066,32 @@ impl World {
                 if actor_tick_fired && self.field_lists_walk() {
                     self.tick_camera_offset_ease();
                 }
+                // The ambient emitter's node stands behind the player's: it
+                // centres its bursts on the focus his tick just pinned. Run
+                // ahead of him it took the pass before's, a tile out on each
+                // pass that carries him over a tile line, and the spawner
+                // seated a sheet a tile away or refused one retail's took.
+                // REF: FUN_801D6058, FUN_801D1344
+                if element_pass {
+                    self.cutscene.element_focus_step = self.follow_focus_step(before_walk);
+                    let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
+                    let mut rng = crate::world::WorldRng::new(self.rng_state);
+                    self.tick_cutscene_elements(delta, || rng.step());
+                    self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:elements");
+                    self.rng_state = rng.state();
+                }
                 // Motion detection: diff every tracked actor's position
                 // against the last tick's, so a body a script or a leg moved
                 // (since the last tick) reads as moving for the clip pick.
                 self.detect_field_actor_motion();
                 // Locomotion animation: the clip tick at the settle's tail,
                 // off the pick the settle just made, folded into the
-                // player's `pose_frame` for the host's posed-mesh rebuild.
-                self.tick_field_player_anim();
+                // player's `pose_frame` for the host's posed-mesh rebuild. The
+                // battle intro's init rebuilds the actor lists, so no clip
+                // steps under it.
+                if !self.battle_intro_owns_frame() {
+                    self.tick_field_player_anim();
+                }
                 // A committed battle suspends every field script context
                 // until the fight returns (`Self::field_scripts_held_for_battle`).
                 let scripts_held = self.field_scripts_held_for_battle();
@@ -1175,6 +1191,15 @@ impl World {
                 // carrier tick so a dialogue-accept engage launches the battle
                 // the same frame.
                 self.tick_field_interaction_probe();
+                // A stager the touch resumed takes its first slice on the
+                // touch's own frame, as a talk does: the placements tick
+                // behind the player's node.
+                // REF: FUN_8002519C, FUN_8003BC08
+                if std::mem::take(&mut self.cutscene.touch_slice_owed)
+                    && self.clock.script_slice_due()
+                {
+                    self.step_walk_on_first_slice();
+                }
                 self.tick_field_carriers();
                 // Faithful dialogue path (opt-in): drive a just-opened field
                 // dialogue through the field VM so branch handlers execute.
@@ -1302,6 +1327,33 @@ impl World {
                 // `tick_world_map` share it.
                 self.dialog.input_consumed = false;
                 let install_ran = self.step_install_slice_ahead_of_records();
+                // Clock a committed overworld encounter's field-to-battle
+                // transition (the intro overlay rides this phase) and open
+                // the fight when it elapses - the world-map twin of the
+                // field drain in `live_field_tick`.
+                self.tick_encounter();
+                if let Some(roll) = self.drain_encounter_formation() {
+                    self.enter_world_map_battle(roll);
+                }
+                // A fight that opened here owns the rest of the tick.
+                if self.mode != SceneMode::WorldMap {
+                    return None;
+                }
+                // The player's node heads the actor list, so his tick runs
+                // ahead of the emitter's, of the system channel's (the
+                // encounter roll, then the scripts) and of the placements',
+                // as in the field arm: each draws `rand()` in that order.
+                // REF: FUN_801D1344, FUN_801D6058, FUN_801DA51C
+                self.tick_world_map();
+                // The vertical-offset ease heads the system channel's tick,
+                // as in the field arm: it reads the footing the player's tick
+                // just left. Ahead of him it trailed retail's
+                // `_DAT_8007BCAC` by a pass, which drew every fog sheet a
+                // unit off its height while the ground under him sloped.
+                // REF: FUN_801DA51C, FUN_801DA390
+                if actor_tick_fired && self.mode == SceneMode::WorldMap && self.field_lists_walk() {
+                    self.tick_camera_offset_ease();
+                }
                 self.step_spawned_record_contexts();
                 // The scene system script (ctx `0xFB`, MAN `P1[0]`). The
                 // overworld is a mode-3 field-run scene and retail runs its
@@ -1355,15 +1407,6 @@ impl World {
                 // exactly as a town's do (a live `map01` actor list holds
                 // four clip-bound actors resolving into that bank).
                 self.tick_actor_anims();
-                // Clock a committed overworld encounter's field-to-battle
-                // transition (the intro overlay rides this phase) and open
-                // the fight when it elapses - the world-map twin of the
-                // field drain in `live_field_tick`.
-                self.tick_encounter();
-                if let Some(roll) = self.drain_encounter_formation() {
-                    self.enter_world_map_battle(roll);
-                }
-                self.tick_world_map();
                 None
             }
             SceneMode::Dance => {

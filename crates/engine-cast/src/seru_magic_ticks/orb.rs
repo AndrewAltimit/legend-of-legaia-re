@@ -187,8 +187,13 @@ pub fn orb_tick(
             if *settle > 0 {
                 return CastArmStep::Hold;
             }
+            // Behind the installer (`jal 0x801F19EC` at `0x801F70B0`):
+            // `sb zero,0x21c(s4)` / `sw zero,0x4(s4)` (`0x801F70DC..
+            // 0x801F70E0`). The creature drops in from black and the tint
+            // pass eases it up to neutral over the drop.
             if let Some(s) = seats.get_mut(summon_seat as usize) {
                 s.render_flag = 0;
+                s.present_04 = 0;
             }
             pos.y = ORB_DROP_HEIGHT;
             CastArmStep::Advance

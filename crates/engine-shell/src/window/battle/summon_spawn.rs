@@ -24,6 +24,8 @@ impl PlayWindowApp {
             return;
         };
         self.summon_actor_slot = Some(seat.slot);
+        #[cfg(feature = "oracles")]
+        crate::window::film_host::note_summon(seat.clone());
         let legaia_engine_session::battle_stage::SummonSeat {
             slot,
             tex_slot,

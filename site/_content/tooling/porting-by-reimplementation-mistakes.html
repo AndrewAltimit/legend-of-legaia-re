@@ -1,0 +1,45 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="porting-by-reimplementation.html">porting by reimplementation</a> &middot; common mistakes</div>
+  <h1>Porting by reimplementation: common mistakes</h1>
+  <p class="lede">Ways in which a check, a score or a search has pointed at the wrong conclusion while this port was made, with the case that showed it and what is done about it now.</p>
+</header>
+
+<section class="doc-section" id="mistakes-tests">
+  <h2>Tests</h2>
+  <h3 id="green-tests">Passing tests and parity</h3>
+  <p>A test can only fail on what its author thought to check. Three other cases also pass without showing that the port matches retail:</p>
+  <ul class="bullets">
+    <li>A disc-gated test that does not find its input reports <code>ok</code> (<a href="ratchet-integrity.html#skips">skipped tests</a>).</li>
+    <li>A comparison may be unable to disagree. <code>pcm_oracle</code>'s "retail" window is the engine's own mixer, set up from a snapshot. <a href="../subsystems/audio-internals.html#real-pcm">Real retail PCM</a> records the emulator's actual output instead.</li>
+    <li>A channel may measure less than its name suggests. <code>party</code> and <code>inventory</code> are set from the retail window, so on their own they only check that setup (<a href="retail-compare.html#channels">channels</a>).</li>
+  </ul>
+  <h3 id="could-have-failed">Tests that could not have failed</h3>
+  <p><em>Check that a passing test finds the defect it guards.</em> Revert the fix, watch the test fail, and restore the fix. The soak harness does this with its replays: the replay of a fixed finding must stop firing on the fixed engine and still fire without the fix, because the detector may have changed in the meantime (<a href="soak-harness.html#triage">checked both ways</a>).</p>
+  <p>A test of an invariant (idempotence, an unchanged total, a sorted list) passes when there was nothing to test. One ladder check was meant to show that applying an inventory Arrange twice leaves the bag unchanged, but it compared two empty bags, because an earlier step had emptied them (<a href="../reference/re-settled-threads.html#measurement">measurement and corpus</a>).</p>
+  <p><em>A failing test may expect the defect.</em> A test written together with a port contains the port's reading of the original. When a fix makes it fail, compare the test with the disassembly before undoing the fix. The bearing's unit test expected the mirrored angle convention (<a href="porting-by-reimplementation.html#one-routine">one routine</a>), and a byte-accounting test required a label that was true of the tool and false of the disc (<a href="byte-accounting.html#tests">byte accounting</a>).</p>
+  <h3 id="a-test-player-can-do-what-a-person-cannot">A test player can do what a person cannot</h3>
+  <p>A playthrough test can reach a state that the pad cannot, by writing world state directly or by sending the pad past a check that the hosts apply. It then misses a softlock that a person would hit. This happened when a help message stayed up during a scripted scene. The hosts gave the field an empty pad while it was up, so a person could not continue, but the ladder wrote its pad straight into the world and passed.</p>
+  <p>The ladder's presses now go through the hosts' own check (<code>BootSession::world_holds_field_pad</code>, in the order in which <code>BootSession::claim_tick</code> decides who handles a tick). With the engine fix reverted, the ladder now stops at that scene (<a href="full-game-ladder.html#passes">input conventions</a>). The other writes of this kind that it still makes (a position beside a prop, a facing set by hand, a teleport back, an option set without its screen) are named and counted in <code>full_game_ladder/shortcuts.rs</code>, and a run can refuse them all and play on the pad alone (<a href="full-game-ladder.html#shortcuts">shortcuts</a>).</p>
+  <p>The ladder is meant to play what players play, including the hosts' options and CD timing. Some differences remain and are listed on the ladder's page: it uses the world's default movement decode where the hosts use precise movement, and PCSX-Redux's CD timing where the hosts use a console's.</p>
+</section>
+
+<section class="doc-section" id="mistakes-scores">
+  <h2>Scores</h2>
+  <h3 id="still-cast">Judging a cast by a still</h3>
+  <p>The corpus scores one frame per state, and a cast runs for hundreds of vsyncs. A high image score in the middle of a cast says that this frame is close, and nothing about the order, timing or length around it. On most summons the captured instant is the white flash, which hides everything under it. The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records both sides and pairs frames on the game's own clock.</p>
+  <h3 id="tolerance">Scores with a tolerance</h3>
+  <p>A block score with a colour tolerance ranks a missing wall above a rounding difference, which is useful while walls are missing. Later it gives <code>1.000</code> to frames where many pixels differ, and a film's average hides an effect that is missing for two frames. At that point, count identical pixels under one fixed configuration and keep the old score to warn of large errors. A score with a tolerance should not be called a match (<a href="retail-oracle-method.html#identical">make a match mean identical</a>).</p>
+  <h3 id="score-fall">Scores that fall after a correct fix</h3>
+  <p>The <code>0x2A</code> chain-exit fix lowers the score of two Tail Fire frames and looks like a regression. The old scores depended on the error, as the state's own RAM shows (<a href="../reference/re-do-not-re-walk.html#measurement">measurement readings</a>). Find out why a score moved before reverting the change or accepting the new score, and record the reason in the <a href="ratchet-integrity.html#loosening">ledger</a>.</p>
+</section>
+
+<section class="doc-section" id="mistakes-data">
+  <h2>Data and tools</h2>
+  <h3 id="old-ram">Save states and patched discs</h3>
+  <p>A save state holds the RAM of the disc that booted it. Loading it with a freshly patched disc keeps the old executable, overlays and models in memory, so a fix can look absent and a fixed defect can look present. PCSX-Redux also applies a <code>.ppf</code> file that lies beside the image, without saying so. Check disc edits from a cold boot or a memory-card load, and read the resident executable out of the state instead of relying on a file name (<a href="pcsx-redux-automation.html#patched-disc-taint">patched-disc taint</a>).</p>
+  <h3 id="no-static-caller">Functions with no static caller</h3>
+  <p>Most of the game's logic is in overlays loaded at runtime, and much of it is reached through pointer tables and actor templates, so a function with no visible caller is not necessarily unused. It is only unreferenced if a search of every image's bytes, in every encoding an address can take, finds nothing (<a href="address-reference-scan.html">address reference scan</a>). The search itself can fail: <code>grep</code> through <code>| head</code> looks empty when the pipe closes before the first hit (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/shell-observer-traps.md" target="_blank" rel="noopener">shell observer traps</a>).</p>
+  <h3 id="speedup">Speedups that change a result</h3>
+  <p>A speedup must not change the result of a simulation that runs on integers. A cache that leaves out one of its inputs returns an old answer to a new question. Compare the output before and after (<a href="porting-by-reimplementation.html#step-7">step 7</a>).</p>
+</section>
+

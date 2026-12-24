@@ -364,14 +364,17 @@ impl PlayWindowApp {
         let mut put = |s: &str, at: (i32, i32), color: [f32; 4]| {
             out.extend(text_draws_for(&self.font.layout_ascii(s), at, color));
         };
-        put(HELP_TITLE, (l.x0, l.y0), ink.heading);
-        let title_w = self.font.layout_ascii(HELP_TITLE).advance_x as i32;
+        // An online game has this page alone.
+        let alone = self.netplay.is_some() || self.netplay_menu_up();
+        let title = if alone { "Keys" } else { HELP_TITLE };
+        put(title, (l.x0, l.y0), ink.heading);
+        let title_w = self.font.layout_ascii(title).advance_x as i32;
         put(
             HELP_LEGEND,
             (l.x0 + title_w + COLUMN_GAP, l.y0),
             ink.changed,
         );
-        if self.netplay.is_none() && !self.netplay_menu_up() {
+        if !alone {
             let back = self.flip_hint("Settings");
             let w = self.font.layout_ascii(&back).advance_x as i32;
             put(&back, (l.x0 + l.width - w, l.y0), ink.text);
@@ -1109,7 +1112,7 @@ const HELP_MOUSE: &str = "Mouse: drag turns, wheel zooms, double-click resets";
 /// takes no line of its own.
 const HELP_LEGEND: &str = "Green: not original";
 /// The panel's title.
-const HELP_TITLE: &str = "Keys";
+const HELP_TITLE: &str = crate::window::settings_panel::PanelPage::Keys.title();
 /// The widest page-flip hint the title row carries on its right
 /// (`flip_hint`: `Tab` on the keyboard, a pad's `R1` label otherwise).
 const HELP_FLIP_RESERVE: &str = "R1: Settings";

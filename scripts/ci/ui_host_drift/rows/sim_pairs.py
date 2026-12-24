@@ -71,7 +71,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "asks `start_field_bgm_on_attach`, which leaves a queued event to "
         "the tick's routing",
         "sites": {
-            "native": (NATIVE_LOAD_SCREEN, "land_continue"),
+            "native": (NATIVE_LOAD_SCREEN, "hand_score_to_landing"),
             "web": ("crates/web-play/src/play_bgm.rs", "start_world_bgm"),
         },
         "mode": "symbols_all",
@@ -991,7 +991,7 @@ SIM_PAIRS: list[dict[str, object]] = [
             "HostScreenPrims",
             "screen_fade_draws",
             "cross_beam_draw",
-            "shop_fade_level",
+            "shop_curtain",
             "cinematic_bar_prims",
             "arts_banner_prims",
             "draw_quads",

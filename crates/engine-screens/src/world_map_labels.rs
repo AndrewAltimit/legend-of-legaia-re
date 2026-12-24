@@ -114,8 +114,8 @@ pub fn map_display_labels(world: &World, frame: &FieldCameraFrame) -> Vec<MapLab
         .collect()
 }
 
-/// The overworld map display is up: its place labels and compass letters
-/// are in the field message layer this frame.
+/// The overworld map display is up: its place labels are in the field
+/// message layer this frame.
 pub fn map_display_up(world: &World) -> bool {
     world.map_display_chrome().is_some() || camera_view::map_display_frame(world).is_some()
 }
@@ -132,10 +132,15 @@ pub fn map_display_labels_now(world: &World) -> Vec<MapLabel> {
 
 /// The overworld map display's mini-map panel as screen primitives, in
 /// retail's call order (`0x801CF020..0x801CF344` of PROT 0981's tick): the
-/// player dot, the view box, the mini-map, its darkening quad, then the four
-/// compass plates. Every one links at ordering-table bucket `1`
+/// player dot, the view box, the mini-map, its darkening quad, then each
+/// compass letter and its plate. Every one links at ordering-table bucket `1`
 /// (`AddPrim(ot + 4, ..)`), where the last linked draws first, so the dot
-/// ends up on top of the map and the map on top of its backing.
+/// ends up on top of the map, the map on top of its backing and a letter on
+/// its plate. The place labels link after all of them (`0x801CF368` on), so
+/// the panel covers a label that reaches under it.
+///
+/// A letter is `FUN_80036888`'s one sprite: the glyph's `14 x 15` cell of the
+/// font page at `(896, 0)`, in text ink `7`.
 ///
 /// The textures are the kingdom scene pack's own, resident at texpage `0xD`
 /// for the whole overworld; nothing is uploaded for the display.
@@ -180,22 +185,24 @@ pub fn map_display_prims(world: &World) -> Vec<screen_prim::ScreenPrim> {
             depth: None,
         }),
     ];
-    out.extend(c.compass.iter().map(|m| sprite(&m.sprite)));
+    /// The font page's texpage and text ink `7`'s CLUT, `(208, 510)`.
+    const FONT_TPAGE: u16 = 0x0E;
+    const INK7_CLUT: u16 = 0x7F8D;
+    for m in &c.compass {
+        out.push(sprite(&ChromeSprite {
+            x: m.pen.0,
+            y: m.pen.1,
+            w: legaia_font::GLYPH_W as i16,
+            h: legaia_font::GLYPH_H as i16,
+            u: (m.letter & 0x0F) << 4,
+            v: (m.letter - legaia_font::FIRST_CHAR) & 0xF0,
+            tpage: FONT_TPAGE,
+            clut: INK7_CLUT,
+            semi: false,
+        }));
+        out.push(sprite(&m.sprite));
+    }
     out
-}
-
-/// The compass letters of the mini-map panel as `(letter, pen)`, for the
-/// host's text layer (`FUN_80036888` at `0x801CF240` and its three siblings).
-pub fn map_display_compass_marks(world: &World) -> Vec<(u8, (i32, i32))> {
-    world
-        .map_display_chrome()
-        .map(|c| {
-            c.compass
-                .iter()
-                .map(|m| (m.letter, (i32::from(m.pen.0), i32::from(m.pen.1))))
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

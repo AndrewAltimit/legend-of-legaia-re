@@ -47,6 +47,12 @@ pub struct CutsceneState {
     /// What the element channel produced on the last tick - the ambient
     /// particles a host reads back, and how many elements retired.
     pub element_frame: crate::world::ElementFrame,
+    /// What this pass's walk adds to the focus the element channel reads
+    /// (`World::follow_focus_step`).
+    pub(crate) element_focus_step: [i32; 2],
+    /// The overworld's element pass is owed this tick, behind the player's
+    /// walk (`World::step_owed_element_pass`).
+    pub(crate) element_pass_owed: bool,
     /// Active opening-cutscene narration presenter, or `None` when no cutscene
     /// narration is playing. Installed by [`crate::world::World::open_cutscene_narration`]
     /// (the `opdeene` opening prologue) with the inline subtitle pages decoded
@@ -122,32 +128,12 @@ pub struct CutsceneState {
     /// humanity" card). Rendered by the host; independent of the crawl
     /// roller [`crate::world::CutsceneState::narration`].
     pub card: Option<Vec<String>>,
-    /// The `opdeene` "It was the Seru." caption, decoded to RGBA at scene
-    /// entry ([`legaia_engine_scene::cutscene_caption::decode_opdeene_caption`]). `Some`
-    /// only while `opdeene` is loaded; the host uploads it once as a sprite
-    /// atlas and blits it, faded by [`crate::world::CutsceneState::caption_alpha`]. Unlike
-    /// the crawl / card this is a pre-rendered image, not font text - retail
-    /// draws it as a scene textured quad, so the engine blits the scene
-    /// texture rather than rendering a string. See [`legaia_engine_scene::cutscene_caption`].
-    pub caption: Option<legaia_engine_scene::cutscene_caption::CaptionImage>,
     /// The live `4C E1` single-line text balloon, spawned by the field-VM
     /// menu-ctrl sub-op (`FUN_8003C764`) and ticked per frame
     /// ([`legaia_engine_dialog::text_balloon::TextBalloon::tick`], the `FUN_801DA7F0`
     /// handler). Spawning replaces any live balloon - the retail
     /// predecessor-kill. Hosts render `text` at `(x, y)` while it runs.
     pub text_balloon: Option<legaia_engine_dialog::text_balloon::TextBalloon>,
-    /// Fade level (0..=1) of [`crate::world::CutsceneState::caption`], ramped each
-    /// [`crate::world::World::tick`]. Target-visible in the gap after the first narration
-    /// crawl block scrolls out and before the second opens (retail shows the
-    /// caption once, between `opdeene`'s two crawls).
-    pub caption_alpha: f32,
-    /// Frames [`crate::world::CutsceneState::caption`] has been fully faded in. Used to bound
-    /// the caption to a retail-like ~2 s beat and fade it back out, since the
-    /// engine's inter-crawl timeline gap currently runs much longer than
-    /// retail's - so the caption reads as a deliberate pause, not a freeze,
-    /// even when the second crawl block is still frames away. Reset on scene
-    /// entry; never re-shows once the hold elapses (the gap continues hidden).
-    pub caption_shown_frames: u32,
     /// `true` while the New-Game opening cutscene chain is playing (from the
     /// `opdeene` entry through its `opstati` / `opurud` / world-map fly-in
     /// legs, until `town01` is entered). While set, a confirm press with the
@@ -187,6 +173,9 @@ pub struct CutsceneState {
     /// load frame already ran through the spawning one, stays parked as
     /// retail's is behind the record.
     pub record_deferred: bool,
+    /// A touch installed a boss stager's record this tick: its first slice
+    /// runs behind the interaction probe, on the touch's own game frame.
+    pub touch_slice_owed: bool,
 }
 
 /// One script context the engine's anti-hang frame cap ended.
@@ -208,6 +197,8 @@ impl CutsceneState {
         Self {
             elements: Vec::new(),
             element_frame: Default::default(),
+            element_focus_step: [0; 2],
+            element_pass_owed: false,
             pending_fmv_trigger: None,
             active_fmv: None,
             return_mode: None,
@@ -224,16 +215,14 @@ impl CutsceneState {
             naming_slot: 0,
             entering_town01_opening: false,
             card: None,
-            caption: None,
             text_balloon: None,
-            caption_alpha: 0.0,
-            caption_shown_frames: 0,
             opening_chain_active: false,
             prologue_skip_fade: None,
             new_game_entry_seat: None,
             capped: Vec::new(),
             record_frames_owed: 0,
             record_deferred: false,
+            touch_slice_owed: false,
         }
     }
 }

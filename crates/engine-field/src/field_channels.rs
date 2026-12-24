@@ -254,6 +254,15 @@ pub fn object_channel_keys(binds: &[crate::man_field_scripts::ObjectScriptBind])
 /// records resolvable cross-context targets through the `FUN_8003C83C`
 /// actor-list walk.
 ///
+/// The entry PC is the partition-0 header's (`[N][N*2][1 byte]`) whatever
+/// partition the record sits in: the sweep steps over the name words and one
+/// byte (`0x8003A87C..0x8003A8B4`) without asking. On a partition-1 record,
+/// whose header is three bytes longer, the context starts inside the header,
+/// and the `0x24`/`0x25` test that would run its prologue reads a header
+/// byte. `urudre3` binds an object to its record 28, the scene's own entry
+/// script `P1[0]`: a retail door from `uru` issues that script's music starts
+/// (`2014`, then `2019` on flag `0x3F3`) once, from the system context alone.
+///
 /// One channel per bind, in bind order: objects sharing a record are each
 /// their own context, keyed by [`object_channel_keys`]; the walk answers a
 /// shared id with the first, which is the first the sweep spawned.
@@ -294,7 +303,10 @@ pub fn spawn_object_channels(
             (man.len(), 0, true)
         } else {
             match crate::man_field_scripts::flat_record_span(man_file, man, flat) {
-                Some((record_offset, pc0, _len)) => (record_offset, pc0, false),
+                Some((record_offset, _, _)) => {
+                    let names = man.get(record_offset).map_or(0, |&n| usize::from(n));
+                    (record_offset, 1 + names * 2 + 1, false)
+                }
                 None => continue,
             }
         };

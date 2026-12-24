@@ -65,7 +65,7 @@ fn group_aim(st: &ModuleCamState) -> ([i16; 3], i16) {
 
 /// Arm 4's pass (`0x801F7098..`): four parts for each of the creature's five
 /// eyes, seated on the creature turned to the arm's cut (`a1 = sp+0x20`) and
-/// then moved onto the eye's pose object every
+/// then moved onto the eye's pose object in the same pass and on every
 /// pass of arms 5..7 (`World::seat_spoon_eye_parts`).
 pub const SPOON_EYE_RECORDS: [u32; 4] = [0x801F_8CC8, 0x801F_8D24, 0x801F_8D80, 0x801F_8DF8];
 const SPOON_EYE_SPAWNS: [ModuleSpawn; 20] = {

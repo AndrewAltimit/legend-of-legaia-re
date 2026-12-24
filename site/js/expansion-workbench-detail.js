@@ -146,7 +146,7 @@ const RECT = { k: 'rect', t: 'tuple', n: 4, names: ['col0', 'row0', 'col1', 'row
 function lightingEd(mctx, box, map) {
   const lt = map.lighting || (map.lighting = { mood: null, lamps: [] });
   const sec = h('details', { class: 'xw-box', 'data-path': 'lighting', open: (lt.lamps || []).length ? true : null },
-    h('summary', { class: 'xw-box-head' }, `Lighting (${(lt.lamps || []).length} lamp(s))`, h('span', { class: 'xw-hint' }, ' enhanced lighting only; the faithful mode draws baked colours')), helpLink('../formats/expansion-pack-map-dressing.html#lights', 'lights'));
+    h('summary', { class: 'xw-box-head' }, `Lighting (${(lt.lamps || []).length} lamp(s))`, h('span', { class: 'xw-hint' }, ' enhanced lighting only; the faithful mode draws baked colours')), helpLink('../formats/expansion-pack-map-atmosphere.html#lights', 'lights'));
   sec.append(grid(mctx, lt, [
     { k: 'mood', t: 'osel', opts: ['day', 'dusk', 'night', 'cave'], label: 'Mood', none: '(the base scene\'s)' },
   ], 'lighting'));
@@ -172,7 +172,7 @@ function lightingEd(mctx, box, map) {
 function fogEd(mctx, box, map) {
   const fg = map.fog || (map.fog = { regions: [] });
   const sec = h('details', { class: 'xw-box', 'data-path': 'fog', open: (fg.regions || []).length ? true : null },
-    h('summary', { class: 'xw-box-head' }, `Fog (${(fg.regions || []).length} region(s))`, h('span', { class: 'xw-hint' }, ' drifting wisps, the retail fog pool')), helpLink('../formats/expansion-pack-map-dressing.html#fog', 'fog'));
+    h('summary', { class: 'xw-box-head' }, `Fog (${(fg.regions || []).length} region(s))`, h('span', { class: 'xw-hint' }, ' drifting wisps, the retail fog pool')), helpLink('../formats/expansion-pack-map-atmosphere.html#fog', 'fog'));
   listEd(mctx, sec, fg, 'regions', 'fog', {
     add: 'Region',
     make: () => ({ rect: [0, 0, 3, 3], angle: 0, spread: 90, speed: 24 }),
@@ -190,7 +190,7 @@ function fogEd(mctx, box, map) {
 /** `[[emitters]]`: particle emitters; every field past the kind overrides its preset. */
 function emittersEd(mctx, box, map) {
   const sec = h('details', { class: 'xw-box', 'data-path': 'emitters', open: (map.emitters || []).length ? true : null },
-    h('summary', { class: 'xw-box-head' }, `Particle emitters (${(map.emitters || []).length})`, h('span', { class: 'xw-hint' }, ' a kind is a preset; a field left empty keeps it')), helpLink('../formats/expansion-pack-map-dressing.html#particles', 'particles'));
+    h('summary', { class: 'xw-box-head' }, `Particle emitters (${(map.emitters || []).length})`, h('span', { class: 'xw-hint' }, ' a kind is a preset; a field left empty keeps it')), helpLink('../formats/expansion-pack-map-atmosphere.html#particles', 'particles'));
   listEd(mctx, sec, map, 'emitters', '', {
     add: 'Emitter',
     make: () => ({ id: '', kind: 'embers', rect: [0, 0, 1, 1], seed: Date.now() % 100000 }),

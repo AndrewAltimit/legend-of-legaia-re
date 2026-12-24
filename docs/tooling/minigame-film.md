@@ -76,11 +76,12 @@ due and started none. The pairing is written to `film-clips.tsv`, and the counts
 Both sides end on the music: `word` (the track word), `play` and `vol` (whether its sequence plays,
 and at what volume) and `mv` (the score's sounding voices), paired as edges in `film-music.tsv`. It
 is a report only, because retail's `play` is the field source's while a minigame's own track sits on
-another. It shows how a minigame is left. On retail the venue's score plays on through the return's
-load and the field's track starts from its head at the end of it: `285` vsyncs after the pond's
-overlay goes, `215` before the hall's own script runs after a dance. The port keeps the departure
-scene loaded under the minigame, so its return has no load and the field's track starts from its
-head at once.
+another. It shows how a minigame is left ([music after a
+minigame](../subsystems/audio/bgm-scene-entry.md#music-after-a-minigame)).
+
+The `track` channel is the part of it the sound set holds: the vsyncs on which a track starts
+(`on:<id>`) and on which the one playing stops (`off`), a store of the park word excepted. Its offsets
+are read against the cues' own, because a film with one such pair has nothing else to spread about.
 
 ## Reading it
 
@@ -155,6 +156,15 @@ A hundred frames across the train read a mean `.988`, every one between `.977` a
 [640-wide mode's edges](retail-compare.md#minigame-states), the at-rest frame's own
 `.997`.
 
+To compare every frame of a minigame, of any of the five, use the [picture
+films](walk-film.md#picture-films): one play window runs the whole film, and its passes pair on the
+words this page's films pair on.
+
+Fishing pairs on the frame counter instead. The port's pond runs on retail's own frames, pad word,
+`rand()` word and pad-repeat count (`LEGAIA_SEAT_POND_FRAMES`), so its game frames open where the
+recording's do. A retail pass drawn while `gframe` reads `n` shows the pond as frame `n - 1` left it.
+Baka Fighter's films do the same with the pad's held and edge words (`LEGAIA_SEAT_BAKA_FRAMES`).
+
 <a id="what-the-hub-film-pins"></a>
 
 ## The hub film
@@ -164,8 +174,9 @@ hub's arm byte `0x801D1A78` and its counter family (`0x801D1A70`, `0x801D1A7C..0
 agree on every game frame from the Welcome hold through the ROUND card's fade-out,
 and the hub hands the leg over on the same vsync. The engine's own scene mode rides
 along as an engine-only `emode` column: retail spends the vsyncs after the hand-over
-in game mode `0x14` before the fight's `0x15`, while the engine enters the fight on the
-hand-over tick.
+in game mode `0x14` before the fight's `0x15`, while the engine's `emode` turns to the
+battle on the hand-over tick and holds the load there
+([the leg's load](../subsystems/minigame-muscle-dome.md#the-legs-load)).
 
 ## The Muscle Dome fight
 
@@ -276,6 +287,9 @@ holds them to `minigame-sound-baseline.json`, and every film of the set is owed.
 | `fishing_reel`, `fishing_break` | the pond on retail's own frames: each creak, key and release of the reel within a vsync |
 | `fishing_catch` | the hook, the lift and the plate, the engine on its own clock |
 | `fishing_menu` | the pond's menu and the prize list |
+| `fishing_leave` | the pond's menu left for `map02`: the load, and the overworld's track within `2` vsyncs |
+| `slots_quit` | the slot machine left: the casino's track plays across the load |
+| `dance_leave` | a dance with no press, then the hall's judging, its track within `3` vsyncs |
 
 The two fishing replays stop ahead of the frame the pond's `rand()` stream parts on: from vsync
 `1249` of the recorded catch retail draws a fourth word on seven frames in a row where the port

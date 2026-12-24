@@ -10,7 +10,9 @@
 //! off `s1_newgame_field` (`autorun_audio_timeline.lua` with the frame-time
 //! words `0x8007B6C0` / `0x8007B6C4`, and an exec-breakpoint stamp of
 //! `FUN_80019D50`) reads those frames on `opstati`'s game frames 1, 3 and 4
-//! and `opurud`'s 1, 2, 4 and 5, and `opstati`'s first `4A 5A` holds the
+//! and `opurud`'s 1, 2, 4 and 5, counted from 0 (the ring of the New Game's
+//! film opens `opurud`'s first eight frames on vsyncs 6138, 6140, 6147, 6154,
+//! 6158, 6165, 6172 and 6176), and `opstati`'s first `4A 5A` holds the
 //! record `101` vsyncs where `90` would be its credit. The dialog pager runs
 //! once a game frame too, so `opurud`'s title card, typed over those frames,
 //! parks its record `61` vsyncs.
@@ -51,9 +53,12 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
     };
     let mut s = NativeSession::open(&extracted, &cfg).expect("open boot session");
     assert!(s.start_new_game(&FieldLiveOpts::default()).is_some());
-    // Per scene: the waits of its first eight game frames, and the vsyncs
-    // the record's first `4A 5A` held (`opstati` only).
-    let mut waits: std::collections::BTreeMap<String, Vec<u8>> = Default::default();
+    // Per scene: the vsyncs from each of its first eight game frames to the
+    // next, and the vsyncs the record's first `4A 5A` held (`opstati` only).
+    // Counted, not read off the wait a frame opens with: a frame whose own
+    // tick seats the camera is priced on the vsync after.
+    let mut waits: std::collections::BTreeMap<String, Vec<u32>> = Default::default();
+    let mut opened: Option<(String, u32)> = None;
     let mut first_wait: Option<(u32, u32)> = None;
     let mut card_hold = 0u32;
     let mut opurud_lit: Option<u32> = None;
@@ -78,10 +83,14 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
                 .filter(|p| p.state.keyframe_desc[..4] == [0, 476, 320, 34])
                 .find_map(|p| p.cycler.texels.as_ref().map(|_| p.cycler.lit));
         }
-        if w.clock.game_tick_fired && matches!(label.as_str(), "opstati" | "opurud") {
-            let v = waits.entry(label.clone()).or_default();
+        if w.clock.game_tick_fired
+            && matches!(label.as_str(), "opstati" | "opurud")
+            && let Some((scene, at)) = opened.replace((label.clone(), t))
+            && scene == label
+        {
+            let v = waits.entry(scene).or_default();
             if v.len() < 8 {
-                v.push(w.clock.game_frame_wait());
+                v.push(t - at);
             }
         }
         if label == "opurud" && w.cutscene.timeline.as_ref().map(|tl| tl.pc) == Some(97) {
@@ -104,11 +113,10 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
     }
     let opstati = waits.get("opstati").expect("opstati played");
     let opurud = waits.get("opurud").expect("opurud played");
-    let long = |v: &[u8]| v.iter().filter(|&&w| w > 4).count();
-    assert!(
-        long(opstati) >= 3 && long(opurud) >= 4,
-        "the uploading frames outlast their step: opstati {opstati:?}, opurud {opurud:?}"
-    );
+    // The uploading frames outlast their step, and are the ones retail's are.
+    let at = |v: &[u32]| (0..v.len()).filter(|&i| v[i] > 4).collect::<Vec<_>>();
+    assert_eq!(at(opstati), [1, 3, 4], "opstati {opstati:?}");
+    assert_eq!(at(opurud), [1, 2, 4, 5], "opurud {opurud:?}");
     let (a, b) = first_wait.expect("opstati's 4A 5A ran");
     let held = b - a + 1;
     assert!(

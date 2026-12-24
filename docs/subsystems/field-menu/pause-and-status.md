@@ -144,6 +144,12 @@ through it, and `BootSession::tick` hands the mode word over as the frame's
 world tick returns (`BootSession::finish_pause_spawn`). The retail-faithful
 load hold (`LOAD_HOLD_OPEN_VSYNCS`) still counts from the spawning pass.
 
+The curtain starts a game frame after the accept. The accept's own walk runs the subsystem actor's
+default handler, the state pick `FUN_801F1F4C`, which raises nothing. At step `2` a run over
+`town01_field_card_boot` (`autorun_pause_wipe_step.lua`) reads the accept's cue at vsync `34`, level
+`20` at `36`, level `140` at `48` and game mode `0x16` at `50` (grade: capture). The field keeps
+ticking until the mode word moves.
+
 The session outlives the menu. On the close it draws one more pass at `0xF2`,
 lowers the level by `10 * DAT_1F800393` a pass (phase `4`,
 `0x801ED4CC..0x801ED508`) and tears down a frame after the level reaches `0`.

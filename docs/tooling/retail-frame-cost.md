@@ -24,6 +24,7 @@ cargo build --release -p psx-retail-exec
 | `frame-cost` | [each pass of the next frames](#the-frame-runner) |
 | `field-units`, `actor-units` | [cost per repeated unit](#per-unit-costs) of a field frame, or of one actor |
 | `actor-draws`, `actor-ticks` | every entry of the render lists or tick lists, with its cost |
+| `marks --pcs A,B,..` | the frame's cycle count each time the program counter reaches one of the addresses |
 | `ot-dump` | every primitive the frame linked, in draw order: bucket, command, semi-transparency and ABR, vertices |
 | `battle-cost --mode ...` | [a battle frame by unit](#battle-frames-by-unit) |
 | `first-passes` | when retail's first game frames open after a save |
@@ -370,8 +371,10 @@ within `3` hblanks of the ring entry; the difference is the pacer's own work up 
 | `--mode` | Prints |
 |---|---|
 | `parts` | a frame's parts |
+| `blanks` | the state, cycles and hblanks of the frame each vertical blank falls in |
 | `series` | the routines of each frame beside the pool's live children |
 | `walker` | each walker visit |
+| `nodes` | each move-VM part's node in the list walk and its tick, with the kind, scale, flags and ops that pick its path |
 | `spans` | every reached routine's calls with their clock spans (a routine's own cycles are its span less the spans inside it) |
 | `primhist` | each leaf's passes by their cycles |
 | `drawctx` | each body draw `FUN_80048A08` beside what its actor holds as the call opens: the seat `+0x5A`, the stream's object count, the cursor `+0x68`, the party record's `+0x16E` flags, the lanes, records and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858) |

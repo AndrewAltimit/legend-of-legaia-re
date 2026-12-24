@@ -83,3 +83,6 @@ legaia-randomizer.workspace = true
 legaia-patcher.workspace = true
 legaia-ui-formats.workspace = true
 psx-lzs.workspace = true
+
+[lints]
+workspace = true

@@ -29,6 +29,7 @@ pub mod muscle_dome;
 pub mod pack_mode_world;
 pub mod passive_hud;
 pub mod pause_screens;
+pub mod preset_room;
 pub mod scene_staging;
 pub mod shop;
 pub mod tile_board;

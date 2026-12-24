@@ -54,18 +54,30 @@ impl<'a> FieldScreenHost for FieldHostImpl<'a> {
     // FUN_801F8F28 (spawn + control APIs)
     fn spawn_sprite_widget(&mut self, payload: &[u8]) {
         self.world.presentation.fx.sprite_spawn(payload);
+        self.world.field_vm.link_widget(self.world.frame);
     }
 
     fn tween_mask_rect(&mut self, words: [u16; 5]) {
+        // The mask and the letterbox are found before they are spawned: a
+        // second call re-aims the one up.
+        let up = self.world.presentation.fx.mask.is_some();
         self.world.presentation.fx.mask_rect(words);
+        if !up {
+            self.world.field_vm.link_widget(self.world.frame);
+        }
     }
 
     fn configure_letterbox(&mut self, payload: &[u8]) {
+        let up = self.world.presentation.fx.letterbox.is_some();
         self.world.presentation.fx.letterbox_config(payload);
+        if !up {
+            self.world.field_vm.link_widget(self.world.frame);
+        }
     }
 
     fn spawn_panel_widget(&mut self, payload: &[u8; 13]) {
         self.world.presentation.fx.panel_spawn(payload);
+        self.world.field_vm.link_widget(self.world.frame);
     }
 
     fn move_panel_widget(&mut self, words: [i16; 4]) {

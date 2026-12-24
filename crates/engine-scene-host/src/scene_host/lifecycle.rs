@@ -90,6 +90,7 @@ impl SceneHost {
             pending_bgm_install: None,
             bgm_latched: None,
             bgm_door_close: None,
+            door_track_read: 0,
             bgm_battle_return: None,
             bgm_ending_source: false,
         }
@@ -460,6 +461,35 @@ impl SceneHost {
             primary, fallback, tx as u8, tz as u8,
         )
         .is_some_and(|t| t.gate == 1)
+    }
+
+    /// The script bytes of the record the player's tile re-runs while its
+    /// re-poll bit is up ([`legaia_engine_core::world::WALK_ON_REPOLL_FLAG`]).
+    /// The record is spawned and ended inside one game frame, so no context
+    /// stands between frames for a driver to read what it polls the pad for.
+    pub fn repoll_record(&self) -> Option<Vec<u8>> {
+        let w = &self.world;
+        if w.flags.story_flags & legaia_engine_core::world::WALK_ON_REPOLL_FLAG == 0 {
+            return None;
+        }
+        let m = &w.actors.get(usize::from(w.player_actor_slot?))?.move_state;
+        let tile = |v: i16| u8::try_from(i32::from(v) >> 7).ok();
+        let (primary, fallback) = &self.field_triggers;
+        let hit = legaia_engine_field::field_regions::lookup_tile_trigger(
+            primary,
+            fallback,
+            tile(m.world_x)?,
+            tile(m.world_z)?,
+        )?;
+        let man = self.field_man_cache.as_ref()?;
+        let file = legaia_scene_formats::man_section::parse(man).ok()?;
+        let (start, pc0, len) = legaia_engine_field::man_field_scripts::partition_record_span(
+            &file,
+            man,
+            2,
+            usize::from(hit.record),
+        )?;
+        man.get(start + pc0..start + len).map(<[u8]>::to_vec)
     }
 
     /// A [`SceneDestinationResolver`] over the current scene's destinations -

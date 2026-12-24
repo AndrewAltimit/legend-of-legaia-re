@@ -95,9 +95,20 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 | Film | What differed | Cause |
 |---|---|---|
 | `s85`, `s84` | Raised parts' texels | The table renderer's clip runs in integers |
+| `s83` | Vera's victim dark under the flash | [Arm 1 gives it its own colours at once](notes-seru.md#prot-0905-vera) |
+| `s86` | One step of colour on Zenoir's shards | [The shatter renderer has no flat bank](../battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68) |
+| `s99` | One step of colour on the raised body's cut edges | [The clip steps between cued colours](../renderer/mesh-leaf.md) |
 | `s87`, `sA0` | Bolt and ribbon segments | [The emulator walks a screen quad whole](../renderer-port/native-target.md) |
 | `s8B` | The whirlwind's texture on its first frame | Nova's rings are spawned on a random yaw (`0x801F7BBC..0x801F7C5C`), not given it a pass later |
+| `s88`, `s89` | The creature's colour as it lands | [The arm's colour word behind the installer](notes-seru-late.md#the-creatures-first-colour) |
+| `s8B` | Nova's creature dark on its first passes | Its arm stores no colour word, so the installer's white eases down |
+| `s8C` | One step of colour on a broken body's after-images | [A ghost's shards take the weight as stored](../renderer/shatter.md) |
+| `s8D` | Paired puffs flipped the other way | [Two spawns of one frame share the walk](../effect-vm.md#a-spawn-ahead-of-the-walk) |
 | `s8E` | The foe's shadow under Aluru's bands | The bands sort among blended primitives at their entry |
+| `s8E` | A white shard at the lens during the assembly | [The shatter's depth window](../renderer/shatter.md) |
+| `s93` | A lit column beside each of Iota's sparkles | The instrument: a fragment on a split quad's shared edge took the other half's plane |
+| `s9C` | One row of the floor's far edge | [The floor's cue past the far cull](../battle-stage-camera/background.md) |
+| `sA0` | A lightning ribbon cut by a face of the creature | [A ribbon sorts at its entry's near edge](../renderer-port/link-order.md) |
 | `s91` | Spoon's sparkles | [A spawn ahead of the pool's walk](../effect-vm.md#a-spawn-ahead-of-the-walk) |
 | `s92` | Rain over the creature | [A streak's entry](../renderer-port/link-order.md) |
 | `s93` | The dying foe | [Iota shrinks its size class](notes-seru.md#struck-seats-facing) |
@@ -110,6 +121,16 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 - Landing Theeder's camera shots a pass later in the engine. Tried on every shot of `0x82`, it lowered the film from `.998` to `.988`, because every other frame of the film pairs on the cut as the engine lands it. Grade `disassembly` + `capture`.
 - Giving a module arm's own spawn on the body point (`SpawnAnchor::CreatureBody`, `CreatureBodyFacing`) the one-pass delay that Zenoir's ray groups need. Placed on the position the previous pass drew with, Mule's arms 14 and 15 (PROT 0929) fall `.13` and `.37` a pair and Viguro's arm-7 spawns `.017`, while Gizam's arm 7 and Kemaro's films do not move. Those anchors keep the live position. Grade `capture`.
 
-## Next step
+<a id="next-step"></a>
 
-Arms 4 and 7 of the `s9C` film lose about `90` pixels a frame, in one row. On arm 4 that row is the ground grid's far edge: a `POLY_GT4` two scanlines tall whose Gouraud runs `0x2A..0x2C`, one dither step brighter in the port on every fourth pixel. Read the colour the recording emulator's edge walk gives the second scanline of such a quad.
+## Scattered pixels
+
+The seated films hold no missing element. What differs is a few pixels a frame on texel and polygon edges. Three frames were paired corner for corner, retail's ordering table against the port's packets of the same pass. In each the pose is retail's, and the difference has a cause of its own:
+
+| Film | What differed | Cause |
+|---|---|---|
+| `s95` | The backdrop's wave, three lines off | [The wash scroll of the pass that arms it](port-presentation.md#firing-order) |
+| `s9F` | A blended sheet drawn once where retail draws it twice | [A `GT4` with an edge-on half is always linked](../renderer/dispatch.md#winding-test) (packets `608` and `609`) |
+| `s9C` | Pixels along the thin rays of Horn's summon | The comparison's rasteriser: [a sharp corner's margin](../renderer-port/native-target.md) |
+
+The first two are corrected in the port. The third is a fault of the comparison and not of the picture a player sees, and is not corrected: the margin that closes it costs single pixels on slivers in other films. Grade `disassembly` + `capture`.

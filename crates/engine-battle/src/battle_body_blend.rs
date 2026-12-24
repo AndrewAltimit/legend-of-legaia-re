@@ -168,7 +168,28 @@ pub fn apply_flat_bank(cba_tsb: &mut [[u16; 2]]) {
 /// `indices`, a quad split `[0,1,2, 1,3,2]` as the mesh builders split it
 /// ([`legaia_render_kernels::prim_near_reject::prim_corner_plan`] groups it
 /// back); a vertex shared between primitives keeps its own colour.
+///
+/// Only the bank's textured leaves do this. Its table row holds bank 1's
+/// `0x800448B0` / `0x80044A3C` / `0x80044FDC` / `0x80045194` for the untextured
+/// kinds, so a body's `F*` / `G*` half keeps every corner's colour
+/// (`spirit_gala`: Gala's one `G4` in the table of his near-camera ghost).
 pub fn apply_flat_bank_colours<T: Copy>(colours: &mut [T], indices: &[u32]) {
+    apply_flat_bank_colours_where(colours, indices, |_| true);
+}
+
+/// [`apply_flat_bank_colours`] over the `[r, g, b, a]` stream of a mesh that
+/// holds both halves of a body, the alpha's upper half marking a textured
+/// corner (the play page's battle meshes): the untextured primitives keep
+/// their corners.
+pub fn apply_flat_bank_rgba(rgba: &mut [[u8; 4]], indices: &[u32]) {
+    apply_flat_bank_colours_where(rgba, indices, |c| c[3] >= 0x80);
+}
+
+fn apply_flat_bank_colours_where<T: Copy>(
+    colours: &mut [T],
+    indices: &[u32],
+    textured: impl Fn(&T) -> bool,
+) {
     use legaia_render_kernels::prim_near_reject::{PrimPlanScratch, prim_corner_plan_into};
     use std::cell::RefCell;
     // A ghost body flattens every frame it is near the eye; the plan's buffers
@@ -178,17 +199,18 @@ pub fn apply_flat_bank_colours<T: Copy>(colours: &mut [T], indices: &[u32]) {
     }
     SCRATCH.with_borrow_mut(|(plan, scratch)| {
         prim_corner_plan_into(colours.len(), indices, plan, scratch);
-        flatten(colours, plan);
+        flatten(colours, plan, textured);
     });
 }
 
-fn flatten<T: Copy>(colours: &mut [T], plan: &[[u32; 5]]) {
+fn flatten<T: Copy>(colours: &mut [T], plan: &[[u32; 5]], textured: impl Fn(&T) -> bool) {
     // In place: the plan marks only the corners of primitives that own every
     // corner alone, and such a primitive's first corner plans to itself, so
     // no corner that is read as a first corner is ever written.
     for (v, rec) in plan.iter().enumerate() {
         if rec[4] != 0
             && let Some(&first) = colours.get(rec[0] as usize)
+            && textured(&first)
             && let Some(c) = colours.get_mut(v)
         {
             *c = first;
@@ -240,6 +262,18 @@ mod tests {
             [
                 [88; 3], [88; 3], [88; 3], [88; 3], [96; 3], [96; 3], [96; 3]
             ]
+        );
+    }
+
+    #[test]
+    fn a_bank_2_fill_keeps_its_corners() {
+        let tex = |v| [v, v, v, 0xFF];
+        let fill = |v| [v, v, v, 0];
+        let mut c = [tex(9), tex(8), tex(7), fill(0x35), fill(0x3B), fill(0x20)];
+        apply_flat_bank_rgba(&mut c, &[0, 1, 2, 3, 4, 5]);
+        assert_eq!(
+            c,
+            [tex(9), tex(9), tex(9), fill(0x35), fill(0x3B), fill(0x20)]
         );
     }
 

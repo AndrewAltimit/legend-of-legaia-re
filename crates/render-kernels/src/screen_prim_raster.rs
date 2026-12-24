@@ -290,12 +290,7 @@ fn second_half_at(xs: &[i32; 4], ys: &[i32; 4], host: (f64, f64)) -> bool {
 /// `(n << 10) / d` truncated toward zero, the numerator past 32 bits
 /// (`shl10_div`).
 fn shl10_div(n: i32, d: i32) -> i32 {
-    let q = n.wrapping_div(d);
-    let r = n.wrapping_rem(d).wrapping_mul(32);
-    let s = r.wrapping_rem(d).wrapping_mul(32);
-    q.wrapping_mul(1024)
-        .wrapping_add(r.wrapping_div(d).wrapping_mul(32))
-        .wrapping_add(s.wrapping_div(d))
+    ((i64::from(n) << 10) / i64::from(d)) as i32
 }
 
 /// PCSX-Redux's software GPU's value of a varying at pixel `p` of a

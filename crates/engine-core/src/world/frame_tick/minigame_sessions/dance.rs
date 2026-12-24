@@ -31,6 +31,7 @@ impl World {
         self.ambient.cell_fx_seed = std::mem::take(&mut ambient.cell_fx_seed);
         self.ambient.vram_rect_seed = std::mem::take(&mut ambient.vram_rect_seed);
         self.ambient.cell_source_seed = std::mem::take(&mut ambient.cell_source_seed);
+        self.ambient.strip_seed = std::mem::take(&mut ambient.strip_seed);
         let restore = crate::world::VenueAmbientRestore { ambient, ..restore };
         self.ambient.venue_restore = Some(Box::new(restore));
         // The hall runs at a game tick per three vsyncs: `DAT_1F800393 = 3`
@@ -42,7 +43,12 @@ impl World {
         self.spawn_ambient_record(1, [0, 0, 0]);
         // State `1` itself is a game tick ahead of the first READY run
         // (state `3`): the parts' gate reads `25` at banner counter `72`.
-        self.ambient.pending_game_ticks = 1;
+        // A hall staged over a count-in already running is owed a tick for
+        // each run the banner has made.
+        let banner_runs = self.minigames.dance_countin.as_ref().map_or(0, |c| {
+            c.frame().max(0) / i32::from(legaia_engine_minigames::dance::COUNTIN_ANIM_PERIOD_VSYNCS)
+        });
+        self.ambient.pending_game_ticks = 1 + banner_runs as u32;
     }
 
     /// Carry the walked-in scene's painted palette cells into the hall's VRAM,
@@ -57,6 +63,10 @@ impl World {
     /// `minigame_dance_retail_go_in` holds `(4, 4, 13)` as the floor's captured
     /// entry where the disc's palette has `(20, 15, 6)`.
     ///
+    /// The strips a mode-4 scroller turns in place come over the same way:
+    /// `koin3` turns `(0x280, 0, 8, 0x100)`, the sign over the hall's back wall,
+    /// and the hall's own scroller goes on from where that left it.
+    ///
     /// PORT: FUN_801cef54 (the art pack's door-entry skip)
     pub fn carry_walked_in_cells(&self, walked_in: &psx_tim::Vram, hall: &mut psx_tim::Vram) {
         if self.ambient.venue_restore.is_some() {
@@ -68,7 +78,11 @@ impl World {
         const SHADOW_BLOB: (u16, u16, u16, u16) = (1016, 256, 4, 16);
         const SHADOW_CLUT: (u16, u16, u16, u16) = (96, 510, 16, 1);
         let rects = self.ambient.cell_captures.keys().copied();
-        for (x, y, w, h) in rects.chain([SHADOW_BLOB, SHADOW_CLUT]) {
+        let strips = self
+            .active_ambient_scroll_rects()
+            .into_iter()
+            .map(|(rect, ..)| rect);
+        for (x, y, w, h) in rects.chain(strips).chain([SHADOW_BLOB, SHADOW_CLUT]) {
             let painted = crate::world::ambient::read_rect(walked_in, x, y, w, h);
             crate::world::ambient::write_rect(hall, x, y, w, &painted);
         }
@@ -101,6 +115,15 @@ impl World {
             crate::world::ambient::write_rect(vram, x, y, w, &texels);
         }
         let moved = self.apply_script_vram_moves(vram);
+        let owed = self.ambient.pending_game_ticks;
+        if owed > 0 && !self.ambient.strip_seed.is_empty() {
+            self.ambient.pending_game_ticks = owed - 1;
+            self.step_ambient_fx(vram);
+            for ((x, y, w, _), texels) in std::mem::take(&mut self.ambient.strip_seed) {
+                crate::world::ambient::write_rect(vram, x, y, w, &texels);
+            }
+            self.ambient.pending_game_ticks = 1;
+        }
         let ambient = self.step_ambient_fx(vram);
         let seeded = self.apply_vram_rect_seed(vram);
         moved | ambient | seeded | faces

@@ -80,3 +80,51 @@ fn the_pool_follows_the_ra_seru_byte_at_entry_and_on_4c_3f() {
         "a rewritten lead tells the hosts to rebuild its rig"
     );
 }
+
+/// The frame-cost model prices the mesh the hosts draw: after a swap the
+/// installed table is the one the scene would build from the new pool.
+#[test]
+fn the_cost_table_follows_the_swap() {
+    use legaia_engine_scene_host::scene_host::field_cost_table;
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ missing - run `legaia-extract` first");
+        return;
+    };
+    let mut head_placements = 0;
+    for name in ["town01", "town0b", "opdeene"] {
+        let mut host = SceneHost::open_extracted(&extracted).expect("open extracted");
+        host.world.party.roster.members =
+            vec![legaia_save::character::CharacterRecord::zeroed(); 3];
+        host.enter_field_scene(name, 0).expect("enter the scene");
+        host.tick().expect("tick");
+        let before = host.world.field_cost_table.clone().expect("a table");
+        head_placements += before.npc_heads.len();
+
+        for p in ACTIVE_PARTY_SLOTS {
+            let member = &mut host.world.party.roster.members[usize::from(p.slot)];
+            let mut eq = member.equipment();
+            eq.slots[usize::from(p.equip_byte_record_offset - 0x196)] = 2;
+            member.set_equipment(eq);
+        }
+        assert!(host.world.apply_party_mesh_swap(), "{name}: the swap runs");
+
+        let after = host.world.field_cost_table.as_ref().expect("a table");
+        assert_ne!(*after, before, "{name}: the table moved with the mesh");
+        let fresh = field_cost_table(
+            &host.index,
+            host.scene.as_ref().expect("a scene"),
+            host.resources.as_ref().expect("its resources"),
+            &host.world.field_head_pool,
+        )
+        .expect("a fresh table");
+        assert!(
+            *after == fresh,
+            "{name}: the swapped table is a fresh build's"
+        );
+    }
+    assert!(head_placements > 0, "no scene here places a party head");
+}

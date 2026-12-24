@@ -75,6 +75,12 @@ shift onto the word the grid's matrix then holds (`psx_camera::shift_onto_own_wo
 rows of `gte_whole_row` on both hosts). Carried as a fraction under the bodies' `TR`, the floor
 stood a texel off over part of most battle frames. Grade `disassembly`.
 
+The two culls read the same words. The far bracket keeps a cell whose probe point has `IR3 <= 0x6500`,
+so a probe within a unit of it keeps or drops its cell on the floor of that `TR`. The screen test turns on a
+single column at the display's edge in the same way, so its corners take the GTE's own divide. The
+port runs both culls on whole registers (`psx_camera::gte_own_matrix`, checked against the pass and
+an interpreted `RTPS` in `psx-retail-exec`'s `ground_grid`). Grade `disassembly`.
+
 The cells the grid's walk prices are the shifted ones too. `FUN_801D02C0`
 loads no matrix of its own (no `ctc2` in its body): pass 1's `MVMVA` on each
 cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the
@@ -153,6 +159,23 @@ the grid then fails the clear test on whole frames.
 Engine geometry that a depth-tested floor would cover therefore shows, as it does on retail. The
 captures where this matters are in the [case notes](case-notes.md#geometry-below-the-floor).
 
+<a id="a-tile-behind-the-eye"></a>
+
+**A tile behind the eye.** The emitter runs no `OTZ` test on a tile: past the two culls below it
+projects, cues and links (`0x801D05F0..0x801D0700`). A kept cell's tiles can stand wholly behind
+the eye. `RTPT` then divides by `SZ = 0` under its cap, and the GPU draws whatever the limited
+corners span. Such a tile overlaps the others, so the link order shows: each tile is prepended to
+the one entry, and the first tile linked draws on top.
+
+The port exempts the grid from the [per-primitive near reject](../renderer/culling.md#the-per-primitive-near-reject)
+and, in PSX mode, seats all four corners by the GTE's limits (`draw_far_pinned` in the WGSL,
+`u_far_slice` in the GLSL). The native shader steps the grid's depth by each tile's link ordinal;
+the page sends the index list last tile first. In Koru's Blade Breath close-up
+(`nilboa_koru_pre_blade_breath`, Capture 3) one tile stands at `(1023, 34)`, `(1023, 567)`,
+`(201, 14)`, `(126, 547)`. Both its halves span more than `511` rows, so a console skips it;
+PCSX-Redux, which measures only from a negative corner, draws it as a dark panel over the sky, and
+the port's capture rule does the same. Grade `disassembly` + `capture`.
+
 <a id="the-two-culls"></a>
 ### Culls
 
@@ -215,6 +238,10 @@ counter `0xAF`, holds base `0x76` - 43 units of ramp - and near colour `0xB6`. T
 floor until its sweep counter reaches `0x84` (`World::tick_battle_ambient`). A cast pulls the near
 colour from `0xC0` toward `0x60`. The far colour `0x8007BB48` derives from the same word
 (`0x800507FC..0x80050834`).
+
+The backdrop shell takes no ambient, so an outdoor battle opens with a curved edge across the
+ground: the lattice inside it is darker than the shell's own grass beyond it until the ramp ends. A
+PCSX-Redux film of an encounter from `karisto_sol_pre_encounter` shows the same edge as the port.
 
 #### What starts the dimming
 
@@ -284,7 +311,10 @@ accumulator.
 
 Both hosts build the grid with `battle_backdrop::build_ground_grid_rgbc` over
 `World::battle_ambient_base` (`build_battle_ground_grid` in `play-window`) and cue it over the
-unscaled `grid_cue_far_z`. The native window re-uploads the grid mesh when the ambient moves and
+unscaled `grid_cue_far_z`. The ramp ends past the `SZ` FIFO's saturation, because nothing clamps
+retail's `SZ >> 2` weight. The far cull is no substitute for that end: it tests a cell's probe
+point, and the far corners of a kept cell stand up to a cell beyond it. A ramp that stops at the
+cull leaves the horizon row's corners at `0x2A` where the packets hold `0x28`. The native window re-uploads the grid mesh when the ambient moves and
 re-derives the far colour every frame; the play page re-reads the packet colours and the cue on
 the `play_battle_ground_ambient_key` change key.
 

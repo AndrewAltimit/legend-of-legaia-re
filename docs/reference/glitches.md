@@ -101,6 +101,7 @@ A status of *explained* means the cause is located in the code and accounts for 
 | Gaza 2 softlock | explained | A walking monster is carried only by its Move animation; a leftover flinch flag swaps it for idle and the wait for range never ends. |
 | Dialogue inconsistencies | explained | The English script renders one thing two ways; in the bath scene it turns a question and answer about the researcher into ones about Vahn. |
 | Conkram mirror freeze (emulators) | explained | The scene runs on a nearly full heap; an emulated CPU faster than a console's keeps more effect parts alive, an allocation fails, and the move VM writes through the NULL pointer over the CPU's exception vector. Fixed on disc by `--conkram-freeze-fix`. |
+| Cursed Book in the Buma lift station | explained | The book's talk turns an object the scene never creates, and the script waits for it forever. |
 
 ## Related pages
 

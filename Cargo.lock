@@ -1802,12 +1802,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "dirs",
  "env_logger",
  "glam",
+ "legaia-actor-formats",
  "legaia-app-theme",
  "legaia-container-formats",
  "legaia-disc-audit",
  "legaia-engine-audio",
+ "legaia-engine-battle",
  "legaia-engine-battle-vm",
  "legaia-engine-core",
  "legaia-engine-dialog",
@@ -1832,6 +1835,8 @@ dependencies = [
  "psx-tim",
  "psx-vab",
  "rfd",
+ "serde",
+ "serde_json",
  "winit",
 ]
 
@@ -2313,6 +2318,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "legaia-actor-formats",
+ "legaia-app-theme",
  "legaia-art",
  "legaia-disc-patch",
  "legaia-engine-battle",
@@ -3096,6 +3102,23 @@ dependencies = [
  "serde",
  "sha2",
  "toml",
+]
+
+[[package]]
+name = "legaia-page-film"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "legaia-engine-session",
+ "legaia-engine-shell",
+ "legaia-parity",
+ "legaia-render-kernels",
+ "legaia-web-play",
+ "png",
+ "psx-tim",
+ "quote",
+ "serde_json",
+ "syn 2.0.119",
 ]
 
 [[package]]

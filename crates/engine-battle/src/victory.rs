@@ -104,34 +104,98 @@ pub fn victory_rest_window(seeking: bool) -> u16 {
     }
 }
 
-/// Vsyncs from a granted flee's end signal to the pass that reads the
-/// teardown staging in. The escape arm frees the enemy buffers and ticks the
-/// staged load of PROT 0978 once a pass (`ctx[+0xC]` `1 -> 2`,
-/// `0x8004E64C..0x8004E6E4`), storing its still-loading return in
-/// `ctx[+0xB]`, and the frame driver will not leave the battle while that
-/// byte is set: with the phase halfword at `0x43` or over it stores `0x42`
-/// back and runs the frame (`0x80046DC0..0x80046DD4`). A flee has no results
-/// hold to cover the read, so the black screen behind the exit fade stands
-/// until it lands. An end film of a flee off `battle_menu_rugi_barra_retail`
-/// under PCSX-Redux reads `ctx[+0xB]` set from `2` vsyncs past the signal to
-/// `192` past it, the halfword pinned at `0x44` / `0x45` from `66`, and game
-/// mode `2` on the next pass, `195` past the signal. The same read on a won
-/// fight runs under the results hold (`179` to `191` vsyncs on five films).
-pub const ESCAPE_TEARDOWN_FRAMES: u16 = 192;
-
-/// [`ESCAPE_TEARDOWN_FRAMES`] on a drive that takes time to seek. Not
+/// Sectors of PROT 0978, the field back-read overlay the teardown staging
+/// loads first (`overlay_loader_b(0x53, 0)`).
+const TEARDOWN_OVERLAY_SECTORS: u32 = 2;
+/// Sectors of each of the four strips the overlay reads from PROT `0x36C`
+/// (`func_0x8003e800(.., 0x10, 1)`).
+const TEARDOWN_STRIP_SECTORS: u32 = 0x10;
+/// Sectors of the scene pack the overlay reads back last: the largest free
+/// heap block over `0x800`, at most `0xC5` (`FUN_8002B790`, state `2`; the
+/// word `_DAT_8007B6FC`). The port keeps no such heap, so this is the
+/// recorded word: `145` leaving the Rugi fight, `144` leaving a walked
+/// `map03` fight, under half a vsync of reading apart.
+const TEARDOWN_PACK_SECTORS: u32 = 145;
+/// What the staging runs over on a drive that takes time to seek. Not
 /// measured on a flee: a Mednafen win from
-/// `rim_elm_gimard_seru_capture_before` runs the same staging for `197`
-/// vsyncs from its first seek where PCSX-Redux's five run `185` on average,
-/// and the flee's hold is lengthened by that much.
-pub const ESCAPE_TEARDOWN_FRAMES_SEEKING: u16 = 208;
+/// `rim_elm_gimard_seru_capture_before` runs it for `197` vsyncs from its
+/// first seek where PCSX-Redux's five run `185` on average, and the flee's
+/// last read is lengthened to match.
+const TEARDOWN_SEEKING_SURPLUS_MILLI: u32 = 16_000;
 
-/// [`ESCAPE_TEARDOWN_FRAMES`] for the drive ([`victory_load_window`]).
-pub fn escape_teardown_window(seeking: bool) -> u16 {
-    if seeking {
-        ESCAPE_TEARDOWN_FRAMES_SEEKING
-    } else {
-        ESCAPE_TEARDOWN_FRAMES
+/// The teardown staging a granted flee waits out: the loader of PROT 0978
+/// that the sequencer's escape arm ticks once a pass (`ctx[+0xC]` `1 -> 2`,
+/// `0x8004E64C..0x8004E6E4`), storing its still-loading return in
+/// `ctx[+0xB]`. The frame driver will not leave the battle while that byte is
+/// set: with the phase halfword at `0x43` or over it stores `0x42` back and
+/// runs the frame (`0x80046DC0..0x80046DD4`). A flee has no results hold to
+/// cover the reads, so the black screen behind the exit fade stands until
+/// they land.
+///
+/// The loader steps one state a pass and polls each read (`FUN_8003DE7C(1)`)
+/// on the passes behind the one that issued it, so its length follows the
+/// step the passes run at: `190` vsyncs of loading byte on a flee at two
+/// vsyncs a pass, `207` at three. State for state, both PCSX-Redux recordings
+/// are this walk.
+///
+/// PORT: FUN_80025358, FUN_801F6B24 (the states and their polls; the reads
+/// and uploads themselves are resident in the port)
+/// REF: FUN_8004E568, FUN_80046A20
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TeardownLoad {
+    /// The state word `DAT_8007B6C8`.
+    pub state: u8,
+    /// Vsyncs since the pass that issued the read in flight.
+    pub waited: u32,
+    /// That read's length, in thousandths of a vsync.
+    pub read: u32,
+    /// The drive takes time to seek.
+    pub seeking: bool,
+}
+
+impl TeardownLoad {
+    /// The staging as the end signal arms it.
+    pub fn new(seeking: bool) -> Self {
+        Self {
+            seeking,
+            ..Self::default()
+        }
+    }
+
+    /// One vsync of the drive's time.
+    pub fn tick(&mut self) {
+        self.waited = self.waited.saturating_add(1);
+    }
+
+    /// One sequencer pass of the loader. Returns the byte `ctx[+0xB]`: `true`
+    /// while it is still loading. `drive_busy` is the drive word
+    /// `_DAT_8007BC20`: a sounding CD-XA clip holds the whole walk.
+    pub fn step(&mut self, drive_busy: bool) -> bool {
+        use legaia_engine_battle_vm::battle_cd_drive::pcsx_read_vsyncs_milli as read;
+        if drive_busy {
+            return true;
+        }
+        let issue = match self.state {
+            0 => read(TEARDOWN_OVERLAY_SECTORS),
+            6 | 8 | 0xA | 0xC => read(TEARDOWN_STRIP_SECTORS),
+            0x10 if self.seeking => read(TEARDOWN_PACK_SECTORS) + TEARDOWN_SEEKING_SURPLUS_MILLI,
+            0x10 => read(TEARDOWN_PACK_SECTORS),
+            1 | 7 | 9 | 0xB | 0xD | 0x11 => {
+                if self.waited.saturating_mul(1000) < self.read {
+                    return true;
+                }
+                0
+            }
+            0x12.. => return false,
+            // `2..=5`, `0xE`, `0xF`: a pass of work, or a poll of an idle drive.
+            _ => 0,
+        };
+        if issue != 0 {
+            self.read = issue;
+            self.waited = 0;
+        }
+        self.state += 1;
+        true
     }
 }
 
@@ -224,11 +288,10 @@ pub struct VictorySequence {
     /// results frame opens on the first pass once it has. `0` where the
     /// hold is the one span (a seeking drive, or no `monster.snd` table).
     pub reward_wait: u16,
-    /// Vsyncs the teardown staging's read still has to run on a flee
-    /// ([`ESCAPE_TEARDOWN_FRAMES`]): the exit gate holds the battle while it
-    /// is non-zero. `0` on every other end, and where the port skips its
-    /// load holds.
-    pub teardown_load_left: u16,
+    /// The teardown staging's loader on a flee ([`TeardownLoad`]): the exit
+    /// gate holds the battle while it stands. `None` once it is through, on
+    /// every other end, and where the port skips its load holds.
+    pub teardown_load: Option<TeardownLoad>,
     /// The side-band request `ctx[+0x26B]` as the sequencer's head read it
     /// on the latest pass, or `None` on the signal's own pass. The yaw
     /// counter `ctx[+0x6DA]` follows the head's reading, not the request's
@@ -502,7 +565,7 @@ mod tests {
             stream_cleared: false,
             rest_after_pick: VICTORY_REST_FRAMES,
             reward_wait: 0,
-            teardown_load_left: 0,
+            teardown_load: None,
             head_request_up: None,
         };
         // The request drops on the first pass that leaves the hold

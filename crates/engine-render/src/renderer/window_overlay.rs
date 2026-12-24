@@ -90,9 +90,9 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(SHADER.into()),
             });
         let attributes = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
-        let pipeline = self
-            .device
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = super::pipes::create_pipeline(
+            &self.device,
+            &wgpu::RenderPipelineDescriptor {
                 label: Some("window overlay pipeline"),
                 layout: None,
                 vertex: wgpu::VertexState {
@@ -123,7 +123,8 @@ impl Renderer {
                 multisample: Default::default(),
                 multiview_mask: None,
                 cache: None,
-            });
+            },
+        );
         let sampler = self.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("window overlay sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -198,14 +199,14 @@ impl Renderer {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("window overlay pass"),
             });
             rp.set_pipeline(&o.pipeline);
             rp.set_bind_group(0, &o.bind_group, &[]);
             rp.set_vertex_buffer(0, o.instances.slice(..));
             rp.draw(0..4, 0..data.len() as u32);
         }
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 }
 

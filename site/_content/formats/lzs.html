@@ -1,8 +1,112 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; legaia lzs compression</div>
   <h1>Legaia LZS compression <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Most assets on the disc are compressed with one scheme: meshes, textures, scene scripts and the monster archive. It is a variant of LZSS, which replaces repeated runs of bytes with short references into a sliding window of recent output. This page gives the token format, the decoder, the container header used by multi-section entries, and the encoder that the disc patcher uses to write edited assets back. The format is read from the executable's decompressor (<a href="#how-we-know">evidence</a>).</p>
+  <p class="lede">Most models, textures, scene scripts and monsters are compressed on the disc with one scheme, and the game unpacks them as it loads them. It is a variant of LZSS: where the output repeats something it has already produced, the data holds a two-byte reference to the earlier copy instead of the bytes. This page works through one example, then gives the exact token format, the decoder, and the encoder that the disc patcher uses to write edited assets back.</p>
 </header>
+
+
+
+<section class="doc-section" id="overview">
+  <h2>How it works</h2>
+  <p>The packed data is a list of items of two kinds. A <strong>literal</strong> is one byte, copied to the output as it is. A <strong>back-reference</strong> says &ldquo;copy <em>n</em> bytes from position <em>p</em> of the recent output&rdquo;. A control byte in front of every eight items gives the kind of each, one bit per item.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The eight-byte stream 2F 74 61 70 20 EE F8 65 unpacked to the sixteen characters tap tap tap tape. The first byte, 2F, is a control byte: read from its lowest bit, 1 1 1 1 0 1, it says four plain bytes, one copy, one plain byte. The plain bytes are t, a, p and space. EE F8 means copy 11 bytes from ring position FEE. The last byte is e. The output is also the ring buffer, whose first write is at position FEE; the copy starts at FF2 and reads four places behind itself.">
+      <defs><marker id="lzex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="38">Packed</text>
+      <text class="dg-sub dg-start" x="8" y="58">8 bytes</text>
+      <rect class="dg-node-accent" x="150" y="16" width="86" height="54" rx="5"/>
+      <text class="dg-label" x="193" y="38.5">2F</text>
+      <text class="dg-sub" x="193" y="58.5">control</text>
+      <rect class="dg-node" x="250" y="16" width="60" height="54" rx="5"/>
+      <text class="dg-label" x="280" y="38.5">74</text>
+      <text class="dg-sub" x="280" y="58.5">t</text>
+      <rect class="dg-node" x="316" y="16" width="60" height="54" rx="5"/>
+      <text class="dg-label" x="346" y="38.5">61</text>
+      <text class="dg-sub" x="346" y="58.5">a</text>
+      <rect class="dg-node" x="382" y="16" width="60" height="54" rx="5"/>
+      <text class="dg-label" x="412" y="38.5">70</text>
+      <text class="dg-sub" x="412" y="58.5">p</text>
+      <rect class="dg-node" x="448" y="16" width="60" height="54" rx="5"/>
+      <text class="dg-label" x="478" y="38.5">20</text>
+      <text class="dg-sub" x="478" y="58.5">space</text>
+      <rect class="dg-node-ok" x="522" y="16" width="170" height="54" rx="5"/>
+      <text class="dg-label" x="607" y="38.5">EE F8</text>
+      <text class="dg-sub" x="607" y="58.5">copy 11 from FEE</text>
+      <rect class="dg-node" x="706" y="16" width="60" height="54" rx="5"/>
+      <text class="dg-label" x="736" y="38.5">65</text>
+      <text class="dg-sub" x="736" y="58.5">e</text>
+      <text class="dg-sub dg-start" x="8" y="96">control bits</text>
+      <text class="dg-label dg-code" x="280" y="96">1</text>
+      <text class="dg-label dg-code" x="346" y="96">1</text>
+      <text class="dg-label dg-code" x="412" y="96">1</text>
+      <text class="dg-label dg-code" x="478" y="96">1</text>
+      <text class="dg-label dg-code" x="607" y="96">0</text>
+      <text class="dg-label dg-code" x="736" y="96">1</text>
+      <text class="dg-sub dg-start" x="780" y="96">2 unused</text>
+      <text class="dg-label dg-start" x="8" y="232">Unpacked</text>
+      <text class="dg-sub dg-start" x="8" y="252">16 bytes</text>
+      <rect class="dg-node" x="150" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="172" y="236.5">t</text>
+      <rect class="dg-node" x="194" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="216" y="236.5">a</text>
+      <rect class="dg-node" x="238" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="260" y="236.5">p</text>
+      <rect class="dg-node" x="282" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="304" y="236.5">␣</text>
+      <rect class="dg-node-ok" x="326" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="348" y="236.5">t</text>
+      <rect class="dg-node-ok" x="370" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="392" y="236.5">a</text>
+      <rect class="dg-node-ok" x="414" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="436" y="236.5">p</text>
+      <rect class="dg-node-ok" x="458" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="480" y="236.5">␣</text>
+      <rect class="dg-node-ok" x="502" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="524" y="236.5">t</text>
+      <rect class="dg-node-ok" x="546" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="568" y="236.5">a</text>
+      <rect class="dg-node-ok" x="590" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="612" y="236.5">p</text>
+      <rect class="dg-node-ok" x="634" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="656" y="236.5">␣</text>
+      <rect class="dg-node-ok" x="678" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="700" y="236.5">t</text>
+      <rect class="dg-node-ok" x="722" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="744" y="236.5">a</text>
+      <rect class="dg-node-ok" x="766" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="788" y="236.5">p</text>
+      <rect class="dg-node" x="810" y="208" width="44" height="46" rx="0"/>
+      <text class="dg-label dg-code" x="832" y="236.5">e</text>
+      <path class="dg-edge" d="M176 206 C 202 150, 318 150, 348 204" marker-end="url(#lzex)"/>
+      <path class="dg-edge" d="M220 206 C 246 150, 362 150, 392 204" marker-end="url(#lzex)"/>
+      <path class="dg-edge" d="M264 206 C 290 150, 406 150, 436 204" marker-end="url(#lzex)"/>
+      <path class="dg-edge" d="M308 206 C 334 150, 450 150, 480 204" marker-end="url(#lzex)"/>
+      <path class="dg-edge-dim" d="M607 104 V142"/>
+      <text class="dg-sub dg-start" x="486" y="162">each byte is read from 4 places back</text>
+      <text class="dg-sub dg-start" x="8" y="282">ring position</text>
+      <text class="dg-sub dg-code" x="172" y="282">FEE</text>
+      <text class="dg-sub dg-code" x="348" y="282">FF2</text>
+      <text class="dg-sub dg-code" x="832" y="282">FFD</text>
+      <path class="dg-edge-dim" d="M150 306 V298 H322 V306"/>
+      <text class="dg-sub" x="238" y="328">plain bytes</text>
+      <path class="dg-edge-dim" d="M330 306 V298 H806 V306"/>
+      <text class="dg-sub" x="568" y="328">one copy, 11 bytes</text>
+    </svg>
+    <figcaption>The text &ldquo;tap tap tap tape&rdquo; packed in 8 bytes and unpacked again. The text is invented for this page. The packed bytes and the result are the output of the project's own encoder and decoder.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>The invented text &ldquo;tap tap tap tape&rdquo; packs into the 8 bytes <code>2F 74 61 70 20 EE F8 65</code>:</p>
+  <ul class="bullets">
+    <li><code>2F</code> is the control byte. Its bits, lowest first, are 1 1 1 1 0 1: four plain bytes, one copy, one plain byte.</li>
+    <li><code>74 61 70 20</code> are &ldquo;tap&rdquo; and a space. They land at ring positions <code>FEE</code> to <code>FF1</code>.</li>
+    <li><code>EE F8</code> copies 11 bytes from ring position <code>FEE</code>. The copy starts writing at <code>FF2</code>, so after four bytes it reads its own output.</li>
+    <li><code>65</code> is the final &ldquo;e&rdquo;.</li>
+  </ul></div>
+  <p>The decoder keeps the last 4096 bytes of output in a <em>ring buffer</em>: when writing reaches the end of the buffer it goes on at the start, over the oldest bytes. A back-reference names a place in that buffer, not a distance back.</p>
+  <p>The stream carries no length and no end marker. The code that asks for the data has to know the unpacked size, which it usually takes from the table in front of the pieces. In the steps from the disc to an asset, LZS is the last one:</p>
+<!--SHARED:disc-path:lzs-->
+  <h3 id="validating-output">Validating decoded output</h3>
+  <p>A decode that finishes without error does not show that the input was LZS data. The ring buffer starts as zeros, so most random inputs also decode without error, to plausible zero-padded output. Check the decoded bytes for a known magic number before accepting a result. For multi-section containers, <code>decompress_container_strict</code> also checks the number of bytes consumed (see <a href="#container-format">container format</a>).</p>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -16,57 +120,14 @@
   </dl>
 </section>
 
-
-
-<section class="doc-section" id="overview">
-  <h2>How it works</h2>
-  <p>LZSS keeps a window of the most recent output. Each item in the stream is either a <strong>literal</strong> (one byte, copied straight through) or a <strong>back-reference</strong> ("copy <em>n</em> bytes from position <em>p</em> of the window"). A control byte ahead of every eight items gives the type of each. The stream carries no length and no end marker, so the caller supplies the decompressed size. Legaia's variant has these parameters:</p>
+<section class="doc-section" id="token-layout">
+  <h2>Token layout</h2>
+  <p>Legaia's variant of LZSS has these parameters:</p>
   <ul class="bullets">
     <li>The window is a 4096-byte ring buffer, initialised to zero.</li>
-    <li>The initial write position is 0xFEE (4078).</li>
+    <li>The initial write position is <code>0xFEE</code> (4078).</li>
     <li>The control byte holds 8 bits, read least-significant bit first. A set bit is a literal and a clear bit is a back-reference.</li>
   </ul>
-
-  <figure class="overlay-strip">
-    <svg viewBox="0 0 880 200" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="lzs-fig-title">
-      <title id="lzs-fig-title">One control byte governs the next eight items; a back-reference copies from the 4 KB ring buffer</title>
-      <style>
-        .lz-lab  { font: 11px 'Inter', sans-serif; fill: var(--text-muted); }
-        .lz-mono { font: 11px 'JetBrains Mono', monospace; fill: var(--accent); }
-        .lz-ctl  { fill: var(--bg-card); stroke: var(--accent); stroke-width: 1.3; }
-        .lz-lit  { fill: var(--bg-card); stroke: var(--border); stroke-width: 1.1; }
-        .lz-ref  { fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-dasharray: 4 3; }
-        .lz-ring { fill: none; stroke: var(--border); stroke-width: 1.2; }
-        .lz-seg  { font: 10px 'Inter', sans-serif; fill: var(--text-muted); text-anchor: middle; }
-        .lz-arr  { stroke: var(--accent); stroke-width: 1.2; fill: none; }
-      </style>
-      <text x="20" y="34" class="lz-lab">input stream</text>
-      <rect x="140" y="20" width="60" height="30" class="lz-ctl"/>
-      <text x="170" y="39" class="lz-seg">control</text>
-      <rect x="200" y="20" width="40" height="30" class="lz-lit"/><text x="220" y="39" class="lz-seg">lit</text>
-      <rect x="240" y="20" width="40" height="30" class="lz-lit"/><text x="260" y="39" class="lz-seg">lit</text>
-      <rect x="280" y="20" width="80" height="30" class="lz-ref"/><text x="320" y="39" class="lz-seg">ref (2 B)</text>
-      <rect x="360" y="20" width="40" height="30" class="lz-lit"/><text x="380" y="39" class="lz-seg">lit</text>
-      <rect x="400" y="20" width="80" height="30" class="lz-ref"/><text x="440" y="39" class="lz-seg">ref (2 B)</text>
-      <text x="500" y="39" class="lz-lab">... 8 items per control byte, LSB first</text>
-
-      <text x="20" y="120" class="lz-lab">ring buffer (4096 B)</text>
-      <rect x="140" y="100" width="720" height="34" class="lz-ring"/>
-      <line x1="740" y1="100" x2="740" y2="134" class="lz-ring"/>
-      <text x="440" y="121" class="lz-seg">recent output (wraps at 0xFFF)</text>
-      <text x="800" y="121" class="lz-seg">zeros at start</text>
-      <text x="140" y="152" class="lz-mono">0x000</text>
-      <text x="740" y="152" class="lz-mono" text-anchor="middle">0xFEE</text>
-      <text x="740" y="168" class="lz-seg">first write</text>
-      <text x="860" y="152" class="lz-mono" text-anchor="end">0xFFF</text>
-
-      <path class="lz-arr" d="M320 50 C 320 80, 380 80, 380 100"/>
-      <text x="398" y="82" class="lz-lab">copies len bytes from window[base..]</text>
-    </svg>
-    <figcaption>Each control byte flags the next eight items as literal or back-reference. A back-reference gives an absolute window position, not a distance behind the write cursor.</figcaption>
-  </figure>
-
-  <h3 id="token-layout">Token layout</h3>
   <p>The control byte is read one bit per item, least-significant bit first:</p>
   <div class="byte-map" role="img" aria-label="Control byte: bit 0 flags the first item, bit 7 the eighth; a set bit is a literal and a clear bit is a back-reference">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">bit 0</span><span class="bm-name">item 1</span><span class="bm-size">1 = lit</span></div>
@@ -94,12 +155,10 @@
   </div>
   <p><code>position = b0 | ((b1 &amp; 0xF0) &lt;&lt; 4)</code> and <code>length = (b1 &amp; 0x0F) + 3</code>, so a match is 3..=18 bytes. The position is an index into the ring, not a distance back from the write cursor.</p>
   <p>Every property in this section is Confirmed.</p>
-  <h3 id="validating-output">Validating decoded output</h3>
-  <p>A decode that finishes without error does not show that the input was LZS data. The ring buffer starts as zeros, so most random inputs also decode without error, to plausible zero-padded output. Check the decoded bytes for a known magic number before accepting a result. For multi-section containers, <code>decompress_container_strict</code> also checks the number of bytes consumed (see <a href="#container-format">container format</a>).</p>
 </section>
 
 <section class="doc-section" id="pseudocode">
-  <h2>Pseudocode</h2>
+  <h2>Decoder</h2>
 <pre><code>let mut window = [0u8; 4096];
 let mut window_pos = 0xFEE;
 let mut control = 0u32;
@@ -134,6 +193,9 @@ while out.len() &lt; expected_output_size {
   <p>The <code>0xFF00</code> mask marks when to read the next control byte. Each shift right moves one of the eight set high bits down; after eight shifts bit 8 is clear, and the test at the top of the loop reads a new byte.</p>
   <p>A back-reference copies byte by byte and writes each byte to the ring as it goes, so a reference may overlap its own output (the run-length case). The copy stops early if it reaches the expected output size.</p>
   <h3 id="the-ports-decoder">Decoder in the port</h3>
+  <details class="disclosure">
+    <summary>A decoder without the ring, and the tests that compare it with this one</summary>
+    <div class="disclosure-body">
   <p><code>decompress_tracked</code> gives the same result as the loop above but reads earlier output directly and keeps no ring. With <code>i</code> bytes out, the write cursor is <code>(0xFEE + i) &amp; 0xFFF</code>, and ring cell <code>r</code> holds the newest output byte whose position has that residue, or zero if no byte has it yet.</p>
   <p>A reference at position <code>p</code> reads one fixed distance <code>d</code> behind the cursor for its whole length:</p>
 <pre><code>d = ((0xFEE + i - p - 1) &amp; 0xFFF) + 1        1..=4096
@@ -144,6 +206,8 @@ byte at output position k = k &gt;= d ? output[k - d] : 0</code></pre>
     <li>over synthetic garbage and reference-heavy streams (<code>crates/lzs/src/tests.rs</code>);</li>
     <li>disc-gated, over the byte accounting's census of the disc's streams, with each one also truncated and stopped short (<code>crates/disc-audit/tests/lzs_decoder_reference_real.rs</code>).</li>
   </ul>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="container-format">

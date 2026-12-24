@@ -139,6 +139,13 @@ impl<'a> Flow<'a> {
         }
         let mut r: BTreeSet<Node> = BTreeSet::new();
         let mut offered: BTreeSet<String> = out.auto_quests.clone();
+        // The index holds no site for a villager of the retail game, who
+        // stands in the game whatever the pack's maps do.
+        offered.extend(
+            (self.pack.quests.quests.iter())
+                .filter(|q| q.giver.as_deref().is_some_and(is_retail_villager))
+                .map(|q| q.id.clone()),
+        );
         // An entrance's own gate.
         let entrance_gates: BTreeMap<String, Vec<Option<usize>>> = self
             .pack
@@ -222,6 +229,13 @@ impl<'a> Flow<'a> {
         out.offered = offered;
         out
     }
+}
+
+/// Whether an NPC id names a villager of the retail game,
+/// `<scene>:<placement slot>`: the form the engine reports a retail talk in.
+fn is_retail_villager(id: &str) -> bool {
+    id.split_once(':')
+        .is_some_and(|(scene, slot)| !scene.is_empty() && slot.parse::<u8>().is_ok())
 }
 
 /// What the player can reach in `pack`.

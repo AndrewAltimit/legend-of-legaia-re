@@ -64,6 +64,7 @@ impl World {
         self.battle.opening_first_step = None;
         self.battle.load_hold = 0;
         self.battle.loader_pass = None;
+        self.battle.loader_walk = None;
         let fallback = self.battle.frame_clock.step.clamp(1, ENTRY_FIRST_PASS_STEP);
         if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
             return fallback;
@@ -93,8 +94,9 @@ impl World {
     /// ([`legaia_engine_battle_vm::battle_load`]): `opening` vsyncs ahead of
     /// the sweep's first pass, and the stage loader's read time inside its
     /// pass. The host calls it on the tick the fight is entered, since the
-    /// stage stream is its to place; a fight no intro led into (a seated
-    /// battle state, a direct entry) has nothing to hold.
+    /// stage stream is its to place; a fight nothing led into (a seated
+    /// battle state, a direct entry) has nothing to hold. A Muscle Dome leg
+    /// follows the arena hub, not an intro, and holds its own load.
     pub fn arm_battle_load(&mut self, stage: (u32, u32)) {
         use legaia_engine_battle_vm::{battle_cam_script, battle_load};
         let Some(first_step) = self.battle.opening_first_step else {
@@ -115,13 +117,26 @@ impl World {
                 species.push(id);
             }
         }
-        let holds = battle_load::BattleLoad {
+        let index = self.tables.monster_snd_index.as_ref();
+        let banks = self
+            .battle_monster_sound_banks()
+            .into_iter()
+            .filter_map(|(_, bank)| {
+                use legaia_container_formats::vab_multi_bank::bank_read;
+                let read = bank_read(index?, u32::from(bank)).filter(|r| r.in_range)?;
+                Some((read.start_sector, read.sectors))
+            })
+            .collect();
+        let load = battle_load::BattleLoad {
             party: self.party.party_count,
             species,
             stage,
+            banks,
             seeking: self.toggles.battle_cd_timing != crate::world::CdTiming::PcsxRedux,
-        }
-        .holds();
+            overlay: self.minigames.muscle_leg_in_battle,
+        };
+        let holds = load.holds();
+        self.battle.loader_walk = Some(battle_load::LoaderWalk::new(load.behind()));
         self.battle.load_hold = holds.opening;
         self.battle.loader_pass = Some((
             battle_cam_script::entry_stage_load_pass(first_step),
@@ -242,7 +257,15 @@ impl World {
         // clip (`WorldToggles::battle_summon_opening_census`).
         let opening = state == ActionState::SummonFadeIn.as_byte()
             || state == ActionState::SummonActorFreeze.as_byte();
-        let opening_priced = opening && console_clock && self.toggles.battle_summon_opening_census;
+        // The grounded table holds retail's own cost of both on every pass (the
+        // opening's within `25` hblanks), where the measured rows are one
+        // fight's steps and leave the ring a rung out for sixteen passes.
+        let grounded_open_tail = self.battle_grounded_in_force()
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some();
+        let summon_tail = summon_tail && !grounded_open_tail;
+        let opening_priced = opening
+            && (grounded_open_tail || (console_clock && self.toggles.battle_summon_opening_census));
         // The band's arms priced by their own frames (`Self::summon_band_priced`).
         let band_priced = matches!(
             ActionState::from_byte(state),
@@ -528,8 +551,13 @@ impl World {
                             // (`WorldToggles::battle_console_twin_cost`).
                             // So is a capture band's own cost: the fitted
                             // price stands on strike frames, and no cast's
-                            // band is among them.
+                            // band is among them. Nor is a summon's opening:
+                            // its close-up fills the view with three bodies,
+                            // and the fitted price put Theeder's last
+                            // close-up passes a hblank under the second
+                            // vertical blank retail's cross.
                             None if self.toggles.battle_console_twin_cost
+                                || opening
                                 || self.capture_band_priced() =>
                             {
                                 let gw = legaia_engine_battle_loop::grounded_cost::GroundedWorld {
@@ -586,6 +614,7 @@ impl World {
             && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
         self.battle.selector_seek_cycles = 0;
+        self.battle.clip_issue_cycles = 0;
         let with_me = |w: u16| {
             if derived {
                 w
@@ -987,6 +1016,21 @@ impl World {
         }
     }
 
+    /// The battle's end as the grounded table prices it, once the signal is
+    /// up (`grounded_cost::EndFrame`).
+    fn battle_end_frame(&self) -> Option<legaia_engine_battle_loop::grounded_cost::EndFrame> {
+        use legaia_engine_battle::victory::VictoryPhase as P;
+        use legaia_engine_battle_loop::grounded_cost::EndFrame as E;
+        use legaia_engine_battle_vm::battle_action::BattleEndCause as C;
+        self.battle.victory.map(|seq| match (seq.cause, seq.phase) {
+            (C::Escaped, _) => E::Escape,
+            (_, P::Loading { .. }) => E::Load,
+            (C::PartyWipe, _) => E::Wipe,
+            (_, P::Results { .. }) => E::Results,
+            (_, P::Exit { .. }) => E::Exit,
+        })
+    }
+
     fn grounded_battle_terms(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
@@ -1018,6 +1062,10 @@ impl World {
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
             action_state: self.priced_action_state(),
+            end: self
+                .battle_grounded_in_force()
+                .then(|| self.battle_end_frame())
+                .flatten(),
             party_acts: u32::from(self.battle_ctx.active_actor) < party,
             actors,
             party,
@@ -1032,6 +1080,15 @@ impl World {
             } else {
                 self.battle.part_births
             }),
+            part_paths: self
+                .battle_grounded_in_force()
+                .then_some(self.effect_walk_noted)
+                .flatten()
+                .map(|n| gc::PartPaths {
+                    work: n.part_work.since(&self.battle.part_work_priced),
+                    dying: self.battle.parts_dying,
+                    numerals: self.battle.numerals_drawn,
+                }),
             morph_stage: self.battle_part_morph_work(),
             hud_packets: if hud_packets >= 0 {
                 hud_packets as u32
@@ -1063,7 +1120,8 @@ impl World {
     /// Cycles the pass's own CD commands block it for, on PCSX-Redux's
     /// timing: the seek-ahead selector's seek
     /// (`grounded_cost::SELECTOR_SEEK_CYCLES`,
-    /// `WorldToggles::battle_selector_seek_cost`) and a battle end's data
+    /// `WorldToggles::battle_selector_seek_cost`), a cued clip's own
+    /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`) and a battle end's data
     /// read (`frame_clock::battle_end_read_starts`: the stream request, the
     /// teardown staging and its streamer's reads), which is the same three
     /// commands a side-band slot's issue is
@@ -1089,7 +1147,7 @@ impl World {
         } else {
             0
         };
-        seek + end_read
+        seek + end_read + self.battle.clip_issue_cycles
     }
 
     /// The score calc of each vertical blank the pass being priced can
@@ -1197,7 +1255,10 @@ impl World {
     ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
             self.battle.derived_units = Some(units);
+            self.take_part_work();
             self.effect_walk_noted = Some(crate::world::NotedWalk {
+                part_work: self.battle.part_work,
+                spent: false,
                 work: self.effect_pool.work,
                 drawn: self.live_effect_pool_children(),
                 sweeps: self.battle.walker_pass_sweeps,
@@ -1209,8 +1270,24 @@ impl World {
     /// Note the HUD's retained surfaces on the frame the census counted
     /// (`legaia_engine_battle_hud::battle_hud_surfaces`, from the scene
     /// host's census). A no-op outside a battle.
-    pub fn note_hud_surfaces(&mut self, s: legaia_engine_battle_loop::frame_clock::HudSurfaces) {
+    ///
+    /// Behind the end signal the name plaques the last action left up stay
+    /// in retail's widget list, off the picture and linked all the same: the
+    /// interpreter's states inside the stream hold, the load hold and the
+    /// results all count them.
+    ///
+    /// REF: FUN_80031D00
+    pub fn note_hud_surfaces(
+        &mut self,
+        mut s: legaia_engine_battle_loop::frame_clock::HudSurfaces,
+    ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
+            if self.battle.victory.is_some()
+                && let Some(last) = self.battle.hud_surfaces
+            {
+                s.plaque = s.plaque.or(last.plaque);
+                s.target = s.target.or(last.target);
+            }
             self.battle.hud_surfaces = Some(s);
         }
     }
@@ -1557,10 +1634,24 @@ impl World {
     /// Close the walker's count at this pass ([`Self::effect_walk_counts`]
     /// reads the branches since it).
     fn catch_up_effect_walk(&mut self) {
-        self.effect_walk_priced = match self.noted_walk() {
-            Some(n) => n.work,
-            None => self.effect_pool.work,
+        let noted = self.noted_walk();
+        // A pass no census counted (a held step, a fight run ahead of its
+        // host's draw) closes on the work itself, or the next priced pass
+        // pays for every one since.
+        let closed = match &mut self.effect_walk_noted {
+            Some(n) if !n.spent => {
+                n.spent = true;
+                n.part_work
+            }
+            _ => {
+                self.take_part_work();
+                self.battle.part_work
+            }
         };
+        let halts = closed.since(&self.battle.part_work_priced).halts;
+        self.battle.parts_dying = [halts, self.battle.parts_dying[0]];
+        self.battle.part_work_priced = closed;
+        self.effect_walk_priced = noted.map_or(self.effect_pool.work, |n| n.work);
     }
 
     /// Whether the grounded table prices this fight's frames
@@ -1587,6 +1678,33 @@ impl World {
     fn priced_parts(&self) -> u16 {
         self.noted_walk()
             .map_or_else(|| self.battle_live_parts(), |n| n.parts)
+    }
+
+    /// Take what the live scenes' parts have cost since the last call into
+    /// the fight's running total (`BattleState::part_work`). Called where a
+    /// scene may be dropped and as the census notes the frame.
+    pub(in crate::world) fn take_part_work(&mut self) {
+        let c = &mut self.casting;
+        for s in c
+            .active_summon
+            .iter_mut()
+            .chain(c.active_move_fx.iter_mut())
+            .chain(c.active_action_fx.iter_mut())
+            .chain(c.mystic_shield_fx.iter_mut())
+            .chain(c.stage_fx.iter_mut())
+        {
+            self.battle.part_work.add(std::mem::take(&mut s.work));
+        }
+    }
+
+    /// Every live battle part, for the list walk's node of each
+    /// (`legaia_engine_effects::part_cost::NodePath`).
+    pub fn battle_live_part_states(
+        &self,
+    ) -> impl Iterator<Item = &legaia_engine_effects::summon::SummonPartRuntime> {
+        self.battle_fx_scenes()
+            .flat_map(|(_, s)| s.parts.iter())
+            .filter(|p| !p.finished)
     }
 
     /// The live move-VM parts of every effect scene.
@@ -1782,6 +1900,24 @@ impl World {
         if let Some(cam) = self.battle.camera.as_mut() {
             cam.set_frame_step(step.max(1));
         }
+    }
+
+    /// Stand a film's gate frame where the recording's stands: on the
+    /// recording's `step`, `left` vsyncs short of its next pass
+    /// ([`Self::seat_battle_frame_phase`]). A replay that reached the gate on
+    /// another step left that frame, and the next, whose step it had already
+    /// named, a vsync long or short each (`map01_green_slime_strike` opened two
+    /// vsyncs behind); the next takes the step of the seated cost ring. A film
+    /// on retail's steps takes both off its track
+    /// ([`Self::seat_retail_gate_step`]). A harness seat.
+    pub fn seat_gate_frame(&mut self, left: u8, step: u8) {
+        if self.battle.frame_clock.step != step && !self.seat_retail_gate_step(step) {
+            self.seat_gate_frame_step(step);
+            if self.battle.pending_frame_step.is_some() {
+                self.battle.pending_frame_step = Some(self.battle.frame_cost_ring.step());
+            }
+        }
+        self.seat_battle_frame_phase(left);
     }
 
     /// Seed a replay's battle frame step: `step` vsyncs a frame on every tick
@@ -2494,12 +2630,7 @@ impl World {
     /// the recorder calls it on the tick its recording begins, the cast's
     /// begin or the capture's gate. A harness seat.
     pub fn arm_retail_step_track(&mut self) {
-        use legaia_engine_battle_vm::battle_action::ActionState as S;
-        let state = self.battle_ctx.action_state;
-        let band = state == S::SummonSustain.as_byte()
-            || state == S::SummonReturn.as_byte()
-            || state == S::MagicCapturePhase2.as_byte();
-        let phase = if band { self.casting.module_phase } else { 0 };
+        let (state, phase) = self.step_track_key();
         let Some(track) = self
             .battle
             .retail_step_track
@@ -2571,6 +2702,33 @@ impl World {
         self.battle_frame_step().max(1)
     }
 
+    /// The key a film's step track counts a pass under: the action state it
+    /// left, with the module phase inside the module bands, and from the end
+    /// signal on the battle-end state the recorder names (`end.csv`: `0xE0`
+    /// the stream hold, `0xE1` the load hold, `0xE2` the results, `0xE3` the
+    /// exit fade, `0xE4` an escape). The action SM stands still through
+    /// those, so keyed on its state the results ran on the last frame's step
+    /// of the band before them. A harness seat.
+    fn step_track_key(&self) -> (u8, u8) {
+        use legaia_engine_battle::victory::VictoryPhase as P;
+        use legaia_engine_battle_vm::battle_action::{ActionState as S, BattleEndCause as C};
+        if let Some(seq) = self.battle.victory.as_ref() {
+            let state = match (seq.cause, seq.phase) {
+                (C::Escaped, _) => 0xE4,
+                (_, P::Loading { .. }) if seq.side_band_request_up() => 0xE0,
+                (_, P::Loading { .. }) => 0xE1,
+                (_, P::Results { .. }) => 0xE2,
+                (_, P::Exit { .. }) => 0xE3,
+            };
+            return (state, 0);
+        }
+        let state = self.battle_ctx.action_state;
+        let band = state == S::SummonSustain.as_byte()
+            || state == S::SummonReturn.as_byte()
+            || state == S::MagicCapturePhase2.as_byte();
+        (state, if band { self.casting.module_phase } else { 0 })
+    }
+
     /// A film's retail step for the frame the next pass opens
     /// ([`legaia_engine_battle_loop::frame_clock::RetailStepTrack`]), the
     /// step that pass drains by and the frame it spans. It goes in as the
@@ -2581,21 +2739,23 @@ impl World {
     /// retail's wall timing and drained a frame late, or drained on time
     /// and moved every step change's frame boundary by a pass.
     fn apply_retail_step_track(&mut self) {
-        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        let (state, phase) = self.step_track_key();
         let Some(track) = self.battle.retail_step_track.as_mut() else {
             return;
         };
-        let state = self.battle_ctx.action_state;
-        let band = state == S::SummonSustain.as_byte()
-            || state == S::SummonReturn.as_byte()
-            || state == S::MagicCapturePhase2.as_byte();
-        let phase = if band { self.casting.module_phase } else { 0 };
         let Some(want) = track.next_step(state, phase) else {
             return;
         };
         self.battle.pending_frame_step = Some(want);
         self.battle.pending_frame_cost = track.last_cost();
+        let wall = track.take_wall_vsyncs();
         self.battle.pending_frame_step_from = self.battle_frame_id();
+        // A playing clip ends on the wall clock, which the recording's long
+        // frames run ahead of the steps the film spends: Neo Star Slash's
+        // capture arms take six to fifteen vsyncs a step-`4` frame, and its
+        // opening line's read is over well ahead of Noa's death shout.
+        self.audio.battle_xa_busy_frames = self.audio.battle_xa_busy_frames.saturating_sub(wall);
+        self.audio.battle_xa_load_frames = self.audio.battle_xa_load_frames.saturating_sub(wall);
     }
 
     /// Start the capture band's CD wait on the state the SM just entered.
@@ -2695,7 +2855,10 @@ impl World {
         // seek, in place of the modelled one. The seek is in flight, so its
         // latch `0x8007BDB0` is up: left idle, the selector's next pass sent a
         // second seek behind the seated one.
+        // It is re-armed first: a drive that landed the command band's read
+        // parked the head before the action was committed.
         if state == S::PreActionWait.as_byte() {
+            self.battle.voice_seek_latch = super::voice_seek::VOICE_SEEK_IDLE;
             self.tick_voice_seek_selector();
             self.idle_voice_seek_drive();
         }
@@ -2746,6 +2909,10 @@ impl World {
             } else {
                 self.battle.load_hold = hold;
             }
+        } else if let Some(walk) = self.battle.loader_walk.as_mut()
+            && !walk.step(self.clock.display_frames)
+        {
+            self.battle.loader_walk = None;
         }
         self.seat_retail_rand_word();
         self.battle.pass_rand_in = self.rng_state;
@@ -3085,6 +3252,11 @@ impl World {
         // advance and the hit walk).
         // PORT: FUN_80047430 (the readout ramp's cadence)
         self.tick_battle_hp_bars();
+        // Each seat's status word into its record, ahead of the draw's cast
+        // tick and of a later seat's hit walk (`BattleState::record_status`).
+        self.battle.record_status = (0..self.actors.len())
+            .map(|i| self.raw_status_word(i as u8))
+            .collect();
         // What the previous pass's draw stored, for this frame's readout
         // (`BattleState::readout_trios`).
         self.battle.readout_trios = (0..self.actors.len())
@@ -3135,6 +3307,14 @@ impl World {
                     rewalk.push(k);
                 }
             }
+        } else if self.battle.victory.is_some() {
+            // The results sequencer took the frame driver's slot, and the
+            // node ticks run on behind it: the root-motion term reads no end
+            // signal, only its range poll does, and answers out of range
+            // (`0x8004E2F8..0x8004E310`). A party that fled keeps running
+            // through the exit fade.
+            // PORT: FUN_80047430 (`0x80047D20..0x80047E18`)
+            self.tick_battle_locomotion_dt(self.battle.anim_pass_vsyncs);
         }
         // The node tick shifts its history ring after the pass's root motion
         // (`0x80047E58`, past `0x80047D20..0x80047E18`), so slot 0 holds the
@@ -3233,6 +3413,16 @@ impl World {
         // and the tag-`0x67` arm's ribbon call deals its words with them.
         self.tick_battle_clip_arms();
         self.deal_clip_ribbon();
+        // The sweep's seat arms behind them (`0x8004D330..0x8004D674`), on
+        // the node ticks' own results: a hit that raises Dohati's gauge
+        // grows him on the pass it lands, and the draw poses him at the new
+        // scale (`dohaty_party_noa_1243_vs_138_m138`: gauge `32` to `33` on
+        // the flinch's first pass, body pair `(-56, 4)` off the live pair
+        // where the old scale reads `(-55, 4)`).
+        // PORT: FUN_8004CE2C (the seat arms' place in the pass)
+        self.tick_jette_shatter_hook();
+        self.tick_dohati_growth();
+        self.tick_mystic_shield();
         self.battle.clip_ribbon_view = Some(
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose()),
         );
@@ -3299,6 +3489,10 @@ impl World {
         self.tick_arts_banner(self.battle.anim_pass_vsyncs);
         // ... and Slippery's rain behind it (`jal 0x801F7B88` at `0x800481A0`).
         self.run_due_module_rain();
+        // The bodies' decode, behind every hit the pass stages.
+        for i in 0..self.actors.len() {
+            self.lean_into_staged_reaction(i);
+        }
         // The draw: every drawn body's pair from the pose the pass left, for
         // the next pass's SM and camera to read - a seat the root-motion pass
         // has not seeded yet included; a body the frame does not draw keeps
@@ -5025,6 +5219,7 @@ mod tests {
                 decode_cycles: 25_000,
                 shadow_builds: 4,
                 ghost_draws: 0,
+                part_walk_cycles: 0,
             },
             ..Default::default()
         };
@@ -5068,6 +5263,49 @@ mod tests {
         assert_eq!(t.extra, dc::me_decode_cycles(15, 13));
         assert_eq!(w.battle.frame_work, with_me);
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
+    }
+
+    /// The parts' work of ticks no census counted stays off the next priced
+    /// pass: one that closes on no new note closes on the work itself.
+    #[test]
+    fn a_pass_pays_for_its_own_parts_alone() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_effects::part_cost::PartWork;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x1E;
+        w.toggles.battle_poly_frame_cost = true;
+        w.toggles.battle_grounded_frame_cost = true;
+        w.toggles.battle_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
+        w.note_linked_polys(2600);
+        let units = DerivedUnits::default();
+        let frame = PartWork {
+            cycles: 9_000,
+            halts: 2,
+            ..Default::default()
+        };
+        let price = |w: &mut World| {
+            w.push_frame_cost(None);
+            w.battle.grounded_diag.unwrap().0
+        };
+        w.note_derived_units(units);
+        price(&mut w);
+        w.battle.part_work.add(frame);
+        w.note_derived_units(units);
+        let own = price(&mut w);
+        assert_eq!(w.battle.parts_dying[0], 2);
+        // A run of passes with no draw between them, then a counted one.
+        for _ in 0..200 {
+            w.battle.part_work.add(frame);
+            w.catch_up_effect_walk();
+        }
+        assert_eq!(w.battle.part_work_priced, w.battle.part_work);
+        w.battle.part_work.add(frame);
+        w.note_derived_units(units);
+        let after = price(&mut w);
+        // The dying nodes of the pass before are the one other difference.
+        assert!(after.abs_diff(own) <= 2, "{after} against {own}");
     }
 
     /// A pass reads the score calcs of the blanks its time will span off
@@ -5465,22 +5703,57 @@ mod tests {
         );
     }
 
+    /// The grounded table prices a summon's opening and tail states off their
+    /// own census, where the default keeps the states' measured rows.
+    #[test]
+    fn the_grounded_table_prices_a_summons_opening_and_tail() {
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let price = |state: u8, grounded: bool, path_cycles: u32| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+            w.toggles.battle_grounded_frame_cost = grounded;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = state;
+            w.note_linked_polys(900);
+            w.note_derived_units(DerivedUnits {
+                prims: PrimTally {
+                    tris_linked: 400,
+                    path_cycles,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            w.battle.push_diag.0
+        };
+        for state in [0x33, 0x34, 0x37, 0x38] {
+            assert_eq!(price(state, false, 100_000), price(state, false, 400_000));
+            assert!(
+                price(state, true, 100_000) + 100 < price(state, true, 400_000),
+                "{state:#x}"
+            );
+        }
+    }
+
     /// The console twin prices a census frame on the grounded table's console
     /// clock alone, and only on a console's or Mednafen's timing: the fitted
     /// price's level is left behind, PCSX-Redux's timing does not read it.
+    /// A summon's opening is priced so with the toggle down.
     #[test]
     fn the_console_twin_prices_the_console_table_itself() {
         use legaia_engine_battle_loop::console_cost as cc;
         use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
         use legaia_engine_battle_loop::grounded_cost::GroundedWorld;
         use legaia_engine_cast::cast_module_frame_step::CdTiming;
-        let price = |timing: CdTiming, twin: bool| {
+        let price = |state: u8, timing: CdTiming, twin: bool| {
             let mut w = World::new();
             w.mode = legaia_engine_mode::mode::SceneMode::Battle;
             w.toggles.battle_cd_timing = timing;
             w.toggles.battle_console_twin_cost = twin;
             w.party.party_count = 3;
-            w.battle_ctx.action_state = 0x1E;
+            w.battle_ctx.action_state = state;
             let mut leaves = [[0; 3]; 10];
             leaves[6] = [900, 0, 700];
             leaves[8] = [600, 0, 0];
@@ -5507,14 +5780,19 @@ mod tests {
             });
             (w.battle.push_diag.0, gw, w.battle.derived_units)
         };
-        let (rescaled, _, _) = price(CdTiming::Mednafen, false);
-        let (twin, gw, units) = price(CdTiming::Mednafen, true);
+        let (rescaled, _, _) = price(0x1E, CdTiming::Mednafen, false);
+        let (twin, gw, units) = price(0x1E, CdTiming::Mednafen, true);
         assert_eq!(twin, cc::frame_hblanks(&units.unwrap(), &gw.unwrap()));
         assert_ne!(twin, rescaled);
         assert_eq!(
-            price(CdTiming::PcsxRedux, true).0,
-            price(CdTiming::PcsxRedux, false).0
+            price(0x1E, CdTiming::PcsxRedux, true).0,
+            price(0x1E, CdTiming::PcsxRedux, false).0
         );
+        for state in [0x33, 0x34] {
+            let (opening, _, _) = price(state, CdTiming::Mednafen, false);
+            assert_eq!(opening, price(state, CdTiming::Mednafen, true).0);
+            assert_eq!(opening, twin, "{state:#x}");
+        }
     }
 
     /// The arts queue builder is paid for by the pass that leaves `0x0C` on a
@@ -5547,6 +5825,24 @@ mod tests {
             w.push_frame_cost(None);
             assert!(w.battle.queue_build.is_none(), "{timing:?}");
         }
+    }
+
+    /// A film whose replay reached the gate on another step than the
+    /// recording's runs the gate frame on the recording's and the next on the
+    /// seated ring's; on the recording's own step only the phase is seated.
+    #[test]
+    fn a_gate_frame_takes_the_recordings_step_and_the_next_the_rings() {
+        let gate = |reached: u8, step: u8| {
+            let mut w = World::new();
+            w.battle.frame_clock.step = reached;
+            w.battle.pending_frame_step = Some(4);
+            w.seat_gate_frame(1, step);
+            (w.battle.frame_clock.step, w.battle.pending_frame_step)
+        };
+        let ring = World::new().battle.frame_cost_ring.step();
+        assert_ne!(ring, 4);
+        assert_eq!(gate(3, 2), (2, Some(ring)));
+        assert_eq!(gate(2, 2), (2, Some(4)));
     }
 
     /// On a console's clock the pass that leaves the seed pays for its arm,

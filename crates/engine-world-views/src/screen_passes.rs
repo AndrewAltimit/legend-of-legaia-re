@@ -185,7 +185,8 @@ impl<'a> HostView<'a> {
                 (&[], &[], 0)
             };
             let own = world.fog_quads().iter().chain(beside);
-            let pool = world.fog_quads().len() + beside.len();
+            let own_len = world.fog_quads().len();
+            let pool = own_len + beside.len();
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
             out.reserve(pool + 2 * margin.len());
@@ -208,7 +209,9 @@ impl<'a> HostView<'a> {
                     t.depth = t.depth.map(|d| d.with_scene_key(key));
                 }
                 match prim {
-                    ScreenPrim::Textured(t) if i >= pool => {
+                    ScreenPrim::Textured(t)
+                        if i >= pool || (i >= own_len && beside_half_is_stale(&t)) =>
+                    {
                         out.extend(margin_sheet_pieces(&t).map(ScreenPrim::Textured));
                     }
                     prim => out.push(prim),
@@ -538,57 +541,30 @@ fn trail_prims(world: &World, link_vp: Option<&[f32; 16]>, drawn: bool) -> Vec<S
 }
 
 /// [`move_fx_streak_quads`] as screen primitives at `ot_index`, each
-/// depth-tested at its billboard's own depth when `by_link`: retail links the
-/// afterimage and every ribbon packet at the projector's return for the
+/// depth-tested at the entry its call linked it at when `by_link`: retail links
+/// the afterimage and every ribbon packet at the projector's return for the
 /// anchor (`FUN_800195A8` -> `AddPrim` in `FUN_801E1AB0` / `FUN_801E1D98`),
-/// the launch point (lifted `+0x120` for the single afterimage) or the
-/// clip-tag ribbon's seat. PSX mode's battle frame takes it; otherwise the
-/// packets composite over the scene.
-pub fn move_fx_streak_prims(
-    world: &World,
-    mvp: &glam::Mat4,
-    ot_index: u32,
-    by_link: bool,
-) -> Vec<ScreenPrim> {
-    use legaia_render_kernels::screen_prim::CornerDepth;
-    let anchor = |p: [f32; 3]| {
-        let clip = *mvp * glam::Vec4::new(p[0], p[1], p[2], 1.0);
-        (by_link && clip.w > 1e-4)
-            .then(|| CornerDepth::new([clip.z / clip.w; 4]).with_scene_key(clip.w))
-    };
-    let mut out = Vec::new();
-    let mut push = |quads: Vec<legaia_render_kernels::afterimage::AfterimageQuad>,
-                    depth: Option<CornerDepth>| {
-        out.extend(quads.iter().map(|q| {
+/// through the view the building pass held (`BattleState::move_fx_streak_link`,
+/// `BattleState::clip_ribbon_link`). PSX mode's battle frame takes it;
+/// otherwise the packets composite over the scene.
+pub fn move_fx_streak_prims(world: &World, ot_index: u32, by_link: bool) -> Vec<ScreenPrim> {
+    let b = &world.battle;
+    [
+        (b.move_fx_streak_quads.as_ref(), b.move_fx_streak_link),
+        (b.clip_ribbon_quads.as_ref(), b.clip_ribbon_link),
+    ]
+    .into_iter()
+    .flat_map(|(quads, w)| {
+        let depth = (by_link && w > 1e-4).then(|| ribbon_link(w));
+        quads.into_iter().flatten().map(move |q| {
             let mut prim = q.to_screen_prim(ot_index);
             if let ScreenPrim::Textured(t) = &mut prim {
                 t.depth = depth;
             }
             prim
-        }));
-    };
-    // The pass's streak emitter built its packets on the game's stream
-    // (`World::deal_move_fx_streak`, `BattleState::move_fx_streak_quads`):
-    // drawn as built, at the launch point's depth (lifted `+0x120` for the
-    // single afterimage, which is the only one-packet case).
-    if let Some(quads) = world.battle.move_fx_streak_quads.as_ref()
-        && let Some(launch) = world.move_fx_streak().launch
-    {
-        let lift = if quads.len() == 1 {
-            f32::from(legaia_render_kernels::afterimage::SCREEN_Y_OFFSET)
-        } else {
-            0.0
-        };
-        let at = [launch.0 as f32, launch.1 as f32 + lift, launch.2 as f32];
-        push(quads.clone(), anchor(at));
-    }
-    if let (Some(c), Some(quads)) = (
-        world.battle.clip_ribbon,
-        world.battle.clip_ribbon_quads.as_ref(),
-    ) {
-        push(quads.clone(), anchor(c.seat.map(f32::from)));
-    }
-    out
+        })
+    })
+    .collect()
 }
 
 /// This frame's move-FX afterimage streak, then the clip-tag ribbon, as
@@ -646,6 +622,24 @@ pub fn ribbon_link_depth(w: f32) -> f32 {
     let a = SCENE_FAR / (SCENE_FAR - PSX_NEAR);
     let b = -PSX_NEAR * SCENE_FAR / (SCENE_FAR - PSX_NEAR);
     (a + b / w).clamp(0.0, 1.0)
+}
+
+/// The depth a streak-ribbon packet is tested and sorted at, its anchor at
+/// view depth `w`. `FUN_801E1D98` hands `AddPrim` the projector's return
+/// (`jal 0x800195A8` at `0x801E1E44`), the four corners' mean `SZ` over
+/// sixteen: an ordering-table entry, not a depth. The calls run in the
+/// battle's tick, ahead of the walk that links the bodies, and one entry
+/// paints its first link last, so the packet stands at the entry's near edge
+/// ([`ot_entry_view_depth`]) over any body primitive that shares it.
+///
+/// [`ot_entry_view_depth`]: legaia_render_kernels::battle_trail::ot_entry_view_depth
+fn ribbon_link(w: f32) -> legaia_render_kernels::screen_prim::CornerDepth {
+    use legaia_render_kernels::battle_trail::{ot_entry_scene_key, ot_entry_view_depth};
+    let entry = (w as i32) >> 4;
+    legaia_render_kernels::screen_prim::CornerDepth::new(
+        [ribbon_link_depth(ot_entry_view_depth(entry)); 4],
+    )
+    .with_scene_key(ot_entry_scene_key(entry))
 }
 
 fn cast_ribbon_prims_at(
@@ -732,8 +726,7 @@ fn cast_ribbon_prims_at(
         // arm 7's framing, deep behind the arm-8 close-up's shell, and
         // retail's first arm-8 frame shows none of its bolts.
         if let Some((_, w)) = built {
-            depth =
-                (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]).with_scene_key(w));
+            depth = (w > 1e-4).then(|| ribbon_link(w));
         }
         let quads = match (built.map(|(q, _)| q), seed) {
             (Some(built), _) => built.clone(),
@@ -761,6 +754,27 @@ fn cast_ribbon_prims_at(
 /// How far past the 4:3 display, in stage pixels, a margin fog sheet's light
 /// takes to come up to full ([`margin_sheet_pieces`]).
 pub const FOG_MARGIN_RAMP: f32 = 48.0;
+
+/// How far into the 4:3 display, in stage pixels, the half of a pool sheet
+/// that the pass left out as beside it (`FogPool::beside_quads`) may stand
+/// in the frame drawn ([`beside_half_is_stale`]).
+pub const FOG_BESIDE_REACH: f32 = 32.0;
+
+/// Whether the camera has cut since the pass that left this half out of the
+/// 4:3 display: it now stands further into the display than the smooth
+/// camera's step between two passes can carry it.
+///
+/// Such a half stood wholly beside the display when the pass emitted it, so
+/// drawn whole through the next shot's camera it is light the 4:3 frame does
+/// not have. In `retona` `P2[10]` it put a white band across the sky on the
+/// first frame of three shots. It draws as a margin sheet instead
+/// ([`margin_sheet_pieces`]).
+fn beside_half_is_stale(q: &legaia_render_kernels::screen_prim::ScreenQuad) -> bool {
+    let xs = q.xy.map(|(x, _)| f32::from(x));
+    let lo = xs.into_iter().fold(f32::MAX, f32::min);
+    let hi = xs.into_iter().fold(f32::MIN, f32::max);
+    hi.min(320.0) - lo.max(0.0) > FOG_BESIDE_REACH
+}
 
 /// A margin fog sheet (`FogPool::margin`) as the widened frame draws it: the
 /// parts of it beside the 4:3 display, each lit from nothing at the
@@ -886,6 +900,28 @@ mod tests {
         assert_eq!(right[0].gouraud, Some([0x40_40_40; 4]));
     }
 
+    #[test]
+    fn a_half_left_out_beside_the_display_is_stale_after_a_cut() {
+        let q = |x0: i16, x1: i16| legaia_render_kernels::screen_prim::ScreenQuad {
+            xy: [(x0, 10), (x1, 10), (x0, 60), (x1, 60)],
+            uv: [(0, 0), (64, 0), (0, 32), (64, 32)],
+            clut: 0,
+            tpage: 0,
+            color: 0x40_40_40,
+            gouraud: None,
+            semi_transparent: true,
+            ot_index: 0,
+            depth: None,
+        };
+        // Where the pass left it, and a smooth camera's step on: whole.
+        assert!(!beside_half_is_stale(&q(320, 460)));
+        assert!(!beside_half_is_stale(&q(300, 440)));
+        assert!(!beside_half_is_stale(&q(-150, 20)));
+        // Through the next shot's camera: over the display.
+        assert!(beside_half_is_stale(&q(100, 240)));
+        assert!(beside_half_is_stale(&q(-60, 80)));
+    }
+
     const AABB: SceneBox = ([0.0, -500.0, 0.0], [4000.0, 0.0, 2000.0]);
 
     #[test]
@@ -955,8 +991,33 @@ mod tests {
             panic!("a ribbon packet is a textured quad");
         };
         let d = q.depth.expect("a linked ribbon is depth-tested").get();
-        assert_eq!(d, [ribbon_link_depth(5470.0); 4]);
+        // Entry `341`, at its near edge: a body primitive of the entry
+        // stands behind the packet that linked ahead of it.
+        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
         assert!(ribbon_link_depth(5470.0) > ribbon_link_depth(2190.0));
+    }
+
+    /// The clip-tag ribbon sorts where the pass that built it linked it, not
+    /// at a depth read back off its seat through the drawn camera.
+    #[test]
+    fn the_clip_ribbon_links_at_the_building_views_depth() {
+        let mut world = World::default();
+        let mut next = || 5;
+        let quad = legaia_render_kernels::afterimage::build_afterimage_quad(
+            [(0, 0), (8, 0), (0, 8), (8, 8)],
+            0xC,
+            &mut next,
+        );
+        world.battle.clip_ribbon_quads = Some(vec![quad]);
+        world.battle.clip_ribbon_link = 5470.0;
+        let prims = move_fx_streak_prims(&world, 7, true);
+        let [ScreenPrim::Textured(q)] = prims.as_slice() else {
+            panic!("one textured packet");
+        };
+        let d = q.depth.expect("a linked ribbon is depth-tested").get();
+        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
+        let clean = move_fx_streak_prims(&world, 7, false);
+        assert!(matches!(clean.as_slice(), [ScreenPrim::Textured(q)] if q.depth.is_none()));
     }
 
     #[test]
@@ -973,7 +1034,7 @@ mod tests {
         assert_eq!(v.curve_scale(None), 0.0);
         assert!(weapon_trail_prims(&world).is_empty());
         assert!(move_fx_streak_quads(&world, &glam::Mat4::IDENTITY).is_empty());
-        assert!(move_fx_streak_prims(&world, &glam::Mat4::IDENTITY, 0x18, true).is_empty());
+        assert!(move_fx_streak_prims(&world, 0x18, true).is_empty());
         assert!(weapon_trail_prims_linked(&world, &[0.0; 16]).is_empty());
     }
 

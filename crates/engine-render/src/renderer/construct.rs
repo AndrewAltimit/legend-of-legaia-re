@@ -22,9 +22,9 @@ mod text;
 
 pub(in crate::renderer) use mesh::{vram_vertex_attributes, vram_vertex_layout};
 pub(in crate::renderer) use scene::{color_mesh_vertex_attributes, color_mesh_vertex_layout};
-pub(in crate::renderer) use surface::device_descriptor;
 #[cfg(feature = "dlss")]
 pub(in crate::renderer) use surface::{SurfaceParts, configure_surface};
+pub(in crate::renderer) use surface::{device_descriptor, power_preference};
 
 /// Builds a static-offset uniform bind group: a one-entry `BindGroupLayout`,
 /// a `create_buffer_init` buffer, and the matching one-entry bind group.
@@ -137,6 +137,40 @@ impl Renderer {
     where
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
+        let parts = surface::open_surface(window, width, height).await?;
+        Ok(Self::from_parts(parts, warm_pipelines))
+    }
+
+    /// Fill the pipeline cache with no window: build every pipeline the game
+    /// draws with ahead, on the graphics card and for the screen format a
+    /// window's [`Self::pipeline_needs`] named, telling `progress` how much
+    /// is done of how much ([`Self::pipelines_built`]). Returns whether they
+    /// were built: not on another graphics card than the window's.
+    ///
+    /// A process of its own runs this while the launcher waits for *Play*:
+    /// beside the launcher's window it would hold up a resize for as long as
+    /// one pipeline compiles (`pipes::driver_lock`).
+    pub fn prepare_pipelines(needs: &str, mut progress: impl FnMut(usize, usize)) -> Result<bool> {
+        let (format, adapter) = pipes::split_needs(needs).context("unknown screen format")?;
+        let parts = pollster::block_on(surface::open_offscreen(format))?;
+        if parts.adapter_line != adapter {
+            log::info!("pipelines: {} is not {adapter}", parts.adapter_line);
+            return Ok(false);
+        }
+        let r = Self::from_parts(parts, true);
+        loop {
+            let (built, total) = r.pipelines_built_for(PipelineTier::OtherLook);
+            progress(built, total);
+            if built >= total {
+                return Ok(true);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+
+    /// The renderer on an opened device; `warm_pipelines` as in
+    /// [`Self::new_with`].
+    fn from_parts(parts: surface::SurfaceParts, warm_pipelines: bool) -> Self {
         let surface::SurfaceParts {
             instance,
             adapter_line,
@@ -148,10 +182,11 @@ impl Renderer {
             view_format,
             upscaler,
             upscaler_reason,
-        } = surface::open_surface(window, width, height).await?;
+        } = parts;
+        let (width, height) = (config.width, config.height);
         temporal_aa::set_dlss_status(upscaler_reason.clone());
         crate::profile::startup("surface + device");
-        let mut pipes = pipes::Pipes::new(&device, &adapter_info);
+        let mut pipes = pipes::Pipes::new(&device, &adapter_info, view_format, &adapter_line);
         // The 2D screens' pipelines are the warm-up's first tier: a host
         // can end its loading screen on them while the 3D ones go on.
         pipes.set_tier(pipes::PipelineTier::Ui);
@@ -170,6 +205,7 @@ impl Renderer {
         // what lets sub-unit coplanar-separation nudges (see
         // `legaia_tmd::mesh::coplanar`) hold at every camera distance.
 
+        pipes.set_tier(pipes::PipelineTier::Viewer);
         let flat_mesh = mesh::build_flat_mesh(&device, &mut pipes, view_format, width, height);
         let textured_mesh_pipeline = mesh::build_textured_mesh(
             &device,
@@ -189,6 +225,7 @@ impl Renderer {
         let lines =
             mesh::build_wireframe(&device, view_format, &flat_mesh.uniforms_bgl, &mut pipes);
 
+        pipes.set_tier(pipes::PipelineTier::Scene);
         let scene_uniforms = scene::build_scene_uniforms(&device);
         let light_layer = lighting::build_light_layer(&device);
         let shadow_pass =
@@ -204,6 +241,7 @@ impl Renderer {
             &vram_vertex_layout,
             &mut pipes,
         );
+        pipes.set_tier(pipes::PipelineTier::Viewer);
         let vram_mesh_blend_pipelines = blend::blend_pipelines(
             &mut pipes,
             view_format,
@@ -212,14 +250,7 @@ impl Renderer {
             &vram_mesh.shader,
             &vram_vertex_layout,
         );
-        let scene_vram_mesh_blend_pipelines = blend::blend_pipelines(
-            &mut pipes,
-            view_format,
-            "legaia scene vram mesh blend pipeline",
-            &scene_vram.layout,
-            &scene_vram.shader,
-            &vram_vertex_layout,
-        );
+        pipes.set_tier(pipes::PipelineTier::Scene);
         let scene_lines_pipeline = scene::build_scene_wireframe(
             &device,
             view_format,
@@ -235,6 +266,18 @@ impl Renderer {
             &light_layer.bgl,
             &mut pipes,
         );
+        // The phone builds one pipeline at a time under a driver guard, so its
+        // warm-up leaves out a pass it may never draw.
+        if cfg!(target_os = "android") {
+            pipes.set_tier(pipes::PipelineTier::Viewer);
+        }
+        let ssao_pass = super::ssao::SsaoPass::new(
+            &device,
+            view_format,
+            [&scene_uniforms.bgl, &vram_mesh.bgl, &light_layer.bgl],
+            &mut pipes,
+        );
+        pipes.set_tier(pipes::PipelineTier::Battle);
         let stage_links = stage_links::build(
             &device,
             view_format,
@@ -248,9 +291,9 @@ impl Renderer {
         let (viewport_fill_vbuf, viewport_fill_ibuf) = screen_overlay::build_viewport_fill(&device);
 
         let depth_view = create_depth_view(&device, config.width, config.height);
-        let pipe_keeper = pipes.finish(warm_pipelines);
+        let pipe_keeper = pipes.finish(warm_pipelines, surface.is_some());
         crate::profile::startup("shaders + layouts (pipelines deferred)");
-        Ok(Self {
+        Self {
             pipe_keeper,
             fog_volume_pass: std::cell::RefCell::new(None),
             fog_volume_active: std::cell::Cell::new(false),
@@ -269,7 +312,7 @@ impl Renderer {
             display_filter: std::cell::Cell::new(display_filter::DisplayFilter::Off),
             display_filter_whole_steps: std::cell::Cell::new(false),
             texture_filter: std::cell::Cell::new(Default::default()),
-            ssao_pass: std::cell::RefCell::new(None),
+            ssao_pass: std::cell::RefCell::new(ssao_pass),
             ssao_on: std::cell::Cell::new(false),
             ssao_camera: std::cell::Cell::new(None),
             ssao_params: std::cell::Cell::new(ssao::SsaoParams::default()),
@@ -277,10 +320,10 @@ impl Renderer {
             stage_links,
             stage_key_target: std::cell::RefCell::new(None),
             stage_fx_from: std::cell::Cell::new(None),
-            scene_lights_bgl: light_layer.bgl,
             instance,
             adapter_line,
-            surface: Some(surface),
+            surface,
+            wait: std::cell::Cell::new(std::time::Duration::ZERO),
             window_overlay: std::cell::RefCell::new(None),
             device,
             queue,
@@ -300,7 +343,7 @@ impl Renderer {
             vram_mesh_blend_pipelines,
             vram_bgl: vram_mesh.bgl,
             scene_vram_mesh_pipeline: scene_vram.pipeline,
-            scene_vram_mesh_blend_pipelines,
+            scene_vram_mesh_blend_pipelines: scene_vram.blend_pipelines,
             scene_lines_pipeline,
             scene_color_mesh_pipeline: color_mesh.pipeline,
             scene_color_mesh_blend_pipelines: color_mesh.blend_pipelines,
@@ -335,6 +378,7 @@ impl Renderer {
             dither_cut: std::cell::Cell::new(None),
             ground_diag: std::cell::Cell::new(0),
             ui_psx_tint: std::cell::Cell::new(true),
+            texel_ties: std::cell::Cell::new(true),
             vram_upload_counter: std::cell::Cell::new(0),
             tex_window: std::cell::Cell::new([0; 4]),
             draw_clips: std::cell::RefCell::new((Vec::new(), Vec::new())),
@@ -418,6 +462,6 @@ impl Renderer {
             screen_overlay_sorted_drawn: std::cell::Cell::new(false),
             viewport_fill_vbuf,
             viewport_fill_ibuf,
-        })
+        }
     }
 }

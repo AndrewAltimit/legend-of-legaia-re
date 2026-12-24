@@ -106,7 +106,12 @@ fn same(retail: &[Gt4], port: &[ScreenPrim], what: &str) -> u32 {
                 assert_eq!(f.ot_index, 3, "{what} #{i}");
                 assert_eq!(r.xy, f.xy, "{what} #{i}: fill geometry");
                 for c in r.rgb {
-                    assert_eq!(c, [f.color[0], f.color[1], f.color[2]], "{what} #{i}");
+                    // The port's fill carries the strip's grey texel already.
+                    assert_eq!(
+                        c.map(legaia_engine_ui::baka_strips::baka_bar_channel),
+                        [f.color[0], f.color[1], f.color[2]],
+                        "{what} #{i}"
+                    );
                 }
                 assert_eq!(
                     (r.code, r.clut, r.tpage, r.uv),
@@ -410,6 +415,16 @@ fn the_gauge_bars_match() {
 fn same_bar(cpu: &mut Cpu, items: &[HudDraw], table: &[FishingSprite], what: &str) -> u32 {
     let mut retail = packets(cpu);
     let port = fishing_hud_sprite_prims(items, table);
+    // The packet's own colour, ahead of the texel.
+    let (red, green, blue) = items[0]
+        .resolve_bar()
+        .and_then(|f| f.fill_rgb)
+        .expect("a bar");
+    assert_eq!(
+        retail[0].rgb,
+        [[red, green, blue]; 4],
+        "{what}: fill colour"
+    );
     if port.len() + 1 == retail.len() {
         let fill = retail.remove(0);
         let w = fill.xy[1].0 - fill.xy[0].0;

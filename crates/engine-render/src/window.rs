@@ -272,16 +272,26 @@ impl EngineWindow {
         count
     }
 
-    /// How many game ticks correspond to `dt` at 60 Hz, capped at `max_ticks`.
-    /// Simpler alternative to `drain_ticks` when fixed-timestep isn't needed.
-    pub fn frames_for(dt: Duration, max_ticks: u32) -> u32 {
-        ((dt.as_secs_f32() * 60.0).round() as u32).min(max_ticks)
-    }
-
     pub fn request_redraw(&self) {
         if let Some(w) = &self.window {
             w.request_redraw();
         }
+    }
+
+    /// Whether the window has the keyboard.
+    pub fn has_focus(&self) -> bool {
+        self.window.as_ref().is_some_and(|w| w.has_focus())
+    }
+
+    /// The refresh rate of the display the window is on, where the platform
+    /// tells it.
+    pub fn refresh_hz(&self) -> Option<f32> {
+        let mhz = self
+            .window
+            .as_ref()?
+            .current_monitor()?
+            .refresh_rate_millihertz()?;
+        Some(mhz as f32 / 1000.0)
     }
 
     /// Whether the window is fullscreen now.

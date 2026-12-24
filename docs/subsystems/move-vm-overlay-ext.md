@@ -386,9 +386,8 @@ The field VM's `idx` encoding is `((opcode_byte & 0x8F) << 8) | operand_byte`,
 ranging over `0..=0x8FFF` in retail: the route select at `0x801E3570` tests
 the **raw** opcode byte (`andi v1,v0,0x70`), so `0xF0..0xFF` reach the same
 routes and `0xFF & 0x8F = 0x8F` tops the index out. That is why the bank
-cannot be a fixed-size 256-bit array. The port's match arm is narrower -
-`0x50..=0x77`, which caps the index at `0x87FF` - and does not cover masked
-opcodes `0x78..=0x7F`.
+cannot be a fixed-size 256-bit array. The port's match arm covers the same
+masked range, `0x50..=0x7F`.
 
 ### Self-modifying bytecode ops (`0x04` / `0x1B` / `0x1E`)
 

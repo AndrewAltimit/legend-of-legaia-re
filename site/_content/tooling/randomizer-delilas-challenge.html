@@ -1,0 +1,126 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="randomizer-delilas.html">delilas features</a> &middot; challenge course</div>
+  <h1>Delilas Challenge: the course and the custom items</h1>
+  <p class="lede">How <code>--delilas-challenge</code> adds a two-round course to the Muscle Dome, and how <code>--custom-items</code> adds the three items it can pay out. The <a href="randomizer-delilas.html">overview</a> says what the feature does and defines the <a href="randomizer-delilas.html#terms">terms</a>.</p>
+</header>
+
+<section class="doc-section" id="koin1-menu">
+  <h2>The koin1 menu and warp</h2>
+  <p>This half is script and data only.</p>
+  <ul>
+    <li><strong>Picker.</strong> The 3-option <code>0x28</code> who-enrolls picker grows to the 4-option <code>0x29</code> form - the picker arity ceiling - with the new arm appended at the record's end.</li>
+    <li><strong>Quick-path skip.</strong> Retail hides the who-menu for good once Noa or Gala has refused enrollment (flags <code>0x559</code> / <code>0x558</code>), which would strand the new option on most saves. The skip tests are <strong>retargeted at never-set flags, never NOPed</strong>: <code>0x21</code> is the field VM's frame-yield opcode (<a href="../subsystems/script-vm.html#how-it-works">script VM</a>), not a no-op, so filling with it breaks the clerk dialog mid-interaction.</li>
+    <li><strong>The new arm</strong> mirrors a retail difficulty arm exactly: gate on <code>0x378</code>, set the dome-active flag, clear the three course-unlock flags, set the course-3 request flag, then the verbatim BGM, wait and arena-warp ops.</li>
+    <li><strong>Fit.</strong> The <code>koin1</code> MAN is sector-aligned with zero compressed slack, so the grown script fits only through the optimal LZS packer. If another edit (a grown language pack, say) has taken the headroom, this half skips with a note instead of failing the run.</li>
+  </ul>
+  <p>The dome fields whichever fighter the arena normally seats; routing a chosen party member into the arena's fighter slot is an open RE thread.</p>
+</section>
+
+<section class="doc-section" id="arena-course">
+  <h2>The arena course</h2>
+  <p>The arena overlay (PROT 0977) has no course beyond Master, so course 3 is added by same-size edits there plus caves in SCUS.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Edit</th><th>Site</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>Seed detour</td><td><code>FUN_801CEA6C</code> @ <code>0x801CEBCC</code></td><td>decodes flag <code>0x539</code> into the packed course / round word as course 3, then clears it</td></tr>
+      <tr><td>Course descriptor</td><td><code>0x801D1A08 + 3*8</code></td><td><code>{round_count, roster_ptr}</code>; all four readers compute <code>base + course*8</code>, so one write serves all</td></tr>
+      <tr><td>Hub actor template</td><td>relocated into a SCUS cave</td><td>it occupied the course-3 slot; its one <code>lui</code> / <code>addiu</code> reference is repointed</td></tr>
+      <tr><td>Roster</td><td>SCUS cave</td><td>Gi / Che / Lu, with the dome's own name strings</td></tr>
+      <tr><td>Payout detour</td><td><code>FUN_801D0F60</code> @ <code>0x801D1118</code></td><td>returns 5000 for course 3</td></tr>
+      <tr><td>Intermission score detour</td><td><code>FUN_801D1184</code> @ <code>0x801D1258</code></td><td>scores 0 for course 3 at the between-leg tally, which pays that score into the tally</td></tr>
+      <tr><td>Reward detour</td><td><code>0x801D1148</code></td><td>grants the reward item(s) on a won course-3 settle, through a routine at <code>0x800352EC</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>Seed guard.</strong> The seed fires only when the retail flag seed has left the course word at its no-course default <code>1</code>, which only the Delilas arm produces. The request flag is cleared whether or not it seeded, so a stale one cannot hijack a later Beginner / Expert / Master enrollment.</li>
+    <li><strong>The seed word carries bit <code>0x100</code></strong> (<code>0x131</code>). The battle-exit selector <code>FUN_80046A20</code> tests it to route a leg's end back to arena mode <code>0x18</code>; without it a lost leg falls into the ordinary game-over gate. Every retail seed carries it.</li>
+    <li><strong>Payout.</strong> Courses 0-2 pay from a table that course 3 indexes past, into the round roster after it. The payout load sits behind the settlement's cleared latch, raised only on <em>course exhausted and survived</em>, so a loss pays nothing and retail's halve-on-loss is untouched.</li>
+    <li><p><strong>The intermission pays too.</strong> After every leg but the last, <code>FUN_801D1184</code> reads the same table and the tally screen pays the value into the tally. Unhooked, the course-3 intermission reads a roster name pointer (about 2.1 billion), which the settlement then banks: the coin bank passes <code>i32::MAX</code>, a count the game treats as negative.</p>
+      <p>The detour scores that intermission 0, so the course pays its 5000 once, at the settlement. It sits on the course add at <code>0x801D1258</code>, whose delay slot leaves the course in <code>v1</code> for the test.</p>
+      <p>An earlier build hooked one word later, where the delay slot's table read overwrote <code>v1</code> and the test never matched; re-running the patcher over such an image moves the hook, and the <a href="save-editor.html#delilas-coins">save editor</a> repairs a save it broke.</p></li>
+    <li><strong>The quit residue.</strong> The hub's round-end routing reads the <code>koin1</code> menu-selection residue at <code>0x80084448</code> and treats <strong>4</strong> as "the player chose quit". The Delilas enrollment rides the who-menu's fourth slot, so its residue is exactly 4; the seat routine clears the cell at round-0 install. Leaving mid-course settles as a loss (halve), not a quit (zero).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="slim-clones">
+  <h2>The 1v2 round</h2>
+  <p>Two full Delilas monster blocks overshoot the battle heap's distinct-monster budget. The failing allocation returns NULL, which the loader uses unchecked, so a naive 1v2 freezes at the round load (the arithmetic is on the <a href="../subsystems/battle-internals.html#heap-budget">battle</a> page). The fix streams <strong>slim clones</strong> without touching the originals.</p>
+  <dl class="kv">
+    <dt>What a clone drops</dt><dd>most castable spell entries; mesh, stats, name and reactions stay byte-identical. The entry count and index space are preserved: a dropped slot aliases the basic-attack entry.</dd>
+    <dt>Constraint 1</dt><dd>exactly one rollable castable survives per sibling. The AI's cast pick is <code>rand % castable_count</code>, and an empty menu executes the divide guard the BIOS parks on.</dd>
+    <dt>Constraint 2</dt><dd>the signature special's staged entries survive verbatim. Each sibling's cast module stages block entries <strong>by raw index</strong> (Lu: <code>14 &rarr; 12 &rarr; 13</code>, Che: <code>10 &rarr; 11</code>), and an aliased stand-in never satisfies the module's completion wait.</dd>
+    <dt>Where they live</dt><dd>archive slots 190 / 191, ids nothing on the disc references. The real slots 163 / 164 are never modified, so the ravine duels and the Master course keep every move.</dd>
+    <dt>How they are reached</dt><dd>the formation seats the <strong>real ids</strong>, so AI, names and id-keyed tables stay genuine. Two small caves hook the loader's id-to-slot sites and add 27 to the id for the archive fetch only, and only while the course word reads <code>0x131</code>.</dd>
+    <dt>Lu holds seat 0</dt><dd>Lu's Plasma Strike stores through word <code>+0x80</code> of the <em>seat-0</em> monster's record, which is her own entry pointer when she casts from seat 0, the only place retail casts it. With Che there the word is part of Che's name and the store goes to an unmapped address (a bus error on hardware), so round 0 seats Lu first and adds Che beside her; Che's own module addresses its caster by seat. Re-running the patcher over an older image moves the pair.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="battle-rules">
+  <h2>Battle-rule edits</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Edit</th><th>Site</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Magic lockout</td><td>two mask words in PROT 0898</td><td>widen <code>&amp; 0x200</code> to <code>&amp; 0x300</code> so every dome contest locks magic</td></tr>
+      <tr><td>Special cadence</td><td>AI arm reload &rarr; cave over <code>FUN_80035274</code></td><td>stagger the two siblings' specials</td></tr>
+      <tr><td>Gi's borrowed casts</td><td>second cave arm</td><td>Divide and Spore Gas, one-shot each</td></tr>
+      <tr><td><code>PRG ERR%d</code> paint</td><td>reporter <code>0x80016444</code></td><td>hide a benign malloc-failure counter</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>Magic lockout.</strong> Retail rejects the Magic command only on the Master course's bit. The arena never installs summon / player-magic sound and art residency, so a Meta cast in the course corrupts audio state; widening the mask to the contest marker every dome seed carries closes it. Retail Beginner / Expert legs lose their latent magic access too - the same corruption waits there.</li>
+    <li><strong>Special cadence.</strong> The bespoke Delilas AI arm queues the signature special on the shared turn counter <code>% 3 == 2</code>, which would synchronize both siblings. In the Che and Lu round the course-gated block fires a special every four turns with the two siblings two turns apart; every other context resumes the stock arm register-exactly. The block lives over <code>FUN_80035274</code>, a SCUS function with zero references in any image - the only always-resident home left.</li>
+    <li><strong>Gi's round.</strong> The second arm queues <strong>Divide</strong> on Gi's first pick below half HP and <strong>Spore Gas</strong> on his first pick once the counter reaches 3, through the actor's cast queue - the mechanism the signature specials ride. Both stream their capture-class <a href="../subsystems/cast-module.html">cast modules</a> at cast time. Gi's monster block is byte-untouched.</li>
+    <li><strong><code>PRG ERR%d</code>.</strong> The 1v2's tight heap fails transient effect allocations in bursts, which retail tolerates, but every failure bumps the counter the on-screen dev reporter prints. One branch becomes unconditional; the other error arms stay.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="sharing-verification">
+  <h2>Arena sharing and verification</h2>
+  <p>The course's seed routine and template cave live in the <a href="../reference/glossary.html#t-arena">verified-dead</a> SCUS region at <code>0x8007AE00</code>, which shiny Seru and the arts AP override also use (<a href="randomizer-internals.html#arena">the arena budget</a>).</p>
+  <p>Requested with <code>--shiny-seru</code>, the challenge installs and shiny Seru yields with a note; the AP override, Super Arts list and pack, and oscillating AP are refused up front.</p>
+  <ul>
+    <li><strong>Disc oracles</strong> <code>delilas_challenge_real</code>, <code>delilas_dome_real</code> and <code>delilas_dome_compose_real</code> check the patched picker and branch at decode level, the seed hook, descriptor and roster, determinism, idempotence and EDC/ECC validity of every touched sector.</li>
+    <li><strong>Played:</strong> the clerk reaches the option, the warp lands in the arena, the course runs its roster round by round, a lost leg routes back through the dome's loss scenes.</li>
+    <li><strong>Interpreter oracle:</strong> the patched intermission scorer and settlement run in <code>psx-retail-exec</code>, alone and under the Balanced preset's other cave features: the intermission scores 0, a won contest banks the tally plus 5000 and gives the reward once, a lost or abandoned one gives no reward, and every retail course scores and settles as on the retail disc.</li>
+    <li><strong>Emulator:</strong> the reward-trace probe runs the whole course on PCSX-Redux from a retail field state, entering the way the <code>koin1</code> arm does, and logs the tally and coin bank at each mode change.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="reward">
+  <h2>Completion reward and the custom items</h2>
+  <p>A winning settle grants a reward alongside the coins, through a one-word detour at the settle's <code>0x801D1148</code> join into a routine that gives one item per reward when the cleared latch is up and the settling course is 3. Lost and abandoned contests reach the same join, so the latch test is what keeps a loss from paying the reward; an earlier build tested the course alone and did, and re-running the patcher over such an image moves the hook.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th><code>--custom-items</code></th><th>Reward</th></tr></thead>
+    <tbody>
+      <tr><td>off (default)</td><td>one retail <strong>Honey</strong> (the permanent all-stats-+4 consumable)</td></tr>
+      <tr><td>on</td><td><strong>Nature's Elixir</strong>, <strong>Ra-Seru Tear</strong> and <strong>Fury Bloom</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>--custom-items</code> is a standalone feature. It installs records, descriptors, jump-table arms, item-machinery caves and battle-overlay hooks, and no arena writes; a <code>random</code> drop / chest / steal mode adds the three ids to its fill pool.</p>
+  <p>With neither that nor the challenge, the items exist but nothing hands them out.</p>
+  <p>The items claim the item table's only free slots - three empty-name records left by cut content - after a census shows every other named id is reachable in retail.</p>
+  <dl class="kv terms">
+    <dt>Nature's Elixir</dt><dd><p>Full HP and MP for one ally. Usable in the field and in battle.</p><p><strong>Mechanism:</strong> a new applier arm fills MP, then tail-jumps into the retail HP-restore arm so the popup accounting is retail's.</p></dd>
+    <dt>Ra-Seru Tear</dt><dd><p>A free cast of the user's own Ra-Seru summon. Usable in battle.</p><p><strong>Mechanism:</strong> hooks the action-seed dispatch; a one-shot flag turns the summon leg's MP deduct into a zero-cost write.</p></dd>
+    <dt>Fury Bloom</dt><dd><p>Fury Boost on every living party member. Usable in battle.</p><p><strong>Mechanism:</strong> a custom arm writes the action-gauge extension per member, since group targeting lives inside each retail class arm.</p></dd>
+  </dl>
+  <p>The Tear is caster-matched by necessity: the big summons stream the caster's own choreography, and a mismatched pair parks the battle in the summon driver's completion poll. All three play the heal chime from their own arms, because the cast-audio dispatcher maps item classes through a fixed table and a new class would be silent.</p>
+  <div class="callout callout-trap">
+    <p class="callout-title">A routine no descriptor names is not a cave</p>
+    <p>The item applier's class-14 arm has no effect descriptor, but it is the Point Card strike: the battle reaches it by the card's item id. Fury Bloom once lived there, and every Point Card used in battle then ran Fury Bloom instead - no damage, the heal chime, the points untouched. The Fury Bloom arm and the MP-skip now sit in two zero-reference SCUS functions, and a test runs the patched strike after every battle-side feature.</p>
+  </div>
+  <div class="callout callout-trap">
+    <p class="callout-title">A cave must survive a cold boot</p>
+    <p>A zero-reference libapi slot passes every static scan and every save-state probe, yet the kernel calls it during boot init, and a disc that overwrites it parks at the PS1 logo. A cold-boot watcher is part of the cave verification standard; the falsified candidate is recorded on <a href="../reference/re-do-not-re-walk.html">Do not re-walk</a>.</p>
+  </div>
+  <p><strong>The award ceremony names the reward.</strong> The course sits outside the token table retail's ceremony substitutes from, so an unedited script would award "0 tokens" and never mention the items.</p>
+  <p>Four flag tests spliced at the narration record's own branch point - before the message run, since control ops inside it cut the ceremony short - keep the retail flow whenever a course-unlock flag is set, and otherwise route a won Delilas course to a parallel flow that names the items. A Delilas loss falls through into the retail box.</p>
+  <p class="provenance">Oracles: <code>custom_items_real</code>, <code>point_card_strike_real</code>.</p>
+</section>
+

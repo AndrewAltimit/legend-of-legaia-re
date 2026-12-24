@@ -550,6 +550,45 @@ fn a_synced_camera_steps_on_the_tick_that_opens_a_battle_frame() {
     assert_ne!(cam.entry_sweep_counter(), c0, "frame opens: one step");
 }
 
+/// A step-`1` frame that outlasts its step steps the camera once: retail's
+/// `ctx[+0x6DA]` holds over the frame's later vsyncs.
+#[test]
+fn a_step_one_overrun_steps_the_camera_once() {
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    cam.set_pass_granular(true);
+    cam.set_frame_step(1);
+    let mut seen = Vec::new();
+    // Two one-vsync frames, then one that spans three.
+    for (tick, into) in [(1, 0), (2, 0), (3, 1), (4, 2), (5, 0)] {
+        cam.sync_step_phase(into);
+        cam.advance_to(tick);
+        seen.push(cam.action_yaw);
+    }
+    let first = seen[0];
+    assert_eq!(
+        seen.iter().map(|y| y - first).collect::<Vec<_>>(),
+        [0, 1, 1, 1, 2]
+    );
+}
+
+/// A frame that runs past its step steps the walker once, at step `1` as at
+/// `2`: the recording of `battle_noaru_songi_genocidal_cannon_mid_cast` holds
+/// `ctx[+0x6DA]` on `1920` through the three vsyncs of a step-`1` pass.
+#[test]
+fn an_overrun_vsync_steps_no_camera() {
+    for step in [1u8, 2] {
+        let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+        cam.set_pass_granular(true);
+        cam.set_frame_step(step);
+        let span = 3u64;
+        for t in 1..=2 * span {
+            cam.sync_step_phase((t - 1) % span);
+            cam.advance_to(t);
+        }
+        assert_eq!(cam.action_yaw_base(), 2 * i32::from(step), "step {step}");
+    }
+}
+
 /// The sweep hands over to the far framing at the flow's `0x14`, not at its
 /// own park: under the battle open's name hold the camera stays on the close-in.
 #[test]

@@ -91,6 +91,29 @@ fn mask_spawns_fully_open() {
     assert_eq!(q[3].left, 0x140, "right band starts at the right edge");
 }
 
+/// A closed-in mask covers the stage's last line, which retail's own
+/// `height - 1` stops short of; an open one draws nothing there.
+#[test]
+fn mask_borders_reach_the_last_stage_line() {
+    let s = Screen::default();
+    let foot = |m: &mut MaskWidget| {
+        let frame = ScreenFxFrame {
+            solid_quads: m.tick(10, &s).to_vec(),
+            ..Default::default()
+        };
+        let quads = frame.draw_quads();
+        let ys = quads.iter().map(|q| match q {
+            ScreenFxQuad::Flat { xy, .. } => xy[3].1,
+            _ => 0,
+        });
+        ys.max()
+    };
+    let mut m = MaskWidget::spawn(&s);
+    assert_eq!(foot(&mut m), None);
+    m.set_rect(0, 16, 0x140, 204, 0, &s);
+    assert_eq!(foot(&mut m), Some(240));
+}
+
 #[test]
 fn mask_set_rect_substitutes_defaults_for_minus_one() {
     let s = Screen {

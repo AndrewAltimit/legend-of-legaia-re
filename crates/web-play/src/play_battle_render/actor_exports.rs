@@ -40,12 +40,41 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Battle mesh `i`'s triangles in the order this frame's draw links them:
+    /// a swapped-in variant stands in its channel, not where its object is
+    /// stored (`battle_draws::battle_object_draw_order`). The page sends them
+    /// again when [`Self::play_battle_actor_index_key`] moves.
     pub fn play_battle_actor_indices(&self, i: u32) -> Vec<u32> {
+        let Some(a) = self
+            .battle_render
+            .as_ref()
+            .and_then(|b| b.actors.get(i as usize))
+        else {
+            return Vec::new();
+        };
+        let mut indices = a.mesh.mesh.indices.clone();
+        if let Some(channels) = self.battle_actor_channels(a) {
+            legaia_engine_world_views::battle_draws::order_by_channel(
+                &mut indices,
+                &a.object_ids,
+                &channels,
+            );
+        }
+        indices
+    }
+
+    /// Names the order [`Self::play_battle_actor_indices`] is in: `0` for the
+    /// stored one.
+    pub fn play_battle_actor_index_key(&self, i: u32) -> u32 {
         self.battle_render
             .as_ref()
             .and_then(|b| b.actors.get(i as usize))
-            .map(|a| a.mesh.mesh.indices.clone())
-            .unwrap_or_default()
+            .and_then(|a| self.battle_actor_channels(a))
+            .map_or(0, |ch| {
+                ch.iter()
+                    .fold(1u32, |k, &c| k.wrapping_mul(31).wrapping_add(c))
+                    .max(1)
+            })
     }
 
     /// Whether bound actor `i` draws through the table renderer this frame
@@ -90,30 +119,41 @@ impl LegaiaRuntime {
     /// [`Self::play_battle_actor_flat_rgba`] as the mesh's after-image ghosts
     /// draw it: their word takes handler bank 2, so each primitive is flat in
     /// its first corner's colour
-    /// (`battle_body_blend::apply_flat_bank_colours`, the native window's
+    /// (`battle_body_blend::apply_flat_bank_rgba`, the native window's
     /// `build_battle_ghost_uploads`).
+    ///
+    /// A light-source row's shade holds the ghost's own colour word, which the
+    /// stream uploaded once a fight cannot: it takes a neutral body's ghost's,
+    /// and [`Self::play_battle_actor_ghost_lit_rgba`] replaces it for a drawn
+    /// ghost.
     pub fn play_battle_actor_ghost_rgba(&self, i: u32) -> Vec<u8> {
-        let mut out = self
-            .battle_render
-            .as_ref()
-            .and_then(|b| b.actors.get(i as usize))
-            .map(|a| {
-                let mut out = a.mesh.flat.clone();
-                legaia_engine_battle::battle_body_blend::apply_flat_bank_colours(
-                    out.as_chunks_mut::<4>().0,
-                    &a.mesh.mesh.indices,
-                );
-                out
-            })
-            .unwrap_or_default();
-        // The stream is uploaded once a fight, so a ghost's light-source rows
-        // take the word of a neutral body's ghost.
-        self.shade_lit_rows(
+        self.ghost_rgba(
             i,
             [0x80 - legaia_engine_battle::battle_afterimage::GHOST_COLOR_DECAY; 3],
-            &mut out,
-        );
-        out
+        )
+    }
+
+    /// Ghost `g` of battle actor `i`'s packet colours with its light-source
+    /// rows shaded under that ghost's own word, as the native window's
+    /// `build_battle_ghost_uploads` shades them. Empty for a body without such
+    /// a row, a ghost that is not active and one the shatter renderer draws.
+    pub fn play_battle_actor_ghost_lit_rgba(&self, i: u32, g: u32) -> Vec<u8> {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some((actor_idx, src)) = br.actor_color_src(i as usize) else {
+            return Vec::new();
+        };
+        if !legaia_tmd::mesh::has_lit_rows(&src.0, &src.1) {
+            return Vec::new();
+        }
+        legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world)
+            .into_iter()
+            .filter(|d| d.actor_slot as usize == actor_idx)
+            .nth(g as usize)
+            .filter(|d| d.shatter.is_none())
+            .map(|d| self.ghost_rgba(i, d.color))
+            .unwrap_or_default()
     }
 
     /// Per-vertex TMD object ids (the pose rig); empty = the upload is
@@ -179,6 +219,16 @@ impl LegaiaRuntime {
             }
         }
         out
+    }
+
+    /// Per battle actor (mesh order, as [`Self::play_battle_actor_transforms`])
+    /// its seat in the fight, which orders its primitives inside an
+    /// ordering-table entry (`camera_frame::battle_body_link_rank`).
+    pub fn play_battle_actor_seats(&self) -> Vec<u32> {
+        let Some(br) = self.battle_render.as_ref() else {
+            return Vec::new();
+        };
+        br.actors.iter().map(|a| a.actor_idx as u32).collect()
     }
 
     /// Per battle actor (mesh order, as [`Self::play_battle_actor_transforms`])
@@ -440,14 +490,31 @@ impl LegaiaRuntime {
         // ([`Self::play_battle_actor_pose`]) through the body's view map, as
         // the native override does.
         let view = self.battle_shatter_view(a.actor_idx);
-        shatter_corners(
-            &a.mesh.mesh.positions,
-            &a.mesh.mesh.indices,
+        let bones = shatter_bones(&self.play_battle_actor_pose(i));
+        let m = &a.mesh.mesh;
+        let mut corners = shatter_corners(
+            &m.positions,
+            &m.indices,
             &a.object_ids,
             &input,
-            &self.play_battle_actor_pose(i),
+            &bones,
             &view,
-        )
+        );
+        // The native window's depth window on a clean frame's shards.
+        if let Some(eye) = self.scene_host.host().and_then(|h| {
+            legaia_engine_world_views::battle_draws::battle_shard_eyes(
+                &h.world,
+                a.actor_idx,
+                &self.battle_cam_pose(),
+                &bones,
+                (&m.positions, &m.indices, &a.object_ids),
+                &input,
+                |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, &view),
+            )
+        }) {
+            legaia_render_kernels::shatter::collapse_unlinked_shards(&mut corners, &eye);
+        }
+        corners.into_flattened()
     }
 
     /// [`Self::play_battle_actor_shatter`]'s corners placed where the GTE puts
@@ -485,7 +552,8 @@ impl LegaiaRuntime {
             &a.object_ids,
             &input,
             |o| gte_sweep_frame(&gte[o as usize], node_t),
-            |o, v, off| place.world_of_eye(shard_eye_point(&gte[o as usize], v, off)),
+            |o, v, off| shard_eye_point(&gte[o as usize], v, off),
+            |e| place.world_of_eye(e),
         )
         .into_flattened()
     }
@@ -530,9 +598,72 @@ impl LegaiaRuntime {
             &a.mesh.mesh.indices,
             &a.object_ids,
             &input,
-            &self.play_battle_actor_ghost_pose(i, g),
+            &shatter_bones(&self.play_battle_actor_ghost_pose(i, g)),
             &view,
         )
+        .into_flattened()
+    }
+
+    /// [`Self::play_battle_actor_ghost_shatter`]'s corners placed where the
+    /// GTE puts them under PSX mode, in the
+    /// [`Self::play_battle_actor_shatter_exact`] shape and frame: each shard
+    /// corner through the object's own registers at the ghost's ring position
+    /// and pose, as the native window's ghost pass places it. Empty where the
+    /// ghost is whole or not active, or the placement has no pose for an
+    /// object.
+    pub fn play_battle_actor_ghost_shatter_exact(&self, i: u32, g: u32) -> Vec<f32> {
+        use legaia_render_kernels::shatter::{gte_sweep_frame, shard_eye_point};
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(a) = br
+            .actors
+            .get(i as usize)
+            .filter(|a| !a.object_ids.is_empty())
+        else {
+            return Vec::new();
+        };
+        let draws = legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world);
+        let Some((d, input)) = draws
+            .iter()
+            .filter(|d| d.actor_slot as usize == a.actor_idx)
+            .nth(g as usize)
+            .and_then(|d| Some((d, d.shatter.as_ref()?)))
+        else {
+            return Vec::new();
+        };
+        let Some((_, angles, scale)) =
+            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+                &host.world,
+                a.actor_idx,
+            )
+        else {
+            return Vec::new();
+        };
+        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose());
+        let pos = d.pos.map(|c| c as f32);
+        let gte = place.bones_at(pos, angles, scale, &d.pose.bone_outputs);
+        if a.object_ids.iter().any(|&o| o as usize >= gte.len()) {
+            return Vec::new();
+        }
+        let morph = self.play_battle_actor_ghost_morph(i, g);
+        let morphed = morph.as_chunks::<3>().0;
+        let positions = if morphed.len() == a.mesh.mesh.positions.len() {
+            morphed
+        } else {
+            &a.mesh.mesh.positions[..]
+        };
+        let node_t = place.eye_translation(pos);
+        legaia_render_kernels::shatter::shatter_corners_placed(
+            positions,
+            &a.mesh.mesh.indices,
+            &a.object_ids,
+            input,
+            |o| gte_sweep_frame(&gte[o as usize], node_t),
+            |o, v, off| shard_eye_point(&gte[o as usize], v, off),
+            |e| place.world_of_eye(e),
+        )
+        .into_flattened()
     }
 
     /// Battle actor `i`'s **arts after-image ghosts** this frame - the
@@ -753,20 +884,9 @@ impl LegaiaRuntime {
     }
 }
 
-/// The shatter renderer's object-local corners of a bound mesh, one per
-/// index: each object swept by the deformation row through the body's view
-/// map at `pose` (the page's six-`i32`-a-part pose shape), as the native
-/// window's shattered override builds them (`legaia_render_kernels::shatter`).
-fn shatter_corners(
-    positions: &[[f32; 3]],
-    indices: &[u32],
-    object_ids: &[u32],
-    input: &legaia_render_kernels::shatter::ShatterInput,
-    pose: &[i32],
-    view: &[[f32; 3]; 3],
-) -> Vec<f32> {
-    let bones: Vec<legaia_render_kernels::shatter::BonePose> = pose
-        .as_chunks::<6>()
+/// The page's six-`i32`-a-part pose shape as the shatter kernel's bones.
+fn shatter_bones(pose: &[i32]) -> Vec<legaia_render_kernels::shatter::BonePose> {
+    pose.as_chunks::<6>()
         .0
         .iter()
         .map(|p| {
@@ -775,17 +895,28 @@ fn shatter_corners(
                 [p[3] as i16, p[4] as i16, p[5] as i16],
             )
         })
-        .collect();
+        .collect()
+}
+
+/// The shatter renderer's object-local corners of a bound mesh, one per
+/// index: each object swept by the deformation row through the body's view
+/// map at the pose `bones`, as the native window's shattered override builds
+/// them (`legaia_render_kernels::shatter`).
+fn shatter_corners(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    object_ids: &[u32],
+    input: &legaia_render_kernels::shatter::ShatterInput,
+    bones: &[legaia_render_kernels::shatter::BonePose],
+    view: &[[f32; 3]; 3],
+) -> Vec<[f32; 3]> {
     legaia_render_kernels::shatter::shatter_local_triangles(
         positions,
         indices,
         object_ids,
         input,
-        |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, view),
+        |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, true, view),
     )
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 /// A battle body's placement inputs: `(camera, pos, angles, scale, bones)`.
@@ -798,6 +929,18 @@ pub(crate) type BattleExact<'a> = (
 );
 
 impl LegaiaRuntime {
+    /// The channel each object of `a` is drawn in when that is not the stored
+    /// order (`battle_draws::battle_object_draw_order`).
+    fn battle_actor_channels(&self, a: &super::BattleActorRender) -> Option<Vec<u32>> {
+        let host = self.scene_host.host()?;
+        let n_objects = a.object_ids.iter().max().map_or(0, |&m| m as usize + 1);
+        legaia_engine_world_views::battle_draws::battle_object_draw_order(
+            &host.world,
+            a.actor_idx,
+            n_objects,
+        )
+    }
+
     /// Everything [`Self::play_battle_actor_exact_positions`] places actor
     /// `i` from: `(camera, pos, angles, scale, bones)`; `None` where it
     /// answers empty (no fight, a shatter, no clip).
@@ -843,5 +986,27 @@ impl LegaiaRuntime {
             scale,
             &pose.bone_outputs,
         ))
+    }
+}
+
+impl LegaiaRuntime {
+    /// Battle mesh `i`'s packet colours on the flat handler bank, its
+    /// light-source rows shaded under `word`.
+    fn ghost_rgba(&self, i: u32, word: [u8; 3]) -> Vec<u8> {
+        let mut out = self
+            .battle_render
+            .as_ref()
+            .and_then(|b| b.actors.get(i as usize))
+            .map(|a| {
+                let mut out = a.mesh.flat.clone();
+                legaia_engine_battle::battle_body_blend::apply_flat_bank_rgba(
+                    out.as_chunks_mut::<4>().0,
+                    &a.mesh.mesh.indices,
+                );
+                out
+            })
+            .unwrap_or_default();
+        self.shade_lit_rows(i, word, &mut out);
+        out
     }
 }

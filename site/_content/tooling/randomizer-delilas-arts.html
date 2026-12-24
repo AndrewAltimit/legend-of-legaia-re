@@ -1,0 +1,190 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="randomizer-delilas.html">delilas features</a> &middot; signature arts</div>
+  <h1>Delilas party swap: the signature arts</h1>
+  <p class="lede">How each sibling's signature attack becomes an art of the hero who wears that sibling's model. There are two ways to play it: rebuilt as an ordinary art, or run as the retail cast. The <a href="randomizer-delilas.html">overview</a> says what the feature does and defines the <a href="randomizer-delilas.html#terms">terms</a>.</p>
+</header>
+
+<section class="doc-section" id="signature-art">
+  <h2>The signature art</h2>
+  <p>Each hero slot gives up one Hyper art to carry the mapped sibling's <strong>signature special</strong>: Gi's Blazing Slash, Che's Megaton Press, Lu's Plasma Strike.</p>
+  <p>The art that gives way, the <em>host</em>, is that character's 50-AP Hyper: Vahn's Burning Flare, Noa's Vulture Blade, Gala's Explosive Fist. They are the only three that clear every gate, since the new combo <code>L R L R D</code> must match the replaced combo's length and must not collide with a combo string shared across characters.</p>
+  <p>Six parts of the host art are edited, each at its own site and under its own rule:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Edit</th><th>Where</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Name</td><td>the arts-table record's own name pointer</td><td>never by searching for the old text: names nest</td></tr>
+      <tr><td>Combo</td><td>both copies retail keeps in sync (display glyphs and the matcher)</td><td>after a collision check against every art of that character</td></tr>
+      <tr><td>Animation</td><td>the host art's "ME" stream</td><td>the sibling's choreography, by archive <strong>entry index</strong></td></tr>
+      <tr><td>Hit timing</td><td>entry <code>+0x10..0x13</code></td><td>re-scheduled on the measured connect frames</td></tr>
+      <tr><td>Effects</td><td>the entry's 8-record effect script</td><td>the sibling's burst; the host's element cues removed</td></tr>
+      <tr><td>Camera</td><td>one arm of the swing-camera dispatcher</td><td>thresholds re-timed to the longer clip</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="signature-animation">Animation stages</h3>
+  <p>The enemy-side modules stage several entries in sequence, so the final stage alone would show the payoff with no wind-up. Stages are retargeted individually, concatenated, and each resampled to hold its authored duration at the chain's fastest rate.</p>
+  <p>When the slot cannot hold the chain, a fit ladder shortens it in two steps:</p>
+  <ol class="seq">
+    <li>it halves keyframe density, which leaves wall time unchanged;</li>
+    <li>then it drops stages from the <em>front</em>. A move that loses its wind-up still reads; one that loses its strike does not.</li>
+  </ol>
+  <h3 id="signature-hit-timing">Hit timing</h3>
+  <p>Two simpler schedules both miss. A proportional rescale lands most hits in the wind-up. Anchoring on the payoff stage's start lands them seconds late, because the stage opens with its own approach.</p>
+  <p>So the hits are scheduled on the frame the blow connects. Authored contact beats are used where retail has them; elsewhere the connect is measured as the frame the whole body arrests hardest.</p>
+  <p>The slot count stays the host's: power and frame are parallel arrays walked by one cursor, and a zero slot ends the walk.</p>
+  <h3 id="signature-effects">Effects</h3>
+  <p>As an enemy, a signature draws its visuals from a per-spell code module a one-byte art id cannot name. So the burst comes from one of two places:</p>
+  <ul class="bullets">
+    <li>it is borrowed from the sibling's ordinary casts;</li>
+    <li>or, for the first hero slot, it is an <strong>effect transplant</strong>: a cast module's part prototype copied into one of the few unreferenced effect-prototype slots, an 88-byte cave that holds exactly one.</li>
+  </ul>
+  <h3 id="signature-camera">The swing camera</h3>
+  <p>The attack camera dispatches per character and art through three per-character jump tables. Each entry leads to an <em>arm</em>, one branch of the camera routine, and no live arm is shared across characters.</p>
+  <p class="provenance"><code>FUN_801D71B8</code>; see the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>.</p>
+  <p>An arm is a cascade of tests on the animation cursor whose highest threshold is keyframe 17, while a signature chain runs 46 to 100 frames. An unedited camera therefore finishes inside the wind-up. Each threshold is scaled so the <strong>last</strong> shot change lands where the payoff stage begins.</p>
+  <p>Vahn's host arm reads no cursor at all, so its slot swaps with Tornado Flame's arm. It is a swap and not a retarget, since every arm is live somewhere and a retarget would alias it.</p>
+</section>
+
+<section class="doc-section" id="element-bank">
+  <h2>Elements and the art bank</h2>
+  <p>Each slot fights in its sibling's <strong>element</strong>, and one byte decides it. The battle overlay's per-character element table is the only per-character element on the disc, and both affinity readers index the matrix with it, so that byte decides what every attack from the slot deals and what it takes.</p>
+  <p>The siblings' own elements come off their monster records: <strong>Gi fire, Che earth, Lu thunder</strong>. They are read from an archive image captured before the model loop, so a re-skinned block cannot feed itself back.</p>
+  <p>Effect scripts and the hit-flash byte are cosmetic, not the element.</p>
+  <h3 id="element-bank-chain">Art bank edits at runtime</h3>
+  <p>The art-record edits reach the runtime through one pointer chain, from the per-character base record to its art bank and on to the action entry.</p>
+  <p>Against a live battle capture, two characters' banks are byte-identical to the patcher's decode of the disc, and the third differs only in a field the tick writes. So a same-size edit inside a bank record is an edit the runtime sees.</p>
+</section>
+
+<section class="doc-section" id="move-set">
+  <h2>The Delilas move set</h2>
+  <p>Beyond the signature, <code>--delilas-moves</code> chooses how much of a hero's kit of arts takes the sibling's motions:</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th><code>--delilas-moves</code></th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td><code>hybrid</code> (default)</td><td>every art keeps the animation retail authored for it; only the reskinned Hyper plays a Delilas motion</td></tr>
+      <tr><td><code>delilas</code></td><td>the rest of the kit is re-authored around the sibling's swings</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="move-set-archive">Animation archive</h3>
+  <p>A character's art streams share one fixed <code>readef.DAT</code> slot that retail mostly fills, and several art records already point at one stream. So the archive is re-emitted with three kinds of entry:</p>
+  <ul class="bullets">
+    <li>the signature stream;</li>
+    <li>the sibling's locomotion clip;</li>
+    <li>one entry per distinct sibling swing.</li>
+  </ul>
+  <p>Every record that reads the archive is repointed round-robin and re-timed in the same pass.</p>
+  <p>Each record's name becomes the label of the clip it now plays. Repeated strings compress far better, which keeps the rewritten base record inside its LZS footprint.</p>
+  <h3 id="move-set-survives">Arts with a working combo</h3>
+  <p>An art is listed only after it has been performed once, so an art whose combo is blanked is simply never listed. That is retail's own mechanism for the Super and Miracle finisher rows.</p>
+  <p>Four groups keep a working combo:</p>
+  <ul class="bullets">
+    <li>the signature host;</li>
+    <li>bank row 11, the Miracle Art, whose combo is the only route to the wholesale queue overwrite;</li>
+    <li>every art a Super Art trigger names, since a Super is matched against the finished action queue;</li>
+    <li>every art at or below the innate cap, which arrives through a script grant and would otherwise be a listed art that can never fire.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="cast-route">
+  <h2>The retail cast route</h2>
+  <p>In retail a Delilas signature is a capture-class spell. Its cast pages a per-spell <a href="../subsystems/cast-module.html">cast module</a> (PROT 958 / 959 / 960), which runs the whole boss choreography from data.</p>
+  <p>The cast route lets a hero run that real cast. For a slot whose module has passed the player-caster audit, performing the signature art routes the finished arts queue into the cast instead of the art-side reskin described above. All three modules have passed, and all three are probe-verified.</p>
+  <h3 id="cast-route-why">Problems with the unedited module</h3>
+  <p>A party actor has a first-class equivalent of a monster's anim table, so "no monster block" is not the blocker. Three defects are, in order of severity:</p>
+  <ul class="bullets">
+    <li><strong>Kernel-RAM corruption on every cast.</strong> The module's one monster-block access reads past the loader's fixed-up words when the seat-0 monster carries few castables, and the following store lands in PSX kernel RAM. Retail never trips it because only Lu, with enough entries, reaches the module.</li>
+    <li><strong>A softlock with no escape.</strong> The battle re-enters the module every frame and advances only when it returns 0, with no timer; one phase gate needs a clip length most of Gala's equippable weapons do not provide.</li>
+    <li><strong>Friendly fire.</strong> The damage call and both HP writes are hardcoded to actor slot 0.</li>
+  </ul>
+  <h3 id="cast-route-queue">From the queue to the cast</h3>
+  <p>The signature combo reaches the module by one of two paths, depending on whether its starter is the first thing in the arts queue:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The retail cast route. The signature combo is entered and the matcher emits a starter and marker pair. The queue hook hands the pair to the queue edit, which asks whether the starter is at the queue base. If yes, the action converts to an immediate cast with no approach run. If no, the queue is left untouched, the earlier arts play out, and the strike-loop fetch at 0x801E374C morphs the action mid-chain to category 2 with the spell id. Both paths reach battle state 0x28 then 0x6E, where cast module 958, 959 or 960 runs.">
+      <defs><marker id="rdl-arrow3" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="15" y="20" width="190" height="56" rx="4"/>
+      <text class="dg-label" x="110" y="43">Signature combo</text><text class="dg-sub" x="110" y="61">L R L R D</text>
+      <rect class="dg-node" x="237" y="20" width="190" height="56" rx="4"/>
+      <text class="dg-label" x="332" y="43">Matcher</text><text class="dg-sub" x="332" y="61">emits starter + marker</text>
+      <rect class="dg-node" x="459" y="20" width="190" height="56" rx="4"/>
+      <text class="dg-label" x="554" y="43">Queue hook</text><text class="dg-sub" x="554" y="61">ARENA1 queue edit</text>
+      <rect class="dg-node-accent" x="681" y="20" width="190" height="56" rx="4"/>
+      <text class="dg-label" x="776" y="43">Starter at base?</text><text class="dg-sub" x="776" y="61">first byte of the queue</text>
+      <path class="dg-edge" d="M205 48 L235 48" marker-end="url(#rdl-arrow3)"/>
+      <path class="dg-edge" d="M427 48 L457 48" marker-end="url(#rdl-arrow3)"/>
+      <path class="dg-edge" d="M649 48 L679 48" marker-end="url(#rdl-arrow3)"/>
+      <rect class="dg-node" x="681" y="160" width="190" height="56" rx="4"/>
+      <text class="dg-label" x="776" y="183">Immediate cast</text><text class="dg-sub" x="776" y="201">no approach run</text>
+      <path class="dg-edge" d="M800 76 L800 158" marker-end="url(#rdl-arrow3)"/>
+      <text class="dg-edge-label" x="808" y="122">yes</text>
+      <rect class="dg-node" x="459" y="160" width="190" height="56" rx="4"/>
+      <text class="dg-label" x="554" y="183">Defer</text><text class="dg-sub" x="554" y="201">earlier arts play out</text>
+      <path class="dg-edge" d="M720 76 L610 158" marker-end="url(#rdl-arrow3)"/>
+      <text class="dg-edge-label" x="676" y="122">no</text>
+      <rect class="dg-node" x="237" y="160" width="190" height="74" rx="4"/>
+      <text class="dg-label" x="332" y="183">Strike-loop fetch</text><text class="dg-sub" x="332" y="201">0x801E374C</text><text class="dg-sub" x="332" y="219">morphs mid-chain</text>
+      <path class="dg-edge" d="M459 188 L429 188" marker-end="url(#rdl-arrow3)"/>
+      <rect class="dg-node-ok" x="300" y="290" width="380" height="56" rx="4"/>
+      <text class="dg-label" x="490" y="313">State 0x28 &#8594; 0x6E</text><text class="dg-sub" x="490" y="331">cast module 958 / 959 / 960 runs</text>
+      <path class="dg-edge" d="M345 234 L420 288" marker-end="url(#rdl-arrow3)"/>
+      <path class="dg-edge" d="M776 216 L600 288" marker-end="url(#rdl-arrow3)"/>
+    </svg>
+    <figcaption>Base-or-defer is exhaustive because it follows the matcher's own emission shapes: the only queues with raw inputs before the starter are chains whose leading art the AP admission gate dropped, and those are basic strikes the player entered. A missed morph fails soft - the marker plays as an ordinary art row.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>The signature combo</strong> is entered: <code>L R L R D</code>.</li>
+      <li><strong>The matcher</strong> emits a starter and a marker.</li>
+      <li><strong>The queue hook</strong> hands the pair to the queue edit (<code>ARENA1</code>).</li>
+      <li><strong>Is the starter at the base,</strong> the first byte of the queue?
+        <ul>
+          <li><strong>Yes:</strong> an immediate cast, with no approach run.</li>
+          <li><strong>No:</strong> the queue is deferred. The earlier arts play out, and the strike-loop fetch at <code>0x801E374C</code> morphs the action mid-chain, to category 2 with the spell id.</li>
+        </ul>
+      </li>
+      <li><strong>Both paths reach battle state <code>0x28</code>, then <code>0x6E</code>,</strong> where cast module 958, 959 or 960 runs.</li>
+    </ol>
+    <p class="caption">Base-or-defer is exhaustive because it follows the matcher's own emission shapes: the only queues with raw inputs before the starter are chains whose leading art the AP admission gate dropped, and those are basic strikes the player entered. A missed morph fails soft - the marker plays as an ordinary art row.</p>
+  </div>
+  <p>Three further edits go with the route:</p>
+  <ul class="bullets">
+    <li><strong>Admission.</strong> The route halves the Hyper admission tier so an art-then-special chain clears admission at realistic mid-battle AP. The per-slot markers double as the replaced host art's own constant, so performing that host art alone still casts.</li>
+    <li><strong>The spell-name banner.</strong> Retail raises the spell-name banner for monster casters only; a two-word in-place gate change makes every Magic cast run the retail label block, so player Seru casts gain the banner enemy casts always had.</li>
+    <li><strong>Shared space.</strong> The route shares its caves with shiny Seru and the arts AP features; on a conflict the patch keeps the art-side signature and says so.</li>
+  </ul>
+  <h3 id="cast-route-edits">Module edits by defect class</h3>
+  <p>Each class below is a way the module misbehaves when the caster is a party member, the modules it affects, and the edit that removes it:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Class</th><th>Modules</th><th>Defect on a player cast</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Seat-0 damage / HP sites</td><td>all</td><td>damage and HP writes hardcoded to party seat 0</td><td>retargeted to the derived victim</td></tr>
+      <tr><td>Dead-victim wipe arm</td><td>all</td><td>a boss cast's victim is a hero, so a dead victim meant game over</td><td>taken out of the player path; its dead body hosts caves</td></tr>
+      <tr><td>Finale teardown</td><td>per module (959 and 960 share one pattern)</td><td>a model-less effect entity stays in a draw table and hard-freezes the frame the choreography ends</td><td>its stream words are neutralised at the settle tail</td></tr>
+      <tr><td>Finale reaction wait</td><td>958</td><td>a monster corpse never leaves the reaction row, so a kill at the finale deadlocks</td><td>wait gated on the victim being alive</td></tr>
+      <tr><td>Cast-bed audio</td><td>960</td><td>the cue is dropped when XA is busy; the walk reaches damage early</td><td>preempt cave and a deterministic tick counter</td></tr>
+      <tr><td>Seat-3 record toggles</td><td>960</td><td>two stores through an arbitrary victim's record</td><td>nop'd</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="cast-route-bed">The cast bed</h3>
+  <p>The <em>cast bed</em> is the audio that plays under a cast. Plasma Strike's runs 16.9 seconds, and three edits are made to it:</p>
+  <ul class="bullets">
+    <li><strong>It always plays.</strong> Retail fires it through a jingle wrapper that drops the cue whenever XA is busy, so a preempt cave calls the guard-free player directly.</li>
+    <li><strong>Its blast lands on the damage whiteout.</strong> The walk to the damage stage is held on a tick counter kept in a dead word of the module image itself.</li>
+    <li><strong>Its slow intro is moved.</strong> The bed's own slow intro is front-shifted in place with a short linear dissolve chosen by local waveform correlation, converging back onto the retail bytes within the written span.</li>
+  </ul>
+  <p>The signature's fanfare channels are silenced, since they would pre-play the bed's head at commit.</p>
+  <h3 id="cast-route-rows">Staged caster rows</h3>
+  <p>The module stages the caster's clips by raw index. On a party caster retail row <code>0x0A</code> is empty and <code>0x0B</code> is the Block clip, so the swap authors real rows from the sibling's wind-up and smash.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Where the new rows may sit</p>
+    <p>The rows are <strong>inserted below the palette offsets</strong> of the base record. Everything above is battle-load scratch: rows parked there pass every post-load RAM probe, yet are destroyed before the first turn.</p>
+  </aside>
+  <p>Block moves byte-unchanged to a placeholder row, and the one party-init literal that seeds it follows.</p>
+  <p>The punch sounds ride each action entry's cue track, re-authored so a player volley produces byte-identical sound-ring traffic to a retail one.</p>
+  <p>Where the file's budget allows, the stage walks are un-folded to the full retail chains through small staging caves. Lu's strike is hosted as an identity copy, because module 0960 tests its cursor against absolute thresholds.</p>
+</section>
+

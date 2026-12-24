@@ -675,6 +675,16 @@ pub struct HudSurfaces {
     pub move_name: Option<u8>,
     /// The message bar's line, in glyphs.
     pub message: Option<u8>,
+    /// The top banner's line (elements `0x59` / `0x65` / `0x66`: the escape
+    /// line, an absorbed Seru), in glyphs, spaces out.
+    pub banner: Option<u8>,
+    /// The battle end's report window (element `0x41`): its sentences and
+    /// figures, in glyphs, spaces out.
+    pub report_window: Option<u8>,
+    /// The level-up window over it (element `0x44` and up), the same.
+    pub level_window: Option<u8>,
+    /// The loss window (element `0x42`), the same.
+    pub loss_window: Option<u8>,
 }
 
 /// Packets the template tick links with no retained surface up, and a
@@ -698,6 +708,20 @@ pub const HUD_READOUT_PACKETS: u16 = 23;
 pub const HUD_READOUT_DIGIT_PACKETS: u16 = 2;
 /// Packets the message bar adds over its glyphs: its plate.
 pub const HUD_MESSAGE_PACKETS: u16 = 40;
+/// Packets the top banner adds over its glyphs: the window emitter
+/// `FUN_8002C69C`'s frame and fill. The interpreter's battle-end states link
+/// `43` round the escape line and `41` round an absorbed Seru's.
+pub const HUD_BANNER_PACKETS: u16 = 41;
+/// Packets the report window adds over its glyphs: the window emitter's `57`
+/// and the figures' own records. With the two plaques behind it the lone
+/// lead's window links `131`, a party's `152`, one under a level-up window
+/// `194`. The text emitter `FUN_80036888` links nothing for a space.
+pub const HUD_REPORT_WINDOW_PACKETS: u16 = 61;
+/// See [`HUD_REPORT_WINDOW_PACKETS`]: the level-up window, one line high.
+pub const HUD_LEVEL_WINDOW_PACKETS: u16 = 36;
+/// See [`HUD_REPORT_WINDOW_PACKETS`]: the loss window of a party wipe (`140`
+/// linked behind two plaques, `battle_map01_gobu_gobu_strike`'s end).
+pub const HUD_LOSS_WINDOW_PACKETS: u16 = 91;
 /// The packets a census-priced frame's HUD links at the leaves' intercept
 /// ([`LEAF_FRAME_BASE`]), which was fitted over the party-arts,
 /// monster-strike and enemy-cast frames together and so holds their HUD at
@@ -713,7 +737,23 @@ pub const fn hud_template_packets(s: &HudSurfaces) -> u16 {
             None => 0,
         }
     }
-    HUD_PACKETS_EMPTY
+    // The level of an empty HUD is the plaques' own; the banner's frames
+    // with no plaque up link the banner alone.
+    let empty = if s.banner.is_some()
+        && s.panels == 0
+        && !s.readout
+        && s.plaque.is_none()
+        && s.target.is_none()
+    {
+        0
+    } else {
+        HUD_PACKETS_EMPTY
+    };
+    empty
+        + glyphs(s.banner, HUD_BANNER_PACKETS)
+        + glyphs(s.report_window, HUD_REPORT_WINDOW_PACKETS)
+        + glyphs(s.level_window, HUD_LEVEL_WINDOW_PACKETS)
+        + glyphs(s.loss_window, HUD_LOSS_WINDOW_PACKETS)
         + s.panels as u16 * HUD_PANEL_PACKETS
         + if s.readout {
             HUD_READOUT_PACKETS + HUD_READOUT_DIGIT_PACKETS * s.readout_numerals as u16
@@ -902,18 +942,19 @@ pub const fn me_decode_work(parts: u32, frames: u32, timing: CdTiming) -> u16 {
 
 /// The results sequencer `FUN_8004E568`'s own work on its two heavy passes,
 /// in hblanks over the `2` an ordinary pass spends returning from its head:
-/// phase 0's (the pose pick, its voice clip's read, the framing) and the
-/// results frame's (the spoils, the reward windows' build). Breakpoints on
-/// the sequencer's call and return in the frame driver (`jal 0x8004E568` at
-/// `0x800470E4`, then `0x800470EC`) in seven battle-end films' `--cd-trace`
-/// recordings read phase 0's pass at `33.2` to `35.0` hblanks and the
-/// results frame's at `31.8` to `34.0`, every other sequencer pass under
-/// `12`. Phase 0's pass runs under any step edge; the results frame is
-/// often the pose's commit pass (`gimard_solo`, `ropeway`, Gala's, Rikuroa's),
-/// where these hblanks belong to the frame the decode carries over the
-/// step-`4` edge.
-pub const VICTORY_PICK_PASS_WORK: u16 = 32;
-/// See [`VICTORY_PICK_PASS_WORK`].
+/// phase 2's (the voice bank's install, `jal 0x8001E54C` at `0x8004ED68`,
+/// and the second read's start) and the results frame's (the spoils, the
+/// reward windows' build). Breakpoints on the sequencer's call and return in
+/// the frame driver (`jal 0x8004E568` at `0x800470E4`, then `0x800470EC`) in
+/// seven battle-end films' `--cd-trace` recordings read the two at `33.2` to
+/// `35.0` and `31.8` to `34.0`, every other sequencer pass under `12`. The
+/// first is the pass that moves the phase word `2 -> 4`: ten won films cost
+/// `29` to `43` over their load hold's median there, and within `10` of it
+/// on the pose pick's. The results frame is often the pose's commit pass
+/// (`gimard_solo`, `ropeway`, Gala's, Rikuroa's), where these hblanks belong
+/// to the frame the decode carries over the step-`4` edge.
+pub const VICTORY_BANK_PASS_WORK: u16 = 32;
+/// See [`VICTORY_BANK_PASS_WORK`].
 pub const VICTORY_RESULTS_PASS_WORK: u16 = 31;
 
 /// One battle frame's linked primitives by class, as the scene host's census
@@ -2002,6 +2043,14 @@ pub struct RetailStepTrack {
     over: std::collections::BTreeMap<(u8, u8), Vec<u8>>,
     /// The overrun of the frame [`Self::next_step`] last handed out.
     over_last: u8,
+    /// Vsyncs each frame's pass ran past its step on the wall clock alone
+    /// (`wall=n`), beside `frames`: the film still spends the step on it.
+    wall: std::collections::BTreeMap<(u8, u8), Vec<u16>>,
+    /// The wall vsyncs of the frames that ended since
+    /// [`Self::take_wall_vsyncs`].
+    wall_due: u16,
+    /// The last handed-out frame's.
+    wall_last: u16,
 }
 
 impl RetailStepTrack {
@@ -2048,6 +2097,11 @@ impl RetailStepTrack {
                 .find_map(|w| w.strip_prefix("over=")?.parse().ok())
                 .unwrap_or(0);
             track.over.entry((state, phase)).or_default().push(over);
+            let wall = line
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix("wall=")?.parse().ok())
+                .unwrap_or(0);
+            track.wall.entry((state, phase)).or_default().push(wall);
             prev_step = Some(step.max(1));
         }
         track
@@ -2092,6 +2146,13 @@ impl RetailStepTrack {
             .and_then(|o| o.get(*n))
             .copied()
             .unwrap_or(0);
+        self.wall_due = self.wall_due.saturating_add(self.wall_last);
+        self.wall_last = self
+            .wall
+            .get(&(state, phase))
+            .and_then(|w| w.get(*n))
+            .copied()
+            .unwrap_or(0);
         *n += 1;
         self.last_key = Some((state, phase));
         self.last_cost = frame.and_then(|(_, c)| c);
@@ -2115,6 +2176,7 @@ impl RetailStepTrack {
             *n = n.saturating_sub(1);
         }
         self.late_last = 0;
+        self.wall_last = 0;
         self.next_step(state, phase)
     }
 
@@ -2146,6 +2208,14 @@ impl RetailStepTrack {
     /// line reads `0`.
     pub fn last_over(&self) -> u8 {
         self.over_last
+    }
+
+    /// The vsyncs the frames that ended since the last call ran past their
+    /// steps on the recording's wall clock (`wall=n`). The film spends each
+    /// frame's step on it and no more, so a clip the drive plays by the wall
+    /// clock would end that much later on it than on the recording.
+    pub fn take_wall_vsyncs(&mut self) -> u16 {
+        std::mem::take(&mut self.wall_due)
     }
 
     /// Whether the film has begun.
@@ -2298,6 +2368,20 @@ mod tests {
         let mut t = RetailStepTrack::parse("53 2 1 late=1\n53 3 2\n53 3 2\n");
         t.arm(53, 2);
         assert_eq!((t.rekey_last(53, 3), t.late_vsyncs()), (Some(2), 0));
+    }
+
+    /// A `wall=n` word falls due once, when its frame has ended, and never on
+    /// a pass taken back.
+    #[test]
+    fn a_step_track_hands_over_the_wall_vsyncs_of_ended_frames() {
+        let mut t = RetailStepTrack::parse("112 6 4 wall=9\n112 6 4\n112 6 4 wall=2\n");
+        assert_eq!((t.arm(112, 6), t.take_wall_vsyncs()), (Some(4), 0));
+        assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 9));
+        assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 0));
+        assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 2));
+        let mut t = RetailStepTrack::parse("53 2 1 wall=3\n53 3 2\n");
+        t.arm(53, 2);
+        assert_eq!((t.rekey_last(53, 3), t.take_wall_vsyncs()), (Some(2), 0));
     }
 
     /// An `over=n` word rides with its frame, and a frame past the key's
@@ -2880,6 +2964,40 @@ mod frame_cost_tests {
         assert_eq!(hud_template_work(&single), -2);
         assert_eq!(hud_template_work(&arts), -7);
         assert_eq!(hud_template_work(&HudSurfaces::default()), -10);
+    }
+
+    /// A battle end's HUD against the interpreter's linked counts of
+    /// `FUN_80031D00` on states inside the results: the plaques behind the
+    /// signal, the report window over them, the level-up window over both,
+    /// and the escape line, which stands alone.
+    #[test]
+    fn a_battle_ends_windows_link_their_packets() {
+        let near = |s: &HudSurfaces, retail: u16| {
+            let n = hud_template_packets(s);
+            assert!(n.abs_diff(retail) <= 4, "{n} against {retail}");
+        };
+        let gate = HudSurfaces {
+            plaque: Some(4),
+            target: Some(6),
+            ..HudSurfaces::default()
+        };
+        near(&gate, 27);
+        let solo = HudSurfaces {
+            report_window: Some(42),
+            ..gate
+        };
+        near(&solo, 131);
+        let party = HudSurfaces {
+            report_window: Some(50),
+            level_window: Some(21),
+            ..gate
+        };
+        near(&party, 194);
+        let fled = HudSurfaces {
+            banner: Some(30),
+            ..HudSurfaces::default()
+        };
+        near(&fled, 74);
     }
 
     /// The list walk's share a live part: `.3` hblanks, rounded over the

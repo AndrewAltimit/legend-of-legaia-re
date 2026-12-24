@@ -12,3 +12,6 @@ path = "src/lib.rs"
 anyhow.workspace = true
 serde.workspace = true
 toml = { workspace = true, features = ["display"] }
+
+[lints]
+workspace = true

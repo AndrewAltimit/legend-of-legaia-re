@@ -7,7 +7,7 @@
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_render_kernels::cast_colour_wash::{
-    CastColourWash, SCANLINE_CLUT, SCANLINE_TPAGE, WASH_OT, band_prims, scanline_prims,
+    CastColourWash, SCANLINE_CLUT, SCANLINE_TPAGE, WASH_BOTTOM, WASH_OT, band_prims, scanline_prims,
 };
 use legaia_render_kernels::screen_prim::ScreenPrim;
 use psx_retail_exec::Stop;
@@ -88,7 +88,7 @@ fn the_cast_colour_wash_matches_the_overlay() {
             w.scroll,
             "case {case}: scroll"
         );
-        let prims = band_prims(&w);
+        let prims = band_prims(&w, WASH_BOTTOM);
         let used = cpu.mem.rd32(POOL_PTR) - POOL;
         assert_eq!(used, PACKET * prims.len() as u32, "case {case}: packets");
         for (k, p) in prims.iter().enumerate() {
@@ -183,7 +183,7 @@ fn the_scanline_wash_matches_the_overlay() {
         w.step_scroll(step);
         assert_eq!(cpu.mem.rd16(CTX + 0x32A) as i16, w.scroll, "case {case}");
         assert!(w.scroll >= 0, "case {case}: the scroll stays a module's");
-        let prims = scanline_prims(&w);
+        let prims = scanline_prims(&w, WASH_BOTTOM);
         let used = cpu.mem.rd32(POOL_PTR) - POOL;
         assert_eq!(used, STRIP * prims.len() as u32, "case {case}: packets");
         three += prims.len() - 2 * 0xE0;

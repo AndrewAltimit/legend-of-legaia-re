@@ -116,6 +116,10 @@ impl World {
     ///
     /// REF: FUN_8001822C, FUN_80016B6C, FUN_8005FB84
     pub(in crate::world) fn seat_field_pad_sample(&mut self) {
+        // The map display's frame samples on its own clock (`frame_pad_step`).
+        if self.world_map.map_display.is_some() {
+            return;
+        }
         let tick = self.clock.sim_ticks;
         if self.mode == SceneMode::Battle || self.pad_latency.field_open != Some(tick) {
             return;
@@ -129,7 +133,12 @@ impl World {
             0
         };
         let step = self.clock.frame_step.max(1);
-        let end = cost + self.field_cost_open_delay + offset;
+        // A recorded frame's own time holds the handlers it ran through: one
+        // of `261` read no press off the next vblank, one of `264` did.
+        let end = match self.seated_frame.and_then(|s| s.cost) {
+            Some(measured) => measured,
+            None => cost + self.field_cost_open_delay + offset,
+        };
         let k = ((end.max(0) / 263) as u8).min(step - 1);
         self.pad_latency.sample_tick = Some(tick.wrapping_sub(1).wrapping_add(u32::from(k)));
     }
@@ -154,7 +163,14 @@ impl World {
         }
         // Whether the tick about to run opens a game frame: the actor pool's
         // accumulator test in `World::tick_modes`.
-        let opens = self.clock.actor_vsync_accum.saturating_add(1) >= self.clock.game_frame_wait();
+        // Under the map display the frame is the display's own
+        // (`World::pace_map_display`), whatever step the walk left behind.
+        let display = self.world_map.map_display.is_some();
+        let opens = if display {
+            self.world_map.map_display_load_hold <= 1 && self.world_map.map_display_wait == 0
+        } else {
+            self.opens_game_frame(self.clock.actor_vsync_accum.saturating_add(1))
+        };
         if !opens {
             return (p.game, p.sample_tick);
         }
@@ -175,6 +191,7 @@ impl World {
         // known (`World::seat_field_pad_sample`).
         let step = self.clock.frame_step.max(1);
         let k = match self.clock.frame_cost {
+            _ if display => self.map_display_frame_vsyncs() - 1,
             Some(cost) => ((cost.max(0) / 263) as u8).min(step - 1),
             None => step - 1,
         };
@@ -327,6 +344,36 @@ mod tests {
             }
         }
         panic!("press at {press} never reached the game word");
+    }
+
+    /// The map display's frame reads the pad its own last frame latched, a
+    /// vsync short of the next open, whatever step the walk left on the clock.
+    #[test]
+    fn the_map_display_samples_on_its_own_frame() {
+        let every = u32::from(crate::world::config::map_display_frame_vsyncs(None, 2));
+        let left = PadButton::Left.mask();
+        for press in 11..11 + every {
+            let mut w = World::new();
+            w.toggles.immediate_pad = false;
+            w.mode = SceneMode::WorldMap;
+            w.clock.game_tick_live = true;
+            w.clock.frame_step = 4;
+            w.clock.frame_cost = Some(900);
+            let mut display = legaia_engine_field::map_display::MapDisplay::enter();
+            display.mode = 2;
+            w.world_map.map_display = Some(display);
+            // Frames open on ticks `== 1 (mod every)`.
+            let read = (1..60).find(|&tick| {
+                w.world_map.map_display_wait = u8::from(tick % every != 1);
+                let host = if tick >= press { left } else { 0 };
+                let game = w.retail_frame_pad(host);
+                w.clock.sim_ticks = tick;
+                game & left != 0
+            });
+            // The frame open on `11` samples at `11 - 1 + 4`.
+            let want = if press <= 14 { 16 } else { 21 };
+            assert_eq!(read, Some(want), "press at {press}");
+        }
     }
 
     /// Vsyncs from a three-vsync press opening on host tick `press` to the

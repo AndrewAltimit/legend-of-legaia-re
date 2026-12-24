@@ -23,6 +23,8 @@ The module holds two casts that share one stager. The stager `FUN_801F8208` has 
 
 **Shadow Break** (`0xAB`) is directed per arm, and its parts call the stager repeatedly while the record `0x801F85EC` lives. Seating the whole set at arm 0 would leave one record in place of that stream. `deroa_jette_shadow_break` reads `.971` against `.937` on the whole-set seat, and `.984` against `.952` on `--retail-steps --rand-track` (arm 1 `.961` against `.737`).
 
+Arm 11 stores the fade rate `+0x90 = 0x200` through all `0x80` words of the part pool `0x801C90F0` (`0x801F78B4..0x801F78D4`), whoever seated the part. The dust rings the caster's own clip stamps (`0x801F5EB0`, `FUN_80050ED4`) are in that pool, so they take the slower fade with the module's records (`CapturePartWrite::pool`). Grade `disassembly` + `capture`.
+
 **Rolling Flare** (`0x5A`, `0x801F79F8`) seats none of the cell's records. Its body calls neither `FUN_80021B04` nor `FUN_80050ED4`, so no part reaches the stager, and a `--retail-parts` recording of `battle_rugi_gola_gola_v2_rolling_flare_mid_cast` holds no live part until the hit's burn at vsync `232`. The port seats none for it, as for Melt Spray (`capture_director_seats_all`). Paged whole, the ten records (`0x801F8240..0x801F8654`) would draw a red floor ring and a fire pillar from arm 1. The film reads `.980` against `.975`, and on its own steps against `.974`. Grade `disassembly` and `capture`.
 
 ## PROT 0963 (Genocidal Cannon)
@@ -272,6 +274,8 @@ The cell's three other bodies each place their own records, so none takes the pa
 - `0xFF` shows every seat with HP.
 
 **Melt Spray** (`0x6F`, `melt_spray_camera`) makes no spawn call. Its arm 2 stages the spray clip `7` with the bump, and arm 3 clears the staged byte once that clip plays (`0x801F828C..0x801F82A0`).
+
+Every walking body turns its victim onto the caster on arm 0. Melt Spray alone repeats the store on every pass of arm 1, the walk (`0x801F8154..0x801F8164`), so the victim keeps turning with the caster until he arrives (`capture_approach_turns_victim`). Grade `disassembly` + `capture`.
 
 **Clip staging.** Power Charge's `0x0A` and Melt Spray's `7` are staged on the arm that stores them (`capture_caster_stage_arms`), and the module runs on while they play. Staged ahead of the module, the caster would play its whole clip before arm 0 ran.
 

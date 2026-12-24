@@ -223,6 +223,7 @@ fn a_cast_runs_through_the_lure_tick_as_retail_runs_it() {
     };
     let (mut on_water, mut drifted) = (0u32, 0u32);
     let mut lift_capped = 0u32;
+    let mut rare = 0u32;
     let mut camera_frames = 0u32;
     let mut swapped = 0u32;
     let mut whirrs = 0u64;
@@ -255,13 +256,14 @@ fn a_cast_runs_through_the_lure_tick_as_retail_runs_it() {
         let (mut lure, mut rod, venue) = (rng.below(3), rng.below(3) as i32, rng.below(2));
         let mut casts = rng.below(120) as i32;
         // A third of the casts carry the venue's band-4 kit - the third rod,
-        // the venue's lure row and an even cast count, past 50 at Buma - so
+        // the venue's lure row and a cast count the landing steps to an even
+        // one (`0x801D2954..0x801D296C`), past 50 at Buma - so
         // the strike's rare-band gate (`0x801D34EC..0x801D35CC`) runs both
         // ways.
         if rng.below(3) == 0 {
             rod = 2;
             lure = if venue == 0 { 1 } else { 2 };
-            casts = (0x34 + rng.below(60) as i32) & !1;
+            casts = (0x34 + rng.below(60) as i32) | 1;
         }
         let fs = 1 + rng.below(3) as i32;
         let real = rng.below(2) == 0;
@@ -404,7 +406,13 @@ fn a_cast_runs_through_the_lure_tick_as_retail_runs_it() {
         let mut latch_down = scenario % 2 == 1;
         let mut held = 0u32;
         let mut ended = false;
+        let mut band_zero = false;
+        let mut rare_band = 0u32;
         for frame in 0..3000 {
+            if band_zero && port.phase() == PondPhase::Waiting {
+                port.seat_band(0);
+                cpu.mem.wr32(BAND, 0);
+            }
             // A held reel button is let go before the session's auto-repeat
             // (32 vsyncs) could fire, which the machine folds into the edge.
             // A waiting line is mostly left alone, so a fish bites; a fight
@@ -529,10 +537,12 @@ fn a_cast_runs_through_the_lure_tick_as_retail_runs_it() {
                     port.seat_band_countdown(
                         [0x4, 0x8, 0x10, 0x20, 0x40, 0x100][rng.below(6) as usize],
                     );
-                    // Band 0 half the time, the band a cadence match seats,
-                    // so the band-4 kit's gate (`0x801D34EC..0x801D35CC`)
-                    // meets the band it upgrades.
-                    if rng.below(2) == 0 {
+                    // Band 0 half the time, the band a cadence match seats
+                    // and the one the band-4 kit's gate
+                    // (`0x801D34EC..0x801D35CC`) upgrades. The band check
+                    // rolls another every few vsyncs, so the wait holds it.
+                    band_zero = rng.below(2) == 0;
+                    if band_zero {
                         port.seat_band(0);
                     }
                 }
@@ -566,6 +576,8 @@ fn a_cast_runs_through_the_lure_tick_as_retail_runs_it() {
             );
             drifted += u32::from(probe.drift != 0);
             want("draws", i64::from(rand.get()), i64::from(port.rng_state()));
+            rare += u32::from(rare_band != 4 && cpu.mem.rd32(BAND) == 4);
+            rare_band = cpu.mem.rd32(BAND);
             // A recast zeroes the port's record for the shore's readout;
             // retail leaves the word to the next cast's seed.
             if port.phase() != PondPhase::Idle {
@@ -730,11 +742,12 @@ fn a_cast_runs_through_the_lure_tick_as_retail_runs_it() {
     assert!(
         on_water > 0
             && drifted > 0
+            && rare > 0
             && lift_capped > 0
             && swapped > 5
             && camera_frames > 1000
             && whirrs > 100,
-        "water {on_water} drift {drifted} lift capped {lift_capped} swaps {swapped} camera {camera_frames} whirrs {whirrs}"
+        "water {on_water} drift {drifted} rare {rare} lift capped {lift_capped} swaps {swapped} camera {camera_frames} whirrs {whirrs}"
     );
     // A strike wants a held reel against a credit that mostly comes from a
     // recognised gesture (`0x801D31F4`), which a random pad seldom makes:

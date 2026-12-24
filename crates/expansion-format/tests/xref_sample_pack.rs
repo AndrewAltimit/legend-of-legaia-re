@@ -198,3 +198,24 @@ fn sample_pack_flow_graph_draws_its_progression() {
     let on_nodes: usize = g.nodes.iter().map(|n| n.problems.len()).sum();
     assert_eq!(on_nodes + g.problems.len(), flow::lint(&pack).len());
 }
+
+/// A villager of the retail game can give a quest, so naming one is not
+/// reported as a quest that never starts; a pack NPC that stands nowhere is.
+#[test]
+fn a_retail_villager_can_give_a_quest() {
+    let warned = |giver: &str| {
+        let mut pack = sample_pack();
+        let mut quest = pack.quests.quests[0].clone();
+        quest.id = "from_a_villager".into();
+        quest.giver = Some(giver.into());
+        quest.auto_start = false;
+        quest.prerequisites = Default::default();
+        pack.quests.quests.push(quest);
+        validate(&pack)
+            .iter()
+            .any(|i| i.message.contains("`from_a_villager` can never start"))
+    };
+    assert!(!warned("town01:12"));
+    assert!(warned("nobody"));
+    assert!(warned("town01:north"));
+}

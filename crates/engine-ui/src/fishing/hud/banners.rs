@@ -284,11 +284,11 @@ pub struct FishingBanners {
 }
 
 impl FishingBanners {
-    /// The fish takes the lure. Retail seeds the splash at the strike and the
-    /// hook banner at the hook a moment later; the engine's cast-lock is both
-    /// events at once, so both timers start on the same edge.
+    /// The fish takes the lure. The hook arm seeds this timer alone (`sw` to
+    /// `DAT_801d9160` at `0x801D3688`); the splash belongs to a matched reel
+    /// cadence, before a fish is on (`0x801D3224`), and runs on through the
+    /// hook.
     pub fn on_hook(&mut self) {
-        self.splash.start();
         self.hook.start();
     }
 

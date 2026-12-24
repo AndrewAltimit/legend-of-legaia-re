@@ -1726,6 +1726,30 @@ fn a_swing_tweens_into_the_idle_it_falls_back_to_and_steps_the_actor() {
     assert_eq!(world.actors[0].move_state.world_z, z0.wrapping_add(64));
 }
 
+/// A hit staged behind the body's own tick: the draw reads the queue byte live,
+/// so a cursor past the last keyframe leans into the reaction's first one. Bit
+/// 2 of `+0x1DC` names the idle over it.
+#[test]
+fn a_body_struck_behind_its_tick_leans_into_the_reaction() {
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    for (bits, drawn) in [(0, 164), (ActorFlags::EXIT, 64)] {
+        let mut world = end_step_world(64);
+        let mut clips = (*world.actors[0].battle_action_clips.clone().unwrap()).clone();
+        clips[5] = Some(end_step_clip(5, 200, 200, 0));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.actors[0].battle_animation.as_mut().unwrap().step = 64;
+        for _ in 0..3 {
+            world.tick_battle_animations();
+        }
+        world.actors[0].battle_reaction_stage = Some((5, bits));
+        world.lean_into_staged_reaction(0);
+        // Half of `64`, half of the target's first keyframe with the committed
+        // entry's step of `64` on it.
+        let z = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[2];
+        assert_eq!(z, drawn);
+    }
+}
+
 #[test]
 fn a_downed_actor_does_not_tween_or_step() {
     let mut world = end_step_world(64);
@@ -2053,6 +2077,31 @@ fn a_member_seated_down_kneels_on_entry_8() {
     assert_eq!(world.actors[0].battle_reaction, None);
     let player = world.actors[0].battle_animation.as_ref().unwrap();
     assert_eq!(player.frame_count(), 2, "the idle, not the kneel");
+}
+
+/// A capture's clip seat puts a member with HP on the kneel its `+0x1D9`
+/// names, and the kneel's last frame leans back into its own first: its
+/// `+0x1DA` still reads `8`, so the decoder's queued arm reads the kneel, not
+/// the idle a finished reaction falls back to. The seated cursor is no fresh
+/// commit, so the next pass advances it.
+#[test]
+fn a_member_with_hp_on_the_kneel_leans_back_into_it() {
+    let mut world = pose_test_world();
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 22];
+    clips[0] = Some(pose_test_clip(0, 2, 0));
+    clips[8] = Some(pose_test_clip(8, 12, 300));
+    let kneel_first = clips[8].as_ref().unwrap().frames[0].clone();
+    world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+    world.battle.anim_slice_commits = vec![0; world.actors.len()];
+    world.actors[0].battle.hp = 5;
+    assert!(world.seat_battle_clip_cursor(0, 8, 32));
+    assert_eq!(world.actors[0].battle_reaction, Some(8));
+    let target = world.battle_tween_target(0).unwrap();
+    assert_eq!(target.frame0.as_deref(), Some(&kneel_first[..]));
+    assert_eq!(
+        world.battle.anim_slice_commits[0],
+        world.actors[0].battle_clip_commits
+    );
 }
 
 /// `FUN_8004AD80` `0x8004AFC0..0x8004B05C`: a flinch re-committed onto
@@ -2513,6 +2562,35 @@ fn a_hidden_body_sheds_no_impact_sprites() {
     assert_eq!(w.actors[0].battle.impact_state, 2);
 }
 
+/// A fading body of a scripted fight with no second monster draws on the
+/// grey stamp `0x808080` (`0x800482DC`), under the fire's red floor: it sheds
+/// nothing, whatever red its lanes hold.
+#[test]
+fn a_grey_stamped_body_sheds_no_fire() {
+    use legaia_engine_battle_vm::battle_impact_fx as ifx;
+    let mut w = pose_test_world();
+    w.mode = SceneMode::Battle;
+    // The stamp is a monster seat's.
+    w.party.party_count = 0;
+    w.actors[0].battle_monster_id = Some(1);
+    w.apply_battle_pose(0, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+    w.actors[0].battle.render_flag = 2;
+    w.actors[0].battle.render_color = 0x0000_03FF;
+    w.actors[0].battle.render_blend = 0x100;
+    let fire = |w: &World| {
+        let plan = w.battle_actor_draw_plan(0, None, 1.0, false).unwrap();
+        (
+            plan.grey_stamped,
+            ifx::burn_effect(1, plan.draw_colour as u8),
+        )
+    };
+    w.battle.no_escape = false;
+    let (stamped, fx) = fire(&w);
+    assert!(!stamped && fx.is_some(), "red lanes over the floor burn");
+    w.battle.no_escape = true;
+    assert_eq!(fire(&w), (true, None));
+}
+
 /// The fire's red test reads the node's colour word `+0x74` (`0x8004A7FC`),
 /// which the after-image walk overwrites with each ghost's flat colour
 /// (`0x800493C4` / `0x800493D4`, less `0x101010` a ghost). No ghost base
@@ -2955,4 +3033,33 @@ fn a_bit0_byte_equal_to_the_playing_clip_recommits_it() {
             .flag_bits
             .has(ActorFlags::WINDUP_DONE)
     );
+}
+
+/// Jette's block is his clip `2`, which the engine plays on the reaction
+/// channel while `current_anim` stays `0`: the shatter hook reads the entry
+/// the reaction holds, as retail reads `+0x1D9`.
+#[test]
+fn jettes_block_raises_the_shatter_word_off_the_reaction_channel() {
+    use legaia_engine_battle_vm::battle_impact_fx as ifx;
+    let mut world = pose_test_world();
+    world.mode = SceneMode::Battle;
+    world.party.party_count = 1;
+    let foe = 1;
+    world.actors[foe].battle_monster_id = Some(u16::from(ifx::JETTE_MONSTER_ID));
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 22];
+    clips[2] = Some(pose_test_clip(2, 24, 0));
+    world.set_actor_battle_action_clips(foe, std::sync::Arc::new(clips));
+    world.actors[foe].battle.hp = 5;
+    world.battle_ctx.active_actor = 0;
+    world.battle_ctx.action_state = ifx::JETTE_SHATTER_STATES.start;
+    world.actors[0].battle.active_target = foe as u8;
+    assert!(world.commit_battle_reaction_entry(foe, 2));
+    world.actors[foe]
+        .battle_animation
+        .as_mut()
+        .unwrap()
+        .seat_cursor(32);
+    assert_eq!(world.actors[foe].battle.current_anim, 0);
+    world.tick_jette_shatter_hook();
+    assert_eq!(world.actors[foe].battle.shatter, 32 * 18);
 }

@@ -8,9 +8,14 @@ fn fishing_banners_seed_service_and_retire() {
     let mut b = FishingBanners::default();
     assert!(b.service_frame(1).is_empty(), "idle set draws nothing");
 
-    // Hook: the splash (two glyphs) and the from-left banner (one) run.
+    // A matched cadence seeds the splash (two glyphs); the hook seeds the
+    // from-left banner (one) and leaves the splash's clock running.
+    b.splash.start();
+    b.service_frame(3);
+    let splash = b.splash;
     b.on_hook();
-    assert!(b.hook.is_active() && b.splash.is_active());
+    assert!(b.hook.is_active());
+    assert_eq!(b.splash, splash);
     assert_eq!(b.service_frame(1).len(), 3);
 
     // Landed: the reel-in banner cancels the hook banner, as the retail

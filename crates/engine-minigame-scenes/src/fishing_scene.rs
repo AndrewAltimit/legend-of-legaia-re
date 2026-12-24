@@ -277,8 +277,9 @@ impl FishingSceneAssets {
                 continue;
             };
             let bones = tmd.objects.len();
-            let (mesh, oids, shading) =
+            let (mut mesh, oids, shading) =
                 legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &tmd_bytes);
+            crate::venue_link::mark_twins(&mut mesh);
             let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
             let venue_rec = (seat.clip as usize).saturating_sub(1);
             let (frames, gate) = (!seat.party_bank)
@@ -891,8 +892,8 @@ pub struct FishingSurface {
     frames_seen: Option<u64>,
     /// The seat the cursors were last stood on ([`crate::fishing_venue::FishingVenue::party_seat`]).
     seated: Option<[u16; 3]>,
-    /// The landed fish's clip frame.
-    catch_frame: usize,
+    /// The landed fish's clip and morph clock.
+    catch_clock: crate::fishing_catch::CatchClock,
 }
 
 impl FishingSurface {
@@ -1148,17 +1149,13 @@ impl FishingSurface {
             &mg.fishing_venue.camera,
             &mg.fishing_catch_poses,
         );
-        self.catch_frame = if fish.is_some() {
-            self.catch_frame.wrapping_add(1)
-        } else {
-            0
-        };
+        self.catch_clock.tick(fish.as_ref());
         scene.catch_line = assets.catch.pose_spans(
             &mut scene.positions,
             &scene.catch_spans,
             fish.as_ref(),
             &mg.fishing_catch_poses,
-            self.catch_frame,
+            self.catch_clock.frame,
             &scene.camera,
         );
         scene.catch_fish = fish;

@@ -499,6 +499,26 @@ pub struct ScreenshotConfig {
     /// next pick draws against it (`0x801EBE84..0x801EC054`). Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_target_ring: Option<[u8; 4]>,
+    /// `LEGAIA_DIAG_FILM_TURN_KEYS=<k0>,..,<k6>` (HARNESS): the seven pool
+    /// seats' initiative keys `+0x16C` a `--physical` film's state held, stood
+    /// on the seats when the capture's gate opens. The replay plays its round
+    /// on keys that bring the acting seat to its turn; the Done band's re-pick
+    /// (`FUN_801DABA4`) then takes the highest key left, ties drawn. Set by
+    /// the cast-sequence oracle; `None` in play.
+    pub film_turn_keys: Option<[u16; 7]>,
+    /// `LEGAIA_DIAG_FILM_CUE_RING=<id>:<countdown>,..` (HARNESS): the sound
+    /// cue ring's four slots a `--physical` film's state held, stood on the
+    /// ring when the capture's gate opens
+    /// (`World::seat_sfx_ring`). Set by the
+    /// cast-sequence oracle; `None` in play.
+    pub film_cue_ring: Option<[(i16, i16); 4]>,
+    /// `LEGAIA_DIAG_FILM_MONSTERS=<element>:<stolen>:<took>,..` (HARNESS): per
+    /// monster seat, the record copy's element `+0x1D` and the stolen band's
+    /// cells (`0x801C8FE0`) a `--physical` film's state held, stood on the
+    /// seats when the capture's gate opens
+    /// (`legaia_engine_capture::bar_seeds::seat_monster_states`). Set by the
+    /// cast-sequence oracle; empty in play.
+    pub film_monsters: Vec<legaia_engine_capture::bar_seeds::MonsterStateSeed>,
     /// `LEGAIA_LEADIN_TABLE_COST=1`: the replay's lead-in to the capture's
     /// gate prices its battle frames on the action-state table, and the
     /// polygon census takes over when the gate opens
@@ -516,6 +536,13 @@ pub struct ScreenshotConfig {
     /// never met its gate. Set by the cast-sequence oracle on request;
     /// `false` in play.
     pub leadin_span_law: bool,
+    /// `LEGAIA_LEADIN_SEEK=1`: the replay's lead-in waits out the battle
+    /// voice's seek in state `0x0A` on every action, where the drive
+    /// otherwise finds the seek over when it lands the command band's read.
+    /// The shorter wait is retail's, and the lead-in's rounds under it
+    /// re-deal: `taiku_approach_m112_06`'s replay won its fight before its
+    /// gate. Set by the cast-sequence oracle; `false` in play.
+    pub leadin_seek: bool,
     /// What the session asked of the census and the span law before the
     /// lead-in holds took them, read on the holds' first tick.
     pub leadin_census_wanted: Option<bool>,
@@ -935,10 +962,11 @@ pub struct ScreenshotConfig {
     /// cursors wait for the host to take the bind.
     pub seat_return_rebinds:
         std::cell::Cell<Vec<legaia_engine_capture::field_seeds::ObjectClipSeed>>,
-    /// `LEGAIA_SEAT_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
-    /// as the retail recording's first run-band row holds them, stood on the
-    /// replay's grant beside the party's bars.
-    pub flee_seats: Vec<(u8, i16, i16)>,
+    /// `LEGAIA_SEAT_FLEE_SEATS=seat:x:z[:bx:bz],..`: a granted flee's runners,
+    /// and the monsters it halts with their body pairs, as the retail
+    /// recording's first run-band row holds them, stood on the replay's grant
+    /// beside the party's bars. Seats are retail's.
+    pub flee_seats: Vec<FleeSeat>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -1194,6 +1222,12 @@ pub struct ScreenshotConfig {
     /// come out of the walker on the frames after the state.
     pub seat_effect_masters:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::EffectMasterSeed>>>,
+    /// `LEGAIA_FILM_POOL_SWEEPS=n`: a spell film stands
+    /// [`Self::seat_effect_children`] and [`Self::seat_effect_masters`], the
+    /// state's RAM, on its cast begin, walked the `n` sweeps retail ran in
+    /// between (`World::seat_film_effect_pool`); taken once. Set by
+    /// `cast-sequence.py`.
+    pub film_pool_sweeps: std::cell::Cell<Option<u8>>,
     /// `LEGAIA_SEAT_BATTLE_CLIPS=slot:clip:cursor,...`: each body's playing
     /// clip cursor as the capture held it, landed on the capture frame
     /// ([`legaia_engine_capture::clip_cursors`]).
@@ -1885,11 +1919,25 @@ impl ScreenshotConfig {
                         v.split(',').map_while(|s| s.trim().parse().ok()).collect();
                     seats.try_into().ok()
                 }),
+            film_cue_ring: std::env::var("LEGAIA_DIAG_FILM_CUE_RING")
+                .ok()
+                .and_then(|v| legaia_engine_capture::bar_seeds::parse_cue_ring(&v)),
+            film_monsters: std::env::var("LEGAIA_DIAG_FILM_MONSTERS")
+                .map(|v| legaia_engine_capture::bar_seeds::parse_monster_states(&v))
+                .unwrap_or_default(),
+            film_turn_keys: std::env::var("LEGAIA_DIAG_FILM_TURN_KEYS")
+                .ok()
+                .and_then(|v| {
+                    let keys: Vec<u16> =
+                        v.split(',').map_while(|s| s.trim().parse().ok()).collect();
+                    keys.try_into().ok()
+                }),
             film_rand: std::env::var("LEGAIA_FILM_RAND")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
             leadin_table_cost: std::env::var_os("LEGAIA_LEADIN_TABLE_COST").is_some(),
             leadin_span_law: std::env::var_os("LEGAIA_LEADIN_SPAN_LAW").is_some(),
+            leadin_seek: std::env::var_os("LEGAIA_LEADIN_SEEK").is_some_and(|v| v != "0"),
             leadin_census_wanted: None,
             leadin_surface_wanted: None,
             leadin_opening_wanted: None,
@@ -2176,12 +2224,15 @@ impl ScreenshotConfig {
                 .map(|v| {
                     v.split(',')
                         .filter_map(|e| {
-                            let mut f = e.trim().split(':');
-                            Some((
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                            ))
+                            let mut f = e.trim().splitn(4, ':');
+                            Some(FleeSeat {
+                                seat: f.next()?.parse().ok()?,
+                                live: (f.next()?.parse().ok()?, f.next()?.parse().ok()?),
+                                body: f.next().and_then(|b| {
+                                    let (x, z) = b.split_once(':')?;
+                                    Some((x.parse().ok()?, z.parse().ok()?))
+                                }),
+                            })
                         })
                         .collect()
                 })
@@ -2509,6 +2560,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_SEAT_EFFECT_MASTERS")
                     .ok()
                     .map(|v| legaia_engine_capture::effect_children::effect_masters_from_env(&v)),
+            ),
+            film_pool_sweeps: std::cell::Cell::new(
+                std::env::var("LEGAIA_FILM_POOL_SWEEPS")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
             ),
             seat_ghost_ring: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_GHOST_RING")
@@ -2997,6 +3053,15 @@ mod display_filter_launch_tests {
 /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR`'s value: the clip, its cursor, and on a
 /// gate film the body's effect-script and cue-track walk cursors.
 pub type SeatCursor = (u8, i32, Option<(u8, u8)>);
+
+/// One seat of `LEGAIA_SEAT_FLEE_SEATS`: retail's seat number, its live pair,
+/// and the body pair the separation pass measures a halted monster on.
+#[derive(Debug, Clone, Copy)]
+pub struct FleeSeat {
+    pub seat: u8,
+    pub live: (i16, i16),
+    pub body: Option<(i16, i16)>,
+}
 
 /// A battle state's parked field beyond its ambient parts
 /// (`legaia_parity::retail_compare::retail_stashed_field`).

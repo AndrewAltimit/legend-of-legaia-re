@@ -117,11 +117,26 @@ impl World {
         staged_scene || spawned_alt
     }
 
-    /// Live table-form effect-script scenes [`Self::spawn_action_table_effect`]
-    /// keeps at once. Retail allocates from a `0x60`-slot pool shared with
-    /// every other effect actor; a battle action's script names at most eight
-    /// records, so a small cap keeps the honest shape without the pool.
-    const ACTION_FX_CAP: usize = 8;
+    /// Whether the battle effect pool has a slot for another part. The wrapper
+    /// `FUN_80050ED4` takes the first null word of the `0x60` at
+    /// `DAT_801C90F0` and returns nothing with none
+    /// (`0x80050EF0..0x80050F1C`); one part is one slot. Eight scenes at once,
+    /// the limit this had been, dropped the newest slash rings of Multi
+    /// Cutter's third and fourth blades.
+    ///
+    /// REF: FUN_80050ED4
+    fn action_fx_slot_free(&self) -> bool {
+        let scenes = self.casting.active_action_fx.iter();
+        let live: usize = scenes
+            .chain(self.casting.active_move_fx.iter())
+            .map(|s| s.parts.iter().filter(|p| !p.finished).count())
+            .sum();
+        live < Self::ACTION_FX_SLOTS
+    }
+
+    /// Words of the pointer pool `DAT_801C90F0` the wrapper searches
+    /// (`slti v0,v1,0x60` at `0x80050F10`).
+    const ACTION_FX_SLOTS: usize = 0x60;
 
     /// Spawn one **table-form effect-script record**: effect id `0x00..=0x31`
     /// indexes the `0x801F6324` prototype table for a summon-format move-VM
@@ -178,7 +193,7 @@ impl World {
     /// walk queues the spawn (`World::step_actor_effect_script`), so
     /// `effect_id` arrives already substituted.
     // PORT: FUN_801DEA50 (the table-form spawn arm; the pool allocator it
-    // calls, FUN_80050ED4, is modeled by the scene list + cap).
+    // calls, FUN_80050ED4, is modeled by the scene list + its slot count).
     pub fn spawn_action_table_effect_posed(
         &mut self,
         effect_id: u8,
@@ -186,7 +201,7 @@ impl World {
         rot: [i16; 3],
         scale: u16,
     ) -> bool {
-        if self.casting.active_action_fx.len() >= Self::ACTION_FX_CAP {
+        if !self.action_fx_slot_free() {
             return false;
         }
         let Some(off) = self
@@ -407,7 +422,6 @@ impl World {
             }
         }
         let mut kept = self.retire_action_fx_parts_past(&wanted);
-        let mut seated = false;
         for seed in seeds {
             let k = kept.entry(seed.tag).or_insert(0);
             if *k > 0 {
@@ -420,7 +434,7 @@ impl World {
                     .find(|&&(k, _)| k == o)
                     .map_or(0, |&(_, v)| v)
             };
-            seated |= self.spawn_battle_record_posed(
+            self.spawn_battle_record_posed(
                 seed.tag,
                 [word(0x14) as i16, word(0x16) as i16, word(0x18) as i16],
                 [word(0x24) as i16, word(0x26) as i16, word(0x28) as i16],
@@ -428,12 +442,17 @@ impl World {
             );
         }
         // The seater runs a new part's program before it returns; the seed's
-        // words go over that. A hit's trigger runs its burst there, whose
-        // children the RAM already holds, so the count is taken again.
-        if seated {
-            self.seat_run_battle_fx();
-            self.retire_action_fx_parts_past(&wanted);
-        }
+        // words go over that. The replay's own part can be one its tick has
+        // seated and not run yet (`battle_jagaroom_approach_m137_060608`'s
+        // two footfall rings), which would run its program from the top over
+        // the seed's words, so the run is not kept to the parts spawned here.
+        // A hit's trigger calls its burst there, whose children the RAM
+        // already holds, so the call it queues is dropped (run on the next
+        // tick, it dealt `jou_gala_chain_mid` a second dozen sparks) and the
+        // count is taken again.
+        self.seat_run_battle_fx();
+        self.casting.pending_bursts.clear();
+        self.retire_action_fx_parts_past(&wanted);
         self.install_action_fx_part_snapshot(seeds);
         // The gate opens ahead of its own pass's part tick, and the RAM's
         // parts have had theirs: the pass is spent.
@@ -455,7 +474,7 @@ impl World {
         scale: u16,
     ) -> bool {
         use legaia_game_tables::move_power;
-        if self.casting.active_action_fx.len() >= Self::ACTION_FX_CAP {
+        if !self.action_fx_slot_free() {
             return false;
         }
         let Some(overlay) = self.tables.move_power_overlay.clone() else {
@@ -542,7 +561,7 @@ impl World {
             1
         };
         // A trigger's burst seats children, whose own programs may queue
-        // more: bounded, as the scene cap bounds the list.
+        // more: bounded, as the pool bounds the list.
         for _ in 0..4 {
             if self.casting.pending_burst_triggers.is_empty()
                 && self.casting.pending_bursts.is_empty()
@@ -606,7 +625,7 @@ impl World {
             let Some(part) = record_at(&mut offs, va) else {
                 continue;
             };
-            if self.casting.active_action_fx.len() >= Self::ACTION_FX_CAP {
+            if !self.action_fx_slot_free() {
                 continue;
             }
             let mut scene = legaia_engine_effects::summon::SummonScene::spawn_parts(
@@ -725,7 +744,7 @@ impl World {
                 };
                 scene.seat_unrun(&mut host);
             }
-            if self.casting.active_action_fx.len() < Self::ACTION_FX_CAP {
+            if self.action_fx_slot_free() {
                 self.casting.active_action_fx.push(scene);
             }
         }
@@ -771,6 +790,10 @@ impl World {
                 };
                 scene.seat_run(&mut host)
             };
+            // An effect script's own seats, off an actor's tick.
+            if k >= move_n && !seated.is_empty() {
+                scene.work.cues += 1;
+            }
             // The seat frame's part tick carries the envelope tail
             // `FUN_800204F8` (`jal` at `0x80022EF4`) like any other.
             for i in seated {
@@ -879,6 +902,9 @@ impl World {
                     vm::vdf_morph::part_clip_tick(&mut part.state, fx_step);
                 }
             }
+        }
+        for s in &mut action_fx {
+            self.battle.part_work.add(std::mem::take(&mut s.work));
         }
         action_fx.retain(|s| !s.finished());
         self.casting.active_action_fx = action_fx;
@@ -1128,9 +1154,11 @@ impl World {
         // A raised `+0x42` draws through the table renderer, whose row clips
         // the mesh: the lower half of Neo Star Slash's pillars (record
         // `0x801F8CB8`, raised by move-VM op `0x10`) stands under the ground
-        // and none of it is drawn. The walk runs on the TMD's own vertices
-        // and colours, ahead of the object matrix and the cue, and the arm
-        // reads neither the shatter word nor the bank-3 bit.
+        // and none of it is drawn. The walk runs on the TMD's own vertices,
+        // ahead of the object matrix, and on colours the arm has cued corner
+        // by corner (`DPCS` at `0x80027654..0x800277D0`, the walk at
+        // `0x80027878`): cued after it, a crossing's colour floors a step
+        // low. The arm reads neither the shatter word nor the bank-3 bit.
         if self.part_takes_far_arm(draw) {
             let slab = self.object_effect.node_slab(
                 draw.object_effect_kind,
@@ -1139,16 +1167,19 @@ impl World {
                 draw.rot,
             );
             let scale = f32::from(draw.scale) / 4096.0;
+            let mut whole = legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw);
+            draw.cue_colours(&mut whole.colors);
             let mut mesh = legaia_engine_effects::object_effect::far_arm_mesh(
-                &legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw),
+                &whole,
                 slab.as_ref(),
                 1.0,
                 |c| view.is_none_or(|v| v.front(&c, scale)),
             );
-            let state = legaia_engine_effects::summon::SummonPartDraw {
+            let mut state = legaia_engine_effects::summon::SummonPartDraw {
                 shatter: 0,
                 ..*draw
             };
+            state.colour.ir0 = 0;
             state.apply_render_state(&mut mesh);
             return Some(mesh);
         }

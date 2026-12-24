@@ -26,6 +26,23 @@ fn effect_clipped(p: vec3<f32>) -> bool {
     let y = m.x * p.x + m.y * p.y + e.x * p.z;
     return y < b.x || y > b.y;
 }
+
+// Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
+// pixels (`winding_dropped`): that instrument, on a battle or field frame whose
+// draws link at their primitives (`flags.w < 0`; the battle's `SZ` scale `1`,
+// the field's `6`). The overworld's map display shares the battle's `SZ` scale
+// and does not.
+fn pcsx_exact_spans() -> bool {
+    let p = gte_sat_params();
+    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
+}
+
+// Whether that instrument draws a primitive's halves apart (`pcsx_half_corner`):
+// on a battle frame, where a primitive has one depth. A draw under an
+// object-effect clip keeps its corners, whose positions the clip reads.
+fn pcsx_drawn_apart() -> bool {
+    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && unpack2x16float(u.tex_window.z).y < 0.5;
+}
 "#;
 
 pub(crate) const PRIM_NEAR_WGSL: &str = r#"
@@ -202,9 +219,36 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
         let z = gte_mvmva(vec3<i32>(round(row.xyz * 4096.0)), vec3<i32>(round(c)));
         return clamp(z + i32(round(row.w)), 0, 0xFFFF);
     }
-    let r = floor(vec3<f32>(m[0].w, m[1].w, m[2].w) * sz_per_w * 4096.0 + 0.0625) / 4096.0;
-    let sz = floor(dot(r, c) + 0.015625) + floor(m[3].w * sz_per_w + 0.015625);
+    let t = floor(row.w + 0.015625);
+    if (gte_whole_row(row, c)) {
+        // The backdrop's rows: the margin reads a product standing under the
+        // next unit as that unit, and four corners' sum then as the next entry.
+        let z = gte_mvmva(vec3<i32>(round(row.xyz * 4096.0)), vec3<i32>(round(c)));
+        return clamp(z + i32(t), 0, 0xFFFF);
+    }
+    let r = floor(row.xyz * 4096.0 + 0.0625) / 4096.0;
+    let sz = floor(dot(r, c) + 0.015625) + t;
     return clamp(i32(sz), 0, 0xFFFF);
+}
+
+// `prim_near_reject::LONG_REACH_SZ`.
+const PRIM_LONG_REACH: i32 = 1024;
+// `prim_near_reject::SKY_REACH_SZ`.
+const PRIM_SKY_REACH: i32 = 8192;
+
+// Whether the draw is pinned to the far bucket (`pin_to_far_bucket`, whose
+// depth row is `FAR_BUCKET_DEPTH` times its `w` row, or a sky copy's layer,
+// `pin_to_far_bucket_layer`; a camera's depth row is zero there or runs
+// against its `w` row):
+// the battle ground grid.
+// Its emitter `FUN_801D02C0` runs no `OTZ` test on a tile (`RTPT` / `RTPS`,
+// then `DPCS` and the link at `0x801D05F0..0x801D0700`), only its two cell
+// culls, so a tile under or behind the camera still goes to the GPU.
+fn draw_far_pinned(m: mat4x4<f32>) -> bool {
+    let w = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let z = vec3<f32>(m[0].z, m[1].z, m[2].z);
+    return any(z != vec3<f32>(0.0)) && all(z * w >= vec3<f32>(0.0))
+        && all(abs(z) <= abs(w) * 1.0e-4);
 }
 
 fn prim_near_rejected(
@@ -226,7 +270,7 @@ fn prim_near_rejected(
         zsf = 0x400 >> shift;
     }
     let otz = (zsf * sum) >> 12u;
-    if (otz < i32(p.w)) {
+    if (otz < i32(abs(p.w)) && !draw_far_pinned(m)) {
         return true;
     }
     // The GPU polygon-size limit (`prim_near_reject::gpu_span_rejected`),
@@ -246,7 +290,22 @@ fn prim_near_rejected(
     // measures (a pillar beside the camera in `conc3_ceremony_mist_pillar`).
     // A long ray drawn wholly in front of the eye and below that edge (the
     // Genesis Tree burst's in `vozz_tree_burst`) stays.
+    // One that shows more than retail's picture also keeps a long panel that
+    // runs far ahead (`prim_near_reject::keep_long`), and every panel of the
+    // sky copies it draws behind the frame (`render-kernels::sky_fill`).
     if (u.psx_params.z < 0.5) {
+        if (p.w < 0.0) {
+            if (draw_far_pinned(m)) {
+                return false;
+            }
+            var far = max(prim_sz(m, c0.xyz, p.y), max(prim_sz(m, c1, p.y), prim_sz(m, c2, p.y)));
+            if (c0.w > 3.5) {
+                far = max(far, prim_sz(m, c3, p.y));
+            }
+            if (far >= select(PRIM_LONG_REACH, PRIM_SKY_REACH, fract(-p.w) > 0.25)) {
+                return false;
+            }
+        }
         let g0 = prim_corner_garbled(m, c0.xyz, p.y, p.x);
         let g1 = prim_corner_garbled(m, c1, p.y, p.x);
         let g2 = prim_corner_garbled(m, c2, p.y, p.x);
@@ -279,6 +338,32 @@ fn prim_near_rejected(
         return span_too_big(q1, packet_sxy(m, c3, p.y, p.x), q2);
     }
     return true;
+}
+
+// Whether retail's flat-textured quad leaf drops this primitive under the
+// double-sided `NCLIP` mask (`prim_near_reject::masked_flat_quad_dropped`):
+// its first half has no area on the packet's corners. `c0.w` holds `5` on such
+// a quad (`prim_near_reject::MASKED_QUAD`); only an `FT4` (`TSB_FLAT_QUAD_BIT`
+// without `TSB_GOURAUD_BIT`) takes that leaf. PSX mode only: a clean frame has
+// the resolution to show the sliver the console's whole units flatten.
+fn masked_flat_quad_dropped(
+    m: mat4x4<f32>,
+    c0: vec4<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+    tsb: u32,
+) -> bool {
+    if (c0.w < 4.5 || u.psx_params.z < 0.5 || (tsb & 0x4400u) != 0x0400u) {
+        return false;
+    }
+    let p = prim_near_params();
+    if (p.x < 1.5) {
+        return false;
+    }
+    let a = packet_sxy(m, c0.xyz, p.y, p.x);
+    let e = packet_sxy(m, c1, p.y, p.x) - a;
+    let f = packet_sxy(m, c2, p.y, p.x) - a;
+    return e.x * f.y == e.y * f.x;
 }
 
 // The clean frame's span test on one triangle
@@ -455,6 +540,12 @@ fn gte_saturate_prim(clip: vec4<f32>, e: vec3<f32>, c0: vec4<f32>, c1: vec3<f32>
         || (m * vec4<f32>(c2, 1.0)).w > 0.0;
     if (c0.w > 3.5) {
         front = front || (m * vec4<f32>(c3, 1.0)).w > 0.0;
+    }
+    // The ground grid's tiles have no `OTZ` test to drop one behind the eye:
+    // the GTE seats all four corners, and the GPU draws what they span.
+    // Its depth is the far bucket's at any corner.
+    if (draw_far_pinned(m)) {
+        return gte_saturate_clip(clip, e);
     }
     if (!front) {
         return clip;

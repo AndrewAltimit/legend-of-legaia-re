@@ -147,7 +147,7 @@
   <ol class="steps steps-vertical">
     <li><b>Pick your disc.</b><span>The workbench reads its monsters, items, scenes and music for the pickers. Nothing is uploaded, and no name from the disc is written into the pack: a picker writes the coordinate (<code>{ kind = "monster", id = 109 }</code>), never the name beside it.</span></li>
     <li><b>Start from something.</b><span>Load the sample pack (the project's example pack, written to learn from), a <code>.lxpack</code>, a pack folder of your own, or start a new pack: empty, from the minimal template, or as a clone of the sample pack.</span></li>
-    <li><b>Edit section by section.</b><span>There is one tab per file of the pack. Undo and redo cover the whole pack, and <strong>Find</strong> lists every place an id or a retail coordinate is used.</span></li>
+    <li><b>Edit section by section.</b><span>There is one page per file of the pack, grouped into areas. Undo and redo cover the whole pack, and <strong>Find</strong> lists every place an id or a retail coordinate is used.</span></li>
     <li><b>Lay out a map.</b><span>Paint tiles, place spawns, exits, trigger and encounter zones, props and NPCs, and turn on <strong>Heights</strong> to see which cells the floor slopes across. The detail layer under the painter dresses the floor: decorations, scatter brushes, edge runs, decals, animated materials, lights, fog and particles. For an outdoor map, the <strong>Terrain</strong> box and the <strong>Sculpt</strong> tool shape hills, ridges and a shoreline.</span></li>
     <li><b>See it in 3D.</b><span>The 3D preview rebuilds a moment after each edit, with walls, zones, triggers, spawns and NPCs as see-through volumes; a click in 3D selects the tile in the painter.</span></li>
     <li><b>Play it.</b><span><strong>Play this map</strong> opens the map you are editing in a play tab, with the game's own controls. With <strong>Live</strong> ticked every edit goes to the open play tab as it is made.</span></li>
@@ -157,7 +157,7 @@
   <ul class="bullets">
     <li>The working pack autosaves in the browser, so closing the tab does not lose it.</li>
     <li>A file you did not edit is exported as the bytes it was loaded from, comments included.</li>
-    <li>Opening an <code>.lxpack</code>, or dropping one or a pack folder anywhere on the page, runs the <a href="../formats/expansion-pack.html#sharing-and-trust">import gates</a> before anything is parsed. A refusal names its gate and what it means (&ldquo;It needs a newer engine than this one&rdquo;, &ldquo;Packs are data only: ...&rdquo;), and the session keeps the pack it had.</li>
+    <li>Opening an <code>.lxpack</code>, or dropping one or a pack folder anywhere on the page, runs the <a href="../formats/expansion-pack-bundle.html#sharing-and-trust">import gates</a> before anything is parsed. A refusal names its gate and what it means (&ldquo;It needs a newer engine than this one&rdquo;, &ldquo;Packs are data only: ...&rdquo;), and the session keeps the pack it had.</li>
   </ul>
   <p>The step-by-step walkthrough is <a href="../guides/making-expansion-packs.html">making an expansion pack</a>; each tab and section heading of the workbench also carries a <strong>?</strong> with help for that part.</p>
 </section>
@@ -176,7 +176,7 @@
   .wb input[type=file] { color: var(--text-muted); max-width: 100%; }
   .wb-inline { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
   .wb-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.25rem 0; }
-  .wb-button { padding: 0.35rem 0.8rem; font: inherit; font-size: 0.92em; font-weight: 600; cursor: pointer; background: var(--accent); color: #06231f; border: 1px solid var(--accent); border-radius: 6px; }
+  .wb-button { padding: 0.35rem 0.8rem; font: inherit; font-size: 0.92em; font-weight: 600; cursor: pointer; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); border-radius: 6px; }
   .wb-button:hover { background: var(--accent-hi); }
   .wb-button:disabled { opacity: 0.6; cursor: progress; }
   .wb-button-ghost { background: transparent; color: var(--text); border-color: var(--border); }
@@ -234,7 +234,7 @@
   .xw-start p { margin: 0.2rem 0; }
   .xw-start-step { display: flex; align-items: baseline; gap: 0.5rem; }
   .xw-step-n { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5em; height: 1.5em; border-radius: 50%; border: 1px solid var(--border-hi); font-size: 0.85em; font-weight: 700; color: var(--text-muted); }
-  .xw-start-step.is-done .xw-step-n { background: var(--ok); border-color: var(--ok); color: #06231f; }
+  .xw-start-step.is-done .xw-step-n { background: var(--ok); border-color: var(--ok); color: var(--on-accent); }
   .xw-start-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 0.6rem; margin: 0.5rem 0 0.7rem; }
   .xw-start-card { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem; text-align: left; font: inherit; font-size: 0.92em; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 8px; }
   button.xw-start-card { cursor: pointer; }
@@ -442,7 +442,7 @@
   .xw-areas { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.45rem 0.5rem 0.4rem; }
   .xw-area { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.4rem 0.85rem; font: inherit; font-size: 0.95em; font-weight: 600; color: var(--text-muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
   .xw-area:hover, .xw-area:focus-visible { color: var(--text-bright); border-color: var(--border-hi); }
-  .xw-area.is-active { color: #06231f; background: var(--accent); border-color: var(--accent); }
+  .xw-area.is-active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
   .xw-area.is-aside { margin-left: auto; font-weight: 400; }
   .xw-area.is-aside.is-active { font-weight: 600; }
   .xw-pages { display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0 0.4rem; }
@@ -451,7 +451,7 @@
   .xw-build[hidden], .xw-catalog[hidden] { display: none; }
   .xw-build { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
   .xw-map-row { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
-  .wb .xw-map-pick { max-width: 15rem; font-weight: 600; }
+  .wb .xw-map-pick { max-width: 19rem; text-overflow: ellipsis; font-weight: 600; }
   .xw-map-add { white-space: nowrap; }
   .xw-modebar { display: flex; flex: 0 1 auto; min-width: 0; gap: 0.2rem; overflow-x: auto; scrollbar-width: none; }
   .xw-mode { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.18rem 0.55rem; font: inherit; font-size: 0.84em; font-weight: 600; color: var(--text-muted); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 7px; cursor: pointer; }

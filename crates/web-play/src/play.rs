@@ -51,6 +51,10 @@ pub struct FieldRender {
     /// Environment-pack subset of `res.tmds` (pack-index order) - the index
     /// space the placement records select from.
     pub env_tmds: Vec<usize>,
+    /// Env slot -> the shell of a placed sky mesh, built on the first ask
+    /// ([`LegaiaRuntime::field_sky_slots`]).
+    pub sky_shells:
+        Option<std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>>,
     /// Placed-object draws (buildings / props / landmarks). A nonzero
     /// [`EnvDraw::anim_id`] means the object's bind names a clip: its TMD
     /// objects are that clip's bones and the mesh must be **posed** from
@@ -127,9 +131,9 @@ pub struct FieldRender {
     /// Per-draw mesh reach past its cell (`field_env::draw_reach`), parallel
     /// to [`Self::placements`] and [`Self::terrain`]: the widescreen column
     /// guard's margin (`CellKey::reach`), the native window's `cell_keys`.
-    pub placement_reach: Vec<u8>,
+    pub placement_reach: Vec<legaia_engine_scene::field_view_window::MeshReach>,
     /// See [`Self::placement_reach`].
-    pub terrain_reach: Vec<u8>,
+    pub terrain_reach: Vec<legaia_engine_scene::field_view_window::MeshReach>,
 }
 
 /// The lead party member's field-form actor: the object-local mesh, its
@@ -384,6 +388,7 @@ pub fn build_field_render(
     let terrain_reach = field_env::draw_reaches(&terrain, res);
     FieldRender {
         env_tmds,
+        sky_shells: None,
         placements,
         window_keys,
         placement_records,
@@ -418,7 +423,7 @@ impl LegaiaRuntime {
     /// retail's count-equality contract (`FUN_8001B964` refuses to draw a
     /// posed prop whose mesh chain and clip disagree on the part count).
     /// `None` = draw the raw unposed mesh instead.
-    fn frame0_bone_offsets(
+    pub(crate) fn frame0_bone_offsets(
         &self,
         anim_id: u8,
         res_idx: usize,

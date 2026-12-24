@@ -222,6 +222,10 @@ pub struct WorldMapController {
     /// carries it into the screen-primitive list both hosts composite
     /// (`engine-screens::screen_layers`).
     pub entry_fade_draw: Option<FadeQuad>,
+    /// Vsyncs of the ramp the next [`Self::tick`] runs: a game frame adds
+    /// its step's worth at once (`DAT_1F800393 << 5`), however many vsyncs
+    /// it lasts. `0` holds the quad where it is.
+    pub entry_fade_vsyncs: u8,
     /// Raised for exactly one tick when the fade-up reaches `0x100` - retail's
     /// `_DAT_8007B83C = 0xC` (MAPDSIP INIT) master-mode store.
     ///
@@ -276,6 +280,7 @@ impl Default for WorldMapController {
             screen_dim: None,
             entry_fade: WorldMapEntryFade::default(),
             entry_fade_draw: None,
+            entry_fade_vsyncs: 1,
             scene_base: 0,
             // Retail's `0x8007B6A8` gate - see the field docs above.
             map_display_enabled: true,
@@ -419,8 +424,7 @@ impl WorldMapController {
     /// One frame of the map-display fade-up (`FUN_800196A4`, called from
     /// `FUN_801D1344`'s head).
     ///
-    /// The cadence is one vsync per tick: [`Self::tick`] carries no
-    /// frame-delta parameter, and `DAT_1F800393` is `1` at a held 60 Hz.
+    /// It runs [`Self::entry_fade_vsyncs`] of the ramp.
     ///
     /// Retail leaves the ramp parked at `0xFF` and lets the mode-12 overlay
     /// swap clear it (`FUN_801D6704`'s `sw zero`). The engine has no such
@@ -428,7 +432,16 @@ impl WorldMapController {
     /// once per arm instead of every frame forever.
     // REF: FUN_801D1344 (the caller's `0x8007BAF4 != 0` gate)
     fn run_entry_fade(&mut self) {
-        let out = self.entry_fade.tick(self.scene_base, 1);
+        if self.entry_fade_vsyncs == 0 {
+            // Armed and not yet run, the ramp draws nothing.
+            self.entry_fade_draw = (self.entry_fade.ramp > 1).then_some(FadeQuad {
+                grey: self.entry_fade.ramp.min(0xFF) as u8,
+            });
+            return;
+        }
+        let out = self
+            .entry_fade
+            .tick(self.scene_base, self.entry_fade_vsyncs);
         self.entry_fade_draw = out.quad;
         if out.enter_map_display {
             self.map_display_requested = true;
@@ -828,6 +841,26 @@ mod tests {
         ctrl.tick(raw(CAM_MODIFIER | CAM_X_INC), 0);
         assert_eq!(ctrl.camera_x, 0, "camera must not step under the fade");
         assert_eq!(ctrl.entry_fade.ramp, 33, "but the ramp advanced");
+    }
+
+    /// A frame that outlasts its step adds the step's worth once.
+    #[test]
+    fn the_ramp_adds_a_frames_step_and_holds_between_frames() {
+        let mut ctrl = WorldMapController::default();
+        ctrl.tick(raw(MAP_DISPLAY_ARM), raw(MAP_DISPLAY_ARM));
+        ctrl.entry_fade_vsyncs = 0;
+        ctrl.tick(0, 0);
+        assert_eq!(ctrl.entry_fade_draw, None, "armed, not run");
+        ctrl.entry_fade_vsyncs = 4;
+        ctrl.tick(0, 0);
+        ctrl.entry_fade_vsyncs = 0;
+        for _ in 0..4 {
+            ctrl.tick(0, 0);
+            assert_eq!(ctrl.entry_fade_draw, Some(FadeQuad { grey: 0x81 }));
+        }
+        ctrl.entry_fade_vsyncs = 4;
+        ctrl.tick(0, 0);
+        assert!(ctrl.map_display_requested);
     }
 
     /// The ramp runs to the mode-12 hand-off, reports once, and clears - so

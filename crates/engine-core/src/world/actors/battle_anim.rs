@@ -54,11 +54,19 @@ impl World {
     /// capture of a downed member holds `+0x1D9 = +0x1DA = 8`. Returns
     /// whether the member kneels. A no-op for a monster or a living member.
     pub fn seat_downed_kneel(&mut self, slot: usize) -> bool {
+        self.actors.get(slot).is_some_and(|a| a.battle.hp == 0) && self.seat_kneel_clip(slot)
+    }
+
+    /// [`Self::seat_downed_kneel`] whatever the member's HP. A capture can
+    /// hold a member on entry `8` with HP: nothing stages the idle when HP
+    /// lands without the revive arm's fade (`battle_noaru_approach_m179_06040405`:
+    /// Gala at `1956` of `1956`, `+0x1D9 = +0x1DA = 8`).
+    fn seat_kneel_clip(&mut self, slot: usize) -> bool {
         use legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY;
         let Some(a) = self.actors.get(slot) else {
             return false;
         };
-        if a.battle_monster_id.is_some() || a.battle.hp != 0 {
+        if a.battle_monster_id.is_some() {
             return false;
         }
         if a.battle_reaction == Some(PARTY_DOWNED_LOOP_ENTRY) {
@@ -195,6 +203,49 @@ impl World {
         }
     }
 
+    /// Seat battle slot `slot`'s walk cursors where its looping clip's own
+    /// cursor implies they stand: past every effect-script record and cue the
+    /// walks reach by that keyframe since the loop's start (the frame gate
+    /// `frame + 1 < rec.frame` of `FUN_801DEA50`, `frame < cue.frame` of
+    /// `FUN_800508DC`). For a film whose recording names the clip cursors
+    /// alone: seated from keyframe `4` onto `25`, `deene_garnet_pre_heal`'s
+    /// Neo Bison shed on the film's first pass the two puffs its loop had shed
+    /// already. A harness seat.
+    // REF: FUN_801DEA50, FUN_800508DC
+    pub fn seat_battle_walk_cursors_on_loop(&mut self, slot: usize) {
+        use legaia_engine_battle::anim_cue::{ANIM_CUE_TRACK_LEN, ANIM_CUE_TRACK_OFFSET};
+        use legaia_engine_effects::action_effect_script as fx;
+        let Some(a) = self.actors.get(slot) else {
+            return;
+        };
+        let (Some(player), Some(head)) = (
+            a.battle_animation.as_ref().filter(|p| p.is_looping()),
+            a.battle_effect_script.as_ref(),
+        ) else {
+            return;
+        };
+        let frame = player.cursor_sixteenths() >> 4;
+        let effect = (0..fx::MAX_CURSOR)
+            .take_while(|&k| {
+                fx::EffectRecord::at(head, k)
+                    .is_some_and(|r| r.frame != 0 && frame + 1 >= u16::from(r.frame))
+            })
+            .count() as u8;
+        let cue = (0..usize::from(ANIM_CUE_TRACK_LEN))
+            .take_while(|k| {
+                let o = ANIM_CUE_TRACK_OFFSET + k * 4;
+                head.get(o..o + 4).is_some_and(|b| {
+                    let (at, id) = (
+                        u16::from_le_bytes([b[0], b[1]]),
+                        u16::from_le_bytes([b[2], b[3]]),
+                    );
+                    id != 0 && frame >= at
+                })
+            })
+            .count() as u8;
+        self.seat_battle_walk_cursors(slot, effect, cue);
+    }
+
     /// The inverse of [`Self::seat_downed_kneel`]: a living party member on
     /// the downed loop goes back to its idle. A film's gate stands up a
     /// member the replay's lead-in felled and the capture holds alive by
@@ -219,18 +270,51 @@ impl World {
         self.refresh_battle_body_pairs();
     }
 
+    /// Take a monster the replay's lead-in killed back out of its death: off
+    /// the knockdown it holds, out of the defeat fade (`+0x21C == 2`) and back
+    /// up through the floor the fade's sink took it under
+    /// (`World::tick_battle_defeat_sink`), on its idle at the neutral colour,
+    /// with the death arm's `+0x1DC` bits down so a later kill runs it again.
+    /// The caller lands the HP. A harness seat.
+    pub fn stand_felled_monster(&mut self, slot: usize) {
+        let party = usize::from(self.party.party_count);
+        let Some(a) = self.actors.get_mut(slot) else {
+            return;
+        };
+        a.battle_reaction = None;
+        a.battle_reaction_entry = None;
+        a.battle_reaction_next = None;
+        a.battle.flag_bits = Default::default();
+        // The fade raised the body's additive draw.
+        a.battle.flag_word &= !0x8300_0000;
+        a.battle.floor_clip = false;
+        a.battle_node_colour_zero = Some(false);
+        a.move_state.world_y = 0;
+        a.battle.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DECAY;
+        a.battle.render_blend = 0;
+        a.battle.render_color = legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
+        if let Some(r) = slot
+            .checked_sub(party)
+            .and_then(|m| self.battle.steal.resolved.get_mut(m))
+        {
+            *r = false;
+        }
+        self.seat_battle_setup_idle(slot);
+        self.refresh_battle_body_pairs();
+    }
+
     fn seat_clip_cursor(&mut self, slot: usize, clip: u8, cursor: i32, one_shots: bool) -> bool {
         // A party member the capture holds downed plays entry `8`, the kneel
         // that re-commits itself at every natural end
         // ([`legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY`]).
-        // A seat lands its HP at zero without the fall that led there, so
-        // the body would stand on its idle: put it on the kneel first.
+        // A seat lands its HP without the fall that led there, so the body
+        // would stand on its idle: put it on the kneel first.
         let downed = clip == legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY
             && self
                 .actors
                 .get(slot)
-                .is_some_and(|a| a.battle_monster_id.is_none() && a.battle.hp == 0);
-        if downed && !self.seat_downed_kneel(slot) {
+                .is_some_and(|a| a.battle_monster_id.is_none());
+        if downed && !self.seat_kneel_clip(slot) {
             return false;
         }
         if clip == 0 {
@@ -288,6 +372,13 @@ impl World {
             player.variant_track(),
             player.current_frame(),
         );
+        // The capture's cursor is one the node holds past its commit, so the
+        // next pass advances it: a kneel or an idle the seat itself installed
+        // is no fresh commit.
+        let commits = a.battle_clip_commits;
+        if let Some(c) = self.battle.anim_slice_commits.get_mut(slot) {
+            *c = commits;
+        }
         true
     }
 
@@ -411,7 +502,10 @@ impl World {
         // The same pass's Mystic Shield pose and break
         // (`0x8004D534..0x8004D674`): once a pass - it counts nothing, it
         // seats the sphere and tests the break.
-        if self.mode == SceneMode::Battle && only.is_none() {
+        // On retail's cadence the sweep's arms follow every node's tick
+        // (`World::tick_battle_anim_pass`).
+        if self.mode == SceneMode::Battle && only.is_none() && !self.toggles.battle_sm_frame_cadence
+        {
             self.tick_dohati_growth();
             self.tick_mystic_shield();
         }
@@ -487,6 +581,7 @@ impl World {
             // stood `8` ahead through the rest of the cast.
             if i < 8 && self.casting.module_bump_deferred & (1 << i) != 0 {
                 self.casting.module_bump_deferred &= !(1 << i);
+                self.walk_outgoing_clip(i);
                 self.commit_staged_battle_anim_at_boundary(i);
                 if let Some(f) = fresh.get_mut(i) {
                     *f = true;
@@ -905,10 +1000,18 @@ impl World {
                 hits && frame.is_some() && !(commit_after && self.battle_commit_may_land(i));
             let commits = self.actors[i].battle_clip_commits;
             if hit_first {
-                self.walk_battle_node_hits(i, &mut foreign);
+                // The event cut commits behind the outgoing clip's effect and
+                // cue walks, so the hit walk is handed their frame (a loop's
+                // crossing has walked its ending cycle already).
+                let outgoing = (!looped_recommit)
+                    .then(|| walk_frame.or(frame))
+                    .flatten()
+                    .map(|f| (f, walks));
+                self.walk_battle_node_hits(i, outgoing, &mut foreign);
             }
-            // A hit that committed its own attacker's next clip leaves the walk
-            // to the post-commit re-walk.
+            // A hit walk that committed its own attacker's next clip made the
+            // outgoing clip's walks ahead of the cut; the new clip's are the
+            // post-commit re-walk's.
             let cut = self.actors[i].battle_clip_commits != commits;
             if let Some(frame) = frame.filter(|_| !cut) {
                 // A loop's crossing walked its ending cycle above; this walk
@@ -975,6 +1078,34 @@ impl World {
                 moved > foreign.get(k).copied().unwrap_or(0)
             })
             .collect()
+    }
+
+    /// The draw's decode of a body struck on this pass behind its own tick, by
+    /// a later seat's slice or by the cast tick at the head of the draw: the
+    /// decode reads the live `+0x1DA`, so a cursor past the clip's last keyframe
+    /// leans into the reaction's first one, not the idle's. A retail RAM image
+    /// of `garmel_zeto_pre_poisonous_bubbles`'s hit pass holds Vahn on clip
+    /// `0`, cursor `132`, with `4` queued behind it.
+    // REF: FUN_8004998C (`0x80049A98..0x80049BD0`, the queue byte read at the decode)
+    pub(in crate::world) fn lean_into_staged_reaction(&mut self, i: usize) {
+        if self.actors[i].battle_reaction_stage.is_none() {
+            return;
+        }
+        let Some(key) = self.actors[i]
+            .battle_animation
+            .as_ref()
+            .and_then(|p| p.last_key())
+        else {
+            return;
+        };
+        let Some(target) = self.battle_tween_target(i) else {
+            return;
+        };
+        if let Some(pose) = self.actors[i].pose_frame.as_mut() {
+            for (out, bone) in pose.bone_outputs.iter_mut().zip(key.blend(&target)) {
+                *out = bone;
+            }
+        }
     }
 
     /// The render half of the pass for each battle body's node colour word:
@@ -1065,7 +1196,7 @@ impl World {
             }
         }
         if hits {
-            self.walk_battle_node_hits(i, foreign);
+            self.walk_battle_node_hits(i, None, foreign);
         }
         if let (Some(a), Some(c)) = (
             self.actors.get(i),
@@ -1217,7 +1348,15 @@ impl World {
 
     /// One seat's hit walk inside its slice; a commit it made on another seat
     /// is that seat's foreign commit, not its own slice's.
-    fn walk_battle_node_hits(&mut self, i: usize, foreign: &mut [u32]) {
+    ///
+    /// `outgoing` is the clip's own walk frame and gates where the slice has
+    /// not made its effect and cue walks yet.
+    fn walk_battle_node_hits(
+        &mut self,
+        i: usize,
+        outgoing: Option<(i16, NodeWalkGates)>,
+        foreign: &mut [u32],
+    ) {
         // The seats ahead of the walker have made their tail copy this pass.
         // Into a kept buffer: this runs for every seat of every pass.
         let mut headings = std::mem::take(&mut self.battle_heading_scratch);
@@ -1227,7 +1366,7 @@ impl World {
                 .iter()
                 .map(|a| a.battle.facing_angle),
         );
-        let walked = self.tick_battle_hit_events_seat(i);
+        let walked = self.tick_battle_hit_events_seat(i, outgoing);
         self.hold_turned_node_yaws(&headings);
         self.battle_heading_scratch = headings;
         if let Some(before) = walked {

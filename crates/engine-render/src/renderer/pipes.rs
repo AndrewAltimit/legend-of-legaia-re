@@ -27,6 +27,19 @@
 //! entries once full), and with pipelines made one at a time (below) a cold
 //! warm-up runs several times longer.
 //!
+//! A scene pipeline is declared once per picture mode
+//! ([`super::look::PerLook`]): the window's own mode is built in tier order,
+//! the other one a player can switch to after everything else
+//! ([`PipelineTier::OtherLook`]).
+//!
+//! A cold warm-up is long enough to wait for, so the launcher starts it
+//! before the game does: a window that builds nothing ahead can ask what the
+//! cache still lacks ([`crate::Renderer::pipeline_needs`]) and have a process
+//! of its own fill it ([`crate::Renderer::prepare_pipelines`]). A finished
+//! warm-up leaves a file beside the cache naming the program, the screen
+//! format and the adapter it was for ([`ReadyMark`]); while that matches,
+//! there is nothing to do ahead.
+//!
 //! The warm-up thread is inside the driver for as long as a pipeline compiles,
 //! which on a cold driver cache (a first launch, a new build) is seconds. A
 //! process that ends then runs the driver's library destructors under that
@@ -39,23 +52,93 @@
 //! created while another is, or while the window's swapchain is made, has
 //! taken the process down in `libnvidia-glcore` about once in a thousand
 //! starts with the warm-up running. There every pipeline is created under
-//! one lock ([`driver_lock`]), which a surface configure takes too. The
-//! warm-up threads still parse every shader module in parallel first: that
-//! is wgpu's work, not the driver's.
+//! one lock ([`driver_lock`]), which a surface configure takes too, and the
+//! pipelines the optional passes make on their first use
+//! ([`create_pipeline`]). The warm-up threads still parse every shader module
+//! in parallel first: that is wgpu's work, not the driver's. One of them then
+//! goes on to the pipelines, in tier order, and a thread that needs the lock
+//! for a frame is served before it: with four threads queueing on a plain
+//! mutex, the last of the 2D screens' pipelines waited fourteen seconds
+//! behind 3D ones, and the title with it.
+//!
+//! What each frame does in the driver (acquire, submit, present) is outside
+//! the lock: Vulkan allows it beside a compile, and under the lock the
+//! picture stands still for as long as one pipeline takes. Only the start
+//! after one that never finished its warm-up holds the frames to it too
+//! ([`frame_lock`]).
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Instant;
+
+use super::look::Look;
 
 type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
 
 /// Whether pipeline creation and surface configuration go one at a time
 /// ([`driver_lock`]): set by the first renderer on an NVIDIA adapter.
 static SERIAL: AtomicBool = AtomicBool::new(false);
-static DRIVER: Mutex<()> = Mutex::new(());
+static DRIVER: DriverQueue = DriverQueue {
+    state: Mutex::new(DriverState {
+        held: false,
+        frames_waiting: 0,
+    }),
+    freed: Condvar::new(),
+};
+
+/// The one-at-a-time lock of [`driver_lock`]. A plain mutex hands itself to
+/// whichever thread asks first after a release, which is nearly always the
+/// warm-up thread that just released it; this one lets a waiting frame go
+/// ahead of the warm-up.
+struct DriverQueue {
+    state: Mutex<DriverState>,
+    freed: Condvar,
+}
+
+struct DriverState {
+    held: bool,
+    /// Threads other than the warm-up's waiting for the lock.
+    frames_waiting: usize,
+}
+
+impl DriverQueue {
+    fn lock(&'static self, warming: bool) -> DriverGuard {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if warming {
+            while st.held || st.frames_waiting > 0 {
+                st = self.freed.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+        } else {
+            st.frames_waiting += 1;
+            while st.held {
+                st = self.freed.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+            st.frames_waiting -= 1;
+        }
+        st.held = true;
+        DriverGuard(self)
+    }
+}
+
+/// [`driver_lock`] held; released on drop.
+pub(crate) struct DriverGuard(&'static DriverQueue);
+
+impl Drop for DriverGuard {
+    fn drop(&mut self) {
+        let mut st = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.held = false;
+        drop(st);
+        self.0.freed.notify_all();
+    }
+}
+
+thread_local! {
+    /// Set on a warm-up thread: its builds give way to a frame's.
+    static WARMING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// PCI vendor id of NVIDIA.
 const NVIDIA_VENDOR: u32 = 0x10DE;
@@ -72,11 +155,59 @@ fn serial_for(vendor: u32) -> bool {
 
 /// Held while a pipeline is created or a surface configured, on a driver
 /// that faults when two threads do either at once (see the module notes);
-/// `None` elsewhere.
-pub(crate) fn driver_lock() -> Option<std::sync::MutexGuard<'static, ()>> {
+/// `None` elsewhere. Not reentrant.
+pub(crate) fn driver_lock() -> Option<DriverGuard> {
     SERIAL
         .load(Ordering::Relaxed)
-        .then(|| DRIVER.lock().unwrap_or_else(|e| e.into_inner()))
+        .then(|| DRIVER.lock(WARMING.get()))
+}
+
+/// Whether the frames too take the lock ([`frame_lock`]): set for a start
+/// after one that ended while its warm-up ran ([`WarmingMark`]).
+static CAREFUL: AtomicBool = AtomicBool::new(false);
+
+/// [`driver_lock`] for what every frame does in the driver (acquiring and
+/// presenting the window's image, handing over its work): `None` but on a
+/// careful start ([`CAREFUL`]), whose loading picture then stands still for
+/// as long as one pipeline compiles. Not reentrant, and never held across
+/// the first use of a [`Pipe`]: the warm-up thread building it wants the lock.
+pub(crate) fn frame_lock() -> Option<DriverGuard> {
+    CAREFUL.load(Ordering::Relaxed).then(driver_lock).flatten()
+}
+
+/// The file beside the cache that stands for as long as a window's warm-up
+/// runs. A start that finds one follows a start that never got to the end of
+/// its own: most often a graphics driver that took the game down with it,
+/// though a power cut or a killed process leaves the same. That start is a
+/// careful one: nothing enters the driver beside a compiling pipeline.
+struct WarmingMark(PathBuf);
+
+impl WarmingMark {
+    /// Leave the file; whether one stood already.
+    fn set(cache_file: &Path) -> (Self, bool) {
+        let file = cache_file.with_extension("warming");
+        let stood = file.is_file();
+        if let Err(e) = std::fs::write(&file, b"") {
+            log::warn!("pipeline cache: could not write {}: {e}", file.display());
+        }
+        (Self(file), stood)
+    }
+}
+
+impl Drop for WarmingMark {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Create a pipeline outside [`Pipes`], under [`driver_lock`]: the passes
+/// made when an effect is first drawn, which can be while the warm-up runs.
+pub(crate) fn create_pipeline(
+    device: &wgpu::Device,
+    desc: &wgpu::RenderPipelineDescriptor<'_>,
+) -> wgpu::RenderPipeline {
+    let _driver = driver_lock();
+    device.create_render_pipeline(desc)
 }
 
 /// A render pipeline built on first use ([`Deref`]) or by a warm-up thread.
@@ -136,8 +267,50 @@ pub enum PipelineTier {
     /// everything the logos, the title, the save list and a loading
     /// screen draw.
     Ui,
-    /// The 3D scene and its effects, and anything not declared as [`Self::Ui`].
+    /// The 3D scene and its effects, and anything not declared otherwise.
     Scene,
+    /// What only a battle draws with: its effects against the stage
+    /// (`stage_links`). A field can be walked while these build.
+    Battle,
+    /// The scene's pipelines in the picture mode the window is not in
+    /// (`look`): PSX mode's while it is off, the clean ones while it is on.
+    /// A player who switches finds them built.
+    OtherLook,
+    /// The single-mesh targets ([`crate::RenderTarget::VramMesh`] and its
+    /// siblings), which the asset viewer draws and the game never does.
+    /// Never built ahead: the first draw with one builds it.
+    Viewer,
+}
+
+/// About how long a pipeline's cold build takes against the others', in
+/// tenths of a second on the desktop NVIDIA driver: a loading bar counted in
+/// pipelines would run through thirty cheap ones at once and then stand.
+fn build_weight(label: &str) -> usize {
+    let blend = label.contains("blend");
+    if label.contains("shadow") {
+        1
+    } else if label.contains("vram mesh") || label.starts_with("stage effect") {
+        if blend { 7 } else { 12 }
+    } else if label.contains("overlay") {
+        3
+    } else if (label.contains("color mesh") || label.contains("colour mesh")) && !blend {
+        4
+    } else {
+        1
+    }
+}
+
+/// `LEGAIA_DIAG_PIPELINE_SALT=<number>`: a cold start on demand. Every shader
+/// carries the number in a variable nothing reads, so the driver's own shader
+/// cache has no entry for it, and the pipeline cache starts empty and is not
+/// written. Two runs with one number find the driver's cache as two launches
+/// of one build do.
+fn pipeline_salt() -> Option<u32> {
+    std::env::var("LEGAIA_DIAG_PIPELINE_SALT")
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// The pipeline-cache directory a host named, and whether the GPU-driver
@@ -185,17 +358,113 @@ pub(crate) fn cache_features(adapter: &wgpu::Adapter) -> wgpu::Features {
 struct Cache {
     cache: wgpu::PipelineCache,
     file: PathBuf,
+    ready: ReadyMark,
+    /// The file as this process last read or wrote it.
+    seen: Mutex<Option<FileStamp>>,
+    /// Off on a salted run ([`pipeline_salt`]): nothing is written.
+    keep: bool,
+}
+
+/// A file's length and time: another process has written it when they change.
+type FileStamp = (u64, Option<std::time::SystemTime>);
+
+fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()))
+}
+
+/// Whether `len` bytes of cache data should stay unwritten: another process
+/// has written the file since `seen`, and holds more. The launcher's window
+/// has the few pipelines of its own text, and closes after the preparing
+/// process or the game has filled the file.
+fn others_hold_more(seen: Option<FileStamp>, now: Option<FileStamp>, len: usize) -> bool {
+    now.is_some_and(|n| seen != now && n.0 > len as u64)
+}
+
+/// The file a finished warm-up leaves beside the cache: `text` names the
+/// screen format, the adapter with its driver, and this program's own file
+/// (its size and time), so another build, another driver or another screen
+/// format prepares again.
+struct ReadyMark {
+    file: PathBuf,
+    /// What the pipelines depend on besides the program
+    /// ([`crate::Renderer::pipeline_needs`]).
+    needs: String,
+    text: String,
+}
+
+impl ReadyMark {
+    fn new(cache_file: &Path, format: wgpu::TextureFormat, adapter_line: &str) -> Self {
+        let exe = std::env::current_exe().ok();
+        let stem = exe
+            .as_deref()
+            .and_then(|p| p.file_stem())
+            .map_or_else(|| "program".into(), |s| s.to_string_lossy().into_owned());
+        let build = exe.and_then(|p| std::fs::metadata(p).ok()).map(|m| {
+            let secs = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            (m.len(), secs)
+        });
+        let needs = format!("{format:?} {adapter_line}");
+        Self {
+            file: cache_file.with_extension(format!("{stem}.ready")),
+            text: format!("{needs}\n{build:?}\n"),
+            needs,
+        }
+    }
+
+    /// Whether a warm-up with these very needs has finished.
+    fn is_set(&self) -> bool {
+        std::fs::read_to_string(&self.file).is_ok_and(|t| t == self.text)
+    }
+
+    fn set(&self) {
+        if let Err(e) = write_atomically(&self.file, self.text.as_bytes()) {
+            log::warn!(
+                "pipeline cache: could not write {}: {e}",
+                self.file.display()
+            );
+        }
+    }
+}
+
+/// The view format and the adapter line of a
+/// [`crate::Renderer::pipeline_needs`] text.
+pub(crate) fn split_needs(needs: &str) -> Option<(wgpu::TextureFormat, &str)> {
+    use wgpu::TextureFormat as F;
+    let (format, adapter) = needs.split_once(' ')?;
+    // Every format a swapchain offers, as `choose_surface_format` views it.
+    [
+        F::Bgra8Unorm,
+        F::Rgba8Unorm,
+        F::Rgb10a2Unorm,
+        F::Rgba16Float,
+    ]
+    .into_iter()
+    .find(|f| format!("{f:?}") == format)
+    .map(|f| (f, adapter))
 }
 
 impl Cache {
-    fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Option<Cache> {
+    fn open(
+        device: &wgpu::Device,
+        info: &wgpu::AdapterInfo,
+        format: wgpu::TextureFormat,
+        adapter_line: &str,
+    ) -> Option<Cache> {
         let dir = cache_dir()?;
         if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
             return None;
         }
         let key = wgpu::util::pipeline_cache_key(info)?;
         let file = dir.join(format!("{key}.bin"));
-        let data = std::fs::read(&file).ok();
+        let keep = pipeline_salt().is_none();
+        // Taken before the read: a write in between counts as another's.
+        let seen = Mutex::new(file_stamp(&file));
+        let data = keep.then(|| std::fs::read(&file).ok()).flatten();
         // SAFETY: the data is what `PipelineCache::get_data` wrote for this
         // adapter key; wgpu checks its header against the adapter and driver,
         // and `fallback` starts an empty cache when it does not match.
@@ -211,21 +480,117 @@ impl Cache {
             file.display(),
             data.map_or(0, |d| d.len())
         );
-        Some(Cache { cache, file })
+        let ready = ReadyMark::new(&file, format, adapter_line);
+        Some(Cache {
+            cache,
+            file,
+            ready,
+            seen,
+            keep,
+        })
     }
 
+    /// Write the cache back, unless another process has left a fuller one.
     fn save(&self) {
-        let Some(data) = self.cache.get_data() else {
+        self.write(false);
+    }
+
+    /// [`Self::save`] once every pipeline is built (`complete`): written
+    /// whatever is there.
+    fn write(&self, complete: bool) {
+        if !self.keep {
+            return;
+        }
+        let data = {
+            let _driver = driver_lock();
+            self.cache.get_data()
+        };
+        let Some(data) = data else {
             return;
         };
+        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        if !complete && others_hold_more(*seen, file_stamp(&self.file), data.len()) {
+            log::debug!("pipeline cache: another process has written a fuller one");
+            return;
+        }
         if let Err(e) = write_atomically(&self.file, &data) {
             log::warn!(
                 "pipeline cache: could not write {}: {e}",
                 self.file.display()
             );
         } else {
+            *seen = file_stamp(&self.file);
             log::debug!("pipeline cache: {} bytes written", data.len());
         }
+    }
+}
+
+/// A declared pipeline and what decides when the warm-up takes it.
+#[derive(Clone)]
+struct Declared {
+    tier: PipelineTier,
+    /// The picture mode it draws, for a pipeline built once per mode.
+    look: Option<Look>,
+    weight: usize,
+    pipe: Pipe,
+}
+
+impl Declared {
+    /// The tier it is in while the window draws `current`.
+    fn tier_in(&self, current: Look) -> PipelineTier {
+        match self.look {
+            None => self.tier,
+            Some(l) if l == current => self.tier,
+            // An instrument's pictures: never ahead for a player.
+            Some(Look::Instrument) => PipelineTier::Viewer,
+            Some(_) => self.tier.max(PipelineTier::OtherLook),
+        }
+    }
+}
+
+/// What the warm-up threads have left to build, first things first.
+struct Queue {
+    left: Mutex<QueueState>,
+    /// The window's picture mode ([`Look`] as a number).
+    look: Arc<AtomicU8>,
+}
+
+struct QueueState {
+    pipes: Vec<Declared>,
+    /// Taken and not yet [`Queue::finished`].
+    building: usize,
+    built: usize,
+}
+
+impl Queue {
+    /// Take the next pipeline: the lowest tier there is as the window stands
+    /// now, the first declared within it.
+    fn next(&self) -> Option<(PipelineTier, Pipe)> {
+        let look = Look::from_u8(self.look.load(Ordering::Relaxed));
+        let mut left = self.left.lock().unwrap_or_else(|e| e.into_inner());
+        let (i, tier) = left
+            .pipes
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (i, d.tier_in(look)))
+            .filter(|(_, t)| *t < PipelineTier::Viewer)
+            .min_by_key(|(i, t)| (*t, *i))?;
+        left.building += 1;
+        Some((tier, left.pipes.remove(i).pipe))
+    }
+
+    /// A pipeline of [`Self::next`] is built. Returns how many are when that
+    /// was the last there is to build ahead.
+    fn finished(&self) -> Option<usize> {
+        let look = Look::from_u8(self.look.load(Ordering::Relaxed));
+        let mut left = self.left.lock().unwrap_or_else(|e| e.into_inner());
+        left.building -= 1;
+        left.built += 1;
+        let none_left = left
+            .pipes
+            .iter()
+            .all(|d| d.tier_in(look) == PipelineTier::Viewer);
+        (left.building == 0 && none_left).then_some(left.built)
     }
 }
 
@@ -274,16 +639,23 @@ fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
 pub(crate) struct Pipes {
     device: wgpu::Device,
     cache: Option<Arc<Cache>>,
-    declared: Vec<(PipelineTier, Pipe)>,
+    declared: Vec<Declared>,
     /// Every module declared, for the warm-up to parse ahead.
     modules: std::cell::RefCell<Vec<Module>>,
     /// The tier [`Self::defer`] gives the pipelines it declares.
     tier: PipelineTier,
+    /// The picture mode of what [`Self::defer`] and [`Self::module`] declare.
+    look: Option<Look>,
 }
 
 impl Pipes {
-    pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
-        let cache = Cache::open(device, info).map(Arc::new);
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        info: &wgpu::AdapterInfo,
+        format: wgpu::TextureFormat,
+        adapter_line: &str,
+    ) -> Pipes {
+        let cache = Cache::open(device, info, format, adapter_line).map(Arc::new);
         if serial_for(info.vendor) {
             SERIAL.store(true, Ordering::Relaxed);
         }
@@ -299,6 +671,7 @@ impl Pipes {
             declared: Vec::new(),
             modules: std::cell::RefCell::new(Vec::new()),
             tier: PipelineTier::Scene,
+            look: None,
         }
     }
 
@@ -306,6 +679,10 @@ impl Pipes {
     pub(crate) fn module(&self, label: &'static str, source: impl Into<String>) -> Module {
         let device = self.device.clone();
         let source = crate::shaders::platform_source(source.into());
+        let source = match pipeline_salt() {
+            Some(n) => crate::shaders::salted_source(&source, n),
+            None => source,
+        };
         let module = Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             // A one-time build, not a frame's cost (`profile::uncounted`).
@@ -344,13 +721,22 @@ impl Pipes {
             );
             m
         }))));
-        self.modules.borrow_mut().push(module.clone());
+        // Parsed ahead, but for an instrument's.
+        if self.look != Some(Look::Instrument) {
+            self.modules.borrow_mut().push(module.clone());
+        }
         module
     }
 
     /// The tier the pipelines declared from here on belong to.
     pub(crate) fn set_tier(&mut self, tier: PipelineTier) {
         self.tier = tier;
+    }
+
+    /// The picture mode the modules and pipelines declared from here on draw
+    /// ([`super::look::PerLook`]); `None` for every mode's.
+    pub(super) fn set_look(&mut self, look: Option<Look>) {
+        self.look = look;
     }
 
     /// Declare a pipeline: `build` makes it from the device and the cache
@@ -379,48 +765,82 @@ impl Pipes {
             );
             p
         }))));
-        self.declared.push((self.tier, pipe.clone()));
+        self.declared.push(Declared {
+            tier: self.tier,
+            look: self.look,
+            weight: build_weight(label),
+            pipe: pipe.clone(),
+        });
         pipe
     }
 
+    /// The mark of the warm-up about to start, and a careful start if the
+    /// last one's still stands. The phone app's guard (`gpu_guard`) has its
+    /// own; a salted run is killed on purpose.
+    fn warming_mark(&self) -> Option<WarmingMark> {
+        if std::env::var_os("LEGAIA_DIAG_PIPELINE_CAREFUL").is_some() {
+            SERIAL.store(true, Ordering::Relaxed);
+            CAREFUL.store(true, Ordering::Relaxed);
+        }
+        let c = self.cache.as_ref()?;
+        if !c.keep || guard_dir().is_some() {
+            return None;
+        }
+        let (mark, stood) = WarmingMark::set(&c.file);
+        if stood {
+            log::warn!(
+                "pipelines: the last start ended while its graphics were being prepared; \
+                 this one keeps the driver to one thread at a time"
+            );
+            SERIAL.store(true, Ordering::Relaxed);
+            CAREFUL.store(true, Ordering::Relaxed);
+        }
+        Some(mark)
+    }
+
     /// What is left after construction: the cache to write back on drop and,
-    /// when `warm`, the threads that build every declared pipeline now, tier
-    /// by tier and in declaration order within a tier: each takes the next
-    /// pipeline not yet taken ([`warm_threads`] of them).
-    pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
+    /// when `warm`, the threads that build every declared pipeline but
+    /// [`PipelineTier::Viewer`]'s now, tier by tier and in declaration order
+    /// within a tier: each takes the next pipeline not yet taken
+    /// ([`Queue::next`]; [`warm_threads`] of them; one, on a driver that takes
+    /// them one at a time). `window`: frames are drawn beside them
+    /// ([`WarmingMark`]).
+    pub(crate) fn finish(self, warm: bool, window: bool) -> PipeKeeper {
+        // Held by the threads: gone when the last of them ends, however.
+        let mark = (warm && window).then(|| self.warming_mark()).flatten();
+        let mark = Arc::new(mark);
         let stop = Arc::new(AtomicBool::new(false));
-        let mut pipes = self.declared;
-        pipes.sort_by_key(|(tier, _)| *tier);
+        let pipes = self.declared;
+        let look = Arc::new(AtomicU8::new(Look::Clean as u8));
         if warm {
-            let declared: Arc<[(PipelineTier, Pipe)]> = pipes.clone().into();
+            let queue = Arc::new(Queue {
+                left: Mutex::new(QueueState {
+                    pipes: pipes.clone(),
+                    building: 0,
+                    built: 0,
+                }),
+                look: look.clone(),
+            });
             // Parsed first, in parallel: a pipeline's build then waits only
             // on the driver (on a serial one, on the driver lock).
             let modules: Arc<[Module]> = self.modules.take().into();
             let next_module = Arc::new(AtomicUsize::new(0));
-            let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let left = Arc::new(std::sync::atomic::AtomicUsize::new(declared.len()));
-            let ui_left = Arc::new(std::sync::atomic::AtomicUsize::new(
-                declared
-                    .iter()
-                    .filter(|(t, _)| *t == PipelineTier::Ui)
-                    .count(),
+            let ui_left = Arc::new(AtomicUsize::new(
+                pipes.iter().filter(|d| d.tier == PipelineTier::Ui).count(),
             ));
             let t0 = Instant::now();
             let threads = warm_threads();
             for n in 0..threads {
                 let stop_flag = stop.clone();
                 let (modules, next_module) = (modules.clone(), next_module.clone());
-                let (stop, declared, next, left, ui_left) = (
-                    stop.clone(),
-                    declared.clone(),
-                    next.clone(),
-                    left.clone(),
-                    ui_left.clone(),
-                );
+                let (stop, queue, ui_left) = (stop.clone(), queue.clone(), ui_left.clone());
                 let cache = self.cache.clone();
+                let mark = mark.clone();
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
                     .spawn(move || {
+                        WARMING.set(true);
+                        let _mark = mark;
                         while let Some(m) = modules.get(next_module.fetch_add(1, Ordering::Relaxed))
                         {
                             if stop.load(Ordering::Relaxed) {
@@ -428,16 +848,28 @@ impl Pipes {
                             }
                             let _ = &**m;
                         }
+                        // One at a time in the driver: one thread keeps the
+                        // tiers in order, more would only queue behind it.
+                        if n > 0 && SERIAL.load(Ordering::Relaxed) {
+                            return;
+                        }
                         loop {
                             if stop.load(Ordering::Relaxed) {
                                 return;
                             }
-                            let i = next.fetch_add(1, Ordering::Relaxed);
-                            let Some((tier, p)) = declared.get(i) else {
+                            let Some((tier, p)) = queue.next() else {
                                 return;
                             };
-                            let _ = &**p;
-                            if *tier == PipelineTier::Ui
+                            let built = Instant::now();
+                            let _ = &*p;
+                            // Kept at once when it took long: whichever way
+                            // this process ends, the next need not repeat it.
+                            if built.elapsed() >= SLOW_BUILD
+                                && let Some(c) = &cache
+                            {
+                                crate::profile::uncounted(|| c.save());
+                            }
+                            if tier == PipelineTier::Ui
                                 && ui_left.fetch_sub(1, Ordering::AcqRel) == 1
                             {
                                 log::info!(
@@ -446,14 +878,19 @@ impl Pipes {
                                 );
                             }
                             // The last one built writes the cache back.
-                            if left.fetch_sub(1, Ordering::AcqRel) == 1 {
+                            if let Some(n) = queue.finished() {
                                 log::info!(
                                     "pipelines: {} built ahead in {:.1} ms on {threads} thread(s)",
-                                    declared.len(),
+                                    n,
                                     t0.elapsed().as_secs_f64() * 1e3
                                 );
                                 if let Some(c) = cache {
-                                    crate::profile::uncounted(|| c.save());
+                                    crate::profile::uncounted(|| {
+                                        c.write(true);
+                                        if c.keep {
+                                            c.ready.set();
+                                        }
+                                    });
                                 }
                                 return;
                             }
@@ -474,11 +911,16 @@ impl Pipes {
         }
         PipeKeeper {
             stop,
+            look,
             cache: self.cache,
             pipes,
         }
     }
 }
+
+/// A pipeline that took this long is written to the cache as soon as it is
+/// built, not with the rest at the end.
+const SLOW_BUILD: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// How many threads build the pipelines ahead. A pipeline's build is mostly
 /// the driver compiling its shaders, which runs on the calling thread, so a
@@ -506,16 +948,35 @@ fn warm_threads() -> usize {
 pub(crate) struct PipeKeeper {
     stop: Arc<AtomicBool>,
     cache: Option<Arc<Cache>>,
-    pipes: Vec<(PipelineTier, Pipe)>,
+    /// The window's picture mode, which the warm-up reads ([`Queue`]).
+    look: Arc<AtomicU8>,
+    pipes: Vec<Declared>,
 }
 
 impl PipeKeeper {
-    /// How many of the declared pipelines up to `tier` are built, of how
-    /// many.
+    /// How much of the building of the declared pipelines up to `tier` is
+    /// done, of how much ([`build_weight`]): equal once every one is built.
     pub(crate) fn built(&self, tier: PipelineTier) -> (usize, usize) {
-        let of_tier = || self.pipes.iter().filter(|(t, _)| *t <= tier);
-        let built = of_tier().filter(|(_, p)| p.is_built()).count();
-        (built, of_tier().count())
+        let mut sum = (0, 0);
+        let look = Look::from_u8(self.look.load(Ordering::Relaxed));
+        for d in self.pipes.iter().filter(|d| d.tier_in(look) <= tier) {
+            sum.0 += if d.pipe.is_built() { d.weight } else { 0 };
+            sum.1 += d.weight;
+        }
+        sum
+    }
+
+    /// The window draws in `look` from here on: its pipelines count into
+    /// their tiers and the warm-up takes them ahead of the other modes'.
+    pub(crate) fn prefer(&self, look: Look) {
+        self.look.store(look as u8, Ordering::Relaxed);
+    }
+
+    /// What the cache still has to be filled for
+    /// ([`crate::Renderer::pipeline_needs`]).
+    pub(crate) fn needs(&self) -> Option<String> {
+        let c = self.cache.as_ref()?;
+        (!c.file.is_file() || !c.ready.is_set()).then(|| c.ready.needs.clone())
     }
 }
 
@@ -565,6 +1026,96 @@ pub fn stop_pipeline_warmup() {
 
 #[cfg(test)]
 mod tests {
+    /// The launcher's window opens on no cache, the preparing process fills
+    /// the file, and the window's close keeps what is there.
+    #[test]
+    fn a_closing_window_keeps_a_fuller_cache_another_process_wrote() {
+        use super::others_hold_more;
+        let at = |s| Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(s));
+        let full = Some((6_670_030, at(20)));
+        assert!(others_hold_more(None, full, 31_947));
+        assert!(others_hold_more(Some((31_947, at(10))), full, 31_947));
+        // Nobody else wrote: a new driver's cache may be the smaller one.
+        assert!(!others_hold_more(full, full, 31_947));
+        // This process holds more, or the file has gone.
+        assert!(!others_hold_more(None, full, 7_000_000));
+        assert!(!others_hold_more(full, None, 31_947));
+    }
+
+    /// The warm-up gives way: with the lock held and both waiting, a frame
+    /// is served first, whichever asked first.
+    #[test]
+    fn a_waiting_frame_goes_before_the_warm_up() {
+        use std::sync::{Condvar, Mutex, mpsc};
+        static Q: super::DriverQueue = super::DriverQueue {
+            state: Mutex::new(super::DriverState {
+                held: false,
+                frames_waiting: 0,
+            }),
+            freed: Condvar::new(),
+        };
+        let held = Q.lock(true);
+        let (tx, rx) = mpsc::channel();
+        let ahead = {
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let _g = Q.lock(true);
+                tx.send("warm-up").unwrap();
+            })
+        };
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let frame = std::thread::spawn(move || {
+            let _g = Q.lock(false);
+            tx.send("frame").unwrap();
+        });
+        while Q.state.lock().unwrap().frames_waiting == 0 {
+            std::thread::yield_now();
+        }
+        drop(held);
+        assert_eq!(rx.recv().unwrap(), "frame");
+        assert_eq!(rx.recv().unwrap(), "warm-up");
+        ahead.join().unwrap();
+        frame.join().unwrap();
+    }
+
+    /// The needs a window names reach the preparing process whole, and a
+    /// mark counts for the same needs alone.
+    #[test]
+    fn a_ready_mark_answers_for_its_own_needs() {
+        let dir = std::env::temp_dir().join(format!("legaia-ready-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("key.bin");
+        let format = wgpu::TextureFormat::Bgra8Unorm;
+        let mark = super::ReadyMark::new(&cache, format, "Card (Vulkan backend, driver 1)");
+        assert_eq!(
+            super::split_needs(&mark.needs),
+            Some((format, "Card (Vulkan backend, driver 1)"))
+        );
+        assert!(!mark.is_set());
+        mark.set();
+        assert!(mark.is_set());
+        let newer = super::ReadyMark::new(&cache, format, "Card (Vulkan backend, driver 2)");
+        assert!(!newer.is_set());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A start that ended under its warm-up leaves its mark; an orderly end
+    /// takes it away.
+    #[test]
+    fn a_warming_mark_stands_until_the_warm_up_ends() {
+        let dir = std::env::temp_dir().join(format!("legaia-warming-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("key.bin");
+        let (crashed, stood) = super::WarmingMark::set(&cache);
+        assert!(!stood);
+        std::mem::forget(crashed);
+        let (next, stood) = super::WarmingMark::set(&cache);
+        assert!(stood);
+        drop(next);
+        assert!(!super::WarmingMark::set(&cache).1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn only_an_nvidia_driver_takes_its_pipelines_one_at_a_time() {
         if std::env::var_os("LEGAIA_DIAG_PIPELINE_SERIAL").is_some() {

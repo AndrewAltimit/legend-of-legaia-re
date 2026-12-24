@@ -25,6 +25,8 @@ pub(super) struct BattleGhostUpload {
     /// The actor slot it trails.
     pub seat: usize,
     pub mesh: UploadedVramMesh,
+    /// The body's untextured prims at the ghost's pose, under the same word.
+    pub color_mesh: Option<UploadedColorMesh>,
     pub model: Mat4,
     /// The ghost's historical position and the live body's, for the eye push.
     pub ghost_pos: [f32; 3],
@@ -37,6 +39,9 @@ pub(super) struct BattleGhostUpload {
     /// The mesh stands where the GTE puts it (PSX mode, as the live body's):
     /// world space already, drawn through the camera alone.
     pub exact: bool,
+    /// Broken by the shatter renderer (`BattleGhostDraw::shatter`), whose
+    /// cue takes the walk's weight as stored (`battle_afterimage::ghost_ir0`).
+    pub shattered: bool,
 }
 
 /// The frame's skinned and re-posed meshes, owned by the frame.
@@ -90,12 +95,13 @@ impl PlayWindowApp {
         // laid out against the target's size.
         let display_w = self.screen_display_w();
         self.fit_frame_target();
-        let (w, h) = self
+        let r = self
             .win
             .renderer
             .as_ref()
-            .expect("render gate: renderer present")
-            .surface_size();
+            .expect("render gate: renderer present");
+        r.set_texel_ties(!self.retail_session());
+        let (w, h) = r.surface_size();
         // The 3D pass draws into the 2D stage rect at the stage's 4:3,
         // so it lines up with every stage-anchored draw at any window
         // size (`scene_viewport_for`); the browser canvas is a stage.
@@ -128,23 +134,6 @@ impl PlayWindowApp {
         } else {
             r.set_scene_viewport(scene_viewport);
             r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
-        }
-        // Upload (or drop) the opdeene "It was the Seru." caption sprite
-        // atlas to track World state. The caption image is present only
-        // while opdeene is loaded and never changes, so upload it once on
-        // first sight and drop it when the scene clears it (scene change).
-        // Disjoint fields: `r` borrows `win.renderer`, the image lives under
-        // `session`, the cache is `caption_atlas`.
-        if self.caption_atlas.is_none()
-            && let Some(cap) = self.session.host.world.cutscene.caption.as_ref()
-        {
-            match r.upload_sprite_atlas(&cap.rgba, cap.width, cap.height) {
-                Ok(atlas) => self.caption_atlas = Some((atlas, cap.width, cap.height)),
-                Err(e) => log::warn!("caption atlas upload: {e:#}"),
-            }
-        } else if self.caption_atlas.is_some() && self.session.host.world.cutscene.caption.is_none()
-        {
-            self.caption_atlas = None;
         }
         self.stage_grade_and_cull(r, cutscene_cam);
         // World-map mode frames the loaded map with the
@@ -570,13 +559,33 @@ impl PlayWindowApp {
             let (vlocal, voids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
             let (clocal, coids) = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw);
             use legaia_render_kernels::shatter::{
-                SweepFrame, shatter_color_mesh, shatter_vram_mesh,
+                FieldShardPlace, SweepFrame, shatter_color_mesh, shatter_vram_mesh,
             };
-            // The browser page's NPC shards measure along each object's
-            // own axes too (`field_actors::shatter`).
-            let model = |_| SweepFrame::MODEL;
-            let vmesh = shatter_vram_mesh(&vlocal, &voids, &input, &bones, true, model);
-            let cmesh = shatter_color_mesh(&clocal, &coids, &input, &bones, true, model);
+            // The sweep and the depth window measure through the retail
+            // camera, on a clean frame too, as the browser page's do
+            // (`field_actors::shatter`).
+            let placed = |ids: &[u32]| {
+                let place =
+                    legaia_render_kernels::gte::ActorGtePlace::new(&self.last_frame_field_view?);
+                let p = w.field_npc_drawn_pose(d.slot, d.spawn)?;
+                let angles = [p.pitch, p.yaw, p.roll];
+                Some(FieldShardPlace::new(
+                    &place, p.pos, angles, p.scale, &bones, ids,
+                ))
+            };
+            let (vplace, cplace) = (placed(&voids), placed(&coids));
+            let vsweep = |o| vplace.as_ref().map_or(SweepFrame::MODEL, |p| p.sweep(o));
+            let csweep = |o| cplace.as_ref().map_or(SweepFrame::MODEL, |p| p.sweep(o));
+            let mut vmesh = shatter_vram_mesh(&vlocal, &voids, &input, &bones, true, vsweep);
+            let mut cmesh = shatter_color_mesh(&clocal, &coids, &input, &bones, true, csweep);
+            if let Some(p) = &vplace {
+                let mesh = (&vlocal.positions[..], &vlocal.indices[..], &voids[..]);
+                p.window(&mut vmesh.positions, mesh, &input);
+            }
+            if let Some(p) = &cplace {
+                let mesh = (&clocal.positions[..], &clocal.indices[..], &coids[..]);
+                p.window(&mut cmesh.positions, mesh, &input);
+            }
             let vm = (!vmesh.indices.is_empty())
                 .then(|| {
                     r.upload_vram_mesh(
@@ -738,6 +747,13 @@ impl PlayWindowApp {
                 self.session.frame_draw_mode(),
                 retail_camera,
                 self.overworld_curve_scale(cutscene_cam),
+            ),
+            legaia_engine_world_views::field_view_window::long_reach(
+                &self.session.host.world,
+                self.session.frame_draw_mode(),
+                &self.session.camera,
+                self.field_debug_camera,
+                self.view_widen(),
             ),
         );
         // The GTE's register limits (`camera_frame::gte_saturation`), read
@@ -1578,6 +1594,19 @@ pub(crate) fn body_link_walks(
     Option<legaia_engine_render::LinkWalk>,
     Option<legaia_engine_render::LinkWalk>,
 ) {
+    body_link_walks_in(tmd, raw, None)
+}
+
+/// [`body_link_walks`] of a battle body whose objects link in the order of
+/// `channels` (`battle_draws::battle_object_draw_order`).
+pub(crate) fn body_link_walks_in(
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    channels: Option<&[u32]>,
+) -> (
+    Option<legaia_engine_render::LinkWalk>,
+    Option<legaia_engine_render::LinkWalk>,
+) {
     use std::hash::{Hash, Hasher};
     type Walks = (
         Option<legaia_engine_render::LinkWalk>,
@@ -1599,12 +1628,13 @@ pub(crate) fn body_link_walks(
             .and_then(|b| b.get(..o.primitives_byte_size))
             .hash(&mut h);
     }
+    channels.hash(&mut h);
     let key = h.finish();
     WALKS.with_borrow_mut(|walks| {
         if let Some(w) = walks.get(&key) {
             return w.clone();
         }
-        let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk(tmd, raw);
+        let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk_in(tmd, raw, channels);
         let w = match legaia_engine_render::LinkWalk::halves(&t, &c, total) {
             Some((t, c)) => (Some(t), Some(c)),
             None => (None, None),

@@ -9,20 +9,13 @@
   Rebuild the decompressed scene script with the record resized, fix the five kinds of offset the resize disturbs in one pass, recompress, and require the result to fit the asset's original on-disc footprint. If it does not fit, the scene is left vanilla. The disc never grows.
 </div>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+<section class="doc-section" id="what-for">
+  <h2>What it is for</h2>
+  <p>This is tier D, number 4 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 4 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
     <dt>Lets you change</dt><dd>Anything whose edit changes a script record's length: a scene-transition door's destination, whose name is stored inline, or a block of new instructions inserted into a script</dd>
-    <dt>Costs first</dt><dd>The scene script container's full layout - every table, length and jump delta that encodes a position - and an engine that rebuilds them all. The result is still bounded by the original compressed footprint; a scene that does not fit stays unedited</dd>
+    <dt>Needs first</dt><dd>The scene script container's full layout - every table, length and jump delta that encodes a position - and an engine that rebuilds them all. The result is still bounded by the original compressed footprint; a scene that does not fit stays unedited</dd>
     <dt>Beyond tier C</dt><dd><a href="c-field-vm-operands.html">Tier C</a> overwrites an operand with one of the same size. It cannot re-point a door at a destination with a longer name, and it cannot add an instruction</dd>
-    <dt>Target</dt><dd>A record of a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (its script-and-data bundle) whose length changes - the <code>0x3F</code> scene-transition's inline destination name, or an inserted block of instructions</dd>
-    <dt>Engine</dt><dd><code>legaia_scene_formats::man_edit</code> - rebuild, resize, fix every disturbed offset</dd>
-    <dt>Fix-ups</dt><dd>Partition tables &middot; partition-2 record-offset table &middot; the <code>u24</code> length at <code>+0x28</code> &middot; intra-record jump deltas &middot; the external descriptor size word</dd>
-    <dt>Bound</dt><dd>Recompressed stream must fit the asset footprint; otherwise the scene is skipped</dd>
-    <dt>Mods</dt><dd><code>--doors</code> &middot; <code>--starting-items</code> (variant: splice)</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - oracles re-decode every relocated scene and walk its scripts</dd>
-    <dt>Oracles</dt><dd><code>door_patch_real.rs</code> &middot; <code>starting_bag_real.rs</code></dd>
   </dl>
 </section>
 
@@ -33,12 +26,12 @@
     <svg viewBox="0 0 880 150" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Before: records, the door record, later records. After: the door record is longer and the later records are shifted; five classes of offset are fixed up">
       <title>A record grows; offset tables and deltas are fixed in one rebuild</title>
       <style>
-        .rl-lab  { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .rl-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
         .rl-rec  { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; }
         .rl-edit { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.4; }
         .rl-grow { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 3 2; }
-        .rl-seg  { font: 11px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .rl-fx   { font: 11px var(--font-body), sans-serif; fill: var(--warn); }
+        .rl-seg  { font: 12.5px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
+        .rl-fx   { font: 12.5px var(--font-body), sans-serif; fill: var(--warn); }
       </style>
       <text x="20" y="42" class="rl-lab">before</text>
       <rect x="90"  y="22" width="150" height="36" class="rl-rec"/>
@@ -82,6 +75,19 @@
   <p>Relocation composes with the same-size tiers because they leave descriptor offsets fixed: a relocation pass runs on the stable footprint the <a href="c-field-vm-operands.html#budget">tier-C budget</a> is read from.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>Facts and tests</h2>
+  <dl class="kv">
+    <dt>Target</dt><dd>A record of a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (its script-and-data bundle) whose length changes - the <code>0x3F</code> scene-transition's inline destination name, or an inserted block of instructions</dd>
+    <dt>Engine</dt><dd><code>legaia_scene_formats::man_edit</code> - rebuild, resize, fix every disturbed offset</dd>
+    <dt>Fix-ups</dt><dd>Partition tables &middot; partition-2 record-offset table &middot; the <code>u24</code> length at <code>+0x28</code> &middot; intra-record jump deltas &middot; the external descriptor size word</dd>
+    <dt>Bound</dt><dd>Recompressed stream must fit the asset footprint; otherwise the scene is skipped</dd>
+    <dt>Mods</dt><dd><code>--doors</code> &middot; <code>--starting-items</code> (variant: splice)</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - oracles re-decode every relocated scene and walk its scripts</dd>
+    <dt>Oracles</dt><dd><code>door_patch_real.rs</code> &middot; <code>starting_bag_real.rs</code></dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <table>
@@ -111,9 +117,9 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="index.html">Series index &middot; the ladder</a>
+    <a href="index.html">All seven tiers</a>
     <a href="../../formats/man-relocation.html">MAN relocation</a>
-    <a href="../../subsystems/script-vm.html">Field / event script VM</a>
+    <a href="../../subsystems/script-vm.html">Field VM</a>
     <a href="c-field-vm-operands.html">Tier C &middot; field-VM bytecode</a>
     <a href="e-rodata-gap-code.html">Tier E &middot; rodata-gap code</a>
   </div>

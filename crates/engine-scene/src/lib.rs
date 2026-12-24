@@ -13,7 +13,6 @@ pub mod battle_overlay_readers;
 pub mod cd_dma;
 pub mod clut_walk_anim;
 pub mod coplanar_draws;
-pub mod cutscene_caption;
 pub mod expansion_map;
 pub mod field_env;
 pub mod field_ground;
@@ -32,6 +31,7 @@ pub mod scene_assembly;
 pub mod scene_assets;
 pub mod scene_bundle;
 pub mod scene_resources;
+pub mod sea_apron;
 pub mod stream_file;
 pub mod vfs;
 

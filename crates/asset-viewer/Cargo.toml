@@ -12,6 +12,8 @@ path = "src/main.rs"
 anyhow.workspace = true
 glam.workspace = true
 clap.workspace = true
+# The platform cache folder, for the pipeline cache shared with the game.
+dirs.workspace = true
 env_logger.workspace = true
 legaia-engine-audio.workspace = true
 legaia-engine-core.workspace = true
@@ -27,6 +29,8 @@ psx-vab.workspace = true
 psx-seq.workspace = true
 legaia-container-formats.workspace = true
 legaia-disc-audit.workspace = true
+legaia-actor-formats.workspace = true
+legaia-engine-battle.workspace = true
 legaia-engine-battle-vm.workspace = true
 legaia-engine-dialog.workspace = true
 legaia-engine-field.workspace = true
@@ -38,6 +42,9 @@ legaia-ui-formats.workspace = true
 log.workspace = true
 # The window icon (`window_icon_rgba`): Legaia Explorer's PNG, decoded.
 png.workspace = true
+# The remembered window and entry (`remember`).
+serde.workspace = true
+serde_json.workspace = true
 winit.workspace = true
 # The double-click first-run dialog (`first_run`): a desktop message box
 # and folder picker (xdg-desktop-portal / zenity on Linux, no GTK link),
@@ -55,3 +62,6 @@ libc.workspace = true
 # (`legaia_app_theme::win_icon`; a no-op for every other target).
 [build-dependencies]
 legaia-app-theme.workspace = true
+
+[lints]
+workspace = true

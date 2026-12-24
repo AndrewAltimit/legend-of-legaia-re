@@ -84,8 +84,11 @@ things for the masters already running:
 
 The port's part tick runs after the walker. It therefore keeps the slots the walk
 opened on, and a late spawn stands the pool back on them, seats, and runs the
-walk again (`Pool::rewind_walk`, `Pool::rewalk`); the children the walk had
-already seeded keep their words. Spoon's healing sparkles (PROT 0919, effects
+walk again (`Pool::rewind_walk`, `Pool::rewalk`). The mirror words the walk had
+drawn are dealt again in the order the new walk asks for them, so an older
+master's child can trade its flip with the new master's. A second spawn of the
+same frame joins the same walk, on a pool that was empty as on a running one:
+the paired puffs of the `0x8D` film take their words sweep by sweep across both. Spoon's healing sparkles (PROT 0919, effects
 from a looping record) and Stone Circle's dust both show it. Their films read
 `exact` `1.0000` and `.9998` on retail's steps and words, against `.9992` and
 `.9984` with the spawn's master walked alone. Grade `disassembly` + `capture`.

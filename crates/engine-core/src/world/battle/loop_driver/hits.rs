@@ -3,6 +3,7 @@
 //! and juggle window, combo totals and the melee impact cue.
 
 use super::*;
+use crate::world::actors::battle_anim::NodeWalkGates;
 
 /// Character-record `+0xF8` bit `0x1000`: accessory passive `0x2C` Arts
 /// Power (War Soul), which lifts an Art hit's `13/10` to `14/10`
@@ -159,7 +160,7 @@ impl World {
     pub(in crate::world) fn tick_battle_hit_events(&mut self) {
         self.begin_battle_hit_pass();
         for i in 0..self.actors.len() {
-            self.tick_battle_hit_events_seat(i);
+            self.tick_battle_hit_events_seat(i, None);
         }
     }
 
@@ -185,8 +186,12 @@ impl World {
     /// Returns every seat's commit count from just before the walk's first
     /// step able to commit, or `None` when the walk took no such step and so
     /// landed no commit, which is nearly every seat on nearly every tick.
-    pub(in crate::world) fn tick_battle_hit_events_seat(&mut self, i: usize) -> Option<Vec<u32>> {
-        let commits_before = self.tick_battle_hit_events_for(i)?;
+    pub(in crate::world) fn tick_battle_hit_events_seat(
+        &mut self,
+        i: usize,
+        outgoing: Option<(i16, NodeWalkGates)>,
+    ) -> Option<Vec<u32>> {
+        let commits_before = self.tick_battle_hit_events_for(i, outgoing)?;
         // Retail runs this walk inside actor `i`'s own anim tick, so a
         // commit it lands on `i` itself or on a seat whose tick comes
         // later in the pass is that seat's own-tick commit - walked
@@ -212,7 +217,19 @@ impl World {
     /// of actor `i`'s committed clip and its event-path commit. Only
     /// [`Self::resolve_hit_event`] and the boundary commit can land a clip
     /// commit, so the seats' counts are read ahead of the first of them.
-    fn tick_battle_hit_events_for(&mut self, i: usize) -> Option<Vec<u32>> {
+    ///
+    /// `outgoing` carries the clip's walk frame when its effect and cue walks
+    /// are still owed: retail makes them between the hit walk and the cut
+    /// (`0x800478B8` / `0x800478E4` ahead of `0x80047A3C`), so a record or cue
+    /// due on the cut's own pass fires on the clip that authored it
+    /// (`kor_approach_m165_07070909`: clip `7`'s third cue on frame `11`, cut
+    /// at frame `12`).
+    // PORT: FUN_80047430 (`0x800478A8..0x800478E8` ahead of the cut at `0x80047A3C`)
+    fn tick_battle_hit_events_for(
+        &mut self,
+        i: usize,
+        outgoing: Option<(i16, NodeWalkGates)>,
+    ) -> Option<Vec<u32>> {
         use legaia_engine_battle_vm::battle_action::{
             ActorFlags, event_commit_due, hit_event_admits,
         };
@@ -273,6 +290,14 @@ impl World {
         if staged_behind && event_commit_due(&src.event_frames, four_slot, src.event_lock, frame) {
             if commits_before.is_none() {
                 commits_before = Some(self.battle_clip_commit_counts());
+            }
+            if let Some((walk, gates)) = outgoing {
+                if gates.hits_and_effects {
+                    self.step_actor_effect_script(i, walk);
+                }
+                if gates.cues {
+                    self.step_actor_anim_cues(i, walk);
+                }
             }
             // The cut takes the entry's `+0x0E` displacement pro-rated by
             // how far the clip got - no HP test on this path, unlike the
@@ -1286,6 +1311,38 @@ impl World {
         a.move_state.world_z = a.move_state.world_z.wrapping_add(dz as i16);
     }
 
+    /// The effect-script and cue walks a bit-0 cut's own tick makes on the
+    /// clip it is leaving. The stage is installed here ahead of the seat's
+    /// slice, which then skips the pass's advance; retail's tick advances
+    /// that clip once more and walks its records on the advanced cursor
+    /// (`0x80047764`, `0x800478B8`, `0x800478E4`) before the cut at
+    /// `0x80047A3C`. PROT 0941's arm 2 cuts the thief's walk to idle on the
+    /// pass its cycle opens, and the footfall due on that pass sounds
+    /// (`jou_kemaro_v3_steal`: ring cues `0x327` and `0x10` on one frame).
+    /// Needs the pass's own length, so only on retail's cadence. A clip held
+    /// past its end has had its walks.
+    // PORT: FUN_80047430 (`0x800478A8..0x800478E8` ahead of the bit-0 cut)
+    pub(in crate::world) fn walk_outgoing_clip(&mut self, slot: usize) {
+        if !self.toggles.battle_sm_frame_cadence {
+            return;
+        }
+        let slowed = self.battle_seat_slowed_idle(slot);
+        let vsyncs = self.battle.anim_pass_vsyncs.max(1);
+        let Some(frame) = self.actors.get(slot).and_then(|a| {
+            let p = a.battle_animation.as_ref().filter(|p| !p.finished())?;
+            Some(p.frame_after_vsyncs(a.battle.anim_rate, slowed, vsyncs))
+        }) else {
+            return;
+        };
+        let gates = self.battle_node_walk_gates();
+        if gates.hits_and_effects {
+            self.step_actor_effect_script(slot, frame);
+        }
+        if gates.cues {
+            self.step_actor_anim_cues(slot, frame);
+        }
+    }
+
     /// Commit the byte staged on `slot` under the `+0x1DC` bump: bit 0 cuts
     /// the playing clip at once, a one-shot parked on its last frame included
     /// (Lu's `0x0E` holds there until PROT 0960's arm 4 stages `0x0C` over
@@ -1293,6 +1350,7 @@ impl World {
     /// `+0x0E` ([`Self::outgoing_clip_cut`]).
     // PORT: FUN_80047430 (`0x800478EC..0x80047A40`, the bit-0 cut)
     pub(in crate::world) fn commit_bumped_clip(&mut self, slot: usize) {
+        self.walk_outgoing_clip(slot);
         let cut = self.outgoing_clip_cut(slot);
         let commits = |w: &Self| w.actors.get(slot).map(|a| a.battle_clip_commits);
         let before = commits(self);

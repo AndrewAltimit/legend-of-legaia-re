@@ -628,6 +628,7 @@ pub(super) fn pad_walk(
     let mut since = 0u32;
     // A fight's intro held the player since the walk last made progress.
     let mut fight_in_stall = false;
+    path_planner::AFTER_FIGHT.with(|a| a.set(false));
     let mut planned_from = None;
     // Wedge exits this walk has headed for ([`unwedge`]).
     let mut unwedged = 0usize;
@@ -761,8 +762,15 @@ pub(super) fn pad_walk(
                     break;
                 }
             }
+            // The return puts the shipped walls back and the entry script
+            // paints the story's over them on the field's first tick: a
+            // route planned ahead of it goes round a wall that is not there
+            // (`map03`'s way south, cleared on `0x378`).
+            session.host_pad(0);
+            let _ = session.tick();
             pad_field_heal(session, 500);
             pad_field_repel(session, 500);
+            path_planner::AFTER_FIGHT.with(|a| a.set(true));
             planned_from = None;
             path.clear();
             since = 0;
@@ -905,6 +913,7 @@ pub(super) fn pad_walk(
                 }
             }
             planned_from = Some(cell);
+            path_planner::AFTER_FIGHT.with(|a| a.set(false));
         }
         // The next step is onto a pad that forks on a clock flag, and the
         // route wants the phase the clock is not in, or one that will end

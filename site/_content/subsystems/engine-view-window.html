@@ -1,0 +1,116 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; drawn area and camera</div>
+  <h1>Drawn area and camera</h1>
+  <p class="lede">The original game draws only the part of a scene that its fixed camera can see. The port lets the player pull the camera back, turn it and tilt it, so it has to decide again which part to draw and when the player's camera settings apply. This page explains both decisions, and what happens to them while a script controls the camera.</p>
+</header>
+
+<section class="doc-section" id="the-visible-tile-crop-follows-the-framing">
+  <h2>Visible-tile crop and framing</h2>
+  <p>Retail does not draw a field scene's whole map. The render library walks only the cells the camera's visible tile window reaches, and each region record sizes that window for retail's own frustum. The window limits the ground to what the frame shows. It also leaves out what retail's camera was not meant to see: scenery between the lens and the player past the window's near edge, and the placed objects of another walk region.</p>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three plan views of the same scene. Under the retail camera only the tile window in front of the camera is drawn. With the Far preset the camera stands further back and the window grows. With a free camera the window is dropped and the whole walk region is drawn, but never the neighbouring region.">
+      <defs><marker id="vw-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="10" y="10" width="276" height="316" rx="6"/>
+      <text class="dg-label dg-start" x="24" y="36">Retail camera</text>
+      <rect class="dg-node" x="34" y="50" width="202" height="166" rx="3"/>
+      <rect class="dg-node" x="242" y="50" width="32" height="166" rx="3" stroke-dasharray="3 3"/>
+      <rect class="dg-node-accent" x="80" y="96" width="110" height="70" rx="2"/>
+      <circle cx="135" cy="130" r="6" fill="var(--ok)"/>
+      <circle cx="135" cy="214" r="7" fill="var(--warn)"/>
+      <path class="dg-edge" d="M135 206 L138 140" marker-end="url(#vw-arrow)"/>
+      <text class="dg-sub dg-start" x="24" y="272">drawn: the original window</text>
+      <rect class="dg-group" x="302" y="10" width="276" height="316" rx="6"/>
+      <text class="dg-label dg-start" x="316" y="36">Far or Farther</text>
+      <rect class="dg-node" x="326" y="50" width="202" height="166" rx="3"/>
+      <rect class="dg-node" x="534" y="50" width="32" height="166" rx="3" stroke-dasharray="3 3"/>
+      <rect class="dg-node-accent" x="354" y="78" width="146" height="104" rx="2"/>
+      <circle cx="427" cy="130" r="6" fill="var(--ok)"/>
+      <circle cx="427" cy="240" r="7" fill="var(--warn)"/>
+      <path class="dg-edge" d="M427 232 L430 140" marker-end="url(#vw-arrow)"/>
+      <text class="dg-sub dg-start" x="316" y="272">drawn: the window grows</text>
+      <rect class="dg-group" x="594" y="10" width="276" height="316" rx="6"/>
+      <text class="dg-label dg-start" x="608" y="36">Free view, F3</text>
+      <rect class="dg-node" x="618" y="50" width="202" height="166" rx="3"/>
+      <rect class="dg-node" x="826" y="50" width="32" height="166" rx="3" stroke-dasharray="3 3"/>
+      <rect class="dg-node-accent" x="624" y="58" width="190" height="150" rx="2"/>
+      <circle cx="719" cy="130" r="6" fill="var(--ok)"/>
+      <circle cx="802" cy="196" r="7" fill="var(--warn)"/>
+      <path class="dg-edge" d="M802 188 L722 140" marker-end="url(#vw-arrow)"/>
+      <text class="dg-sub dg-start" x="608" y="272">the whole walk region</text>
+      <circle cx="34" cy="296" r="6" fill="var(--ok)"/>
+      <text class="dg-sub dg-start" x="48" y="301">player</text>
+      <circle cx="326" cy="296" r="7" fill="var(--warn)"/>
+      <text class="dg-sub dg-start" x="342" y="301">camera</text>
+      <rect class="dg-node" x="614" y="284" width="26" height="20" rx="3" stroke-dasharray="3 3"/>
+      <text class="dg-sub dg-start" x="650" y="299">other region, not drawn</text>
+    </svg>
+    <figcaption>A scene from above. The blue area is drawn. The box around it is the walk region the player is in, and the dashed box is the region stored next to it in the same map.</figcaption>
+  </figure>
+  <p>The policy (<code>field_view_window::crop_framing</code>) has three arms:</p>
+  <dl class="kv stack terms">
+    <dt>Retail framing</dt><dd>The <code>Retail</code> preset with the knobs at identity, or a scripted shot: retail's window, as retail crops it. Every <code>retail-compare</code> capture is in this arm.</dd>
+    <dt>A distance preset alone</dt><dd><code>Far</code> / <code>Farther</code>, knobs at identity: the camera keeps retail's angles from further back, so the frame covers retail's ground scaled about the focus. The crop walks the window grown by the preset's scale plus one tile (<code>engine-scene::field_view_window::widened_window</code>), and the actor cull tests the same grown window. The far edge then reaches past the frame, so no black edge appears, and the near edge still excludes objects close to the lens.</dd>
+    <dt>A re-aimed view</dt><dd>Drag, tilt, wheel zoom, <code>F3</code>: the window no longer matches what the frame covers, so it is removed (<code>field_view_window::REGION_ONLY_WINDOW</code>) and the latched walk region alone bounds the crop.</dd>
+  </dl>
+  <h3 id="crop-default-view">Crop in the default view</h3>
+  <p>The second case is the default view, and it needs the crop as well. Without it, objects that retail's window leaves out are drawn. In <code>rikuroa</code>'s cave (Mt. Rikuroa, the stretch Noa walks alone), a stalactite of terrain cell <code>(65, 104)</code>, fifteen rows toward the lens from the first rockfall's tile, would fill the frame while that rockfall's record holds the player.</p>
+  <p>The mountain's sky shell, the placed object anchored at <code>(68, 77)</code> in the outdoor region, would show as a grey sheet across the cave path. A retail film of the same walk shows neither.</p>
+  <p>The second cave, entered through the cliff opening at tile <code>(117, 80)</code>, is a larger example. The eye is pulled back past the mountain's cliff backdrop panel (placed object at <code>(13376, 12608)</code>, outside the cave's walk region <code>[86, 104, 126, 125]</code>), so without the crop the frame would be a wall of cliff texture with the player behind it. Retail's actor cull drops that panel while the cave's box is latched, and so does the widened crop.</p>
+  <p class="provenance">Both cases are pinned by <code>engine-session/tests/rikuroa_cave_far_crop_disc.rs</code>.</p>
+  <h3 id="crop-walk-region">Walk region</h3>
+  <p>Retail tests the walk region separately from the window:</p>
+  <ul class="bullets">
+    <li>the decoration pass checks each cell against the latched box (<code>0x1F800384..87</code>) before the window (<code>FUN_801F7088</code>, <code>0x801F74DC..0x801F7540</code>);</li>
+    <li>the pass prologue clamps the ground emitter's window to the box;</li>
+    <li>the actor cull <code>FUN_801D79E8</code> drops an actor outside it.</li>
+  </ul>
+  <p>A <code>.MAP</code> grid keeps a scene's sub-areas side by side, so a free view that drew the whole map would show rooms that retail does not draw from the player's position. In <code>uru</code>, for example, the three coloured ring-tunnel sub-areas (regions <code>3</code>, <code>4</code> and <code>7</code>) would appear around the village's region <code>9</code>.</p>
+  <p class="provenance">Pinned by <code>engine-session/tests/uru_free_view_region_crop_disc.rs</code>.</p>
+  <h3 id="crop-near-reject">Near reject of placed objects</h3>
+  <p>The placed-object near reject also depends on the camera position (<code>field_view_window::retail_vantage</code>, which also counts a scripted shot and a battle frame as retail's): it drops a whole placed object by its origin's depth, and under a swung, tilted or zoomed follow camera that origin can be behind the lens while a ground slab fills the view (<a href="renderer.html#rejects">renderer: the placed-object near reject</a>). The per-primitive near reject and the GPU span limit stay armed off the retail vantage.</p>
+</section>
+
+<section class="doc-section" id="a-scripted-shot-keeps-the-follow-knobs-out">
+  <h2>Follow settings during a scripted shot</h2>
+  <p>The distance preset, the orbit, the tilt and the wheel zoom affect the follow camera only. A shot staged by a script (field-VM op <code>0x45</code>) has its own framing, so the knobs are ignored while any script that holds the player has one staged (<code>World::scripted_shot_holds_camera</code>): a timeline, a spawned helper record, or an ordinary talk on the inline dialogue runner.</p>
+  <p>An example of the talk case is <code>suimon</code>'s Water Gate Controller. If its key-use shots (<code>H</code> 744 and 872) took the <code>Far</code> preset's depth as follow frames do, the camera would pull back past the scene's edge. A retail capture frames the gate towers edge to edge.</p>
+  <p class="provenance">Pinned by <code>engine-shell/tests/water_gate_issues.rs</code>.</p>
+  <h3 id="shot-hand-back">Return to the follow camera</h3>
+  <p>The follow camera comes back when the record lets the player go, whether or not it handed the shot back. Retail's ease does not test whether a shot is staged, so a talk or door that ends on its own shot leaves it in place until the player walks, and then eases away from it.</p>
+  <p>The port does the same. <code>Camera::release_unheld_shot</code> drops its focus latch when the record lets go, because a latch that stayed would freeze the follow camera on the shot for the rest of the scene (<a href="script-vm-internals.html#op-45">field VM: the <code>0x45</code> camera arm widths</a>).</p>
+  <p>The distance preset comes back gradually. If it returned in full on the first free frame, the <code>Far</code> preset would move the view abruptly when a talk ended (about 1100 units of eye travel in one frame after <code>koin4</code>'s P1[1]).</p>
+  <p><code>Camera::knob_blend</code> holds the preset at identity while a shot is held and brings it back one step per pass the follow ease runs, with the ease's own shift, so the pull-back and the move away from the shot are one motion. The orbit, the tilt and the wheel zoom are direct manipulation and are not blended. At the retail preset the blend scales identity, so the faithful frame is unchanged.</p>
+  <p class="provenance"><code>engine-session/tests/shot_hand_back_knob_ease_disc.rs</code>.</p>
+  <h3 id="preset-room">Scenery behind the retail camera</h3>
+  <p>The preset moves the eye back along its own sight line, through whatever stands behind the point where retail placed the lens. Retail does not show that scenery, because it is behind its camera. In <code>koin6</code>'s stairwell it is the next flight of stairs, whose underside would fill half the frame. In <code>koin3</code> it is a street lamp and a passer-by.</p>
+  <p>Both hosts measure the stretch once per displayed frame (<code>engine-world-views::preset_room::settle</code>). A grid of rays runs from the pulled-back eye, through the part of the picture retail shows, to retail's lens, and is tested against the static scenery the frame draws. The preset uses the largest share of its pull-back that leaves the rays clear, with a small allowance for a post or a roof corner.</p>
+  <p>The eye moves in within a few frames, moves back out once the way has stayed clear, and changes at once on a cut or a scene entry. An open scene keeps the whole preset, and the <code>Retail</code> preset measures nothing.</p>
+  <p class="provenance"><code>engine-shell/tests/preset_room_disc.rs</code>.</p>
+  <h3 id="follow-through-touch">Follow camera during a touch</h3>
+  <p>The follow camera also keeps following during a touch or a walk-on record that the walk itself starts. Retail's field tick reads the player's lock once, before the walk, for the follow ease, so the frame the player brushes a door or steps onto a stand-and-press tile is eased like any other; the port latches the lock at its walk gate for the same reason (<a href="../formats/encounter.html#camera-region-from-the-block-to-the-live-camera-compose-ease-snap">encounter format: from the block to the live camera</a>).</p>
+  <h3 id="menu-freezes-camera">Field camera under the pause menu</h3>
+  <p>Retail swaps the field overlay out for the menu's, so the follow ease, the edge clamp <code>FUN_801DAA50</code> and the anchor store <code>FUN_801DBE9C</code> do not run until it closes, and <code>Camera::tick_globals</code> writes nothing in <code>SceneMode::Menu</code>. If the non-zone writeback ran there, the focus would be set to the raw player position during the wipe and the edge clamp would be lost. In <code>suimon</code> the field would jump about 770 units sideways, past the map's edge.</p>
+  <p class="provenance"><code>web-play/tests/water_gate_menu_wipe.rs</code>.</p>
+</section>
+
+<section class="doc-section" id="the-crop-and-the-cull-hold-under-a-scripted-shot">
+  <h2>Crop and cull under a scripted shot</h2>
+  <p>The crop and the field actor cull both read the cull view the follow camera publishes: focus, region box, visible tile window (<code>engine-field::camera::event_routing</code>). Retail's cull <code>FUN_801D79E8</code> runs every frame against the scratchpad globals whatever wrote them, so the view is published while the zone follow camera composes and while a script owns the shot.</p>
+  <p>The view is not published on a free-roam frame before the follow camera's first compose, whose focus is not yet the one retail's globals would hold. The region box in the view is the world's latch (scratchpad <code>0x1F800384..87</code>, written at every re-centre), which a cutscene's scripted player moves keep current while the follow tick is not running.</p>
+  <ul class="bullets">
+    <li><strong>Cutscenes that take the camera first.</strong> If the view were published only while the follow camera was active, such a cutscene would have no crop and no cull for its whole length. <code>rikuroa</code>'s summit cutscene (<code>P2[48]</code>), reached on the arrival tick, would draw scenery from the slopes below the summit around the Genesis Tree, and every scripted actor wherever it was placed. <code>web-play/tests/rikuroa_summit_page.rs</code> checks the crop over the whole cutscene.</li>
+    <li><strong>Window of the shot.</strong> A shot is cropped by the window its record wrote. The entry script's install slice must therefore run before the arrival record. If it ran after, its window would replace the record's, and <code>town01</code>'s establishing pan would hide most of Rim Elm (<a href="cutscene.html">cutscene: the entry script's install slice runs before an arrival record</a>).</li>
+    <li><strong>Focus outside the latched box.</strong> A scripted shot is cropped even when its focus leaves the latched box. The follow camera removes the crop there, because the port can place the player where retail's box would not be. A shot has no such case, and retail's cell passes and cull test the box in force. The New Game opening starts this way. <code>opdeene</code> <code>P2[18]</code> aims its first shot at focus tile <code>(84, 95)</code>, past the box <code>(33, 0)..(73, 67)</code> its player moves latched, and the record's window reaches no cell the box holds. Retail draws only the crawl until the <code>+0x2B8</code> shot re-aims at the player (a per-vsync film from <code>title_attract</code> through New Game, and the box, window and focus of a state saved in the shot). Without the crop, pack mesh <code>37</code>'s panels from the map's far side would be drawn as the opening fade lifts. Pinned by <code>engine-session/tests/opdeene_first_shot_crop_disc.rs</code>.</li>
+    <li><strong>Positions not set by a door.</strong> These latch the region box at their own tile. <code>World::debug_seat_player</code> (the page's debug seat, <code>LEGAIA_SEAT</code>), <code>World::seat_player_at_tile_rescued</code> (<code>LEGAIA_START_TILE</code>) and <code>World::seat_player_at_tile</code> (the drivers' and tests' mid-scene seat) do so. Only a door arrival, <code>World::seat_player_on_arrival_tile</code>, keeps the box its destination's entry latched. A debug position that kept the entry's box would leave the focus outside it, which removes the crop, and the whole map would be drawn.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="renderer.html">Renderer</a>
+    <a href="field-locomotion.html">Field locomotion</a>
+    <a href="cutscene.html">Cutscenes</a>
+  </div>
+</section>

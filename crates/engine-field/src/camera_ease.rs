@@ -4,8 +4,8 @@
 //!
 //! PORT: FUN_801DA390
 //!
-//! One call per frame. It owns a single global (`_DAT_8007BCAC`, seeded to
-//! `0x3C` by the field initialiser) and moves it toward
+//! One call per frame. It owns a single global (`_DAT_8007BCAC`, which
+//! every field entry leaves at `0`) and moves it toward
 //! `scene_ctrl[+0x4A] - player[+0x16]`, where `scene_ctrl` is the MAN scene
 //! control block `_DAT_801C6EA4` and `player` the player actor `_DAT_8007C364`.
 //! The interesting part is the **step size**, which is not constant: while the
@@ -54,13 +54,18 @@
 //! view is a fidelity-mode decision, not a wiring one - the two disagree frame
 //! by frame and swapping silently changes camera feel.
 //!
-//! REF: FUN_801D6704 (seeds the global to `0x3C`), FUN_801DBA20 (the zone query
+//! REF: FUN_801D6704 (stores `0x3C`, which the MAN load `FUN_8003AEB0` it
+//! calls then zeroes), FUN_801DBA20 (the zone query
 //! that supplies the per-region camera preset), FUN_801D1BA0 (the `+0x16`
 //! footing glide)
 
-/// Value the per-scene field initialiser seeds `_DAT_8007BCAC` to
-/// (`FUN_801D6704`, `0x801D67B8`: `li v0,0x3c` / `sw v0,-0x4354(v1)`).
-pub const CAMERA_OFFSET_EASE_SEED: i32 = 0x3C;
+/// Value a field entry leaves in `_DAT_8007BCAC`. The field initialiser
+/// `FUN_801D6704` stores `0x3C` (`0x801D67B8`) and then calls the MAN load
+/// (`0x801D6DA8`), whose tail zeroes the word (`FUN_8003AEB0`,
+/// `sw zero,-0x4354(v0)` at `0x8003B4B0`) on every path, a fight's return
+/// included. The `0x3C` stands only while the scene loads, so no field frame
+/// reads it: every recorded arrival opens at `0`.
+pub const CAMERA_OFFSET_EASE_SEED: i32 = 0;
 
 /// Pad-word bit that suspends the easing entirely - the field input lock.
 ///

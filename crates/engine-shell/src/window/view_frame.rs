@@ -331,7 +331,7 @@ impl PlayWindowApp {
             }
             return Some(widescreen::psx_target(aspect, window));
         }
-        widescreen::frame_target(self.render_scale(), aspect, window)
+        widescreen::frame_target(self.quality_scale(self.render_scale()), aspect, window)
     }
 
     /// The layout of a frame drawn at the window's own size: the window's

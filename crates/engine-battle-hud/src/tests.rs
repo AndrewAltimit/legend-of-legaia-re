@@ -1557,3 +1557,41 @@ fn a_split_seat_is_named_as_the_installer_names_it_mid_action() {
         "Slime"
     );
 }
+
+/// A closing record that has landed is off the screen and still a row of the
+/// element list: the census counts it until the list is rebuilt, and a
+/// command surface's own list does not hold it.
+#[test]
+fn a_landed_closing_record_still_counts_among_the_linked_surfaces() {
+    use legaia_engine_battle_loop::battle_state::ActionHudClose;
+    use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
+    let mut w = battle_world(3);
+    let mut glide = LogLaunch::new(true);
+    glide.elapsed = glide.total;
+    assert!(glide.settled());
+    w.battle.action_hud_wiped = true;
+    let empty = battle_hud_surfaces(&w);
+    assert_eq!(
+        (empty.panels, empty.readout, empty.banner),
+        (0, false, None)
+    );
+    w.battle.action_hud_close = Some(ActionHudClose {
+        glide,
+        plaque: Some(0),
+        bar: Some(1),
+        panels: true,
+        spirit: None,
+    });
+    w.battle.target_plaque_glide = Some(glide);
+    w.battle.target_plaque_close_seat = Some(3);
+    w.battle.landed_banner = Some("A line.".into());
+    let landed = battle_hud_surfaces(&w);
+    assert_eq!(landed.panels, 3);
+    assert!(landed.readout && landed.plaque.is_some() && landed.target.is_some());
+    assert!(landed.banner.is_some());
+    // The next wipe takes them all.
+    w.battle.action_hud_close = None;
+    w.battle.target_plaque_close_seat = None;
+    w.battle.landed_banner = None;
+    assert_eq!(battle_hud_surfaces(&w), empty);
+}

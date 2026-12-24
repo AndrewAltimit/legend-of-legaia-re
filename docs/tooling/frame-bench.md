@@ -40,6 +40,14 @@ about half as slow again for those seconds; a run on a warm cache does not. A ne
 can start cold, so compare two builds only after each has run once, or both under
 `__GL_SHADER_DISK_CACHE=0` (NVIDIA), which keeps both cold.
 
+`LEGAIA_DIAG_GPU_TIME=1` on a `play-window` run by hand adds the GPU's side: the mean time
+of each render pass ([frame profiler](../subsystems/renderer-port.md#frame-profiler)). At
+1920x1080 ambient occlusion (its pre-pass, its three passes and the blend inside the frame
+pass) is the largest single cost of a field frame in the default picture, from a third to two
+thirds of it by card and scene; the lamp shadows are a few percent. In Rim Elm under the Mist
+the frame pass itself costs from one and a half times to twice what it does by day. Drawing
+720 lines instead of 1080 takes the whole frame to about a third.
+
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
 The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
 
@@ -335,6 +343,10 @@ play-window run (`systemd-run --user --scope -p MemoryMax=24G`, `XMODIFIERS=@im=
 
 Without `--lane`, a tree with no built bundle reads as a `[skip]` for both the bundle and the
 browser parts.
+
+`native/town01/retail` has two values, 438.6 and 446.5 allocations a frame, and a launch gives
+one or the other. wgpu's buffer tracker grows its lists past a size step, and how many buffers
+are alive by the first frame depends on the warm-up threads. The baseline holds the higher.
 
 The native counts hold only between binaries of one file name. The same bytes copied to another
 name count a hundred or more allocations a frame more on the overworld, well past the room, and

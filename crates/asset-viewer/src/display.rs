@@ -27,6 +27,21 @@ pub(crate) struct Display {
 }
 
 impl Display {
+    /// What the entry shows, in one word or two.
+    pub(crate) fn kind(&self) -> &'static str {
+        if self.image.is_some() {
+            "Picture"
+        } else if self.mesh.is_some() || self.vram_mesh.is_some() {
+            "3D model"
+        } else if self.lines.is_some() {
+            "Wireframe"
+        } else if self.audio.is_some() {
+            "Sound"
+        } else {
+            "Nothing to show"
+        }
+    }
+
     pub(crate) fn empty(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),

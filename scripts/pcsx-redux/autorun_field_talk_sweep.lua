@@ -1,0 +1,211 @@
+-- autorun_field_talk_sweep.lua
+--
+-- The retail side of the NPC talk sweep (scripts/ci/npc-talks.py): from one
+-- field state, talk to a list of placements, one after another, and log the
+-- player, the dialogue words and every placement's heading, position and
+-- clip through each talk. The state is reloaded before every attempt, so
+-- the talks do not affect one another. Poll-only.
+--
+-- The player is stood by a poke (position `+0x14` / `+0x18`, heading `+0x26`):
+-- beside the placement early, so the camera and the visibility cull settle
+-- there, and again just before the press, because a wanderer may have walked
+-- on. With it go the two inputs of the visibility cull (`FUN_801D79E8`),
+-- because the interact probe skips a culled actor: the walk-region box
+-- `0x1F800384..87`, which only a landing latches, opens to the whole map,
+-- and the camera's focus pair `0x80089118` / `0x80089120` stands on the
+-- player. Both pokes are written to the talk's `poke` file, which the
+-- engine side replays. Everything after the press is the game's own.
+--
+-- A press lands a vsync past the opening of a game frame. One set on the
+-- opening vsync races the pad's serial read against the frame's own read of
+-- the buffer, and reaches that frame or the next as the frame's load falls.
+-- 25 vsyncs behind a page's change of state keeps the same distance at frame
+-- steps 2, 3 and 4.
+--
+-- Env: LEGAIA_SSTATE, LEGAIA_OUT_DIR,
+--      LEGAIA_TALKS       `flat;flat;...`, the placements' `+0x50`.
+--      LEGAIA_PAGE_AFTER  Cross once a page or picker has stood this many
+--                         vsyncs (default 25), for four vsyncs.
+--      LEGAIA_TALK_MAX    vsyncs a talk may run (default 900).
+--      LEGAIA_TALK_TAIL   vsyncs logged past its end (default 90).
+--
+-- Outputs, per talk that opened: `<flat>.p.csv` (one row a vsync),
+-- `<flat>.a.csv` (a placement's row whenever it changes), `<flat>.poke`
+-- (`V:X:Z:H` entries, the press's vsync, the flat whose record ran), and one line in
+-- `talks.log`.
+package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
+local env    = require("probe.env")
+local mem    = require("probe.mem")
+local pad    = require("probe.pad")
+local sstate = require("probe.sstate")
+local ffi    = require("ffi")
+
+local PLAYER_PTR, FIELD_CTL = 0x8007C364, 0x801C6EA4
+local GAME_MODE, SCENE, PAGER = 0x8007B83C, 0x8007050C, 0x801F2734
+local FIELD_TICK, FOCUS_X, FOCUS_Z = 0x8003BC08, 0x80089118, 0x80089120
+local POKE_1, POKE_2, PRESS_FROM = 8, 48, 49
+local RING_CURSOR = 0x8007B758 -- the frame pacer's: moves as a game frame opens
+local OPEN_BY = 40 -- vsyncs past the press a talk has to open in
+
+local OUT = env.getenv("LEGAIA_OUT_DIR", "captures/npc-talks")
+local START = env.getenv("LEGAIA_SSTATE", "")
+local PAGE_AFTER = tonumber(env.getenv("LEGAIA_PAGE_AFTER", "25"))
+local TALK_MAX = tonumber(env.getenv("LEGAIA_TALK_MAX", "900"))
+local TAIL = tonumber(env.getenv("LEGAIA_TALK_TAIL", "90"))
+local SCRATCH = ffi.cast("uint8_t*", PCSX.getScratchPtr())
+local TALKS = {}
+for f in string.gmatch(env.getenv("LEGAIA_TALKS", ""), "%d+") do TALKS[#TALKS + 1] = tonumber(f) end
+
+local LOG = assert(io.open(OUT .. "/talks.log", "w"))
+local function log(s) PCSX.log("[talks] " .. s); LOG:write(s .. "\n"); LOG:flush() end
+local function s16(a) local v = mem.read_u16(a) or 0; return v >= 0x8000 and v - 0x10000 or v end
+local function each_actor(fn)
+    local seen = {}
+    local player = mem.read_u32(PLAYER_PTR)
+    for k = 0, 8 do
+        local n, c = mem.read_u32(0x8007C34C + 4 * k), 0
+        while mem.in_ram(n) and c < 512 and not seen[n] do
+            seen[n] = true; c = c + 1
+            if n ~= player and mem.read_u32(n + 0x0C) == FIELD_TICK then fn(n, mem.read_u16(n + 0x50)) end
+            n = mem.read_u32(n)
+        end
+    end
+end
+local function actor(flat)
+    local hit
+    each_actor(function(n, f) if f == flat and not hit then hit = n end end)
+    return hit
+end
+local function scene()
+    local s = ""
+    for i = 0, 7 do
+        local b = mem.read_u8(SCENE + i)
+        if not b or b < 0x21 or b > 0x7e then break end
+        s = s .. string.char(b)
+    end
+    return s
+end
+
+-- The four sides a talk is tried from: the offset from the placement and the
+-- heading back at it (retail's space: `0` is -Z, `0x400` is -X).
+local SIDES = { { 0, -104, 0x800 }, { 104, 0, 0x400 }, { 0, 104, 0x000 }, { -104, 0, 0xC00 } }
+
+local ti, side, v, pokes = 1, 0, nil, {}
+local press, ring
+local pf, af, last, opened, closed_at, page_state, stood, scene0
+local held = false
+local function cross(on)
+    if on and not held then pad.force(pad.BTN.CROSS) end
+    if not on and held then pad.release(pad.BTN.CROSS) end
+    held = on
+end
+local function begin()
+    cross(false)
+    if pf then pf:close(); af:close(); pf = nil end
+    if ti > #TALKS then log("done"); LOG:close(); PCSX.quit(0); return end
+    if not sstate.load(START) then PCSX.quit(1); return end
+    press, ring = nil, nil
+    v, pokes, last, opened, closed_at, page_state, stood, scene0 = 0, {}, {}, nil, nil, 1, 0, nil
+    pf = assert(io.open(string.format("%s/%d.p.csv", OUT, TALKS[ti]), "w"))
+    pf:write("vsync,x,y,z,heading,clip,talk,pager,mode,scene,rng,step\n")
+    af = assert(io.open(string.format("%s/%d.a.csv", OUT, TALKS[ti]), "w"))
+    af:write("vsync,flat,x,y,z,heading,clip,rate,flags,saved,record\n")
+end
+local function fail(why)
+    log(string.format("%d %s side %d", TALKS[ti], why, side + 1))
+    side = side + 1
+    if side >= #SIDES or why == "absent" then
+        pf:close(); af:close(); pf = nil
+        os.remove(string.format("%s/%d.p.csv", OUT, TALKS[ti]))
+        os.remove(string.format("%s/%d.a.csv", OUT, TALKS[ti]))
+        ti, side = ti + 1, 0
+    end
+    begin()
+end
+local function write_poke(pl, x, z, h)
+    mem.write_u16(pl + 0x14, x % 0x10000); mem.write_u16(pl + 0x18, z % 0x10000)
+    mem.write_u16(pl + 0x26, h)
+    mem.write_u32(FOCUS_X, -x % 0x100000000); mem.write_u32(FOCUS_Z, -z % 0x100000000)
+    pokes[#pokes + 1] = string.format("%d:%d:%d:%d", v, x, z, h)
+end
+local function poke(pl, n)
+    -- The side turns with the placement's index, so the set talks from all.
+    local s = SIDES[(TALKS[ti] + side) % #SIDES + 1]
+    write_poke(pl, s16(n + 0x14) + s[1], s16(n + 0x18) + s[2], s[3])
+end
+
+local boot = 0
+local function on_vsync()
+    if not v then
+        boot = boot + 1
+        if boot == 3 then begin() end
+        return
+    end
+    v = v + 1
+    local pl = mem.read_u32(PLAYER_PTR)
+    local ctl = mem.read_u32(FIELD_CTL)
+    local mode = (mem.read_u32(GAME_MODE) or 0) % 256
+    if not mem.in_ram(pl) then return fail("no player") end
+    scene0 = scene0 or scene()
+    local pager = mode == 3 and mem.read_u32(PAGER) or 0
+    local talk = mode == 3 and mem.in_ram(ctl) and mem.read_u8(ctl + 0x62) or 0
+    local engaged = math.floor((mem.read_u32(pl + 0x10) or 0) / 0x80000) % 2 == 1
+    if v == POKE_1 or v == POKE_2 then
+        local n = actor(TALKS[ti])
+        if not n then return fail("absent") end
+        poke(pl, n)
+        if v == POKE_1 then
+            for i, b in ipairs({ 0, 0, 0x7F, 0x7F }) do SCRATCH[0x384 + i - 1] = b end
+        end
+    end
+    local cur = mem.read_u32(RING_CURSOR)
+    if not press and v >= PRESS_FROM and ring and cur ~= ring then press = v + 1 end
+    ring = cur
+    local want = press ~= nil and v >= press and v < press + 4
+    if pager ~= page_state then page_state, stood = pager, 0 end
+    if opened and (pager == 0x19 or pager == 0x12 or pager == 0x14 or pager == 0x16 or pager == 0x18) then
+        stood = stood + 1
+        if stood > PAGE_AFTER then want = true end
+        if stood == PAGE_AFTER + 4 then stood = 0 end
+    end
+    cross(want)
+    pf:write(string.format("%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%08x,%d\n", v, s16(pl + 0x14), s16(pl + 0x16), s16(pl + 0x18),
+        s16(pl + 0x26), s16(pl + 0x5C), talk, pager, mode, scene(), mem.read_u32(0x80009010) or 0,
+        mem.read_scratch_u8 and mem.read_scratch_u8(0x1F800393) or 0))
+    local seen = {}
+    each_actor(function(n, f)
+        if seen[f] then return end
+        seen[f] = true
+        local key = string.format("%d,%d,%d,%d,%d,%d,%08X,%d,%d", s16(n + 0x14), s16(n + 0x16), s16(n + 0x18),
+            s16(n + 0x26), s16(n + 0x5C), s16(n + 0x6A), mem.read_u32(n + 0x10) or 0, s16(n + 0x5A), mem.read_u16(n + 0x9E) or 0)
+        if last[f] ~= key then last[f] = key; af:write(string.format("%d,%d,%s\n", v, f, key)) end
+    end)
+    if engaged and v > POKE_1 and (not press or v < press) then return fail("engaged before the press") end
+    if press and v > press and not opened and engaged then
+        -- The actor whose record runs (`+0x10 & 0x100`): the one asked for,
+        -- or another the probe boxed, or the speaker a proxy hands over to.
+        local who = {}
+        each_actor(function(n, f)
+            if math.floor((mem.read_u32(n + 0x10) or 0) / 0x100) % 2 == 1 then who[#who + 1] = f end
+        end)
+        opened = { v, table.concat(who, ";") }
+    end
+    if not opened and v > PRESS_FROM + OPEN_BY then return fail("no talk") end
+    local over
+    if opened then
+        if mode ~= 3 or scene() ~= scene0 then over = "left the field" end
+        if engaged or pager > 1 then closed_at = nil else closed_at = closed_at or v end
+        if closed_at and v - closed_at >= TAIL then over = "closed" end
+        if v >= TALK_MAX then over = "cut" end
+    end
+    if over then
+        local f = assert(io.open(string.format("%s/%d.poke", OUT, TALKS[ti]), "w"))
+        f:write(table.concat(pokes, ",") .. "\n" .. press .. "\n" .. opened[2] .. "\n"); f:close()
+        log(string.format("%d ok side %d talker %s open %d closed %d end %d %s", TALKS[ti], side + 1, opened[2],
+            opened[1], closed_at or -1, v, over))
+        ti, side = ti + 1, 0
+        begin()
+    end
+end
+PROBE_LISTENER_ANCHORS = PROBE_LISTENER_ANCHORS or {}
+PROBE_LISTENER_ANCHORS[#PROBE_LISTENER_ANCHORS + 1] = PCSX.Events.createEventListener("GPU::Vsync", on_vsync)

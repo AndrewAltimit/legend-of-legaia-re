@@ -126,6 +126,16 @@ impl PlayWindowApp {
                     rows.len()
                 );
             }
+            // On the overworld the player's heading alone
+            // (`LEGAIA_DIAG_RETURN_FIELD_HEADING`): its clips and streams are
+            // the field's records.
+            if mode == legaia_engine_mode::mode::SceneMode::WorldMap
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(h) = sc.seat_return_field.take().and_then(|s| s.heading)
+            {
+                self.session.host.world.seed_player_heading(h);
+                log::info!("capture: seated the overworld player's heading {h}");
+            }
             // ... and its clip words, morph lanes and player
             // (`LEGAIA_DIAG_RETURN_FIELD_*`): touch, walk and cutscene
             // history the replay's fresh scene does not hold.
@@ -1478,6 +1488,8 @@ impl PlayWindowApp {
             }
         }
         self.seat_drawn_capture_camera();
+        self.seat_drawn_capture_bodies();
+        self.seat_drawn_capture_ghosts();
         self.seat_drawn_capture_rand();
         self.nudge_capture_camera();
     }
@@ -1518,6 +1530,88 @@ impl PlayWindowApp {
         if let Some(cam) = self.session.host.world.battle.camera.as_mut() {
             cam.stand_on_pose(p);
         }
+    }
+
+    /// `LEGAIA_SEAT_BATTLE_DRAWN_BODIES=seat:x:z:heading:clip:cursor,..`: where
+    /// a battle capture's frame draws each retail seat's body, stood on after
+    /// every other seat. The retail-compare image channel sets it from a
+    /// state's displayed-frame sidecar (its `body` rows): an approach carries
+    /// the attacker's pair, clip and cursor on every pass, so the RAM's words
+    /// are two or three passes past the ones on screen. HARNESS.
+    fn seat_drawn_capture_bodies(&mut self) {
+        static BODIES: std::sync::OnceLock<Vec<[i32; 6]>> = std::sync::OnceLock::new();
+        let bodies = BODIES.get_or_init(|| {
+            std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_BODIES")
+                .unwrap_or_default()
+                .split(',')
+                .filter_map(|e| {
+                    let f: Vec<i32> = e.split(':').filter_map(|t| t.trim().parse().ok()).collect();
+                    f.try_into().ok()
+                })
+                .collect()
+        });
+        if bodies.is_empty()
+            || self.session.host.world.mode != SceneMode::Battle
+            || !self.capture_phase_met()
+        {
+            return;
+        }
+        let bars = self
+            .screenshot
+            .as_ref()
+            .map(|sc| sc.battle_bars.clone())
+            .unwrap_or_default();
+        let world = &mut self.session.host.world;
+        // A monster the replay's lead-in felled stands up first: its defeat
+        // fade draws no body for the pose to land on.
+        legaia_engine_capture::bar_seeds::revive_felled_seats(world, &bars);
+        let map = world.battle_seat_map();
+        for &[seat, x, z, heading, clip, cursor] in bodies {
+            let Some(slot) = map.engine(seat as u8) else {
+                continue;
+            };
+            let slot = usize::from(slot);
+            if world.seat_battle_clip_cursor(slot, clip as u8, cursor)
+                || world.seat_displayed_battle_clip(slot, clip as u8, cursor)
+            {
+                world.settle_seated_clips();
+            }
+            let snap = legaia_engine_capture::ground_snap::GroundSnap {
+                slot: slot as u8,
+                x: x as i16,
+                z: z as i16,
+                facing: Some(heading as u16),
+                body: None,
+            };
+            let _ = legaia_engine_capture::ground_snap::snap_battle_ground(world, &[snap]);
+        }
+    }
+
+    /// `LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS=seat,..` (`none` for an empty list):
+    /// the retail seats a battle capture's frame draws as near-camera ghosts,
+    /// every other body solid. The retail-compare image channel sets it from
+    /// a state's displayed-frame sidecar, whose tint rows hold each node's
+    /// mode word `+0x08` on the displayed pass; the RAM's word is a later
+    /// pass's. HARNESS.
+    fn seat_drawn_capture_ghosts(&mut self) {
+        static SEATS: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+        let Some(retail) = SEATS.get_or_init(|| {
+            let v = std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS").ok()?;
+            Some(v.split(',').filter_map(|t| t.trim().parse().ok()).collect())
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        let world = &mut self.session.host.world;
+        let map = world.battle_seat_map();
+        let slots: Vec<u8> = retail
+            .iter()
+            .filter_map(|&r| map.engine(r))
+            .map(|e| usize::from(e) as u8)
+            .collect();
+        world.seat_battle_ghosts(&slots);
     }
 
     /// `LEGAIA_DIAG_BATTLE_CAM_NUDGE=pitch,yaw,tx,ty,tz,fx,fy,fz`: the pose a
@@ -1610,6 +1704,15 @@ impl PlayWindowApp {
             cam.manual_orbit = orbit.rem_euclid(std::f32::consts::TAU);
             cam.manual_tilt = tilt;
             cam.manual_zoom = zoom;
+        }
+        // The distance preset comes in where scenery stands behind retail's
+        // lens (the shared kernel the browser play page runs too).
+        if !self.field_debug_camera {
+            legaia_engine_world_views::preset_room::settle(
+                &self.session.host.world,
+                &mut self.session.camera,
+                &self.field_occluders,
+            );
         }
         // Retail's visible-tile crop: the cell rectangle the field render
         // library walks this frame (`field_view_window`, the shared kernel the
@@ -1725,6 +1828,19 @@ impl PlayWindowApp {
                     cam.arm_module_shot(end, raw_z, u32::from(left));
                 }
             }
+            // A spell film's effect pool: the state's, walked on to the cast
+            // begin. The replay's idle clips shed their puffs on its own
+            // clock (Garnet's victim, every thirty vsyncs).
+            if !on_gate
+                && seat_now
+                && let Some(sweeps) = sc.film_pool_sweeps.take()
+            {
+                world.seat_film_effect_pool(
+                    &sc.seat_effect_children.take().unwrap_or_default(),
+                    &sc.seat_effect_masters.take().unwrap_or_default(),
+                    sweeps,
+                );
+            }
             // A gate film stands the action's plates where the state's glide
             // table holds them (`LEGAIA_SEAT_HUD_GLIDES`, the RAM's records
             // on a film): the replay raised them on its own timing, and a
@@ -1778,14 +1894,20 @@ impl PlayWindowApp {
                 }
             }
             if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
-                legaia_engine_capture::bar_seeds::revive_felled_party(world, &sc.battle_bars);
+                legaia_engine_capture::bar_seeds::revive_felled_seats(world, &sc.battle_bars);
                 let walks = sc.cast_seq_seat_walks.take().unwrap_or_default();
                 for s in seeds {
                     let seated =
                         world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
-                    if seated && let Some(&(_, effect, cue)) = walks.iter().find(|w| w.0 == s.slot)
-                    {
-                        world.seat_battle_walk_cursors(usize::from(s.slot), effect, cue);
+                    if !seated {
+                        continue;
+                    }
+                    let slot = usize::from(s.slot);
+                    match walks.iter().find(|w| w.0 == s.slot) {
+                        Some(&(_, effect, cue)) => {
+                            world.seat_battle_walk_cursors(slot, effect, cue);
+                        }
+                        None => world.seat_battle_walk_cursors_on_loop(slot),
                     }
                 }
                 // The body pairs `+0x3C` / `+0x40` the state's RAM holds are
@@ -1795,8 +1917,12 @@ impl PlayWindowApp {
                 // off retail's bearing from the first pass. Only on the strike
                 // band (`0x14..=0x20`), the states that re-face off the pairs:
                 // a cast module's gate stands its bodies on the module's own
-                // seats. A harness seat.
-                if (0x14..=0x20).contains(&world.battle_ctx.action_state) {
+                // seats. At a cast's begin the pass that follows runs the
+                // separation `FUN_80051078` on the pairs: two neighbours read
+                // on the replay's keyframes overlapped where retail's do not,
+                // and the push stood one of them off for as long as the
+                // action hid them both. A harness seat.
+                if !on_gate || (0x14..=0x20).contains(&world.battle_ctx.action_state) {
                     world.refresh_battle_body_pairs_now();
                 }
             }
@@ -1848,6 +1974,7 @@ impl PlayWindowApp {
         // Colour the ground grid from this frame's battle ambient (a summon
         // close-up dims it); re-uploads the grid only when it moved.
         self.sync_battle_ground_ambient();
+        self.tick_battle_ribbon_fade();
     }
 
     /// This frame's cutscene camera (`frame_step::scripted_view`); `None`

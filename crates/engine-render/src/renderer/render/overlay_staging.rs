@@ -26,6 +26,27 @@ struct TextVertex {
     texels: [f32; 4],
 }
 
+/// How far short of its rect a quad axis reads the atlas, in texels.
+///
+/// At a fractional magnification (*Wide Large* draws a 720-line frame's HUD
+/// at 3.5) some pixel centres stand exactly on a texel boundary. The quad's
+/// two triangles interpolate that boundary from different corners and round
+/// it to different texels, which notched the glyphs and panels along the
+/// quad's diagonal. The nudge puts every such pixel on the texel before the
+/// boundary, as the browser page's canvas does. It is under the distance from
+/// a boundary to any other pixel centre, so nothing else moves, and a
+/// whole-step quad, which has no centre there, takes none.
+pub(crate) fn texel_tie_nudge(dst: u32, src: u32) -> f32 {
+    if src != 0 && !dst.is_multiple_of(src) {
+        TEXEL_TIE_NUDGE.min(0.25 / dst as f32)
+    } else {
+        0.0
+    }
+}
+
+/// [`texel_tie_nudge`]'s step, at most.
+const TEXEL_TIE_NUDGE: f32 = 1.0 / 256.0;
+
 /// [`TextVertex`]'s stride.
 pub(crate) const TEXT_VERTEX_STRIDE: u64 = std::mem::size_of::<TextVertex>() as u64;
 
@@ -79,6 +100,7 @@ impl Renderer {
         let surf_w = self.surface_size().0.max(1) as f32;
         let surf_h = self.surface_size().1.max(1) as f32;
         let smooth = self.layout_is_fractional();
+        let ties = self.texel_ties.get() && !self.psx_mode.get();
 
         let mut verts: Vec<TextVertex> = Vec::with_capacity(needed_v as usize);
         let mut idxs: Vec<u32> = Vec::with_capacity(needed_i as usize);
@@ -93,10 +115,15 @@ impl Renderer {
                 let ny0 = 1.0 - (dy as f32 / surf_h) * 2.0;
                 let nx1 = ((dx + dw as i32) as f32 / surf_w) * 2.0 - 1.0;
                 let ny1 = 1.0 - ((dy + dh as i32) as f32 / surf_h) * 2.0;
-                let u0 = sx as f32 / atlas_w;
-                let v0 = sy as f32 / atlas_h;
-                let u1 = (sx + sw) as f32 / atlas_w;
-                let v1 = (sy + sh) as f32 / atlas_h;
+                // PSX mode's texel rules are the console's own.
+                let tie = |dst, src| {
+                    if ties { texel_tie_nudge(dst, src) } else { 0.0 }
+                };
+                let (tu, tv) = (tie(dw, sw), tie(dh, sh));
+                let u0 = (sx as f32 - tu) / atlas_w;
+                let v0 = (sy as f32 - tv) / atlas_h;
+                let u1 = ((sx + sw) as f32 - tu) / atlas_w;
+                let v1 = ((sy + sh) as f32 - tv) / atlas_h;
                 let color = draw.color;
                 let texels = if smooth {
                     [sx as f32, sy as f32, (sx + sw) as f32, (sy + sh) as f32]
@@ -229,6 +256,10 @@ impl Renderer {
                     scene_key: sorted[k].scene_key().unwrap_or(f32::NAN),
                     runs,
                     tris: None,
+                    untextured: matches!(
+                        sorted[k],
+                        legaia_render_kernels::screen_prim::ScreenPrim::Flat(_)
+                    ),
                     source: order[k].0,
                 });
             });
@@ -326,22 +357,36 @@ impl Renderer {
                 // whatever the packet's two triangles cover: the host
                 // offers the packet's box and the fragment keeps the
                 // walk's pixels (`overlay_walked`).
-                if legaia_render_kernels::screen_prim::walks_whole(flags)
+                // A quad that splits is two such walks: `v0` and `v3` stand
+                // together on the box's corner and the two corners they share
+                // far out along its sides, so each half's triangle holds the
+                // whole box.
+                if pcsx
                     && quad.len() == 4
                     && quad.iter().all(|v| v.depth == quad[0].depth)
                     && let Some(&p) = packets.get(quad_n)
                     && p.n == 4
                 {
+                    use legaia_render_kernels::screen_prim as sp;
                     let lo = |c: [i16; 4]| f32::from(c.into_iter().min().unwrap_or(0));
                     let hi = |c: [i16; 4]| f32::from(c.into_iter().max().unwrap_or(0));
                     let (x0, x1) = (lo(p.x) - 1.0, hi(p.x) + 1.0);
                     let (y0, y1) = (lo(p.y) - 1.0, hi(p.y) + 1.0);
-                    for (v, [x, y]) in quad
-                        .iter_mut()
-                        .zip([[x0, y0], [x1, y0], [x0, y1], [x1, y1]])
-                    {
+                    let (corners, bit) = if sp::walks_whole(flags) {
+                        (
+                            [[x0, y0], [x1, y0], [x0, y1], [x1, y1]],
+                            sp::FLAG_WALK_BOXED,
+                        )
+                    } else {
+                        let (far_x, far_y) = (2.0 * x1 - x0, 2.0 * y1 - y0);
+                        (
+                            [[x0, y0], [far_x, y0], [x0, far_y], [x0, y0]],
+                            sp::FLAG_HALVES_BOXED,
+                        )
+                    };
+                    for (v, [x, y]) in quad.iter_mut().zip(corners) {
                         v.pos = [2.0 * x / view_w as f32 - 1.0, 1.0 - 2.0 * y / h as f32];
-                        v.flags |= legaia_render_kernels::screen_prim::FLAG_WALK_BOXED;
+                        v.flags |= bit;
                     }
                 }
                 for v in quad {
@@ -356,6 +401,15 @@ impl Renderer {
         }
         if self.layout_is_fractional() && !self.psx_mode.get() {
             packets.extend(geo.vertices.chunks(4).map(texel_bounds));
+            // The nearest texel decides whether a pixel draws at all: one on
+            // a boundary reads the same side from both triangles
+            // (`texel_tie_nudge`). The bounds above are the quad's own.
+            let ties = self.texel_ties.get();
+            for v in geo.vertices.iter_mut().filter(|_| ties) {
+                if v.flags & legaia_render_kernels::screen_prim::FLAG_TEXTURED != 0 {
+                    v.uv = v.uv.map(|t| t - TEXEL_TIE_NUDGE);
+                }
+            }
         }
         self.screen_overlay_runs.borrow_mut().clone_from(&geo.runs);
         if geo.is_empty() {
@@ -528,7 +582,8 @@ impl Renderer {
     /// [`Self::screen_overlay_sorted`] (indices into that list, which the
     /// blend pass draws in list order) from inside the scene pass's blend
     /// pass, and mark them drawn. Their runs merge where no two quads of a
-    /// merged run share a pixel (`screen_prim::merge_disjoint_runs`), so the
+    /// merged run share a pixel, or none is textured
+    /// (`screen_prim::merge_disjoint_runs`), so the
     /// stretch costs a draw per merged run, not per primitive.
     pub(super) fn draw_screen_overlay_sorted(
         &self,
@@ -546,7 +601,7 @@ impl Renderer {
                 all.get(o.runs.clone())
                     .unwrap_or_default()
                     .iter()
-                    .map(|r| (*r, o.tris))
+                    .map(|r| (*r, o.tris, o.untextured))
             }),
             merged,
             chain,

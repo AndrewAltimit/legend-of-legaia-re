@@ -1,7 +1,7 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="playing-and-viewing.html">playing + viewing</a> &middot; options</div>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="playing-and-viewing.html">playing the game</a> &middot; options</div>
   <h1>Options and the F12 panel</h1>
-  <p class="lede">Every setting of the port, with what it changes and its default, and the panel that <kbd>F12</kbd> opens during the game. <a href="playing-and-viewing.html">Playing and viewing</a> covers starting the game, the controls and saving.</p>
+  <p class="lede">Every setting of the port, with what it changes and its default, and the panel that <kbd>F12</kbd> opens during the game. <a href="playing-and-viewing.html">Playing the game</a> covers starting the game, the controls and saving.</p>
 </header>
 
 <section class="doc-section" id="launcher-options">
@@ -9,7 +9,7 @@
   <p>You can change the options in the launcher, on the <a href="#f12-panel"><kbd>F12</kbd> panel</a> during the game, and below the picture on the play page. The two settings at the top of the list change many others at once, so start with those.</p>
 
   <h3 id="look-and-feel">Look and feel, and Picture</h3>
-  <p><em>Look and feel</em> covers every option below it except the window, the menu colours and the sound levels:</p>
+  <p><em>Look and feel</em> covers how the game looks and plays: the aspect and UI layout, the graphics, lighting and camera, and the gameplay options. It does not change the window size, the resolution, the menu colours or the sound levels.</p>
   <ul class="bullets">
     <li><em>Enhanced</em> uses the defaults in the tables below.</li>
     <li><em>Original</em> plays as on a PlayStation. It turns on <em>No enhancements</em> and <em>PlayStation pixel look</em>.</li>
@@ -31,6 +31,7 @@
       <tr><td>Pixel-exact scaling</td><td>Hold the picture to a whole multiple of 320x240, black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges.</td><td>off</td><td>-</td></tr>
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
+      <tr><td>Automatic quality</td><td>Where the picture runs slow for a while, turn the heaviest effects off until you close the game. Your settings stay as they are.</td><td>on</td><td>-</td></tr>
       <tr><td>UI layout</td><td>The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger.</td><td>Wide Large</td><td>-</td></tr>
       <tr><td>UI layout file</td><td>Your own layout (a <code>.toml</code> file) in place of Wide and Wide Large. <kbd>Enter</kbd> chooses the file and Left goes back to the built-in layouts.</td><td>none</td><td>-</td></tr>
       <tr><td>Pillarbox cutscenes</td><td>Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after.</td><td>off</td><td>-</td></tr>
@@ -106,7 +107,7 @@
     </tbody>
   </table>
   </div>
-  <p>On the play page, <em>Smooth motion</em>, <em>Instant controls</em> and <em>Skip loading pauses</em> are under <em>Gameplay tweaks</em>, and the stick dead zone is in the <em>Controls</em> card.</p>
+  <p><a href="../subsystems/field-locomotion.html#smooth-actors">Smooth actors</a> describes how <em>Smooth motion</em> works. On the play page, <em>Smooth motion</em>, <em>Instant controls</em> and <em>Skip loading pauses</em> are under <em>Gameplay tweaks</em>, and the stick dead zone is in the <em>Controls</em> card.</p>
 
   <h4 id="opt-tweaks">Gameplay tweaks</h4>
   <div class="table-wrap">
@@ -187,9 +188,11 @@
     <thead><tr><th>Situation</th><th>No enhancements</th><th>Default</th></tr></thead>
     <tbody>
       <tr><td>Opening the pause menu or a shop, and going back to the map</td><td>About a second on the last picture, then on black, while it loads</td><td>Opens and closes at once</td></tr>
+      <tr><td>Backing out of the Save or Load screen</td><td>Black for almost two seconds; a button press cuts it short</td><td>At once</td></tr>
       <tr><td>A door</td><td>Holds black for three to four seconds while the next scene loads, longer when the music changes</td><td>Enters the next scene at once</td></tr>
       <tr><td>The way into a battle</td><td>Holds black for two to three seconds after the screen breaks up, with the battle music playing</td><td>At once</td></tr>
       <tr><td>The way back from a battle</td><td>Holds black for five to seven seconds</td><td>At once</td></tr>
+      <tr><td>The start of a Muscle Dome round</td><td>Black for two to three seconds after the round card</td><td>At once</td></tr>
       <tr><td>The L1 overworld map</td><td>Runs at twelve frames a second, panning a tile at a time</td><td>Moves every frame at the same speed and reads every button tap</td></tr>
       <tr><td>Reading the controller on the field and the world map</td><td>Once a game frame, acting on a press two screen refreshes late, so a very short tap can be missed</td><td>Reads a press at the next refresh</td></tr>
       <tr><td>Walking</td><td>A whole step once a game frame: every two refreshes in a town, every three on the world map</td><td>Each step spread over the refreshes, at the same walking speed</td></tr>
@@ -289,13 +292,22 @@
   <p>The last line of each page names its keys, or the buttons of your controller if you used that last. In an online room the panel shows only the Keys page and does not pause the game.</p>
 
   <h3 id="panel-settings">Settings</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-settings.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Settings page: the Start here section, 1 of 5, with Look and feel focused on Enhanced, then picture, fullscreen with its key F11, pixel-exact scaling, aspect, resolution, automatic quality, UI layout, UI layout file, pillarbox cutscenes, menu colours and the PlayStation pixel look, and the focused row's help and the controls line below" loading="lazy">
+    <figcaption>The Settings page. The gold bar at the left edge marks the selected row.</figcaption>
+  </figure>
   <p>This page has every launcher option except <em>Window size</em>, in the same order. Changes apply at once and are stored for the next time.</p>
   <ul class="bullets">
     <li>Left and Right change the value. <kbd>Delete</kbd> (Square) resets it, and <kbd>Shift</kbd>+<kbd>Delete</kbd> resets its section.</li>
-    <li><kbd>Page&nbsp;Up</kbd> and <kbd>Page&nbsp;Down</kbd> (L2 and R2) go to the previous and next section. The heading names the section (<em>Settings: Battle tuning</em>).</li>
+    <li><kbd>Page&nbsp;Up</kbd> and <kbd>Page&nbsp;Down</kbd> (L2 and R2) go to the previous and next section. The heading names the section (<em>Settings 1/5: Battle tuning</em>).</li>
     <li>The page opens on <em>Look and feel</em>. Press Right once for the original game, and again for your own settings.</li>
     <li><em>All options back to default</em>, the last row, resets every option when you press it twice. Keys, saves and the disc are not changed.</li>
   </ul>
+
+  <figure class="screenshot">
+    <img src="../img/desktop/port-settings-light.jpg" width="960" height="720" alt="The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold" loading="lazy">
+    <figcaption>The panel follows <em>Menu colours</em>, which is set to <em>Light</em> here.</figcaption>
+  </figure>
 
   <h3 id="panel-cheats">Cheats</h3>
   <p>Choose a <a href="playing-and-viewing.html#cheats">cheat</a>, set its level, amount or item with Left and Right, and press Cross or <kbd>Enter</kbd>. The result appears below the list.</p>
@@ -304,15 +316,19 @@
   <p>This page lists every town, field and world map, starting at the scene you are in (<em>(here)</em>). The maps of an expansion pack come first, as <em>Pack maps</em>. Left and Right move by a page. Cross or <kbd>Enter</kbd> goes to the scene with your party and items (<a href="playing-and-viewing.html#scenes">what happens there</a>). You cannot change scene from the title, the pause menu, a fight, a movie or a minigame.</p>
 
   <h3 id="panel-tools">Tools</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-tools.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing, overworld markers and effect outlines switches, the party, battle music, teach-a-spell and teach-to pickers and the story flag, with the focused row's help and the controls line below" loading="lazy">
+    <figcaption>The Tools page. More rows are below; the bar at the right edge shows the position.</figcaption>
+  </figure>
   <ul class="bullets">
     <li><em>Memory card 2</em> inserts a card from the launcher's recent cards or the saves folder into slot 2 (<a href="playing-and-viewing.html#memory-cards">memory cards</a>). <em>Memory card 1</em> does the same for slot 1, and <em>Own card</em> returns the game's own card.</li>
     <li><em>Export session</em> writes the game to <code>session_&lt;scene&gt;_NNN.lgsf</code> in the saves folder, for the play page or <code>--resume-save</code> (<a href="playing-and-viewing.html#session-files">session files</a>).</li>
     <li><em>Copy report</em> copies the version, system, scene, settings and the end of the log for a bug report. Without a clipboard it writes <code>legaia-report.txt</code> to the saves folder.</li>
     <li><em>Back to title</em> returns to the title screen when you press it twice. It does not work during a fight, a movie, an open menu or an online room. <em>Back to launcher</em> leaves the game for the launcher, also on the second press. Progress since your last save is lost either way.</li>
-    <li><em>Expansion pack</em> switches to another installed pack. It does not work during a fight, a movie, an open menu or an online room, while a scene is loading, or on a pack map that the new pack does not have.</li>
+    <li><em>Expansion pack</em> switches to another installed pack, or turns the pack off (<em>None</em>). It does not work before you start or continue a game, during a fight, a movie, an open menu or an online room, or while a scene is loading. To turn a pack off, or to switch to one that does not have the map you are on, leave the pack's maps first.</li>
     <li><em>Start a battle here</em> starts a battle with the scene's first encounter formation (<code>--battle first</code>).</li>
     <li><em>Fishing</em>, <em>Slot machine</em>, <em>Baka Fighter</em>, <em>Muscle Dome</em>, <em>Dance</em> and <em>Dance how-to</em> start the minigames. <em>Game modes</em> and <em>Trading cards</em> open the port's own.</li>
-    <li><em>Party</em>, <em>Battle music</em>, <em>Teach a spell</em> (to the member on <em>Teach to</em>), <em>Story flag</em> and <em>Effect outlines</em> are for testing (<a href="playing-and-viewing.html#debug-flags">debug options</a>).</li>
+    <li><em>Party</em>, <em>Battle music</em>, <em>Teach a spell</em> (to the member on <em>Teach to</em>), <em>Story flag</em> and <em>Effect outlines</em> are for testing (<a href="playing-from-a-terminal.html#debug-flags">debug options</a>).</li>
     <li><em>GameShark file</em> loads the codes in the file given with <code>--cheat-file</code>, or in <code>legaia-codes.txt</code> in the settings folder.</li>
   </ul>
   <p>The first rows of the page are switches for testing. They last until you quit and are not stored:</p>
@@ -333,6 +349,10 @@
   </div>
 
   <h3 id="panel-keys">Keys</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-help.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Keys page: every toggle key with its current state and PrtSc for a screenshot, with the states the original game does not have in green, then the pad key bindings, the mouse controls and a last line reading Rebind pad keys: Options, Key Config" loading="lazy">
+    <figcaption>The Keys page: the enhancement keys with their current state, the key for each button, and the mouse controls.</figcaption>
+  </figure>
   <p>This page lists the port's keys with their current state, the key for each PlayStation button, and the mouse controls. To reset every key and controller button, press <kbd>Delete</kbd>, <kbd>Enter</kbd> or Cross twice. This works even if you cannot open the menu because of a changed key. The reset is written to <code>legaia-input.toml</code>.</p>
   <p><kbd>End</kbd> is listed only while an expansion pack is loaded, and <kbd>PrtSc</kbd> takes its place otherwise.</p>
 
@@ -344,9 +364,9 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Guide</span>
-    <a href="playing-and-viewing.html">Playing and viewing</a>
+    <a href="playing-and-viewing.html">Playing the game</a>
     <a href="playing-and-viewing.html#controls">Controls</a>
     <a href="playing-and-viewing.html#config-saves">Saving and loading</a>
-    <a href="playing-and-viewing.html#troubleshooting">Troubleshooting</a>
+    <a href="troubleshooting.html">Troubleshooting</a>
   </div>
 </section>

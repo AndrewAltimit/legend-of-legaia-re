@@ -11,3 +11,6 @@ path = "src/lib.rs"
 [dependencies]
 legaia-font.workspace = true
 legaia-mes.workspace = true
+
+[lints]
+workspace = true

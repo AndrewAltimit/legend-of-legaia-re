@@ -1,8 +1,50 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; psx mode2/2352 disc geometry</div>
   <h1>PSX Mode2/2352 disc geometry <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The game disc is a standard PlayStation CD-ROM XA disc. It is a sequence of 2352-byte <em>sectors</em>. A data sector holds 2048 bytes of file content and 304 bytes of addressing, checksum and error-correction data. This page describes the sector layout, how files are found through the ISO9660 filesystem, and how a disc image is rebuilt when a file grows. Every other format on this site is described in terms of the 2048-byte file content.</p>
+  <p class="lede">The game disc is a standard PlayStation CD-ROM. A disc image (a <code>.bin</code> file) is a long run of equal blocks called <em>sectors</em>, and each data sector mixes 2048 bytes of file content with 304 bytes that only the drive needs. This page shows how to get from the image to the files, and what has to change on the disc when a file grows. Every other format page describes the file content alone.</p>
 </header>
+
+<section class="doc-section" id="overview">
+  <h2>From the image to a file</h2>
+  <p>A sector's number, counting from the start of the disc, is its LBA (logical block address). The disc has an ordinary CD filesystem, ISO9660, which gives each file's name, first sector and size. To read a file, a tool starts at that sector and copies the 2048 content bytes out of each one.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Where a byte of a file is in the disc image. Upper row: the file, cut into pieces of 2048 bytes numbered 0, 1 and 2; byte 5000 is in piece 2, 904 bytes in. Lower row: the disc image, where the file starts at sector 100, so piece 2 is sector 102. The sector starts at image byte 239904. After 24 bytes of address the file data begins, so the byte is at 239904 + 24 + 904 = 240832. Sizes inside the sector are to scale: 24, 2048 and 280 bytes.">
+      <defs><marker id="dbyte" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="30">The file</text>
+      <text class="dg-sub dg-start" x="8" y="50">pieces of 2048</text>
+      <rect class="dg-node" x="170" y="10" width="212" height="52" rx="0"/>
+      <text class="dg-label" x="276" y="31.5">piece 0</text>
+      <text class="dg-sub" x="276" y="51.5">bytes 0 to 2047</text>
+      <rect class="dg-node" x="386" y="10" width="212" height="52" rx="0"/>
+      <text class="dg-label" x="492" y="31.5">piece 1</text>
+      <text class="dg-sub" x="492" y="51.5">bytes 2048 to 4095</text>
+      <rect class="dg-node-ok" x="602" y="10" width="212" height="52" rx="0"/>
+      <text class="dg-label" x="708" y="31.5">piece 2</text>
+      <text class="dg-sub" x="708" y="51.5">bytes 4096 to 6143</text>
+      <text class="dg-label dg-start" x="8" y="150">The image</text>
+      <text class="dg-sub dg-start" x="8" y="170">raw sectors</text>
+      <path class="dg-edge-dim" d="M602 62 L178 128 M814 62 L780 128"/>
+      <rect class="dg-node" x="170" y="128" width="7.142857142857142" height="56" rx="0"/>
+      <rect class="dg-node-ok" x="177.14285714285714" y="128" width="609.5238095238095" height="56" rx="0"/>
+      <text class="dg-label" x="481.905" y="161.5">sector 102: the 2048 bytes of piece 2</text>
+      <rect class="dg-node" x="786.6666666666666" y="128" width="83.33333333333333" height="56" rx="0"/>
+      <text class="dg-label" x="828.333" y="151.5">checks</text>
+      <text class="dg-sub" x="828.333" y="171.5">280</text>
+      <path class="dg-edge" d="M446.2 236 V188" marker-end="url(#dbyte)"/>
+      <text class="dg-sub dg-start" x="170" y="206">239904</text>
+      <text class="dg-sub dg-start" x="456.19" y="232">image byte 239904 + 24 + 904 = 240832</text>
+    </svg>
+    <figcaption>Finding byte 5000 of a file that starts at sector 100 (both numbers are invented). 5000 is 2 whole pieces and 904 bytes, so the byte is in sector 102. The sector is drawn to scale: the narrow box on the left is the 24 bytes in front of the data.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>Finding byte 5000 of a file that starts at sector 100 (both numbers are invented):</p>
+  <ul class="bullets">
+    <li>5000 = 2 &times; 2048 + 904, so the byte is in the file's third sector, which is sector 102.</li>
+    <li>Sector 102 starts at image byte 102 &times; 2352 = 239904.</li>
+    <li>24 bytes of address come before the data, so the byte is at 239904 + 24 + 904 = 240832.</li>
+  </ul></div>
+  <p>Most of the game is in one of those files, <code>PROT.DAT</code>, which is an archive of its own:</p>
+<!--SHARED:disc-path:disc-->
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -16,59 +58,9 @@
   </dl>
 </section>
 
-<section class="doc-section" id="overview">
-  <h2>Overview</h2>
-  <p>A CD image (<code>.bin</code>) is a flat run of sectors addressed by LBA - the logical block address, a sector number counting from the start of the disc. "Mode2/2352" means mode 2 of the CD-ROM XA standard, stored as full 2352-byte raw sectors. To read a file, a tool takes its start LBA and copies the 2048 user-data bytes out of each sector.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="disc-fig-title">
-      <title id="disc-fig-title">From raw sector to named file: a 2352-byte sector yields 2048 bytes of user data, ISO9660 turns runs of user data into 45 named files, and PROT.DAT is the one that holds the game's assets</title>
-      <defs><marker id="disc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="30" y="16" width="150" height="54" rx="5"/>
-      <text class="dg-label" x="105" y="39">Raw sector</text>
-      <text class="dg-sub" x="105" y="57">2352 bytes, by LBA</text>
-      <rect class="dg-node-accent" x="200" y="16" width="150" height="54" rx="5"/>
-      <text class="dg-label" x="275" y="39">User data</text>
-      <text class="dg-sub" x="275" y="57">2048 bytes at +24</text>
-      <rect class="dg-node" x="370" y="16" width="150" height="54" rx="5"/>
-      <text class="dg-label" x="445" y="39">ISO9660</text>
-      <text class="dg-sub" x="445" y="57">descriptor at LBA 16</text>
-      <rect class="dg-node" x="540" y="16" width="150" height="54" rx="5"/>
-      <text class="dg-label" x="615" y="39">45 files</text>
-      <text class="dg-sub" x="615" y="57">found by name</text>
-      <path class="dg-edge" d="M180 43 H198" marker-end="url(#disc-arrow)"/>
-      <path class="dg-edge" d="M350 43 H368" marker-end="url(#disc-arrow)"/>
-      <path class="dg-edge" d="M520 43 H538" marker-end="url(#disc-arrow)"/>
-      <path class="dg-edge" d="M615 70 V98" marker-end="url(#disc-arrow)"/>
-      <rect class="dg-group" x="30" y="100" width="660" height="134" rx="6"/>
-      <text class="dg-edge-label" x="42" y="119">files on the disc (plus SYSTEM.CNF)</text>
-      <rect class="dg-node" x="40" y="130" width="100" height="54" rx="5"/>
-      <text class="dg-label" x="90" y="153">SCUS_942.54</text>
-      <text class="dg-sub" x="90" y="171">executable</text>
-      <rect class="dg-node-accent" x="148" y="130" width="100" height="54" rx="5"/>
-      <text class="dg-label" x="198" y="153">PROT.DAT</text>
-      <text class="dg-sub" x="198" y="171">asset archive</text>
-      <rect class="dg-node" x="256" y="130" width="100" height="54" rx="5"/>
-      <text class="dg-label" x="306" y="153">CDNAME.TXT</text>
-      <text class="dg-sub" x="306" y="171">entry names</text>
-      <rect class="dg-node" x="364" y="130" width="100" height="54" rx="5"/>
-      <text class="dg-label" x="414" y="153">DMY.DAT</text>
-      <text class="dg-sub" x="414" y="171">dev fixtures</text>
-      <rect class="dg-node" x="472" y="130" width="100" height="54" rx="5"/>
-      <text class="dg-label" x="522" y="153">MOV/MV*.STR</text>
-      <text class="dg-sub" x="522" y="171">6 movies</text>
-      <rect class="dg-node" x="580" y="130" width="100" height="54" rx="5"/>
-      <text class="dg-label" x="630" y="153">XA/XA*.XA</text>
-      <text class="dg-sub" x="630" y="171">34 streams</text>
-      <path class="dg-edge-dim" d="M198 184 V200"/>
-      <text class="dg-edge-label" x="198" y="216">1233 numbered entries: textures, models, scripts, sound banks, code</text>
-    </svg>
-    <figcaption>Raw sectors, user data and named files, in the order the tools read them. Sector numbers are used up to the ISO9660 step; after it, files are found by name. Most game data is inside <a href="prot.html">PROT.DAT</a>.</figcaption>
-  </figure>
-  </section>
-
 <section class="doc-section" id="sector-layout">
   <h2>Sector layout</h2>
-  <p>Each sector is 2352 bytes, and a sector's LBA is its index in the image: sector <code>lba</code> starts at image byte <code>lba * 2352</code>.</p>
+  <p>Each sector is 2352 bytes, and sector <code>lba</code> starts at image byte <code>lba * 2352</code>. "Mode2/2352" means mode 2 of the CD-ROM XA standard, stored as full raw sectors.</p>
   <p>Sectors come in two forms. Game files (the executable, <code>PROT.DAT</code>, <code>CDNAME.TXT</code>) sit in <strong>Form 1</strong> sectors, where only the 2048-byte slice in the middle is file content. The rest is the sync mark and address the drive uses to find the sector, a subheader (used by streamed XA audio and video), and the error-detection (EDC) and error-correction (ECC) codes.</p>
   <p>Streamed audio and video (<code>XA/</code>, <code>MOV/</code>) use <strong>Form 2</strong> sectors, which have no error-correction bytes and a larger payload. A Form 1 sector:</p>
   <div class="byte-map" role="img" aria-label="One 2352-byte Mode 2 Form 1 sector: sync, header, subheader, 2048 bytes of user data, then EDC and ECC">
@@ -115,7 +107,53 @@ const USER_DATA_SIZE: usize = 2048;</code></pre>
 
 <section class="doc-section" id="iso9660-walk">
   <h2>ISO9660 filesystem</h2>
-  <p>Files are found through ISO9660, the standard CD filesystem. The layout is standard:</p>
+  <p>Files are found through ISO9660, the standard CD filesystem. It turns runs of sectors into 45 named files:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="disc-fig-title">
+      <title id="disc-fig-title">From raw sector to named file: a 2352-byte sector yields 2048 bytes of user data, ISO9660 turns runs of user data into 45 named files, and PROT.DAT is the one that holds the game's assets</title>
+      <defs><marker id="disc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="30" y="16" width="150" height="54" rx="5"/>
+      <text class="dg-label" x="105" y="39">Raw sector</text>
+      <text class="dg-sub" x="105" y="57">2352 bytes, by LBA</text>
+      <rect class="dg-node-accent" x="200" y="16" width="150" height="54" rx="5"/>
+      <text class="dg-label" x="275" y="39">User data</text>
+      <text class="dg-sub" x="275" y="57">2048 bytes at +24</text>
+      <rect class="dg-node" x="370" y="16" width="150" height="54" rx="5"/>
+      <text class="dg-label" x="445" y="39">ISO9660</text>
+      <text class="dg-sub" x="445" y="57">descriptor at LBA 16</text>
+      <rect class="dg-node" x="540" y="16" width="150" height="54" rx="5"/>
+      <text class="dg-label" x="615" y="39">45 files</text>
+      <text class="dg-sub" x="615" y="57">found by name</text>
+      <path class="dg-edge" d="M180 43 H198" marker-end="url(#disc-arrow)"/>
+      <path class="dg-edge" d="M350 43 H368" marker-end="url(#disc-arrow)"/>
+      <path class="dg-edge" d="M520 43 H538" marker-end="url(#disc-arrow)"/>
+      <path class="dg-edge" d="M615 70 V98" marker-end="url(#disc-arrow)"/>
+      <rect class="dg-group" x="30" y="100" width="660" height="134" rx="6"/>
+      <text class="dg-edge-label" x="42" y="119">files on the disc (plus SYSTEM.CNF)</text>
+      <rect class="dg-node" x="40" y="130" width="100" height="54" rx="5"/>
+      <text class="dg-label" x="90" y="153">SCUS_942.54</text>
+      <text class="dg-sub" x="90" y="171">executable</text>
+      <rect class="dg-node-accent" x="148" y="130" width="100" height="54" rx="5"/>
+      <text class="dg-label" x="198" y="153">PROT.DAT</text>
+      <text class="dg-sub" x="198" y="171">asset archive</text>
+      <rect class="dg-node" x="256" y="130" width="100" height="54" rx="5"/>
+      <text class="dg-label" x="306" y="153">CDNAME.TXT</text>
+      <text class="dg-sub" x="306" y="171">entry names</text>
+      <rect class="dg-node" x="364" y="130" width="100" height="54" rx="5"/>
+      <text class="dg-label" x="414" y="153">DMY.DAT</text>
+      <text class="dg-sub" x="414" y="171">dev fixtures</text>
+      <rect class="dg-node" x="472" y="130" width="100" height="54" rx="5"/>
+      <text class="dg-label" x="522" y="153">MOV/MV*.STR</text>
+      <text class="dg-sub" x="522" y="171">6 movies</text>
+      <rect class="dg-node" x="580" y="130" width="100" height="54" rx="5"/>
+      <text class="dg-label" x="630" y="153">XA/XA*.XA</text>
+      <text class="dg-sub" x="630" y="171">34 streams</text>
+      <path class="dg-edge-dim" d="M198 184 V200"/>
+      <text class="dg-edge-label" x="198" y="216">1233 numbered entries: textures, models, scripts, sound banks, code</text>
+    </svg>
+    <figcaption>Raw sectors, user data and named files, in the order the tools read them. Sector numbers are used up to the ISO9660 step; after it, files are found by name. Most game data is inside <a href="prot.html">PROT.DAT</a>.</figcaption>
+  </figure>
+  <p>The layout is standard:</p>
   <ul class="bullets">
     <li>Primary Volume Descriptor (PVD) at LBA 16.</li>
     <li>Root directory record at PVD offset 156.</li>

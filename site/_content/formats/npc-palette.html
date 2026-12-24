@@ -96,8 +96,8 @@
   <figure class="overlay-strip">
     <svg viewBox="0 0 760 210" width="100%" style="max-width:760px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two TIM uploads merging into VRAM row 479: zero halfwords never overwrite non-zero ones">
       <style>
-        .np-lab { font: 12px 'Inter', sans-serif; fill: var(--text-muted); }
-        .np-seg { font: 11px 'Inter', sans-serif; fill: currentColor; text-anchor: middle; }
+        .np-lab { font: 12px var(--font-body); fill: var(--text-muted); }
+        .np-seg { font: 12.5px var(--font-body); fill: currentColor; text-anchor: middle; }
         .np-full { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.2; }
         .np-zero { fill: none; stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
         .np-arrow { stroke: var(--accent); stroke-width: 1.2; fill: none; }
@@ -137,7 +137,7 @@
   plants' palette slot at <code>(80, 485)</code>; merged, the fronds' see-through gaps drew as near-black wedges.</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VRAM row 485 in the Ratayu interior. An 8bpp TIM's 256-entry palette covers x 64 to 320, with the opaque near-black 0x8021 at x 80. The plants' 4bpp TIM then uploads a 16-entry palette at x 80 to 96 whose entry 0 is 0x0000, the transparent colour. Retail's LoadImage lands that palette whole, so x 80 holds 0x0000 and the fronds' cutouts stay see-through. A row-wide merge-zeros rule would have kept 0x8021 there and drawn the cutouts as near-black wedges.">
-      <text x="16" y="40" class="dg-sub dg-start">8bpp TIM, 256-entry CLUT</text>
+      <text x="16" y="40" class="dg-sub dg-start">8bpp, 256 entries</text>
       <rect x="150" y="22" width="512" height="28" rx="2" class="dg-node"/>
       <rect x="182" y="22" width="4" height="28" class="dg-node-warn"/>
       <text x="420" y="41" class="dg-sub">x = 64 .. 320, row 485</text>

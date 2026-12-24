@@ -3,6 +3,10 @@
 
 use super::*;
 
+/// A placement slot, where its compass walk stood before the step and where
+/// the step left it.
+type GlideStep = (u8, (i16, i16), (i16, i16));
+
 impl World {
     pub(super) fn run_spawned_record_slice(
         &mut self,
@@ -48,6 +52,9 @@ impl World {
         tl.player_latch_lowered = false;
         self.cutscene.in_timeline = modal;
         self.field_vm.in_spawned_record_slice = true;
+        self.field_vm.emitter_behind_stepping = tl.ahead_of_emitter;
+        self.field_vm.widget_behind_stepping =
+            self.field_vm.widget_behind(tl.installed_tick, self.frame);
         let mut channels = std::mem::take(&mut self.field_vm.channels);
         // Host hooks resolve cross-context ids against the channel set while
         // one of these is executing; the live vector is moved out for the
@@ -298,8 +305,9 @@ impl World {
             Glide(legaia_engine_field::cutscene_timeline::TimelineNpcGlide),
             Face(legaia_engine_field::cutscene_timeline::TimelineNpcFace),
         }
-        // Where each compass walk stepped below stood before its step.
-        let mut glided_from: Vec<(u8, (i16, i16))> = Vec::new();
+        // Where each compass walk stepped below stood before its step, and
+        // where the step left it.
+        let mut glided_from: Vec<GlideStep> = Vec::new();
         // The face-at legs on the player stepped below, as they stood before
         // the step, with where the player stood.
         let mut faced_player: Vec<(
@@ -328,18 +336,32 @@ impl World {
                         continue;
                     }
                     glide.state.speed = grid;
-                    if let Some(&at) = self.npcs.positions.get(&glide.slot) {
-                        glided_from.push((glide.slot, at));
-                    }
+                    let slot = glide.slot;
+                    let from = self.npcs.positions.get(&slot).copied();
                     if self.step_npc_glide(&mut glide) {
                         tl.npc_glides.push(glide);
                     } else {
-                        tl.npc_landed_hold.push(glide.slot);
+                        tl.npc_landed_hold.push(slot);
+                    }
+                    if let Some(from) = from
+                        && let Some(&to) = self.npcs.positions.get(&slot)
+                    {
+                        glided_from.push((slot, from, to));
                     }
                 }
                 Leg::Face(mut face) => {
                     npc_glide_hold.push(face.slot);
                     if grid == 0 {
+                        tl.npc_faces.push(face);
+                        continue;
+                    }
+                    // The record's own actor steps behind its slice, in one
+                    // tick (runner `0x8003BD34`, kernel `0x8003BD50`), so a
+                    // `4A` in the slice counts on the leg's `+0x54` first.
+                    // REF: FUN_8003BC08, FUN_8003774C
+                    if tl.interaction_slot == Some(face.slot) {
+                        face.frames += 1;
+                        armed_faces.push(face.slot);
                         tl.npc_faces.push(face);
                         continue;
                     }
@@ -637,6 +659,14 @@ impl World {
                         panel.substitutions = host.world.dialog_substitutions(&tl.bytecode);
                         host.world.apply_dialog_window_format(&mut panel);
                         host.world.seat_opening_pager_call(&mut panel);
+                        // A touched placement's own record is the dialog SM's
+                        // context: landing on text snaps it to the player.
+                        // REF: FUN_80039B7C (`0x80039F38..0x80039F80`)
+                        if let Some(slot) = tl.interaction_slot {
+                            host.world.field_vm.channels = std::mem::take(&mut channels);
+                            host.world.snap_talker_to_player(slot);
+                            channels = std::mem::take(&mut host.world.field_vm.channels);
+                        }
                         host.world.cutscene.card = None;
                         tl.dialog = Some(panel);
                         host.world.field_vm.dialog_claims += 1;
@@ -805,14 +835,22 @@ impl World {
                 // holds. A `4A` counts on the leg's `+0x54` as well, so the
                 // leg runs twice as fast under it.
                 // REF: FUN_801DE840 (0x801DE88C, 0x801DEE2C), FUN_8003774C
+                let own_acquire = tl.interaction_slot.and_then(|_| {
+                    legaia_engine_field::inline_dialogue::TalkFaceRamp::from_own_acquire(
+                        &tl.bytecode,
+                        pc,
+                    )
+                });
                 let engaged_leg = tl.interaction_slot.filter(|slot| {
                     npc_glide_hold.contains(slot)
                         || tl.npc_glides.iter().any(|g| g.slot == *slot)
                         || tl.npc_walks.contains(slot)
                         || tl.npc_facings.iter().any(|f| f.slot == Some(*slot))
+                        || tl.npc_faces.iter().any(|f| f.slot == *slot)
                 });
                 if engaged_leg.is_some() {
                     if matches!(opcode_byte, 0x37 | 0x38 | 0x41 | 0x43 | 0x47)
+                        || own_acquire.is_some()
                         || (opcode_byte == 0x33 && tl.bytecode.get(pc + 1) == Some(&0x0A))
                     {
                         tl.frames = tl.frames.saturating_sub(1);
@@ -820,15 +858,28 @@ impl World {
                     }
                     if opcode_byte == 0x4A {
                         let delta = host.world.clock.script_frame_delta();
-                        for leg in tl
+                        let target = tl
+                            .bytecode
+                            .get(pc + 1..pc + 3)
+                            .map_or(0, |t| u16::from_le_bytes([t[0], t[1]]));
+                        let count = tl
                             .npc_glides
                             .iter_mut()
-                            .filter(|g| Some(g.slot) == engaged_leg)
-                        {
-                            leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
-                        }
-                        for leg in tl.npc_facings.iter_mut().filter(|f| f.slot == engaged_leg) {
-                            leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
+                            .find(|g| Some(g.slot) == engaged_leg)
+                            .map(|g| &mut g.state.op_accum)
+                            .or(tl
+                                .npc_facings
+                                .iter_mut()
+                                .find(|f| f.slot == engaged_leg)
+                                .map(|f| &mut f.state.op_accum))
+                            .or(tl
+                                .npc_faces
+                                .iter_mut()
+                                .find(|f| Some(f.slot) == engaged_leg)
+                                .map(|f| &mut f.ramp.accum));
+                        if let Some(count) = count {
+                            tl.ctx.wait_accum = *count as i16;
+                            *count = super::wait_on_leg_count(*count, delta, target);
                         }
                     }
                 }
@@ -870,7 +921,10 @@ impl World {
                 // REF: FUN_8003BC08, FUN_80039B7C, FUN_801DE840 (0x23, 0x22, 0x37 arms)
                 let own_engaged = tl
                     .interaction_slot
-                    .filter(|_| matches!(opcode_byte, 0x22 | 0x23 | 0x37 | 0x38 | 0x41 | 0x47))
+                    .filter(|_| {
+                        matches!(opcode_byte, 0x22 | 0x23 | 0x37 | 0x38 | 0x41 | 0x47)
+                            || own_acquire.is_some()
+                    })
                     .and_then(|slot| {
                         channels
                             .iter()
@@ -1186,15 +1240,17 @@ impl World {
                     // frame (the player arm does the same).
                     tl.npc_glides.retain(|g| g.slot != slot);
                     glide.state.speed = grid;
-                    if grid != 0
-                        && let Some(&at) = host.world.npcs.positions.get(&slot)
-                    {
-                        glided_from.push((slot, at));
-                    }
+                    let from = host.world.npcs.positions.get(&slot).copied();
                     if grid == 0 || host.world.step_npc_glide(&mut glide) {
                         tl.npc_glides.push(glide);
                     } else {
                         tl.npc_landed_hold.push(slot);
+                    }
+                    if grid != 0
+                        && let Some(from) = from
+                        && let Some(&to) = host.world.npcs.positions.get(&slot)
+                    {
+                        glided_from.push((slot, from, to));
                     }
                     npc_glide_hold.push(slot);
                     tl.pc = operands + 2;
@@ -1326,11 +1382,13 @@ impl World {
                 // REF: FUN_801DE840 (0x801E2148..0x801E21DC)
                 if let Some((_, ci)) = target
                     && !channels[ci].object_bind
-                    && let Some((_, ramp)) =
+                    && let Some(ramp) = own_acquire.or_else(|| {
                         legaia_engine_field::inline_dialogue::TalkFaceRamp::from_npc_acquire(
                             &tl.bytecode,
                             pc,
                         )
+                        .map(|(_, ramp)| ramp)
+                    })
                 {
                     if pc < tl.visited.len() {
                         tl.visited[pc] = true;
@@ -1362,7 +1420,8 @@ impl World {
                         armed_faces.push(slot);
                     }
                     npc_glide_hold.push(slot);
-                    tl.pc = pc + 6;
+                    // The plain form carries no target byte.
+                    tl.pc = pc + if own_acquire.is_some() { 5 } else { 6 };
                     continue;
                 }
                 if vm::field::peek_extended(&tl.bytecode, pc) == Some(0xF8) {
@@ -1835,6 +1894,23 @@ impl World {
                         &tl.bytecode,
                         pc,
                     );
+                    // The touched placement's class bit `0x400000` (`31 16` /
+                    // `32 16`) decides the dialog SM's heading restore, which
+                    // reads the placement's own word.
+                    // REF: FUN_80039B7C (0x80039EAC..0x80039EB4)
+                    if matches!(opcode_byte, 0x31 | 0x32)
+                        && tl.bytecode.get(pc + 1).is_some_and(|b| b & 0x1F == 0x16)
+                        && let Some(slot) = tl.interaction_slot
+                        && let Some(c) = channels
+                            .iter_mut()
+                            .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                    {
+                        if opcode_byte == 0x31 {
+                            c.ctx.flags |= 0x0040_0000;
+                        } else {
+                            c.ctx.flags &= !0x0040_0000;
+                        }
+                    }
                     field_step_routed(&mut host, &mut tl.ctx, &tl.bytecode, pc)
                 };
                 let (mut next_pc, kind, mut stop) = match result {
@@ -2329,17 +2405,34 @@ impl World {
         // flat 39 (`C1 27 04 41`, seated to the tail by `A3 27 ..`) and turns
         // flat 38 onto it (`CC 26 85 13 00 27`), and retail's first step
         // aims at the walker's seat before its step (`+16` against `+15`).
+        // A bind the record then moved itself reads where the move put it:
+        // `opdeene` `P2[18]` ends flat 10's flight, seats him over the camp
+        // (`A3 0A 4F 4A`) and turns the eight people below up to him (`CC xx
+        // 85 00 00 0A`) in one slice.
         // REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C
         if !armed_faces.is_empty() {
             for mut face in std::mem::take(&mut tl.npc_faces) {
                 let behind = self
                     .talk_face_bind_slot(face.ramp.program[4])
                     .filter(|&b| self.actor_list_key(b) > self.actor_list_key(face.slot))
-                    .and_then(|b| glided_from.iter().find(|g| g.0 == b).map(|g| g.1));
+                    .and_then(|b| {
+                        let walked_to = self.npcs.positions.get(&b).copied();
+                        glided_from
+                            .iter()
+                            .find(|g| g.0 == b && Some(g.2) == walked_to)
+                            .map(|g| g.1)
+                    });
                 if armed_faces.contains(&face.slot)
                     && self.step_npc_face_leg_toward(face.slot, &mut face.ramp, arm_step, behind)
                 {
                     tl.npc_landed_hold.push(face.slot);
+                    // The kernel's terminal stores run on its own caller:
+                    // the record's `+0x54` is this leg's, so a `4A` under
+                    // the turn starts over once it lands.
+                    // REF: FUN_8003774C (`0x80038020`)
+                    if tl.interaction_slot == Some(face.slot) {
+                        tl.ctx.wait_accum = 0;
+                    }
                 } else {
                     tl.npc_faces.push(face);
                 }

@@ -593,6 +593,18 @@ impl FieldOccluders {
         false
     }
 
+    /// How many of `segments` a drawn, opaque face stands on.
+    pub fn blocked_count(
+        &self,
+        segments: impl IntoIterator<Item = ([f32; 3], [f32; 3])>,
+        drawn: impl Fn(&OccluderDraw) -> bool,
+    ) -> usize {
+        segments
+            .into_iter()
+            .filter(|(from, to)| self.segment_blocked_where(*from, *to, &drawn))
+            .count()
+    }
+
     /// The 5-point body sample cross: centre, head, hips, and both
     /// shoulders (lateral = perpendicular to the eye ray in the ground
     /// plane). `centre` is the body centre in retail Y-down world

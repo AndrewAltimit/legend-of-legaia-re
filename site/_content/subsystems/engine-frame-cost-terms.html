@@ -1,0 +1,190 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; <a href="engine-field-frame-cost.html">field frame cost</a> &middot; whole-frame terms</div>
+  <h1>Field frame cost: interrupts, overworld and accuracy</h1>
+  <p class="lede">The <a href="engine-derived-frame-cost.html">derived cost model</a> prices the work a field frame does. This page covers what applies to the frame as a whole: the hardware interrupts that run during it, the overworld's own table, how the terms combine, and how close the result is to the original.</p>
+</header>
+
+<section class="doc-section" id="a-frames-interrupts">
+  <h2>Interrupts</h2>
+  <p>A frame pays the full interrupt cost of each vblank its time spans, and nothing for one it does not reach. The cost therefore rises in steps and not in proportion to the work (<code>field_frame_units::frame_interrupt_x100</code>, <code>WorldToggles::field_cost_irq_count</code>, on; <code>LEGAIA_FIELD_COST_IRQ_COUNT=0</code> keeps the share).</p>
+  <p>The first vblank falls earlier than <code>263</code> hblanks into a frame's work. The pacer's <code>VSync(step)</code> returns once the vblank's handler has run, and the frame time <code>FUN_800173BC</code> reads counts from that return, so the next vblank falls about <code>11</code> hblanks short of <code>263</code> into the work (<code>field_frame_units::VSYNC_RETURN_OFFSET_X100</code>, <code>WorldToggles::field_cost_vsync_return</code>, on; <code>LEGAIA_FIELD_COST_VSYNC_RETURN=0</code> counts from the vblank).</p>
+  <p>The films' frame times show the step: every distinct ring sample of the cutscene, field-sound and lane walk films is common up to <code>251</code> hblanks, almost absent at <code>252..257</code> and common again from <code>263</code>, and the same past the second vblank (<code>514</code>, then nothing thick before <code>526</code>).</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 346" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A field frame&#x27;s time in hblanks, from 0 to 820. Top: the step rule, step 1 under 0xF1 (241), step 2 under 0x1FF (511), step 3 up to 0x2D0 (720), step 4 past it. Middle: counted from the VSync return, the vblanks fall at about 252, 515 and 778 hblanks rather than 263, 526 and 789. Bottom: the frame times the retail films record stand thick up to 251 hblanks, all but empty from 252 to 257, and thick again from 263; the same past the second vblank, with nothing thick from 515 to 525. A frame that runs into a vblank pays its interrupt whole.">
+      <defs><marker id="vb-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="14" y="22">Step rule, by the longest frame time in the ring</text>
+      <rect class="dg-node" x="14.0" y="34" width="250.6" height="40" rx="0"/>
+      <text class="dg-label" x="139.3" y="59.5">step 1</text>
+      <rect class="dg-node" x="264.64" y="34" width="280.8" height="40" rx="0"/>
+      <text class="dg-label" x="405.04" y="59.5">step 2</text>
+      <rect class="dg-node" x="545.44" y="34" width="217.4" height="40" rx="0"/>
+      <text class="dg-label" x="654.14" y="59.5">step 3</text>
+      <rect class="dg-node-warn" x="762.8000000000001" y="34" width="104.0" height="40" rx="0"/>
+      <text class="dg-label" x="814.8" y="59.5">step 4</text>
+      <text class="dg-sub" x="264.64" y="94">0xF1</text>
+      <text class="dg-sub" x="545.44" y="94">0x1FF</text>
+      <text class="dg-sub" x="762.8" y="94">0x2D1</text>
+      <text class="dg-sub dg-start" x="14" y="138">Vblanks, counted from the VSync return</text>
+      <path class="dg-edge-dim" d="M14 178 H867"/>
+      <path class="dg-edge" d="M276.1 152 V200"/>
+      <text class="dg-sub" x="270.08" y="220">252</text>
+      <path class="dg-edge" d="M549.6 152 V200"/>
+      <text class="dg-sub" x="543.6" y="220">515</text>
+      <path class="dg-edge" d="M823.1 152 V200"/>
+      <text class="dg-sub" x="817.12" y="220">778</text>
+      <path class="dg-edge-dim" d="M287.5 160 V194"/>
+      <path class="dg-edge-dim" d="M561.0 160 V194"/>
+      <path class="dg-edge-dim" d="M834.6 160 V194"/>
+      <text class="dg-sub dg-start" x="14" y="262">Frame times on the retail recordings</text>
+      <rect class="dg-node-ok" x="14.0" y="274" width="262.1" height="36" rx="0"/>
+      <text class="dg-label" x="145.05" y="297.5">common</text>
+      <rect class="dg-node-warn" x="276.1" y="274" width="11.4" height="36" rx="0"/>
+      <rect class="dg-node-ok" x="287.5" y="274" width="262.1" height="36" rx="0"/>
+      <text class="dg-label" x="418.55" y="297.5">common</text>
+      <rect class="dg-node-warn" x="549.6" y="274" width="11.4" height="36" rx="0"/>
+      <rect class="dg-node-ok" x="561.0" y="274" width="305.8" height="36" rx="0"/>
+      <text class="dg-label" x="713.9" y="297.5">common</text>
+      <text class="dg-sub" x="281.28" y="332">almost none, 252 to 257</text>
+      <text class="dg-sub" x="554.8" y="332">few, 515 to 525</text>
+    </svg>
+    <figcaption>How vblanks shape the frame time. The ring times a frame from the VSync return, so the next vblank arrives about <code>11</code> hblanks short of <code>263</code> into the frame's work. A frame whose work runs into it pays the vblank's whole interrupt and reads <code>263</code> or more. Retail's frame times therefore almost never fall just past a vblank, and the port prices them the same way. The pale strokes are the same vblanks counted from the vblank itself (263, 526, 789).</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ul>
+    <li>Step rule: the ring's longest entry under <code>0xF1</code> (241 hblanks) is step 1, under <code>0x1FF</code> (511) step 2, up to <code>0x2D0</code> (720) step 3, past it step 4.</li>
+    <li>Counted from the VSync return, the vblanks fall at about 252, 515 and 778 hblanks, not 263, 526 and 789.</li>
+    <li>The retail films' frame times are thick to 251, all but empty from 252 to 257, thick again from 263, and with nothing thick from 515 to 525: a frame that reaches a vblank pays its interrupt whole.</li>
+  </ul></div>
+  <p>Each PCSX-Redux walk film's frame time against the interpreter's work for the same frame with no interrupt taken (<code>retail-exec frame-cost</code>, the <code>12,740</code> frames of the frame-cost set under the <code>0x2D0</code> rung) reads <code>2.2</code> hblanks inside one vblank (DMA and CD-ROM completions), <code>13.8</code> across one and <code>22.6</code> across two. A proportional share would price <code>stone</code>'s <code>662</code> hblanks of work at <code>697</code> against the <code>684</code> it measures, and every frame between the rungs high by up to <code>14</code>.</p>
+  <details class="disclosure">
+    <summary>Measured frames that show the offset</summary>
+    <div class="disclosure-body">
+  <p>Counted from the vblank, a frame of <code>250..260</code> hblanks of work priced <code>252..262</code>, a time retail's frames never read. <code>nilboa</code> <code>P2[11]</code>'s box frames (<code>257</code> of work at vsync <code>300</code>, <code>retail-exec frame-cost</code> on <code>captures/film-retail/_w80-s3/nilboa_p2_11_states</code>) run <code>269..286</code> on retail and priced <code>253..259</code>, under the rung the pad sample needs (when the game sees a press), so each page would land a frame late and the record would run <code>4</code> vsyncs behind.</p>
+  <p>Counted from the return, the film has every op on retail's vsync and its camera on every vsync, as does <code>bylon</code> <code>P2[17]</code>.</p>
+  <p>The frame&rsquo;s length counts from the same return. A frame whose time plus the return&rsquo;s offset reaches the vblank that ends its step is past that vblank when its work ends, so it runs a vsync longer: at step <code>2</code> a price of <code>515..525</code>, the band the ring never reads, is a three-vsync frame (<code>WorldToggles::field_cost_wall_from_return</code>, on; <code>LEGAIA_FIELD_COST_WALL_FROM_RETURN=0</code> counts the length from the vblank).</p>
+  <p>Counted from the vblank, the first frame past the rung in <code>conc2</code> <code>P2[11]</code>, <code>conc2</code> <code>P2[12]</code> and <code>koin1b</code> <code>P2[5]</code> priced <code>523..524</code>, stepped <code>3</code> and ran two vsyncs where retail&rsquo;s (<code>536..538</code>) ran three; from the return the three films hold retail&rsquo;s camera on all but <code>1</code> of their vsyncs.</p>
+    </div>
+  </details>
+
+</section>
+
+<section class="doc-section" id="music-cost">
+  <h2>Music</h2>
+  <p>The cost of the vblank's own handler also varies. It runs the score's calc <code>FUN_80062F98</code>, and each note a vsync keys adds a call of the note trigger <code>FUN_80066308</code> (its voice scan <code>FUN_80066B00</code> among it) and the flush's key-on.</p>
+  <p>Over <code>1805</code> frames of sixteen field states (<code>retail-exec frame-cost --interrupts --calls</code>, <code>786</code> note-ons) the calc costs <code>8068</code> cycles a vsync and <code>4935</code> a note-on, a residual of <code>1711</code> cycles a frame (<code>field_frame_units::SCORE_NOTE_ON_CYCLES</code>).</p>
+  <p>The films' mean is <code>0.17</code> note-ons a vsync, so the interrupt figures above already include the normal case, but not a burst. <code>korout_field_door_hop</code>'s one frame past the <code>0x1FE</code> rung spans a nine-note vblank, which takes a <code>491</code>-hblank frame to <code>535</code>, and the ring then holds step <code>3</code> for sixteen frames.</p>
+  <p>The interpreter puts that burst at <code>24</code> hblanks (the frame&rsquo;s work <code>482</code> to <code>507</code>); PCSX-Redux&rsquo;s frame measures <code>44</code>, and <code>doman_field_card_boot</code>&rsquo;s four- and five-note vblanks <code>10..22</code>, so a note-on costs PCSX-Redux about <code>3.5..4.9</code> hblanks where the interpreter&rsquo;s count is <code>2.3</code>.</p>
+  <p>Those are the largest bursts. Over the <code>13,428</code> frame-cost film frames under the <code>0x2D0</code> rung, each frame's measured time less the model's price (less its film's median over frames that span no note) rises <code>0.43</code> hblanks a note-on over the interpreter's count against the note-ons of the vblanks its time spans (the median ratio over the <code>774</code> frames with a burst; <code>0.45</code> by least squares), and spreads about <code>5</code> hblanks a frame at any count, so a note-on costs a film's frame about <code>2.7</code> (<code>field_frame_units::SCORE_NOTE_ON_FILM_EXCESS_CYCLES</code>, <code>925</code> cycles over the <code>4935</code>).</p>
+  <p>Priced at the films' <code>4.5</code>, <code>kor4_field_route_walk</code>, <code>map02_field_door_hop</code> and <code>retona_field_card_boot</code> cross rungs retail's frames stay under.</p>
+  <p>The two halves of a note-on land in different vblanks: the calc keys the note in its own vblank, and the flush <code>FUN_80065BAC</code> that writes each keyed voice to the SPU runs at the head of the next one.</p>
+  <p>On a <code>ropeway</code> <code>P2[31]</code> film state the vblank that keys nine notes costs <code>3977</code> cycles a note and the next <code>1014</code>; a frame whose time takes the keying vblank but leaves the next in the pacer&rsquo;s wait pays the first half only, so the model charges each vblank its own keys and the vblank before&rsquo;s flush apart.</p>
+  <p><code>WorldToggles::field_cost_score_notes</code> (on; <code>LEGAIA_FIELD_COST_SCORE_NOTES=0</code> off) charges a frame the note-ons of each vblank its time spans (<code>World::note_score_vsync</code>, <code>World::charge_score_vblank</code>), at the interpreter&rsquo;s price and the films&rsquo; excess.</p>
+  <p>The play hosts&rsquo; count comes from no audio device: the session&rsquo;s frame, which both hosts run, steps a sequencer that renders nothing one vsync a tick over the world&rsquo;s own score record (the op-<code>0x35</code> track word, the swap that installs it, the script&rsquo;s pause bit), so native and the page, with or without audio, count the same notes on the same ticks. The walk film plays the state&rsquo;s own score from its libsnd position (<a href="../tooling/walk-film.html#the-game-frames-phase">walk film</a>), and its bursts land on retail&rsquo;s vsyncs.</p>
+  <p>A burst costs more than its note-ons, because other score events are processed too. <code>koin1b</code> <code>P2[5]</code>'s section start at vsync <code>3746</code> runs the calc <code>99440</code> cycles against <code>7605</code> quiet, and all of the rise is in the decoding of events: eight note-ons keying nine tones (<code>36659</code>), sixteen channel volume and pan changes (<code>FUN_8006861C</code> re-mixes every voice of the channel's program, <code>2238</code> cycles each on average), three pitch bends (<code>FUN_80067C1C</code>, <code>3657</code>), two note-offs (<code>1616</code> with <code>ropeway</code>'s), eight program changes (<code>284</code>) and two other controls (<code>586</code>).</p>
+  <p>A layered note keys each covering tone, the second at <code>3058</code> more. Retail's frame over it measures <code>538</code> hblanks against <code>478</code> before it, and the ring holds step <code>3</code> for sixteen frames.</p>
+  <p>The session's silent sequencer counts every kind a vsync (<code>World::note_score_vsync_events</code>), and the model charges them with the vblank's note-ons (<code>WorldToggles::field_cost_score_events</code>, on; <code>LEGAIA_FIELD_COST_SCORE_EVENTS=0</code> turns it off). With both terms the burst's frame prices <code>512</code> and steps <code>3</code> as retail's does.</p>
+  <h3 id="score-volume-fade">Volume fade of a score</h3>
+  <p>The timed release&rsquo;s arm (op <code>0x35</code> sub-op <code>5</code>) hands libsnd a decrescendo of <code>107</code> volume steps over <code>deadline | 1</code> ticks, and while it runs every vblank&rsquo;s score calc <code>FUN_80062F98</code> costs <code>24551</code> cycles against <code>7625</code> (the interpreter on <code>korb3</code> <code>P2[2]</code> walk-film states). Over the cutscene films&rsquo; fades a frame that spans a vblank of one rises a median <code>13.5</code> hblanks a spanned vblank, and frames too light to span one do not rise. <code>WorldToggles::field_cost_score_fade</code> (on; <code>LEGAIA_FIELD_COST_SCORE_FADE=0</code> turns it off) charges it with the note-ons.</p>
+  <details class="disclosure">
+    <summary>Note bursts on the recordings</summary>
+    <div class="disclosure-body">
+  <p>The term prices the bursts where retail&rsquo;s frames take them: on the walk-film ratchet it takes <code>doman_field_card_boot</code> to <code>139</code> of <code>139</code> (<code>118</code> off) and <code>korout_field_door_hop</code> to <code>142</code> of <code>142</code> (<code>83</code>).</p>
+  <p>On the walk film the frames around a burst stand on the anchor, and with the term on the anchor is the ring&rsquo;s second lowest recent sample rather than its median, since the median already carries bursts the term then prices again (<a href="../tooling/walk-film.html#the-game-frames-phase">walk film</a>): <code>kor4_field_route_walk</code>&rsquo;s six-note vblank stays under the rung retail&rsquo;s stays under and the film reads <code>97</code> of <code>98</code>, where the median anchor crossed and read <code>57</code>. Every film of the ratchet holds or gains.</p>
+  <p>Play runs without an anchor, so a base price that is too high can make a burst cross a rung that retail's does not. The two films where this could happen (<code>doman_field_card_boot</code>, <code>map03_field_door_hop</code>) hold every unanchored step with the sprite parts' ticks priced by their move-VM passes, and the term is on.</p>
+  <p>The session's silent sequencer stops when the slot's occupant is stopped (a timed release's expiry, or a commit releasing a held score) until the next start installs: <code>korb3</code> <code>P2[2]</code>'s release stops its score at vsync <code>792</code>, and retail's slot keys nothing until the commit's install at <code>1130</code>.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="disc-read-cost">
+  <h2>Disc reads</h2>
+  <p>A read the field streams lands its sectors in whatever frame runs under it. The BGM swap&rsquo;s payload read (stage <code>3</code>, <code>FUN_8001FC00</code>) delivers <code>104</code> double-speed sectors, one every <code>0.4</code> vsyncs, each a data-ready interrupt of the same <code>3771</code> cycles. PCSX-Redux profiles read <code>korb3</code> <code>P2[2]</code>&rsquo;s read of <code>1023</code> streaming from <code>11</code> vsyncs into stage <code>3</code> to <code>3</code> vsyncs before stage <code>4</code>, and <code>koin1b</code> <code>P2[5]</code>&rsquo;s of <code>1047</code> ending a vsync before its stage <code>4</code>; <code>koin1b</code>&rsquo;s frames read a median <code>472</code> hblanks across the stream against <code>467</code> after it and <code>464</code> before.</p>
+  <p><code>World::field_cd_read_streaming</code> (the last <code>42</code> vsyncs of the swap&rsquo;s read clock, short of its <code>2</code>-vsync tail) charges a frame the sectors&rsquo; share of its time, about <code>8</code> hblanks on a two-vsync frame (<code>WorldToggles::field_cost_cd_sectors</code>, on; <code>LEGAIA_FIELD_COST_CD_SECTORS=0</code> turns it off). The side-band slot&rsquo;s read and the battle pre-stage&rsquo;s are not profiled and stay out.</p>
+  <p><code>korb3</code> <code>P2[2]</code>'s swap read is near the <code>0x1FE</code> rung. Retail's frames read <code>501..504</code> across it, the model's base is <code>4..8</code> hblanks over retail's before the read, and with the sectors it runs sixteen frames at step <code>3</code> that retail runs at <code>2</code>.</p>  <details class="disclosure">
+    <summary>A read in progress at a save state</summary>
+    <div class="disclosure-body">
+  <p>The cost of <code>kor4</code>'s opening frames falls because of a disc read that was running when the state was saved. A PCSX-Redux profile of the state's first <code>30</code> vsyncs holds each pass's own work constant (the frame driver <code>456.7..458.7</code> hblanks less interrupts), and only the interrupt time falls. The save falls inside a <code>16</code>-sector read the music poller's battle pre-stage issued (<code>FUN_800243F0</code> at <code>0x80024C50</code>, <code>FUN_80052770</code>, <code>FUN_800559EC</code>, <code>FUN_8003E800</code>), with <code>14</code> sectors still to come.</p>
+  <p>Each sector&rsquo;s data-ready interrupt runs the response dispatcher <code>FUN_8005DAB0</code> into the poller <code>FUN_8003EF14</code> for <code>3771</code> cycles (<code>1.76</code> hblanks), one every <code>0.4</code> vsyncs, until the poller pauses the drive on vsync <code>5</code>: a frame&rsquo;s interrupts fall from <code>34.2</code> hblanks to <code>27.0</code>, and the frame from <code>484</code> to <code>477</code>.</p>
+  <p>The other route-walk states in the field-cost set were saved on the same read and their films show the same step down after the third frame (<code>conc2</code> <code>466</code> to <code>458</code>, <code>kor</code> <code>359</code> to <code>352</code>). A seat of the read&rsquo;s tail would lift three frames by about <code>7</code> hblanks and move no rung, so the model does not carry one.</p>
+  <p>The read does not explain the higher values in <code>kor4</code>'s ring. It began less than a vsync before the save, and <code>conc2</code>'s ring, saved on the same read, stands on its later level. The ring's newest eight read a median of <code>483</code> where the frames after the read settle at <code>472</code>, and an anchor <code>6</code> to <code>11</code> hblanks lower restores <code>kor4</code> to <code>97</code> with the term on, which is the walk film's anchor under the term.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="clip-quad-cost">
+  <h2>Quads of a clipped model</h2>
+  <p>A clip-arm model's quad costs more than its triangle (<code>CLIP_QUAD_CYCLES</code>, <code>617</code> beside <code>462</code>, <code>WorldToggles::field_cost_clip_quads</code>, on; <code>LEGAIA_FIELD_COST_CLIP_QUADS=0</code>): its fourth corner runs <code>FUN_80027F00</code>'s two slab tests and the renderer's walk. <code>kor5</code> <code>P2[5]</code>'s two raised models at vsync <code>77</code> of the raise cost <code>149014</code> and <code>50104</code> cycles with nothing linked (<code>130</code> triangles and <code>95</code> quads; <code>79</code> and <code>16</code>), Zeto at vsync <code>700</code> of his line <code>102780</code> (<code>63</code> and <code>82</code>, <code>14</code> kept), each within <code>2%</code> of the split price; priced as triangles, the pair would be <code>17000</code> cycles short, and the raise's clone frame at vsync <code>77</code> (retail <code>697.7</code> hblanks of work, past the <code>0x2D0</code> rung) would miss the rung.</p>
+</section>
+
+<section class="doc-section" id="a-kingdom-overworlds-frame">
+  <h2>Overworld frames</h2>
+  <p>A kingdom overworld runs the field&rsquo;s frame chain (<a href="world-map.html">world map</a>) with PROT 0901&rsquo;s sweep <code>FUN_801F69D8</code> in place of the field&rsquo;s decoration pass: the same per-cell gates over the same scratchpad window (<code>0x1F8003E8..EB</code>), and at its end the overworld ground emitter <code>FUN_801F89B8</code> (<code>jal</code> at <code>0x801F733C</code>).</p>
+  <p>The scene entry builds the overworld a table too (<code>FieldCostTable::overworld</code>): its decoration cells as the field&rsquo;s, no field ground.</p>
+  <ul class="bullets">
+    <li><strong>The sweep&rsquo;s loop</strong> costs the field pass&rsquo;s per unit (<code>99</code> cycles a cell of the span and <code>24</code> a row, <code>retail-exec frame-cost --hist 801F69D8</code>), and a drawn cell <code>363</code> cycles of its own path. On <code>field_walled_collision_pin</code> the engine&rsquo;s counts land on retail&rsquo;s: <code>2484</code> cells visited, <code>90</code> drawn.</li>
+    <li><p><strong>The draws</strong> take PROT 0901's leaf bank (<code>0x801F7644..0x801F8690</code>), which cost more than the field's: <code>1115</code> cycles a draw and <code>224</code> a primitive over the six library overworld states, each within <code>10</code> hblanks.</p><p>Every model the actor passes draw on an overworld takes the same bank: the player&rsquo;s <code>380</code> primitives cost <code>109071..110612</code> cycles there, <code>244</code> a primitive past its draw, objects and groups.</p></li>
+    <li><strong>The ground</strong> walks every cell of the window, an <code>RTPT</code> of the cell&rsquo;s two new corners and its screen tests before it links or drops the quad (<code>0x801F8B28..0x801F8C60</code>): <code>292..316</code> cycles a cell over the same states, priced at their mean <code>300</code> (<code>map01</code>&rsquo;s <code>1584</code>-cell window <code>216.1</code> hblanks, <code>map03</code>&rsquo;s <code>224.7</code>).</li>
+  </ul>
+  <p>On the walked states every part except the actor pass then lands within <code>10</code> hblanks of retail's.</p>
+  <p><code>map03_field_door_hop</code>'s smoke comes from an emitter attached to placement <code>26</code>, the object crossing the map. The emitter is placed through move-VM sub-op <code>0x3B</code> (<a href="move-vm-overlay-ext.html">the scene-actor lookup</a>), and not on a party seat, which would put it on the player's tile. Retail's draw walk holds <code>41</code> of its parts through the film, as the engine's emitter comes to (<code>20</code> at the seat, <code>39</code> by its fourth second). They are near <code>x 8256</code> and <code>z 1500..3600</code> at <code>y -354..-678</code>, behind the camera for the film's first hundred frames.</p>
+  <p>The lookup reads the placement's own position, where its walk writes it, so the smoke trails the object as retail's does. On the frame-cost films the engine's frames there price <code>643</code> against retail's <code>651</code>, and <code>field_walled_collision_pin</code>'s, where the object has crossed to <code>z 6300</code> and its smoke stands in front of the camera, <code>712</code> against <code>711</code>; read from the context's MAN seat <code>(8256, 1472)</code> instead, the new smoke would be behind the camera and those prices would be <code>690</code> and <code>670</code>.</p>
+  <p>The overworld&rsquo;s eight-draw kind-<code>4</code> parts (<code>+0x10 = 0x00244880</code>) are keyframe-sheet parts (<code>+0x5A == 6</code>): the walk builds one quad and the animated renderer <code>FUN_8001B964</code> draws it once a keyframe entry, which the engine draws as retail does (<code>effect_sprite_arm::sprite_arm_draws</code>), and which the model prices by its sheets (<a href="engine-derived-frame-cost.html#the-derived-field-frame-cost-model">the sprite arm&rsquo;s tail</a>).</p>
+  <p>The overworld's frames use the model's step. Every walked frame stays at <code>3</code> on both sides, and <code>field_walled_collision_pin</code>, which retail spills past <code>0x2D0</code> on <code>15</code> of its <code>94</code> frames on a score's note-ons, spills on others.</p>
+  <p>A script can change the window, and the sweep's cost changes with it. The credits' walk-away out of Rim Elm widens it to <code>[-41, -10, 16, 40]</code> (the record's op <code>0x46</code>, <a href="script-vm-internals.html">script VM internals</a>): on <code>credits_rimelm_walkaway_pcsx</code> the sweep visits <code>4020</code> cells and the ground <code>2850</code> against <code>field_walled_collision_pin</code>'s <code>2484</code> and <code>1584</code>, the frame driver costs <code>826</code> hblanks, so every ring entry clamps at <code>0x2BC</code> and the walk runs at step <code>4</code>. The engine prices those frames <code>859..872</code>.</p>
+  <p>Only the frame driver&rsquo;s other work (<code>4</code> hblanks) stays fitted.</p>
+  <p>The models&rsquo; counts are the scene&rsquo;s: each placement&rsquo;s spawn mesh, a party or savepoint head (<code>model &gt;= 0xF0</code>) out of the PROT 0874 §0 pool the field keeps (<code>World::field_head_pool</code>), and the player&rsquo;s own head (<code>0</code>), which the actor passes draw every frame and no placement holds.</p>
+  <p>On the ten profiled states the engine's model primitives are then close to what retail's actor lists draw (<code>retail-exec actor-draws</code>, one row per list entry): <code>son</code> <code>2284</code> against <code>2142</code>, <code>kor3</code> <code>1779</code> against <code>1743</code>, <code>stone</code> <code>424</code> against <code>388</code>.</p>
+</section>
+
+<section class="doc-section" id="the-field-cost-terms-together">
+  <h2>Combined cost terms</h2>
+  <p>The box term, the actor and placed outcomes and the object paths are on together, because any three of them leave a film a clip loop or a step behind. They depend on three unit costs in the actor pass, read from retail states with <code>retail-exec actor-draws</code> and <code>field-units</code>:</p>
+  <ul>
+    <li><p><strong>A ring behind the camera.</strong> The draw-kind-4 tail runs the default-arm build <code>FUN_80028158</code> and only then its near reject (<code>0x8001B1A8..0x8001B1DC</code>), so a ring under the near depth costs its entry and its build: <code>ropeway</code> <code>P2[31]</code>'s two rings at view depth <code>-7505</code> cost <code>8005</code> and <code>11497</code> cycles, with the builds at <code>788 + 291</code> a packet, against <code>2450 + 609</code> a packet for a ring that is drawn.</p></li>
+    <li><p><strong>A gated static-mesh part.</strong> The walk&rsquo;s first gate (<code>0x8001AE54</code>) passes over a kind-5 move-VM part whose <code>+0x10</code> carries <code>0x2</code> or <code>0x8</code>, and a part whose colour word&rsquo;s high byte is set draws through the depth-cued leaves: <code>kor5</code> <code>P2[3]</code>&rsquo;s model-45 part (<code>28954</code> cycles at the seat, a <code>61</code>-cycle entry by vsync <code>2800</code>).</p></li>
+    <li><p><strong>An arc's columns.</strong> A drawn plain shape-0 build costs <code>2260</code> a part, <code>233</code> a column its vertex loop runs over and <code>381</code> a packet, which fits Zeto's one-packet arcs (<code>17799..24793</code> cycles) as well as a plain ring.</p></li>
+  </ul>
+  <p>With these three costs and the separate rule for loaded frames (<a href="cutscene-internals.html">cutscene internals</a>), every field cost term is on by default. The cutscene set's totals (summed <code>|last|</code>, widest, camera vsyncs off) and the films that still differ from retail are listed in <a href="../reference/open-rev-eng-threads.html">the open threads register</a>; the ceilings CI holds them to are in <code>scripts/ci/cutscene-baseline.json</code>. The remaining errors are near the <code>0x2D0</code> rung. <code>uru</code> <code>P2[32]</code>'s final shot, which retail's frames cross every other frame (<code>718..725</code>), is priced from the tinted bodies' primitive outcomes, whose clip runs behind retail's there.</p>
+</section>
+
+<section class="doc-section" id="derived-against-fitted">
+  <h2>Accuracy</h2>
+  <p>The table compares the derived model with the fitted one on the frame-cost gates (<code>scripts/ci/field-cost-films.py</code>, the fitted column under <code>LEGAIA_DERIVED_FRAME_COST=0</code> on the same tree). The derived model is the default because of these results:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Gate</th><th>Fitted</th><th>Derived (default)</th></tr></thead>
+    <tbody>
+      <tr><td>films, fit set: rung</td><td class="num"><code>11372</code> / <code>11923</code></td><td class="num"><code>11900</code> / <code>11923</code></td></tr>
+      <tr><td>films, held out: rung</td><td class="num"><code>1602</code> / <code>1602</code></td><td class="num"><code>1602</code> / <code>1602</code></td></tr>
+      <tr><td>unanchored step</td><td class="num"><code>28470</code> / <code>30188</code></td><td class="num"><code>30071</code> / <code>30188</code></td></tr>
+      <tr><td>state rings</td><td class="num"><code>122</code> / <code>125</code></td><td class="num"><code>122</code> / <code>125</code></td></tr>
+      <tr><td>state price rms (bias)</td><td class="num"><code>60.7</code> (<code>+5.7</code>) hblanks</td><td class="num"><code>42.9</code> (<code>-0.6</code>) hblanks</td></tr>
+      <tr><td>film frame price error, rms (mean)</td><td class="num"><code>86.7</code> (<code>-24.2</code>) hblanks</td><td class="num"><code>18.3</code> (<code>-7.7</code>) hblanks</td></tr>
+      <tr><td>film frames priced within <code>10</code> hblanks</td><td class="num"><code>14.4%</code></td><td class="num"><code>48.1%</code></td></tr>
+      <tr><td>walk-film <code>rand()</code></td><td class="num"><code>8303</code> / <code>8914</code></td><td class="num"><code>8282</code> / <code>8914</code></td></tr>
+      <tr><td><code>son_field_door_hop</code> (film median <code>613</code>, step <code>3</code>)</td><td class="num"><code>524</code>, <code>3</code></td><td class="num"><code>612</code>, <code>3</code></td></tr>
+      <tr><td><code>doman_field_card_boot</code> film rung</td><td class="num"><code>88</code> / <code>139</code></td><td class="num"><code>138</code> / <code>139</code></td></tr>
+      <tr><td><code>kor5_post_43a_checkpoint</code> (ring <code>220</code>)</td><td class="num"><code>286</code></td><td class="num"><code>232</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The film frame price error is each retail film frame&rsquo;s measured time against the engine&rsquo;s price at that vsync, the price held to the ring&rsquo;s <code>0x2BC</code> clamp as the pacer stores it.</p>
+  <p>The fitted model does better on one gate only, the walk-film <code>rand()</code> row. The derived model's step over <code>doman_field_card_boot</code> crosses the <code>0x1FE</code> rung before retail's (<code>118</code> of its <code>139</code> entries agree on the ring-median anchor, as the fitted model's do), and <code>field_walled_collision_pin</code>'s spills past <code>0x2D0</code> land on other frames than retail's (<code>41</code> of <code>96</code>, the fitted model's <code>46</code>); both cross on a score's note burst on retail (<a href="#a-frames-interrupts">frame interrupts</a>).</p>
+  <h3 id="films-the-derived-model-still-loses-frames-on">Remaining errors</h3>
+  <p>The derived model still loses frames on these films:</p>
+  <ul class="bullets">
+    <li><strong><code>field_walled_collision_pin</code></strong> (<code>16</code> frames): retail spills past <code>0x2D0</code> on <code>15</code> of its <code>94</code> frames, each on a note burst. The price is <code>716</code> against a median <code>711</code>, and spills on other frames.</li>
+    <li><p><strong><code>garmel_zeto_appears_rising</code></strong> (<code>6</code>): the price is <code>342</code> against retail's <code>312</code>, the excess in the actor pass.</p><p>Per entry on retail&rsquo;s draw walk (<code>retail-exec actor-draws</code> on the library state), the pass costs <code>284</code> hblanks on the first frame: the placements <code>72</code>, Zeto under the clip arm <code>57</code>, eight one-packet default-arm arcs <code>77</code>, seven rings <code>42</code> and <code>26</code> drawn sparks <code>34</code>.</p><p>An arc's cost depends on its columns and not its packets. <code>FUN_80028158</code>'s vertex loop runs over every column of the ring an arc is cut from (<code>0x800285E8..0x8002886C</code>), while its packet loop writes only the arc's (<code>0x800282E4..0x800282F4</code>), so arcs of <code>65..95</code> columns cost <code>17799..24793</code> cycles where the packet price puts each at <code>3059</code>.</p><p><code>2260</code> a part, <code>233</code> a column and <code>381</code> a packet fit every arc and ring of this film and every plain ring of <code>rugi</code> <code>P2[72]</code> within a few cycles.</p><p>The model prices them so (<a href="#the-field-cost-terms-together">the terms together</a>). The engine&rsquo;s parts are still not the state&rsquo;s: its arcs all hold <code>83..84</code> columns where retail&rsquo;s hold <code>64..95</code>, and its spark emitter holds more drawn sparks than retail&rsquo;s (<code>33</code> against <code>17</code> at vsync <code>700</code> of the Zeto line).</p></li>
+  </ul>
+  <p>Three states' rings are wrong under both models: <code>ending_vignette_fullscreen</code>, <code>garmel_zeto_appears_rising</code> and <code>rim_elm_zoom_intro</code>, whose library state holds a lighter moment of the shot than the PCSX-Redux state (<code>774</code> hblanks of work, which the model prices at <code>771</code>).</p>
+  <p>The state set leaves out states captured on a patched disc (<code>resident_patch</code>), whose executable is not retail&rsquo;s (their resident <code>SCUS</code> code words differ from the disc&rsquo;s where a retail state&rsquo;s all match), and the scorer refuses one.</p>
+  <p>A ring sampled soon after scene entry can also catch the engine short of retail&rsquo;s steady state: <code>uru2_field_door_hop</code>&rsquo;s mist emitter holds <code>33</code> sprite parts on the engine&rsquo;s ring frame against retail&rsquo;s <code>68</code>, and reaches <code>62..68</code> within <code>130</code> frames.</p>
+  <p><code>jouinc_field_door_hop</code> prices <code>471</code> against its ring&rsquo;s <code>424</code> with retail&rsquo;s draws: the four kind-<code>5</code> statics retail&rsquo;s walk draws (<code>3024</code> primitives, <code>499581</code> cycles) are the four the engine counts, all on the depth-cued bank, which prices them <code>190..210</code> cycles a primitive against the <code>165</code> they cost there.</p>
+  <p>The fitted model can be selected with its toggle. The battle side has its own switch (<code>battle_derived_frame_cost</code>, off).</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <a href="../tooling/walk-film.html">Walk film</a>
+  </div>
+</section>

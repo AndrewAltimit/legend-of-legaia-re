@@ -21,7 +21,7 @@
 //!
 //! REF: FUN_80062F98, FUN_800243F0
 
-use legaia_engine_audio::{Sequencer, Spu, VabBank};
+use legaia_engine_audio::{PumpClock, Sequencer, Spu, VabBank};
 use legaia_engine_core::world::field_frame_units::ScoreEvents;
 use legaia_engine_core::world::{BGM_PARK_SENTINEL, World};
 use legaia_engine_scene_host::scene_host::{SceneHost, bgm_bank_id};
@@ -36,7 +36,8 @@ pub struct ScoreShadow {
     spu: Option<Spu>,
     /// The script's pause bit as last read: a rise holds the calc, a fall
     /// replays the score from its top (sub-op `4`'s `FUN_80026478` resets
-    /// the read cursor before it sets the play flag).
+    /// the read cursor before it sets the play flag), with the clock the
+    /// pause held.
     paused: bool,
     /// How many times the shadow has started a score from its top: a track
     /// change or a replay.
@@ -56,6 +57,9 @@ pub struct ScoreShadow {
     /// so a frame priced as it opens can read the blanks its time will span
     /// ([`Self::blank_cycles`]).
     ahead: std::collections::VecDeque<(u32, ScoreEvents)>,
+    /// The pump's clock ahead of each calc in [`Self::ahead`]: what a replay
+    /// keeps, since the calcs in hand are ones retail has not run.
+    clocks: std::collections::VecDeque<PumpClock>,
     /// The tones the last returned calc keyed, and the calc before it: the
     /// flush of the next vblank writes their voices.
     keyed: [u32; 2],
@@ -118,25 +122,44 @@ impl ScoreShadow {
             self.stops = stops;
             self.stopped = true;
         }
-        let started = wanted != self.track || replay;
+        // The replay moves the read position alone (`Sequencer::replay`): a
+        // score it finds playing, or held by the pause, keeps its pending
+        // wait and tempo, and one still playing misses no calc. Behind a stop
+        // the score is back at its start whole, as a fresh load is.
+        // REF: FUN_800628F0, FUN_800641EC
+        let kept = replay && wanted == self.track && !self.stopped && self.sequencer.is_some();
+        if kept && let Some(seq) = self.sequencer.as_mut() {
+            if let Some(clock) = self.clocks.front() {
+                seq.set_pump_clock(*clock);
+            }
+            seq.replay();
+            self.starts += 1;
+            self.ahead.clear();
+            self.clocks.clear();
+        }
+        let resumed = kept && self.paused;
+        let changed = wanted != self.track;
+        let started = changed || (replay && !kept);
         if started {
             self.track = wanted;
             self.sequencer = wanted.and_then(|w| Self::load(host, w));
             self.starts += 1;
             self.stopped = false;
             self.ahead.clear();
+            self.clocks.clear();
         }
         self.keyed = [0, self.keyed[0]];
         self.last = 0;
         self.paused = paused;
-        // A score started on this tick runs no calc on it: its first calc
-        // is the next vblank's. Walk films of four mid-film starts
-        // (`ropeway` `P2[31]`, `teien` `P2[1]`, `koin1b` `P2[5]`, `uru`
-        // `P2[30]`, retail's voice masks against the engine's counts) key
-        // every note of the new score one vsync behind a shadow that
-        // stepped on the start's own tick, where the notes of a score the
-        // state already plays land on retail's vsyncs.
-        if paused || self.stopped || started {
+        // The world installs a swapped score on a game frame, and this step
+        // reads it on the vsync behind: the vblank that opens it is the
+        // first whose calc `FUN_80062F98` finds the slot playing, so it
+        // counts. Retail's voice masks key the new score's first note on the
+        // same calc for `dolk` `P2[9]`'s, `bylon` `P2[17]`'s and `deroa`
+        // `P2[9]`'s starts on frames of two vsyncs and `ropeway` `P2[31]`'s
+        // and `uru` `P2[30]`'s on frames of three. A replay of the
+        // slot's own score takes its first calc on the vblank after.
+        if paused || self.stopped || (started && !changed) || resumed {
             return 0;
         }
         let Some(seq) = self.sequencer.as_mut() else {
@@ -148,6 +171,7 @@ impl ScoreShadow {
         // with the world, since nothing but a start, a pause or a stop
         // (each of which drops the calcs in hand) moves the score.
         while self.ahead.len() <= AHEAD {
+            self.clocks.push_back(seq.pump_clock());
             seq.step_vsync(spu);
             self.ahead.push_back((
                 seq.vsync_note_ons(),
@@ -162,6 +186,7 @@ impl ScoreShadow {
             ));
         }
         let (note_ons, events) = self.ahead.pop_front().unwrap_or_default();
+        self.clocks.pop_front();
         self.events = events;
         self.keyed[0] = note_ons + events.extra_layers;
         self.last = note_ons;
@@ -172,8 +197,8 @@ impl ScoreShadow {
     /// [`Self::step`] counted and the three behind it
     /// (`field_frame_units::score_vblank_cycles`, `World::note_score_blank_cycles`):
     /// each one's own note-ons and events, and the flush of the tones the
-    /// vblank before it keyed. A score that is paused, stopped or starting
-    /// reads quiet.
+    /// vblank before it keyed. A score that is paused, stopped or replayed
+    /// from a stop reads quiet.
     pub fn blank_cycles(&self) -> [u32; 4] {
         use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
         let mut out = [0; 4];

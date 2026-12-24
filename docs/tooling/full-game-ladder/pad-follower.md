@@ -9,6 +9,11 @@ Part of [the full-game ladder](../full-game-ladder.md): the follower, pad beats,
 - After a fight, progress is measured again from where the fight left the walker. A frame counts
   as progress only on a new cell or a nearer one, and the new route can go back over cells already
   crossed (`jouinc`'s corridor to `jouind` runs west round the P1[16] plug after a fight).
+- The first route after a fight is planned one tick after the hold, once the scene's entry script
+  has opened the walls the story opens (`map03`'s way south, flag `0x378`), and it counts bodies
+  outside the region box too. The return latches the box where the fight was, and each warp pad
+  latches it again, so a body left out of the plan can be solid by the time the walker reaches it
+  (`jouinc`'s item in the gap at (82, 39)).
 - A walk stands still for 39 ticks after every fight, fewer when a heal or a repel in the field
   menu came first. The return runs the map install's tail, and the pad is off for `0x28` vsyncs,
   as in retail ([the post-load

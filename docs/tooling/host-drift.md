@@ -106,13 +106,14 @@ file holds which table is on [where the rows live](host-drift/gates.md).
 
 ## Runs of both hosts
 
-Three checks run both hosts and compare the result.
+Four checks run both hosts and compare the result.
 
 | Check | Compares | How it runs |
 |---|---|---|
 | [Frame-body trace](host-drift/frame-body-trace.md) | World state, frame by frame | Both hosts in one process, without a renderer |
 | [Field image](host-drift/host-pair.md) | The field's VRAM image, row by row | Both hosts in one process, without a renderer |
 | [Host pair](host-drift/host-pair.md) | World state and the pictures drawn | The native window and the built page, on one pad script |
+| [Films of the page](cast-sequence-oracle/page-film.md) | A recorded cast's pictures, pixel by pixel at 320x240 | The window's game, lent to the page for each frame |
 
 The host pair needs a disc, a built page and a display, so it is not a CI gate.
 Its results are on [what the host pair run has found](host-drift/host-pair-findings.md),

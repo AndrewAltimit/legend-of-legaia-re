@@ -20,6 +20,7 @@ builds for native and `wasm32` alike.
 | Module | Covers |
 |---|---|
 | `psx_camera` | The GTE camera build and projection as one column-major 4x4 (`psx_camera_vp`) and its inverse. |
+| `gte_divide` | The GTE's UNR perspective divide with its computed reciprocal seed table; `legaia-render-kernels` re-exports it as `gte::divide`. |
 | `projection` | `BattleCamPose`, the GTE constants (`GTE_H`, `GTE_OFX`, `GTE_OFY`, the NDC bias, near / far planes) and the battle view-projection `battle_vp`. |
 | `camera_mover` | The op-`0x45` cutscene glide, `FUN_801DC0BC`, in its native integer law. |
 | `battle_camera` | The camera-angle tween step table (`FUN_801D829C`) and the shake jitter (`FUN_801D9D30`). |

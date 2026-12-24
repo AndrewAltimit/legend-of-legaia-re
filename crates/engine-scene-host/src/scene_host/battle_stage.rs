@@ -214,6 +214,60 @@ pub fn backdrop_copy_nclip(second: SecondCopy, copy_b: bool) -> u32 {
     }
 }
 
+/// The facing, as the cosine between a ribbon panel's inward side and the line
+/// to the eye, at which a wide view's mist is gone and at which it is whole.
+/// The panels stand some 18 degrees apart, so the last one that still faces
+/// the camera can end up to half of that short of edge-on: `sin 9`.
+const RIBBON_FADE: (f32, f32) = (0.16, 0.5);
+
+/// How much of a mist ribbon's light each vertex of the backdrop's slot 1
+/// keeps on a clean view wider than 4:3, `0.0..=1.0`; `None` when all of it
+/// does.
+///
+/// The ribbon is a ring of upright panels round the arena that face inward.
+/// A camera backed out past the ring sees its near panels from behind, where
+/// retail's `NCLIP` drops them ([`backdrop_copy_nclip`]): the mist ends on the
+/// last panel that faces the camera, on a hard vertical edge that stands
+/// outside a 4:3 picture and inside a wide one. This thins it out ahead of
+/// that edge. Only an additive blend fades by its colour, and a mirrored copy
+/// B shows both sides and has no such edge, so either gives `None`.
+pub fn backdrop_ribbon_fade(
+    second: SecondCopy,
+    yaw: u16,
+    copy_b: bool,
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+    positions: &[[f32; 3]],
+    cba_tsb: &[[u16; 2]],
+) -> Option<Vec<f32>> {
+    use legaia_engine_camera::projection::{BATTLE_WORLD_SCALE, battle_vp};
+    let additive = |[_, tsb]: &[u16; 2]| tsb & 0x8000 != 0 && matches!((tsb >> 5) & 3, 1 | 3);
+    if backdrop_copy_nclip(second, copy_b) == 0 || !cba_tsb.iter().all(additive) {
+        return None;
+    }
+    // The eye does not move with the aspect.
+    let vp = battle_vp(pose, BATTLE_WORLD_SCALE, 4.0 / 3.0);
+    let eye = legaia_engine_battle::battle_afterimage::camera_eye_from_vp(&vp)?
+        .map(|c| c / BATTLE_WORLD_SCALE);
+    let rows = backdrop_slot_1_basis(second, yaw, copy_b);
+    let (gone, whole) = RIBBON_FADE;
+    let keep: Vec<f32> = positions
+        .iter()
+        .map(|p| {
+            let at = |r: [f32; 3]| r[0] * p[0] + r[1] * p[1] + r[2] * p[2];
+            let (x, z) = (at(rows[0]), at(rows[2]));
+            let (ex, ez) = (eye[0] - x, eye[2] - z);
+            let len = x.hypot(z) * ex.hypot(ez);
+            if len <= 0.0 {
+                return 1.0;
+            }
+            let facing = -(x * ex + z * ez) / len;
+            let t = ((facing - gone) / (whole - gone)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        })
+        .collect();
+    keep.iter().any(|&k| k < 1.0).then_some(keep)
+}
+
 /// The fixed backdrop shell's textured mesh, both copies in one draw: copy A,
 /// then copy B under the second-copy transform, and - when copy B draws both
 /// sides ([`backdrop_copy_nclip`]) - copy B once more with its winding
@@ -226,6 +280,12 @@ pub fn backdrop_copy_nclip(second: SecondCopy, copy_b: bool) -> u32 {
 /// fixed object's additive ice crystals (tpage `0x2C`, ABR 1) show it: the
 /// mirrored copy's crystal behind Koru draws both its faces, copy A's only the
 /// ones facing the camera (`koru_strip_forced`).
+///
+/// Both twins carry [`legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT`]. Retail links
+/// one packet for the two, so the shaders keep one twin even where a body's
+/// own Gouraud quad with an edge-on half would keep both sides. Which flat quads
+/// that mask drops, the vertex stages read off the twins themselves
+/// (`legaia_render_kernels::prim_near_reject::mark_masked_quads`).
 ///
 /// REF: FUN_8001ADA4, FUN_80043390
 pub fn backdrop_shell_mesh(
@@ -241,6 +301,9 @@ pub fn backdrop_shell_mesh(
         }
         out.append_scaled(&reversed, second.scale());
         interleave_both_sided_copy(&mut out.indices, first.indices.len());
+        for w in &mut out.cba_tsb[first.cba_tsb.len()..] {
+            w[0] |= legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT;
+        }
     }
     out
 }
@@ -668,6 +731,11 @@ mod tests {
         assert_eq!(half.indices.len(), 6, "copy A and copy B, both one-sided");
         let mirror = backdrop_shell_mesh(&first, SecondCopy::MirrorX);
         assert_eq!(mirror.indices.len(), 9, "the mirrored copy twice");
+        // Copy B's corners are marked as twins, copy A's are not.
+        let bit = legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT;
+        assert!(mirror.cba_tsb[..3].iter().all(|w| w[0] & bit == 0));
+        assert!(mirror.cba_tsb[3..].iter().all(|w| w[0] & bit != 0));
+        assert!(half.cba_tsb.iter().all(|w| w[0] & bit == 0));
         // Copy B's two triangles wind opposite ways over the same corners.
         let b = &mirror.indices[3..6];
         let b_rev = &mirror.indices[6..9];
@@ -797,5 +865,41 @@ mod tests {
             let pa = apply(a, [1.0, 2.0, 3.0]);
             assert!(near(apply(b, [1.0, 2.0, 3.0]), [-pa[0], pa[1], -pa[2]]));
         }
+    }
+
+    #[test]
+    fn a_ribbon_thins_out_only_past_the_ring() {
+        use legaia_engine_camera::projection::BattleCamPose;
+        // A ring of one vertex every 18 degrees, 2578 out, additive.
+        let ring: Vec<[f32; 3]> = (0..20)
+            .map(|i| {
+                let (s, c) = (i as f32 * std::f32::consts::TAU / 20.0).sin_cos();
+                [2578.0 * s, 0.0, 2578.0 * c]
+            })
+            .collect();
+        let words = vec![[0, 0x802D]; ring.len()];
+        let at = |back: f32| BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 0.0, back],
+            focus: [0.0; 3],
+            roll: 0.0,
+        };
+        let fade = |second, b, back, w: &[[u16; 2]]| {
+            backdrop_ribbon_fade(second, 0, b, &at(back), &ring, w)
+        };
+        // From inside, every panel is looked at squarely enough.
+        assert_eq!(fade(SecondCopy::HalfTurn, false, 4000.0, &words), None);
+        // From outside, the near side is gone and the far side whole.
+        let keep = fade(SecondCopy::HalfTurn, false, 16000.0, &words).expect("past the ring");
+        let (min, max) = keep
+            .iter()
+            .fold((1.0f32, 0.0f32), |(a, b), &k| (a.min(k), b.max(k)));
+        assert_eq!((min, max), (0.0, 1.0));
+        // A copy shown from both sides has no edge; a blend its colour does
+        // not fade keeps it.
+        assert_eq!(fade(SecondCopy::MirrorX, true, 16000.0, &words), None);
+        let mean = vec![[0, 0x800D]; ring.len()];
+        assert_eq!(fade(SecondCopy::HalfTurn, false, 16000.0, &mean), None);
     }
 }

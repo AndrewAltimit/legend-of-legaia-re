@@ -97,7 +97,7 @@ Field offsets are pinned by a fusion of three sources:
 +0x11A  u16 LE   int_live                 ; "Max INT" (`LiveStats::int`)
 +0x11C  u16 LE   hp_max_record            ; "Max HP" target (record copy)
 +0x11E  u16 LE   mp_max_record            ; "Max MP" target (record copy)
-+0x120  u16 LE   stat_cap_constant        ; per-stat record cap, value `100`
++0x120  u16 LE   stat_cap_constant        ; base maximum of AP, value `100`
                                            ; in every captured save - see below
 +0x122  u16 LE   agl_record               ; "Max AGL" (record copy)
 +0x124  u16 LE   atk_record               ; "Max ATK"
@@ -356,7 +356,7 @@ starting-level randomizer therefore seeds `+0x0`, not `+0x4`.
 
 The runtime accessor in [`legaia_save::CharacterRecord`] is
 `magic_rank()` / `set_magic_rank()`. The `stat_cap()` /
-`set_stat_cap()` accessors read/write the `+0x120` cap constant
+`set_stat_cap()` accessors read/write the `+0x120` base AP maximum
 (the same field as `RecordStats::cap_constant`); `+0x11A` is the
 live INT stat (`int_live`, typed as `LiveStats::int`), which the
 engine clamps at `0x3E7` and the cheat database calls `Max INT`.
@@ -404,14 +404,22 @@ one threshold (`+0x4`, u32) - see the section above.
 `CharacterRecord::cumulative_xp` reads the u32 at `+0x000`, and no
 `xp_low_word_alt` field exists.
 
-## The `+0x120` cap constant
+<a id="the-0x120-cap-constant"></a>
 
-Across every captured save, `+0x120` reads as `100`. The level-up overlay
-writes this constant on every level-up event regardless of character or stat.
-The byte is interpreted as the ceiling each record-side stat is clamped to.
-The runtime then re-projects through `FUN_80042558`'s `0x3E7` clamp on the
-live copy, allowing equipment / buffs to push past the record-side cap up to
-`999` in battle.
+## `+0x120`: base maximum of AP
+
+`+0x120` reads `100` in every captured save. The new-game seed writes the
+literal for all four slots (`0x800561C0`), and `FUN_80042558` copies it to the
+live maximum `+0x10C` (`lhu a0,0x120(s0)` at `0x800425CC`, `sh a0,0x10c(s0)` at
+`0x80042604`) and clamps that copy at `100` (`0x80042C3C..0x80042C50`). It
+stands to `+0x10C` as `+0x11C` / `+0x11E` stand to `+0x104` / `+0x108`.
+
+It does not limit the other stats: record ATK and the rest pass 100 in ordinary
+saves from about level 20. Their limits are code constants in the same function,
+`9999` for HP, `0x3E7` for MP and the battle stats, `0x118` for AGL. The live
+copies carry the percentage boosts of worn accessories; the flat bonuses of
+equipment are not in the record ([`equipment-table.md`](equipment-table.md)).
+The accessors keep the older name `stat_cap`.
 
 ## See also
 

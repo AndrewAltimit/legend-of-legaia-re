@@ -467,7 +467,7 @@ impl LegaiaModes {
                 c[2],
                 c[3],
                 u8::from(q.semi_transparent),
-                q.abr_mode,
+                q.abr_mode & 3,
                 q.gouraud.map(|g| g.concat()),
                 null
             ]));

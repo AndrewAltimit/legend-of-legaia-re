@@ -71,8 +71,11 @@ def films(path=SET):
     for line in Path(path).read_text().splitlines():
         line = line.split("#", 1)[0].split()
         if line:
-            name, state, frames, x, z, flat = line
-            yield {"name": name, "state": state, "frames": int(frames), "x": int(x), "z": int(z), "flat": int(flat)}
+            name, state, frames, x, z, flat, *pad = line
+            # A seventh field is a pad schedule (`A-B:BTN` spans), for a beat behind a door that is walked into.
+            film = {"name": name, "state": state, "frames": int(frames), "pad": pad[0] if pad else None}
+            # A story film's row ends `- - -`: nothing is placed, and the scene the state stands in runs on.
+            yield film | (dict(x=None, z=None, flat=None) if x == "-" else dict(x=int(x), z=int(z), flat=int(flat)))
 
 
 def rows(path):
@@ -100,6 +103,21 @@ def align(retail, engine):
         out.append((v, pc, None if k is None else engine[k][0] - v))
         j = j if k is None else k + 1
     return out
+
+
+def align_all(retail, engine):
+    """[`align`] over every record a story film runs, each paired with its
+    own flat's stops, in retail's order. A context that repeats one short
+    cycle of ops for the whole film (a flicker, a wanderer) is left out: its
+    stops say nothing of the scene's own."""
+    flats = {r["flat"] for r in retail}
+    out = []
+    for flat in sorted(flats, key=int):
+        mine = stops(retail, "vsync", "record", int(flat))
+        if len(mine) > 8 * len({pc for _, pc in mine}):
+            continue
+        out += align(mine, stops(engine, "tick", "pc", int(flat)))
+    return sorted(out, key=lambda s: s[0])
 
 
 def turn(a, b):
@@ -159,7 +177,10 @@ def walk_film():
 def measure(film, cache, out):
     wr, we = rows(cache / "walk_film.csv"), rows(out / "engine.csv")
     ra, rr = rows(cache / "walk_film_actors.csv"), rows(out / "engine.records.csv")
-    ops = align(stops(ra, "vsync", "record", film["flat"]), stops(rr, "tick", "pc", film["flat"]))
+    if film["flat"] is None:
+        ops = align_all(ra, rr)
+    else:
+        ops = align(stops(ra, "vsync", "record", film["flat"]), stops(rr, "tick", "pc", film["flat"]))
     made = [(v, lag) for v, _, lag in ops if lag is not None]
     by_tick = {int(r["tick"]): r for r in we}
     shown = [(r, by_tick[int(r["vsync"])]) for r in wr if r["mode"] == "3" and int(r["vsync"]) in by_tick]
@@ -233,21 +254,29 @@ def run_engine(a, film):
     out.mkdir(parents=True, exist_ok=True)
     env = dict(
         os.environ,
-        LEGAIA_RC_WALK_FILM=f"{film['frames'] + 1000}-{film['frames'] + 1001}:L2",
+        LEGAIA_RC_WALK_FILM=film["pad"] or f"{film['frames'] + 1000}-{film['frames'] + 1001}:L2",
         LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER),
-        LEGAIA_RC_WALK_POKE=f"{POKE_AT}:{film['x']}:{film['z']}",
         LEGAIA_RC_WALK_OUT=str(out / "engine.csv"),
         LEGAIA_RC_WALK_TICKS=str(film["frames"]),
         RUST_LOG="error",
     )
+    # The model as a player runs it, unless an anchor is asked for: the level a
+    # film opens on is not one play has.
+    if not (a.state_anchor or a.film_anchor):
+        env.setdefault("LEGAIA_RC_NO_COST_ANCHOR", "1")
     if a.film_anchor and (costs := opening_costs(a.cache, film)) and "LEGAIA_RC_ANCHOR_FILM" not in env:
         env["LEGAIA_RC_ANCHOR_FILM"] = ",".join(costs)
+    if film["x"] is not None:
+        env["LEGAIA_RC_WALK_POKE"] = f"{POKE_AT}:{film['x']}:{film['z']}"
+    # Retail's own frame step and random word, a vsync at a time: what stays off is not the pacing model's.
+    env.update({f"LEGAIA_SEAT_WALK_{k.upper()}": str(Path(a.cache).resolve() / film["name"] / "walk_film.csv")
+                for k in a.seat})
     engine = os.environ.get("LEGAIA_ENGINE_BIN") or str(REPO / "target/release-test/legaia-engine")
     with open(out / "engine.log", "w") as log:
         subprocess.run(
             [engine, "retail-compare", "--out", str(out / "rc"),
-             "--library", str(REPO / "saves/library"), "--extracted-root", str(REPO / "extracted"),
-             "--manifest", str(REPO / "scripts/scenarios.toml"), "--filter", "=" + film["state"]],
+             "--library", a.library, "--extracted-root", str(REPO / "extracted"),
+             "--manifest", a.manifest, "--filter", "=" + film["state"]],
             cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     return out
 
@@ -256,8 +285,10 @@ def record(a, film):
     out = Path(a.cache) / film["name"]
     out.mkdir(parents=True, exist_ok=True)
     env = dict(
-        os.environ, LEGAIA_PAD_SCRIPT="", LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
-        LEGAIA_POKE=f"{POKE_AT}:{film['x']}:{film['z']}", LEGAIA_SHOT_EVERY=str(a.shots))
+        os.environ, LEGAIA_PAD_SCRIPT=film["pad"] or "", LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
+        LEGAIA_SHOT_EVERY=str(a.shots))
+    if film["x"] is not None:
+        env["LEGAIA_POKE"] = f"{POKE_AT}:{film['x']}:{film['z']}"
     with open(out / "probe.log", "w") as log:
         subprocess.run(
             ["timeout", "--kill-after=5", "1500", "bash", str(REPO / "scripts/pcsx-redux/run_probe.sh"),
@@ -361,10 +392,19 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", help="comma list of film names")
+    ap.add_argument("--set", default=str(SET), help="another film list (its recordings go with --cache); no ratchet")
     ap.add_argument("--cache", default=str(CACHE), help="where the retail sides are kept")
+    ap.add_argument("--library", default=str(REPO / "saves/library"), help="the save-state library the engine side seeds from")
+    ap.add_argument("--manifest", default=str(REPO / "scripts/scenarios.toml"), help="the scenario manifest that names its states")
+    ap.add_argument("--state-anchor", action="store_true",
+                    help="anchor the frame-cost model on the state's measured frames; a film runs on the "
+                         "model's own price without it, as play does; never with the ratchet")
     ap.add_argument("--film-anchor", action="store_true",
                     help="anchor the frame-cost model on retail's opening frames (the film's CPU core), "
                          "not the state's ring (LEGAIA_RC_ANCHOR_FILM; opt-in)")
+    ap.add_argument("--seat", default="", type=lambda v: [k for k in v.split(",") if k],
+                    help="run the engine on retail's recorded `step` and / or `rand` (comma list): "
+                         "what stays off is not the frame-cost model's or the random stream's; never with the ratchet")
     ap.add_argument("--out", default=str(REPO / "captures/films/cutscene"))
     ap.add_argument("--record", action="store_true", help="record the retail sides the cache lacks first")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
@@ -384,11 +424,19 @@ def main():
         return self_test()
     if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
         sys.exit("--propose writes a candidate; --bless writes the committed baseline")
+    if not set(a.seat) <= {"step", "rand"}:
+        ap.error("--seat takes step and rand")
     ratchet = a.check or a.propose or a.bless
+    if ratchet and a.seat:
+        ap.error("--seat is a diagnosis: the baseline holds the engine's own steps")
+    if ratchet and (a.state_anchor or a.film_anchor):
+        ap.error("an anchor is a diagnosis: the baseline holds the price play runs on")
     if ratchet:
         a.record = False
     only = set(a.only.split(",")) if a.only else None
-    todo = [f for f in films() if only is None or f["name"] in only]
+    if ratchet and Path(a.set).resolve() != SET.resolve():
+        ap.error("the baseline holds the committed set only")
+    todo = [f for f in films(a.set) if only is None or f["name"] in only]
 
     def held(f):
         return (Path(a.cache) / f["name"] / "walk_film_actors.csv").exists()

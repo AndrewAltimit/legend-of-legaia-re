@@ -1,22 +1,16 @@
 //! The front-end and choice sheets: widget cells, labels and the pot placements.
 
-/// The "PLAYER SELECT" banner at the pen state `0x0A` parks it on.
-///
-/// The banner is an effect actor (`FUN_801D6E04(0xC, 0x801DBA6C)`), drawn
-/// by the sprite-actor hook `FUN_801D67F0`, whose level is the actor's
-/// `+0x78 / 16` held to `0..=0xFF` (`0x801D6800..0x801D6840`). Both retail
-/// captures of the select screen hold `+0x78 = 0x1000` on the banner, so it
-/// draws at `0xFF`, the descriptor's full colour (*capture*:
-/// `minigame_baka_fighter_retail_select`, `_select_right`). The effect
-/// script's fade-in before it settles is not ported.
-// REF: FUN_801d67f0 (the banner's level)
-pub(super) fn player_select_banner() -> SheetCell {
-    SheetCell {
-        widget: WIDGET_PLAYER_SELECT,
-        x: PLAYER_SELECT_PEN.0,
-        y: PLAYER_SELECT_PEN.1,
-        brightness: 0xFF,
-        glyph: None,
+/// The "PLAYER SELECT" banner actor state `0x0A` spawns
+/// (`FUN_801D6E04(0xC, 0x801DBA6C)`) and parks on [`PLAYER_SELECT_PEN`]. It
+/// runs its own life ([`crate::baka_fighter_chrome::BannerScript::Select`]):
+/// up from black as the lineup shows, and gone after the frame the pick sets
+/// the match phase on.
+pub(super) fn player_select_banner() -> super::BannerSpawn {
+    super::BannerSpawn {
+        id: u16::from(WIDGET_PLAYER_SELECT),
+        x: PLAYER_SELECT_PEN.0 as i16,
+        y: PLAYER_SELECT_PEN.1 as i16,
+        script: crate::baka_fighter_chrome::BannerScript::Select,
     }
 }
 

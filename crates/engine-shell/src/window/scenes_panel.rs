@@ -335,7 +335,10 @@ impl PlayWindowApp {
         let group = rows.get(page.cursor).map_or("", |r| group_heading(r.group));
         put(
             &mut out,
-            &format!("Scenes: {group}"),
+            &format!(
+                "{}: {group}",
+                super::settings_panel::PanelPage::Scenes.title()
+            ),
             (left, Y0 + 1),
             heading,
         );

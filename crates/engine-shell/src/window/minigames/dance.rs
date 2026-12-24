@@ -329,7 +329,7 @@ impl PlayWindowApp {
     /// kernel the browser play page filters its baked hall through too).
     /// Re-uploads only when the kept set changes.
     pub(in crate::window) fn refresh_dance_venue_view(&mut self) {
-        use legaia_engine_minigame_scenes::dance_venue::psx_gpu_visible_indices;
+        use legaia_engine_minigame_scenes::dance_venue as dv;
         let Some(camera) = self
             .session
             .host
@@ -344,9 +344,14 @@ impl PlayWindowApp {
         let (Some(r), Some(g)) = (self.win.renderer.as_ref(), self.dance_venue_gpu.as_mut()) else {
             return;
         };
+        // A capture's own emulator drops polygons by its own limit.
+        let visible_indices = match r.psx_texel_rule() {
+            legaia_engine_render::PsxTexelRule::PcsxRedux => dv::pcsx_gpu_visible_indices,
+            _ => dv::psx_gpu_visible_indices,
+        };
         for h in &mut g.hall {
             let t = &h.textured;
-            let kept = psx_gpu_visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
+            let kept = visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
             if h.textured_kept.as_ref() != Some(&kept) {
                 h.textured_gpu = (!kept.is_empty())
                     .then(|| {
@@ -365,7 +370,7 @@ impl PlayWindowApp {
                 h.textured_kept = Some(kept);
             }
             let c = &h.untextured;
-            let kept = psx_gpu_visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
+            let kept = visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
             if h.untextured_kept.as_ref() != Some(&kept) {
                 h.untextured_gpu = (!kept.is_empty())
                     .then(|| {
@@ -389,8 +394,8 @@ impl PlayWindowApp {
             let Some((t, c)) = m.baked.get(&slot) else {
                 continue;
             };
-            let kept_t = psx_gpu_visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
-            let kept_c = psx_gpu_visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
+            let kept_t = visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
+            let kept_c = visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
             if m.shown
                 .as_ref()
                 .is_some_and(|(s, kt, kc)| *s == slot && *kt == kept_t && *kc == kept_c)
@@ -437,8 +442,8 @@ impl PlayWindowApp {
                 append_venue_prop(venue, &p.venue_draw, key, shade, &mut t, &mut c);
                 (t, c)
             });
-            let kept_t = psx_gpu_visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
-            let kept_c = psx_gpu_visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
+            let kept_t = visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
+            let kept_c = visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
             if p.shown
                 .as_ref()
                 .is_some_and(|(s, kt, kc)| *s == key && *kt == kept_t && *kc == kept_c)
@@ -539,6 +544,7 @@ impl PlayWindowApp {
     /// this host uploads the posed buffers and the redraw's venue branch
     /// draws them under the venue camera. Dropped whenever no venue is up.
     pub(in crate::window) fn refresh_dance_cast_gpu(&mut self) {
+        let keep_twins = self.retail_session();
         let game = if self.dance_venue_gpu.is_some() {
             self.session.host.world.minigames.dance.as_ref()
         } else {
@@ -592,6 +598,7 @@ impl PlayWindowApp {
             let _ = std::fs::write(p, out);
         }
         let normals = vec![[0.0f32; 3]; scene.positions.len()];
+        let cba_tsb = super::venue_words(r, &scene.cba_tsb, keep_twins);
         // Both halves at their primitives' places in one walk of the bodies.
         let walk = {
             use legaia_render_kernels::prim_near_reject::{prim_corner_plan, prim_link_ordinals};
@@ -620,7 +627,7 @@ impl PlayWindowApp {
                 r.upload_vram_mesh_linked(
                     &scene.positions,
                     &scene.uvs,
-                    &scene.cba_tsb,
+                    &cba_tsb,
                     &normals,
                     &scene.colors,
                     &scene.textured_indices,
@@ -644,7 +651,7 @@ impl PlayWindowApp {
                     &scene.positions,
                     &fill,
                     &scene.untextured_indices,
-                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&scene.cba_tsb),
+                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&cba_tsb),
                     walk_u,
                 )
                 .map_err(|e| log::warn!("dance cast: untextured upload failed: {e:#}"))

@@ -32,8 +32,9 @@ impl BakaFight {
         self.push_ease = 0;
         self.facing = super::ROUND_SETUP_FACING;
         self.stand_z = [0; 2];
-        self.camera.round_setup();
-        self.setup_pending = true;
+        // The opponent's actor is spawned here; the player's stands since the
+        // pick.
+        self.clip_rate[1] = super::SPAWN_CLIP_RATE;
         self.round = 0;
         self.rate_divisor = STRIKE_RATE_DIVISOR;
         self.special_latch = false;
@@ -225,13 +226,14 @@ impl BakaFight {
             }
         }
         self.stand_off[0] = i32::from(rec.stand_off);
+        self.clip_rate[0] = super::SPAWN_CLIP_RATE;
     }
 
     /// The player-select lineup while it is on stage: the select cursor
     /// (`DAT_801DBF70`) and the frames the three idle clips have run. `None`
     /// outside states `0x0A` / `0x0B`.
     pub fn select_lineup(&self) -> Option<(usize, i32)> {
-        crate::baka_cabinet::lineup_live(self.cabinet.state()).then(|| {
+        crate::baka_cabinet::lineup_live(self.cabinet.ran()).then(|| {
             (
                 usize::try_from(self.cabinet.select_cursor()).unwrap_or(0),
                 self.select_clock,

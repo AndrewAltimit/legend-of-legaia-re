@@ -295,6 +295,7 @@ impl PlayWindowApp {
         );
         if landing.entered_scene() {
             self.rebuild_scene_render_state();
+            self.hand_score_to_landing();
             return true;
         }
         false
@@ -307,8 +308,15 @@ impl PlayWindowApp {
     /// `start_closes_menu` is whether this frame's Start closes the menu:
     /// on the root row list it does, inside a sub-screen it does not.
     pub(super) fn fire_menu_cues(&mut self, pressed: u16, start_closes_menu: bool) {
+        if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) && self.menu_runtime.notice_held()
+        {
+            if let Some(blip) = self.menu_runtime.notice_blip(pressed) {
+                self.fire_menu_cue(u16::from(blip.cue()));
+            }
+            return;
+        }
         let sub = match &self.boot_ui {
-            BootUiState::FieldMenu { sub } if !self.menu_runtime.notice_held() => sub.as_ref(),
+            BootUiState::FieldMenu { sub } => sub.as_ref(),
             _ => None,
         };
         if let Some(blip) = legaia_engine_menu_runtime::field_menu_dispatch::pause_frame_blip(
@@ -611,23 +619,17 @@ impl PlayWindowApp {
                     self.boot_ui = BootUiState::Inactive;
                     return true;
                 }
-                // Window 7 (spell level-up notice) owns the pad while armed:
-                // retail's cast sub-screens stall on the confirm | cancel
-                // masks after the widget-VM `[open window 7]` script
-                // (`0x801E4D50` / `0x801E4D78`), and nothing else on the pad
-                // moves. The press both dismisses and is consumed.
-                if self
-                    .menu_runtime
-                    .dismiss_spell_level_notice(cross, circle, triangle)
-                {
-                    return true;
-                }
-                // Window 8 (art learned) - the Items use sub-screen's same
-                // confirm | cancel stall after `[open window 8]`.
-                if self
-                    .menu_runtime
-                    .dismiss_art_learned_notice(cross, circle, triangle)
-                {
+                // Windows 7 (spell level-up) and 8 (art learned) own the pad
+                // while armed: retail's apply sub-screens stall on the
+                // confirm | cancel masks after the widget-VM `[open window
+                // N]` script, and nothing else on the pad moves. The press
+                // both dismisses and is consumed.
+                if self.menu_runtime.dismiss_menu_notice(
+                    &mut self.session.host.world,
+                    cross,
+                    circle,
+                    triangle,
+                ) {
                     return true;
                 }
                 // A bind committed inside the Options sub-session's Key
@@ -890,13 +892,16 @@ impl PlayWindowApp {
         }
     }
 
-    /// Drop the pause menu once its session is over: the player backed out,
+    /// Drop the pause menu once its session is over: the player backed out
+    /// and the windows have slid off (`pause_menu_finished`),
     /// or a sub-screen asked to close the menu entirely (`resume(true)`).
     /// Restores the suspended scene mode, or the title a menu was opened
     /// from.
     fn close_finished_menu(&mut self) {
-        let menu = self.session.field_menu.as_ref();
-        if menu.and_then(|m| m.outcome()).is_none() {
+        if !legaia_engine_menu_runtime::field_menu_dispatch::pause_menu_finished(
+            &self.session.host.world,
+            self.session.field_menu.as_ref(),
+        ) {
             return;
         }
         self.session.close_field_menu();
@@ -1079,9 +1084,9 @@ impl PlayWindowApp {
                 // then opens their own one, so the command rows are not on
                 // screen while either is up.
                 let context_screen = self.context_locked_screen_draws(surface_w, surface_h);
-                let mut modal = None;
+                let mut marks = legaia_engine_ui::pause_menu::CarryMarks::default();
                 let mut texts_of = |d: legaia_engine_ui::pause_menu::PauseMenuDraws| {
-                    modal = d.modal.map(|m| (m.window, m.texts));
+                    marks = d.text_marks();
                     d.texts
                 };
                 let draws = if !context_screen.is_empty() {
@@ -1102,7 +1107,7 @@ impl PlayWindowApp {
                 };
                 // The screen a press leaves stays up on the press frame and
                 // slides its windows out under the new one.
-                let mut draws = self.carry_pause_draws(draws, modal, true, surface_w, surface_h);
+                let mut draws = self.carry_pause_draws(draws, marks, true, surface_w, surface_h);
                 self.add_menu_notice_texts(surface_w, surface_h, &mut draws);
                 // Unclipped: the overlay clips it to the stage
                 // (`clip_pause_menu_to_stage`) once the UI layout has

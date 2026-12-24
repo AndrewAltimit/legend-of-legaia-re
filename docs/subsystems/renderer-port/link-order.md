@@ -30,6 +30,14 @@ Retail has no depth buffer, and three rules set the link:
   each step over a cell without bit `0x1000` (`FUN_80019278` at
   `0x80019314..0x80019328`).
 
+A battle's effect parts never take the last rule. The bit's writers are the move VM's
+extension op `0x2F` sub-op `0x15`, which only the field overlay holds, the prologue flag ops
+and the floor sampler; no battle module image (PROT `0898`..`0970`) stores it at a `+0x10`, and no part of the
+library's battle states carries it. In battle the bit belongs to the after-image walk, which
+raises it on a body's node for the ghosts' draws and takes it off
+(`0x800493E0..0x800493EC`, `0x8004954C..0x8004956C`), and there it means twenty entries
+[farther](#an-arts-ghost-links-farther). Grade `disassembly` + `capture`.
+
 The hosts pass the last two per draw (natively `Renderer::set_draw_order`,
 `DRAW_ORDER_FAR_CORNER` / `DRAW_ORDER_NEAR_BUCKETS`; on the play page the placement's
 `meanDepth` word, from `field_terrain_draw_order` and `field_placement_draw_order`). A ground cell keeps the bucket
@@ -190,7 +198,11 @@ ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
 ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
 bolt shows on it. The port keeps each built ribbon's link depth beside its packets
 (`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
-dealing view) and both hosts test the packets there.
+dealing view) and both hosts test the packets there. The depth tested is the near edge of
+the ribbon's entry, `16n`. The ribbons are linked ahead of the walk that links the bodies, and
+an entry paints its first link last, so retail draws the ribbon over a face that shares its
+entry (`FUN_801E1D98` takes the entry from the projector's return, `jal 0x800195A8` at
+`0x801E1E44`).
 
 A part or node whose colour word carries `0x10000000` links at its farthest corner,
 the field's rule for a record flag `0x800`. The dispatcher stages the word's top
@@ -219,6 +231,13 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Each primitive keys at its integer entry, the leaf's own arithmetic over integer `SZ`
   (`prim_near_reject::ot_entry`: `OTZ & 0xFFFC` as a word index, or the farthest corner's
   `SZ >> shift`), not at its continuous mean.
+- A corner's `SZ` floors the rotated vertex apart from the matrix's whole translation, as
+  `RTPS` does, in the shaders (`prim_sz`, `primSz`) and on the host's blend list
+  (`prim_near_reject::corner_sz`) alike. Where the matrix entries are whole `q3.12` words
+  and the vertex is whole, the product runs in integers. In the close of the Korb battle
+  (`kor_party_vahn`) four corners of the backdrop wall sum to `40191`, one under the next
+  entry; a float margin on each corner linked the wall one entry deeper, and the mist it
+  ties with drew over it.
 - Inside the entry it steps back by its place in the frame's link order, so the first
   linked stands nearest. The place is the number of primitives linked ahead of its draw,
   carried above the `DRAW_ORDER_*` bits of the draw's order word, plus the primitive's
@@ -246,6 +265,20 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   page cuts them into mesh streams without changing that order. Jedo's arm 6 ties a
   subtracting spark with an older ring, which stays whole because it is drawn over
   the spark. Grouped by emitter the two swap.
+- A part's own seat run links ahead of its arm's next record. `FUN_80021B04` runs the new
+  part's program before it returns (`jal 0x80023070` at `0x80021DC0`), and the allocator links
+  at the list's tail (`FUN_80020454`), so what an op-`0x20` call in that run seats stands
+  between the part and whatever the arm places next (`SummonScene::link_seats_at`). Zenoir's
+  floor ring `0x801F869C`, called for by the flash `0x801F8584`, stands ahead of the two ground
+  sheets its arm places after the flash, and brightens them where they share an entry. Grade
+  `disassembly` + `capture`.
+- A battle body's textured and untextured packets link in one walk, channel by channel
+  (`FUN_80048A08`), and so do each of its after-images'. The window holds the halves as two
+  meshes at the places of that walk (`hybrid_link_walk_in`, `LinkWalk`), each after-image on
+  a rank of its own (`battle_ghost_link_rank`); the page draws one mesh in walk order. In
+  `jou_noa_hurricane_kick_open` an opaque `G4` of Noa's covers the semi-transparent `GT3`
+  linked after it on entry `133`; counted as two blocks, the `GT3` blended over it. A body
+  the table renderer draws still links its halves as blocks. Grade `capture`.
 - The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
   `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
   its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead
@@ -457,9 +490,9 @@ against `1.000`). On the battle stills the order raises fourteen, the most on a 
 trunk and a creature's shadow (`battle_vozz_mushrin_strike` `1.000`,
 `battle_rikuroa2_golem_strike` `1.000`), and drops two
 (`battle_vozz_viguro_thunder_break_mid_cast` by `.002`, `battle_jou_cort_181_strike` by `.001`). Grade `disassembly` (the leaves) +
-`capture` (the table). On such a frame the page draws the ground shadows from a stream of their own
-(`play_battle_fx_shadow_*`), linked with the bodies; on any other they ride its effect
-stream. The host pair's `cast_doomsday` scene films the cast on both.
+`capture` (the table). On such a frame the page draws each actor's ground shadow as a stream of its own
+(`play_battle_fx_shadow_parts`), linked in its seat after the body it belongs to; on any other
+the shadows ride its effect stream. The host pair's `cast_doomsday` scene films the cast on both.
 
 The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
 mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at
@@ -502,9 +535,10 @@ test. The page bakes those nodes into one stream in the window's draw order,
 so the tie lands on the same node on both
 ([host drift](../../tooling/host-drift/host-pair-findings.md#what-it-has-found)).
 
-A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), which every leaf's two-half `NCLIP` test then cannot fail (`0x80044E68..0x80044EAC` in `FUN_80044DC8`), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
+A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), under which no leaf's two-half `NCLIP` test turns a face away for its winding (`0x80044E68..0x80044EAC` in `FUN_80044DC8`; a kind-17 quad whose first half has no area is [still dropped](../renderer/dispatch.md#the-masked-flat-quad)), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
 `backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `1.000`, `battle_garmel_party_gala_flying_knee_mid` `.993`). Grade `disassembly` + `capture`.
 
+<a id="an-arts-ghost-links-farther"></a>
 An arts after-image ghost links twenty buckets behind its own corners. The ghost
 walk draws each ghost through the body draw `FUN_80048A08` on a node whose `+0x10`
 carries `0x800000`, and that arm adds `0x50` bytes to the table base before the
@@ -535,11 +569,13 @@ streak and ribbon the anchor's own depth, so a body linked nearer covers them an
 they cover what is linked behind. The bands also sort among the scene's
 semi-transparent primitives, as the last of their entry to draw
 (`battle_trail::ot_entry_scene_key`): a seat's trail links ahead of its after-images
-and body. The streak and the ribbon still draw after those primitives. The clean
+and body. The streak and the ribbon sort the same way at their anchor's entry
+(`screen_passes::ribbon_link`), and so do Deadly Rain's streaks, whose routine
+(`FUN_801F7B88`, PROT 0920) the draw tick calls ahead of the bodies (`0x800481A0`): a
+shadow disc linked nearer than a streak subtracts from it. The clean
 frame composites them all over the 3D frame.
 
-Not modelled: the order of the streak and the ribbon among the scene's
-semi-transparent primitives, and of a band against an earlier seat's packets and the
+Not modelled: the order of a band against an earlier seat's packets and the
 effect pool's on one entry, which draw after it on retail. Clean rendering keeps
 per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
@@ -609,4 +645,8 @@ are the case ([cast module](../cast-module/notes-summon-creatures.md)): a retail
 table of arm `0x12` rasterised with and without their `32` packets is the same picture.
 
 Not modelled: a mesh part's quads in that bucket (no shipped part is known to reach
-it), and the scanline modes' links, which no capture has read.
+it). The scanline modes link in that bucket too: a table of the evolved Songi's Genocidal
+Cannon holds its `576` strips at entry `4095`, linked ahead of two backdrop quads there. The
+strips' clear texels show those quads and their opaque ones cover them; the hosts draw the
+strips under the whole scene, so the quads (colours `0`, `1` and `2` of `31`) show through
+the covered texels as well.

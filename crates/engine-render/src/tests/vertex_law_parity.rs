@@ -114,12 +114,12 @@ fn rejected(clip: &[f32]) -> bool {
 }
 
 pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
-    run_native_with(m, f, v, false)
+    run_native_with(m, f, v, false, 0x80)
 }
 
 /// [`run_native`] with the corner's cue skip (`VERTEX_CUE_SKIP` /
-/// `BLEND_CUE_SKIP`) raised when `skip`.
-fn run_native_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VOut {
+/// `BLEND_CUE_SKIP`) raised when `skip`, under page word `tsb`.
+fn run_native_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool, tsb: u32) -> VOut {
     m.set_uniform("mvp", mat(&f.mvp));
     // The order word as `scene_staging`'s `push` stages it: under PSX mode
     // the overworld carries it above `flags.z`'s occlusion bit and the field
@@ -159,7 +159,7 @@ fn run_native_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VO
         .map(|a| match a.name.as_deref().unwrap_or_default() {
             "position" => Val::f(&v.pos),
             "uv_in" => Val::u(&[3, 7, u32::from(skip) * u32::from(crate::VERTEX_CUE_SKIP), 0]),
-            "cba_tsb_in" => Val::u(&[0, 0x80]),
+            "cba_tsb_in" => Val::u(&[0, tsb]),
             "normal_in" => Val::f(&[0.0; 3]),
             "color_in" => Val::u(&[
                 u32::from(v.colour[0]),
@@ -208,12 +208,12 @@ fn run_native_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VO
 }
 
 pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
-    run_page_with(m, f, v, false)
+    run_page_with(m, f, v, false, 0x80)
 }
 
 /// [`run_page`] with the corner's cue-skip alpha (`mark_cue_skip`'s `0xC0`
-/// on a textured corner) when `skip`.
-fn run_page_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VOut {
+/// on a textured corner) when `skip`, under page word `tsb`.
+fn run_page_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool, tsb: u32) -> VOut {
     const IDENTITY: [f32; 16] = [
         1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
     ];
@@ -243,7 +243,7 @@ fn run_page_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VOut
         ]),
     );
     m.set_global("a_position", Val::f(&v.pos));
-    m.set_global("a_uv_cba_tsb", Val::u(&[3, 7, 0, 0x80]));
+    m.set_global("a_uv_cba_tsb", Val::u(&[3, 7, 0, tsb]));
     m.set_global(
         "a_flat_rgba",
         Val::f(&[
@@ -308,7 +308,12 @@ fn frames() -> Vec<Frame> {
     for mvp in [camera(0.0, 2400.0), camera(0.7, 6000.0)] {
         for curve in [0.0, 1.0, 6.0] {
             for snap in [false, true] {
-                for prim_near in [[0.0; 4], [1.0, 1.0, 2.0, 120.0], [352.0, 1.0, 2.0, 120.0]] {
+                for prim_near in [
+                    [0.0; 4],
+                    [1.0, 1.0, 2.0, 120.0],
+                    [352.0, 1.0, 2.0, 120.0],
+                    [352.0, 1.0, 2.0, -120.0],
+                ] {
                     for order in [None, Some(0), Some(1), Some(2), Some(4), Some(8)] {
                         out.push(Frame {
                             mvp,
@@ -553,8 +558,8 @@ fn a_rot_dimmed_corner_skips_the_draw_cue_on_both_hosts() {
         mp.set_uniform("u_cue", Val::f(&[-1.0, 0.0, 0.4, 1.0]));
         mp.set_uniform("u_cue_far", Val::f(&far));
         for skip in [false, true] {
-            let a = run_native_with(&mut mn, &f, &v, skip);
-            let b = run_page_with(&mut mp, &f, &v, skip);
+            let a = run_native_with(&mut mn, &f, &v, skip, 0x80);
+            let b = run_page_with(&mut mp, &f, &v, skip, 0x80);
             for k in 0..3 {
                 assert!((a.2[k] - b.2[k]).abs() < 1e-3, "{skip}: {a:?} {b:?}");
             }
@@ -1020,6 +1025,135 @@ fn an_overworld_prim_keys_inside_its_entry_on_both_hosts() {
             last = depths[0] + 4e-3;
         }
     }
+}
+
+/// A wide clean frame keeps the long panel the console's polygon-size limit
+/// skips (`prim_near_reject::keep_long`) and still skips one that stands
+/// wholly beside the eye; a PSX-mode frame skips both.
+#[test]
+fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
+    use legaia_render_kernels::prim_near_reject as pnr;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    let retail = pnr::shader_params(Some((1.0, 3)), Some(256.0));
+    let wide = pnr::keep_long(retail, pnr::LongReach::Panels);
+    let sky = pnr::keep_long(retail, pnr::LongReach::Sky);
+    // A wall 200 units beside the eye, from behind it to `far` ahead.
+    let wall = |far: f32| {
+        [
+            [200.0, -400.0, -2600.0],
+            [200.0, -400.0, far - 2400.0],
+            [200.0, 400.0, -2600.0],
+            [200.0, 400.0, far - 2400.0],
+        ]
+    };
+    for (far, params, snap, kept) in [
+        (4000.0, retail, false, false),
+        (4000.0, wide, false, true),
+        (900.0, wide, false, false),
+        (4000.0, wide, true, false),
+        (4000.0, sky, false, false),
+        (9000.0, sky, false, true),
+        (9000.0, sky, true, false),
+    ] {
+        let c = wall(far);
+        let depths = c.map(|p| p[2] + 2400.0);
+        assert_eq!(pnr::long_kept(params, &depths), kept || snap);
+        let f = Frame {
+            mvp: camera(0.0, 2400.0),
+            curve: 0.0,
+            snap,
+            prim_near: params,
+            ground_drop: 0.0,
+            order: None,
+            gte_sat: [0.0; 2],
+            link: None,
+            stage_w: 0.0,
+        };
+        let mut corners = c.map(|p| [p[0], p[1], p[2], 1.0]);
+        corners[0][3] = 4.0;
+        // The far corner stands in front of the eye: a kept one projects.
+        let v = Vertex {
+            pos: c[1],
+            colour: [0x80; 3],
+            fa: [0.0; 4],
+            fb: [0.0; 4],
+            corners,
+        };
+        let native = run_native(&mut mn, &f, &v);
+        let page = run_page(&mut mp, &f, &v);
+        assert_eq!(native.1, page.1, "{far} {params:?} {snap}");
+        assert_eq!(!native.1, kept, "{far} {params:?} {snap}");
+    }
+}
+
+/// A flat textured quad drawn both sides drops when its first half has no
+/// area on the packet's whole corners
+/// (`prim_near_reject::masked_flat_quad_dropped`), on a PSX-mode frame of both
+/// hosts. Any other packet kind, a quad of one side and a clean frame keep it.
+#[test]
+fn a_masked_flat_quad_edge_on_drops_on_both_hosts() {
+    use legaia_render_kernels::prim_near_reject as pnr;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    const FLAT: u32 = crate::psx_blend::TSB_FLAT_QUAD_BIT as u32;
+    const GOURAUD: u32 = crate::psx_blend::TSB_GOURAUD_BIT as u32;
+    // `rise` lifts the third corner off the first two's row.
+    let quad = |rise: f32| {
+        [
+            [0.0, 100.0, 0.0],
+            [-150.0, 100.0, 0.0],
+            [220.0, 100.0 + rise, 0.0],
+            [10.0, 200.0, 0.0],
+        ]
+    };
+    let mut dropped = 0;
+    for gte in [[0.0; 2], [1.0, 256.0]] {
+        for (rise, masked, kind, snap) in [
+            (0.0, true, FLAT, true),
+            (90.0, true, FLAT, true),
+            (0.0, false, FLAT, true),
+            (0.0, true, GOURAUD, true),
+            (0.0, true, FLAT | GOURAUD, true),
+            (0.0, true, FLAT, false),
+        ] {
+            let c = quad(rise);
+            let f = Frame {
+                mvp: camera(0.0, 2400.0),
+                curve: 0.0,
+                snap,
+                prim_near: pnr::shader_params(Some((1.0, 2)), Some(256.0)),
+                ground_drop: 0.0,
+                order: None,
+                gte_sat: gte,
+                link: None,
+                stage_w: 0.0,
+            };
+            let mut corners = c.map(|p| [p[0], p[1], p[2], 1.0]);
+            let mark = if masked { pnr::MASKED_QUAD } else { 0 };
+            corners[0][3] = pnr::prim_ref_count_lane(4.0, 7 | mark);
+            let want = rise == 0.0 && masked && kind == FLAT && snap;
+            for pos in c {
+                let v = Vertex {
+                    pos,
+                    colour: [0x80; 3],
+                    fa: [0.0; 4],
+                    fb: [0.0; 4],
+                    corners,
+                };
+                let n = run_native_with(&mut mn, &f, &v, false, 0x80 | kind);
+                let p = run_page_with(&mut mp, &f, &v, false, 0x80 | kind);
+                assert_eq!(n.1, want, "native {rise} {masked} {kind:#x} {snap} {gte:?}");
+                assert_eq!(p.1, want, "page {rise} {masked} {kind:#x} {snap} {gte:?}");
+                dropped += usize::from(want);
+            }
+        }
+    }
+    assert_eq!(dropped, 8);
 }
 
 /// Both vertex stages' `H / SZ` quotient is the GTE's own divide

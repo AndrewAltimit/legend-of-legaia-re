@@ -106,6 +106,9 @@ pub fn hud_widget_quads(
         if let Some(n) = d.glyph {
             w.u = glyph_u(n);
         }
+        if d.opaque {
+            w.semi = 0;
+        }
         out.push(crate::baka_fighter::hud_widget_quad(
             &w,
             d.x,
@@ -179,6 +182,7 @@ mod hud_strip_tests {
                 size: 0x1000,
                 glyph: Some(3),
                 slide: 0,
+                opaque: false,
             },
             ChromeDraw::plain(40, 0, 0, 0x80, 0x1000),
         ];

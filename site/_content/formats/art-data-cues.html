@@ -1,0 +1,178 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; tactical arts: hit effects during play</div>
+  <h1>Tactical Arts: hit effects during play <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">While a Tactical Art plays, sparks, damage numbers and colour flashes appear on set frames of the movement. The record of the art lists them. This page describes that list, the routines that walk it once a frame, and the tables they look the effects up in. The record itself is described on <a href="art-data.html">Tactical Arts records</a>.</p>
+</header>
+
+<section class="doc-section" id="cue-playout">
+  <h2>The routines</h2>
+  <p>The record's cue and timing fields are read at play time by a per-frame driver. The matched art materializes into <code>actor[+0x4C]</code>, and a per-actor <strong>cue cursor</strong> at <code>actor[+0x1F5]</code> walks the hit run, firing one cue per animation frame reached. All readers are in the battle overlay (PROT 0898).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Function</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_801dea50</code></td><td>arts per-frame hit-cue + damage-marker playout</td></tr>
+      <tr><td><code>FUN_801e09f8</code></td><td>special-attack sibling: same cue tables and numbers, damage through the summon / move-power kernel <code>FUN_801dd0ac</code></td></tr>
+      <tr><td><code>FUN_801e22c8</code></td><td>lighter impact-cue emitter for one art / anim id</td></tr>
+      <tr><td><code>FUN_801e6d84</code></td><td>raises the caster and enemy target banners for a committed action</td></tr>
+    </tbody>
+  </table></div>
+  <p>Dumps: <code>ghidra/scripts/funcs/overlay_battle_action_801dea50.txt</code>, <code>…_801e09f8.txt</code>, <code>…_801e22c8.txt</code>, <code>…_801e6d84.txt</code>.</p>
+
+</section>
+
+<section class="doc-section" id="hit-run">
+  <h2>Hit run (<code>FUN_801dea50</code>)</h2>
+  <p>The hit run is a list of 8-byte entries at <code>art_record + cursor*8 + 0x14</code>, where <code>art_record</code> = <code>actor[+0x4C]</code>, the embedded entry at record <code>+0x24</code>:</p>
+  <div class="byte-map" role="img" aria-label="Hit-run entry, 8 bytes: timing at 0, cue code at 1, X, Y and Z offsets at 2, 4 and 6">
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">timing (frame)</span><span class="bm-size">1 byte</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">cue code</span><span class="bm-size">1 byte</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">X offset</span><span class="bm-size">2 bytes</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+4</span><span class="bm-name">Y offset</span><span class="bm-size">2 bytes</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+6</span><span class="bm-name">Z offset</span><span class="bm-size">2 bytes</span></div>
+  </div>
+  <p>For each entry the driver does the following, then advances <code>actor[+0x1F5]</code> and loops while the cursor is <code>&lt; 8</code>:</p>
+  <ol class="bullets">
+    <li>It places the cue in world space from the actor's position (<code>+0x34</code> / <code>+0x38</code>) rotated by its facing (<code>+0x46</code>).</li>
+    <li>It dispatches on the cue code. A code with the high bit set spawns an <a href="effect.html"><code>efect.dat</code></a> billboard (id <code>&amp; 0x7f</code>, via <code>FUN_801dfdf0</code>, resolved through the <code>pack1</code> descriptor table). A plain code selects a 3D move-VM prototype from <code>0x801F6324</code> (<a href="#the-cue-tables">the cue tables</a>).</li>
+    <li>On the terminator entry it materializes the move-power record for move id <code>actor[+0x1DF]</code> (<code>0x801F4F5C</code>, 26-byte stride; <a href="move-power.html">move power</a>) and lays down that move's own per-hit cue list plus the multi-target markers.</li>
+  </ol>
+
+</section>
+
+<section class="doc-section" id="impact-cue-emitter">
+  <h2>Impact cues (<code>FUN_801e22c8</code>)</h2>
+  <p>It indexes a per-art cue table at <code>0x801F6470</code> (5-byte stride: <code>+0</code> entry count, then cue codes). For each entry it spawns either a number (<code>FUN_801dfdf0</code>) or an effect sprite, decorating the sprite with the caller's texture word (<code>+0x74</code>) unless that is the <code>0x808080</code> sentinel.</p>
+
+</section>
+
+<section class="doc-section" id="target-banners">
+  <h2>Target banners (<code>FUN_801e6d84</code>)</h2>
+  <p>It keys on the active actor's staged fields: target <code>+0x1DD</code>, action-constant category <code>+0x1DE</code>, move / spell id <code>+0x1DF</code>.</p>
+  <ul class="bullets">
+    <li>For Run / Defend (<code>+0x1DE == 5</code>) it returns without raising anything.</li>
+    <li>For an all-target action it enumerates live enemies (slots 3..6, alive flag <code>+0x14C</code>).</li>
+    <li>Otherwise it raises the single-target banner.</li>
+  </ul>
+  <p><code>FUN_801d8de8</code> is the HUD-element / message raiser (port: <code>BattleActionHost::ui_element</code>), not a camera command; the routine's only camera-adjacent writes are the banner-width words <code>DAT_800773AA</code> / <code>DAT_800773B2</code>. The action state machine raises the plan at the tail of its <code>ActionSeed</code> state - see <a href="../subsystems/battle-action.html">battle action</a>.</p>
+
+</section>
+
+<section class="doc-section" id="the-cue-tables">
+  <h2>The cue tables</h2>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Table VA</th><th>Indexed by</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F6418</code></td><td>cue code (1-byte stride)</td><td>CLUT <strong>source x</strong>; a nonzero entry copies a palette row</td></tr>
+      <tr><td><code>0x801F6324</code></td><td>cue code (<code>code*4</code>), 61 entries</td><td>pointer to the effect-sprite descriptor spawned via <code>FUN_80050ed4</code></td></tr>
+      <tr><td><code>0x801F6470</code></td><td>art / anim id (5-byte stride)</td><td>per-art cue list (<code>+0</code> count, then codes), read by <code>FUN_801e22c8</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>The dispatch on a cue code follows these rules:</p>
+  <ul class="bullets">
+    <li>A cue code's high bit (<code>0x80</code>) is the "spawn a digit" flag; the low 7 bits select the glyph.</li>
+    <li><code>FUN_801dea50</code> gates its <code>0x801F6418</code> read on <code>code &lt; 0x32</code> (<code>sltiu</code> at <code>0x801df0d8</code>); <code>FUN_801e22c8</code> consults it for any plain code.</li>
+    <li>Per-code specials (scale variants, the code-<code>0</code> &rarr; <code>9</code> substitution, the homing handle, the <code>0x81..=0x83</code> shockwave) are tabulated in <a href="../subsystems/battle-action.html#the-per-action-effect-script-fun_801dea50">battle action &sect; the per-action effect script</a>.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Bounds of the <code>0x801F6324</code> read</p>
+    <p>Neither driver bounds the <code>0x801F6324</code> read against its 61 entries. A plain code past <code>0x3C</code> reads into the next table as a "pointer": the schema's <code>0x4C</code> "hit effect" constant lands on the zero word at <code>0x801F6454</code> and stages a part from a NULL record.</p>
+    <p>So <code>0x4C</code> names no sound and no authored effect; the visible hit comes from the in-range codes, the digit spawns and the impact freeze / tint.</p>
+  </aside>
+  <aside class="callout callout-trap">
+    <p class="callout-title"><code>0x801F6418</code></p>
+    <p>No battle effect id plays a sound. The table holds only <code>0xB0</code> / <code>0xC0</code> / <code>0xD0</code>, which are VRAM x coordinates outside the <code>0x00..=0x63</code> id space of the <a href="sfx-table.html">sound-effect table</a>. Each is the source x of a 16-entry CLUT row copy at VRAM <code>y = 476</code> - the effect's palette.</p>
+    <p>A party Tactical Art's audio is therefore entirely the <strong>CD-XA</strong> layer: the per-swing cue, the shout pool, and for a Hyper the per-<code>(character, action constant)</code> fanfare fired by <code>FUN_8004AD80</code>.</p>
+  </aside>
+  <details class="disclosure">
+    <summary>Provenance: the six readers end in a VRAM copy, and no sound call is in reach</summary>
+    <div class="disclosure-body">
+      <ul class="bullets">
+        <li>The table's six readers end in <code>FUN_80058490</code>, whose string at <code>0x800156EC</code> is <code>MoveImage</code>.</li>
+        <li>The 8 bytes they build are a PsyQ <code>RECT</code>: <code>x = 0x801F6418[code]</code>, <code>y = 0x1DC</code>, <code>w = 0x10</code>, <code>h = 1</code>, copied to <code>(0xE0, 0x1DC)</code>.</li>
+        <li>A <code>jal 0x80058490</code> sweep of the battle overlay returns exactly those six readers, each paired with its <code>0x801F6324</code> spawn.</li>
+        <li>No SPU-cue call (<code>FUN_8004FCC8</code> / <code>FUN_8004FE5C</code> / <code>FUN_80035B50</code> / <code>FUN_8003D53C</code> / <code>FUN_800250D4</code>) appears inside <code>FUN_801DEA50</code> or <code>FUN_801E22C8</code>.</li>
+      </ul>
+    </div>
+  </details>
+
+</section>
+
+<section class="doc-section" id="impact-effect-class">
+  <h2>Impact-effect class (entry <code>+0x7A</code>)</h2>
+  <p>Entry <code>+0x7A</code> is a <code>1..=5</code> selector (<code>0</code> = none), bounded by <code>FUN_801ec3e4</code>'s <code>sltiu v0,v0,6</code>. That routine stores the selector at <code>actor[+0x21F]</code> and the row it indexes out of <code>0x801F53D4</code> at <code>actor[+0x04]</code>. Two renderers read those, and neither consults the cue records:</p>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Reader</th><th>What it draws</th><th>Gate</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_8004998c</code></td><td>an element spark streamed along the swing path at random cadence: <code>efect.dat</code> sprite <code>0x0B</code> for selector <code>1</code>, <code>0x10</code> for selector <code>2</code></td><td><code>actor[+0x21F]</code> non-zero</td></tr>
+      <tr><td><code>FUN_80049348</code></td><td>fading afterimage copies of the character mesh, tinted from the per-character table at <code>0x80076908</code></td><td>reached from <code>FUN_800480d8</code> only when <code>actor[+0x04]</code> left a colour word on the node</td></tr>
+    </tbody>
+  </table></div>
+  <p>This byte, not the cue script, makes an art read as its owner's element. On the three 50-AP Hyper Arts it is set only on Vahn's Burning Flare (<code>1</code>); Noa's Vulture Blade and Gala's Explosive Fist are <code>0</code>, and Gala's Thunder Punch is <code>2</code>.</p>
+  <p>A reskin that rewrites the cue records but leaves <code>+0x7A</code> alone still shows the host character's sparks and ghost trail (<a href="../tooling/randomizer.html">randomizer</a>).</p>
+
+  <h3 id="cue-the-afterimage-table-s-channel-order-r-is-byte-0">Afterimage table channel order</h3>
+  <p><code>0x80076908</code> is four 4-byte rows: three party rows and a monster row at <code>0x80076914</code>.</p>
+  <div class="table-wrap"><table class="narrow">
+    <thead><tr><th>Row</th><th>Bytes</th><th>Colour</th></tr></thead>
+    <tbody>
+      <tr><td>Vahn</td><td><code>60 30 30</code></td><td>red</td></tr>
+      <tr><td>Noa</td><td><code>30 60 30</code></td><td>green</td></tr>
+      <tr><td>Gala</td><td><code>30 30 60</code></td><td>blue</td></tr>
+      <tr><td>monsters</td><td><code>50 50 30</code></td><td>olive</td></tr>
+    </tbody>
+  </table></div>
+  <p>The byte order is pinned by register assignment: the word reaches the GTE (the PSX geometry coprocessor) far-colour control registers low byte first, so byte 0 is red. Mirror: <code>engine-battle::battle_afterimage::GHOST_COLOR_PARTY</code>.</p>
+  <details class="disclosure">
+    <summary>Provenance: the path of the tint word from the table to the GTE registers</summary>
+    <div class="disclosure-body">
+      <ol class="bullets">
+        <li><code>FUN_80049348</code> writes the row into the render node's <code>+0x74</code> (<code>0x8004939C..0x800493C4</code>).</li>
+        <li><code>FUN_80048A08</code> stages that word into <code>gp[+0x9D8]</code> (<code>0x80048BEC</code> <code>lw v0,0x74(s0)</code> / <code>0x80048BF8</code> <code>sw v0,0x9d8(gp)</code>).</li>
+        <li>The draw wrapper <code>FUN_80043390</code> takes it as <code>a1</code> and, on the <code>a2 != 0</code> arm, splits it low byte first into the far-colour registers:</li>
+      </ol>
+<pre><code>800434c8  ctc2 s6,cr21     ; RFC &lt;- (a1 &amp; 0xff) &lt;&lt; 4
+800434cc  ctc2 s5,cr22     ; GFC &lt;- ((a1 &gt;&gt; 8) &amp; 0xff) &lt;&lt; 4
+800434d0  ctc2 s4,cr23     ; BFC &lt;- ((a1 &gt;&gt; 16) &amp; 0xff) &lt;&lt; 4</code></pre>
+      <p>The same low-byte-first split feeds <code>cr13</code> / <code>cr14</code> / <code>cr15</code> (<code>RBK</code> / <code>GBK</code> / <code>BBK</code>) at <code>0x80043464..0x8004346C</code>. Move-VM op <code>0x0C</code> builds the same field the same way (<code>+0x74 = (v1&lt;&lt;24 | 0x40000000) + v2 + (v3&lt;&lt;8) + (v4&lt;&lt;16)</code>, <code>v2</code> red).</p>
+    </div>
+  </details>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Byte order of the 2D streak literals</p>
+    <p>The mesh-tint word is red-first into GTE registers; the 2D streak literals are blue-first into GP0 vertex colours. <code>FUN_8005112c</code>'s ribbon literals are not the same field: they are the fourth argument of the 2D streak builder <code>FUN_80048310</code>, which re-packs them unchanged (<code>0x80048460..0x80048474</code>, <code>0x80048540..0x80048580</code>) for <code>FUN_800485BC</code>.</p>
+    <p>That routine lays down a <code>POLY_G4</code> (vertex colours at <code>+0x04</code> / <code>+0x0C</code> / <code>+0x14</code> / <code>+0x1C</code>) and writes <strong>byte 2</strong> of the word to the <code>r</code> slot (<code>0x800487FC..0x80048814</code>), byte 1 to <code>g</code>, byte 0 to <code>b</code>.</p>
+  </aside>
+
+</section>
+
+<section class="doc-section" id="target-group-encoding">
+  <h2>Target-group encoding</h2>
+  <p>Several arts readers share a compact target-group code. <code>FUN_801dea50</code> (staged value) and <code>FUN_801dceac</code> (<code>ghidra/scripts/funcs/overlay_battle_action_801dceac.txt</code>, the centroid / bounding box of a group's actor positions for area-effect aiming) decode it the same way:</p>
+  <div class="table-wrap"><table class="narrow">
+    <thead><tr><th>Code</th><th>Actor slot range <code>[start, end)</code></th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>&lt; 8</code></td><td><code>[code, code+1)</code></td><td>one explicit actor</td></tr>
+      <tr><td><code>8</code></td><td><code>[0, 3)</code></td><td>the party</td></tr>
+      <tr><td><code>9</code></td><td><code>[3, 7)</code></td><td>the enemy row</td></tr>
+      <tr><td><code>0xA</code></td><td><code>[0, 7)</code></td><td>everyone</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../subsystems/battle-action.html">Battle action SM</a>
+    <a href="../subsystems/battle-formulas.html">Battle formulas</a>
+    <a href="../subsystems/arts-command-gauge.html">Arts command gauge</a>
+    <a href="battle-data-pack.html">Player battle files</a>
+    <a href="move-power.html">Move-power table</a>
+    <a href="mdt.html">MDT move tables</a>
+    <a href="effect.html">Effect bundles</a>
+    <a href="mes.html">MES (0xC5 art-name substitution)</a>
+    <a href="../arts.html">Arts page</a>
+    <a href="../tooling/randomizer.html">Randomizer (arts)</a>
+    <a href="../reference/gamedata.html">Curated gamedata</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/art-data.md">Full doc: art-data.md</a>
+  </div>
+</section>

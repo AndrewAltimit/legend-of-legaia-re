@@ -740,6 +740,8 @@ impl World {
         // next scene's VRAM at `(512, 0)` over it.
         self.presentation.fx.clear();
         self.presentation.fx_frame = Default::default();
+        self.field_vm.widget_linked_tick = None;
+        self.field_vm.widget_linked_before = None;
         self.field_vm.eased_moves.clear();
         // The second sweep's own class: `FUN_80037018` is the camera-register
         // zone ramp's handler (op `43 03..06`), whose records the engine holds
@@ -932,9 +934,19 @@ impl World {
     /// spawns between two is not on retail's grid, and the pass that follows
     /// is less than a frame away.
     ///
+    /// The tween is linked onto the tail of list `0`, `0x8007C34C`
+    /// (`lw a1,-0x3cb4(v0)` at `0x801DE2CC`), so it is ticked in that frame
+    /// only where the walk still reaches the tail
+    /// ([`Self::appended_actor_ticks_this_walk`]). Two films show the full
+    /// picture for one frame more: Rim Elm's house door (`town01`), whose
+    /// record is the door object's on list `2`, and the road out of `balden`,
+    /// whose record stands last on list `0`.
+    ///
     /// REF: FUN_8002519C (the walk), FUN_801DDC20 (the handler)
     pub(crate) fn tick_spawned_colour_tween(&mut self, slot: usize) {
-        if !(self.clock.game_tick_live && self.clock.game_tick_fired) {
+        if !(self.clock.game_tick_live && self.clock.game_tick_fired)
+            || !self.appended_actor_ticks_this_walk()
+        {
             return;
         }
         let delta = self.clock.frame_step.max(1);

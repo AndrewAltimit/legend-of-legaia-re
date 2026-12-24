@@ -590,13 +590,12 @@ pub fn install(update: &Update, exe: &Path, progress: impl Fn(f32)) -> Result<()
     // moves into place by a rename, and nothing is written outside it.
     let staging = root.join(STAGING_DIR);
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging)
-        .map_err(|e| format!("could not make {}: {e}", staging.display()))?;
+    std::fs::create_dir_all(&staging).map_err(|e| write_problem(&staging, &e))?;
     let result = (|| {
         let sums = parse_sha256_sums(&fetch_text(&update.sums_url, &["--max-time", "60"])?);
         let expected = sums
             .get(&name)
-            .ok_or_else(|| format!("{name} is missing from the release's SHA256SUMS"))?;
+            .ok_or_else(|| format!("the release does not list a checksum for {name}"))?;
         let archive = staging.join(&name);
         download(update, &archive, &progress)?;
         let bytes =
@@ -606,7 +605,9 @@ pub fn install(update: &Update, exe: &Path, progress: impl Fn(f32)) -> Result<()
             .map(|b| format!("{b:02x}"))
             .collect();
         if &actual != expected {
-            return Err(format!("{name} does not match the release's SHA256SUMS"));
+            return Err(format!(
+                "the download is damaged ({name} does not match the release's SHA256SUMS)"
+            ));
         }
         let unpacked = staging.join("unpacked");
         std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
@@ -700,7 +701,7 @@ pub fn install_on(
         let sums = parse_sha256_sums(&host.fetch_text(&update.sums_url).map_err(failed)?);
         let expected = sums
             .get(&name)
-            .ok_or_else(|| failed(format!("{name} is missing from the release's SHA256SUMS")))?
+            .ok_or_else(|| failed(format!("the release does not list a checksum for {name}")))?
             .clone();
         let _ = std::fs::remove_file(&part);
         std::thread::scope(|scope| {
@@ -718,7 +719,7 @@ pub fn install_on(
         .map_err(|e| failed(format!("the download failed: {e}")))?;
         if file_sha256(&part).map_err(failed)? != expected {
             return Err(failed(format!(
-                "{name} does not match the release's SHA256SUMS"
+                "the download is damaged ({name} does not match the release's SHA256SUMS)"
             )));
         }
         std::fs::rename(&part, &package)
@@ -766,6 +767,13 @@ fn download(update: &Update, dest: &Path, progress: &impl Fn(f32)) -> Result<(),
     }
 }
 
+/// Why a file or folder at `path` could not be written, in the words the
+/// programs use for their own settings and saves.
+fn write_problem(path: &Path, e: &std::io::Error) -> String {
+    let dir = path.parent().unwrap_or(path);
+    legaia_app_theme::settings_file::write_problem(dir, e).0
+}
+
 /// Move every file under `from` to the same place under `to`: an existing
 /// file is first renamed aside ([`OLD_SUFFIX`]), so a running program's file
 /// can be replaced on Windows too, and put back if its replacement cannot
@@ -777,7 +785,7 @@ fn replace_files(from: &Path, to: &Path) -> Result<(), String> {
         let dst = to.join(entry.file_name());
         let kind = entry.file_type().map_err(|e| e.to_string())?;
         if kind.is_dir() {
-            std::fs::create_dir_all(&dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+            std::fs::create_dir_all(&dst).map_err(|e| write_problem(&dst, &e))?;
             replace_files(&src, &dst)?;
             continue;
         }
@@ -785,13 +793,13 @@ fn replace_files(from: &Path, to: &Path) -> Result<(), String> {
         let moved_aside = dst.exists() || dst.is_symlink();
         if moved_aside {
             let _ = std::fs::remove_file(&old);
-            std::fs::rename(&dst, &old).map_err(|e| format!("{}: {e}", dst.display()))?;
+            std::fs::rename(&dst, &old).map_err(|e| write_problem(&dst, &e))?;
         }
         if let Err(e) = std::fs::rename(&src, &dst) {
             if moved_aside {
                 let _ = std::fs::rename(&old, &dst);
             }
-            return Err(format!("{}: {e}", dst.display()));
+            return Err(write_problem(&dst, &e));
         }
     }
     Ok(())

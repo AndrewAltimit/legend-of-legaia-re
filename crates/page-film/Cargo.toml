@@ -1,0 +1,27 @@
+[package]
+name = "legaia-page-film"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "legaia-page-film"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+legaia-engine-session.workspace = true
+legaia-render-kernels.workspace = true
+legaia-engine-shell = { workspace = true, features = ["oracles"] }
+legaia-parity.workspace = true
+legaia-web-play.workspace = true
+png.workspace = true
+psx-tim.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+quote.workspace = true
+syn.workspace = true
+
+[lints]
+workspace = true

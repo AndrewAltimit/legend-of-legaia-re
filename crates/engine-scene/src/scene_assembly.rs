@@ -615,6 +615,16 @@ pub fn is_sky_mesh(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
     flat_plane || dome_shell
 }
 
+/// The sky shell of a built mesh, for the reflected copy a view wider than
+/// retail's draws past its end (`legaia_render_kernels::sky_fill`); `None`
+/// for a mesh that is no sky ([`is_sky_mesh`]).
+pub fn sky_shell(
+    mesh: &legaia_tmd::mesh::VramMesh,
+) -> Option<legaia_render_kernels::sky_fill::SkyShell> {
+    is_sky_mesh(mesh)
+        .then(|| legaia_render_kernels::sky_fill::SkyShell::new(&mesh.positions, &mesh.indices))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{build_hybrid_pack_mesh, draw_rotation_quat, merge_hybrid_halves};

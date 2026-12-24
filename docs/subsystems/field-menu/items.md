@@ -112,6 +112,14 @@ the same chain (`801d84b0..`). When the applier reports through
 `_DAT_8007BB78` (seeded `0xFF` at `801d850c`), script `0x801E4C60` opens
 **window 8** and waits for a confirm before closing it (`0x801E4C68`).
 
+The closing press pushes cue `0x36` (`0x801D85AC`) on either mask. The copy
+leaves the bag only then: the press falls through into phase 5
+(`0x801D85E0`) on the same call, without testing the slide latch. Phase 6 holds the target panel for the same
+`0x14` frames as the all-party routine when the stack is gone or the item no
+longer resolves; the list slides in after that. Port:
+`PauseItemsSession::hold_use` and `field_menu_dispatch::finish_items_use`, for
+both routines.
+
 The re-check is the whole target gate: the validator's arm is the item's
 effect class, so a heal refuses a member at full HP, an MP restore a fallen
 member, and a Hyper-Art book every member but its owner - the book arms
@@ -136,8 +144,9 @@ renderer's `lui` / `addiu` at `0x801DCD68` / `0x801DCD6C`). Each frame the
 renderer finds the first `0xC1` and first `0xC5` markup token (`FUN_8003CBF8`)
 and overwrites the byte after each: the `0xC1` operand takes the low byte of
 `_DAT_8007BB70`, the `0xC5` operand `_DAT_8007BB78 + _DAT_8007BB70 * 0x40`. It
-then draws the message in ink 7 at the content origin with the hand (kind 1,
-mode 1) at `(WX+0xE6, WY+0xD)`. The two globals have one writer on this path:
+then draws the message in ink 7 at the content origin with the page mark
+(kind 1, mode 1) at `(WX+0xE6, WY+0xD)`. The template sets the art's name in
+ink 6 with a `0xCF 6 .. 0xCF 7` pair. The two globals have one writer on this path:
 the applier's Hyper-Art-book arm (`0x80042040..0x80042090`) inserts the art
 and calls `FUN_80035C00` (`sh a0,0x858(gp)` / `sh a1,0x860(gp)`) with
 `a0 = class - 0xB` (roster slot) and `a1` the art id, skipped when the mode

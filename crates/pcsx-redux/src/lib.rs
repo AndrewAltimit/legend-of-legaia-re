@@ -432,6 +432,11 @@ impl SaveState {
         &self.ram
     }
 
+    /// [`Self::main_ram`], to patch a word before the state is read.
+    pub fn main_ram_mut(&mut self) -> &mut [u8] {
+        &mut self.ram
+    }
+
     pub fn u8_at(&self, va: u32) -> u8 {
         psx_ram_image::game_anchors::u8_at(&self.ram, va)
     }

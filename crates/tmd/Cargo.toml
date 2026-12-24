@@ -31,3 +31,6 @@ psx-tim.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true, optional = true }
+
+[lints]
+workspace = true

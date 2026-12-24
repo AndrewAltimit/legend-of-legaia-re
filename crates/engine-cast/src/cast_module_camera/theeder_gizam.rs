@@ -130,7 +130,7 @@ fn drain_halfword(st: &mut ModuleCamState) -> bool {
 /// | 5 | drain, hold while non-negative (`0x801F6FE8`) | four bolt ribbons a holding pass, higher; `ctx[+0x6D8] = scalar * 180`; the spell name |
 /// | 6 | drain, hold while non-negative (`0x801F7138`) | snap: pitch `-0x80`, yaw `0x900 - facing`, TR `(0x60, 0x480, 0x200)`, focus the creature (`0x801F71A0`); the spell name cleared |
 /// | 7 | the body's: hold while the creature's `+0x21B` reads `0xFF` | [`theeder_attack_shot`], armed by the host |
-/// | 8 | - | pitch `0`, yaw `0x800 - facing`, TR `(0, 0x480, 0x300)`, focus the creature, over `scalar * 15` frames (`0x801F73A4`); the attack name (arm 7's exit, a tick late) |
+/// | 8 | - | pitch `0`, yaw `0x800 - facing`, TR `(0, 0x480, 0x300)`, focus the creature, over `scalar * 15` frames (`0x801F73A4`); the attack name (up since arm 7's exit, the body's) |
 /// | 9 | the body's prong countdown | on its exit: snap pitch `0x300`, yaw `0xA00 - facing`, TR `(0xA0, 0x1A0, 0x680)`, focus the creature (`0x801F7454`) |
 /// | 11 | the body's ramp | on its exit: snap pitch `0x100`, yaw `-0x900 - facing`, TR `(0, 0, 0x2800)`, focus the creature (`0x801F7814`) |
 /// | 12 | the body's sweep | every pass: pitch `0x80`, yaw `-0x7C0 - facing`, TR `(0, 0, 0x2C00)`, focus the creature, over `0x10` frames (`0x801F7EE0`) |
@@ -226,8 +226,8 @@ pub fn theeder_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats)
         // mirrored to place arm 9's exit shot.
         // Arm 7's exit puts the attack name up (`FUN_8003541C` at
         // `0x801F7218`, once the creature's `+0x21B` has left `0xFF`); the
-        // body paces arm 7, so it lands on arm 8's pass, a tick after
-        // retail's.
+        // body paces arm 7 and raises it on that pass. Named again here for
+        // a cast seated past arm 7.
         8 => {
             st.countdown.0 = crate::seru_magic_ticks::THEEDER_PRONG_COUNT * SPEED_SCALAR;
             ArmDirection {
@@ -689,9 +689,9 @@ mod tests {
         assert_eq!(ring.points[3], [seat.x, THEEDER_BOLT_HEIGHT_SHOW, seat.z]);
     }
 
-    /// The spell name goes up on arm 5's exit, arm 6's exit clears it, the
-    /// attack name follows arm 7 (on arm 8's pass); arm 13's exit, the body's,
-    /// clears it.
+    /// The spell name goes up on arm 5's exit, arm 6's exit clears it, and
+    /// arm 8 names the attack name arm 7's exit, the body's, put up; arm 13's
+    /// exit, the body's, clears it.
     #[test]
     fn theeder_captions_follow_their_arms() {
         let mut st = ModuleCamState::default();

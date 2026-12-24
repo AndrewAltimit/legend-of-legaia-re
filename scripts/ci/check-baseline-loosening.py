@@ -99,6 +99,14 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/draws", "skip"),
         ("films/*", "up"),
     ],
+    # A talk beside its recording: the parts that differ and how far its box
+    # opens and closes from retail's fall. The digest names the recording.
+    "scripts/ci/npc-talks-baseline.json": [
+        ("talks/*/parts", "down"),
+        ("talks/*/open", "down"),
+        ("talks/*/close", "down"),
+        ("talks/*", "skip"),
+    ],
     # A battle-end film: its cue, match and image figures and each state's
     # reach, rand and image rise; a state's length gap falls. The retail
     # lengths and cue count belong to the recording.
@@ -108,13 +116,54 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/states/*/gap", "down"),
         ("films/*", "up"),
     ],
-    # A field sound film: per edge group, the paired count rises, the widest
+    # A field, door or cutscene sound film: per edge group, the paired count rises, the widest
     # offset and the engine-only count fall; retail's count is the recording's.
     "scripts/ci/field-sound-baseline.json": [
         ("films/*/retail", "skip"),
         ("films/*/paired", "up"),
         ("films/*/widest", "down"),
         ("films/*/engine_only", "down"),
+    ],
+    "scripts/ci/door-sound-baseline.json": [
+        ("films/*/retail", "skip"),
+        ("films/*/paired", "up"),
+        ("films/*/widest", "down"),
+        ("films/*/engine_only", "down"),
+    ],
+    "scripts/ci/cutscene-sound-baseline.json": [
+        ("films/*/retail", "skip"),
+        ("films/*/paired", "up"),
+        ("films/*/widest", "down"),
+        ("films/*/engine_only", "down"),
+    ],
+    # The browser page's battle films against the window's, a film a key.
+    "scripts/ci/film-page-baseline.json": [
+        ("*/exact", "up"),
+        ("*/step", "up"),
+        ("*/worst", "up"),
+        ("*/identical", "up"),
+        ("*/frames", "skip"),
+    ],
+    # The played mix: the clipped samples follow the blows a fight rolls.
+    "scripts/ci/played-sound-baseline.json": [
+        ("films/*/within", "up"),
+        ("films/*/level", "absdown"),
+        ("films/*/missing", "down"),
+        ("films/*/extra", "down"),
+        ("films/*", "skip"),
+    ],
+    # A picture film: the shares of equal pixels, the worst pass, and the paired
+    # and identical passes rise; the passes either side has alone fall. The
+    # digest names the recording.
+    "scripts/ci/motion-films-baseline.json": [
+        ("films/*/exact", "up"),
+        ("films/*/step", "up"),
+        ("films/*/worst", "up"),
+        ("films/*/passes", "up"),
+        ("films/*/identical", "up"),
+        ("films/*/retail_alone", "down"),
+        ("films/*/engine_alone", "down"),
+        ("films/*", "skip"),
     ],
     # A minigame sound film: per channel, as a field sound film's group; the
     # ring cues that started no voice fall.

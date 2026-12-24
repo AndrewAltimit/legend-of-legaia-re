@@ -536,6 +536,10 @@ mednafen has no breakpoints, but a run can be paused, advanced and saved under `
 X server, so RAM can be read per frame and set against the same run's `-soundrecord` output, the state
 being sample `0`. `scripts/mednafen/xa-start.py` does this to time a CD-XA clip against its starter.
 
+## Recording a played stretch
+
+`scripts/mednafen/play-record.py STATE --pad SCRIPT --seconds N --out DIR` records the emulator's sound while a pad script plays from a library state. It writes `retail.wav`, the closing state `end.mcr` and a manifest. [Played sound](../subsystems/audio/pcm.md#played-sound) scores the engine against these.
+
 ## Recording new scenarios
 
 Mednafen movie files (`.mcm`) record bit-exact controller input from

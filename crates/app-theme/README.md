@@ -30,7 +30,7 @@ from a short list of flat shapes and writes the SVG, the 256 px PNG, the
 | `icons` | The PNGs as bytes (`GAME_PNG`, `EXPLORER_PNG`) for the window icons (the asset viewer's windows take Explorer's), and the `.ico` paths for build scripts. |
 | `win_icon` | `embed_in_bins`, for a build script: compiles a one-icon resource with the toolchain's resource compiler (`<arch>-w64-mingw32-windres`, `windres`, `llvm-windres`, `rc.exe`, or `$LEGAIA_WINDRES`) and links it into the package's binaries, on a Windows target only. |
 | `drop_backend` | `prefer_x11_for_drop_from_env`: on a Wayland session with XWayland on offer, the launcher and Explorer open as X11 clients, because winit 0.30 has no Wayland drag-and-drop; each has its own opt-out (`LEGAIA_LAUNCHER_WAYLAND`, `LEGAIA_EXPLORER_WAYLAND`). |
-| `settings_file` | `set_aside` / `set_aside_notice` / `write_atomic`: a settings file that exists but does not parse is renamed to `<name>.broken` (never overwritten by the defaults) and the program says where it went; every settings write lands whole (temp file, then rename). Explorer's `settings.json` and the launcher's `launcher.toml` both go through it. |
+| `settings_file` | `set_aside` / `set_aside_notice` / `write_atomic` / `can_write` / `write_problem`: a settings file that exists but does not parse is renamed to `<name>.broken` (never overwritten by the defaults) and the program says where it went; every settings write lands whole (temp file, then rename). Explorer's `settings.json` and the launcher's `launcher.toml` both go through it. `can_write` tries a folder, and `write_problem` words the failure with what to do. |
 | `placement` | `restore` / `restore_physical`: where a window reopens. `large_unscaled` (with `LARGE_MONITOR`) is the one rule for a 1440p-or-larger monitor left at 100%, on which the launcher opens doubled and Explorer's first start zooms. The outer position a program saved when it last closed (physical pixels) is put back only when enough of the title bar to grab lands on a monitor that is still connected; otherwise the desktop places the window. Explorer, the launcher and the play window all use it. |
 | `folder_list` | `list`, `drive_places`, `find_dumps`: the folder listing behind the in-app file finders a controller can work (the launcher's disc / card / pack finder, Explorer's file browser), and the first-run search both make for a file named like a Legend of Legaia dump. |
 | `release_layout` | `find_engine`: the release archive keeps every command-line program in `command-line-tools/` below the two double-click programs, and this finds `legaia-engine` there, beside the program (a `cargo build`), or inside `Legend of Legaia.app`. The `legaia-launch` stub and Explorer's Play button both use it. |
@@ -91,6 +91,20 @@ version and system, how the game ended, the reason, and the end of the log with
 the home folder cut out. The play page's *Copy report* button is its twin
 (`site/js/play-report.js`). The module needs `std` (an exit status, owned
 strings); the palette does not.
+
+`crash_report` writes the file a crash leaves. A program calls `install` early
+in `main` with its name, version and data folder, and the renderer names the
+graphics adapter with `set_gpu`. A panic on any thread then writes
+`<program>-crash.txt`: the message, the source line, the thread, the version,
+the driver and a backtrace. On Windows a filter set with
+`SetUnhandledExceptionFilter` writes the same file for a native fault, with the
+exception, the module and offset it happened at, and the return addresses that
+led there. A fail-fast (`abort`, the system's heap-corruption check) passes no
+filter and leaves no file. `take` renames the file to
+`<program>-last-crash.txt`, so each crash is shown once: the launcher in its
+help box, Explorer in its error banner. The game and its launcher file theirs
+as `legaia-engine` and the asset viewer as `asset-viewer`, all in the game's
+data folder; Explorer's is beside its settings.
 
 ## Tests
 

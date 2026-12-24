@@ -242,7 +242,7 @@ pub struct LegaiaMinigames {
     fishing_cues: legaia_engine_minigame_scenes::minigame_state::PondCueClock,
     /// The landed fish's clip frame, advanced by the pond tick while a
     /// catch shows.
-    fishing_catch_frame: usize,
+    fishing_catch_clock: legaia_engine_minigame_scenes::fishing_catch::CatchClock,
     /// SCUS item-name table (present on full-disc loads only), naming the
     /// point-exchange prize rows.
     item_names: Option<legaia_game_tables::item_names::ItemNameTable>,
@@ -489,7 +489,7 @@ impl LegaiaMinigames {
             fishing_lures_held: [fishing_web::MINIGAMES_TACKLE_HELD; 3],
             fishing_venue_actors: Default::default(),
             fishing_cues: Default::default(),
-            fishing_catch_frame: 0,
+            fishing_catch_clock: Default::default(),
             item_names: None,
             muscle: None,
             muscle_run: None,

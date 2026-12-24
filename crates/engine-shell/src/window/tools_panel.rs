@@ -998,14 +998,19 @@ impl PlayWindowApp {
                 ""
             }
         )];
-        // The adapter line is logged once at start, far above the log's end.
-        if let Some(gpu) = log_text.as_deref().and_then(|t| {
-            t.lines()
-                .find(|l| l.contains("wgpu adapter:"))
-                .map(game_exit::strip_log_prefix)
-        }) {
-            detail.push(gpu.to_string());
+        if let Some(r) = self.win.renderer.as_ref() {
+            detail.push(format!("graphics card: {}", r.adapter_line()));
         }
+        let held = self.quality_words();
+        detail.push(format!(
+            "display {} Hz, automatic quality: {}",
+            (self.win.refresh_hz()).map_or("?".to_string(), |hz| format!("{hz:.0}")),
+            match (self.options_state.auto_quality, held.as_str()) {
+                (false, _) => "off",
+                (true, "") => "nothing turned down",
+                (true, held) => held,
+            }
+        ));
         detail.push(format!(
             "controller: {}",
             match self.last_pad {
@@ -1189,7 +1194,12 @@ impl PlayWindowApp {
         };
         let left = X0 + 6;
         let right = X0 + WIDTH - 6;
-        put(&mut out, "Tools", (left, Y0 + 1), heading);
+        put(
+            &mut out,
+            super::settings_panel::PanelPage::Tools.title(),
+            (left, Y0 + 1),
+            heading,
+        );
         let flip = self.flip_hint(FLIP_TO);
         put(&mut out, &flip, (right - width(&flip), Y0 + 1), text);
         let mut y = Y0 + super::settings_panel::HEAD_H;

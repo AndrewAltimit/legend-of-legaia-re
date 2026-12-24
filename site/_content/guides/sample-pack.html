@@ -17,23 +17,26 @@
 <section class="doc-section" id="play" data-doc="-">
   <h2>How to play it</h2>
   <ol>
-    <li>Turn the pack on. On the desktop, click <em>Mods...</em> in the launcher, select the sample pack and press <kbd>Enter</kbd>. On the play page, load your disc, open the <em>Mods</em> panel and press <em>Enable</em>.</li>
+    <li>Turn the pack on. On the desktop, click <em>Mods</em> in the launcher, select the sample pack and press <kbd>Enter</kbd>. On the play page, load your disc, open the <em>Mods</em> panel and press <em>Enable</em>.</li>
     <li>Continue a late save, or start a new game and play to level 30. The entrance is in Rim Elm, and opens for a party of level 30 or more.</li>
     <li>From level 30, you can also go to the tower with <em>Travel</em> in the Journal (Select on the pause menu).</li>
     <li>The Journal lists the quests, the challenges with your best scores, and your cards.</li>
   </ol>
-  <p>To look around earlier, choose one of the pack's maps in the play page's Scenes list, use the <em>Unlock all Travel maps</em> cheat, or start on a map from a terminal:</p>
-<pre><code># Native, straight onto the tower's first floor
-legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion packs/sample --map genesis_1f</code></pre>
-  <p>The release archive contains the pack as <code>packs/sample.lxpack</code>. From a source checkout, make it with <code>asset expansion bundle packs/sample -o sample.lxpack</code>, or load the sample pack on the workbench and use <em>Save .lxpack</em> or <em>Play pack</em>.</p>
+  <p>To look around earlier, open the play page's <em>Scene picker</em> and choose one of the pack's maps, or use the <em>Unlock all Travel maps</em> cheat.</p>
+  <h3 id="play-terminal">From a terminal</h3>
+  <p>This command starts on the tower's first floor. It works in the unpacked release, which contains the pack as <code>packs/sample.lxpack</code>:</p>
+<pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
+    --expansion sample --map genesis_1f</code></pre>
+  <p>In a source checkout, make the pack file with <code>asset expansion bundle packs/sample -o sample.lxpack</code>, or load the sample pack on the workbench and use <em>Save .lxpack</em> or <em>Play pack</em>.</p>
   <p><a href="playing-expansion-packs.html">Playing an expansion pack</a> has more on loading, the Journal and saves.</p>
 </section>
 
 <section class="doc-section" id="story" data-doc="-">
   <h2>Story</h2>
-  <p>On the cliffs past Rim Elm stands Genesis Tower, a sea tower older than the Mist. The islanders say its foundation stone was cut from a root of the first Genesis Tree. Its bell once called the fishing boats home through the fog, until the Mist's first breath came in off the sea and the last Warden, Ysolde, sealed it under that stone and bound herself there to hold it. The bell has been silent ever since, and Rim Elm half forgot the tower.</p>
-  <p>Now the Genesis Trees are pushing the Mist back, and what is left of it sinks toward the tower, carrying what it swallowed. Each floor has a keeper that will not let go. The party climbs to make the Mist release the tower floor by floor, crosses to the Lantern Isles behind its sea gate, and at the top meets the Hollow Sovereign. The last step is Ysolde's own: once someone stands ready to meet the First Breath, she can let go of her seal.</p>
+  <p>On the cliffs past Rim Elm stands Genesis Tower, a sea tower older than the Mist. The islanders say its foundation stone was cut from a root of the first Genesis Tree.</p>
+  <p>Its bell once called the fishing boats home through the fog, until the Mist's first breath came in off the sea and the last Warden, Ysolde, sealed it under that stone and bound herself there to hold it. The bell has been silent ever since, and Rim Elm half forgot the tower.</p>
+  <p>Now the Genesis Trees are pushing the Mist back, and what is left of it sinks toward the tower, carrying what it swallowed. Each floor has a keeper that will not let go.</p>
+  <p>The party climbs to make the Mist release the tower floor by floor, crosses to the Lantern Isles behind its sea gate, and at the top meets the Hollow Sovereign. The last step is Ysolde's own: once someone stands ready to meet the First Breath, she can let go of her seal.</p>
 </section>
 
 <section class="doc-section" id="contents" data-doc="-">
@@ -88,13 +91,13 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     <thead><tr><th>Piece</th><th>How it is written</th><th>Reference</th></tr></thead>
     <tbody>
       <tr><td>Endgame monsters</td><td>Monsters from the original with new names and changed stats. The engine reads their models and moves from the disc.</td><td><a href="../formats/expansion-pack-battle.html#monsters">monsters</a></td></tr>
-      <tr><td>Boss AI</td><td>A script for each boss, with phases at HP thresholds, announced special attacks, summoned guards, an enrage timer and a final phase. Every move is an attack of the base monster or a spell from the disc.</td><td><a href="../formats/expansion-pack-battle.html#boss-scripts">boss scripts</a></td></tr>
+      <tr><td>Boss AI</td><td>A script for each boss, with phases at HP thresholds, announced special attacks, summoned guards, an enrage timer and a final phase. Every move is an attack of the base monster or a spell from the disc.</td><td><a href="../formats/expansion-pack-boss-scripts.html">boss scripts</a></td></tr>
       <tr><td>A gauntlet fight</td><td>A formation whose later monsters arrive in waves as seats free up.</td><td><a href="../formats/expansion-pack-battle.html#waves">waves</a></td></tr>
       <tr><td>Levels 60 to 99</td><td>A banded XP curve over retail's steps, multiplied EXP and gold, pack enemies that scale with the party.</td><td><a href="../formats/expansion-pack-battle.html#progression">progression</a></td></tr>
       <tr><td>The quest chain</td><td>Quests gated on party level and on each other, with dialogue lines and a once-only superboss.</td><td><a href="../formats/expansion-pack-quests.html">quests</a></td></tr>
       <tr><td>The tower</td><td>A map painted on the workbench's tile painter over a retail scene's scenery, with props, zones and an entrance in a retail town.</td><td><a href="../formats/expansion-pack-maps.html">maps</a></td></tr>
-      <tr><td>The card set</td><td>Cards whose portraits are retail monsters, boosters, a dealer and drop rules on retail and pack fights.</td><td><a href="../formats/expansion-pack.html#cards-toml">cards</a></td></tr>
-      <tr><td>Modes</td><td>A poker table, a duel, a golf course, a race track and a prop-hunt arena, each a few lines of numbers and layout.</td><td><a href="../formats/expansion-pack.html#modes-toml">modes</a></td></tr>
+      <tr><td>The card set</td><td>Cards whose portraits are retail monsters, boosters, a dealer and drop rules on retail and pack fights.</td><td><a href="../formats/expansion-pack-modes.html#cards-toml">cards</a></td></tr>
+      <tr><td>Modes</td><td>A poker table, a duel, a golf course, a race track and a prop-hunt arena, each a few lines of numbers and layout.</td><td><a href="../formats/expansion-pack-modes.html#modes-toml">modes</a></td></tr>
     </tbody>
   </table>
   <p><code>asset expansion validate packs/sample</code> runs the checks that the game runs before it loads the pack.</p>

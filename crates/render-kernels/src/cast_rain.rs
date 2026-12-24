@@ -54,8 +54,10 @@
 //!   (`sp+0x24`, `sp+0x26`) that this routine never writes - stale stack.
 //!   The port treats them as off screen, so a splash it spawns is one whose
 //!   `SX` or `SY` passes.
-//! - The streaks draw after the scene, depth-tested at the entry retail links
-//!   them at. Additive blending is order-free among the streaks themselves.
+//! - The clean stage draws the streaks after the scene, depth-tested at the
+//!   entry retail links them at; PSX mode sorts them among the scene's blended
+//!   primitives there. Additive blending is order-free among the streaks
+//!   themselves.
 //! - PSX mode draws each streak as the pixels the GPU's line walk lights
 //!   ([`crate::gpu_line::shaded_line_run_quads`]); the clean stage draws a
 //!   one-pixel Gouraud quad along it.
@@ -315,6 +317,12 @@ impl DeadlyRain {
     }
 }
 
+/// The ordering-table entry a streak of `depth` links at: `(depth / 2) >>
+/// *(0x1F8003A4)`, the battle's shift `2`.
+fn rain_link_entry(depth: i32) -> i32 {
+    (depth / 2) >> 2
+}
+
 /// The view depth a mesh packet in a streak's ordering-table entry stands at.
 /// The routine links at `(depth / 2) >> *(0x1F8003A4)`, the battle's shift
 /// `2` over the line's mean `SZ`, where a mesh leaf's `AVSZ` links at a
@@ -322,7 +330,7 @@ impl DeadlyRain {
 /// bodies about it, and all but the nearest fall behind the creature. In a
 /// recorded table a streak of depth `4128` sits in entry `516`.
 pub fn rain_link_depth(depth: i32) -> f32 {
-    (((depth / 2) >> 2) * 16) as f32
+    (rain_link_entry(depth) * 16) as f32
 }
 
 /// The streaks as screen primitives: one-pixel additive lines from the
@@ -333,7 +341,11 @@ pub fn rain_link_depth(depth: i32) -> f32 {
 ///
 /// `walk` is the GPU line walk PSX mode draws each streak with
 /// ([`crate::gpu_line`]): the pixels the `LINE_G2` packet lights, each run
-/// of a row and colour one quad. `None` (the clean stage) draws each as the
+/// of a row and colour one quad. There a streak also sorts among the scene's
+/// blended primitives at its entry ([`crate::battle_trail::ot_entry_scene_key`]):
+/// the draw tick calls the routine (`jal 0x801F7B88` at `0x800481A0`) ahead of
+/// the walk that links the bodies and their shadows, and a subtractive shadow
+/// linked nearer than a streak takes its colour off the streak too. `None` (the clean stage) draws each as the
 /// prim set's line kind, a one-pixel Gouraud quad along the line.
 pub fn rain_line_prims(
     lines: &[RainLine],
@@ -345,7 +357,8 @@ pub fn rain_line_prims(
             .iter()
             .flat_map(|l| {
                 let at = rain_link_depth(l.depth);
-                let depth = Some(CornerDepth::new([link_depth(at); 4]));
+                let key = crate::battle_trail::ot_entry_scene_key(rain_link_entry(l.depth));
+                let depth = Some(CornerDepth::new([link_depth(at); 4]).with_scene_key(key));
                 crate::gpu_line::shaded_line_run_quads(
                     ((i32::from(l.head.0), i32::from(l.head.1)), l.rgb),
                     ((i32::from(l.tail.0), i32::from(l.tail.1)), [0; 3]),
@@ -520,7 +533,7 @@ mod tests {
             rgb: [0x40, 0x40, 0x40],
             depth: 0x1000,
         };
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let p = rain_line_prims(&[line], |sz| sz / 65536.0, Some(rule));
             let px = shaded_line_pixels((100, 100), (90, 60), [0x40; 3], [0; 3], rule);
             let mut lit = 0;

@@ -103,7 +103,10 @@ def find_field(buf, off, end, target_tag, target_wire):
 def extract_ram(state_path):
     """Gunzip the save state, walk SaveState.memory.ram, return the
     raw 8 MiB RAM blob as a bytes object."""
-    raw = gzip.decompress(Path(state_path).read_bytes())
+    raw = Path(state_path).read_bytes()
+    # The GUI writes gzip; a probe's own save is the bare protobuf.
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
 
     # SaveState.memory is tag 3, wire type 2 (MessageField<Memory>).
     mem = find_field(raw, 0, len(raw), target_tag=3, target_wire=2)

@@ -57,6 +57,13 @@ pub struct StrikeClock {
 /// every frame (`0x801D4780..0x801D47CC`) - the special plays in slow motion.
 pub const STRIKE_RATE_DIVISOR: i32 = 8;
 
+/// The clip rate a fighter's actor is spawned with, in the port's unshifted
+/// `speed * divisor`: the allocator `FUN_80020DE0` seeds `+0x6A` with `0x10`
+/// and both spawn arms store it `>> 2` (`0x801CFC14..0x801CFC74`,
+/// `0x801CFE24..0x801CFE48`), a step of `4`. Whatever the roster's own idle
+/// speed, the idle plays at it through the first round's banners.
+pub const SPAWN_CLIP_RATE: i32 = 4 << 3;
+
 /// The cameo's clip step: its animator forces `+0x6A = 8` every frame
 /// (`0x801D6320..0x801D632C`) - half a frame per tick.
 pub const CAMEO_STEP: i32 = 8;

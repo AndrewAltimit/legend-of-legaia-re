@@ -42,10 +42,13 @@ impl PlayWindowApp {
             rects: rects
                 .with_list_columns(cols)
                 .with_layout_placed(placed)
-                .with_notice(held_notice(
-                    self.menu_runtime.spell_level_notice().is_some(),
-                    self.menu_runtime.art_learned_notice().is_some(),
-                )),
+                .with_notice(
+                    held_notice(
+                        self.menu_runtime.spell_level_notice().is_some(),
+                        self.menu_runtime.art_learned_notice().is_some(),
+                    ),
+                    &self.session.host.world.menu.widgets.closing_origins(),
+                ),
             chrome: self.save_menu.as_ref().map(|a| &a.rects),
             origin,
             scale,
@@ -70,12 +73,12 @@ impl PlayWindowApp {
     /// (`pause_menu::PauseScreenCarry`): the screen a press is leaving stays
     /// on the press frame, and its closing windows slide out under the new
     /// screen. `text` picks the text pass's carry, else the sprite pass's.
-    /// `modal` is the screen's window over the rest with where its draws
-    /// start in `now` (`PauseMenuDraws::modal`).
+    /// `marks` is what the screen's composition says of `now`
+    /// (`PauseMenuDraws::text_marks`, `sprite_marks`).
     pub(super) fn carry_pause_draws(
         &self,
         now: Vec<TextDraw>,
-        modal: Option<(usize, usize)>,
+        marks: legaia_engine_ui::pause_menu::CarryMarks,
         text: bool,
         surface_w: u32,
         surface_h: u32,
@@ -103,10 +106,23 @@ impl PlayWindowApp {
         // layout).
         let mut carry = carry.borrow_mut();
         carry.set_defer_occlusion(self.pause_menu_placed_by_window(surface_w, surface_h));
-        carry.set_modal(modal);
-        carry.frame(
+        carry.set_marks(marks);
+        let out = carry.frame(
             now, origins, pending, &closing, &ctx.rects, ctx.origin, ctx.scale,
-        )
+        );
+        // The page composes the Save screen outside its carry.
+        let saving = matches!(
+            &self.boot_ui,
+            BootUiState::FieldMenu {
+                sub: Some(
+                    legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession::Save(_)
+                )
+            }
+        );
+        if saving && !pending && closing.is_empty() {
+            carry.drop_held_draws();
+        }
+        out
     }
 
     /// Windows 6 and 5 - the pair the pause menu draws when the op-`0x49`

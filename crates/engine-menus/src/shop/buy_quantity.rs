@@ -126,23 +126,23 @@ pub enum BuyQtyEvent {
     /// The press that buys (SFX `0x2C`, `0x801DB940`): the commit is the next
     /// frame's.
     Confirmed,
+    /// The Point Card is held: its points are credited and its notice opens
+    /// (`0x801DBAC4..0x801DBB58`), a frame after the press.
+    NoticeRaised {
+        point_credit: i32,
+    },
     /// Purchase committed (`FUN_800421D4(id, qty)` + gold debit):
-    /// consume `cost` gold, add `qty` copies, and - when
-    /// `point_credit > 0` - credit the Point Card counter (the credit is
-    /// non-zero only while the caller reported the Point Card held).
+    /// consume `cost` gold and add `qty` copies.
     Bought {
         item_id: u8,
         qty: u8,
         cost: i32,
-        point_credit: i32,
     },
     /// Backed out (SFX `0x37`) - return to the buy list.
     Cancelled,
     /// The Point Card notice took its press (SFX `0x20`, `0x801DBC2C`) - back
     /// to the buy list.
     NoticeDismissed,
-    /// Session finished - back to the buy list (submenu `0x1B`).
-    ExitToBuyList,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,14 +151,14 @@ enum BuyQtyPhase {
     Init,
     /// Retail phase 1: pad-driven quantity edit.
     Interactive,
-    /// Retail phases 2+3: Point Card accrual + commit (collapsed - the
-    /// retail split is a one-frame window-script beat).
+    /// Retail phase 2: the Point Card accrual and its notice.
+    Accrue,
+    /// Retail phase 3: the commit, which waits for the slide latch
+    /// (`0x801DBB74`).
     Commit,
     /// Retail phase 4: the Point Card toast waits for a confirm/cancel
     /// press before returning to the list.
     ToastWait,
-    /// Exit next tick.
-    Exit,
     Done,
 }
 
@@ -211,8 +211,15 @@ impl BuyQuantitySession {
         }
     }
 
-    /// Drive one frame from the edge-triggered pad word.
-    pub fn tick(&mut self, pressed: u16) -> BuyQtyEvent {
+    /// Whether window 35 is up: the confirm's own frame closes it
+    /// (`0x801E4ED4`).
+    pub fn window_open(&self) -> bool {
+        matches!(self.phase, BuyQtyPhase::Init | BuyQtyPhase::Interactive)
+    }
+
+    /// Drive one frame from the edge-triggered pad word. `landed` is the slide
+    /// latch reading zero, which the commit waits for.
+    pub fn tick(&mut self, pressed: u16, landed: bool) -> BuyQtyEvent {
         use legaia_engine_system::input::PadButton;
         match self.phase {
             BuyQtyPhase::Init => {
@@ -222,7 +229,7 @@ impl BuyQuantitySession {
             }
             BuyQtyPhase::Interactive => {
                 if pressed & PadButton::Cross.mask() != 0 {
-                    self.phase = BuyQtyPhase::Commit;
+                    self.phase = BuyQtyPhase::Accrue;
                     return BuyQtyEvent::Confirmed;
                 }
                 if pressed & (PadButton::Circle.mask() | PadButton::Triangle.mask()) != 0 {
@@ -235,23 +242,30 @@ impl BuyQuantitySession {
                 }
                 BuyQtyEvent::None
             }
-            BuyQtyPhase::Commit => {
+            BuyQtyPhase::Accrue if self.point_card_held => {
+                self.phase = BuyQtyPhase::Commit;
                 let qty = self.qty.clamp(1, self.max.max(1));
-                let point_credit = if self.point_card_held {
-                    point_card_credit(self.price, qty)
-                } else {
-                    0
-                };
+                BuyQtyEvent::NoticeRaised {
+                    point_credit: point_card_credit(self.price, qty),
+                }
+            }
+            // Phase 2 falls into phase 3 (`0x801DBB70`).
+            BuyQtyPhase::Accrue | BuyQtyPhase::Commit if !landed => {
+                self.phase = BuyQtyPhase::Commit;
+                BuyQtyEvent::None
+            }
+            BuyQtyPhase::Accrue | BuyQtyPhase::Commit => {
+                let qty = self.qty.clamp(1, self.max.max(1));
                 self.phase = if self.point_card_held {
                     BuyQtyPhase::ToastWait
                 } else {
-                    BuyQtyPhase::Exit
+                    // `0x801DBC34`: the list is requested on this frame.
+                    BuyQtyPhase::Done
                 };
                 BuyQtyEvent::Bought {
                     item_id: self.item_id,
                     qty: qty as u8,
                     cost: self.price as i32 * qty,
-                    point_credit,
                 }
             }
             BuyQtyPhase::ToastWait => {
@@ -266,10 +280,6 @@ impl BuyQuantitySession {
                 } else {
                     BuyQtyEvent::None
                 }
-            }
-            BuyQtyPhase::Exit => {
-                self.phase = BuyQtyPhase::Done;
-                BuyQtyEvent::ExitToBuyList
             }
             BuyQtyPhase::Done => BuyQtyEvent::None,
         }

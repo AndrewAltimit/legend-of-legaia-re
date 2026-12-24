@@ -52,10 +52,28 @@ Three exits recur on this page:
   halted or the scene busy) the arm writes the target's `+0x94` payload
   pointer, clears `wait_accum`, sets the halt bit `0x400`, then advances the
   caller; on failure it halts the caller at PC (`LAB_801dee50`). When the
-  target is the player `_DAT_8007C364`, the arm parks the caller the same way
-  (`bne s5,v0` at `0x801E1C2C` for `4C 61`, `0x801E1F38` for `4C 80`,
-  `0x801E21B4` for `4C 85` / `8E` / `8F`), so the record waits for the
-  player; port `legaia_engine_vm::field::step_with_caller`.
+  target is the player `_DAT_8007C364`, the arm raises the caller's own halt
+  bit as well (`bne s5,v0` at `0x801E1C2C` for `4C 61`, `0x801E1F38` for
+  `4C 80`, `0x801E21B4` for `4C 85` / `8E` / `8F`); port
+  `legaia_engine_vm::field::step_with_caller`.
+
+A halt bit does not stop a record. The dispatcher tests it on the extended-op
+path only (`0x801DE88C` branches a plain op past `0x801DE90C..0x801DE944`), so
+while a leg runs on the player the record goes on through its plain ops, its
+text and its ops on other actors. What waits is an op aimed at the player or at
+the caller by its own id, the caller's own next halt-acquire, and `33 0A`. The
+leg's terminal frame zeroes the caller's `+0x54` (`0x80038020`), so a `4A` the
+record ran on into starts counting again there. The talk runner
+(`World::step_inline_dialogue`) and the spawned-record runner step it this way;
+the prop runner (`World::step_prop_interaction`) runs on under a compass walk
+but still holds the record through a player turn or walk-to-tile.
+
+A record that turns its own actor, plain (`38 ..`, `4C 85 ..`) or by its own id
+(`B8 18 82 14` from flat `0x18`), shares one `+0x54` between the turn and a
+`4A` behind it, so the turn runs at twice its rate. The actor tick runs the
+dialog SM before the walk kernel (`0x8003BD34..0x8003BD50`), so each step
+follows that frame's count. `doman` `P1[15]` turns Dr. Usha five times this
+way: a 20-vsync budget lands on the fifth game frame at frame step 2.
 
 | Outer nibble | Range | Theme |
 |---|---|---|
@@ -197,14 +215,17 @@ collision check `FUN_801cfe4c` reads.
 The painted rectangle is `col ∈ [col0, col1+1)`, `row ∈ [row0+1, row1+2)` at
 index `_DAT_1f8003ec + col + row*0x80 + 0x4000`. The **row** bounds carry an
 extra `+1` the column bounds do not (`0x801e1cb4`: `addiu a2, v0, 1` for the
-row start vs the raw `lbu` for the column start).
+row start vs the raw `lbu` for the column start). Those are grid rows: the wall
+probe reads a tile's wall bits from the grid row below it
+([the `+2` Z bias](field-locomotion/collision.md#the-2-z-bias)), so the extra row
+cancels out and the tiles blocked are rows `row0..=row1`.
 
 | Sub `s` | Effect | Width |
 |---|---|---|
 | `0` | clear walls, `byte &= 0x0F` (walkable) | 6 (exits via `s8 += 6` at `0x801e1d24`) |
-| `1` | block all, `byte |= 0xF0` | 6 |
+| `1` | block all, `byte \|= 0xF0` | 6 |
 | `2` | clear mask bits, `byte &= ~(mask << 4)` | 7 |
-| `3` | set mask bits, `byte |= mask << 4` | 7 |
+| `3` | set mask bits, `byte \|= mask << 4` | 7 |
 
 These deltas layer on top of the disc-streamed base grid (see
 [`field-locomotion.md`](field-locomotion.md)); they ride the scene event
@@ -572,6 +593,18 @@ pre-run leaves the bind to the hosts' header clip; a re-seat mid-scene
 cannot, or the two run on the spot for the rest of the visit
 (`engine-scene-host/tests/rayman_bridge_collapse_disc.rs`).
 
+A section can also turn its actor, and the re-run arms that turn:
+`bubu1` `P1[2]` and `P1[3]`, a couple who look at each other, open on
+`CC 19 85 00 00 1A` / `CC 1A 85 00 00 19`, and the shop records send both back
+to their spot with `CC 19 C3` / `CC 1A C3`. The turn lands on the actor's next
+tick, once the seat is written.
+
+The arm's last store is `sb zero,0x8b(s5)` (`0x801E2874`), the low byte of the
+actor's ambient-stream wait cursor; the two seat ops do the same
+(`0x801DECC0` for `0x23`, `0x801E1A80` for `4C 51`). A wanderer that is
+re-seated therefore starts the wait it was standing in over again
+(`World::restart_ambient_wait`).
+
 The header read does not follow the record's partition. `FUN_8003D0BC`
 skips the `[u8 N][N*2]` name field and the arm takes the next four bytes as
 `[model, anim, bx, bz]`, rebasing `+0x9E` to the byte after them
@@ -658,8 +691,9 @@ zeroing `+0x68`), draws one BIOS `rand()` (`FUN_80056798`), and stores
 bound clip's halfword `+2` (`0x801E2624..0x801E2670`). PC += 2.
 
 Its shape on the disc is a `CC <t> 51 .. <move>` seat followed by
-`CC <t> C0`: `town0d`'s festival crowd issues the pair for 43 villagers, so
-each dancer starts its loop at its own frame rather than in lockstep. The port
+`CC <t> C0`: `town0d`'s `P2[31]`, the village gathered round Songi, issues the
+op 41 times over sixteen placements and the player, so no two villagers run
+their loop in lockstep. The port
 takes the draw at the op and seats it when the cue's clip binds
 (`World::randomize_npc_clip_phase`), since its clip binds when the cue drains
 rather than inside the op.
@@ -674,14 +708,14 @@ Jump table at `0x801CEFC8`.
 | 1 | `[4C D1 skip:i16]` | Gate on `FUN_8003CF04(_DAT_8007C34C, FUN_801DC0BC)` (`0x801E2B3C`): a live camera mover takes the [relative skip](#the-relative-skip-exit) `pc + 4 + skip - 2`; no mover, or a dead one, advances 4. No shipped script issues it. |
 | 2 | `[4C D2 channel]` | Resolve the channel via `FUN_8003C83C`; when nothing answers, spawn the placement through `FUN_8003A1E4` inside the `*(_DAT_801C6EA4) + 8` bracket. PC += 3 (arm `0x801E2B7C`). |
 | 3 | 14 bytes | `SCHEDULE_TIMED_FLAGS` - [below](#4c-d3-the-timed-flag-scheduler). |
-| 4 / 5 | `[4C D4|D5 x_lo x_hi y_lo y_hi]` | [VRAM STP-bit set / clear](#0x4c-nibble-d-sub-4--sub-5---vram-stp-bit-setclear). |
+| 4 / 5 | `[4C D4\|D5 x_lo x_hi y_lo y_hi]` | [VRAM STP-bit set / clear](#0x4c-nibble-d-sub-4--sub-5---vram-stp-bit-setclear). |
 | 6 | `[4C D6 b1]` | `ctx.field_74`: `b1 == 4` clears the top bit only, else sets `0x80000000` and shifts `b1` into the top byte - the draw's primitive flags, semi-transparency in ABR `b1` ([below](#4c-d6-the-draws-primitive-flags)). PC += 3 (arm `0x801E2D64`). |
 | 7 | `[4C D7]` | Retire every cutscene camera mover `FUN_801DC0BC` on actor list 0 via `FUN_8003CF40`; PC += 2 (arm `0x801E2DB4`). |
 | 8 | 9 bytes | Synchronous morph-actor spawn - [below](#what-the-0x4c-0xd8-spawner-builds). |
 | 9 | `[4C D9 v:i16]` | Raise the height law: `+0x10 \|= 0x20000000`, `+0x8E = v` (`9999` takes the live `-(+0x16)`), `+0x16 = -v`; PC += 4 (`0x801E2E28..0x801E2E6C`). |
 | A | `[4C DA]` | Drop the height law: clear `0x20000000` and snap `+0x16` to the floor sample `FUN_80019278`; PC += 2 (`0x801E2E70..0x801E2E94`). |
 | B | 13 bytes | Calls `FUN_801E57F0(operand)`, then PC += 13 (`LAB_801E2EA0`). |
-| C / E | `[4C DC|DE needle skip:i16]` (5 bytes) | "Does the party hold `needle`?" Sub-C searches the bag's active window (`FUN_80042EE0`), then the eight equipment bytes (`+0x196..+0x19D`) of each present member's record; sub-E reads the equipment alone. A hit takes the [relative skip](#the-relative-skip-exit) `pc + 5 + skip - 2`, a miss advances 5. |
+| C / E | `[4C DC\|DE needle skip:i16]` (5 bytes) | "Does the party hold `needle`?" Sub-C searches the bag's active window (`FUN_80042EE0`), then the eight equipment bytes (`+0x196..+0x19D`) of each present member's record; sub-E reads the equipment alone. A hit takes the [relative skip](#the-relative-skip-exit) `pc + 5 + skip - 2`, a miss advances 5. |
 
 #### `4C D2` / `4C D6` / `4C D7` advance in retail
 
@@ -699,6 +733,12 @@ retires ten placements and `P2[19]` re-seats them with `4C D2`, spawn section
 included. A cross-context op at an absent id holds its PC in retail
 (`0x801DE8C4` exits with `s8` unmoved); the port skips it by width, because a
 modal timeline has no parallel context to wait on.
+
+`ropeway` P1[44], the Cursed Book, is a talk that never ends for this reason:
+its `B7 0F 87 02` at PC `0x20D` turns object `0x0F`, and nothing in the scene
+spawns that object. A probe that stood the player beside the book and pressed
+Cross read the same PC for over two thousand vsyncs. The port skips the op,
+so its talk ends.
 
 Port: `World::sweep_field_channel_lifetimes`, called from both field tick arms.
 A retired placement parks in the hide box and leaves the channel set;

@@ -119,11 +119,17 @@ fn a_raised_bodys_halves_reach_the_page_clipped() {
                 .entry(key(&placed, &uvs, &rgba, &ct, v as usize))
                 .or_insert(0) += 1;
         }
-        let (cu, cr, cc) = (
+        let (cu, cr, mut cc) = (
             rt.play_battle_clip_uvs(),
             rt.play_battle_clip_flat_rgba(),
             rt.play_battle_clip_cba_tsb(),
         );
+        // The table renderer's packets say so; the word is the body's otherwise.
+        for t in cc.iter_mut().skip(1).step_by(2) {
+            let bit = legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT;
+            assert_eq!(*t & bit, bit, "body {i}: a clipped corner is tagged");
+            *t &= !bit;
+        }
         for v in 0..whole as usize {
             let n = left.get_mut(&key(&pos, &cu, &cr, &cc, v));
             assert!(

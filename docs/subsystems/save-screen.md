@@ -498,6 +498,26 @@ path store clears the pre-roll again, so a second Save or Load in the same
 menu opens full. Port: `SaveScreenFlow::menu_overlay_loaded`, which both
 hosts call as a menu opens; `before_tick` is the `0x14` store.
 
+**The black around the pause menu's card screen.** Neither side of it is a
+load. A Load or Save row's screen comes up out of black: the root list slides
+off (`13` frames), the init arm seats `0x14` with the countdown word
+`0x801EF154` at `0x1000`, and the arm counts it down at `0x100` a frame
+(`0x801DDF9C..0x801DDFD4`) under a subtractive wash of the word shifted right
+by four (`0x801DD774..0x801DD7B8`); the pills read no pad until it is spent.
+Circle on the pills goes to sub-mode `0x16` (`0x801DF8D0..0x801DFA8C`), the
+result line's arm, with no line to print: it counts to `0x5B`, ramps the same
+word to `0x1200` and only then closes, so the player looks at black for `108`
+frames before the root list returns. A press of a button in mask `0xF5` cuts
+the count short, as it does under a real result line. On
+`save_grid_endgame_card_conc` the press lands on vsync `82`, the arm ends on
+`190` and the root list's id is back on `192`.
+
+The port runs both waits in the retail-faithful mode only
+(`SaveSelectSession::open_from_menu`, keyed on
+`WorldToggles::skip_load_holds`). By default the pills answer the pad at once
+and a cancel returns to the list on the next frame. The motion films
+`save_grid` and `save_exit` hold both.
+
 **The transfer panel.** A "Yes" runs the op under a messagebox - "Saving to
 MEMORY CARD" or "Now Loading" over "Do not remove MEMORY CARD"
 (`0x801E2B50..0x801E2BA8`). The panel is `FUN_801E1C1C` mode 4 (`0x801E28EC`):
@@ -662,6 +682,16 @@ up while the check runs and down once it ends, clamped `0..=0x1000`, and the
 dialog draws while it is non-zero (`0x801DD6B8..0x801DD76C`). So the dialog
 slides back out to the right over sixteen frames as the grid opens, while
 the pill composite's timer `0x801EF194` stays landed.
+
+Circle on the grid runs the way in backwards (sub-mode `0x14`, `0x801DE030..0x801DE060`). The block
+cursor goes back to cell 0, the fade `0x801EF1A0` falls by the frame step `<< 8`, which sends the
+grid off to the right and the panel down over sixteen frames, and from the frame it is spent on the
+slide timer `0x801EF194` falls the same way and brings the picked pill back to the row. No pad is
+read on the way. The port's `SaveSelectSession::backing_out` steps the two timers, and a film of the
+Save grid in `conc` matches it on every frame *(disassembly + capture)*.
+
+The grid draws the block cursor ahead of the d-pad's step (`jal 0x801E06C0` at `0x801DFD94`), so a
+move shows a frame after its press (`SaveScreenFlow::drawn_cursor`).
 
 A PCSX-Redux film of the `SLOT 2` commit (`save_select_idle`, `DOWN` at vsync
 30, `CROSS` at 90, the seven-save endgame card in port 2, card words logged
@@ -1343,8 +1373,11 @@ _DAT_1f800394 = (uint)*(ushort *)(&DAT_800707a0 + _DAT_8007b83c * 0x18);
 
 `DAT_800707A0` is `mode_table[0].param` (table at `0x8007078C`, 24-byte
 stride, `param` at `+0x14`). So the low 16 bits are re-initialised on every
-mode switch and the high 16 bits are written only by the script bit ops. No
-retail path copies between the two stores.
+mode switch, and the word store clears the high 16. MAIN INIT calls it on every
+field entry (`0x801D695C`), a door's and a battle's return alike, so no bit a
+script raises (the pause-menu lock, the camera hold, the same-tile re-poll)
+outlives its scene. Port: `World::reset_field_init_globals`. No retail path
+copies between the two stores.
 
 <a id="where-a-load-lands-and-when-continue-is-live"></a>
 
@@ -1993,7 +2026,7 @@ to the XP word. Confirm on row 10 (`_DAT_8007B874 & _DAT_800846D0`) zeroes the
 Every tick a trailing pass clamps all four records
 (`0x801D72F4..0x801D7518`): first a sanity stage (level outside `1..0xC7`, or
 a stat halfword outside `1..0x4E1F`, resets to `1`), then per-field ceilings -
-max HP `9999`, max MP `999`, the `+0x120` cap constant `100`, the six battle
+max HP `9999`, max MP `999`, max AP (`+0x120`) `100`, the six battle
 stats `999`, level `99`. These are the game's own stat caps stated in code.
 
 Port: the input and clamp halves are `engine-menus::debug_char_editor`

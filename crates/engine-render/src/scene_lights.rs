@@ -48,6 +48,35 @@ pub fn light_view_proj(light: &ScenePointLight) -> Mat4 {
     proj * view
 }
 
+/// `mvp` with a coplanar depth lift taken out: the matrix of the draw where it
+/// stands. A lifted draw's depth row carries the lift as a surplus on its last
+/// entry (`legaia_engine_scene::coplanar_draws::depth_lifted_camera`), which a
+/// model recovered through `vp^-1` turns into a step toward the eye. The
+/// lift settles which of two sheets on one plane is seen; cast from the lifted
+/// place, a window's light on a carpet shaded the floor tile under it, on some
+/// frames and not on others. An unlifted draw, and one whose depth row is not
+/// the camera's, come back untouched.
+pub fn without_depth_lift(mvp: Mat4, vp: &Mat4) -> Mat4 {
+    let (z, w) = (vp.row(2), vp.row(3));
+    let axis = w.truncate().length_squared();
+    if axis <= 0.0 {
+        return mvp;
+    }
+    // A perspective's depth row is `k * w + b`, on the camera and, under any
+    // affine model, on its product.
+    let k = z.truncate().dot(w.truncate()) / axis;
+    let b = z.w - k * w.w;
+    let own = mvp.w_axis.z - k * mvp.w_axis.w;
+    let surplus = own / b - 1.0;
+    // `e / (1 - e)` for the lift's `0 < e < 0.5`, over the product's rounding.
+    if !(surplus > 4e-6 && surplus < 1.0) {
+        return mvp;
+    }
+    let mut out = mvp;
+    out.w_axis.z -= own - b;
+    out
+}
+
 /// Whether a model-space box can reach the light's frustum under `mvp`: false
 /// only when all eight corners lie outside one clip plane (depth `0..=w`). The
 /// tiny margin keeps a corner on a plane in, against the float error of a matrix
@@ -96,6 +125,39 @@ mod tests {
             !t([100.0, -1.0, -20.0], [110.0, 1.0, -10.0]),
             "off to the side"
         );
+    }
+
+    /// A lifted draw casts from where it stands, and an unlifted one keeps its
+    /// matrix to the bit, across the field's scales.
+    #[test]
+    fn a_depth_lift_comes_out_of_the_caster() {
+        use legaia_engine_scene::coplanar_draws::depth_lifted_camera;
+        let eye = Vec3::new(5200.0, -900.0, 7400.0);
+        for far in [20_000.0, 60_000.0] {
+            let vp = glam::camera::rh::proj::directx::perspective(0.8, 1.6, far, 16.0)
+                * glam::camera::rh::view::look_at_mat4(
+                    eye,
+                    Vec3::new(4800.0, 0.0, 6000.0),
+                    -Vec3::Y,
+                );
+            for at in [[4800.0, 0.0, 6000.0], [3000.0, -64.0, 1000.0]] {
+                let model = Mat4::from_translation(Vec3::from(at)) * Mat4::from_rotation_y(0.7);
+                let plain = vp * model;
+                assert_eq!(without_depth_lift(plain, &vp), plain);
+                for lift in [1.0f32, 4.0] {
+                    let cam = Mat4::from_cols_array(&depth_lifted_camera(
+                        vp.to_cols_array(),
+                        [0.0, -lift, 0.0],
+                        plain.w_axis.w,
+                    ));
+                    let lifted = cam * model;
+                    assert_ne!(lifted, plain);
+                    let back = (vp.inverse() * without_depth_lift(lifted, &vp)).w_axis;
+                    let was = (vp.inverse() * plain).w_axis;
+                    assert!((back - was).length() < 0.05 * lift, "{back} {was}");
+                }
+            }
+        }
     }
 
     /// The shadow view-projection maps a floor point under the light into

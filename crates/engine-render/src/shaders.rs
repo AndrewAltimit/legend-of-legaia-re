@@ -46,6 +46,28 @@ pub(crate) fn platform_source(source: String) -> String {
     platform_positions(source)
 }
 
+/// `source` with an unread variable holding `salt` at the top of every entry
+/// point: the same picture from a module no shader cache has seen
+/// (`pipes::pipeline_salt`).
+pub(crate) fn salted_source(source: &str, salt: u32) -> String {
+    let mut out = String::with_capacity(source.len() + 256);
+    let mut rest = source;
+    while let Some(at) = ["@vertex", "@fragment"]
+        .iter()
+        .filter_map(|stage| rest.find(stage))
+        .min()
+    {
+        let Some(open) = rest[at..].find('\u{7b}') else {
+            break;
+        };
+        let cut = at + open + 1;
+        out.push_str(&rest[..cut]);
+        out.push_str(&format!(" var legaia_salt: u32 = {salt}u;"));
+        rest = &rest[cut..];
+    }
+    out + rest
+}
+
 /// The affine emulation's declaration in the VRAM-mesh source
 /// (`vram_mesh.rs`'s `affine_inputs`), off as written.
 const AFFINE_EMULATION_DECL: &str = "const AFFINE_EMULATION: u32 = 0u;";
@@ -230,6 +252,31 @@ mod invariant_position_tests {
             )
             .validate(&module)
             .unwrap_or_else(|e| panic!("{label} failed to validate: {e:?}"));
+        }
+    }
+
+    /// A salted source is still valid WGSL with the number in every entry.
+    #[test]
+    fn a_salted_source_validates() {
+        use wgpu::naga;
+        for (label, src, _) in depth_tested_sources() {
+            let salted = salted_source(&src, 41);
+            let module = naga::front::wgsl::parse_str(&salted)
+                .unwrap_or_else(|e| panic!("{label}: {}", e.emit_to_string(&salted)));
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .unwrap_or_else(|e| panic!("{label}: {e:?}"));
+            assert!(
+                module.entry_points.iter().all(|e| e
+                    .function
+                    .local_variables
+                    .iter()
+                    .any(|(_, v)| v.name.as_deref() == Some("legaia_salt"))),
+                "{label}"
+            );
         }
     }
 

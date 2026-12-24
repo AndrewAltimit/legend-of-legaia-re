@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-action.html">battle action state machine</a> &middot; internals</div>
   <h1>Battle action internals</h1>
-  <p class="lede">Details behind the <a href="battle-action.html">battle action state machine</a>: how a combatant's position is stored and moved during an action, how a struck combatant reacts, how the summon code is loaded, and measurements from individual recordings. The terms <em>actor</em>, <em>pass</em> and <em>state</em> are defined on the main page.</p>
+  <p class="lede">During an action fighters run at each other, are pushed back, are struck and turn. This page describes how a combatant's position is stored and moved during an action, how a struck combatant reacts, how the code of a summon is loaded, with measurements from individual recordings at the end. The terms <em>actor</em>, <em>pass</em> and <em>state</em> are defined on <a href="battle-action.html">the main page</a>.</p>
 </header>
 
 <section class="doc-section" id="positions">
@@ -39,7 +39,8 @@
     </svg>
     <figcaption>The two coordinate pairs of a battle actor. Movement writes the live pair, and drawing the actor updates the body pair from it. An actor that is not drawn keeps the body pair from its last drawn frame.</figcaption>
   </figure>
-  <p>Battle setup sets the body pair to the formation seat (<code>FUN_800513F0</code>). After that, the pose decoder <code>FUN_8004998C</code>, called for each actor from the battle draw callback <code>FUN_80048A08</code>, rewrites it on every drawn frame (<code>0x8004A3DC..0x8004A5F8</code>). It computes the centroid of the pose by summing the translations of its parts in halfwords and dividing by the part count. It then rotates the <code>(x, z)</code> centroid by the facing <code>+0x46</code>, scales it by the render scale <code>+0x72</code> and adds it to the live pair:</p>
+  <p>Battle setup sets the body pair to the formation seat (<code>FUN_800513F0</code>). After that, the pose decoder <code>FUN_8004998C</code>, called for each actor from the battle draw callback <code>FUN_80048A08</code>, rewrites it on every drawn frame (<code>0x8004A3DC..0x8004A5F8</code>).</p>
+  <p>It computes the centroid of the pose by summing the translations of its parts in halfwords and dividing by the part count. It then rotates the <code>(x, z)</code> centroid by the facing <code>+0x46</code>, scales it by the render scale <code>+0x72</code> and adds it to the live pair:</p>
 <pre class="formula"><code>+0x3C = +0x34 + ((sin[f]*cz &gt;&gt; 12) + (cos[0xFFF-f]*cx &gt;&gt; 12)) * s &gt;&gt; 12
 +0x40 = +0x38 + ((sin[0xFFF-f]*cx &gt;&gt; 12) + (cos[f]*cz &gt;&gt; 12)) * s &gt;&gt; 12</code></pre>
   <p>Here <code>sin</code> is <code>*0x8007B81C</code> and <code>cos</code> is <code>*0x8007B7F8</code>. With a non-zero pitch <code>+0x44</code>, <code>z</code> is computed by a longer branch (<code>0x8004A534..0x8004A5F8</code>).</p>
@@ -53,7 +54,8 @@
   </ul>
   <p>An actor behind the camera, or one hidden by a cast module, therefore keeps its last drawn body pair, and the range check and separation pass use that value. If neither of two overlapping actors is drawn, they are pushed apart on every pass until the camera draws one of them.</p>
   <p>The port stores the pair under the same conditions (<code>World::refresh_drawn_battle_body_pairs</code>). Test harness seats and the per-vsync cadence store it for every actor.</p>
-  <p>Position changes made by cast modules write the live pair only, so the port leaves the body pair to the draw for these as well: PROT 0965's line-up <code>0x801F7778..0x801F7790</code> and restore <code>0x801F7A4C..0x801F7A6C</code>, PROT 0930's re-seat and restore, PROT 0961's line-up, PROT 0966's row and PROT 0938's push. The capture modules do the same (Blazing Slash, Megaton Press, Plasma Strike, Rolling Flare, Chaos Flare and Scythe Wind, Death Game, V-Windhash, Astral Slash / Bloody Horns, and the shake of Glare Divide). Across all cast module images (PROT 0935..0970), the only store into an actor's <code>+0x3C..+0x43</code> is in PROT 0940, which writes it for the clone it creates (<code>swr t2,0x3c(v1)</code> at <code>0x801F7FF0</code>).</p>
+  <p>Position changes made by cast modules write the live pair only, so the port leaves the body pair to the draw for these as well: PROT 0965's line-up <code>0x801F7778..0x801F7790</code> and restore <code>0x801F7A4C..0x801F7A6C</code>, PROT 0930's re-seat and restore, PROT 0961's line-up, PROT 0966's row and PROT 0938's push.</p>
+  <p>The capture modules do the same (Blazing Slash, Megaton Press, Plasma Strike, Rolling Flare, Chaos Flare and Scythe Wind, Death Game, V-Windhash, Astral Slash / Bloody Horns, and the shake of Glare Divide). Across all cast module images (PROT 0935..0970), the only store into an actor's <code>+0x3C..+0x43</code> is in PROT 0940, which writes it for the clone it creates (<code>swr t2,0x3c(v1)</code> at <code>0x801F7FF0</code>).</p>
 
   <h3>Order within a pass</h3>
   <p>The separation pass skips an actor whose colour word <code>+0x04</code> is zero. The tint routine <code>FUN_80050120</code>, which raises that word from <code>0</code> after a cast, runs later in the same pass (<code>jal 0x80051078</code> at <code>0x80047050</code>, <code>jal 0x80050120</code> at <code>0x8004712C</code>). An actor that a cast hid is therefore separated from its neighbours one pass after it is released (<code>BattleState::separation_tint_zero</code>).</p>
@@ -61,7 +63,8 @@
 
   <h3>Part count</h3>
   <p>The part count used for the centroid is that of the playing animation stream, the byte at <code>*(entry + 0x88)</code> (<code>lbu v1,0x0(s4)</code> before each <code>div</code>). The average covers the stream's own channels only. In the port, a party clip is expanded to one channel per assembled object, and the extra equipment channels repeat the translation of the bone they are attached to. They have to be left out of the average (<a href="#part-count-measurements">measurements</a>).</p>
-  <p>The port's <code>World::refresh_battle_body_pairs</code> runs at the start of the locomotion pass. It uses the stream's channels of the pose the actor's clip player last produced. An actor without a clip player has a zero centroid, so its body pair equals its live pair. The live pairs are the same as the ones retail's draw reads, since nothing moves them between the draw and the next animation tick. Only the pose is one frame newer. The render scale is the allocator's <code>0x1000</code>. The pitch branch is not implemented, because no battle actor the port models has a pitch.</p>
+  <p>The port's <code>World::refresh_battle_body_pairs</code> runs at the start of the locomotion pass. It uses the stream's channels of the pose the actor's clip player last produced. An actor without a clip player has a zero centroid, so its body pair equals its live pair.</p>
+  <p>The live pairs are the same as the ones retail's draw reads, since nothing moves them between the draw and the next animation tick. Only the pose is one frame newer. The render scale is the allocator's <code>0x1000</code>. The pitch branch is not implemented, because no battle actor the port models has a pitch.</p>
 
   <h3 id="root-motion">Root motion</h3>
   <p>Every animation clip has a root speed in entry <code>+0x0C</code>. <code>tick_battle_locomotion</code> applies it to the playing clip (<code>drive_playing_root_motion</code>, the signed term at <code>0x80047D20..0x80047E18</code>). A negative speed is applied without a range test (<code>bltz</code>). A positive speed is applied only while the range check fails. Bit 3 of <code>+0x1DC</code> blocks both.</p>
@@ -75,7 +78,8 @@
     <li>the category <code>+0x1DE</code> is <code>3</code> (Attack);</li>
     <li>the actor is the acting one, <code>ctx[+0x13]</code>.</li>
   </ul>
-  <p>The step is <code>+0x38 -= (cos[f] * DAT_1F800393 * +0x21D) &gt;&gt; 13</code>, and the same with <code>sin</code> for <code>+0x34</code>. The shift is two less than that of the root term, so the step is equivalent to a root speed of <code>4</code>. The product is rounded down by <code>sra</code> before it is subtracted, so a fractional step rounds towards the target. Negating the product first would round the other way and move the attacker one unit further on every fractional axis.</p>
+  <p>The step is <code>+0x38 -= (cos[f] * DAT_1F800393 * +0x21D) &gt;&gt; 13</code>, and the same with <code>sin</code> for <code>+0x34</code>. The shift is two less than that of the root term, so the step is equivalent to a root speed of <code>4</code>.</p>
+  <p>The product is rounded down by <code>sra</code> before it is subtracted, so a fractional step rounds towards the target. Negating the product first would round the other way and move the attacker one unit further on every fractional axis.</p>
   <p>The result is that an attacker whose strikes carry it into the target is held at the edge of its reach for the length of the attack. The port's version is <code>World::drive_in_range_backoff</code>, with its own truncation carry (<code>BattleActor::backoff_carry</code>).</p>
 
   <h3 id="reach-snap">Distance correction at each swing</h3>
@@ -125,7 +129,8 @@
     <li>sets <code>actor[+0x1DA] = 9</code> and <code>actor[+0x1DC] |= 1</code>, and increments <code>actor[+0x1FA]</code>.</li>
   </ul>
   <p>The next state is <code>0x33</code>.</p>
-  <p>The wait lasts as long as the disc read in progress (<code>gp+0x988</code>, <code>0x8003DF70</code>). The read is of the summon's own module, which loader B requested a few states earlier, so its length depends on the size of the module. It is measured in real time and not in passes, and the camera keeps moving during it. The port does not read from a drive, so it waits for a fixed number of vsyncs: <code>15</code> (<code>SUMMON_INVOKE_DRIVE_VSYNCS</code>), or <code>13</code> for a module of four sectors or fewer (<code>summon_invoke_drive_vsyncs</code>). The measurements are in the <a href="#summon-invoke-measurements">case notes</a>.</p>
+  <p>The wait lasts as long as the disc read in progress (<code>gp+0x988</code>, <code>0x8003DF70</code>). The read is of the summon's own module, which loader B requested a few states earlier, so its length depends on the size of the module. It is measured in real time and not in passes, and the camera keeps moving during it.</p>
+  <p>The port does not read from a drive, so it waits for a fixed number of vsyncs: <code>15</code> (<code>SUMMON_INVOKE_DRIVE_VSYNCS</code>), or <code>13</code> for a module of four sectors or fewer (<code>summon_invoke_drive_vsyncs</code>). The measurements are in the <a href="#summon-invoke-measurements">case notes</a>.</p>
 
   <details class="disclosure">
         <summary>Details: loading, spawning and drawing of summon overlays</summary>
@@ -169,7 +174,8 @@
   <p>The seed state chooses a random camera angle and starts moving the camera before the category is known. A cast then selects a fixed angle in state <code>0x28</code>, so the camera can change direction between the two. A retail recording of Nova&rsquo;s Scythe Wind shows this: the seed pass moves towards one yaw and state <code>0x28</code> towards the other.</p>
 
   <h3 id="final-positions">Positions after an exchange</h3>
-  <p>Four save states of one solo battle show that combatants do not return to their seats. Two of them have the authored formation (party <code>z = -800</code>, monster <code>z = +800</code>, 1600 apart). In the two later ones the party member is at <code>z ~ -540</code> and the monster at <code>z ~ -250</code>, about 300 apart. In every mid-battle state in the library, the body pair is within about 110 units of the live pair. That distance is the pose centroid, so the body pair is not a stored seat.</p>
+  <p>Four save states of one solo battle show that combatants do not return to their seats. Two of them have the authored formation (party <code>z = -800</code>, monster <code>z = +800</code>, 1600 apart).</p>
+  <p>In the two later ones the party member is at <code>z ~ -540</code> and the monster at <code>z ~ -250</code>, about 300 apart. In every mid-battle state in the library, the body pair is within about 110 units of the live pair. That distance is the pose centroid, so the body pair is not a stored seat.</p>
 
   <h3 id="separation-after-doomsday">Separation after Doomsday</h3>
   <p>After the line-up in Doomsday, Noa is behind the camera at the position where the cast left her. She is not drawn, so her body pair does not change. The separation pass pushes evolved Cort away from it by <code>(+10, +10)</code> per pass until his own body pair, which is updated on every drawn frame, is far enough away.</p>
@@ -193,7 +199,8 @@
 
   <h3 id="summon-invoke-measurements">Length of state 0x32</h3>
   <p>On the recordings from <code>party_basic_attack_vs_gobu_gobu</code> (step <code>2</code>), state <code>0x32</code> lasts <code>14</code> or <code>16</code> vsyncs for every party summon. On the full-party recordings from <code>battle_kor_spoon_strike</code> and <code>battle_tower_swordie_strike</code> (step <code>3</code>) it lasts <code>15</code>, which is five passes.</p>
-  <p>The size of the module separates the two groups. The nine summons whose PROT entry is <code>4096</code>, <code>6144</code> or <code>8192</code> bytes take <code>14</code> vsyncs, and the twenty with <code>10240</code> bytes or more take <code>16</code>, with no exception among the 29. The port's <code>13</code> vsyncs for small modules are seven passes at step <code>2</code> and five at step <code>3</code>. The constants are fitted to these recordings. Without the wait, the close-up of state <code>0x33</code> starts too early. Counted as eight passes, the state would take <code>24</code> vsyncs with a full party. Grade <code>capture</code> (the read time is PCSX-Redux's CD model).</p>
+  <p>The size of the module separates the two groups. The nine summons whose PROT entry is <code>4096</code>, <code>6144</code> or <code>8192</code> bytes take <code>14</code> vsyncs, and the twenty with <code>10240</code> bytes or more take <code>16</code>, with no exception among the 29.</p>
+  <p>The port's <code>13</code> vsyncs for small modules are seven passes at step <code>2</code> and five at step <code>3</code>. The constants are fitted to these recordings. Without the wait, the close-up of state <code>0x33</code> starts too early. Counted as eight passes, the state would take <code>24</code> vsyncs with a full party. Grade <code>capture</code> (the read time is PCSX-Redux's CD model).</p>
 </section>
 
 <section class="doc-section" id="see-also">

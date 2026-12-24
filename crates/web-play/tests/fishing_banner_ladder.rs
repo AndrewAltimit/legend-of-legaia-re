@@ -173,17 +173,18 @@ fn play_one_cast(mg: &mut LegaiaMinigames, seen: &mut Seen, budget: usize, fight
         mg.fishing_pond_tick(0, false, 0);
         seen.absorb(&mg.fishing_pond_hud_json());
     }
-    // Work the lure: a 6-on / 6-off reel gesture, which is what the cadence
-    // recogniser matches against and what the strike roll requires held.
+    // Work the lure on the pump that matches a cadence on retail's own film
+    // of the pond, `25` vsyncs held and `40` idle: a match is what starts the
+    // splash, and the strike roll wants the reel held.
     let mut f = 0usize;
     while f < budget && phase(mg) == "waiting" {
-        let held = (f / 6).is_multiple_of(2);
+        let held = f % 65 < 25;
         mg.fishing_pond_tick(
             if held { REEL_A } else { 0 },
             false,
             // The reel press's own newly-pressed edge, in the packed retail
             // layout the export now counts through `bite_pad_nudge`.
-            if f.is_multiple_of(6) { REEL_A } else { 0 },
+            if f.is_multiple_of(65) { REEL_A } else { 0 },
         );
         seen.absorb(&mg.fishing_pond_hud_json());
         f += 1;

@@ -293,6 +293,18 @@ Some arms wait on something other than the countdown:
 - **Nova arm `0x10`** raises the word by `(rate * speed) / 2` and holds while it is at most `0x400` (`slti a2,0x401` at `0x801F80A8`), lifting and spinning the victim on the way. Arm `0x13` drains it again and holds until it is spent (`blez` at `0x801F82A0`) before rolling the damage.
 - **The settle arms** (Freed `0x13`, Nova `0x14`) add the row or victim poll to the gated drain.
 
+### The creature's first colour
+
+The seat installer `FUN_801F19EC` leaves the creature's colour word `+0x04` white. What the module stores behind it sets how the creature appears, because the tint pass eases the word to neutral from there:
+
+| Module | Store behind the installer | On screen |
+|---|---|---|
+| 0910 Swordie, arms 2 and 3 | `0x20080200` (`sw` at `0x801F6E58` and `0x801F6EB4`) | in its own colours at once |
+| 0911 Orb, arm 3 | `0` (`sw zero,0x4(s4)` at `0x801F70E0`) | drops in from black |
+| 0913 Nova | none | bright, easing down |
+
+Grade `disassembly` + `capture`.
+
 ### Measured lengths
 
 Retail runs longer than these figures on the arms that draw the heavy effects: Swordie's wind-up takes 347 vsyncs for 64 passes, and Freed's shatter arms three times their pass count. The frame step stays at `4` while a frame takes longer, so the drain per pass undercounts the vsyncs. The port matches the pass count. The overrun is the emulated frame cost, which no game state the engine carries decides, and the cast-sequence oracle measures retail on its [game clock](../../tooling/cast-sequence-oracle.md#the-game-clock) so that it does not score as an engine error.

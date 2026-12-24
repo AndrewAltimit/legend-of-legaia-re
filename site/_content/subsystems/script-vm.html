@@ -1,36 +1,49 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; field / event script VM</div>
-  <h1>Field / event script VM</h1>
-  <p class="lede">The field VM is the interpreter that runs the scripts of Legaia's towns, dungeons and cutscenes. NPC dialogue, doors, treasure chests, cutscenes and story progress are all small bytecode programs, and this interpreter runs them for every actor in the scene. This page explains how scripts are stored, started and run, and lists the instruction set. Reference material and individual scenes are on <a href="#family">the companion pages</a>.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; field VM</div>
+  <h1>Field VM (event scripts)</h1>
+  <p class="lede">The field VM is the interpreter that runs the scripts of Legaia's towns, dungeons and cutscenes. NPC dialogue, doors, treasure chests, cutscenes and story progress are all small bytecode programs, and this interpreter runs them for every actor in the scene. This page explains how scripts are stored, started and run, and lists the instruction set.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Overview</h2>
   <p>A <em>virtual machine</em> (VM) here means an interpreter for a small bytecode language. The field VM controls everything scripted outside battle: NPC movement, cutscene sequencing, doors and warps, story flags, music cues, shops and minigame entry. Every actor in a field scene (the player, each NPC, each door, and the scene's own "system" channel) has a <em>script context</em> that holds its program counter and flags. In each frame, the VM runs a portion of the script of every active context.</p>
-  <dl class="kv">
-    <dt>Location</dt><dd>The <strong>field overlay</strong> (PROT entry <code>0897_xxx_dat</code>). An overlay is code the game streams into RAM at <code>0x801C0000+</code> when it is needed, rather than keeping it in the main executable <code>SCUS_942.54</code>. The VM is one function, the dispatcher <code>FUN_801DE840</code>, one of the largest on the disc.</dd>
-    <dt>Script storage</dt><dd>Each scene's <strong>MAN</strong>, the script and actor-placement data shipped with the scene. The main executable contains no town scripts.</dd>
-    <dt>Opcodes</dt><dd>43 opcodes <code>0x21</code>-<code>0x4F</code> (gap <code>0x27</code>-<code>0x2A</code>) over a byte stream, plus every byte <code>0x50</code>-<code>0x7F</code> as a story-flag op (the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> route). Setting bit <code>0x80</code> on any opcode applies it to another actor.</dd>
-    <dt>Dialogue</dt><dd>Not an opcode: talking resumes the NPC's own script, and its text is stored inline in that script (<a href="#dialogue">below</a>).</dd>
-    <dt>In the port</dt><dd><code>legaia_engine_vm::field</code> (<code>engine-vm::field</code>, the executing VM): <code>step</code> executes one instruction per call and returns a <code>StepResult</code>, with every side effect routed through the <code>FieldHost</code> trait that <code>engine-core</code> implements (<a href="#host-surface">host interface</a>). Every opcode has an executing arm, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. <code>legaia_scene_formats::field_disasm</code> is the side-effect-free static decoder (CLI <code>asset field-disasm</code>, <a href="#disassembler">below</a>).</dd>
-    <dt>Confidence</dt><dd>Confirmed - disassembly of the overlay plus live captures (<a href="#how-we-know">evidence</a>).</dd>
-  </dl>
-  <p>The VM is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls to other functions (<a href="script-vm-internals.html#intra-function-label-catalogue">the label catalogue</a>).</p>
-  <p>The field VM is the largest of Legaia's five runtime VMs (<a href="move-vm.html#vm-family">the runtime VM family</a>). It starts animation clips on the separate <a href="move-vm.html">move VM</a> through op <code>0x22</code> <code>EXEC_MOVE</code>.</p>
-</section>
-
-<section class="doc-section" id="family">
-  <h2>Companion pages</h2>
-  <p>This page is the overview. The others are reference pages, and the sections below link to them.</p>
-  <ul class="bullets cols-2">
-    <li><a href="script-vm-internals.html">Internals</a>: dispatch, per-frame scheduling, engagement, the context record, notes on the decompiled code, and <a href="script-vm-internals.html#case-notes">case notes</a> on individual scenes</li>
-    <li><a href="script-vm-dialogue.html">Dialogue</a>: how a conversation starts, runs and ends</li>
-    <li><a href="script-vm-opcodes.html">Opcode reference</a>: every opcode and sub-op in full, and the branch encodings</li>
-    <li><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a>: the second half of the opcode reference, and the branch encodings</li>
-    <li><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a>: the longest opcode, <code>MENU_CTRL</code>, has its own page</li>
-    <li><a href="script-vm-flag-bank.html">The story-flag bank</a>: the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> route, its census and the per-scene flag families</li>
-    <li><a href="script-vm-overlay-0897.html">Overlay 0897 support functions</a>: the command and sub-screen routines the opcodes call</li>
-  </ul>
+  <p>The example below is a short made-up cutscene script. It moves a character, shows a line, pauses and records that the scene has played.</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Step</th><th>Bytes</th><th>Instruction</th><th>What stops the script</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>47 x z mode</code></td><td>Walk to a tile</td><td>The walk, until the actor arrives</td></tr>
+      <tr><td>2</td><td><code>1F ..</code></td><td>Text</td><td>The dialog box, until it closes</td></tr>
+      <tr><td>3</td><td><code>4A 08 00</code></td><td>Wait 8 display frames</td><td>The count, until it reaches 8</td></tr>
+      <tr><td>4</td><td><code>5x idx</code></td><td>Set a story flag</td><td>Nothing; the next instruction runs in the same frame</td></tr>
+      <tr><td>5</td><td><code>21</code></td><td>End</td><td>The script stops until something starts it again</td></tr>
+    </tbody>
+  </table>
+  <figure class="diagram timing-strip" style="--ticks: 15">
+    <div class="ts-axis"><span class="ts-name">game frame</span><span style="--at:0">0</span><span style="--at:4">4</span><span style="--at:9">9</span><span style="--at:12">12</span></div>
+    <div class="ts-lane"><span class="ts-name">Script</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:1">1</span>
+      <span class="ts-bar ts-dim" style="--at:1; --len:3">parked</span>
+      <span class="ts-bar ts-accent" style="--at:4; --len:1">2</span>
+      <span class="ts-bar ts-dim" style="--at:5; --len:4">parked</span>
+      <span class="ts-bar ts-accent" style="--at:9; --len:1">3</span>
+      <span class="ts-bar ts-accent" style="--at:10; --len:1">3</span>
+      <span class="ts-bar ts-accent" style="--at:11; --len:1">3</span>
+      <span class="ts-bar ts-ok" style="--at:12; --len:1">4</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Walk</span>
+      <span class="ts-bar" style="--at:0; --len:4">walking</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Dialog box</span>
+      <span class="ts-bar" style="--at:4; --len:5">open</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Controller</span>
+      <span class="ts-bar ts-warn" style="--at:0; --len:13">blocked while a script runs</span>
+      <span class="ts-bar" style="--at:13; --len:2">free</span>
+    </div>
+    <figcaption>The example over 13 game frames of two display frames each; the numbers are the steps in the table. The lengths of the walk and of the text are invented. A parked script keeps its place and continues from there. Step 3 is visited in each frame and adds 2 to its count, so the fourth visit, in frame 12, finds 8 and runs on to steps 4 and 5.</figcaption>
+  </figure>
+  <p>The VM is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls to other functions (<a href="script-vm-decoding.html#intra-function-label-catalogue">the label catalogue</a>).</p>
+  <p>The field VM is the largest of Legaia's five runtime VMs (<a href="move-vm.html#vm-family">the runtime VM family</a>). It starts effects on the separate <a href="move-vm.html">move VM</a> through op <code>0x34</code> sub-op 3. Op <code>0x22</code> <code>EXEC_MOVE</code> plays an animation clip and does not involve the move VM. The <a href="vm-inventory.html#which-one">inventory of interpreters</a> shows which VM runs when.</p>
 </section>
 
 <section class="doc-section" id="what-scripts-do">
@@ -99,7 +112,7 @@
     </tbody>
   </table>
   <p>Thirteen scenes have a second, uncompressed MAN inside a streaming PROT entry (the "variant MAN"), and for two dungeons it is the only MAN. A search for the script that writes a given story flag has to include them.</p>
-  <p>Some scenes also have a table called <code>scene_event_scripts</code>. Despite the name it does not contain field-VM bytecode: it holds <a href="move-vm.html">move-VM</a> stager records. A census of field-VM opcodes therefore has to read the MAN (<a href="script-vm-internals.html#on-disc-form-the-scene-man---not-scene_event_scripts">internals</a>).</p>
+  <p>Some scenes also have a table called <code>scene_event_scripts</code>. Despite the name it does not contain field-VM bytecode: it holds <a href="move-vm.html">move-VM</a> stager records. A census of field-VM opcodes therefore has to read the MAN (<a href="script-vm-records.html#on-disc-form-the-scene-man---not-scene_event_scripts">records and contexts</a>).</p>
   <h3 id="placement-header-model-animation-resolution">Placement header</h3>
   <table class="data-table">
     <thead><tr><th>Byte</th><th>Meaning</th></tr></thead>
@@ -110,18 +123,18 @@
       <tr><td><code>bx, bz</code></td><td>Tile position; <code>(127, 127)</code> parks a conditional spawn a script places later</td></tr>
     </tbody>
   </table>
-  <p>How the model byte and the clip id resolve, with the supporting capture, is on <a href="script-vm-internals.html#placement-header-model--animation-resolution">internals</a>.</p>
+  <p>How the model byte and the clip id resolve, with the supporting capture, is on <a href="script-vm-records.html#placement-header-model--animation-resolution">records and contexts</a>.</p>
   <h3 id="header-tile-is-a-staging-square">Starting position</h3>
   <p>An actor does not always start on the tile in its header. The spawn section can move it before the first frame is drawn, usually depending on a story flag (op <code>4C 51</code>, or a bare <code>0x23</code>).</p>
   <p>A spawn section can also end with a short compass walk of its own actor (op <code>0x41</code>), which the <a href="motion-vm.html">walk kernel</a> plays over the next few frames. Shop staff use it to stand half a tile away from a tile centre, behind their counter. The walk belongs to the actor, so it continues to its end even if the script that started it finishes or changes scene.</p>
   <p>Normally a script waits for such a walk. During the scene load it does not: the loader holds a word called the <em>spawn bracket</em> at <code>1</code> around the spawn loop and the object binds (<code>0x8003B73C</code> to <code>0x8003B928</code>), and while it is set the dispatcher lets a spawn section continue to act on its own walking actor. The respawn op <code>4C D2</code> and the re-seat op <code>4C C3</code> set it in the same way.</p>
-  <p>Details are on internals: <a href="script-vm-internals.html#flag-dispatched-spawns">flag-dispatched spawns</a>, <a href="script-vm-internals.html#a-spawn-section-can-end-in-a-compass-walk">the spawn-section walk</a>, <a href="script-vm-internals.html#the-spawn-bracket">the spawn bracket</a>, and the <a href="script-vm-internals.html#case-spawn">scenes that use them</a>.</p>
+  <p>Details are on the scheduling page: <a href="script-vm-internals.html#flag-dispatched-spawns">flag-dispatched spawns</a>, <a href="script-vm-internals.html#a-spawn-section-can-end-in-a-compass-walk">the spawn-section walk</a>, <a href="script-vm-internals.html#the-spawn-bracket">the spawn bracket</a>, and the <a href="script-vm-internals.html#case-spawn">scenes that use them</a>.</p>
 </section>
 
 <section class="doc-section" id="record-anatomy">
   <h2 id="the-interaction-cursor-one-record-two-consecutive-scripts">Structure of a placement record</h2>
   <p>A placement record is one byte stream that holds two scripts back to back: the spawn section, which runs once when the scene loads, and the interaction section, which runs when the player talks to the actor. Byte <code>0x21</code> ends each one. The context's program counter, called the <em>cursor</em> here, is kept between runs.</p>
-  <figure class="diagram dg-fit">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A placement record drawn as a strip of bytes. First the header: a count, the locals, and the four-byte placement header. Then the spawn section, which runs once at scene load and stops at the first raw 0x21. Then the interaction section, which begins one byte past that 0x21 and holds ops, text segments led by 0x1F, picker tables, and ends at its own 0x21 before jumping back. The cursor is one stored program counter: scene load leaves it just past the first 0x21, and each talk resumes from where the previous 0x21 left it.">
       <defs><marker id="sv-rec-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="50" width="150" height="56" rx="4"/>
@@ -153,7 +166,7 @@
     <li>Text segments (<code>0x1F</code>) and picker tables are data between the instructions, and a decoder has to step over them to reach the instructions that follow. The same bytes inside an instruction's operands, such as <code>1F 50 4B 00</code>, are not text.</li>
   </ul>
   <p>The port keeps one cursor per record. It is used both for talks and for the return from a battle that a talk started, as in retail.</p>
-  <p>The run loop, example byte sequences and the port's entry points are on <a href="script-vm-dialogue.html#the-interaction-cursor-one-record-two-consecutive-scripts">dialogue: the interaction cursor</a>. Record headers and the flat index are under <a href="script-vm-internals.html#record-headers-are-per-partition-the-record-index-space-is-flat">record headers</a>.</p>
+  <p>The run loop, example byte sequences and the port's entry points are on <a href="script-vm-dialogue.html#the-interaction-cursor-one-record-two-consecutive-scripts">dialogue: the interaction cursor</a>. Record headers and the flat index are under <a href="script-vm-records.html#record-headers-are-per-partition-the-record-index-space-is-flat">record headers</a>.</p>
 </section>
 
 <section class="doc-section" id="how-it-works">
@@ -205,7 +218,7 @@
   <p>A game frame is longer than a screen refresh. The frame loop runs once every two refreshes in a town or dungeon, and once every three on the world map or in a heavy scene, and scripts run once per pass. The port also steps its scripts once per game frame; stepping them on every refresh would make a script's own loops run two or three times too fast. Only the dialog box reads the controller on every refresh.</p>
   <p><code>WAIT_FRAMES</code> is counted in display frames. The instruction adds the number of refreshes in the current game frame on each visit, so "wait 30" lasts 30 refreshes at any frame rate.</p>
   <p>Because a slice has no instruction limit, the whole entry script of Rim Elm runs before anything is drawn. On a first visit it starts a music track, clears two story-flag banks and stops the track again 32 instructions later, so the track is never heard. An interpreter that ran one instruction per frame would play about half a second of it.</p>
-  <p>The routines behind this, the load-frame slice and the frame-step measurements are on <a href="script-vm-internals.html#per-frame-scheduling">internals: per-frame scheduling</a>.</p>
+  <p>The routines behind this, the load-frame slice and the frame-step measurements are on <a href="script-vm-internals.html#per-frame-scheduling">per-frame scheduling</a>.</p>
 </section>
 
 <section class="doc-section" id="engagement">
@@ -228,7 +241,7 @@
     <li>A partition-2 record ends for good at its first executed <code>0x21</code>. Its context is on a list that the id lookup does not search, so no other script can engage it again.</li>
     <li>The system script can act on placed objects, such as gates and doors, in the same way as on NPCs.</li>
   </ul>
-  <p>In the port, the runner for conversations uses one temporary context for the record, so every instruction that targets another actor is redirected to that actor explicitly. The list of redirected instructions is on internals, under <a href="script-vm-internals.html#which-context-an-op-runs-on">which context an op runs on</a>. The addresses are under <a href="script-vm-internals.html#engagement-and-the-system-script">engagement and the system script</a>, and scenes that depend on these rules are in the <a href="script-vm-internals.html#case-engagement">case notes</a>.</p>
+  <p>In the port, the runner for conversations uses one temporary context for the record, so every instruction that targets another actor is redirected to that actor explicitly. The list of redirected instructions is under <a href="script-vm-engagement.html#which-context-an-op-runs-on">which context an op runs on</a>. The addresses are under <a href="script-vm-engagement.html#engagement-and-the-system-script">engagement and the system script</a>, and scenes that depend on these rules are in the <a href="script-vm-engagement.html#case-engagement">case notes</a>.</p>
   <h3 id="position-predicates">Flags that track the player's position</h3>
   <p>Most story flags record progress, but some are recomputed continuously. A scene's system script can clear a flag and then, every other frame, set it again if the player is outside a given box of tiles. The flag then means &ldquo;the party is not in this area&rdquo;, and can be used to enable or disable the scene's doors.</p>
   <p>This has two effects. A flag like this in a save state does not show which parts of the entry script have run. A port also has to update the script's copy of the player position from the live player before every slice; if it is set only at scene load, every box test reports that the player is outside.</p>
@@ -256,7 +269,7 @@
   </table>
   <p>A target that is in the middle of a walk is <em>halted</em> (flag <code>0x400</code>), and the dispatcher refuses instructions aimed at it until the walk ends. A cutscene uses this to time its movements: it starts a walk on an NPC and continues, and its next instruction for that NPC waits until the walk has finished. A walk aimed at the player also stops the calling script.</p>
   <p>Two cases are not refused: the un-halt instruction <code>32 0x400</code>, and any instruction from the scene's system script, which applies to the walking actor at once.</p>
-  <p>The decode and the prefix check are on <a href="script-vm-internals.html#dispatch-at-a-glance">internals: one call runs one instruction</a>, the context fields and target rules are at <a href="script-vm-internals.html#context-struct">the context record</a>, and examples are in the <a href="script-vm-internals.html#case-targets">case notes</a>.</p>
+  <p>The decode and the prefix check are on <a href="script-vm-internals.html#dispatch-at-a-glance">the scheduling page: one call runs one instruction</a>, the context fields and target rules are at <a href="script-vm-records.html#context-struct">the context record</a>, and examples are in the <a href="script-vm-engagement.html#case-targets">case notes</a>.</p>
   <h3 id="face-ats">Facing instructions</h3>
   <p><code>CC &lt;id&gt; 85 &lt;budget&gt; &lt;bind&gt;</code> (and the related <code>8E</code> / <code>8F</code>) turns the target actor toward another one over a number of frames, using the <a href="motion-vm.html">walk kernel</a>. A budget of zero turns it at once, and <code>F8</code> names the player. The target is halted until the turn ends. If the target is the player, the calling script also waits. Cutscene records contain over a thousand of these for NPCs, and as many again for the Noa and Gala placements.</p>
   <p>The instruction works in the same way outside cutscenes. In a conversation, a turn of the talker itself holds the script until it has finished.</p>
@@ -277,13 +290,16 @@
       <tr><td>Actors</td><td><code>22</code> <code>23</code> <code>37</code> <code>38</code> <code>41</code> <code>43</code> <code>47</code> <code>4B</code></td><td>Play a move clip, teleport to a tile, glide or walk to a tile, set facing, actor control (arc jumps, position tweens, shutter blackout, ending widgets), morph lanes</td></tr>
       <tr><td>Camera</td><td><code>45</code> <code>46</code></td><td>Stage, save, load and release camera shots; set the visible tile window</td></tr>
       <tr><td>Sound</td><td><code>35</code> <code>36</code></td><td>BGM start / pause / swap; XA voice clips, SFX cues and the side-band sound bank</td></tr>
-      <tr><td>Party and bag</td><td><code>39</code> <code>3A</code> <code>3B</code> <code>3C</code> <code>3D</code></td><td>Give an item (the chest op), add gold, set a bag slot, add or remove a party member</td></tr>
+      <tr><td>Party and bag</td><td><code>39</code> <code>3A</code> <code>3B</code> <code>3C</code> <code>3D</code></td><td>Give an item (the chest op), add gold, set an equipment slot, add or remove a party member</td></tr>
       <tr><td>Scene flow</td><td><code>3E</code> <code>3F</code> <code>44</code> <code>49</code></td><td>Start a scripted battle or a minigame, change scene by name, spawn a partition-2 record, open a menu-class screen (shop, save, name entry, code lock)</td></tr>
       <tr><td>Effects</td><td><code>34</code> <code>4F</code></td><td>Colour fades, attached lights, scene-local 3D animations; scene register writes</td></tr>
       <tr><td>Other</td><td><code>4C</code></td><td>Sixteen sub-dispatchers: wall paint, camera focus, actor tint and clone, floor ladder, take item, coins, FMVs, timed flags</td></tr>
     </tbody>
   </table>
   </div>
+  <details class="disclosure">
+    <summary>Opcode table: one row per opcode byte</summary>
+    <div class="disclosure-body">
   <h3 id="opcode-table">Opcode table</h3>
   <p>One row per opcode byte. "Encoding" is the plain form; the cross-context form (bit <code>0x80</code> set) adds one target byte after the opcode. A bare number is a byte count. The last column links to the opcode's full entry on the <a href="script-vm-opcodes.html">opcode reference</a>.</p>
   <div class="table-wrap">
@@ -328,12 +344,14 @@
     </tbody>
   </table>
   </div>
-  <p>Two elements that appear between instructions are not opcodes: the <code>0x1F</code> text segment and the <code>0x27..0x2A</code> picker (<a href="script-vm-internals.html#text-segments-and-pickers-are-strides-of-the-stream">text segments and pickers</a>).</p>
+    </div>
+  </details>
+  <p>Two elements that appear between instructions are not opcodes: the <code>0x1F</code> text segment and the <code>0x27..0x2A</code> picker (<a href="script-vm-records.html#text-segments-and-pickers-are-strides-of-the-stream">text segments and pickers</a>).</p>
   <p>Further reference:</p>
   <ul class="bullets">
     <li>Every opcode in full, the sub-op tables for <code>0x34</code> / <code>0x35</code> / <code>0x36</code> / <code>0x43</code> / <code>0x45</code> / <code>0x49</code> / <code>0x4E</code>, and the <a href="script-vm-opcodes-2.html#branch-encodings">branch encodings</a>: the <a href="script-vm-opcodes.html">opcode reference</a>.</li>
     <li>All sixteen <code>0x4C</code> nibbles: <a href="script-vm-menuctrl.html">op <code>0x4C</code> dispatchers</a>.</li>
-    <li>A one-screen summary with byte widths and one table per sub-dispatcher: <a href="script-vm-internals.html#opcode-table">internals</a>.</li>
+    <li>A one-screen summary with byte widths and one table per sub-dispatcher: <a href="script-vm-decoding.html#opcode-table">decoder and dump notes</a>.</li>
   </ul>
 </section>
 
@@ -350,7 +368,7 @@
   </table>
   <p>Partition-2 records test the same bank before they start, and a flag set by one script is visible to the next record immediately. A scene that should play once sets the flag that its own gate tests.</p>
   <p>Not every flag in the bank records progress. Some are working state: the <code>0x527..0x531</code> band that every entry script rewrites during scene transitions, flag <code>0x00F</code>, which marks a door as busy in Drake Castle, and the lift positions kept for one visit.</p>
-  <p><code>legaia-engine man-scripts --system-flag-census</code> lists every script on the disc that sets a given flag; its limits are on <a href="script-vm-internals.html#flag-census">internals</a>. The decode, the census tooling, the developer flag menus and the per-scene flag families are on <a href="script-vm-flag-bank.html">the story-flag bank page</a>.</p>
+  <p><code>legaia-engine man-scripts --system-flag-census</code> lists every script on the disc that sets a given flag; its limits are on <a href="script-vm-decoding.html#flag-census">decoder and dump notes</a>. The decode, the census tooling, the developer flag menus and the per-scene flag families are on <a href="script-vm-flag-bank.html">the story-flag bank page</a>.</p>
 </section>
 
 <section class="doc-section" id="dialogue">
@@ -370,6 +388,9 @@
 <section class="doc-section" id="host-surface">
   <h2>Host interface in the port</h2>
   <p>The port's VM reaches the rest of the engine only through traits. <code>step</code> is generic over one bound, <code>FieldHost</code> (<code>crates/engine-vm/src/field/host.rs</code>). <code>FieldHost</code> declares no methods; it combines the supertraits below, each in its own file under <code>crates/engine-vm/src/field/host/</code>, and is implemented for every type that implements all of them.</p>
+  <details class="disclosure">
+    <summary>The supertraits, one per group of engine state</summary>
+    <div class="disclosure-body">
   <p>Methods are grouped by the part of the engine state they use rather than by opcode, so op <code>0x4C</code> <code>MENU_CTRL</code> and op <code>0x43</code> each use several supertraits.</p>
   <div class="table-wrap">
   <table class="data-table stack">
@@ -394,6 +415,11 @@
   </div>
   <p>Only <code>FieldFlagsHost</code> has required methods (the global flag word and the frame delta). Every other method has a default body, so a host implements the methods it has state for and leaves the remaining <code>impl</code> blocks empty. One supertrait depends on another: <code>FieldCameraMotionHost: FieldFlagsHost</code>, because the default <code>camera_offset_mode</code> reads the global flag word.</p>
   <p><code>engine-core</code>'s <code>FieldHostImpl</code> has the same layout. <code>world/vm_hosts/field_host/&lt;group&gt;_host.rs</code> holds its impl of one supertrait, and the sibling files hold the <code>World</code> bodies that those impls call.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Related crates</summary>
+    <div class="disclosure-body">
   <h3 id="connection-to-other-crates">Related crates</h3>
   <dl class="kv stack terms">
     <dt><code>crates/engine-vm</code></dt><dd>The port. <code>legaia_engine_vm::field::step</code> executes one instruction per call and returns a <code>StepResult</code> (<code>Advance</code> / <code>Yield</code> / <code>Halt</code>). Side effects go through the <code>FieldHost</code> trait, implemented in <code>engine-core</code> (<code>world/vm_hosts/field_host.rs</code>). The per-frame runners, the dialogue state machine and the cutscene timeline that drive it live in <code>engine-core</code>, <code>engine-field</code> and <code>engine-dialog</code>.</dd>
@@ -402,6 +428,8 @@
     <dt><code>crates/mes</code> (<a href="../formats/mes.html">MES</a>)</dt><dd>Parses the inline <code>0x1F</code> / glyph text stream that field dialogue shows (<a href="#dialogue">field dialogue</a>).</dd>
     <dt><code>crates/anm</code> (<a href="../formats/anm.html">ANM</a>)</dt><dd>Opcode <code>0x34</code> sub-op 3 spawns an effect record through <code>func_0x800252EC</code>; the buffer's offset-table layout matches the ANM container shape.</dd>
   </dl>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="disassembler" data-doc-sub="disassembler-tool-asset-field-disasm">
@@ -427,11 +455,27 @@ asset field-disasm scan-prot --prot &lt;PROT.DAT&gt; --cdname &lt;CDNAME.TXT&gt;
     <li><code>LinearWalker</code> is the iterator shape that wraps <code>decode</code> plus single-byte recovery.</li>
     <li>The <code>InsnInfo::MenuCtrl { kind: MenuCtrlKind::FmvTrigger { fmv_id }, .. }</code> variant carries the operand of the <code>0x4C 0xE2</code> op for callers who want to grep for cutscene triggers across the corpus.</li>
   </ul>
+  <details class="disclosure">
+    <summary>Limits of the prescript modes</summary>
+    <div class="disclosure-body">
   <h3>Limits of the prescript modes</h3>
-  <p><code>scene-event-scripts</code> and <code>scan-prot</code> walk the <code>scene_event_scripts</code> table, whose records are move-VM stager records rather than field-VM bytecode (<a href="script-vm-internals.html#the-prescript-is-a-move-vm-stager-table">the prescript</a>). The <code>0xFFFF 0x0000</code> lead is the stager-record header (<code>model_sel = -1</code>), which <code>scene-event-scripts</code> skips before it walks the record body. The output is mostly <code>decode error</code> with coincidental matches, and any <code>0x4C 0xE2</code> FMV trigger reported inside such a record is a false positive.</p>
-  <p>The actual FMV triggers are the literal <code>fmv_id</code> operands in the scene MAN scripts, recovered statically for all nine trigger scenes (<code>man_field_scripts::scene_fmv_triggers</code>; see <a href="cutscene.html">cutscenes</a>), plus the disc-decoded <code>fmv_dispatch</code> table. The sweep of every code path that starts a movie is on <a href="script-vm-internals.html#fmv-sites">internals</a>.</p>
+  <p><code>scene-event-scripts</code> and <code>scan-prot</code> walk the <code>scene_event_scripts</code> table, whose records are move-VM stager records rather than field-VM bytecode (<a href="script-vm-records.html#the-prescript-is-a-move-vm-stager-table">the prescript</a>). The <code>0xFFFF 0x0000</code> lead is the stager-record header (<code>model_sel = -1</code>), which <code>scene-event-scripts</code> skips before it walks the record body. The output is mostly <code>decode error</code> with coincidental matches, and any <code>0x4C 0xE2</code> FMV trigger reported inside such a record is a false positive.</p>
+  <p>The actual FMV triggers are the literal <code>fmv_id</code> operands in the scene MAN scripts, recovered statically for all nine trigger scenes (<code>man_field_scripts::scene_fmv_triggers</code>; see <a href="cutscene.html">cutscenes</a>), plus the disc-decoded <code>fmv_dispatch</code> table. The sweep of every code path that starts a movie is on <a href="script-vm-decoding.html#fmv-sites">decoder and dump notes</a>.</p>
+    </div>
+  </details>
 </section>
 
+<section class="doc-section" id="key-facts">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Location</dt><dd>The <strong>field overlay</strong> (PROT entry <code>0897_xxx_dat</code>). An overlay is code the game streams into RAM at <code>0x801C0000+</code> when it is needed, rather than keeping it in the main executable <code>SCUS_942.54</code>. The VM is one function, the dispatcher <code>FUN_801DE840</code>, one of the largest on the disc.</dd>
+    <dt>Script storage</dt><dd>Each scene's <strong>MAN</strong>, the script and actor-placement data shipped with the scene. The main executable contains no town scripts.</dd>
+    <dt>Opcodes</dt><dd>43 opcodes <code>0x21</code>-<code>0x4F</code> (gap <code>0x27</code>-<code>0x2A</code>) over a byte stream, plus every byte <code>0x50</code>-<code>0x7F</code> as a story-flag op (the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> route). Setting bit <code>0x80</code> on any opcode applies it to another actor.</dd>
+    <dt>Dialogue</dt><dd>Not an opcode: talking resumes the NPC's own script, and its text is stored inline in that script (<a href="#dialogue">below</a>).</dd>
+    <dt>In the port</dt><dd><code>legaia_engine_vm::field</code> (<code>engine-vm::field</code>, the executing VM): <code>step</code> executes one instruction per call and returns a <code>StepResult</code>, with every side effect routed through the <code>FieldHost</code> trait that <code>engine-core</code> implements (<a href="#host-surface">host interface</a>). Every opcode has an executing arm, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. <code>legaia_scene_formats::field_disasm</code> is the side-effect-free static decoder (CLI <code>asset field-disasm</code>, <a href="#disassembler">below</a>).</dd>
+    <dt>Confidence</dt><dd>Confirmed - disassembly of the overlay plus live captures (<a href="#how-we-know">evidence</a>).</dd>
+  </dl>
+</section>
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <p>The descriptions on this page are read from the disassembly of the field overlay and the main executable and checked against captures of the running game. The dispatcher's dump is <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>; in it, <code>func_0x80xxxxxx</code> names are calls into <code>SCUS_942.54</code> and <code>FUN_801xxxxx</code> names are other functions inside the 0897 overlay.</p>
@@ -454,14 +498,10 @@ asset field-disasm scan-prot --prot &lt;PROT.DAT&gt; --cdname &lt;CDNAME.TXT&gt;
 </section>
 
 <section class="doc-section" id="see-also">
+  <span id="family"></span>
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="script-vm-internals.html">Script VM internals</a>
-    <a href="script-vm-opcodes.html">Opcode reference</a>
-    <a href="script-vm-menuctrl.html">Op 0x4C dispatchers</a>
-    <a href="script-vm-flag-bank.html">Story-flag bank</a>
-    <a href="script-vm-overlay-0897.html">Overlay 0897 support functions</a>
     <a href="motion-vm.html">Motion VMs (the walk kernel)</a>
     <a href="field-locomotion.html">Field locomotion</a>
     <a href="actor-vm.html">Window-widget VM</a>

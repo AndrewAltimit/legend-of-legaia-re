@@ -8,7 +8,7 @@ The Rust port is [`legaia_engine_vm::field`](../../crates/engine-vm/src/field.rs
 
 Scripts are stored in the **scene MAN** (the per-scene script / actor-placement asset). The `scene_event_scripts` entries hold move-VM records despite their name ([on-disc form](#on-disc-form)). Dialogue has no opcode of its own: text is stored between instructions and a separate state machine shows it ([field dialogue](#field-dialogue)). The dispatcher is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls ([label catalogue](script-vm/quirks-tooling.md#intra-function-label-catalogue)).
 
-This is the largest of Legaia's five runtime VMs ([the runtime VM family](move-vm.md#the-runtime-vm-family)). It starts animation clips on the separate [move VM](move-vm.md) through op `0x22` `EXEC_MOVE`. Its longest opcode, `0x4C` `MENU_CTRL`, has its own page: [`script-vm-menuctrl.md`](script-vm-menuctrl.md).
+This is the largest of Legaia's five runtime VMs ([the runtime VM family](move-vm.md#the-runtime-vm-family)). Op `0x22` `EXEC_MOVE` starts animation clips, which the clip driver `FUN_800204F8` plays. Its longest opcode, `0x4C` `MENU_CTRL`, has its own page: [`script-vm-menuctrl.md`](script-vm-menuctrl.md).
 
 Provenance: `ghidra/scripts/funcs/overlay_0897_801de840.txt`. In that dump `func_0x80xxxxxx` are calls into `SCUS_942.54` and `FUN_801xxxxx` are sister functions inside the 0897 overlay.
 

@@ -819,7 +819,7 @@ fn arts_input_layer(
     Vec<legaia_engine_ui::ui_layout::Glide>,
 ) {
     use legaia_engine_ui::arts_input as ai;
-    if world.dialogue_owns_input() {
+    if bh::battle_box_up(world) {
         return Default::default();
     }
     if world.mode == SceneMode::MuscleDome && !dome_battle_chrome_up(world) {
@@ -987,7 +987,7 @@ fn arts_list_caption_draws(
 ) -> Vec<TextDraw> {
     use legaia_engine_ui::arts_input as ai;
     use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
-    if world.dialogue_owns_input() {
+    if bh::battle_box_up(world) {
         return Vec::new();
     }
     let mut out = arts_list_draws(world, font, origin, scale);
@@ -1305,7 +1305,7 @@ fn chip_glides(
 ) -> Vec<legaia_engine_ui::ui_layout::Glide> {
     use legaia_engine_ui::battle_command_ui as bcu;
     let w = inputs.world;
-    if w.dialogue_owns_input() {
+    if bh::battle_box_up(w) {
         return Vec::new();
     }
     let mut glides = Vec::new();
@@ -1389,7 +1389,7 @@ fn with_list_window_glides(
     let Some(rects) = inputs.chrome else {
         return glides;
     };
-    if !w.dialogue_owns_input() {
+    if !bh::battle_box_up(w) {
         let mut list = arts_list_frame(w, inputs.chrome, origin, scale);
         if !list.is_empty() {
             list.extend(arts_list_draws(w, inputs.font, origin, scale));
@@ -1413,8 +1413,15 @@ fn with_list_window_glides(
     let mut sprites = item_window_sprites(w, rects, origin, scale);
     if !sprites.is_empty() {
         sprites.extend(text.item);
+        // Under a sparring prompt the window's page count stands two rows
+        // from its foot: the two are placed as neighbours.
+        let screen = if battle_tutorial_stage_boxes(w, inputs.font).is_empty() {
+            biu::ITEM_SCREEN
+        } else {
+            biu::PROMPTED_ITEM_SCREEN
+        };
         glides.extend(biu::window_glides(
-            biu::ITEM_SCREEN,
+            screen,
             &crate::battle_item_window_slide(w),
             &sprites,
             origin,
@@ -1570,7 +1577,7 @@ pub fn battle_text_layer(
     // priority over the command menu. While an in-battle dialogue box owns
     // the frame (the tutorial text) the menus are hidden - retail shows no
     // command chrome under it.
-    if w.dialogue_owns_input() {
+    if bh::battle_box_up(w) {
         return BattleTextLayer { texts: out, runs };
     }
     // The Triangle list's rows, and with an entry open its help caption.

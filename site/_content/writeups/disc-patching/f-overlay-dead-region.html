@@ -9,26 +9,20 @@
   The game's menus are <a href="../../reference/glossary.html#t-overlay"><em>overlays</em></a> - code paged into RAM per mode. The shop menu's overlay contains a ~3.8&nbsp;KB run of bytes that no instruction or pointer references. A new screen parked there is present exactly when a shop is open, reloads with the overlay, costs nothing from the executable's contended gap, and composes with every tier-E feature. The rest is reversing the shop picker well enough to give it a fourth row.
 </div>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+<section class="doc-section" id="what-for">
+  <h2>What it is for</h2>
+  <p>This is tier F, number 6 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 6 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
     <dt>Lets you change</dt><dd>A whole new interactive screen or system, present whenever its host overlay is loaded - here a fourth shop command with its own window, cursor, confirm prompt and effect on the party</dd>
-    <dt>Costs first</dt><dd>The host overlay's load base, recovered and checked against live RAM; a region proven free of every reference and of every runtime buffer; and enough of the host screen reversed to splice a new entry into it</dd>
+    <dt>Needs first</dt><dd>The host overlay's load base, recovered and checked against live RAM; a region proven free of every reference and of every runtime buffer; and enough of the host screen reversed to splice a new entry into it</dd>
     <dt>Beyond tier E</dt><dd><a href="e-rodata-gap-code.html">Tier E</a>'s homes in the executable are small and shared by every code hook (<a href="e-rodata-gap-code.html#gap-map">the gap map</a>). A screen-sized handler does not fit there; the overlay's ~3.8&nbsp;KB dead region holds it without taking a byte from them</dd>
-    <dt>Host</dt><dd>Menu overlay, entry 0899 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive, load base <code>0x801CE818</code>; dead region <code>0x801EA440</code>&ndash;<code>0x801EB340</code></dd>
-    <dt>Picker edits</dt><dd>Row clamp 3&rarr;4, box height <code>0x26</code>&rarr;<code>0x34</code>, a label-draw detour, a confirm-dispatch detour, a per-frame entry detour</dd>
-    <dt>The swap</dt><dd>Character record Seru id at <code>+0x13D</code>, level at <code>+0x161</code>; records at <code>0x80084708</code>, stride <code>0x414</code>; count never changes</dd>
-    <dt>Offers</dt><dd>64-bucket schedule, a pure function of the seed; kernel <code>legaia_game_tables::seru_trade</code> shared with the from-scratch engine</dd>
-    <dt>Edit class</dt><dd>In place, same size, entirely inside 0899 plus a 24-byte engine-facing config blob</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - hardware-confirmed render &rarr; slide &rarr; cursor &rarr; confirm &rarr; swap</dd>
-    <dt>Oracle</dt><dd><code>seru_trade_real.rs</code></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="overlays">
   <h2>Where the shop menu lives</h2>
-  <p>Almost no gameplay code sits in the executable. Menus, battle, field scripts and minigames are overlays paged into the <code>0x801C0000+</code> window, and several overlays share the same address range at different times: the field overlay (0897) and the menu overlay (0899) both load at <code>0x801CE818</code>, so one address is a string in one and a stat aggregator in the other. The <a href="../../tooling/static-overlay-pipeline.html">static overlay pipeline</a> separates them structurally and verifies 0899's disc bytes against live RAM, so the on-disc entry can be reasoned about as the loaded code.</p>
+  <p>Almost no gameplay code sits in the executable. Menus, battle, field scripts and minigames are overlays paged into the <code>0x801C0000+</code> window, and several overlays share the same address range at different times: the field overlay (0897) and the menu overlay (0899) both load at <code>0x801CE818</code>, so one address is a string in one and a stat aggregator in the other.</p>
+  <p>The <a href="../../tooling/static-overlay-pipeline.html">static overlay pipeline</a> separates them structurally and verifies 0899's disc bytes against live RAM, so the on-disc entry can be reasoned about as the loaded code.</p>
 </section>
 
 <section class="doc-section" id="picker">
@@ -53,9 +47,9 @@
         .dr-live { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; }
         .dr-dead { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.5; }
         .dr-seg  { fill: none; stroke: var(--accent); stroke-width: 1; }
-        .dr-t    { font: 11px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .dr-lab  { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
-        .dr-addr { font: 11px var(--font-mono), monospace; fill: var(--accent); }
+        .dr-t    { font: 12.5px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
+        .dr-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .dr-addr { font: 12.5px var(--font-mono), monospace; fill: var(--accent); }
       </style>
       <text x="20" y="28" class="dr-lab">menu overlay, PROT 0899, as loaded</text>
       <rect x="20"  y="40" width="380" height="44" class="dr-live"/>
@@ -70,7 +64,7 @@
       <rect x="550" y="130" width="110" height="40" class="dr-seg"/><text x="605" y="150" class="dr-t">3 stubs</text>
       <rect x="660" y="130" width="70"  height="40" class="dr-seg"/><text x="695" y="150" class="dr-t">strings</text>
       <rect x="730" y="130" width="130" height="40" class="dr-seg"/><text x="795" y="150" class="dr-t">offer table</text>
-      <text x="400" y="196" class="dr-lab">a compile-time assertion proves the pieces never overlap and end below the region ceiling</text>
+      <text x="860" y="196" text-anchor="end" class="dr-lab">a compile-time assertion proves the pieces never overlap and end below the region ceiling</text>
     </svg>
     <figcaption>Nothing lands in the executable's rodata gap, so the vendor composes with every gap-based feature.</figcaption>
   </figure>
@@ -112,6 +106,19 @@
   <p>The same kernel feeds the from-scratch engine through a 24-byte <code>SeruTradeConfig</code> blob in the executable (the config variant) - the bridge from the disc patcher to the <a href="../../subsystems/engine.html">reimplementation</a>, and inert on real hardware.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>Facts and tests</h2>
+  <dl class="kv">
+    <dt>Host</dt><dd>Menu overlay, entry 0899 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive, load base <code>0x801CE818</code>; dead region <code>0x801EA440</code>&ndash;<code>0x801EB340</code></dd>
+    <dt>Picker edits</dt><dd>Row clamp 3&rarr;4, box height <code>0x26</code>&rarr;<code>0x34</code>, a label-draw detour, a confirm-dispatch detour, a per-frame entry detour</dd>
+    <dt>The swap</dt><dd>Character record Seru id at <code>+0x13D</code>, level at <code>+0x161</code>; records at <code>0x80084708</code>, stride <code>0x414</code>; count never changes</dd>
+    <dt>Offers</dt><dd>64-bucket schedule, a pure function of the seed; kernel <code>legaia_game_tables::seru_trade</code> shared with the from-scratch engine</dd>
+    <dt>Edit class</dt><dd>In place, same size, entirely inside 0899 plus a 24-byte engine-facing config blob</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - hardware-confirmed render &rarr; slide &rarr; cursor &rarr; confirm &rarr; swap</dd>
+    <dt>Oracle</dt><dd><code>seru_trade_real.rs</code></dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <table>
@@ -135,7 +142,7 @@
 </details>
 
 <details class="disclosure">
-  <summary>Details: roadmap features on this rung</summary>
+  <summary>Details: planned features of this tier</summary>
   <div class="disclosure-body">
     <ul>
       <li>Enemy battle assist - a defeated enemy joins as a non-controllable ally actor.</li>
@@ -162,7 +169,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="index.html">Series index &middot; the ladder</a>
+    <a href="index.html">All seven tiers</a>
     <a href="../../tooling/static-overlay-pipeline.html">Static overlay pipeline</a>
     <a href="../../subsystems/shop.html">Shop subsystem</a>
     <a href="../../subsystems/save-screen.html">Save / menu overlay</a>

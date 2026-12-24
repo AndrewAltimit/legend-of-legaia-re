@@ -163,6 +163,9 @@ impl LegaiaRuntime {
     ) -> Vec<TextDraw> {
         use crate::pad_bindings::{last_pad, prompt_label};
         let pace = self.scene_host.session().map(|s| s.cast_pace());
+        let Some(host) = self.scene_host.host() else {
+            return Vec::new();
+        };
         let Some(hint) = pace
             .filter(|_| !self.touch_prompts || last_pad().is_some())
             .and_then(|p| p.hint())
@@ -171,6 +174,7 @@ impl LegaiaRuntime {
         };
         let mut line = legaia_engine_screens::cast_pace_hint::cast_pace_hint_draws(
             font,
+            &host.world,
             &hint,
             prompt_label("Cross").as_deref(),
             prompt_label("Triangle").as_deref(),

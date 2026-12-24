@@ -793,3 +793,72 @@ fn the_module_pager_leaves_a_silent_drive_alone() {
     w.battle_pager_stops_clip();
     assert!(!w.take_battle_xa_stop());
 }
+
+/// The event cut commits behind the outgoing clip's own walks
+/// (`0x800478E4` ahead of `0x80047A3C`): a cue authored between the clip's
+/// last beat and its cut frame still sounds on the cut's pass.
+#[test]
+fn a_cue_due_on_the_cut_pass_sounds_before_the_cut() {
+    use crate::world::SfxRingOp;
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    let cut = |walks_owed: bool| {
+        let mut w = duel();
+        play_clip_with_beat(&mut w, 1, 8);
+        let gates = w.battle_node_walk_gates();
+        let a = &mut w.actors[1];
+        let head = a.battle_effect_script.as_mut().unwrap();
+        head[0x54..0x58].copy_from_slice(&[11, 0, 0x30, 0]);
+        a.battle_animation.as_mut().unwrap().seat_cursor(11 * 16);
+        a.battle_staged_anim = Some(7);
+        a.battle.queued_anim = 7;
+        // The beat's own hit has landed.
+        a.battle.input_cursor = 1;
+        a.battle.flag_bits.set(ActorFlags::ADVANCE_DONE);
+        let _ = w.take_sfx_ring_ops();
+        let walked = w.tick_battle_hit_events_seat(1, walks_owed.then_some((11, gates)));
+        assert!(walked.is_some(), "the cut's commit ran");
+        w.take_sfx_ring_ops()
+            .iter()
+            .filter(|op| !matches!(op, SfxRingOp::ReleaseSustained))
+            .count()
+    };
+    assert_eq!(cut(true), 1, "the outgoing clip's cue");
+    assert_eq!(cut(false), 0, "its walk was made already");
+}
+
+/// A module's stage-and-bump installs the next clip ahead of the seat's
+/// slice, and the clip it leaves still makes the walks of the pass
+/// (`0x800478B8` / `0x800478E4` ahead of `0x80047A3C`): a cue the pass's
+/// advance reaches sounds, one past it does not.
+#[test]
+fn a_bumped_clip_sounds_the_cue_its_last_advance_reaches() {
+    use crate::world::SfxRingOp;
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    let bump = |cue_frame: u8| {
+        let mut w = duel();
+        w.toggles.battle_sm_frame_cadence = true;
+        play_clip_with_beat(&mut w, 1, 8);
+        w.battle.anim_pass_vsyncs = 4;
+        let a = &mut w.actors[1];
+        let head = a.battle_effect_script.as_mut().unwrap();
+        head[0x54..0x58].copy_from_slice(&[cue_frame, 0, 0x30, 0]);
+        a.battle_animation.as_mut().unwrap().seat_cursor(3 * 16);
+        a.battle_staged_anim = Some(7);
+        a.battle.queued_anim = 7;
+        a.battle.flag_bits.set(ActorFlags::WINDUP_DONE);
+        let p = a.battle_animation.as_ref().unwrap();
+        let reached = p.frame_after_vsyncs(a.battle.anim_rate, false, 4);
+        assert!(reached > 3);
+        let _ = w.take_sfx_ring_ops();
+        w.commit_bumped_clip(1);
+        let cues = w
+            .take_sfx_ring_ops()
+            .iter()
+            .filter(|op| !matches!(op, SfxRingOp::ReleaseSustained))
+            .count();
+        (cues, reached)
+    };
+    let (cues, reached) = bump(4);
+    assert_eq!(cues, 1, "due on the pass");
+    assert_eq!(bump(reached as u8 + 1).0, 0, "past the cut");
+}

@@ -95,6 +95,12 @@ a populated record of the PROT 867 archive, a scene a CDNAME block, an item a
 named id, a PROT entry one the disc has. Only `PROT.DAT` stays resident; the
 image is dropped once parsed.
 
+A file that is no usable disc leaves the open pack and its disc alone, and the
+page does not keep it for the next visit: `openDisc` answers
+`{ rejected: true }`, which `site/js/rom-cache.js` drops from its cache. The
+reason shown is `site/js/disc-problem.js`'s, shared with the translation
+workbench.
+
 A picker writes the coordinate (`{ kind = "monster", id = 109 }`) and never the
 name beside it. A derived monster's name field shows the retail name as a
 placeholder, not a value, so a pack carries a name only where the modder types
@@ -991,7 +997,7 @@ the disc picker.
 
 - **Identity**: the cover (set from a PNG, stored as `assets/cover.png`),
   the version, authors, the pack format and minimum engine against this
-  engine, and each dependency as parsed. The Manifest tab edits the fields.
+  engine, and each dependency as parsed. The Pack details page edits the fields.
 - **Compare with an older .lxpack**: the
   [diff](../formats/expansion-pack.md#diff-and-changelog) file by file and
   entry by entry, each changed field with its old and new value, the bump it

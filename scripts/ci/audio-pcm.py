@@ -251,11 +251,14 @@ CAST_STATES = [
     "battle_melee_hit_spark",
     "player_steal_skeleton_pre",
     "noa_levelup_fight_pre",
+    # Terra's own strike, the AI companion's.
+    "terra_party_battle_terra_string_pre",
     # A party's fight played on by the pad: Noa's auto string, Vahn's that ends
     # it, Noa's Spirit, Vahn's Hyper Elbow entered by its arrows and his
     # Healing Leaf, each from the first frame of the action.
     "party_battle_noa_string_pre",
     "party_battle_vahn_string_pre",
+    "party_battle_gala_string_pre",
     "party_battle_noa_spirit_pre",
     "party_battle_vahn_hyper_elbow_pre",
     "party_battle_vahn_healing_leaf_pre",
@@ -302,6 +305,8 @@ CAST_STEP_STATES = {
     "freed_summon_mid_cast": 2300,
     "party_battle_noa_string_pre": 700,
     "party_battle_vahn_string_pre": 700,
+    "party_battle_gala_string_pre": 700,
+    "terra_party_battle_terra_string_pre": 700,
     "party_battle_noa_spirit_pre": 900,
     "party_battle_vahn_hyper_elbow_pre": 900,
     "party_battle_vahn_healing_leaf_pre": 900,
@@ -312,7 +317,7 @@ CAST_STEP_STATES = {
 # (`--vsync-steps-out`), which keeps an overrunning frame whole. A frame that
 # sat in a summon module's own CD read loses its overrun: the engine's drive
 # model times that read, and a track that carries it as well counts it twice.
-VSYNC_CUT_STEP_STATES = {label for label in CAST_STEP_STATES if label.startswith(("party_battle_", "tetsu_spar_"))} | {
+VSYNC_CUT_STEP_STATES = {label for label in CAST_STEP_STATES if label.startswith(("party_battle_", "terra_party_battle_", "tetsu_spar_"))} | {
     "freed_summon_mid_cast",
 }
 CD_READ_OVERRUN = 10  # vsyncs: no frame's own work runs this far past its step
@@ -573,21 +578,28 @@ def pending_item(state: Path, drive: str) -> str | None:
 
 
 FRAME_STEP = 0x393  # 0x1F800393 in the scratchpad
-PRE_ACTION_TAIL = 1.0  # vsyncs
+PRE_ACTION_TAIL = 1.7  # vsyncs
 
 
 def pre_action_wait(seek: float, step: int, phase: int) -> int:
     """Vsyncs the replay's `0x0A` is held for `seek` vsyncs of physical seek.
 
     `0x0A` polls the drive once a game frame, and leaves on the first frame that
-    opens `PRE_ACTION_TAIL` past the seek's end. Four frame-stepped recordings
-    bound that tail between `0.94` and `1.98`: seeks of `4.02`, `5.79` and
-    `17.20` vsyncs leave on vsync `6`, `8` and `20` at step `2`, and one of
-    `5.06` on `9` at step `3`. The wait is that frame's opening less a vsync, so
-    a gate a vsync off the state's own still leaves on the same frame.
+    opens `PRE_ACTION_TAIL` past the seek's end. Eight frame-stepped recordings
+    bound that tail between `1.45` and `1.97`, and any value in between holds
+    every state for the same vsyncs. The lower bound is Gala's string (a seek of
+    `2.55` vsyncs, which leaves on vsync `6` at step `2` and not on `4`), the
+    upper one `noa_levelup_fight_pre` (`4.03`, on `6`).
+
+    `phase` is how far into its frame the state was saved. It counts towards the
+    frames the seek spans and not towards the hold: the replay's gate opens a
+    fresh frame, so holding it for the same frames keeps the passes, and their
+    `rand()` draws, level with retail's (`overworld_vahn_string_pre`, a vsync in,
+    waits three passes). The hold is a vsync short of the last frame's opening,
+    so a gate a vsync off the state's own still leaves on the same frame.
     """
     frames = math.ceil((seek + PRE_ACTION_TAIL + phase) / step)
-    return max(frames * step - phase - 1, 1)
+    return max(frames * step - 1, 1)
 
 
 def capture_read_left(state: Path) -> int | None:
@@ -979,7 +991,8 @@ OWN_STEP = False
 
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                     steps: Path | None = None, fresh: bool = False,
-                    mix_seconds: int | None = None, own_step: bool | None = None) -> Path | None:
+                    mix_seconds: int | None = None, own_step: bool | None = None,
+                    pad: str | None = None) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
 
     With `own_step` the child drops the still's pins on the frame step
@@ -988,6 +1001,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
 
     With `mix_seconds` it is the whole mix instead, that long, whatever the state
     (`<label>.mix.wav`): a state with no gate opens on the tick its still is taken.
+    `pad` then plays from there (`A-B:BTN,...` in vsyncs of the recording).
 
     The retail comparison corpus seeds the state (its image child, kept with
     `LEGAIA_RC_CHILD_LOG=1`); the child is run again with its director on a
@@ -1030,6 +1044,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         j = args.index("--screenshot-tick") + 1
         if mix_seconds and "LEGAIA_BATTLE_DRIVE" not in env:
             env["LEGAIA_DIAG_AUDIO_WAV_FROM_TICK"] = args[j]
+            if pad:
+                args += ["--pad-script", shifted_pad(pad, int(args[j]))]
         args[j] = "40000"
     if "--extracted-root" in args:
         j = args.index("--extracted-root")
@@ -1120,11 +1136,11 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env.update({"LEGAIA_DIAG_AUDIO_WAV_SECONDS": str(mix_seconds), "LEGAIA_DIAG_AUDIO_WAV_BUS": "all"})
         # The capture drive answers every command prompt; a state whose
         # recording sits on the prompt lets go of it at the gate.
-        if label in MIX_IDLE_PROMPT_STATES:
+        if label in MIX_IDLE_PROMPT_STATES or pad:
             env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
         if (pose := MIX_WIN_POSE.get(label)) and env.get("LEGAIA_BATTLE_DRIVE"):
             env["LEGAIA_BATTLE_DRIVE"] += f",W{pose}"
-        if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
+        if (label in MIX_SCORE_SEAT_STATES or pad) and (st := state_file(label, library, manifest)):
             env["LEGAIA_SEAT_SCORE_STATE"] = str(st)
             # The seed departs from a scene whose emitter sounds; a state
             # with no cue voice was reached from where none did.
@@ -1141,15 +1157,27 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     return wav
 
 
-def engine_film_wav(exe: Path, label: str, eng: Path, library: Path, seconds: int) -> Path | None:
-    """The engine's whole mix of a field state from the walk film's session, idle
-    for `seconds` (`LEGAIA_RC_WALK_WAV`, `<label>.mix.wav`): the hosts' audio
+def shifted_pad(pad: str, by: int) -> str:
+    """A film's pad script (`A-B:BTN,...`, B exclusive) as `--pad-script` takes it
+    (B inclusive), `by` ticks later."""
+    out = []
+    for item in filter(None, pad.split(",")):
+        span, _, button = item.partition(":")
+        a, _, b = span.partition("-")
+        out.append(f"{int(a) + by}-{int(b) - 1 + by}:{button.title()}")
+    return ",".join(out)
+
+
+def engine_film_wav(exe: Path, label: str, eng: Path, library: Path, seconds: int,
+                    pad: str = "900-901:L2") -> Path | None:
+    """The engine's whole mix of a field state from the walk film's session, idle (or
+    under `pad`) for `seconds` (`LEGAIA_RC_WALK_WAV`, `<label>.mix.wav`): the hosts' audio
     director behind a detached output, the score stood on the state's bar."""
     eng.mkdir(parents=True, exist_ok=True)
     wav = Path(os.path.abspath(eng / f"{label}.mix.wav"))
     wav.unlink(missing_ok=True)
     env = dict(os.environ, RUST_LOG="error", XMODIFIERS="@im=none",
-               LEGAIA_RC_WALK_FILM="900-901:L2", LEGAIA_RC_WALK_POKE="",
+               LEGAIA_RC_WALK_FILM=pad, LEGAIA_RC_WALK_POKE="",
                LEGAIA_RC_WALK_OUT=str(eng / f"{label}.film.csv"),
                LEGAIA_RC_WALK_TICKS=str(seconds * 60), LEGAIA_RC_WALK_AUDIO="1",
                LEGAIA_RC_WALK_WAV=str(wav))

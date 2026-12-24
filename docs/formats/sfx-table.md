@@ -136,6 +136,13 @@ plays if the load ends first. Port: `SfxScheduler::hold_ring_drain`, raised
 through `SfxRingOp::HoldDrain` on each frame the world's pair is apart, and
 held against the drainer by `retail-exec`'s `sfx_drain`.
 
+A scene load loses cues the same way. The field init (mode `2`) neither ages nor
+drains the ring, and the first field frame ages it before it drains, so a cue a
+load-time prologue pushes with no countdown is cleared unheard. A write watch on
+the ring over the door into `jouine` shows `0x20C` stored during the load, cleared
+by the ager on the first field frame, and no voice keyed. One pushed with a
+countdown survives the load. Port: `World::settle_load_cues`.
+
 The contract is a one-shot scheduled delay, not a queue. The countdown is in
 vsyncs (at the field cadence floor of 2, `timer = 4` plays after two game
 ticks), and with four slots a fifth pending cue replaces one.

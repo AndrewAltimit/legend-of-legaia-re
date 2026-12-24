@@ -194,6 +194,7 @@ impl World {
         self.battle.capture_approach_due = false;
         // No pass has drawn this fight's bodies yet.
         self.battle.readout_trios.clear();
+        self.battle.record_status.clear();
         self.battle.readout_pairs.clear();
         // The battle scene setup re-seeds object-effect row 0
         // (`0x80055DDC..0x80055DF8`).
@@ -321,6 +322,10 @@ impl World {
             self.battle.pass_opened_on = None;
             self.battle.art_commit_work = 0;
             self.battle.reach_snap_polls = 0;
+            self.battle.part_work = Default::default();
+            self.battle.part_work_priced = Default::default();
+            self.battle.parts_dying = [0; 2];
+            self.battle.numerals_drawn = 0;
             self.battle.part_births = 0;
             self.battle.cast_arm_pass = None;
             // The last fight's closing pass (its exit's sequencer pass) left

@@ -1385,8 +1385,13 @@ there reads `542` against `504..509`: sixteen frames later the ring still holds 
 where a price that stands on `505..509` falls to `2`.
 
 A cast film seats the calcs on its state's own score (`LEGAIA_DIAG_FILM_SCORE_STATE`,
-`retail_compare::score_blank_cycles_after`), one frame step past its first row. Seven recordings'
-lone bursts land there on retail's own frames:
+`retail_compare::score_blank_cycles_after`). Where that score stands depends on how the recording
+opens. A save taken inside a frame shows the port's own next pass, and the score starts on the first
+row. A recording that opens on a whole frame shows the pass the port opens a frame step after its
+gate, so the score starts a step later (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT` with the whole step left).
+The `rand()` words date both cases. Of `235` films, `117` of the `130` that open on a whole frame
+price nearest with the step and `102` of the `105` others without it. Seven recordings' lone bursts
+land there on retail's own frames:
 
 | Recording | Step | Retail's frame, over its neighbours | The table's |
 |---|---:|---|---:|
@@ -1445,14 +1450,27 @@ retail's frame does on `.92` of them against the fitted work's `.88`. Filmed, it
 returns to `1.0000` and Super Tempest gains `.076`, Acrobatic Blitz, Triple Lizard, Electro Thrash
 and Dolphin Attack fall `.03` to `.06`, and the set nets `-.087`. The spread is the polls' own,
 `13` to `55` hblanks inside one film, against a vsync of `263`: about one polled frame in ten
-spans a vsync more or less than retail's whichever work the ratio multiplies.
+spans a vsync more or less than retail's whichever work the ratio multiplies. The grounded table
+takes a share of the time and not a ratio ([the share](frame-cost-grounded.md#polls-share-of-the-time)).
 
 ### Battle-end films
 
-Without the two terms a full party's load hold steps `2` where retail's read frames hold `3`, and
-the results frame prices `698` for the line's `729`, under the `0x2D1` rung, so the results hold
-runs a vsync short. With them the two `garmel` end films read `.999` for the line's `.986` with
-every hold at `1.000`, and the ropeway kill `.992` for `.990`.
+The rows of the battle-end gate that read under their baseline with the table on part from retail
+at single passes:
+
+| Film | Rows | The pass that parts it |
+|---|---:|---|
+| `garmel` (two ends) | `4` | pass `71` prices `719`, retail runs `720` or more |
+| `ropeway_noa_javelin_kill` | `9` | the killed monster's sink starts a pass late, and three passes hold step `4` for it |
+| `gaza2_s81_kill` | `10` | pass `66` prices `240`, retail reads `241`, on the rung of step `2` |
+| `rugi_flee` | `1` | pass `76` prices `507` for `511`, on `0x1FF` |
+
+- **Garmel.** The `rand()` word differs through the end gate and the stream hold. Every hold runs retail's vsyncs.
+- **The ropeway.** The victim's clip is seated half a pass off, so its fourth cue fires on pass `44` for retail's `43`. That is a phase in the seating and not a price. The results hold then parts by a vsync from retail's `255`, with the streamer's read frames priced `504` to `509` where retail's reach `540`.
+- **Gaza.** One hblank on pass `66` turns a step, and the `rand()` stream parts at pass `82`. The end then plays under another camera.
+
+The streamer's own work on what it read is not priced: it differs by scene, and the
+[results streamer](frame-cost-grounded.md#effect-of-a-single-pass) entry has its measurements.
 
 ### Frames on a rung
 
@@ -1466,6 +1484,37 @@ come from.
 Moves run at once: Hyper Elbow's two-ghost frames link `35_300..35_600` words, the transfer ends
 where the third seat's calls land, and the interpreter and the recording run both of its moves at
 once where the table queues one.
+
+### Films that fall with the table
+
+Of the battle sets' `850` films, `21` score more than `.01` under the fitted price with the table on. They are the fifteen fights below; the others are films of the same fights with the voice. Each row gives the pass that parts each from retail's steps, with retail's entry and the grounded table's (hblanks). The ring clamps an entry of `720` or more. Grade `capture`.
+
+| Film | Fitted | Grounded | Retail | Table | Threshold |
+|---|---:|---:|---|---|---|
+| Tough Love | `1.0000` | `.9598` | `520` | `506` | `0x1FF` |
+| Rolling Combo | `.9971` | `.9629` | over `720` | `718` | `0x2D1` |
+| Maximum Blow | `.9356` | `.9090` | `720` or less | `725` | `0x2D1` |
+| Side Kick | `.9990` | `.9791` | over `720` | `720` | `0x2D1` |
+| Poisonous Bubbles (Zeto) | `.9134` | `.8943` | `509` | `530` | `0x1FF` |
+| Fire Breath (`rugi_caruban_3`) | `1.0000` | `.9816` | `719` | `722` | `0x2D1` |
+| Fire Breath (`rugi_caruban_2`) | `1.0000` | `.9823` | `720` or less | `725` | `0x2D1` |
+| Fissure (Lava Face) | `1.0000` | `.9857` | `506` | `533` | `0x1FF` |
+| Call Wave on all (Zeto) | `.9811` | `.9628` | over `720` | `550` | `0x2D1` |
+| Plasma Strike (Nivora) | `.9739` | `.9611` | `713` | `721` | `0x2D1` |
+| Rogue's Flame, second state | `.9952` | `.9777` | none | none | ahead of the band |
+| Aluru's cannon (`korb2`) | `.9837` | `.9716` | over `720` | `640` | `0x2D1` |
+| Sonic Javelin, voiced (`ropeway_noa`) | `1.0000` | `.9813` | not traced | | |
+| The spikefish flute, voiced | `.9606` | `.9393` | not traced | | |
+| Gimard's kill (`gaza2_s81`) | `.9748` | `.9645` | `513` | `532` | `0x1FF` |
+
+- **Tough Love.** The recording's pass holds `14` hblanks the interpreter's does not. Run from the same state, retail's own code puts a calc of `3.6` hblanks on that pass's first blank, as the table does, and the burst of `13.6` beside it falls outside the pass.
+- **Green Slime's strike, `map01_party_gala_2143_vs_31_43` and `map01_approach_m031_05`** fell only because the replay reached the gate on another frame step than the recording's. With the gate frame opened on the recording's step (`World::seat_gate_frame`) all three read `.9948` or more with the table on.
+- **The battle ends.** The battle-end gate reads `25` rows under its baseline with the table on, on five films: both of Garmel's (the end gate's `rand()` word), `ropeway_noa_javelin_kill` (its `0x20` passes price `712` to `735` against `701` to `719`), Gimard's kill, and `rugi_flee` (the run band's opening, `474` to `487` against `683` to `719`).
+- **Fissure.** The table's pass holds a score burst of `16.7` hblanks.
+- **Aluru's cannon.** The film opens inside a voice line, and retail's frames stay long for two passes after the port's polls end. With the line's remaining span seated from the recording, the film parts two passes later and scores `.9727`.
+- **Call Wave on all.** Retail's frame stays long for one pass after the module arm's fixed table hands over. Not traced.
+- **Plasma Strike.** The capture module's arm is priced from its fixed table (`721`), which the grounded table leaves in use.
+- **Rogue's Flame.** State `0x6E` runs step `2` and `10` vsyncs where retail runs step `3` and `15`. Not traced.
 
 ### Grounded table on the film sets
 
@@ -1486,52 +1535,22 @@ mean stands under retail's on that reading by the party's morphs and their parts
 which this reading does not hold and the table now counts; the enemy casts' frame rms is their
 capture modules' own work, which no table counts.
 
-Filmed plain, one build on the same recordings, the fitted line against the grounded table (image
-mean; "exact" is the share of pixels identical). The arts are the whole set; the rest are every
-third strike and enemy cast and every other item, with every film named in this section added, so
-the strikes' and the enemy casts' falls are over-represented:
+Filmed plain, every film of each set, one build on the same recordings (image mean; "identical" counts frames with every pixel equal):
 
-| Set | Films | Fitted | Grounded | Exact | Identical frames | Past `.01` |
-|---|---:|---:|---:|---|---|---|
-| Party arts | `71` | `.9790` | `.9896` | `.913` against `.829` | `4520` against `3586` | `21` up, `5` down |
-| Monster strikes | `71` | `.9850` | `.9898` | `.916` against `.882` | `476` against `440` | `10` up, `3` down |
-| Enemy casts | `61` | `.9839` | `.9866` | `.890` against `.876` | `5062` against `5244` | `10` up, `4` down |
-| Item uses | `13` | `.9606` | `.9666` | `.753` against `.679` | `421` against `396` | `2` up |
-| Seru casts | `4` | `.9999` | `.9997` | `.982` against `1.000` | `945` both | none |
+| Set | Films | Fitted | Grounded | Identical frames | Past `.01` |
+|---|---:|---:|---:|---|---|
+| Party arts | `71` | `.9804` | `.9924` | `6281` against `4818` | `23` up, `5` down |
+| Monster strikes | `170` | `.9922` | `.9961` | `1602` against `1509` | `17` up, `1` down |
+| Enemy casts | `163` | `.9832` | `.9867` | `18679` against `17517` | `23` up, `8` down |
+| Item uses | `25` | `.9611` | `.9688` | `1495` against `1183` | `6` up |
+| Seru casts | `29` | `.9931` | `.9931` | `13031` against `13013` | none |
 
-Every cue still lands: no film loses a matched cue, the strikes match two more (`628` of `630`),
-and the cues' summed offset falls on the arts (`558` vsyncs against `669`), the strikes (`120`
-against `129`) and the enemy casts (`229` against `282`). Somersault reads `1.000` against `.872`,
-Sonic Javelin `1.000` against `.876`, Guillotine `1.000` against `.926`, Rolling Flare `.993`
-against `.918`, Wailing Bird's strike `1.000` against `.934`.
+Of the films, `118` gain identical frames and `29` lose some. The films that fall are in [their own table](#films-that-fall-with-the-table).
 
-The battle-end set splits. With the table the two `garmel` ends read `.997` against `.986` and the
-three `gimard` ends `1.000` against `.992`, but `ropeway_noa_javelin_kill` falls to `.981` from
-`.994`, `gaza2_s81_kill` to `.953` from `.970` and `gobu_s81_kill` to `.9987` from `.9993`, and seven
-states open on another `rand()` word. `battle-end-films.py --gate` reads `24` rows under its
-baseline, where the fitted line reads none.
-
-Gimard's cast (`s81`) is the one Seru film that moves, and there the table is nearer retail: the arm
-under its voice line runs frames of `7`, `8`, `8`, `8` vsyncs on retail and on the table, and `6`,
-`7`, `7`, `8` on the line. The film's exact share still falls (`.931` from `1.000`), by a later
-offset that is not traced.
-
-Twelve films fall past `.01`, and `21` films lose frames that were identical (`58` gain some), so
-the table stays opt-in. What parts each of the twelve:
-
-| Film | Fitted | Grounded | What parts it |
-|---|---:|---:|---|
-| Tough Love | `1.000` | `.960` | one pass on the `0x1FF` rung: `497` where retail's runs `510`, as a part leaves the frame; not explained |
-| Rolling Combo | `.997` | `.958` | a polled frame a vsync short (`2080` hblanks, under eight vsyncs' edge) |
-| Maximum Blow | `.936` | `.909` | frames on the `0x2D1` rung (`715` to `718`) |
-| Side Kick | `.999` | `.979` | one frame on the `0x2D1` rung (`718`, where retail's entry is clamped) |
-| Pyro Pummel | `.997` | `.980` | a polled frame a vsync long (`2114` hblanks, over eight vsyncs' edge) |
-| Green Slime's strike | `.951` | `.923` | the second blank, on the `0x1FF` rung (`496` for `492`) |
-| King Frog's strike | `.937` | `.921` | retail's frames straddle `0x2D1`; the table prices `720..728` across them |
-| Frog's strike | `.996` | `.983` | the second blank (`511` for `532`) |
-| Viguro's Thunder Break | `1.000` | `.946` | one pass more than retail before the break's dear frames, whose prices are retail's (`446`, `576`, `714` for `446`, `576`, `711`); not explained |
-| Caruban's Fire Breath (`rugi`, two films) | `1.000` | `.982` | the breath's `0x2B` a pass longer than retail's, on the `0x2D1` rung |
-| Rogue's Flame (`rugi`) | `.995` | `.978` | the film's opening passes, on the `0x1FF` rung |
+The battle-end films split. The two `garmel` ends read `.997` against `.986`, the three `gimard`
+ends `1.000` against `.992` and the ropeway kill `.995` for both, and `gaza2_s81_kill` falls to
+`.964` from `.975`. `battle-end-films.py --gate` reads `24` rows under its baseline and `8` over
+it, where the fitted line reads none under and `2` over ([what parts them](#battle-end-films)).
 
 ### Three strikes against the runner
 

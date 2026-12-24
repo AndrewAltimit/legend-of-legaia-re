@@ -212,6 +212,34 @@ first field frame, `teien` ramps at `185` and attaches at `55`, and the port rea
 two (`battle_return_audio_disc.rs`, `a_held_return_fades_the_battle_score_under_the_load`). The
 [recordings](case-notes.md#battle-returns) show the same return.
 
+<a id="music-after-a-minigame"></a>
+
+## Music after a minigame
+
+Leaving a minigame loads the field again, through the same init arm a fight's end takes. The return
+warp `FUN_80026018` stores mode `2` and the field-entry word `2`, and a minigame's own score plays from
+the battle source `0x8007056C`, so it ramps down and closes as [a battle
+score](#the-return-closes-the-battle-score-before-the-fields-track-loads) does. Two things differ:
+
+- The warp zeroes the player pack's residency word (`0x8007B9C4`, `0x800260A0`), so the init reads the
+  pack behind the field overlay. The load is `31` vsyncs longer than a battle's into the same scene.
+- The entry script of a venue may park the track word under a marker its door raised. The poller
+  latches a parked word without a read, which takes `55` vsyncs off the load. The init's warp arm does
+  not close the field source (`0x801D6A68`), so a track that was playing there plays on.
+
+| Exit | Mode `2` | Field track |
+|---|---|---|
+| Fishing pond into `map02` | `363` vsyncs | starts from its head, `55` vsyncs ahead of the picture |
+| Slot machine into `koin1` | `351` | parked under `0x4B6..0x4B8`; the casino's `2018` never stops |
+| Dance into `koin3` | `362` | parked under `0x59C`; the judging's script starts `2055` later |
+
+Port: `SceneHost::open_minigame_return_field_init`. It runs the entry script's install slice ahead of
+the load, keeps only the slice's last start, and prices the load with
+`mode_entry_init::battle_return_mode2_vsyncs`. The load is held in the retail-faithful mode only; the
+rule for the parked word applies in both. Grade `disassembly` + `capture`
+(`minigame_return_audio_disc.rs`, and the exits of [the minigame sound
+set](../../tooling/minigame-film.md#the-sound-set)).
+
 <a id="the-game-over-keeps-the-battle-score-through-the-load"></a>
 
 ### Music after a lost fight

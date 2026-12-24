@@ -87,10 +87,6 @@ pub(crate) const EXACT_SLOT_NPC: u32 = 0x1000_0000;
 /// then the far-corner one): the same machinery, keyed on the streams
 /// themselves.
 pub(crate) const EXACT_SLOT_FX: u32 = 0x2000_0000;
-/// The [`ExactStamps`] slot of the effect batch's pool-billboard stream
-/// (`play_battle_fx_pool_stamp`), clear of the per-part slots above
-/// [`EXACT_SLOT_FX`].
-pub(crate) const EXACT_SLOT_FX_POOL: u32 = 0x2800_0000;
 /// The [`ExactStamps`] slot of the overlay layer's answer
 /// (`play_overlay_draws_stamp`).
 pub(crate) const EXACT_SLOT_OVERLAY: u32 = 0x3000_0000;

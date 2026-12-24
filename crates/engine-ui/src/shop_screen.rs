@@ -213,7 +213,36 @@ pub struct ShopStacking {
     homes: Vec<(usize, [i32; 4])>,
 }
 
+impl ShopScreenDraws {
+    /// Cut the texts under a window drawn over the others (the Point Card
+    /// toast) at that window's frame, `(x, y, w, h)` in stage pixels: the
+    /// hosts put every text over every sprite, so its frame cannot hide them.
+    /// Each part of a cut glyph stays with the glyph's window.
+    pub fn cut_texts_under(&mut self, frame: (i32, i32, i32, i32)) {
+        let owned = !self.stacking.texts.is_empty();
+        let owners = std::mem::take(&mut self.stacking.texts);
+        for (i, t) in std::mem::take(&mut self.texts).into_iter().enumerate() {
+            crate::pause_menu::clip_quad_outside(t, frame, &mut self.texts);
+            if owned {
+                let owner = owners.get(i).copied().flatten();
+                self.stacking.texts.resize(self.texts.len(), owner);
+            }
+        }
+    }
+}
+
 impl ShopStacking {
+    /// The home frame of each draw's window, texts then sprites, index for
+    /// index: what names a draw's window where two of them cross
+    /// (`ui_layout::Measure::owners`, `pause_menu::clip_to_stage_by_window`).
+    pub fn owner_homes(&self) -> [Vec<Option<[i32; 4]>>; 2] {
+        [&self.texts, &self.sprites].map(|ids| {
+            ids.iter()
+                .map(|id| self.homes.iter().find(|h| Some(h.0) == *id).map(|h| h.1))
+                .collect()
+        })
+    }
+
     /// Place the shop's lists (surface pixels) by the UI layout's shop rules
     /// and stack the windows where that put them, the lower id on top.
     ///
@@ -231,12 +260,7 @@ impl ShopStacking {
     ) {
         use crate::pause_menu::{PlacedList, occlude_placed};
         use crate::ui_layout::{Measure, UiGroup, apply_windows_measured};
-        let homes = |ids: &[Option<usize>]| -> Vec<Option<[i32; 4]>> {
-            ids.iter()
-                .map(|id| self.homes.iter().find(|h| Some(h.0) == *id).map(|h| h.1))
-                .collect()
-        };
-        let (sprite_homes, text_homes) = (homes(&self.sprites), homes(&self.texts));
+        let [text_homes, sprite_homes] = self.owner_homes();
         let (sprites_before, texts_before) = if self.frames.is_empty() {
             Default::default()
         } else {
@@ -368,28 +392,26 @@ fn hand(ctx: &ShopScreenCtx<'_>, at: (i32, i32), out: &mut ShopScreenDraws) {
 /// Resolve the window painters' sprite requests - the hand / pager marks
 /// (`FUN_8002B994` kinds 0 / 2 / 3) and the pictograms (`FUN_8002C488`) -
 /// to atlas sprites, or to ASCII glyphs without the atlas. An id the atlas
-/// carries no cell for falls back to its glyph either way.
+/// carries no cell for falls back to its glyph either way. `page_mark` is the
+/// cell of the frame kind `1` shows, for a list that carries one.
 pub fn shop_marker_draws(
     ctx: &ShopScreenCtx<'_>,
     marks: &[PainterSprite],
     pictograms: &[PainterPictogram],
+    page_mark: Option<(u32, u32, u32, u32)>,
 ) -> ShopScreenDraws {
     let mut out = ShopScreenDraws::default();
     for m in marks {
-        // Kind 1 is the gold-ramp advance hand (the dialog pager's mark,
-        // [`crate::dialog_advance_hand_sprite`]): the same cell, tinted.
         let src = ctx.chrome.and_then(|r| match m.sprite {
-            0 | 1 => Some(r.cursor),
+            0 => Some(r.cursor),
+            1 => page_mark,
             2 => Some(r.pager_left),
             3 => Some(r.pager_right),
             _ => None,
         });
         match src {
             Some(src) => {
-                let mut s = stage_sprite(ctx, src, (m.x, m.y));
-                if m.sprite == 1 {
-                    s.color = [1.0, 0.82, 0.35, 1.0];
-                }
+                let s = stage_sprite(ctx, src, (m.x, m.y));
                 // The primitive's quad shows 15 texels over 16 pixels.
                 let (body, edge) = crate::cursor_prim_texel_span(s);
                 out.sprites.push(body);
@@ -789,7 +811,7 @@ pub fn prize_screen_draws(
                 sprites: shop_window_frames(ctx, &[w.id]),
                 ..Default::default()
             };
-            let m = shop_marker_draws(ctx, &w.marks, &pics);
+            let m = shop_marker_draws(ctx, &w.marks, &pics, None);
             g.texts.extend(m.texts);
             g.sprites.extend(m.sprites);
             (Some(w.id), g)
@@ -940,20 +962,6 @@ pub fn apply_shop_slides(
     out
 }
 
-/// Drop the stage texts a window's frame covers - for a window drawn over
-/// others (the Point Card toast), whose frame the host's sprite pass puts
-/// under every text. A dropped text keeps its slot at zero size, so a list's
-/// windows ([`ShopStacking`]) stay aligned.
-pub fn occlude_texts(texts: &mut [TextDraw], frame: (i32, i32, i32, i32)) {
-    let (x, y, w, h) = frame;
-    for t in texts {
-        let (tx, ty) = (t.dst.0, t.dst.1);
-        if tx >= x && tx < x + w && ty >= y && ty < y + h {
-            (t.dst.2, t.dst.3) = (0, 0);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1023,17 +1031,27 @@ mod tests {
         assert_eq!(shop_ink_color(5), crate::MENU_TEXT_TEAL);
     }
 
+    /// A toast's frame cuts a glyph into parts and drops what it covers; the
+    /// parts and the glyphs after them keep their windows.
     #[test]
-    fn occlusion_drops_only_covered_text() {
-        let t = |x, y| TextDraw {
-            src: (0, 0, 1, 1),
-            dst: (x, y, 1, 1),
+    fn a_cut_text_keeps_every_glyph_with_its_window() {
+        let glyph = |x: i32| TextDraw {
+            dst: (x, 0, 8, 8),
+            src: (0, 0, 8, 8),
             color: [1.0; 4],
         };
-        let mut v = vec![t(10, 10), t(100, 100)];
-        occlude_texts(&mut v, (90, 90, 20, 20));
-        let left: Vec<_> = v.iter().filter(|t| t.dst.2 > 0).collect();
-        assert_eq!(left.len(), 1);
-        assert_eq!(left[0].dst.0, 10);
+        let mut d = ShopScreenDraws {
+            texts: vec![glyph(0), glyph(8), glyph(20)],
+            ..Default::default()
+        };
+        d.stacking.texts = vec![Some(1), Some(2), Some(3)];
+        // Splits the first above and below, covers the second whole.
+        d.cut_texts_under((0, 2, 16, 4));
+        d.cut_texts_under((8, 0, 8, 8));
+        assert_eq!(
+            d.texts.iter().map(|t| t.dst).collect::<Vec<_>>(),
+            [(0, 0, 8, 2), (0, 6, 8, 2), (20, 0, 8, 8)]
+        );
+        assert_eq!(d.stacking.texts, [Some(1), Some(1), Some(3)]);
     }
 }

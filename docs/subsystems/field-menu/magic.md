@@ -61,6 +61,11 @@ no-pick **group** flow (`0x10`, `FUN_801D9280`; window 14 with the hand on every
 or cancel only, the caster and info windows stay drawn); clear -> the per-member
 **target picker** (`0x11`, `FUN_801D9594`). Cancel returns to the list.
 
+A confirm debits the caster and applies the spell on the call after it (step `2`), and the step back
+(`4`) is the call after that: the target panel shows the new numbers for a frame before any window
+moves. When the spell can no longer be cast the group flow leaves one hand, on the first row, on the
+panel that slides out (`0x801D9568`) *(disassembly + capture)*.
+
 The caster picker and the target picker both run the list kernel
 `FUN_801D688C` with wrap: confirm and cancel are read before any move, and only
 Up / Down move the hand. Confirm and cancel are the edge word against the two
@@ -115,7 +120,7 @@ path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
   `0x801E4D78` single: open window 7) and wait for confirm / cancel. The
   renderer `FUN_801DCCB4` patches byte `+1` of the scratch sentence at
   `0x801E46E4` with `record[0x13D + _DAT_8007BB78]` (the leveled spell's id)
-  and draws it with the corner hand at `(WX+0xE6, WY+0xD)`. Byte `+0` is
+  and draws it with the page mark (kind 1, mode 1) at `(WX+0xE6, WY+0xD)`. Byte `+0` is
   `0xC3`, the expander's spell-name token (its arm reads the spell table's
   `name_ptr`, `0x800754C8 + id*12 + 8`), so the line is the spell's raw name -
   element plate escape first - followed by the sentence's own text.
@@ -126,6 +131,11 @@ path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
   (`legaia_engine_ui::pause_menu::menu_notice_chrome`, gated on the same
   painter check as the text, so a frame never stands around a notice whose
   text cannot draw).
+- The notice slides in from below the screen and out again, like any
+  window-list window, with the pad locked by the slide latch meanwhile. The
+  port runs the open and close scripts as a step of the apply sub-screen
+  (`menu_slide_lock::STEP_NOTICE`), and the notice is dropped once its slide
+  out ends. Closing window 7 pushes no cue; closing window 8 pushes `0x36`.
 - The screen that raised the notice stays open under it. The apply sub-screen raises it
   from inside its phase machine (`FUN_801D8308` opens window 8 at
   `0x801D8560` and parks in phase 4; `FUN_801D9594` opens window 7 at
@@ -135,12 +145,12 @@ path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
   `field_menu_dispatch::resume_after_use` keeps the screen up and leaves the
   notice for the host (`take_raised_notices`); the Magic screen parks on the
   cast's own target or group screen under it
-  (`SpellMenuSession::hold_cast_for_notice`) and runs the re-cast check on its
+  (`SpellMenuSession::hold_cast`) and runs the re-cast check on its
   first tick after the notice closes, as retail's phase 3 runs it on the
   closing press. The notice's body covers the
   text below it; the hosts draw text after every sprite, so
-  `pause_menu::occlude_under_menu_notices` drops the screen's glyphs inside
-  the notice's frame.
+  `pause_menu::occlude_under_menu_notices` cuts the screen's glyphs at the
+  notice's frame.
 
 Port of the Magic screen. `engine-menus::spell_menu::SpellMenuSession`
 (`CharSelect` = caster focus, `SpellSelect` = list focus, `GroupConfirm` for

@@ -168,12 +168,27 @@ labelled state that carries a patcher site in its resident SCUS is tagged `resid
 tagged state reads clean. The library also holds a few files that no manifest entry names, from
 the shiny + charm and the rename builds; no film or still can load them by label.
 
-These states could not be captured again from a card or a cold boot without a person playing: the
-`rikuroa_*` beats (a boss fight and its cutscenes), `dolk2_market_noa` (a story scene), the
-`cort_evolved_*` states (the final dungeon's cutscene and boss), the `minigame_*_pcsx` load
-transitions, the `battle_gaza2_*` states, and the mednafen `overworld_battle_bg_angle_*` states
-(PCSX-Redux cannot write a mednafen state). None of their field-only claims reads a patched site
-([above](#resident-patch-families-in-the-save-state-library)). The two boss fights now have retail
-states of their own, from `korb2` and `jouind` card boots walked into the Gaza 2 and evolved-Cort
-fights (`gaza2_card_*`, `cort_evolved_card_*`;
-[cast-sequence-oracle.md](../cast-sequence-oracle.md#a-monster-cast-from-any-battle-state)).
+### Retail counterparts of the patched states
+
+The patched states stay in the library, because stills and tests are measured on them. For a new
+measurement, start from the counterpart in this table, which holds the retail executable. A
+counterpart shows the same scene or fight; its party, bag and story flags are its own.
+
+| Patched states | Retail counterpart | What only the patched state shows |
+|---|---|---|
+| `battle_gaza2_prompt`, `gaza2_pre_neo_star_slash` | `gaza2_card_battle_init`, `gaza2_card_first_menu`, `gaza2_card_pre_neo_star_slash` | - |
+| the three `battle_gaza2_park_0x19*` | the same fight | the approach parked in state `0x19` |
+| `cort_evolved_battle_first_menu`, `cort_evolved_pre_doomsday` | `cort_evolved_card_battle_init`, `cort_evolved_card_first_menu`, `cort_evolved_card_pre_doomsday` | - |
+| `cort_evolved_approach_cutscene`, `cort_evolved_pre_battle` | - | the cutscene in `jouind` and `jouine` ahead of the fight |
+| the five `minigame_*_pcsx` | the `minigame_*_retail_*` states | the load into the minigame |
+| `casino_prize_shop` | `casino_prize_counter_retail` | - |
+| `rikuroa_pre_caruban` | `rikuroa_field_card_walk` for the field, `rikuroa_caruban_pre_fire_breath` for the fight | the place in front of the trigger |
+| `rikuroa_post_caruban`, `rikuroa_post_genesis_tree` | - | the summit after the fight, with story flag `0x142` set |
+| `dolk2_market_noa` | `dolk2_field_door_hop` for the field | the scene in which Noa meets the vendors |
+| the Mednafen `overworld_battle_bg_angle_*` | - | the battle camera at four orbit angles on that emulator |
+
+A scene in the last column needs a person to play to that point on an unpatched image. PCSX-Redux
+cannot write a Mednafen state. None of the field-only claims made on these states reads a patched
+site ([above](#resident-patch-families-in-the-save-state-library)). The Gaza 2 and evolved-Cort
+counterparts were made from `korb2` and `jouind` card boots walked into the fights
+([cast-sequence-oracle.md](../cast-sequence-oracle.md#a-monster-cast-from-any-battle-state)).

@@ -44,6 +44,9 @@ pub struct DialogState {
     /// the runner the op is retail's bare mode-switch poll, and the runner
     /// pages and dismisses the box itself.
     pub stepping_inline: bool,
+    /// `true` while `World::step_prop_interaction` steps a touched object's
+    /// record, which it holds out of `World::dialog.inline` the same way.
+    pub stepping_prop: bool,
     /// The placement slot `World::trigger_field_interact` most recently
     /// opened a dialogue for; consumed by `World::drive_inline_dialogue` so
     /// the inline runner knows which NPC its record belongs to.
@@ -72,6 +75,11 @@ pub struct DialogState {
     /// The pager's collapse and rest between two boxes, stepped once a game
     /// frame ([`legaia_engine_dialog::dialog_window::PagerRest`]).
     pub pager_rest: legaia_engine_dialog::dialog_window::PagerRest,
+    /// The box [`Self::pager_rest`] is collapsing, as its press left it: its
+    /// rows draw on the press's frame and the empty box folds after that,
+    /// whether or not the talk that owned it is still running. `None` when no
+    /// box is closing, or when a screen took the pager's place mid-fold.
+    pub closing_box: Option<legaia_engine_dialog::dialog::OwnedDialogPanel>,
     /// The frame's pager call was the rest's: no box loads or types on it.
     pub pager_rest_blocks: bool,
     /// A page-mark frame seated over the engine's own
@@ -210,6 +218,25 @@ impl Default for DialogBoxRegister {
 pub const TEXT_TOUCH_HOLD: u8 = 0x20;
 
 impl DialogState {
+    /// A press dispatched `held`: when it stored state `9`, the pager folds
+    /// the box shut from its next call on.
+    ///
+    /// REF: FUN_801D84D0 (0x801D920C, 0x801D92A4..0x801D92F0)
+    pub fn close_box(&mut self, held: &crate::inline_dialogue::HeldBox) {
+        if held.collapses {
+            self.pager_rest.collapse();
+            self.closing_box = Some(held.panel.clone());
+        }
+    }
+
+    /// One pager call of the collapse and the rest behind it.
+    pub fn step_pager_rest(&mut self, frame_step: u8) {
+        self.pager_rest_blocks = self.pager_rest.call(frame_step);
+        if self.pager_rest.box_ramp().is_none() {
+            self.closing_box = None;
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             current: None,
@@ -220,12 +247,14 @@ impl DialogState {
             active_inline_prologue: None,
             stepping_inline_npc: None,
             stepping_inline: false,
+            stepping_prop: false,
             active_inline_slot: None,
             input_consumed: false,
             inline: None,
             auto_press: 0,
             cursor_sprites: Default::default(),
             pager_rest: Default::default(),
+            closing_box: None,
             pager_rest_blocks: false,
             page_mark_seat: None,
             window_rows: legaia_engine_dialog::dialog_window::WINDOW_ROWS as u8,

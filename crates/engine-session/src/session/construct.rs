@@ -226,6 +226,7 @@ impl<S: AudioSink> BootSession<S> {
             queue_marks: HostQueueMarks::default(),
             camera_azimuth_override: None,
             host_owns_pause_menu: false,
+            pause_opened_by_claim: false,
             menu_buttons: super::MENU_BUTTONS,
         })
     }

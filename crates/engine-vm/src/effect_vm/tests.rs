@@ -946,14 +946,49 @@ fn a_late_spawn_lands_as_if_seated_ahead_of_the_walk() {
         p.mirror_deals.iter().map(key).collect()
     };
     assert_eq!(order(&pool), order(&want));
-    // The older master's children keep the words the walk dealt them.
-    for d in dealt {
-        let again = |e: &&MirrorDeal| (e.sweep, e.master) == (d.sweep, d.master);
-        assert_eq!(
-            pool.mirror_deals.iter().find(again).unwrap().mirror,
-            d.mirror
-        );
+    // The words the walk drew come first, in the new walk's order.
+    for (was, now) in dealt.iter().zip(&pool.mirror_deals) {
+        assert_eq!(now.mirror, was.mirror);
     }
+}
+
+/// Two spawns behind a walk that found the pool idle share the walk run again:
+/// their children take slots sweep by sweep, as with both seated ahead of it.
+#[test]
+fn two_late_spawns_on_an_idle_pool_share_one_walk() {
+    let records = [rec(0, 1), rec(0, 1), rec(0, 1)];
+    let catalog = walker_catalog(&[(0, &records)], &[&[(0, 9, 0), (0, 9, 0)]], &[]);
+    let spawn = |pool: &mut Pool, host: &mut RecHost, x: i16| {
+        pool.spawn_by_ui_id(host, 0, [x, 0, 0], 0, &catalog)
+            .expect("spawn")
+    };
+    let walk = |pool: &mut Pool, host: &mut RecHost| {
+        pool.open_walk();
+        for _ in 0..4 {
+            pool.tick_retail(host, &catalog, 1);
+        }
+        pool.close_walk();
+    };
+    let xs = |p: &Pool| -> Vec<i32> {
+        let live = p.children.iter().filter(|c| c.frame_count != 0);
+        live.map(|c| c.pos[0]).collect()
+    };
+
+    let (mut want, mut host) = (Pool::new(), RecHost::default());
+    spawn(&mut want, &mut host, 0);
+    spawn(&mut want, &mut host, 100);
+    walk(&mut want, &mut host);
+
+    let (mut pool, mut host) = (Pool::new(), RecHost::default());
+    walk(&mut pool, &mut host);
+    for x in [0, 100] {
+        assert!(pool.rewind_walk(4));
+        spawn(&mut pool, &mut host, x);
+        pool.rewalk(&mut host, &catalog);
+    }
+    assert!(xs(&want).len() >= 4 && xs(&want)[0] != xs(&want)[1]);
+    assert_eq!(xs(&pool), xs(&want));
+    assert_eq!(pool.master_slots, want.master_slots);
 }
 
 /// A master seated after the frame's walker takes that frame's sweeps alone:

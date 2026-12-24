@@ -119,6 +119,20 @@ pub struct FieldTerrain {
     /// (`legaia_engine_scene::clut_walk_anim`), so the pool count
     /// ([`crate::world::World::actor_pool_top`]) takes them from here.
     pub clut_walk_actors: usize,
+    /// The frame steps the walkers owe the host, one per retail frame drawn
+    /// since it last drained them
+    /// ([`crate::world::World::take_clut_walk_steps`]). The walkers step in
+    /// the draw walk (`FUN_8001ADA4` case `0xB`), so they run on every frame
+    /// the field is drawn on, the map display's included, where nothing else
+    /// on the lists ticks.
+    pub(crate) clut_walk_steps: Vec<u8>,
+    /// Where a retail state's walkers stand, for the host's animator to take
+    /// before its next step ([`legaia_engine_scene::clut_walk_anim::ClutWalkAnim::seat`]).
+    /// A harness seat, `None` in play.
+    pub clut_walk_seat: Option<legaia_engine_scene::clut_walk_anim::ClutWalkSeat>,
+    /// Vsyncs into the walkers' frame in a mode the field frame driver does
+    /// not run.
+    pub(crate) clut_walk_vsyncs: u8,
     /// Which object-grid cell bit this scene records its **standable floor**
     /// with - [`legaia_scene_formats::field_objects::CELL_WALK_VISIBLE`] (`0x1000`) for
     /// the scenes that set it, [`legaia_scene_formats::field_objects::CELL_VISIBLE`]
@@ -193,9 +207,34 @@ pub struct FieldTerrain {
     /// window sweep (`FUN_801D7B50`) keeps, re-planned on every camera
     /// re-centre by [`crate::world::World::recentre_field_window`].
     pub static_window: crate::world::StaticObjectWindow,
+    /// The shipped `.MAP` wall grid and stair records, as the load installed
+    /// them ([`Self::reload_map_edits`]).
+    map_shipped: (
+        Vec<u8>,
+        Vec<legaia_engine_field::field_elevation::ElevationOverride>,
+    ),
 }
 
 impl FieldTerrain {
+    /// Latch the wall grid and the stair records as shipped. The scene load
+    /// calls it once both are in, ahead of the entry script.
+    pub fn latch_shipped_map(&mut self) {
+        self.map_shipped = (
+            self.collision_grid.clone(),
+            self.elevation_overrides.clone(),
+        );
+    }
+
+    /// Put the shipped wall grid and stair records back over what scripts
+    /// painted. No-op before a scene latched any.
+    pub(crate) fn reload_map_edits(&mut self) {
+        if self.map_shipped.0.is_empty() {
+            return;
+        }
+        self.collision_grid.clone_from(&self.map_shipped.0);
+        self.elevation_overrides.clone_from(&self.map_shipped.1);
+    }
+
     pub fn new() -> Self {
         Self {
             collision_grid: Vec::new(),
@@ -216,7 +255,11 @@ impl FieldTerrain {
             step_tile: None,
             region_tracker: None,
             static_window: Default::default(),
+            map_shipped: Default::default(),
             clut_walk_actors: 0,
+            clut_walk_steps: Vec::new(),
+            clut_walk_seat: None,
+            clut_walk_vsyncs: 0,
         }
     }
 }

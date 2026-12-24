@@ -113,3 +113,41 @@ fn tunnelc_hammer_tremor_flag_is_set_at_load_and_cleared_by_the_first_passes() {
         "the clear arm zeroes counter 1 (4C CA 01 00 00), the retail capture's value"
     );
 }
+
+/// `urudre3`'s `.MAP` binds an object to record 28, the scene's own entry
+/// script `P1[0]`. The object sweep `FUN_8003A55C` reads every record with the
+/// partition-0 header, so the bound context starts inside the longer
+/// partition-1 header and its prologue does not run: the entry script's music
+/// comes from the system context alone, once. A PCSX-Redux write watch on the
+/// track word over the door from `uru` holds two stores, `2014` and then
+/// `2019` (flag `0x3F3`, which the script clears as it takes the arm).
+#[test]
+fn urudre3_entry_script_starts_its_music_once() {
+    use legaia_engine_field::field_events::FieldEvent;
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(mut host) = open_host() else {
+        eprintln!("[skip] no extracted/ tree and disc open failed");
+        return;
+    };
+    host.world.system_flag_set(0x3F3);
+    host.enter_field_scene("urudre3", 0).expect("enter urudre3");
+    assert!(
+        host.world.system_flag_test(0x3F3),
+        "no bound object runs the entry script"
+    );
+    let _ = host.world.tick();
+    let starts: Vec<u16> = host
+        .world
+        .drain_field_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            FieldEvent::Bgm { text_id, sub_op: 1 } => Some(text_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(starts, [2014, 2019]);
+    assert!(!host.world.system_flag_test(0x3F3));
+}

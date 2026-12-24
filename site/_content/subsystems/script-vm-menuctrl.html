@@ -1,11 +1,381 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event VM</a> &middot; op 0x4C</div>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field VM</a> &middot; op 0x4C</div>
   <h1>Field VM op <code>0x4C</code></h1>
-  <p class="lede"><code>0x4C</code> is a field script opcode with many unrelated functions. Its recorded name is MENU_CTRL, but it does not control menus. The byte after it selects one of sixteen sub-dispatchers, which paint walls into the walkability grid, control the camera, tint and clone actors, move the floor, take items from the bag, spend casino coins, start movies and schedule escape timers. This page covers all sixteen; the rest of the VM is on the <a href="script-vm.html">field / event VM</a> page.</p>
+  <p class="lede">One opcode of the <a href="script-vm.html">field script VM</a> that does about a hundred unrelated jobs, from blocking a road to starting a movie. The byte after it selects the job. Its recorded name is MENU_CTRL, but it does not control menus.</p>
 </header>
 
+<section class="doc-section" id="example" data-doc="-">
+  <h2>One instruction, taken apart</h2>
+  <p>Suppose a landslide blocks a road until a boss is beaten. The scene&rsquo;s entry script tests the story flag and, if it is clear, walls off eight tiles:</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>At</th><th>Bytes</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>71&nbsp;42&nbsp;08&nbsp;00</code></td><td>If <a href="script-vm-flag-bank.html">flag</a> <code>0x142</code> is set, jump to 10 and leave the road open</td></tr>
+      <tr><td>4</td><td><code>4C&nbsp;71&nbsp;05&nbsp;02&nbsp;08&nbsp;03</code></td><td>Block a rectangle of tiles</td></tr>
+      <tr><td>10</td><td><code>21</code></td><td>End</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 660 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The six bytes 4C 71 05 02 08 03 split into opcode 4C, nibble 7 for wall paint, sub-op 1 for block all, then column 5, row 2, column 8, row 3. Below, a grid of tiles 12 wide and 6 high with columns 5 to 8 of rows 2 and 3 filled in.">
+      <defs><marker id="mc-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="14" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="57" y="40.5">4C</text><text class="dg-sub" x="57" y="57.5">opcode</text>
+      <rect class="dg-node-accent" x="105" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="148" y="40.5">7</text><text class="dg-sub" x="148" y="57.5">wall paint</text>
+      <rect class="dg-node-accent" x="196" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="239" y="40.5">1</text><text class="dg-sub" x="239" y="57.5">block all</text>
+      <rect class="dg-node" x="287" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="330" y="40.5">05</text><text class="dg-sub" x="330" y="57.5">col0</text>
+      <rect class="dg-node" x="378" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="421" y="40.5">02</text><text class="dg-sub" x="421" y="57.5">row0</text>
+      <rect class="dg-node" x="469" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="512" y="40.5">08</text><text class="dg-sub" x="512" y="57.5">col1</text>
+      <rect class="dg-node" x="560" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="603" y="40.5">03</text><text class="dg-sub" x="603" y="57.5">row1</text>
+      <rect class="dg-node" x="230" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="260" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="290" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="320" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="350" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="380" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="410" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="440" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="470" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="500" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="530" y="120" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="560" y="120" width="28" height="24" rx="2"/>
+      <text class="dg-sub" x="216" y="137">0</text>
+      <rect class="dg-node" x="230" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="260" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="290" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="320" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="350" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="380" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="410" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="440" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="470" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="500" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="530" y="146" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="560" y="146" width="28" height="24" rx="2"/>
+      <text class="dg-sub" x="216" y="163">1</text>
+      <rect class="dg-node" x="230" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="260" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="290" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="320" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="350" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="380" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="410" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="440" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="470" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="500" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="530" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="560" y="172" width="28" height="24" rx="2"/>
+      <text class="dg-sub" x="216" y="189">2</text>
+      <rect class="dg-node" x="230" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="260" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="290" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="320" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="350" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="380" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="410" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="440" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="470" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="500" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="530" y="198" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="560" y="198" width="28" height="24" rx="2"/>
+      <text class="dg-sub" x="216" y="215">3</text>
+      <rect class="dg-node" x="230" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="260" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="290" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="320" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="350" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="380" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="410" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="440" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="470" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="500" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="530" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="560" y="224" width="28" height="24" rx="2"/>
+      <text class="dg-sub" x="216" y="241">4</text>
+      <rect class="dg-node" x="230" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="260" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="290" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="320" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="350" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="380" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="410" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="440" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="470" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="500" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="530" y="250" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="560" y="250" width="28" height="24" rx="2"/>
+      <text class="dg-sub" x="216" y="267">5</text>
+      <text class="dg-sub" x="244" y="112">0</text>
+      <text class="dg-sub" x="274" y="112">1</text>
+      <text class="dg-sub" x="304" y="112">2</text>
+      <text class="dg-sub" x="334" y="112">3</text>
+      <text class="dg-sub" x="364" y="112">4</text>
+      <text class="dg-sub" x="394" y="112">5</text>
+      <text class="dg-sub" x="424" y="112">6</text>
+      <text class="dg-sub" x="454" y="112">7</text>
+      <text class="dg-sub" x="484" y="112">8</text>
+      <text class="dg-sub" x="514" y="112">9</text>
+      <text class="dg-sub" x="544" y="112">10</text>
+      <text class="dg-sub" x="574" y="112">11</text>
+      <text class="dg-edge-label" x="20" y="150">the tiles it blocks:</text>
+      <text class="dg-edge-label" x="20" y="172">columns 5 to 8,</text>
+      <text class="dg-edge-label" x="20" y="194">rows 2 and 3</text>
+    </svg>
+    <figcaption>One <code>0x4C</code> instruction. The first digit of <code>71</code> selects the job, here wall paint, and the second digit selects the sub-op. The other four bytes are the corners of the rectangle, both included.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li><code>4C</code> is the opcode.</li>
+    <li><code>7</code> selects the wall painter, and <code>1</code> its sub-op &ldquo;block all&rdquo;.</li>
+    <li><code>05 02 08 03</code> are column 5, row 2, column 8 and row 3.</li>
+    <li>The tiles blocked are columns 5 to 8 of rows 2 and 3.</li>
+  </ol>
+  <p>The bytes are invented. The script was run in the port with the flag clear and with it set, and the wall test (<code>World::field_tile_is_wall</code>) then asked about every tile. With the flag set, nothing is blocked.</p>
+</section>
+
+<section class="doc-section" id="map" data-doc="how-it-works">
+  <h2>The sixteen nibbles</h2>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The sixteen outer nibbles of field opcode 0x4C laid out as a four by four grid: 0 party leader change; 1 globals, screen tint, clear colour and actor clone; 2 pad rotation octant; 3 ambient particle gate and camera-zone arms; 4 write or ramp a slot; 5 model set, move to tile, take item, dialog polls; 6 VRAM moves and CLUT cell write; 7 wall paint; 8 heal, tint, shake, face-turn, reflection; 9 floor-height ladder; A skip on a flag bit; B error printer; C camera focus, glide wait, counters, teleport; D sound effect, morph spawn, timed flags, STP bits; E text balloon, movie, box branch, coins; F error printer except 4C FF.">
+      <rect class="dg-node" x="290" y="10" width="300" height="40" rx="4"/>
+      <text class="dg-label" x="440" y="35">4C op0 &#8230;  &#8594;  op0 &gt;&gt; 4</text>
+      <a href="#others"><rect class="dg-node" x="20" y="70" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="120" y="94">0: Party leader</text><text class="dg-sub" x="120" y="114">leader change</text></a>
+      <a href="#others"><rect class="dg-node" x="232" y="70" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="332" y="94">1: Globals + tint</text><text class="dg-sub" x="332" y="114">clear colour, actor clone</text></a>
+      <a href="#others"><rect class="dg-node" x="444" y="70" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="544" y="94">2: Pad rotation</text><text class="dg-sub" x="544" y="114">camera octant</text></a>
+      <a href="#nibble-3"><rect class="dg-node-accent" x="656" y="70" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="756" y="94">3: Ambient gate</text><text class="dg-sub" x="756" y="114">camera-zone arms</text></a>
+      <a href="#nibble-45"><rect class="dg-node" x="20" y="148" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="120" y="172">4: Write or ramp</text><text class="dg-sub" x="120" y="192">ctx slots, globals</text></a>
+      <a href="#nibble-45"><rect class="dg-node" x="232" y="148" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="332" y="172">5: Five sub-ops</text><text class="dg-sub" x="332" y="192">model, move, TAKE_ITEM</text></a>
+      <a href="#others"><rect class="dg-node" x="444" y="148" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="544" y="172">6: VRAM moves</text><text class="dg-sub" x="544" y="192">CLUT-cell write</text></a>
+      <a href="#nibble-7"><rect class="dg-node-accent" x="656" y="148" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="756" y="172">7: Wall paint</text><text class="dg-sub" x="756" y="192">collision grid rects</text></a>
+      <a href="#nibble-8"><rect class="dg-node-accent" x="20" y="226" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="120" y="250">8: Multi-purpose</text><text class="dg-sub" x="120" y="270">heal, tint, shake, face-turn</text></a>
+      <a href="#nibble-9"><rect class="dg-node-accent" x="232" y="226" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="332" y="250">9: Floor ladder</text><text class="dg-sub" x="332" y="270">height rungs, oscillators</text></a>
+      <a href="#others"><rect class="dg-node" x="444" y="226" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="544" y="250">A: Flag skip</text><text class="dg-sub" x="544" y="270">skip on a flag bit</text></a>
+      <a href="#others"><rect class="dg-node-warn" x="656" y="226" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="756" y="250">B: Error printer</text><text class="dg-sub" x="756" y="270">no valid sub-op</text></a>
+      <a href="#nibble-cd"><rect class="dg-node" x="20" y="304" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="120" y="328">C: Small writes</text><text class="dg-sub" x="120" y="348">camera focus, counters</text></a>
+      <a href="#nibble-cd"><rect class="dg-node-accent" x="232" y="304" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="332" y="328">D: Party + spawn</text><text class="dg-sub" x="332" y="348">timed flags, STP bits</text></a>
+      <a href="#others"><rect class="dg-node" x="444" y="304" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="544" y="328">E: Scene misc</text><text class="dg-sub" x="544" y="348">balloon, FMV, coins</text></a>
+      <a href="#others"><rect class="dg-node-warn" x="656" y="304" width="200" height="64" rx="4"/>
+      <text class="dg-label" x="756" y="328">F: Error printer</text><text class="dg-sub" x="756" y="348">only 4C FF passes</text></a>
+    </svg>
+    <figcaption>The first digit of the byte after <code>4C</code>. Each box links to its section. The highlighted ones are those a port or a scene editor meets first; B and F are not handlers at all.</figcaption>
+  </figure>
+  <ul class="dg-alt-narrow bullets">
+    <li><a href="#others"><code>0</code></a>: Party-leader change.</li>
+    <li><a href="#others"><code>1</code></a>: Global write, screen tint, clear colour, actor clone.</li>
+    <li><a href="#others"><code>2</code></a>: What the D-pad means, by camera octant.</li>
+    <li><a href="#nibble-3"><code>3</code></a>: Ambient-particle gate, camera zones.</li>
+    <li><a href="#nibble-45"><code>4</code></a>: Write or ramp a value.</li>
+    <li><a href="#nibble-45"><code>5</code></a>: Model, seat, take an item, dialog polls.</li>
+    <li><a href="#others"><code>6</code></a>: VRAM moves, one CLUT cell.</li>
+    <li><a href="#nibble-7"><code>7</code></a>: Wall paint.</li>
+    <li><a href="#nibble-8"><code>8</code></a>: Heal, tint, shake, turn to face, reflection.</li>
+    <li><a href="#nibble-9"><code>9</code></a>: Floor heights.</li>
+    <li><a href="#others"><code>A</code></a>: Skip on a flag bit.</li>
+    <li><a href="#others"><code>B</code></a>: Nothing: prints an error.</li>
+    <li><a href="#nibble-cd"><code>C</code></a>: Camera focus, counters, waits, teach an art.</li>
+    <li><a href="#nibble-cd"><code>D</code></a>: Prompt, timers, spawns, party search.</li>
+    <li><a href="#others"><code>E</code></a>: Text balloon, movie, box test, coins.</li>
+    <li><a href="#others"><code>F</code></a>: Nothing: prints an error, except <code>4C FF</code>.</li>
+  </ul>
+  <p>Three exits recur across the arms:</p>
+  <ul>
+    <li><strong>Advance</strong> - the arm adds its width to the script cursor and returns. The add is often in a branch delay slot, which the decompiled C hides.</li>
+    <li><strong>Halt at PC</strong> - the arm returns the cursor unchanged, so the op re-runs next frame. This is how a sub-op <em>waits</em>.</li>
+    <li><strong>Halt-acquire</strong> - the idiom for taking over another actor: the arm writes the target's payload pointer, sets its halt bit <code>0x400</code>, then advances the caller; if the target is already held, the caller halts at PC instead.</li>
+  </ul>
+  <h3 id="all-sub-ops">All sub-ops with their bytes</h3>
+  <p>These tables come from the full <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md">source document</a>, which their links lead to. Nibble 7 is <a href="#nibble-7">below</a>, and nibbles 0, 1, 2, 6 and A are under <a href="#others">remaining nibbles</a>.</p>
+  <details class="disclosure">
+    <summary>Nibble 3: camera-zone arms</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Op</th><th>Arm</th><th>Body</th><th>Width</th></tr></thead>
+    <tbody>
+      <tr><td><code>[4C 38]</code></td><td><code>0x801E1048</code></td><td><code>FUN_801DE3E0((X - 0x40) &gt;&gt; 7, (Z - 0x40) &gt;&gt; 7)</code> - query + load at the player's tile.</td><td>2</td></tr>
+      <tr><td><code>[4C 39]</code></td><td><code>0x801E1078</code></td><td>the same query, then <code>FUN_80019278(player)</code> into <code>player[+0x16]</code>, then falls into the <code>[4C 3E]</code> tail.</td><td>2</td></tr>
+      <tr><td><code>[4C 3D]</code></td><td><code>0x801E10F8</code></td><td><code>FUN_800180EC</code> at the player's tile - the walk-region <strong>attribute</strong> refresh, not a camera load.</td><td>2</td></tr>
+      <tr><td><code>[4C 3E]</code></td><td><code>0x801E10BC</code></td><td><code>FUN_801DB8EC(player)</code> snap + <code>FUN_801DAA50()</code> focus clamp.</td><td>2</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble 4: write or ramp</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Sub</th><th>Slot</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>ctx[+0x72]</code></td><td>Plain s16 write or ramp. Speed multiplier and draw scale (<code>0</code> = not drawn); aimed at <code>0xF8</code> it lands on the player (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/world-map/walking.md#overworld-walk-speed-and-clip">world-map.md</a>). The ramp (<code>0x801E118C</code>) runs on whichever actor the op resolved, placements and objects included: <code>stone</code> P2[6] hides Gi Delilas with <code>CC 13 40 00 00 00 00</code> and grows him in with <code>CC 13 40 00 10 08 00</code>.</td></tr>
+      <tr><td>1</td><td><code>ctx[+0x6A]</code></td><td>Input is <code>value &gt;&gt; 1</code> (signed halve), with a zero result replaced by <code>1</code> (<code>0x801E11B4..0x801E11C0</code>); a negative rate stays negative. The actor's clip rate - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-41-the-clip-rate">below</a>.</td></tr>
+      <tr><td>2</td><td><code>ctx[+0x8E]</code></td><td>When ramp == 0 and <code>flags &amp; 0x20000000</code>, also writes <code>world_y = -value</code>.</td></tr>
+      <tr><td>3</td><td><code>ctx[+0x24]</code></td><td>Plain s16 write or ramp (<code>0x801E1234</code>). No jump. The actor's X Euler angle, which the actor draw composes.</td></tr>
+      <tr><td>4</td><td><code>ctx[+0x28]</code></td><td>Plain s16 write or ramp (<code>0x801E126C</code>). No jump. The Z Euler angle.</td></tr>
+      <tr><td>5</td><td><code>actor[+0x44].{0x9A,0x94,0x96,0x98}</code></td><td>11-byte instruction - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-45-the-11-byte-form">below</a>.</td></tr>
+      <tr><td>6</td><td><code>_DAT_8007B92C</code></td><td>Gated by <code>_DAT_800845A8 == 0</code>; when set, the gate clears both 6 and 7. The rumble pulse word (<code>gp+0x614</code>): port <code>World::rumble</code>, which both play hosts hand to the controller (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad">audio.md</a>).</td></tr>
+      <tr><td>7</td><td><code>_DAT_8007B930</code></td><td>Sister of sub-6: the large motor's level (<code>gp+0x618</code>).</td></tr>
+      <tr><td>8</td><td><code>ctx[+0x26]</code></td><td>Plain s16 write or ramp. The actor's drawn heading: nilboa's Delilas pair (<code>P1[4]</code> / <code>P1[5]</code>) stand at <code>0x300</code> from their spawn prologue's <code>4C 48 00 03 00 00</code>. Port: <code>FieldActorHost::set_actor_heading</code> and the sub-8 ramp into <code>World::npcs.heading_ramps</code>.</td></tr>
+      <tr><td>9</td><td><code>_DAT_801C6EA4 + 0x4A</code> *or* player-relative *or* delta-bank</td><td>Branched on two bits of <code>_DAT_1F800394</code> - see below.</td></tr>
+      <tr><td>A</td><td><code>_DAT_8007BCD0</code></td><td>Plain global write or ramp.</td></tr>
+      <tr><td>B</td><td><code>_DAT_8007BCD4</code></td><td>Sister of A.</td></tr>
+      <tr><td>C</td><td><code>_DAT_8007BCD8</code></td><td>Sister of A.</td></tr>
+      <tr><td>D</td><td><code>_DAT_8007B910</code></td><td>Value <code>(input * _DAT_8008457C) &gt;&gt; 12</code> - a fixed-point fraction of the configured <strong>audio</strong> level, so <code>0x1000</code> means 100% (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck">battle-action-helpers.md</a>). Port: the session's BGM duck (<code>World::take_field_audio_duck</code>, as a percentage), ramped one unit a frame rather than over <code>ticks</code>; the MAN load's reset restores it.</td></tr>
+      <tr><td>E / F</td><td>-</td><td>No <code>case</code> arm: the inner <code>default:</code> prints <code>"SUB_40_ERROR"</code> and returns the PC the head already advanced, so the op steps 6 bytes like the rest.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble 5: model, seat, item, polls</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Sub</th><th>Arm</th><th>Instruction</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>0x801E17AC</code></td><td><code>[4C, 50, lo, hi]</code></td><td>Actor model select; <code>&gt;= 0xF0</code> sets ctx flag <code>0x01000000</code>. See <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#sub-0-the-model-set-re-stages-the-actor">sub-0</a>.</td></tr>
+      <tr><td>1</td><td><code>0x801E1828</code></td><td><code>[4C, 51, x, z, depth, move_id]</code></td><td>Seat on a tile and bind a looping move clip (always advances). See <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#sub-1-the-seat-binds-its-move-clip">sub-1</a>.</td></tr>
+      <tr><td>2</td><td><code>0x801E1ABC</code></td><td><code>[4C, 52, item_id]</code></td><td><strong>TAKE_ITEM</strong> - see below.</td></tr>
+      <tr><td>3</td><td><code>0x801E1AF8</code></td><td><code>[4C, 53]</code></td><td>Dialog-wait poll, <code>FUN_801D65D8(1)</code>.</td></tr>
+      <tr><td>4</td><td><code>0x801E1B0C</code></td><td><code>[4C, 54]</code></td><td>Dialog-advance poll, <code>FUN_801D65D8(0)</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble 8: heal, tint, shake, turn</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Sub</th><th>Form</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>[4C 80 count records...]</code></td><td>Child-actor allocator (halt-acquire family) - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-80-the-child-actor-allocator">below</a>.</td></tr>
+      <tr><td>1</td><td><code>[4C 81 r g b blend_lo blend_hi ticks_lo ticks_hi]</code></td><td>Actor draw <strong>tint</strong> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-81-the-actor-tint">below</a>.</td></tr>
+      <tr><td>2</td><td><code>[4C 82 slot]</code></td><td><strong>Full HP/MP restore of one party slot</strong>: <code>hp_cur(+0x106) = hp_max(+0x104)</code>, <code>mp_cur(+0x10A) = mp_max(+0x108)</code> on the <code>0x414</code>-stride record.</td></tr>
+      <tr><td>3</td><td><code>[4C 83 c0 r0 c1 r1 value]</code></td><td>Rectangular tile fill - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-83-rectangular-tile-fill">below</a>.</td></tr>
+      <tr><td>4</td><td><code>[4C 84 amplitude]</code></td><td><strong>Screen-shake amplitude</strong> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-84-screen-shake">below</a>.</td></tr>
+      <tr><td>5 / E / F</td><td><code>[4C op0 p0 p1 p2]</code></td><td>Halt-acquire on the resolved target; aimed at the player, a face-turn - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-85--8e--8f-halt-acquire-and-the-player-face-turn">below</a>.</td></tr>
+      <tr><td>6</td><td><code>[4C 86 w0..w5 actor]</code> (15 bytes)</td><td>Installs the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-86--4c-87-are-the-reflection-controllers-install-and-teardown">reflection controller</a>.</td></tr>
+      <tr><td>7</td><td><code>[4C 87]</code></td><td>Retires every reflection controller.</td></tr>
+      <tr><td>9</td><td><code>[4C 89 lo hi]</code></td><td><code>_DAT_80073F00 = i16</code>, the dialog pager's <strong>automatic press</strong> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-89-the-dialog-auto-press">below</a>.</td></tr>
+      <tr><td>B</td><td><code>[4C 8B spell skip:i16]</code></td><td>"Does a present member know <code>spell</code>?": for each present member below character 3, the learned-spell list at record <code>+0x13C</code> (count) / <code>+0x13D</code> (ids) (<code>0x801E2320..0x801E23E4</code>). A hit takes the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#the-relative-skip-exit">relative skip</a>, else PC += 5.</td></tr>
+      <tr><td>C</td><td><code>[4C 8C skip:i16]</code></td><td><code>ctx[+0x68]</code> zero takes the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#the-relative-skip-exit">relative skip</a> (<code>pc + 4 + skip - 2</code>), non-zero advances 4 (<code>0x801E23EC</code>). <code>+0x68</code> is the actor's clip cursor (<code>FUN_800204F8</code>), so the test reads "has its clip moved off frame 0"; the port reads it off the actor's clip state, the prop's or the placement's.</td></tr>
+      <tr><td>D</td><td><code>[4C 8D char skill skip:i16]</code></td><td>"Has character <code>char</code> learned art <code>skill</code>?": the displayed-skill list at record <code>+0x185</code> (count) / <code>+0x186</code> (ids) (<code>0x801E2404..0x801E2474</code>). A match takes the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#the-relative-skip-exit">relative skip</a> (<code>pc + 6 + skip - 2</code>); an empty list or no match advances 6 - there is no halt. <code>town0c</code>'s Tetsu (P1[4]) asks it before teaching an art.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble 9: floor heights</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Op</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>4C 9E</code></td><td>Installs all sixteen rungs: <code>-words[i]</code> into <code>0x1F80035C + i*2</code>. Its loop (<code>0x801E24F8..0x801E2538</code>) also stores each raw word into the MAN-header ladder at <code>*(_DAT_8007B898) + 2</code>, the copy the camera composer <code>FUN_801DAB90</code> swaps in around its floor sample - so an installed ladder moves the follow camera.</td></tr>
+      <tr><td><code>4C 90..92</code></td><td>Sets one rung oscillating via <code>FUN_801DDE34</code> (live rungs only, so the camera does not follow).</td></tr>
+      <tr><td><code>4C 9F</code></td><td>Retires every oscillator: <code>func_0x8003CF40(_DAT_8007C34C, &amp;LAB_801DA930)</code>, then PC += 2. A retire sweep, not a callback; it does not park.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble C: camera, counters, waits</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Sub</th><th>Form</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>[4C C0]</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-c0-seats-the-clip-at-a-random-phase">Clip-phase randomiser</a>: with a move on <code>+0x5C</code>, bind it (<code>FUN_800204F8</code>) and seat the cursor at a random frame.</td></tr>
+      <tr><td>1</td><td><code>[4C C1]</code></td><td><strong>Fog-region enable reset</strong> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-c1-fog-region-enable-reset">below</a>. PC += 2.</td></tr>
+      <tr><td>3</td><td><code>[4C C3]</code></td><td>Script-table teleport + spawn-section re-run - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-c3-script-table-teleport">below</a>.</td></tr>
+      <tr><td>4</td><td><code>[4C C4 x z]</code></td><td>Camera-zone query at an explicit tile: arm <code>0x801E2878</code>, <code>FUN_801DE3E0(x &amp; 0x7F, z &amp; 0x7F)</code>. Frames a shot from a region record the player is not standing in.</td></tr>
+      <tr><td>5 / 6</td><td><code>[4C C5|C6 lo hi]</code></td><td>Wait on system flag <code>lo hi</code> (<code>FUN_8003CE64</code>, the <code>0x7x</code> test): sub-5 holds until it is set (<code>0x801E2894</code> -&gt; <code>0x801E2A10</code>), sub-6 until it is clear (<code>0x801E28B0</code> / <code>0x801E28C4</code>); then PC += 4. The shipped waits are on <code>0x0A</code>, <code>0x0B</code>, <code>0x556</code> and <code>0x557</code>, each flipped by a move-VM part the scene's stager table carries (<code>2F 1C</code> / <code>2F 1D</code>) - see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#the-system-flag-waits">below</a>.</td></tr>
+      <tr><td>7</td><td><code>[4C C7 char art]</code></td><td><strong>Teach a Hyper Art</strong> (arm <code>0x801E28D4</code>): <code>FUN_800402F4(char + 0x0B, art, 0, 0)</code>, the applier's arts-book arm, inserting <code>art</code> into roster slot <code>char</code>'s displayed-skill list. PC += 4. Every carrier passes <code>char</code> 0..2 - the masters (<code>town0c</code>'s Tetsu behind a <code>4C 8D</code> test, <code>geremi</code>, <code>son</code>, <code>kor5</code>, ...) and Drake Castle's book (<code>dolk2</code>) - and follows it with the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm/overlay-0897.md#sub-op-9-the-art-learned-notice"><code>49 09</code> notice</a>. Port: <code>World::teach_hyper_art</code>.</td></tr>
+      <tr><td>9</td><td><code>[4C C9]</code></td><td>PC += 2 unless <code>_DAT_8007BAB8 != _DAT_8007BA9C</code>, then halts.</td></tr>
+      <tr><td>A / B / C</td><td><code>[4C CN slot lo hi]</code></td><td>Slot-table set / add / subtract - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-ca--cb--cc-script-counters">below</a>.</td></tr>
+      <tr><td>D</td><td><code>[4C CD]</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-cd-waits-for-the-camera-glide">Camera-glide wait</a>.</td></tr>
+      <tr><td>E</td><td><code>[4C CE value]</code></td><td><strong>Player clip override</strong> (<code>0x801E2A20..0x801E2A30</code>): <code>_DAT_8007B6AC = value</code>, pointing a party-flagged player's walk, idle and run at scene-bank records <code>base + value - 1</code>. Scene entry zeroes it; used by <code>jagaroom</code>, <code>urudre1</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/field-locomotion/clip-base-settle.md"><code>field-locomotion/clip-base-settle.md</code></a>).</td></tr>
+      <tr><td>F</td><td><code>[4C CF x z]</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-cf-is-the-script-camera-focus-override">Script camera-focus override</a>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble D: prompt, timers, spawns, party</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Sub</th><th>Form</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>[4C D0 x_lo x_hi y_lo y_hi]</code></td><td>Press-a-button prompt (<code>0x801E2AE4</code>): a new press (<code>_DAT_8007B874</code>) of confirm or cancel (<code>_DAT_800846D0 | _DAT_800846D4</code>) advances 6; otherwise <code>FUN_8002B994(1, 1, x, y)</code> draws the selection cursor and the entry PC is restored. <code>town0c</code>'s lessons, <code>balden</code>, <code>jou</code>.</td></tr>
+      <tr><td>1</td><td><code>[4C D1 skip:i16]</code></td><td>Gate on <code>FUN_8003CF04(_DAT_8007C34C, FUN_801DC0BC)</code> (<code>0x801E2B3C</code>): a live camera mover takes the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#the-relative-skip-exit">relative skip</a> <code>pc + 4 + skip - 2</code>; no mover, or a dead one, advances 4. No shipped script issues it.</td></tr>
+      <tr><td>2</td><td><code>[4C D2 channel]</code></td><td>Resolve the channel via <code>FUN_8003C83C</code>; when nothing answers, spawn the placement through <code>FUN_8003A1E4</code> inside the <code>*(_DAT_801C6EA4) + 8</code> bracket. PC += 3 (arm <code>0x801E2B7C</code>).</td></tr>
+      <tr><td>3</td><td>14 bytes</td><td><code>SCHEDULE_TIMED_FLAGS</code> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-d3-the-timed-flag-scheduler">below</a>.</td></tr>
+      <tr><td>4 / 5</td><td><code>[4C D4|D5 x_lo x_hi y_lo y_hi]</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#0x4c-nibble-d-sub-4--sub-5---vram-stp-bit-setclear">VRAM STP-bit set / clear</a>.</td></tr>
+      <tr><td>6</td><td><code>[4C D6 b1]</code></td><td><code>ctx.field_74</code>: <code>b1 == 4</code> clears the top bit only, else sets <code>0x80000000</code> and shifts <code>b1</code> into the top byte - the draw's primitive flags, semi-transparency in ABR <code>b1</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-d6-the-draws-primitive-flags">below</a>). PC += 3 (arm <code>0x801E2D64</code>).</td></tr>
+      <tr><td>7</td><td><code>[4C D7]</code></td><td>Retire every cutscene camera mover <code>FUN_801DC0BC</code> on actor list 0 via <code>FUN_8003CF40</code>; PC += 2 (arm <code>0x801E2DB4</code>).</td></tr>
+      <tr><td>8</td><td>9 bytes</td><td>Synchronous morph-actor spawn - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#what-the-0x4c-0xd8-spawner-builds">below</a>.</td></tr>
+      <tr><td>9</td><td><code>[4C D9 v:i16]</code></td><td>Raise the height law: <code>+0x10 |= 0x20000000</code>, <code>+0x8E = v</code> (<code>9999</code> takes the live <code>-(+0x16)</code>), <code>+0x16 = -v</code>; PC += 4 (<code>0x801E2E28..0x801E2E6C</code>).</td></tr>
+      <tr><td>A</td><td><code>[4C DA]</code></td><td>Drop the height law: clear <code>0x20000000</code> and snap <code>+0x16</code> to the floor sample <code>FUN_80019278</code>; PC += 2 (<code>0x801E2E70..0x801E2E94</code>).</td></tr>
+      <tr><td>B</td><td>13 bytes</td><td>Calls <code>FUN_801E57F0(operand)</code>, then PC += 13 (<code>LAB_801E2EA0</code>).</td></tr>
+      <tr><td>C / E</td><td><code>[4C DC|DE needle skip:i16]</code> (5 bytes)</td><td>"Does the party hold <code>needle</code>?" Sub-C searches the bag's active window (<code>FUN_80042EE0</code>), then the eight equipment bytes (<code>+0x196..+0x19D</code>) of each present member's record; sub-E reads the equipment alone. A hit takes the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#the-relative-skip-exit">relative skip</a> <code>pc + 5 + skip - 2</code>, a miss advances 5.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Nibble E: balloon, movie, branches, coins</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Sub</th><th>Form</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>[4C E0 b1]</code></td><td>Reading-box format: <code>b1 == 0</code> raises the instant-page latch <code>DAT_801F2744</code> (the pager's next page load enters every line at once and waits, <code>0x801D8798..0x801D88C4</code>), <code>b1 &lt; 100</code> sets the row capacity <code>DAT_801F2740</code> (the pager's resets store <code>3</code>), <code>b1 &gt;= 100</code> writes the option-cursor preset <code>picker[+0xE] = b1 - 100</code>, which the next line load copies into the cursor (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/../formats/mes.md#the-option-cursor">mes.md</a>). PC += 3 on every path (<code>0x801E306C</code> exits through the <code>0x801E00B8</code> <code>+3</code> entry). <code>izumi</code>'s help pages issue <code>4C E0 00</code> / <code>4C E0 0C</code> before each page: twelve-row boxes, loaded whole. Port: <code>DialogState::window_rows</code> / <code>window_instant</code> / <code>picker_cursor_preset</code>, handed to the next box by <code>World::apply_dialog_window_format</code>.</td></tr>
+      <tr><td>1</td><td>variable</td><td><strong>Text balloon spawn</strong> - the field VM's most visible opcode, alongside <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/../formats/mes.md"><code>crates/mes</code></a>. PC = <code>pc + 3 + packet_length(operand+1)</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm.md#helper-functions"><code>packet_length</code></a>).</td></tr>
+      <tr><td>2</td><td><code>[4C E2 lo hi _ _ _]</code></td><td><strong>FMV trigger</strong>: <code>(s16)bytecode[2..3]</code> -&gt; <code>_DAT_8007BA78</code>, <code>_DAT_8007B83C = 0x1A</code> (next mode 26 <code>StrInit</code>); the trailing 3 bytes are reserved. See <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene.md#field-vm-fmv-trigger-op"><code>cutscene.md</code></a>.</td></tr>
+      <tr><td>3</td><td><code>[4C E3 actor]</code></td><td>Position-copy teleport - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-e3-position-copy-teleport">below</a>.</td></tr>
+      <tr><td>4</td><td><code>[4C E4 x0 z0 x1 z1 lo hi]</code></td><td>World-unit AABB branch - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-e4-aabb-branch">below</a>.</td></tr>
+      <tr><td>5</td><td><code>[4C E5 lo mid hi]</code></td><td><strong>Casino coin delta</strong> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-e5-casino-coin-delta">below</a>.</td></tr>
+      <tr><td>6</td><td>8 bytes</td><td><code>FUN_801D8280</code>.</td></tr>
+      <tr><td>7</td><td>7 bytes</td><td>Camera animate: 24-bit LE target + 16-bit LE duration; <code>func_0x8003C5F0</code> tween, or an instant write when the duration is 0.</td></tr>
+      <tr><td>8</td><td>10 bytes</td><td>The crawl roller's control op (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174">cutscene.md</a>): <code>w3 = 0</code> seeds the geometry words <code>+0x4C/+0x4E/+0x50</code>, <code>1</code> pauses the live roller or writes its release count <code>+0x52</code>, <code>2</code> resumes it, <code>3</code> kills it. Port <code>FieldHostImpl::configure_crawl_roller</code>.</td></tr>
+      <tr><td>9</td><td><code>[4C E9]</code></td><td>Clear <code>_DAT_8007B9C4</code>, the player pack's residency word, so the next field init reads PROT 0874 again (<code>FUN_8001E890</code>); PC += 2. <code>opurud</code> issues it ahead of its change to <code>map01</code>. Port: <code>World::player_pack_dropped</code>.</td></tr>
+      <tr><td>A</td><td><code>[4C EA]</code></td><td>Call <code>func_0x8003C7EC</code> and advance past the op.</td></tr>
+      <tr><td>B</td><td><code>[4C EB actor lo hi]</code></td><td>Guard - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#4c-eb-actor-guard">below</a>.</td></tr>
+      <tr><td>C</td><td><code>[4C EC]</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md#encounter-step-counter-reroll-fun_801ddf48">Encounter step-counter reroll</a>; no shipped script issues a clean <code>4C EC</code>.</td></tr>
+      <tr><td>D</td><td>3 bytes</td><td>Set <code>_DAT_8007BA66</code>.</td></tr>
+      <tr><td>E</td><td><code>[4C EE]</code></td><td>Snapshot <code>_DAT_80084570 -&gt; _DAT_800845DC</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+</section>
+
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>Addresses</h2>
   <dl class="kv">
     <dt>Form</dt><dd><code>[4C, op0, operands&hellip;]</code>; the <strong>high nibble</strong> of <code>op0</code> selects the dispatcher</dd>
     <dt>Outer table</dt><dd>Sixteen entries at <code>0x801CEE60</code>, inside the field VM <code>FUN_801DE840</code> (field <a href="../reference/glossary.html#t-overlay">overlay</a>, PROT 0897)</dd>
@@ -13,55 +383,6 @@
     <dt>Disassembler</dt><dd><code>legaia_scene_formats::field_disasm</code> carries the widths for all sixteen nibbles</dd>
     <dt>Confidence</dt><dd>Confirmed - arm addresses and widths read from the disassembly; shipped usage checked by the disc-wide opcode census</dd>
   </dl>
-</section>
-
-<section class="doc-section" id="map" data-doc="how-it-works">
-  <h2>The sixteen nibbles</h2>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The sixteen outer nibbles of field opcode 0x4C laid out as a four by four grid: 0 party leader change; 1 globals, screen tint, clear colour and actor clone; 2 pad rotation octant; 3 ambient particle gate and camera-zone arms; 4 write or ramp a slot; 5 model set, move to tile, take item, dialog polls; 6 VRAM moves and CLUT cell write; 7 wall paint; 8 heal, tint, shake, face-turn, reflection; 9 floor-height ladder; A skip on a flag bit; B error printer; C camera focus, glide wait, counters, teleport; D sound effect, morph spawn, timed flags, STP bits; E text balloon, movie, box branch, coins; F error printer except 4C FF.">
-      <rect class="dg-node" x="290" y="10" width="300" height="40" rx="4"/>
-      <text class="dg-label" x="440" y="35">4C op0 &#8230;  &#8594;  op0 &gt;&gt; 4</text>
-      <rect class="dg-node" x="20" y="70" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="120" y="94">0: Party leader</text><text class="dg-sub" x="120" y="114">leader change</text>
-      <rect class="dg-node" x="232" y="70" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="332" y="94">1: Globals + tint</text><text class="dg-sub" x="332" y="114">clear colour, actor clone</text>
-      <rect class="dg-node" x="444" y="70" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="544" y="94">2: Pad rotation</text><text class="dg-sub" x="544" y="114">camera octant</text>
-      <rect class="dg-node-accent" x="656" y="70" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="756" y="94">3: Ambient gate</text><text class="dg-sub" x="756" y="114">camera-zone arms</text>
-      <rect class="dg-node" x="20" y="148" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="120" y="172">4: Write or ramp</text><text class="dg-sub" x="120" y="192">ctx slots, globals</text>
-      <rect class="dg-node" x="232" y="148" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="332" y="172">5: Five sub-ops</text><text class="dg-sub" x="332" y="192">model, move, TAKE_ITEM</text>
-      <rect class="dg-node" x="444" y="148" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="544" y="172">6: VRAM moves</text><text class="dg-sub" x="544" y="192">CLUT-cell write</text>
-      <rect class="dg-node-accent" x="656" y="148" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="756" y="172">7: Wall paint</text><text class="dg-sub" x="756" y="192">collision grid rects</text>
-      <rect class="dg-node-accent" x="20" y="226" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="120" y="250">8: Multi-purpose</text><text class="dg-sub" x="120" y="270">heal, tint, shake, face-turn</text>
-      <rect class="dg-node-accent" x="232" y="226" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="332" y="250">9: Floor ladder</text><text class="dg-sub" x="332" y="270">height rungs, oscillators</text>
-      <rect class="dg-node" x="444" y="226" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="544" y="250">A: Flag skip</text><text class="dg-sub" x="544" y="270">skip on a flag bit</text>
-      <rect class="dg-node-warn" x="656" y="226" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="756" y="250">B: Error printer</text><text class="dg-sub" x="756" y="270">no valid sub-op</text>
-      <rect class="dg-node" x="20" y="304" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="120" y="328">C: Small writes</text><text class="dg-sub" x="120" y="348">camera focus, counters</text>
-      <rect class="dg-node-accent" x="232" y="304" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="332" y="328">D: Party + spawn</text><text class="dg-sub" x="332" y="348">timed flags, STP bits</text>
-      <rect class="dg-node" x="444" y="304" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="544" y="328">E: Scene misc</text><text class="dg-sub" x="544" y="348">balloon, FMV, coins</text>
-      <rect class="dg-node-warn" x="656" y="304" width="200" height="64" rx="4"/>
-      <text class="dg-label" x="756" y="328">F: Error printer</text><text class="dg-sub" x="756" y="348">only 4C FF passes</text>
-    </svg>
-    <figcaption>Highlighted nibbles are the ones a port or a scene editor meets first. Nibbles B and F are not handlers at all.</figcaption>
-  </figure>
-  <p>Three exits recur across the arms:</p>
-  <ul>
-    <li><strong>Advance</strong> - the arm adds its width to the script cursor and returns. The add is often in a branch delay slot, which the decompiled C hides.</li>
-    <li><strong>Halt at PC</strong> - the arm returns the cursor unchanged, so the op re-runs next frame. This is how a sub-op <em>waits</em>.</li>
-    <li><strong>Halt-acquire</strong> - the idiom for taking over another actor: the arm writes the target's payload pointer, sets its halt bit <code>0x400</code>, then advances the caller; if the target is already held, the caller halts at PC instead.</li>
-  </ul>
 </section>
 
 <section class="doc-section" id="nibble-3" data-doc="nibble-reference">
@@ -83,70 +404,6 @@
   <p>A neighbour in the same nibble is not a camera arm: <code>4C 37</code> (issued as <code>CC &lt;id&gt; 37</code>) copies the player&rsquo;s position and facing onto another actor - the &ldquo;materialise a parked companion at the player&rdquo; step before a walk-out. A target held at a scripted height rather than on the floor also has that height set to the player&rsquo;s, so it appears level with him.</p>
 </section>
 
-<section class="doc-section" id="nibble-7" data-doc="-">
-  <h2>Nibble 7: wall paint</h2>
-  <p><code>[4C, 0x7s, col0, row0, col1, row1 (, mask)]</code> edits the walkability grid the <a href="field-locomotion.html#collision-tile">locomotion collision check</a> reads - one byte per 128-unit tile, whose high nibble is four sub-cell wall bits.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Sub</th><th>Effect</th><th>Width</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code></td><td>clear walls (<code>&amp;= 0x0F</code>)</td><td>6</td></tr>
-      <tr><td><code>1</code></td><td>block all (<code>|= 0xF0</code>)</td><td>6</td></tr>
-      <tr><td><code>2</code></td><td>clear the mask's wall bits</td><td>7</td></tr>
-      <tr><td><code>3</code></td><td>set the mask's wall bits</td><td>7</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The row bounds carry an extra <code>+1</code> the column bounds do not. The painted rectangle is columns <code>[col0, col1 + 1)</code> and rows <code>[row0 + 1, row1 + 2)</code>. These edits layer over the disc-streamed base grid and are commonly gated behind story-flag tests: story-conditional terrain, such as a gate that opens after a boss.</p>
-</section>
-
-<section class="doc-section" id="nibble-8" data-doc="-">
-  <h2>Nibble 8: the multi-purpose dispatcher</h2>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Op</th><th>What it does</th></tr></thead>
-    <tbody>
-      <tr><td><code>4C 80</code></td><td>child-actor allocator: the narration crawl over the pages that follow</td></tr>
-      <tr><td><code>4C 81</code></td><td>actor draw tint, with a blend target and a tick count. An object can name its own id from its bind-time prologue - the actor already exists by then - which is how Octam&rsquo;s sunken set pieces stand black after the collapse</td></tr>
-      <tr><td><code>4C 82 slot</code></td><td><strong>full HP / MP restore of one party slot</strong></td></tr>
-      <tr><td><code>4C 83</code></td><td>rectangular tile fill</td></tr>
-      <tr><td><code>4C 84</code></td><td>screen-shake amplitude</td></tr>
-      <tr><td><code>4C 85</code> / <code>8E</code> / <code>8F</code></td><td>halt-acquire on a target, which turns it to face someone</td></tr>
-      <tr><td><code>4C 86</code> / <code>87</code></td><td>install / retire the reflection controller (the image copies its source's pose and clip)</td></tr>
-      <tr><td><code>4C 89</code></td><td>the dialog pager's automatic press; the player's pad is ignored while it counts</td></tr>
-      <tr><td><code>4C 8B</code> / <code>8D</code></td><td>jumps on an actor search</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>A letter is a crawl in a talk. The plain <code>4C 80</code> rolls its pages on the context running it, and only the three read-a-letter talks use it: Maya's unfinished letter in Biron, Drake III's in the castle chest and Bon Saryu's on the desk in Ratayu. Each dims the screen, rolls the letter, waits for the last line to leave, lifts the dim and closes with one more line.</p>
-  <p>There is no inn opcode. <code>4C 82</code> takes a literal slot, not &ldquo;every active member&rdquo;, and it is the primitive every <a href="inn.html">inn</a>, rest and infirmary script is built on; the charge is a separate gold gate and debit, so the price is per-scene script data.</p>
-  <p>The halt-acquire is not a freeze. The bytes it hands the target are a face-target leg of the <a href="motion-vm.html">walk kernel</a>: the target turns toward a named actor over a frame budget, and the leg's last frame releases it. Cutscene records issue over a thousand of these - &ldquo;one character turns to another&rdquo; is exactly this op. Aimed at the player, the arm also holds the caller, so a cutscene waits on the player's turn. A placement's own spawn section can aim it at itself through the cross-context form - two of Sol Broadway's townspeople turn to the neighbour beside them this way as the scene loads.</p>
-  <p>A turn toward someone walking reads them where they last stood. Each actor's leg runs on its own turn through the actor list, so if the one being faced walks later in the same frame, the turner aims at the spot it left. A seat op moves its actor to the back of the list, so in the lava tunnel's beat the character who walks up is always read one step behind by the one turning to watch, and the turn stops a few degrees short of where the newest position would have taken it.</p>
-  <p>A turn toward someone a scripted arc carries reads this frame's flight. The arc's helper sits on the first actor list, ahead of every placement, so it has already written the frame's position when the turner's leg runs. In the credits' Soren camp a villager turns over 150 frames toward a Ra-Seru dropping in on a 162-frame arc, and the turn's last frame lands on the bearing of the arc 75 steps in (<code>0x4FD</code>); read a step behind, it would stop four units short.</p>
-</section>
-
-<section class="doc-section" id="nibble-9" data-doc="nibble-9-is-the-floor-height-ladder-not-a-fade">
-  <h2>Nibble 9: floor-height ladder</h2>
-  <p>The scene keeps a 16-entry ladder of floor elevations: the one ground height is interpolated from, and the one added to every placed object's height. Nibble 9 writes it.</p>
-  <ul>
-    <li><code>4C 9E</code> installs all sixteen rungs, and also the copy the follow camera samples - so an installed ladder moves the camera.</li>
-    <li><code>4C 90</code> sets one rung oscillating (live rungs only, so the camera does not follow).</li>
-    <li><code>4C 9F</code> retires every oscillator.</li>
-  </ul>
-  <p>The organic Seru interior's undulating floor is the clean example: its entry script installs a linear ramp, then issues <code>4C 90</code> over consecutive rungs with a rising phase - a travelling wave across the ladder. Two of the three oscillator sub-ops are dead code: <code>4C 91</code> and <code>4C 92</code> land on phases whose loop never terminates, and no shipped scene uses them.</p>
-  <h3>Effects of a moving ladder</h3>
-  <p>Three readers see the live rungs, and placed objects are not among them:</p>
-  <ul>
-    <li><strong>The ground pass</strong> takes each ground cell&rsquo;s four corner tiers through the ladder every frame, so the ground deforms per vertex - the pulsing path and the flesh floors.</li>
-    <li><strong>The decoration sweep</strong> places each terrain or decoration cell at its floor term once a frame, so a whole mesh rides up and down. It skips placed-object records.</li>
-    <li><strong>The floor sampler</strong>, so the player walks the same shape and rides it while standing.</li>
-  </ul>
-  <p>A placed object&rsquo;s Y is written once, when it is spawned (at scene init or by the window sweep&rsquo;s re-plan), as its rung plus its own offset; its actor template sets neither height-arm bit that would make the per-frame driver re-sample the floor. When a scene&rsquo;s system script lifts rungs after spawn, the objects on those rungs stay where they were placed.</p>
-  <p>The exception is an object whose bind script raises the floor-follow class bit (<code>31 11</code>): the actor tick re-samples the floor under it every frame it is in view, through the live rungs, so it rides a new ladder like the ground does. Mt. Rikuroa&rsquo;s summit is the case: the system script installs a ladder that lifts the cave mouth out of <code>rikuroa2</code> 664 units above the header&rsquo;s floor, and the cliff carrying it, the player and the two chests beside it all stand on that raised floor.</p>
-  <p>A battle does not stop the floor. The return re-runs the scene loader, which re-seats the ladder from the scene file and retires every running oscillator, and then reinstalls the scene's system script from its first opcode - which arms the oscillators again. A retail capture across a fight in the Fire Path shows the three oscillators retired and three fresh ones running, the rungs back at their rest heights and swinging again once the field returns.</p>
-  <p>The rest heights are the ones the scene file ships, not a ladder a script installed since: the return decodes the scene file afresh, so an installed ladder is gone until the system script installs it again on the field&rsquo;s first frames (captured on two organic Seru interiors). An oscillator some other script armed, such as a story cutscene&rsquo;s, stays retired after the fight.</p>
-</section>
-
 <section class="doc-section" id="nibble-45" data-doc="-">
   <h2>Nibbles 4 and 5: ramps, held heights and the seat</h2>
   <p>Nibble 4 is one pattern, <code>[4C, 4s, value:u16, ticks:u16]</code>. It writes <code>value</code> into slot <code>s</code> of an actor:</p>
@@ -159,21 +416,36 @@
   <h3 id="held-height">Held height (sub 2)</h3>
   <p>Sub 2 writes the actor&rsquo;s height slot <code>+0x8E</code>. An actor with flag bit <code>0x20000000</code> takes <code>Y = -(+0x8E)</code> every frame in the per-actor tick&rsquo;s height arm instead of the ground sample. That arm sits ahead of both floor arms, so the held height follows the actor wherever it moves.</p>
   <p>A placed object is drawn at its actor, and the height is absolute rather than an offset from its map seat. This is how a script lifts or drops scenery (a collapsing dungeon&rsquo;s boulders tween down to the stairs) and how a walking boss can stay at a fixed altitude while its motion stream walks it.</p>
+  <details class="disclosure">
+    <summary>Scenes that use it, the arcs that write it, and the port</summary>
+    <div class="disclosure-body">
   <p>The tween lands on whichever actor the op names - a placement as readily as an object. Octam&rsquo;s underground bridge collapses this way: its planks are parked level with the ledges and then tweened down into the chasm while a look turn tips each one over.</p>
   <p>The port runs the arm for its placement NPCs (<code>World::tick_field_npc_heights</code>) and steps their height tweens (<code>World::npcs.slot_ramps</code>), and <a href="../reference/glossary.html#t-host">both play hosts</a> draw from it.</p>
   <p>The same arm holds the player&rsquo;s height while its script raises the law. Subs 3 and 4 tween an actor&rsquo;s X and Z angles the same way, tipping objects, townsfolk and the player as the scene asks - in Rugi&rsquo;s portal beat the player tips nearly flat and is set upright again.</p>
-  <p>A scripted arc jump writes the held height as it flies: on every frame and on the landing it stores the arc&rsquo;s height into <code>+0x8E</code> of any actor but the player, so a held actor stays where it landed when it walks on. In the Nivora ravine the Delilas siblings leap down from their ledges and line up for their pose, and the port writes the slot as the arc does, so they stay down once they step off the landing spot.</p>
-  <p>Two arcs on one actor fly side by side. The arc spawner allocates a fresh helper each time and never looks for one already on the actor, and every helper writes its actor&rsquo;s position each frame until it lands. In one of the credits&rsquo; vignettes an actor leaps off on a long arc, the script drops its hold mid-flight and sends it on a short drop onto its mark; the long arc outlives the drop and lands it on its own tile. The port keeps both arcs, rather than letting the second replace the first.</p>
+  <p>A scripted arc jump writes the held height as it flies: on every frame and on the landing it stores the arc&rsquo;s height into <code>+0x8E</code> of any actor but the player, so a held actor stays where it landed when it walks on.</p>
+  <p>In the Nivora ravine the Delilas siblings leap down from their ledges and line up for their pose, and the port writes the slot as the arc does, so they stay down once they step off the landing spot.</p>
+  <p>Two arcs on one actor fly side by side. The arc spawner allocates a fresh helper each time and never looks for one already on the actor, and every helper writes its actor&rsquo;s position each frame until it lands.</p>
+  <p>In one of the credits&rsquo; vignettes an actor leaps off on a long arc, the script drops its hold mid-flight and sends it on a short drop onto its mark; the long arc outlives the drop and lands it on its own tile. The port keeps both arcs, rather than letting the second replace the first.</p>
+    </div>
+  </details>
   <h3 id="clip-rate">Clip rate (sub 1)</h3>
   <p>Sub 1 writes <code>+0x6A</code>, the word the clip advance steps the animation cursor by on every tick (<code>0x800205C8</code> on the gated arm, <code>0x800205EC</code> on the plain one).</p>
-  <p>The rate belongs to the actor, not to the clip, and holds across every later bind. A placement&rsquo;s spawn section can therefore set the pace of its header clip before it ever plays: Zeto rises out of his teleport pad at half the template rate, and a retail capture of that beat holds the halved word on him. On a cold entry twenty-one placements in fourteen scenes stand on a rate their spawn section set.</p>
+  <p>The rate belongs to the actor, not to the clip, and holds across every later bind.</p>
+  <p>A placement&rsquo;s spawn section can therefore set the pace of its header clip before it ever plays: Zeto rises out of his teleport pad at half the template rate, and a retail capture of that beat holds the halved word on him. On a cold entry twenty-one placements in fourteen scenes stand on a rate their spawn section set.</p>
   <p>The port plays those header clips at the actor&rsquo;s own rate, not the template&rsquo;s (two or four times faster or half as fast): the NPC clip tick moves a host-bound cursor by it (<code>World::tick_npc_clips_scaled</code>).</p>
   <h3 id="model-swap">Model swap (sub 0)</h3>
   <p>Sub 0, <code>[4C, 50, model:u16]</code>, re-stages the actor on another mesh. An id below <code>0xF0</code> names the scene&rsquo;s model bank; one at or above it names the player bank.</p>
   <p>A swap lasts as long as the actor it re-staged, which is one map install. Every placement&rsquo;s actor is allocated fresh on each scene load from its placement header&rsquo;s model, so no swap reaches the next scene, a return from battle included.</p>
+  <details class="disclosure">
+    <summary>The port&rsquo;s slots, and a swap on an object without a clip</summary>
+    <div class="disclosure-body">
   <p>The port keeps live models per placement slot rather than per actor and clears them on every scene entry. Kept, a slot would name the previous scene&rsquo;s model in the new scene&rsquo;s bank - after a beat in Uru Mais, the Buma villagers in the same slots would draw a floor pelt from Buma&rsquo;s bank, and one of them would walk its loop as it.</p>
-  <p>A placed object that re-stages itself in its spawn pass has no clip to freeze: the spawn copies the header&rsquo;s clip id and runs the prologue before the first animation tick, so no clip is bound yet when the swap clears the id, and the object draws its new model unposed. The two gate panels in the <code>korb3</code> arena do this once their gates are open; a battle state saved there holds both without a clip. The port drops the prop&rsquo;s clip on such a swap, and both hosts ask one rule before they pose a placed object and draw the new model unposed. A swap later in the object&rsquo;s life keeps its clip and its posed draw and stops the animation until the next move; only the arena&rsquo;s two big switches do it. Each sinks a ring of seal pillars, swaps the ring for its sunken model and binds the clip again at once, so the pillars stay down.</p>
-  <h3>Nibble 5, sub 1: placement and clip</h3>
+  <p>A placed object that re-stages itself in its spawn pass has no clip to freeze: the spawn copies the header&rsquo;s clip id and runs the prologue before the first animation tick, so no clip is bound yet when the swap clears the id, and the object draws its new model unposed. The two gate panels in the <code>korb3</code> arena do this once their gates are open; a battle state saved there holds both without a clip.</p>
+  <p>The port drops the prop&rsquo;s clip on such a swap, and both hosts ask one rule before they pose a placed object and draw the new model unposed.</p>
+  <p>A swap later in the object&rsquo;s life keeps its clip and its posed draw and stops the animation until the next move; only the arena&rsquo;s two big switches do it. Each sinks a ring of seal pillars, swaps the ring for its sunken model and binds the clip again at once, so the pillars stay down.</p>
+    </div>
+  </details>
+  <h3 id="seat">Nibble 5, sub 1: placement and clip</h3>
   <p><code>[4C, 51, x, z, depth, move_id]</code> is a seat, not a walk: no walk kernel is armed. On the actor the op resolves (the executing context, or a cross-context target), the arm writes four things in order:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The four writes of op 4C 51. One: the depth byte's bit 7 sets or clears the party-bank bit, which routes clip ids through the party locomotion bank. Two: the anim control drops hold, clamp and reverse so the new clip loops forward. Three: the actor is teleported to the tile centre, its heading taken from the compass table, with a floor re-sample when its flags ask for one. Four: the move id binds as a clip; on the player it becomes the clip base, on anyone else the clip is re-bound and restarted whatever was playing.">
@@ -196,16 +468,104 @@
       <path class="dg-edge" d="M740 94 L650 128" marker-end="url(#mc-seat-arrow)"/>
       <path class="dg-edge" d="M790 94 L796 128" marker-end="url(#mc-seat-arrow)"/>
     </svg>
-    <figcaption>The clip binds on every path that reaches the op - the install pre-run, a cutscene&rsquo;s cross-context poke and a live channel alike. A party member is seated with a depth byte in <code>0x8_</code>, so its clip id resolves through the party locomotion bank; any other depth plays a scene-bank clip. The first three writes land on the player as well - the arm only splits the player off at the clip - so a cutscene can seat the hero on a scene clip of his own.</figcaption>
+    <figcaption>A party member is seated with a depth byte in <code>0x8_</code>, so its clip id resolves through the party locomotion bank; any other depth plays a scene-bank clip. The first three writes land on the player as well - the arm only splits the player off at the clip - so a cutscene can seat the hero on a scene clip of his own.</figcaption>
   </figure>
+  <p>The clip binds on every path that reaches the op: the install pre-run, a cutscene&rsquo;s cross-context poke and a live channel.</p>
   <p>Two shipped consequences:</p>
   <ul class="bullets">
     <li>a monster seated beside its tree on its pre-fight arm loops its tree-eating clip instead of its header clip;</li>
     <li>party members seated at a bridge get their walk clips before the compass legs walk them up it.</li>
   </ul>
+  <details class="disclosure">
+    <summary>The seat in the port, and the player&rsquo;s own bit</summary>
+    <div class="disclosure-body">
   <p>The port writes the bit, the mask and the clip slot on every NPC arm (<code>FieldHostImpl::run_to_tile</code>) and binds the clip at the op itself, so a script line that waits for the seated clip to finish waits for the right one. It also raises the clip cue on the cross-context arm. One difference remains: the port&rsquo;s cue skips a re-request of the clip already playing, where retail&rsquo;s restarts it.</p>
   <p>The player takes the bit too. Rugi&rsquo;s portal beat flies the party into Rogue&rsquo;s Tower with three seats at depth <code>04</code>: Vahn on scene clip 7, Noa on 33, Gala on 16, each a flight pose from the tower&rsquo;s own clip bank. The record raises the hero&rsquo;s bit again before it lands him on idle; left on, the bit would stride clip 7 into his locomotion bank and fly him in on a landing pose.</p>
   <p>The port writes the bit on the player arm, which some two dozen other cutscenes of the same shape also rely on. It treats a player whose height a script holds as carried rather than walked, so the landing drift plays the idle the script names instead of a walk.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="nibble-7" data-doc="-">
+  <h2>Nibble 7: wall paint</h2>
+  <p><code>[4C, 0x7s, col0, row0, col1, row1 (, mask)]</code> edits the walkability grid the <a href="field-locomotion.html#collision-tile">locomotion collision check</a> reads - one byte per 128-unit tile, whose high nibble is four sub-cell wall bits.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Sub</th><th>Effect</th><th>Width</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>clear walls (<code>&amp;= 0x0F</code>)</td><td>6</td></tr>
+      <tr><td><code>1</code></td><td>block all (<code>|= 0xF0</code>)</td><td>6</td></tr>
+      <tr><td><code>2</code></td><td>clear the mask's wall bits</td><td>7</td></tr>
+      <tr><td><code>3</code></td><td>set the mask's wall bits</td><td>7</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The row bounds carry an extra <code>+1</code> the column bounds do not. The painted rectangle is columns <code>[col0, col1 + 1)</code> and rows <code>[row0 + 1, row1 + 2)</code>. Those are grid rows. The wall test reads a tile&rsquo;s wall bits from the grid row below the tile (<a href="field-locomotion.html">field locomotion</a>), so the extra <code>1</code> cancels out and the tiles blocked are rows <code>row0</code> to <code>row1</code>.</p>
+  <p>These edits layer over the disc-streamed base grid and are commonly gated behind story-flag tests: story-conditional terrain, such as a gate that opens after a boss.</p>
+</section>
+
+<section class="doc-section" id="nibble-8" data-doc="-">
+  <h2>Nibble 8: the multi-purpose dispatcher</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Op</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>4C 80</code></td><td>child-actor allocator: the narration crawl over the pages that follow</td></tr>
+      <tr><td><code>4C 81</code></td><td>actor draw tint, with a blend target and a tick count. An object can name its own id from its bind-time prologue - the actor already exists by then - which is how Octam&rsquo;s sunken set pieces stand black after the collapse</td></tr>
+      <tr><td><code>4C 82 slot</code></td><td><strong>full HP / MP restore of one party slot</strong></td></tr>
+      <tr><td><code>4C 83</code></td><td>rectangular tile fill</td></tr>
+      <tr><td><code>4C 84</code></td><td>screen-shake amplitude</td></tr>
+      <tr><td><code>4C 85</code> / <code>8E</code> / <code>8F</code></td><td>halt-acquire on a target, which turns it to face someone</td></tr>
+      <tr><td><code>4C 86</code> / <code>87</code></td><td>install / retire the reflection controller (the image copies its source's pose and clip)</td></tr>
+      <tr><td><code>4C 89</code></td><td>the dialog pager's automatic press; the player's pad is ignored while it counts</td></tr>
+      <tr><td><code>4C 8B</code> / <code>8D</code></td><td>jumps on an actor search</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A letter is a crawl in a talk. The plain <code>4C 80</code> rolls its pages on the context running it, and only the three read-a-letter talks use it: Maya's unfinished letter in Biron, Drake III's in the castle chest and Bon Saryu's on the desk in Ratayu. Each dims the screen, rolls the letter, waits for the last line to leave, lifts the dim and closes with one more line.</p>
+  <p>There is no inn opcode. <code>4C 82</code> takes a literal slot, not &ldquo;every active member&rdquo;, and it is the primitive every <a href="inn.html">inn</a>, rest and infirmary script is built on; the charge is a separate gold gate and debit, so the price is per-scene script data.</p>
+  <h3 id="turn-to-face">Turning one actor to face another</h3>
+  <p>Despite its name, the halt-acquire does not freeze its target. The bytes it hands the target are a face-target leg of the <a href="motion-vm.html">walk kernel</a>: the target turns toward a named actor over a frame budget, and the leg's last frame releases it. Cutscene records issue over a thousand of these - &ldquo;one character turns to another&rdquo; is exactly this op.</p>
+  <p>Aimed at the player, the arm raises the caller's halt bit too. That holds only the caller's next op aimed at the player or at itself: plain ops, text and ops on other actors run on under the turn, which is how a scene moves three people at once.</p>
+  <p>A placement's own spawn section can aim it at itself through the cross-context form - two of Sol Broadway's townspeople turn to the neighbour beside them this way as the scene loads.</p>
+  <details class="disclosure">
+    <summary>Turning toward an actor that is itself moving</summary>
+    <div class="disclosure-body">
+  <p>A turn toward someone walking reads them where they last stood. Each actor's leg runs on its own turn through the actor list, so if the one being faced walks later in the same frame, the turner aims at the spot it left.</p>
+  <p>A seat op moves its actor to the back of the list, so in the lava tunnel's beat the character who walks up is always read one step behind by the one turning to watch, and the turn stops a few degrees short of where the newest position would have taken it.</p>
+  <p>A turn toward someone a scripted arc carries reads this frame's flight. The arc's helper sits on the first actor list, ahead of every placement, so it has already written the frame's position when the turner's leg runs.</p>
+  <p>In the credits' Soren camp a villager turns over 150 frames toward a Ra-Seru dropping in on a 162-frame arc, and the turn's last frame lands on the bearing of the arc 75 steps in (<code>0x4FD</code>); read a step behind, it would stop four units short.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="nibble-9" data-doc="nibble-9-is-the-floor-height-ladder-not-a-fade">
+  <h2>Nibble 9: floor-height ladder</h2>
+  <p>The scene keeps a 16-entry ladder of floor elevations: the one ground height is interpolated from, and the one added to every placed object's height. Nibble 9 writes it.</p>
+  <ul>
+    <li><code>4C 9E</code> installs all sixteen rungs, and also the copy the follow camera samples - so an installed ladder moves the camera.</li>
+    <li><code>4C 90</code> sets one rung oscillating (live rungs only, so the camera does not follow).</li>
+    <li><code>4C 9F</code> retires every oscillator.</li>
+  </ul>
+  <p>The organic Seru interior's undulating floor is the clean example: its entry script installs a linear ramp, then issues <code>4C 90</code> over consecutive rungs with a rising phase - a travelling wave across the ladder. Two of the three oscillator sub-ops are dead code: <code>4C 91</code> and <code>4C 92</code> land on phases whose loop never terminates, and no shipped scene uses them.</p>
+  <h3 id="moving-ladder">Effects of a moving ladder</h3>
+  <p>Three readers see the live rungs, and placed objects are not among them:</p>
+  <ul>
+    <li><strong>The ground pass</strong> takes each ground cell&rsquo;s four corner tiers through the ladder every frame, so the ground deforms per vertex - the pulsing path and the flesh floors.</li>
+    <li><strong>The decoration sweep</strong> places each terrain or decoration cell at its floor term once a frame, so a whole mesh rides up and down. It skips placed-object records.</li>
+    <li><strong>The floor sampler</strong>, so the player walks the same shape and rides it while standing.</li>
+  </ul>
+  <p>A placed object&rsquo;s Y is written once, when it is spawned (at scene init or by the window sweep&rsquo;s re-plan), as its rung plus its own offset; its actor template sets neither height-arm bit that would make the per-frame driver re-sample the floor. When a scene&rsquo;s system script lifts rungs after spawn, the objects on those rungs stay where they were placed.</p>
+  <p>The exception is an object whose bind script raises the floor-follow class bit (<code>31 11</code>): the actor tick re-samples the floor under it every frame it is in view, through the live rungs, so it rides a new ladder like the ground does.</p>
+  <p>Mt. Rikuroa&rsquo;s summit is the case: the system script installs a ladder that lifts the cave mouth out of <code>rikuroa2</code> 664 units above the header&rsquo;s floor, and the cliff carrying it, the player and the two chests beside it all stand on that raised floor.</p>
+  <details class="disclosure">
+    <summary>What a battle does to a moving floor</summary>
+    <div class="disclosure-body">
+  <p>A battle does not stop the floor. The return re-runs the scene loader, which re-seats the ladder from the scene file and retires every running oscillator, and then reinstalls the scene's system script from its first opcode - which arms the oscillators again.</p>
+  <p>A retail capture across a fight in the Fire Path shows the three oscillators retired and three fresh ones running, the rungs back at their rest heights and swinging again once the field returns.</p>
+  <p>The rest heights are the ones the scene file ships, not a ladder a script installed since: the return decodes the scene file afresh, so an installed ladder is gone until the system script installs it again on the field&rsquo;s first frames (captured on two organic Seru interiors). An oscillator some other script armed, such as a story cutscene&rsquo;s, stays retired after the fight.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="nibble-cd" data-doc="-" data-doc-sub="0x4c-nibble-0xc00xcf---small-per-actor--per-scene-writes">
@@ -214,11 +574,11 @@
   <table>
     <thead><tr><th>Op</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr id="4c-c0-seats-the-clip-at-a-random-phase"><td><code>4C C0</code></td><td>seats the actor's clip at a random frame - not a cancel. The festival crowd in <code>town0d</code> issues it for every dancer, so each starts its loop at its own phase rather than in lockstep</td></tr>
+      <tr id="4c-c0-seats-the-clip-at-a-random-phase"><td><code>4C C0</code></td><td>seats the actor's clip at a random frame - not a cancel. The crowd round Songi in <code>town0d</code> issues it for every villager, so each starts its loop at its own phase rather than in lockstep</td></tr>
       <tr><td><code>4C C1</code></td><td>fog-region enable reset</td></tr>
-      <tr><td><code>4C C3</code></td><td>script-table teleport and spawn-section re-run</td></tr>
+      <tr><td><code>4C C3</code></td><td>script-table teleport and spawn-section re-run; restarts the actor's ambient wait</td></tr>
       <tr><td><code>4C C4 x z</code></td><td>camera-zone query at an explicit tile: frames a shot from a region the player is not standing in</td></tr>
-      <tr id="the-system-flag-waits"><td><code>4C C5</code> / <code>C6</code></td><td>wait until a system flag is set / cleared. The flag is flipped by a move-VM part the record itself just spawned (ext sub-op <code>0x1C</code> / <code>0x1D</code> in the scene's stager record), so the wait lasts as long as that part takes to reach it. Those parts tick in the frame tail, not in the scene tick, so a headless driver that skips the tail leaves the wait to the cutscene timeline&rsquo;s anti-hang cap, and the record&rsquo;s tail never runs</td></tr>
+      <tr id="the-system-flag-waits"><td><code>4C C5</code> / <code>C6</code></td><td>wait until a system flag is set / cleared (<a href="#flag-wait-note">note</a>)</td></tr>
       <tr><td><code>4C C7 char art</code></td><td><strong>teach a Hyper Art</strong>: inserts <code>art</code> into roster slot <code>char</code>'s learned list - the masters' lessons</td></tr>
       <tr><td><code>4C CA</code> / <code>CB</code> / <code>CC</code></td><td>script counter set / add / subtract</td></tr>
       <tr><td><code>4C CD</code></td><td>wait for the camera glide</td></tr>
@@ -232,7 +592,12 @@
     </tbody>
   </table>
   </div>
-  <p id="4c-d3-the-timed-flag-scheduler"><strong>The timed-flag scheduler</strong> <code>4C D3 expiry:u16 below:u16 duration:u32 threshold:u32</code> arms a countdown that lives in the save block. A per-tick consumer sets the expiry flag at zero and the below flag while under the threshold. Retail uses it for the two escape sequences: a collapsing dungeon and the Floating Castle. While the clock runs, the time left is shown at the top right as minutes, seconds and hundredths on a blue plate: white, then gold under thirty seconds, then red at zero. It is hidden while a conversation or a door holds the game, because the clock does not run then. Stopping the clock does not clear the below flag, which is the root of a traced <a href="../writeups/glitches/field-oddities.html">missing-encounters oddity</a>.</p>
+  <p id="flag-wait-note">In the two flag waits, the flag is flipped by a move-VM part the record itself just spawned (ext sub-op <code>0x1C</code> / <code>0x1D</code> in the scene's stager record), so the wait lasts as long as that part takes to reach it.</p>
+  <p>Those parts tick in the frame tail, not in the scene tick, so a headless driver that skips the tail leaves the wait to the cutscene timeline&rsquo;s anti-hang cap, and the record&rsquo;s tail never runs.</p>
+  <h3 id="escape-timers">Escape timers</h3>
+  <p id="4c-d3-the-timed-flag-scheduler">The timed-flag scheduler, <code>4C D3 expiry:u16 below:u16 duration:u32 threshold:u32</code>, arms a countdown that lives in the save block. A per-tick consumer sets the expiry flag at zero and the below flag while under the threshold. Retail uses it for the two escape sequences: a collapsing dungeon and the Floating Castle.</p>
+  <p>While the clock runs, the time left is shown at the top right as minutes, seconds and hundredths on a blue plate: white, then gold under thirty seconds, then red at zero. It is hidden while a conversation or a door holds the game, because the clock does not run then.</p>
+  <p>Stopping the clock does not clear the below flag, which is the root of a traced <a href="../writeups/glitches/field-oddities.html">missing-encounters oddity</a>.</p>
   <p><code>4C D2</code>, <code>D6</code> and <code>D7</code> all <em>advance</em> in retail. A VM that halts on them holds a cross-context record forever.</p>
   <p><code>4C D2 channel</code> seats a retired placement again, and the actor it seats is a fresh allocation: it draws the placement's own model from its header, untilted and with no face deformation, whatever the retired actor had been swapped to.</p>
 </section>
@@ -264,8 +629,10 @@
 
 <section class="doc-section" id="resolved-actor" data-doc="which-sub-ops-act-on-the-resolved-actor">
   <h2>Cross-context use</h2>
-  <p>Any <code>4C</code> op can carry a target id (<code>CC &lt;id&gt; ..</code>). The dispatcher looks the id up before the sub-op runs and swaps that actor in as the one the arm works on, so the sub-ops that touch an actor&rsquo;s own words land on the <em>named</em> actor: its scale, speed, height, tilt and head turn, heading, model, seat, tint, clip words, the copy of the player&rsquo;s spot, and the box test of where it stands. Sub-ops that work on the camera, the screen, the bag or the script&rsquo;s own flow ignore the target.</p>
-  <p>Door and switch records use this to stage the NPCs around them. At the Shadow Gate the gate&rsquo;s records hide Gi Delilas and grow him back in, tint him, and set Noa and Gala down on Vahn&rsquo;s spot; the inn counter in the Ancient Wind Cave turns its keeper&rsquo;s head. Talks do it too, in Rim Elm, the Fire Path and the Usha Research Center. The port&rsquo;s cutscene runner always ran such ops on the named actor; the door and talk runners ran them on their own record, so the NPC never hid, moved, tilted or looked anywhere. Both now hand them to the NPC.</p>
+  <p>Any <code>4C</code> op can carry a target id (<code>CC &lt;id&gt; ..</code>). The dispatcher looks the id up before the sub-op runs and swaps that actor in as the one the arm works on, so the sub-ops that touch an actor&rsquo;s own words land on the <em>named</em> actor: its scale, speed, height, tilt and head turn, heading, model, seat, tint, clip words, the copy of the player&rsquo;s spot, and the box test of where it stands.</p>
+  <p>Sub-ops that work on the camera, the screen, the bag or the script&rsquo;s own flow ignore the target.</p>
+  <p>Door and switch records use this to stage the NPCs around them. At the Shadow Gate the gate&rsquo;s records hide Gi Delilas and grow him back in, tint him, and set Noa and Gala down on Vahn&rsquo;s spot; the inn counter in the Ancient Wind Cave turns its keeper&rsquo;s head. Talks do it too, in Rim Elm, the Fire Path and the Usha Research Center.</p>
+  <p>In the port, the cutscene, door and talk runners all hand such an op to the named actor. Run on the record&rsquo;s own context, it would leave the NPC where it was.</p>
 </section>
 
 <section class="doc-section" id="port" data-doc="port-notes,evidence">
@@ -279,9 +646,11 @@
   <p>Every sub-op's body, arm address and width is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md" target="_blank" rel="noopener"><code>docs/subsystems/script-vm-menuctrl.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="script-vm.html">Field / event VM</a>
-    <a href="script-vm-internals.html">Script VM: internals</a>
+    <a href="script-vm.html">Field VM</a>
+    <a href="script-vm-internals.html">Script scheduling</a>
     <a href="field-locomotion.html#the-clip-base-and-the-settle-tail">Field locomotion</a>
+    <a href="script-vm-engagement.html">Engagement and target actors</a>
+    <a href="script-vm-decoding.html">Decoder and dump notes</a>
     <a href="motion-vm.html">Motion VM</a>
     <a href="inn.html">Inn</a>
     <a href="../formats/encounter.html#camera-region-table">Encounter and camera regions</a>

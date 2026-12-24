@@ -80,7 +80,7 @@ impl LegaiaRuntime {
         // same `SlotMachine::marquee` state the native window composes from.
         let marquee = self
             .slot_session()
-            .map(|m| (m.frame_marquee(), m.anticipation()));
+            .map(|m| (m.frame_marquee(), m.frame_anticipation()));
         let messages = self
             .minigame_art()
             .and_then(|a| a.slot_cabinet())

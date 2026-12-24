@@ -264,6 +264,8 @@ On the combo slot the move is worth about `8.3x` its value elsewhere plus one la
 
 The competitors run the same award routine off a pad word synthesised from the same chart. They differ from the human only by **kind**, which selects their row of the two [scoring tables](#scoring-tables). A CPU dancer therefore hits every note of its own lane, so its gauge rises and moves it to a higher lane. It receives the unweighted table bonus for each closed chain and uses its groovy moves on the disc's schedule. Its cadence is limited by the same latch as the human's plus the move clip it is playing, and only those: it presses again as soon as both allow, several times a beat.
 
+A rival that repeats its press while the window is open closes more chains than a player who presses once per note. On the retail qualifier chart, with no missed notes, the port ends at 960 and 864 for the rivals. The human ends at 448 with one press per note, 628 with three on-slot Triangles in lane 2 added, 796 with two presses per note four game frames apart, and 990 with both (`DanceGame::from_overlay`, stepped at the hall's frame delta of 3).
+
 The feed sits inside the award routine, so its schedule pauses while a move plays, but advances whatever the latch and the stock are. A triangle that is due while the latch is set is lost. The read is unbounded (`0x801D18DC..0x801D18F8`), so a free-play Disco King (kind `4`, past the table) reads on into the actor templates that follow it and spends at every combo slot. Free play's rivals copy the lead's gauge each frame and bank nothing (`0x801D1394..0x801D13BC`). A rival's spend arms the feedback window `DAT_801d5144` as the human's does.
 
 All of the Disco King's move clips are his own loop, so a judged press holds him for no time.
@@ -542,7 +544,7 @@ The hall draws its baked TMD colour words, with two retail steps on top:
 - **The light.** The light-source rows (group flags `0x10..=0x17`, [`shading.md`](shading.md)) shade through `NCCS` under the field light at `_DAT_8007B780..88`. The hall does not inherit the host scene's `4C 8A` light: the mode initialiser `FUN_8001DCF8` runs on the switch into the dance and stores the angle trio `(0x994, 0x8B4, -0x62C)` (`0x8001E0A4..0x8001E0C4`) and the back colour `0x202020` (`0x8001DE60`), and the `minigame_dance_retail_go_out` capture holds exactly those words *(disassembly + capture)*. The spotlight fixtures (clip `1`) are such rows: retail's packets carry per-corner colours from `0x1E` up, where an unlit bake leaves `0x80`.
 - **The raised cue.** A record with a cull radius or the farthest-corner flag draws with a bit in its colour word's top byte (the decoration sweep's `0x801F7898..0x801F78C8`), so the dispatcher `FUN_80043390` raises the low bit of the cue weight (`ori a2,a2,0x1` at `0x800433CC`). The far colour is the word's `0x808080` (`0x8007BB48` reads `0x808080` in the capture), so at weight `1` every channel above `0x80` draws one unit lower and the rest stay: retail's stage panel carries `0x8F` where the TMD bakes `0x90`, and `0xA0` / `0xF8` corners draw `0x9F` / `0xF7` *(capture: the go-out state's ordering table)*.
 
-**Port.** `dance_venue::venue_draw_colours` (and `venue_draw_flat_rgba` for a page's stream) applies both per draw, folding the light as a placed object's or a cell's (`VenueDraw::placed`) under `FieldLight::MODE_INIT`. The native window applies the raised cue in PSX mode only, as the field pass does; the browser pages bake the light and leave the cue out.
+**Port.** `dance_venue::venue_draw_colours` (and `venue_draw_flat_rgba` for a page's stream) applies both per draw, folding the light as a placed object's or a cell's (`VenueDraw::placed`) under `FieldLight::MODE_INIT`. The raised cue is a PSX-mode step, as in the field pass: the native window bakes it into the hall it stages for PSX mode, and the play page takes its clean bake through it (`dance_env_flat_rgba_cued`).
 
 ## Camera and scene staging
 
@@ -600,7 +602,7 @@ Both tracks open on pose 0, whose records are the entry's own stores, so the fir
 Poses 1 and 3 ease the eye back to `z = 0x1810`, which puts it on the audience side of the stage-entrance curtain (the two-panel placed prop at `(0x1800, 0, 0x2F60)`, bound to clip 4). A live qualifier run reproduces the track value for value and shows the stage clear through the pull-back: the curtain never reaches the frame. Two retail rules keep it out, and the port applies both:
 
 - **NCLIP (back-face rejection).** The hall is drawn by the field render path (the decoration pass under game mode `0x19`, the placed actors through the prim dispatcher `FUN_80043390`). The placed actors' colour words read `0x40808080` in a live capture - no double-sided bit - so their back faces are rejected. Port: `camera_frame::nclip_cull_mode` arms for `SceneMode::Dance`.
-- **The GPU's polygon-size limit.** The GPU skips any polygon whose corners lie more than `1023` pixels apart horizontally or `511` vertically, and the prim leaves do no clipping of their own. From just behind the curtain every one of its quads is that wide. Port: `dance_venue::psx_gpu_visible_indices` (the GTE projection with its divide saturation and screen-XY clamp, then the span test).
+- **The GPU's polygon-size limit.** The GPU skips any polygon whose corners lie more than `1023` pixels apart horizontally or `511` vertically, and the prim leaves do no clipping of their own. From just behind the curtain every one of its quads is that wide. Port: `dance_venue::psx_gpu_visible_indices` (the GTE projection with its divide saturation and screen-XY clamp, then the span test). A frame scored against a PCSX-Redux capture takes that emulator's own limit, which rejects a quad whole ([the polygon-size limit](renderer/limits.md#the-gpu-polygon-size-limit)): `pcsx_gpu_visible_indices`.
 
 **Port.** `DanceCameraTrack` (`from_overlay` for the tables, `dance_camera_ease_table` for the ease, `tick` for the block), held by the run (`DanceGame::advance_camera` / `camera_pose`), plus `dance_venue::venue_camera_at` for the field-frame pose. `sync_dance_venue` advances it by the hall's delta on each staged frame the world's dance tick ran a game frame on (`MinigameState::dance_hall_frame`), on the native window and the browser play page; the minigames page steps it on the same cadence (`DanceGame::ran_game_frame`).
 
@@ -690,7 +692,7 @@ The cyclers follow one leader through op `0x20`. The overlay installs `FUN_801D3
 
 Arm `1` with `-200` on record `2`'s first frames is why the hall opens dark: `minigame_dance_retail_ready` holds that leader at `H 96, V -200` on gate `25` at banner counter `72`, and every follower reads the same.
 
-The tree runs at the hall's frame step, `DAT_1F800393 = 3` in every parked dance state. State `1` is a game tick ahead of the first READY run, so a part's gate reads one past the banner's run count.
+The tree runs at the hall's frame step, `DAT_1F800393 = 3` in every parked dance state. State `1` is a game tick ahead of the first READY run, so a part's gate reads one past the banner's run count. A hall staged over a count-in already under way is owed one tick for each run its banner has made.
 
 Port: `World::stage_dance_ambient` moves the walked-in scene's ambient seat aside and installs the hall's, `World::step_dance_ambient` repaints the hall's own VRAM (the native window's venue copy, the page's `play_mg_dance_ambient_step`), and `MoveVmHostImpl::ext_20` carries arms `0` and `1` while the seat is the hall's. The walked-in scene's VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out.
 
@@ -702,7 +704,9 @@ A follower's loop sets how far it can be behind the leader. Most run `20 0 _, 09
 
 The init loads the art pack only with the field-entry word `_DAT_8007B8B8` clear (`lw` at `0x801CF190`, `bne` at `0x801CF198`, `jal 0x8002541C` at `0x801CF1A0`). A door entry has the word up, so the hall uses the VRAM contents that `koin3` left, and the tree's op `0x2C`s capture their cells from there. `koin3` runs cyclers on the same cells, so what they capture is whatever strobe the field last painted, not the disc's palette. In the three retail count-in states the floor's captured entries read `0xB484, 0xB4A3, 0xB483` where the disc's palette has `0x99F4, 0x95B4, 0x95D4`: the disc's orange floor, turned to blue and darkened. Every later hue the hall shows is a rotation of that paint, so the hall's colours depend on the frame the player left the field on.
 
-Port: `World::carry_walked_in_cells`, called by both hosts just before `stage_dance_ambient`, copies each cell the walked-in scene's cyclers paint into the hall's VRAM. The rest of the hall's VRAM stays the venue build's. The same call copies the drop shadow's boot-resident blob and palette, which the venue build does not hold. Retail's VRAM also carries a white-keyed `64 x 128` block at `(384, 128)` the port's does not.
+The orange sign over the back wall carries over the same way. Its texels are the strip `(0x280, 0, 8, 0x100)`, which both `koin3` and the hall turn in place, so its phase in the hall counts the time spent on the casino floor too. The hall's record turns it `2` rows a vsync on two game ticks out of every four.
+
+Port: `World::carry_walked_in_cells`, called by both hosts just before `stage_dance_ambient`, copies each cell the walked-in scene's cyclers paint into the hall's VRAM, and each strip its mode-4 [scrollers](field-ambient-fx.md#the-vram-rect-scroller-render-mode-4) turn. The rest of the hall's VRAM stays the venue build's. The same call copies the drop shadow's boot-resident blob and palette, which the venue build does not hold. Retail's VRAM also carries a white-keyed `64 x 128` block at `(384, 128)` the port's does not.
 
 ### Stage lamps
 
@@ -1048,4 +1052,4 @@ The `Chicken!!` cell has no spawner. The cell exists in the art: PROT 1230 entry
 
 ## See also
 
-[Cheats](../reference/cheats.md) · [Move-table VM](move-vm.md) · [Actor / sprite VM](actor-vm.md) · [Tile-board grid](tile-board.md) · [Host drift](../tooling/host-drift.md)
+[Cheats](../reference/cheats.md) · [Move-table VM](move-vm.md) · [Window-widget VM](actor-vm.md) · [Tile-board grid](tile-board.md) · [Host drift](../tooling/host-drift.md)

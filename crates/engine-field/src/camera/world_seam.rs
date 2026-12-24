@@ -100,6 +100,11 @@ pub trait CameraWorld {
     /// (`FrameClock::credited_frames`), which is what the mover's clock
     /// reads.
     fn credited_frames(&self) -> u64;
+    /// Whether the field's load still holds the frame
+    /// (`World::field_init_hold`): the scene stands and nothing of it runs.
+    fn field_load_held(&self) -> bool {
+        false
+    }
     /// Take whether the op-`0x45` glide being routed was staged by a context
     /// the frame's actor-list walk has no node after
     /// ([`crate::camera_rig::CameraRig::glide_arm_after_walk`]): its mover,

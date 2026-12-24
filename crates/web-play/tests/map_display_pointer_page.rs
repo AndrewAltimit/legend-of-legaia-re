@@ -127,9 +127,9 @@ fn the_page_draws_the_map_display_pointer() {
          mesh {baked_verts} vertices"
     );
 
-    // The display reads the pad once a frame, five vsyncs apart: hold the
-    // press across one.
-    for _ in 0..5 {
+    // The display reads the pad once a frame, five or six vsyncs apart: hold
+    // the press across one.
+    for _ in 0..6 {
         frame(&mut rt, PadButton::Circle.mask());
     }
     for _ in 0..200 {

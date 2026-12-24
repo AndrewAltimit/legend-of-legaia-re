@@ -165,6 +165,7 @@ impl Renderer {
         self.frame_ring_next.set(0);
         let (w, h) = self.target_size();
         self.depth_view = create_depth_view(&self.device, w, h);
+        self.prefer_look();
     }
 
     /// The native target's size, when one is set.
@@ -403,7 +404,7 @@ impl Renderer {
         for t in ring.iter() {
             copy_frame(&mut enc, &native.texture, t, native);
         }
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 
     /// The frame a persisting frame builds on, the one
@@ -428,7 +429,7 @@ impl Renderer {
                 label: Some("frame ring load"),
             });
         copy_frame(&mut enc, oldest, dest, native);
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 
     /// The presented frame takes the oldest slot of the ring.
@@ -447,7 +448,7 @@ impl Renderer {
                 label: Some("frame ring store"),
             });
         copy_frame(&mut enc, &native.texture, slot, native);
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
         self.frame_ring_next.set((next + 1) % ring.len());
     }
 
@@ -503,7 +504,7 @@ impl Renderer {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("native present pass"),
             });
             rp.set_viewport(x, y, w, h, 0.0, 1.0);
             rp.set_pipeline(if self.scanout_15bit() {
@@ -515,7 +516,7 @@ impl Renderer {
             rp.set_bind_group(1, &self.uniforms_bg, &[]);
             rp.draw(0..4, 0..1);
         }
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 }
 

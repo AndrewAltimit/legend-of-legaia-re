@@ -1,5 +1,7 @@
 # Battle subsystem
 
+Battles are turn-based. In each round the player picks a command for every party member, then every living combatant acts in turn, in an order drawn from speed plus a random amount. A battle passes through six stages: the encounter picks a formation; the field picture breaks apart while the models and music load; the camera introduces the monsters; the command menu collects the round's commands; the action state machine plays them one at a time; and the results screen pays out and returns to the field. The commands and actions repeat every round until one side has nobody standing or the party escapes.
+
 A battle runs on two bodies of code. The static executable `SCUS_942.54` holds the scene loader, the routine that places the combatants, the monster and party-file loaders and the per-frame actor passes. The **battle overlay** (extraction PROT entry 0898, loaded at RAM `0x801CE818`) holds the command menu, the action state machine, the HUD and the effect code. The town overlay loads at the same address, so only one of the two is in memory at a time. Both bodies of code work on one battle context struct and an eight-slot table of actor pointers.
 
 This page describes how a battle loads and the records it works on, and links to the page for each other battle topic. Store-by-store evidence, the measured heap ledger and captured values are on [`battle-internals.md`](battle-internals.md). The Rust port runs the same sequence, from battle entry through the command ring, the action state machine and the rewards to the return to the field, on the native window and the browser play page.
@@ -504,7 +506,8 @@ The persistent party record: stride `0x414` per character at `0x80084708 + n*0x4
 | `+0xF4..+0x100` | "Active abilities" 16-byte block, ORed into the global mask `0x80074358..0x80074368`. |
 | `+0x104..+0x10E` | HP / MP / AP as `(max, cur)` u16 pairs: maxima at `+0x104` / `+0x108` / `+0x10C`, currents at `+0x106` / `+0x10A` / `+0x10E`. AP is the arts gauge; the AGL stat is the adjacent `+0x110` / `+0x122`. |
 | `+0x110..+0x11A` | Stat maxima capped by the aggregator (`+0x110` at `280`, `+0x112..+0x11A` at `999`). |
-| `+0x11C..+0x122` | Six stat bytes, raised by small deltas on level-up. |
+| `+0x11C..+0x12C` | Recorded values, u16 each: maximum HP / MP / AP (`+0x11C` / `+0x11E` / `+0x120`), then AGL, ATK, UDF, LDF, SPD, INT (`+0x122..+0x12C`). A level-up raises them; the aggregator rebuilds `+0x104..+0x11A` from them. |
+| `+0x12E` | Status word, mirrored from actor `+0x16E`. |
 | `+0x130` | Displayed character level ([`save-record.md`](../formats/save-record.md#0x130-is-the-displayed-character-level)). |
 | `+0x13C` | Spell-list count. |
 | `+0x13D..+0x160` | Spell ids (up to 36). |
@@ -592,6 +595,8 @@ The same tint triple is what a landing hit stamps on the struck actor. The melee
 **3. Per-encounter boss hooks.** Gated on the formation cell `DAT_8007BD0C` for boss ids `0x8A` / `0xA7` / `0xAA` / `0xB4` (138 / 167 / 170 / 180). Each arm applies hand-written camera, pose and scale overrides to the first monster actor. The `0x51EB851F` multiply is a fixed-point divide by 50 (the Spirit value is clamped to 50 first), and `0x1F80 - frame*0x12` is a triangular ramp written to `+0x1BA` with row 2 of `0x8007BE60` set to flags `6` (spin and shrink in place) for Jette's arm.
 
 Dohati's arm (`0x8A`, `0x8004D43C..0x8004D530`) ties the body to its Spirit gauge. The arm clamps the first monster seat's `+0x170` to `0x32`, then, outside the summon band `0x32..=0x3B`, writes the render node's scale `+0x72 = 0x800 + (g << 11) / 50`, the loaded record's size class `+0x1F = 0x18 + (g << 3) / 50` and the node's radius `+0x58 = 0x300 + (g << 8) / 50`. Dohati therefore starts at half size and reaches his authored size at a full gauge. The framing depth, the range check and the distance the party keeps from him all scale with it. `battle_dohaty_dohati_strike` reads gauge `8`, scale `0x947`, size `25`, radius `0x328`. Port: `battle_impact_fx::dohati_growth`, `World::tick_dohati_growth`.
+
+The sweep follows the actors' anim ticks, so a hook reads what this pass's hits left. A hit that raises Dohati's gauge grows him on the pass it lands. Port: `World::tick_battle_anim_pass`, behind the node ticks (`capture`: `battle_dohaty_party_noa_1243_vs_138_m138`'s body pair stands at the grown scale on the flinch's first pass).
 
 **4. CLUT status recolour.** For actors with status bit `0x04` (Stone, latched through `+0x220`) or bits `0x08` / `0x10` / `0x20` (latched through `+0x221..+0x223`), it recolours the actor's **240-entry palette row**, not its texels.
 The latches start at `1` (battle seating `FUN_800513F0`) and the pass clears each one when it runs; a cure that finds any of `0x3C` in the word calls `FUN_8005133C`, which uploads the pristine row back from `ctx[+0x894]` and sets all four latches to `1` again (the applier at `0x80040EA8` / `0x80040FCC`; Vera, Orb, Spoon, Horn and the fatal-decision module have their own copies). It stages through `ctx[+0xE34]` and uploads a 1-pixel-tall rect; each party actor owns VRAM CLUT row `481 + slot` (rows `481..=483`; monster rows start at `484`). Stone averages the three BGR555 channels into a grey (`l = (r+g+b) >> 2`, clamped to 31).

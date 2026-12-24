@@ -121,7 +121,7 @@ fn tile_board_world() -> World {
 #[cfg(test)]
 fn full_test_catalog() -> legaia_engine_menus::items::ItemCatalog {
     use legaia_engine_battle_vm::status_effects::StatusKind;
-    use legaia_engine_menus::items::{ItemCatalog, ItemEffect, ItemEntry, StatBoostTarget};
+    use legaia_engine_menus::items::{ItemCatalog, ItemEffect, ItemEntry};
     let mut c = ItemCatalog::new();
     let mut add = |id, name, effect, b, f| {
         c.insert(ItemEntry {
@@ -150,26 +150,6 @@ fn full_test_catalog() -> legaia_engine_menus::items::ItemCatalog {
         "Revive",
         ItemEffect::Revive { factor: 128 },
         true,
-        true,
-    );
-    add(
-        0x0E,
-        "Attack Up",
-        ItemEffect::StatBoost {
-            target: StatBoostTarget::Attack,
-            delta: 1,
-        },
-        false,
-        true,
-    );
-    add(
-        0x0F,
-        "HP Up",
-        ItemEffect::StatBoost {
-            target: StatBoostTarget::HpMax,
-            delta: 10,
-        },
-        false,
         true,
     );
     add(
@@ -389,6 +369,7 @@ mod item_bag_steal;
 mod item_held_query;
 mod live_battle;
 mod locomotion;
+mod map_display_frames;
 mod minigames;
 mod model_rebind;
 mod monster_flee_disc;

@@ -60,7 +60,7 @@ pub use seq_events::{
     restart_channel, run_handler_tail, start_channel, stop_channel,
 };
 pub use seq_slots::{SeqResourceSlot, SeqResourceTable};
-pub use sequencer::Sequencer;
+pub use sequencer::{PumpClock, Sequencer};
 pub use sfx::{
     CueDispatch, PendingCue, SfxBank, SfxEntry, SfxFireBatch, SfxScheduler, VoiceAttr,
     classify_cue, key_on_voice_attr, voice_clip_span,
@@ -844,12 +844,20 @@ impl StreamResampler {
         self.sequencer_paused = paused;
     }
 
-    /// Put the attached sequencer back on its first event, keying off what
-    /// it had sounding - retail's re-attach, whose `FUN_800628F0` resets the
-    /// sequence's read cursor to its start before it sets the play flag.
-    fn rewind_sequencer(&mut self) {
+    /// Close the gate as a stop does: the attached sequencer back at its
+    /// start whole, tempo and channels included ([`Sequencer::restart`]).
+    fn stop_sequencer(&mut self) {
         if let Some(seq) = self.sequencer.as_mut() {
             seq.restart(&mut self.spu);
+        }
+        self.sequencer_paused = true;
+    }
+
+    /// Put the attached sequencer's read position back on its first event and
+    /// nothing else ([`Sequencer::replay`]).
+    fn replay_sequencer(&mut self) {
+        if let Some(seq) = self.sequencer.as_mut() {
+            seq.replay();
         }
     }
 
@@ -866,6 +874,21 @@ impl StreamResampler {
         self.detach_at_silence = true;
         self.fade_target = 0.0;
         self.fade_step = self.master_fade.max(1e-3) / samples as f32;
+    }
+
+    /// The field init's close on a score its ramp has already brought down:
+    /// the source is closed and every voice is reset with it (`FUN_80064BD0`
+    /// at `0x801D717C`: volume zero, release rate zero, key-off, and the
+    /// record's owner set to `0xFF`, so the next score adopts no tail). The
+    /// CD-XA stream has lost the drive to the map read. The reset does not
+    /// touch the reverb work area, so the wet tail rings out.
+    ///
+    /// PORT: FUN_80064BD0
+    fn close_ramped_down(&mut self) {
+        self.detach_sequencer();
+        self.tails = sequencer::TailRecords::none();
+        self.spu.cut_voices((1 << spu::NUM_VOICES) - 1);
+        self.xa = None;
     }
 
     /// Drop the active sequencer, closed ([`Sequencer::close`]).

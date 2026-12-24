@@ -623,12 +623,13 @@ impl BattleLinkClass {
 /// The packets one battle body's draw links, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyLink {
-    /// Its after-images (`jal 0x80049348` at `0x80048254`).
+    /// Its after-images (`jal 0x80049348` at `0x80048254`), the first of them
+    /// ([`battle_ghost_link_rank`]).
     Ghosts = 0,
     /// The body (`jal 0x80048A08` at `0x800482F8`).
-    Body = 1,
+    Body = 4,
     /// Its ground shadow, the disc that draw builds last.
-    Shadow = 2,
+    Shadow = 5,
 }
 
 /// The link rank of one seat's `part`. The bodies' list draws a seat at a time
@@ -639,7 +640,14 @@ pub enum BodyLink {
 ///
 /// REF: FUN_800480D8, FUN_80049348, FUN_80048A08
 pub fn battle_body_link_rank(seat: usize, part: BodyLink) -> u32 {
-    BattleLinkClass::Body.rank() + 1 + 3 * (seat as u32).min(0x5000) + part as u32
+    BattleLinkClass::Body.rank() + 1 + 6 * (seat as u32).min(0x2800) + part as u32
+}
+
+/// The link rank of a seat's `nth` after-image: each is a whole body draw, so
+/// where a host draws its textured and untextured halves as two meshes the
+/// pair takes a rank of its own.
+pub fn battle_ghost_link_rank(seat: usize, nth: usize) -> u32 {
+    battle_body_link_rank(seat, BodyLink::Ghosts) + (nth as u32).min(BodyLink::Body as u32 - 1)
 }
 
 /// The ordering-table shift byte `0x1F8003A4` on the field: `3` in every

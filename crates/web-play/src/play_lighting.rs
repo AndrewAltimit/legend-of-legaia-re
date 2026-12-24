@@ -101,15 +101,28 @@ impl LegaiaRuntime {
         };
         if let (Some(f), Some(res)) = (self.field.as_ref(), self.res()) {
             let mut samples = Vec::new();
-            let mut per_mesh: std::collections::HashMap<usize, Vec<sl::EmitterSample>> =
+            let mut per_mesh: std::collections::HashMap<(usize, u8), Vec<sl::EmitterSample>> =
                 std::collections::HashMap::new();
             for d in f.terrain.iter().chain(&f.placements) {
-                let em = per_mesh.entry(d.res_tmd).or_insert_with(|| {
+                let em = per_mesh.entry((d.res_tmd, d.anim_id)).or_insert_with(|| {
                     let Some(rtmd) = res.tmds.get(d.res_tmd) else {
                         return Vec::new();
                     };
-                    let (mut mesh, flat) =
-                        legaia_engine_scene::scene_assembly::build_hybrid_env_mesh(rtmd, &res.vram);
+                    // A prop its clip poses is lit where its rest pose
+                    // draws it, as the native upload takes it.
+                    let pose = (d.anim_id != 0)
+                        .then(|| self.frame0_bone_offsets(d.anim_id, d.res_tmd))
+                        .flatten();
+                    let (mut mesh, flat) = match &pose {
+                        Some(o) => {
+                            legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed(
+                                rtmd, o,
+                            )
+                        }
+                        None => legaia_engine_scene::scene_assembly::build_hybrid_env_mesh(
+                            rtmd, &res.vram,
+                        ),
+                    };
                     let hit = sl::tag_emissive_hybrid(&rtmd.raw, &mut mesh, &flat, &res.vram);
                     let mut em = sl::hybrid_mesh_emitters(
                         &mesh.positions,

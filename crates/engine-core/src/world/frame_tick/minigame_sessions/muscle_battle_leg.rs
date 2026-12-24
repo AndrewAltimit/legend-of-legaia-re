@@ -142,6 +142,14 @@ impl World {
         self.audio.battle_bgm = battle_bgm;
         self.battle.active_formation = Some(seated);
         self.minigames.muscle_leg_in_battle = true;
+        // The hub hands over on a frame of step 2 (`0x1F800393` through mode
+        // `0x14`), so the sweep's first pass runs on it and the stage loader
+        // is owed on the pass a field fight of that step reaches it
+        // (`World::arm_battle_load`).
+        if self.toggles.battle_opening_frame_cost && self.toggles.battle_sm_frame_cadence {
+            self.battle.opening_first_step =
+                Some(legaia_engine_battle_vm::battle_cam_script::ENTRY_FIRST_PASS_STEP);
+        }
     }
 
     /// The battle exit of a leg (called by [`World::finish_battle`] once the

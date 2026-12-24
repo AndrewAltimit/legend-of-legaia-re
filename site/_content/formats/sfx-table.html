@@ -1,8 +1,27 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; SFX descriptor table</div>
   <h1>Sound-effect descriptor table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Each sound effect has an id. A 100-row table in the main executable holds one 8-byte row per id. A row gives an instrument in a loaded <a href="vab.html">VAB</a> sound bank, the number of hardware voices, and a category that selects which of four open banks is used. This page covers the table, the choice of bank, and how a cue is queued and assigned to voices.</p>
+  <p class="lede">Each sound effect has an id. A 100-row table in the main executable holds one 8-byte row per id. A row gives an instrument in a loaded <a href="vab.html">VAB</a> sound bank, the number of hardware voices, and a category that selects which of four open banks is used. This page covers the table and the choice of bank.</p>
 </header>
+
+<section class="doc-section" id="cursor-sound">
+  <h2>Example: the cursor sound</h2>
+  <p>When the cursor of a menu moves, the menu code asks for sound <code>0x21</code>. It does not know which recording that is. The row with that number does:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The eight bytes of cue 0x21, the cursor sound: instrument 0, second sound, note 61, one voice, bank 0.">
+      <text class="dg-sub dg-start dg-code" x="14" y="28">+0</text><rect class="dg-node" x="60" y="8" width="130" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="74" y="28">00</text><text class="dg-label dg-start" x="210" y="28">instrument 0 of the sound bank</text><text class="dg-sub dg-start dg-code" x="14" y="65">+1</text><rect class="dg-node" x="60" y="45" width="130" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="74" y="65">01</text><text class="dg-label dg-start" x="210" y="65">its second sound</text><text class="dg-sub dg-start dg-code" x="14" y="102">+2</text><rect class="dg-node" x="60" y="82" width="130" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="74" y="102">3d</text><text class="dg-label dg-start" x="210" y="102">note 61</text><text class="dg-sub dg-start dg-code" x="14" y="139">+3</text><rect class="dg-node" x="60" y="119" width="130" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="74" y="139">01</text><text class="dg-label dg-start" x="210" y="139">one voice</text><text class="dg-sub dg-start dg-code" x="14" y="176">+4</text><rect class="dg-node-accent" x="60" y="156" width="130" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="74" y="176">00</text><text class="dg-label dg-start" x="210" y="176">bank 0, the menu sounds, loaded at boot</text><text class="dg-sub dg-start dg-code" x="14" y="213">+5</text><rect class="dg-node" x="60" y="193" width="130" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="74" y="213">00 00 00</text><text class="dg-label dg-start" x="210" y="213">always zero</text>
+    </svg>
+    <figcaption>Row <code>0x21</code> of the table, at <code>0x5FAA0</code> of <code>SCUS_942.54</code>.</figcaption>
+  </figure>
+  <ul class="bullets dg-alt-narrow">
+    <li><code>+0</code>: <code>00</code>, instrument 0 of the sound bank.</li>
+    <li><code>+1</code>: <code>01</code>, its second sound.</li>
+    <li><code>+2</code>: <code>3d</code>, note 61.</li>
+    <li><code>+3</code>: <code>01</code>, one voice.</li>
+    <li><code>+4</code>: <code>00</code>, bank 0, the menu sounds, loaded at boot.</li>
+  </ul>
+  <p>The last byte is the important one. Several sound banks are in memory at the same time, and it says which of them the instrument is in. The confirm sound, <code>0x20</code>, is the same row with sound 0 and note 60. You can play the sounds from your own disc on the <a href="../media.html">media page</a>.</p>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -29,7 +48,7 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+4</span><span class="bm-name">id category</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+5</span><span class="bm-name">zero</span><span class="bm-size">3 B</span></div>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Name</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0</code></td><td>u8</td><td><code>p</code></td><td>Program / VAG index: selects the bank's program-attribute entry (the instrument)</td></tr>
@@ -69,7 +88,7 @@
 
   <h3 id="ids-above-0x200">Ids <code>0x200</code> and above</h3>
   <p>Both readers resolve the gate's other arm out of the sound subsystem's <strong>current-bundle</strong> slot <code>_DAT_8007B8D0</code>. The row layout is the one above.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Cue id</th><th>Descriptor address</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td><code>&lt; 0x200</code></td><td><code>DAT_8006F198 + id*8</code></td><td>the static table (<code>table + id*8</code>)</td></tr>
@@ -81,7 +100,7 @@
     <li><code>FUN_80016B6C</code> (<code>0x80016C24..0x80016CB0</code>) does the same, then prints the <code>setbl</code> line off <code>+0..+4</code>.</li>
   </ul>
   <p>The slot points at the most recently loaded bundle:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Context</th><th>Occupant</th><th>Set by</th></tr></thead>
     <tbody>
       <tr><td>Field</td><td>the <strong>scene's own record 0</strong> of its prescript bundle, sized per scene (jou reserves 96 rows and fills 40; rugi carries 21)</td><td><code>FUN_8001F7C0</code> at <code>0x8001F864</code>, on every field load</td></tr>
@@ -102,7 +121,7 @@
     <p class="callout-title">SFX bank and music bank</p>
     <p>"The SFX bank is the scene's music VAB" is true only of slot 1, and no descriptor keys slot 1.</p>
   </aside>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Category / slot</th><th>Descriptors</th><th>Bank</th><th>Typical cues</th><th>Loaded by</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td>16</td><td>System bank, <strong>PROT 0868</strong> (resident)</td><td>Shared UI: <code>0x1A</code>, confirm <code>0x20</code>, cursor <code>0x21</code>, buzz <code>0x23</code>, cancel <code>0x37</code></td><td>boot</td></tr>
@@ -156,7 +175,7 @@
   <h3 id="slot-loaders">PROT entries and slots</h3>
   <p>A bank reaches a slot through one call pair. <code>FUN_8001FC00(raw_toc_index, category, buf, append, len)</code> streams the entry into a staging buffer; <strong><code>FUN_8001E54C(category, buf, len)</code></strong> installs it.</p>
   <p>The installer indexes the same mixer record (<code>0x80091508 + category*12</code>), takes the header buffer from <code>+0</code> and the VAB slot from <code>+8</code>, and walks the chunk list. Chunk type <code>1</code> / <code>3</code> goes to <code>FUN_8002630C</code> &rarr; <code>FUN_80068D34</code> (<code>SsVabOpenHead</code>, sticky, SPU address from the per-slot table at <code>0x800917B0</code>) &rarr; <code>FUN_80069170</code> (<code>SsVabTransBody</code>).</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Slot</th><th>Filler</th><th>Call site</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td>PROT 0868</td><td>resident system bank</td></tr>
@@ -193,194 +212,10 @@
   <p>Port: <code>legaia_engine_core::world::side_band_bank_for_request</code>. Both hosts stage the resolved bank in the free tail of the BGM region while the world is in a field-family mode, through the shared residency kernel <code>legaia_engine_audio::bgm_tail</code> (<a href="../subsystems/audio.html#banks">audio &sect; banks</a>). A slot-6 side-band bank is staged in the shared slot-2 / slot-6 region instead.</p>
 </section>
 
-<section class="doc-section" id="slot-residency">
-  <h2>Open slots</h2>
-  <p>Several slots share one region of sound RAM, and each game mode refills the shared region with its own bank.</p>
-  <h3 id="aliased-slots">Shared sound RAM</h3>
-  <p><code>FUN_8001D424</code> assigns the mixer records' header buffers from one base, and four pairs share one: records <code>0</code>/<code>10</code>, <code>1</code>/<code>5</code>, <code>2</code>/<code>6</code>, <code>8</code>/<code>11</code>. <code>FUN_800265E8</code> installs the per-slot SPU addresses at <code>0x800917B0</code>:</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Slot pair</th><th>SPU base</th><th>Gap to the next base</th><th>Bank's VAG bodies</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code> / <code>10</code></td><td><code>0x1010</code></td><td class="num">61 440</td><td>PROT 0868 - 59 136</td></tr>
-      <tr><td><code>1</code> / <code>5</code></td><td><code>0x10010</code></td><td class="num">143 360</td><td>current BGM bank</td></tr>
-      <tr><td><code>2</code> / <code>6</code></td><td><code>0x33010</code></td><td class="num">184 320</td><td>PROT 0869 - 188 128 / PROT 0876 - 174 192</td></tr>
-      <tr><td><code>3</code></td><td><code>0x60010</code></td><td class="num">20 480</td><td>side-band bank</td></tr>
-      <tr><td><code>4</code> / <code>7</code></td><td><code>0x65010</code></td><td class="num">30 720</td><td><code>monster.snd</code> A</td></tr>
-      <tr><td><code>8</code></td><td><code>0x6C810</code></td><td class="num">10 240</td><td><code>monster.snd</code> B</td></tr>
-      <tr><td><code>11</code></td><td><code>0x6F010</code></td><td class="num">69 616</td><td>PROT 0889 - 19 344</td></tr>
-    </tbody>
-  </table></div>
-  <p>The field bank (slot 6) and the class-2 battle bank (slot 2) occupy the <strong>same physical SPU region</strong>, used by two categories in two modes, so they are never resident together. Neither are BGM slot 1 and its alias 5.</p>
-  <p>Nothing enforces these sizes. A bank larger than its gap overruns the next base, which is legal while that neighbour is closed. PROT 0869 overruns the region below slot 3 by 3 808 bytes, and the largest <code>music_01</code> bank is nearly three times slot 1's gap.</p>
-  <p>The per-bank open-state array <code>_DAT_801CE368</code> (<code>0</code> free, <code>1</code> open) takes two shapes across the catalogued save states:</p>
-  <div class="table-wrap"><table class="narrow">
-    <thead><tr><th>Game mode</th><th>Slots open</th></tr></thead>
-    <tbody>
-      <tr><td><code>1</code> / <code>2</code> / <code>3</code> / <code>0x11</code> (field family)</td><td><code>0</code>, <code>1</code>, <code>3</code>, <code>6</code> (+ <code>5</code>)</td></tr>
-      <tr><td><code>0x0F</code> (battle)</td><td><code>0</code>, <code>1</code>, <code>2</code>, <code>7</code> (+ <code>5</code>, <code>8</code>)</td></tr>
-    </tbody>
-  </table></div>
-  <p>Slot 2 is never open in the field and slot 6 never in battle. Slot 11 is open in none of them: the reward path loads it after the point those states were taken.</p>
-
-  <h3 id="one-region-per-mode">Slots 2 and 6</h3>
-  <p>Every mode's initialiser refills the shared region with its own bank, and one latch (<code>0x8007BAFC</code>, also addressed as <code>gp+0x7E4</code>) decides whether the field bank needs reloading. The table is read off every <code>FUN_8001FC00</code> / <code>FUN_8001E54C</code> pair, every <code>FUN_8001FF58</code> (VAB close) call, and the latch's three writers.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Step</th><th>Site</th><th>Effect on slots 2 / 6</th></tr></thead>
-    <tbody>
-      <tr><td>field init</td><td><code>FUN_801D6704</code> <code>0x801D684C..0x801D68B8</code>, <code>0x801D6FF4..0x801D7048</code> (PROT 0897)</td><td>closes <code>2</code>, <code>7</code>, <code>8</code>, <code>11</code>; loads PROT 0876 into <code>6</code> and sets the latch, only while the latch is clear</td></tr>
-      <tr><td>battle mode init</td><td><code>FUN_8001DCF8</code> <code>0x8001DF74..0x8001DFC0</code>, next mode <code>0x14</code></td><td>closes <code>6</code> and <code>3</code>, clears the latch</td></tr>
-      <tr><td>battle scene loader</td><td><code>FUN_800520F0</code> <code>0x80052378..0x800523AC</code></td><td>loads PROT 0869 (or 0875) into <code>2</code></td></tr>
-      <tr><td>minigame warp</td><td><code>FUN_80025980</code> <code>0x800259A4</code> (<code>sw zero,0x7e4(gp)</code>)</td><td>clears the latch, closes nothing</td></tr>
-      <tr><td>minigame overlay init</td><td>the slot table above</td><td>loads the minigame's bank into <code>2</code></td></tr>
-      <tr><td>side-band teardown</td><td><code>FUN_801D8450</code> (field-VM op <code>0x36</code> sub <code>3</code>)</td><td>closes <code>6</code>, clears the latch</td></tr>
-      <tr><td>side-band request <code>&ge; 3000</code></td><td><code>FUN_800243F0</code></td><td>streams a <code>vab_01</code> bank into <code>6</code>, latch untouched</td></tr>
-    </tbody>
-  </table></div>
-  <p>Read as states, the region is in one of four:</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>State</th><th>Region holds</th><th>Leaves by</th></tr></thead>
-    <tbody>
-      <tr><td>Field</td><td>slot 6 open (PROT 0876), latch set</td><td>a scene change (no reload, stays); mode <code>0x14</code> init to Battle; a warp to Minigame; op <code>0x36</code> sub 3 to Closed</td></tr>
-      <tr><td>Battle</td><td>slot 2 open (PROT 0869 / 0875), slot 6 closed</td><td>the next field init, which reloads 0876</td></tr>
-      <tr><td>Minigame</td><td>slot 2 = the minigame's bank, slot 6's header stale</td><td>the next field init, which reloads 0876</td></tr>
-      <tr><td>Closed</td><td>slot 6 closed, latch clear</td><td>the next field init</td></tr>
-    </tbody>
-  </table></div>
-  <p>The field bank therefore stays loaded across a field-to-field scene change. After a battle, minigame or teardown it is absent until the next field init reloads it. The world map is the field overlay's own subsystem and takes the same init.</p>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Closed slots</p>
-    <p>The drainer tests the mixer record's <code>+0xB</code> enable byte and skips the cue when it is zero (<code>lb v0,0xb(v1)</code> / <code>beq v0,zero</code> at <code>0x80016CE4..0x80016CEC</code>), and <code>FUN_8001FF58</code> zeroes that byte on close. A category-6 cue in battle and a category-2 cue in the field make no sound.</p>
-    <p>That also makes <code>FUN_80035BD0(0)</code>, which the field and menu overlays call before a push, a cancel in those modes: descriptor <code>0x00</code> is category 2.</p>
-  </aside>
-  <h4 id="minigame-residency">Minigames</h4>
-  <p>The battle mode init's close arm is keyed on the <strong>mode word</strong>, not its argument: <code>FUN_8001DCF8</code> reads <code>0x8007B83C</code> and runs the arm only when it holds <code>0x14</code> (<code>0x8001DF74..0x8001DF80</code>). A minigame overlay calls it under <code>0x18</code>, so the arm is skipped. After the overlay's own slot-2 load, both slots are enabled over the one region, with slot 6's header (PROT 0876's) over slot 2's samples.</p>
-  <p>Retail captures pin this (<a href="../subsystems/audio.html">audio</a>):</p>
-  <ul class="bullets">
-    <li>Baka Fighter shows the stale-header state from the overlay's load on.</li>
-    <li>The Muscle Dome hub (mode <code>0x19</code>) holds slot 2 <strong>closed</strong> and slot 6 open over PROT 0876, the field bank the warp left behind.</li>
-    <li>A Muscle Dome round is an ordinary battle, entered by the arena's store of mode word <code>0x14</code> (<code>0x801D15B8</code>, PROT 0977; <a href="../subsystems/minigame-muscle-dome.html#tally-cues">Muscle Dome</a>). A capture shows it taking the battle arm: slots 6 and 3 closed, PROT 0869 staged into slot 2.</li>
-    <li>The dance's PROT 1231 (234 400 bytes of samples) overruns slot 3's base, legal while slot 3 is closed.</li>
-  </ul>
-  <h4 id="residency-port">Residency in the port</h4>
-  <p><code>legaia_engine_core::world::World::sync_sfx_residency</code> models the latch, each slot's enable (<code>SfxBankResidency::slot_open</code>) and the region's occupant off the world's mode edges; op <code>0x36</code> sub <code>3</code> runs <code>World::release_field_audio</code>.</p>
-  <p>Both play hosts restage the region from it every tick through the shared <code>AudioDirector::sync_shared_region</code>, above the slot-0 bank inside the reserved SFX window, and resolve a routed cue to its own slot or to silence. Known differences from retail:</p>
-  <ul class="bullets">
-    <li>The port's Muscle Dome mode is a leg and takes the battle arm; it has no hub mode.</li>
-    <li>A slot left open over another bank's samples (<code>SfxBankResidency::stale_open_slot</code>, slot 6 in a minigame) is left unstaged, so its cues are silent where retail plays the stale header over the wrong samples.</li>
-    <li>The dance's bank does not fit the port's window; its overflow goes in the BGM region's free tail (<code>spu_layout::upload_shared_region_spilled</code>), as the SPU budget below describes.</li>
-  </ul>
-  <details class="disclosure" id="spu-budget">
-    <summary>SPU budget: both pinned banks in one region</summary>
-    <div class="disclosure-body">
-      <p>The port keeps the slot-0 bank and the shared region's occupant in one reserved SFX region; the BGM region is the rest of the console's 512 KiB of sound RAM.</p>
-      <table>
-        <thead><tr><th>Region</th><th>Bytes</th></tr></thead>
-        <tbody>
-          <tr><td>PROT 0868 VAG bodies</td><td>59 136</td></tr>
-          <tr><td>PROT 0869 VAG bodies</td><td>188 128</td></tr>
-          <tr><td>Reserved SFX region (<code>SFX_BANK_SPU_BYTES</code>)</td><td>249 856 (<code>0x3D000</code>)</td></tr>
-          <tr><td>BGM region (512 KiB &minus; <code>0x1000</code> scratch &minus; the above)</td><td>270 336</td></tr>
-          <tr><td>Largest scene BGM VAB on the disc that a BGM path stages</td><td>269 632</td></tr>
-        </tbody>
-      </table>
-      <p>The largest occupant a host stages whole is PROT 0869; PROT 0876 (174 192), 1197 (52 928) and 1198 (101 504) fit under it.</p>
-      <p>Every VAG in both banks is a multiple of the 16-byte ADPCM block, so the packed footprint equals the raw total and 2 592 bytes stay free.</p>
-      <p>The size cannot be changed in either direction. One step larger, <code>0x3E000</code>, drops the BGM region to 266 240 and silences music that plays; one step smaller does not fit slot 0 plus PROT 0869. Both hosts use the same constant.</p>
-      <p>Retail avoids the sum because slot 6 <em>is</em> slot 2's region, refilled per mode: PROT 0876 (the field bank) in the field and on the world map, PROT 0869 in battle, a minigame's own bank in its mode. A cue whose slot is closed is silent, as retail's drainer skips it.</p>
-      <p>One bank does not fit that window: the dance hall's (PROT 1231, 234 400). Retail overruns into slot 3's closed base. The port has slot 0 below and the top of SPU RAM above, so it lays the overflow in the BGM region's free tail instead (a voice addresses each sample on its own, so a bank need not be contiguous).</p>
-      <p>That half is a <code>BgmTail</code> borrower: a track that reaches it drops the bank, and the director re-stages it once the free tail moves.</p>
-    </div>
-  </details>
-</section>
-
-<section class="doc-section" id="consumers">
-  <h2>Playing a cue</h2>
-  <p>Two readers consume the table. The SPU programming under them is PlayStation library code (libsnd); what is portable is the data and the routing.</p>
-  <ul class="bullets">
-    <li><code>FUN_800250D4(sound_id, voice)</code> is the per-actor SFX trigger, called from the actor tick <code>FUN_80021DF4</code>. It uses only the voice count (<code>n &amp; 0x1F</code>) and key-ons that many consecutive voices (<code>FUN_800653C8</code>).</li>
-    <li><code>FUN_80016B6C</code> is the per-frame <strong>cue ring</strong> drainer. For each ready cue it programs <code>voice_count</code> voices through <code>FUN_80065034</code> (the libsnd <code>SpuSetVoiceAttr</code> analogue), passing program (<code>+0</code>), region (<code>+1</code> <code>+ i</code>), attribute (<code>+2</code>) and the VAB slot picked by category (<code>+4</code>).</li>
-  </ul>
-
-  <h3 id="ring" data-doc-sub="cue-ring">Cue ring</h3>
-  <p>The cue ring is two arrays: <code>DAT_8007B6D8[4]</code> holds <code>i16</code> cue ids, and its sibling <code>DAT_8007C338[4]</code> holds a <code>u32</code> countdown in vsyncs per slot. One function ages it and another drains it; the per-frame mode handlers run <code>FUN_8001698C</code> &rarr; <code>FUN_80016444</code> &rarr; <code>FUN_80016B6C</code> in that order.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Step</th><th>Function</th><th>Behaviour</th></tr></thead>
-    <tbody>
-      <tr><td>Age</td><td><code>FUN_8001698C</code> (<code>0x80016AF4..0x80016B54</code>)</td><td>Timer zero: clear the id to <code>-1</code>. Otherwise subtract the adaptive frame step <code>DAT_1F800393</code>, floored at zero</td></tr>
-      <tr><td>Produce</td><td><code>FUN_80035B50(id)</code></td><td>Write <code>id</code> + <code>timer = 0</code> into the round-robin cursor slot <code>gp+0x158</code>, latch that slot in <code>gp+0x15A</code>, advance the cursor; no free-slot search</td></tr>
-      <tr><td>Produce</td><td><code>FUN_80035BAC(delay)</code></td><td>Write the latched slot's countdown</td></tr>
-      <tr><td>Produce</td><td><code>FUN_80035BD0(id)</code></td><td>Overwrite the latched slot's cue and zero its countdown, cursor unmoved</td></tr>
-      <tr><td>Drain</td><td><code>FUN_80016B6C</code> (<code>0x80016BF8</code>)</td><td>A slot plays only when its timer is <strong>exactly zero</strong> and its id is <code>&ge; 0</code></td></tr>
-    </tbody>
-  </table></div>
-  <ul class="bullets">
-    <li>Retail stores the difference, then overwrites a negative with zero, so a slot cannot skip past zero. A cue armed with timer <code>N</code> plays on the frame the countdown first reads zero.</li>
-    <li>The delay applies once. The countdown is in vsyncs (at the field cadence floor of 2, <code>timer = 4</code> plays after two game ticks), and with four slots a fifth pending cue <em>replaces</em> one.</li>
-  </ul>
-  <p>Port: <code>legaia_engine_audio::sfx_ring</code> (<code>SfxCueRing::push_cue</code> / <code>set_last_delay</code> / <code>replace_last</code>). The scheduler's <code>enqueue</code> is a port-side unbounded delay queue, not <code>FUN_80035B50</code>.</p>
-
-  <h3 id="ring-value">Ring values</h3>
-  <p><code>FUN_80016B6C</code> indexes <code>&amp;DAT_8006F198 + ring_value * 8</code> directly, so whatever a caller stores in the ring is the table index. Overlay code often skips the dispatcher <code>FUN_8004FCC8</code> (the move-power cue path, which stores <code>id - 1</code> for <code>id &lt; 0x40</code>) and writes the ring itself. The Baka Fighter overlay's cues are plain <code>_DAT_8007b6d8 = 9</code> / <code>0x20</code> / <code>0x21</code> / <code>0x37</code> stores (<a href="../subsystems/minigame-baka-fighter.html#sound">Baka Fighter</a>).</p>
-  <h4 id="shared-ui-ids">UI cue ids</h4>
-  <p><code>0x20</code> confirm / <code>0x21</code> cursor / <code>0x23</code> disabled-row buzz / <code>0x37</code> cancel are the <strong>shared UI</strong> cues; the Baka Fighter overlay is a co-user, not their source.</p>
-  <ul class="bullets">
-    <li>The SCUS-resident kind-4 list kernel <code>FUN_80032A44</code> writes them (<code>li a2,0x21</code> at <code>0x80032b9c</code>, <code>li a1,0x20</code> at <code>0x80032d24</code>, <code>li a1,0x23</code> at <code>0x80032d0c</code>, <code>li a2,0x37</code> at <code>0x80032d74</code>). It has one caller, the widget walk's kind dispatch at <code>0x800323AC</code>.</li>
-    <li>The pause menu's rows are handled by the menu overlay's picker <code>FUN_801D688C</code> (21 callers in PROT 0899), whose Cross pushes <strong><code>0x36</code></strong> (<code>0x801D68C8</code>), Circle <code>0x37</code>, steps <code>0x21</code>.</li>
-    <li>A screen that accepts the row overwrites the ring's last slot through <code>FUN_80035BD0</code>: <code>0x20</code> for most and <code>0x23</code> for a refusal.</li>
-    <li>The root picker <code>FUN_801D6B20</code> does so only for Load and Save, so its Items through Options rows sound the bare <code>0x36</code>. A retail walk reads the same: root Items <code>0x36</code>, then the Items window's Use <code>0x36</code> overwritten by <code>0x20</code>.</li>
-  </ul>
-
-  <h3 id="field-producers">Field cues</h3>
-  <p>Two field scripts reach <code>FUN_80035B50</code>, passing the cue id straight from their bytecode - static ids and per-scene ids <code>&ge; 0x200</code> alike. A third producer, the move VM running a scene's ambient effect parts, stores into slot 3 directly.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Producer</th><th>Call site</th><th>Argument</th></tr></thead>
-    <tbody>
-      <tr><td>field VM op <code>0x36</code>, <code>word0 = 0x8000</code> (sub <code>0</code>)</td><td><code>jal 0x80035B50</code> at <code>0x801E0348</code> (PROT 0897)</td><td><code>a0 = (s16)word1</code>, the cue id</td></tr>
-      <tr><td>field VM op <code>0x36</code>, <code>word0 = 0x8004</code> (sub <code>4</code>)</td><td><code>jal 0x80035BAC</code> at <code>0x801E03D8</code></td><td><code>a0 = (s16)word1</code>, the countdown in vsyncs</td></tr>
-      <tr><td>motion VM (<code>FUN_80038158</code>) op <code>0x09</code> <code>[09 lo hi]</code></td><td><code>jal 0x80035B50</code> at <code>0x80039178</code></td><td><code>a0 = (s16)(lo + (hi &lt;&lt; 8))</code></td></tr>
-      <tr><td>move VM (<code>FUN_80023070</code>) op <code>0x1D</code> <code>[1D v1]</code>, an ambient effect script's part</td><td><code>sh v0,-0x4922(at)</code> at <code>0x80023688</code>: a store into slot 3 (<code>DAT_8007B6DE</code>), no cursor pair, no countdown</td><td><code>v1</code>, the cue id</td></tr>
-    </tbody>
-  </table></div>
-  <ul class="bullets">
-    <li>Sub 0 waits for the side-band. It runs only while the side-band request pair is settled (<code>_DAT_8007BABC == _DAT_8007BAA0</code>, <code>0x801E032C..0x801E0340</code>); otherwise the script halts at its PC.</li>
-    <li>Scripts pair the subs as <code>36 00 80 &lt;id&gt;</code> then <code>36 04 80 &lt;delay&gt;</code>, so the delay lands on the slot the push just latched.</li>
-    <li>The move-VM store is the only cue traffic in an idle <code>kor5</code> state: a three-voice cue every 63 vsyncs, stored at <code>0x80023688</code> and drained two vsyncs later, with no ring push at all.</li>
-  </ul>
-  <p>The disc's field-VM corpus (<code>asset field-op-census --only 36</code>) carries 3 828 sub-<code>0</code> sites and 2 690 sub-<code>4</code> sites across 133 carriers. Static ids span <code>0x0E..=0x47</code>, every one a category-<code>6</code> or category-<code>0</code> row (<code>0x2C</code>, <code>0x29</code>, <code>0x2D</code>, <code>0x2A</code> lead); runtime ids span <code>0x200..=0x25F</code>. <code>rugi</code> alone carries 587 sites; <code>opdeene</code>'s cutscene timeline pushes <code>0x2A</code> and <code>0x29</code> with no input.</p>
-  <p>Port: each call queues a <code>legaia_engine_system::sound_state::SfxRingOp</code> (<code>World::take_sfx_ring_ops</code>). The native <code>BootSession</code> and the browser play page replay the queue onto their <code>SfxScheduler</code>'s ring every tick, and the ring ages by the vsyncs one host tick spans.</p>
-  <p>A ring id is the drainer's input, so it never goes through <code>classify_cue</code>. A runtime id keys the row <code>World::runtime_sfx_descriptor</code> returns, through the bank the row's own <code>+4</code> names, with no fallback bank.</p>
-
-  <h3 id="voices">Voice allocation</h3>
-  <p>Which hardware voices a cue takes depends on bit <code>0x20</code> of its <code>n</code> byte. <code>FUN_80016B6C</code>'s two key-on loops use separate voice ranges.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Mode</th><th>Voices</th><th>State</th></tr></thead>
-    <tbody>
-      <tr><td>One-shot (<code>n &amp; 0x20 == 0</code>)</td><td><code>23 - cursor</code>, descending</td><td>Rolling cursor <code>gp+0x4BC</code>, wrapped when it <em>exceeds</em> the limit (so the limit value is used). Limit <code>3</code>, or <code>1</code> in game modes <code>3</code> and <code>0x17</code>. Each voice is stopped before reprogramming</td></tr>
-      <tr><td>Sustained (<code>n &amp; 0x20</code>)</td><td><code>7 .. 7 + count - 1</code>, ascending</td><td>Held count <code>gp+0x5D0</code>; the previous run is released first; the cue's ring id latches into <code>gp+0x40C</code> for the held run</td></tr>
-    </tbody>
-  </table></div>
-  <ul class="bullets">
-    <li>If a one-shot cue reaches the same voice twice, only the last pass sounds. The drainer stops each voice (<code>FUN_800653C8</code>) just before reprogramming it (<code>0x80016D38</code>, then <code>FUN_80065034</code> at <code>0x80016D94</code>). The stop raises the voice's key-off bit and clears its pending key-on (<code>FUN_80067480</code>), and nothing reaches the chip until the flush. So a voice the wrapping cursor visits twice in one cue keeps only its last pass: that pass's tone, or nothing but the stop when the tone does not resolve.
-      <p>Under the field's limit of 1 a four-voice row lands on voices 23 and 22 twice each. <code>jouina</code>'s row <code>0x214</code> (program 0, tone 9, four voices, past the program's tones from the third voice on) keys nothing at all in retail. The port resolves every pass first and keys afterwards (<code>SfxBank::play_entry</code>).</p></li>
-    <li>A zero-voice sustained cue: the held-count write sits inside the key-on loop, so a sustained cue with no voices releases the old run but leaves the held count <code>gp+0x5D0</code> unchanged; <code>SfxBank::play_descriptor</code> does the same for a runtime row.</li>
-    <li>Every cue gets a voice. One-shots use the highest voice numbers, away from the sequencer's ascending first-idle scan. The fifth hit in battle re-keys voice 23 and cuts the first.</li>
-    <li>A voice taken by a cue is lost to the sequencer. The key-on rewrites the voice's libsnd note record (<code>+0x10 = 0x21</code>), so a sequencer note that held the voice no longer matches it and its note-off does not reach the cue.</li>
-    <li>The channel-6 override: while the global override <code>_DAT_8007BA88</code> is non-zero every cue is forced onto channel <code>6</code>. The swap poller raises it when a side-band load into slot 6 lands (<code>0x80024B04</code>), and only the side-band teardown lowers it (<a href="../subsystems/audio.html#a-slot-6-side-band-bank-takes-every-cue">audio &sect; banks</a>).</li>
-    <li>A sustained run loops until something keys it off: the next sustained cue, or the teardown <code>FUN_80017910</code>, which the mode init and the battle anim commit call (<a href="../subsystems/audio.html#sustained-cues-loop-until-the-teardown-releases-them">audio &sect; SFX</a>).</li>
-  </ul>
-  <p>The mixer record's enable byte (<code>+0xB</code>) skips a cue before any voice work.</p>
-  <h4 id="a-held-sustained-cue-drops-its-repeat">Repeated sustained cues</h4>
-  <p>The drainer stores the sustained cue's ring id in <code>gp+0x40C</code> (<code>0x8007B724</code>; <code>sw s0,0x40c(gp)</code> at <code>0x80016DC8</code>, ahead of the key-on loop), and the two battle funnels read it.</p>
-  <ul class="bullets">
-    <li><code>FUN_8004FE5C</code> compares <code>id - 1</code> below <code>0x48</code> and <code>id + 0x19C</code> from there up (<code>0x80050038</code>, <code>0x8004FF50</code>).</li>
-    <li><code>FUN_8004FCC8</code> does the same with its bound at <code>0x40</code> (<code>0x8004FDF4</code>, <code>0x8004FDAC</code>).</li>
-    <li>A match skips the ring write, the cursor bump and the category write.</li>
-    <li>The word holds until the next sustained cue or the teardown <code>FUN_80017910</code> writes <code>-1</code>, however long the voice sounds.</li>
-    <li>The script producer <code>FUN_80035B50</code> has no compare.</li>
-  </ul>
-  <p>A walk clip re-commits every cycle and its track rings again, so this is what keeps Nova's Scythe Wind walk (cue <code>0xB7</code>, runtime row <code>0x253</code>) on one key-on where its cursor <code>+0x1F6</code> steps twice (state <code>tunnelb_nova_pre_scythe_wind</code>). Port: <code>SfxRingOp::PushUnlessSustained</code>, <code>SfxBank::latch_sustained_cue</code>.</p>
-  <p>So which pushes of a sustained cue sound depends on which clip commits fall between them, and a hit reaction's install and its return to idle are commits like any other. Theeder knocks down three monsters and each knockdown rings the sustained cue <code>0x27A</code>: the second push comes while the first still holds the word and is dropped; the first victim's return to idle then tears the run down, so the third push keys. The engine plays reactions on a channel of its own, and its commits now run the same teardown.</p>
-  <p>Port of the allocator: <code>legaia_engine_audio::SfxBank</code> carries the cursor, limit and held count (<code>set_field_family</code> selects the limit, called per tick from the world's mode). The sequencer drops a note whose voice was re-keyed under it (<code>Voice::key_on_count</code>).</p>
+<section class="doc-section" id="from-cue-to-voice">
+  <h2>From a request to a sound</h2>
+  <p>A request waits in a short queue until the next frame, and it is dropped if its bank is not loaded. Which banks are open in the field, in battle and in the minigames, and how the queue starts the hardware voices, are on <a href="sfx-table-playback.html">Sound effects: open banks and playback</a>.</p>
+<span class="moved-ids" data-moved="sfx-table-playback.html"><span id="slot-residency"></span><span id="aliased-slots"></span><span id="one-region-per-mode"></span><span id="minigame-residency"></span><span id="residency-port"></span><span id="spu-budget"></span><span id="consumers"></span><span id="ring"></span><span id="ring-value"></span><span id="shared-ui-ids"></span><span id="field-producers"></span><span id="voices"></span><span id="a-held-sustained-cue-drops-its-repeat"></span></span>
 </section>
 
 <section class="doc-section" id="tone-index">
@@ -389,7 +224,7 @@
   <ul class="bullets">
     <li id="tone-by-index">Tone by index: the fire path hands the descriptor's tone index straight to the voice programmer, and several retail cues carry a note outside their tone's key window, so a key-range lookup renders silence (<a href="#tone-index-detail">below</a>).</li>
     <li id="pitch">UI cues play below their samples' original pitch. Program 0 of the UI banks is a one-VAG-per-semitone key map whose <code>center</code> bytes sit 12..26 semitones above the descriptors' notes. Pitch is <code>0x1000 &times; 2^((note - center + fine/128)/12)</code> with no sample-rate factor; a port that also multiplies by <code>22050/44100</code> drops another octave (<a href="#ui-key-maps">the two key maps</a>).</li>
-    <li>The UI ids are global. Confirm / cursor / buzz / cancel are written by the SCUS list kernel and the menu overlay's picker; the Baka Fighter overlay is a co-user, not their source (<a href="#shared-ui-ids">above</a>).</li>
+    <li>The UI ids are global. Confirm / cursor / buzz / cancel are written by the SCUS list kernel and the menu overlay's picker; the Baka Fighter overlay is a co-user, not their source (<a href="sfx-table-playback.html#shared-ui-ids">the playback page</a>).</li>
     <li id="no-footstep">Walking makes no sound in the field. A probe over every producer, the trigger, the voice programmer and the ring sees nothing fire while walking; the only walk cues (<code>0x2E</code>, <code>0x2F</code>) come from field-script triggers. A port that wants footsteps has to add its own sound (<a href="#walking-fires-no-cue">the measurement</a>).</li>
     <li id="dialog-picker-cues">The dialog box plays a cue only for its option picker. The typewriter effect, page turns and closing a box are silent (<a href="#the-dialog-box-cues-its-picker">the two sites</a>).</li>
     <li id="no-door-cue">Doors have no built-in cue. A door that makes a sound does so because its script record has a field-VM op <code>0x36</code> ahead of the <code>0x3F</code> (<a href="#a-door-has-no-cue">the producer list</a>).</li>
@@ -497,7 +332,7 @@
   </table></div>
   <p>The per-mode occupant of the shared region is engine state, not a table (<code>World::sync_sfx_residency</code>).</p>
   <h3 id="tests">Tests</h3>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Test</th><th>Crate</th><th>What it pins</th></tr></thead>
     <tbody>
       <tr><td><code>sfx_table_real</code></td><td>game-tables</td><td>layout and anchors against the real executable</td></tr>
@@ -515,7 +350,7 @@
   <h2>Evidence</h2>
   <p>The table is decoded from the disc and cross-checked byte for byte against live RAM: the window at <code>0x8006F198</code> in a catalogued mednafen state parses to the identical 100 descriptors as <code>SCUS_942.54</code>. Anchor ids: <code>0x1A</code> = program 3 / tone 0 / note 67, and <code>0x4C</code> = program 3 / tone 8 (voice count 2). The bank routing is pinned by the initialiser's own writes and by byte matches against the extracted VABs.</p>
   <details class="disclosure"><summary>Provenance by function</summary><div class="disclosure-body">
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Per-actor trigger</td><td><code>FUN_800250D4</code> (<code>0x800250F4..14C</code>)</td><td>8-byte stride at <code>DAT_8006F198</code>; <code>&lt; 0x200</code> gate; voice-count key-on</td><td><code>funcs/800250d4.txt</code></td></tr>
@@ -548,3 +383,4 @@
     <a href="../reference/re-do-not-re-walk.html">Do not re-walk</a>
   </div>
 </section>
+<script src="../js/moved-ids.js"></script>

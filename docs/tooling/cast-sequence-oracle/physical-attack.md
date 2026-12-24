@@ -30,8 +30,9 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
 - **Frame phase.** A recording can start in the middle of the state's frame, while the engine's
   gate tick has just opened one and shows its next pass a whole step later. The driver counts the vsyncs to the
   recording's first change of pose (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT`), and the child opens its
-  next frame that many ticks after the gate (`World::seat_battle_frame_phase`), keeping the
-  frame's id and step.
+  next frame that many ticks after the gate (`World::seat_gate_frame`), keeping the
+  frame's id. A replay that reached the gate on another step than the recording's takes the
+  recording's for that frame, and the next takes the step of the seated cost ring.
 - **Effect pool.** The child stands the pool on the RAM's children
   (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`) and live masters (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`), not
   on the displayed frame's list the still seats
@@ -50,13 +51,24 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   `battle_noaru_songi_strike` passes draw retail's own child count frame for frame. The seated
   master's children draw their mirror bits from `rand()` as retail's walker does, so such a film
   runs on another stream after its gate.
+
+  A film that begins on a cast takes the pool from the same RAM when the cast opens within
+  `POOL_SEAT_VSYNCS` of the state. The state is a few passes older than that film's first
+  frame, so the seated pool is walked the sweeps retail ran in between
+  (`LEGAIA_FILM_POOL_SWEEPS`) without spending the stream's words. Dust from an earlier turn,
+  still settling as the cast opens, stands where retail's does: `deene_garnet_pre_heal__2E`.
 - **Hit effects and numerals.** A state saved inside a hit holds its ray burst, its sparks and
   its numeral on their own ages, where the replay lands the hit on another pass from another
   point. The child takes the RAM's effect-script parts with their program words
   (`LEGAIA_FILM_ACTION_FX_PARTS`, `World::seat_film_action_fx_parts`) and the numeral ring's
   timers (`LEGAIA_FILM_POPUPS`, `BattleHud::seat_popup_ring`) at the gate. A state with none
   retires the replay's, and the gate's own pass steps neither again: the RAM's have had that
-  pass.
+  pass. Two leftovers go with them. A numeral whose timer ran out on the state's newest pass
+  is out of the live ring but was still drawn on that pass, so the opening frame seats it for
+  one draw (`state_popup_ring`). The readout `FUN_801DF6B8` also runs ahead of the pose decode
+  that stores the struck body's display trio, so where the recording shows that store still
+  to come, the numeral carries the trio the state holds. A burst the replay has queued but not yet dealt is dropped,
+  since the seated parts already hold it.
 - **The after-image ring.** A film that opens inside a swing draws its first ghosts off the
   passes behind the gate, which the replay's ring holds from its lead-in. The gate seats the
   history the state's RAM holds, a slot a pass (`LEGAIA_DIAG_FILM_GHOST_RING`,

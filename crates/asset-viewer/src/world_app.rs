@@ -14,9 +14,11 @@ use crate::scene_files::{collect_scene_tim_dirs, collect_scene_tmds};
 use anyhow::{Context, Result};
 use glam::{Mat4, Vec3};
 use legaia_engine_render::{
-    RenderTarget, Scene as RenderScene, SceneDraw, UploadedVram,
+    RenderTarget, Scene as RenderScene, SceneDraw, TextOverlay, UploadedFontAtlas, UploadedVram,
     window::{EngineWindow, orbit_camera_mvp},
 };
+use legaia_engine_ui::text_draws_for;
+use legaia_font::Font;
 use psx_tim::Vram;
 use std::path::{Path, PathBuf};
 use winit::application::ApplicationHandler;
@@ -132,6 +134,8 @@ pub(crate) fn run_world(
             scene_name, actor_count, tim_count
         ),
         win: EngineWindow::new(),
+        font: Font::load_from_extracted(extracted_root).ok(),
+        font_atlas: None,
         vram_cpu: Some(vram),
         uploaded_vram: None,
         tmd_paths,
@@ -149,6 +153,10 @@ pub(crate) fn run_world(
 struct WorldApp {
     title: String,
     win: EngineWindow,
+    /// What the loading frame and the key line are written with, when the
+    /// extracted tree has it.
+    font: Option<Font>,
+    font_atlas: Option<UploadedFontAtlas>,
     vram_cpu: Option<Vram>,
     uploaded_vram: Option<UploadedVram>,
     tmd_paths: Vec<PathBuf>,
@@ -215,6 +223,12 @@ impl WorldApp {
             match r.upload_vram(&vram_cpu) {
                 Ok(v) => self.uploaded_vram = Some(v),
                 Err(e) => log::error!("VRAM upload failed: {e:#}"),
+            }
+        }
+        if let Some(font) = &self.font {
+            match r.upload_font(font) {
+                Ok(a) => self.font_atlas = Some(a),
+                Err(e) => log::warn!("font atlas upload failed: {e:#}"),
             }
         }
         // Recompute scene AABB from the union of every mesh's local AABB +
@@ -295,7 +309,14 @@ impl ApplicationHandler for WorldApp {
             } => evl.exit(),
             WindowEvent::RedrawRequested => {
                 let dt = self.win.advance_tick(1000);
-                let target_frames = EngineWindow::frames_for(dt, 8);
+                let text = match (&self.font, &self.font_atlas, &self.uploaded_vram) {
+                    (Some(font), Some(atlas), Some(vram)) => Some((font, atlas, vram)),
+                    _ => None,
+                };
+                if crate::loading::waiting(&self.win, &self.title, text) {
+                    return;
+                }
+                let target_frames = self.win.drain_ticks(dt, 8);
                 for _ in 0..target_frames {
                     self.world.tick();
                 }
@@ -332,6 +353,21 @@ impl ApplicationHandler for WorldApp {
                             cue: None,
                         })
                         .collect();
+                    let mut hud = Vec::new();
+                    if let Some(font) = &self.font {
+                        let k = crate::text::scale((w, h));
+                        let line = font.layout_ascii("Esc: quit");
+                        let at = (8, h as i32 / k - 24);
+                        hud = crate::text::enlarge(
+                            text_draws_for(&line, at, [0.7, 0.85, 1.0, 1.0]),
+                            k,
+                        );
+                    }
+                    let overlay = self.font_atlas.as_ref().map(|atlas| TextOverlay {
+                        atlas,
+                        draws: &hud,
+                        blend: &[],
+                    });
                     let scene = RenderScene {
                         vram,
                         draws: &draws,
@@ -339,7 +375,7 @@ impl ApplicationHandler for WorldApp {
                         overlay_lines: None,
                         overlay_sprites: None,
                         overlay_sprites_2: None,
-                        overlay_text: None,
+                        overlay_text: overlay.as_ref(),
                         overlay_chrome: None,
                         clear_color: None,
                     };

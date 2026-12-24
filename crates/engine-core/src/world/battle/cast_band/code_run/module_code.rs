@@ -101,10 +101,7 @@ impl World {
         // so a store a seat arm makes behind its installer call reads as a
         // change whatever it stores (PROT 0906's arm 4 hides with a colour
         // word of `0`, which a stale slot may already hold).
-        if self.casting.summon_actor_slot.is_none() {
-            seat.present_04 = u32::MAX;
-            seat.render_flag = 0;
-        }
+        self.stand_unseated_creature(std::slice::from_mut(&mut seat), 0);
         let (mut caster_orig, mut victim_orig, mut seat_orig) = (caster, victim, seat);
         let mut run = CastModuleCodeRun {
             prot_entry: entry,
@@ -2097,6 +2094,14 @@ impl World {
                             {
                                 fx.deal_prong_cells(|| self.next_rand());
                             }
+                            // Arm 7's exit puts the attack name up on its own
+                            // pass (`FUN_8003541C` at `0x801F7218`, behind the
+                            // `+0x21B` test at `0x801F71CC`).
+                            if phase_in == ticks_a::THEEDER_ATTACK_ARM && ctx.phase != phase_in {
+                                self.casting.module_caption = Some(
+                                    legaia_engine_cast::cast_module_camera::ModuleCaption::AttackName,
+                                );
+                            }
                             // The retract's last pass clears the attack name
                             // (`FUN_800319A8(0)` at `0x801F7FC4`).
                             if phase_in == ticks_a::THEEDER_RETRACT_ARM && ctx.phase != phase_in {
@@ -2346,6 +2351,7 @@ impl World {
                 909..=913 => {
                     let stager_stepped = ctx.phase != self.casting.module_phase;
                     let mut seats: Vec<ticks::CastActorState> = self.cast_seat_row();
+                    self.stand_unseated_creature(&mut seats, r_seat);
                     // Swordie's slashes roll inside the tick: the write-back
                     // keeps their finisher's spirit fill and status strip.
                     let row_orig = seats.clone();
@@ -2784,14 +2790,21 @@ impl World {
             {
                 self.casting.module_caption = Some(c);
             }
-            if let Some(w) = arm.part_write
-                && let Some(scene) = self.casting.active_summon.as_mut()
-            {
-                for part in scene
-                    .parts
-                    .iter_mut()
-                    .filter(|p| !p.finished && p.tag.is_some_and(|t| w.records.contains(&t)))
-                {
+            if let Some(w) = arm.part_write {
+                let direct = self.casting.module_direct_records(entry);
+                let own = |p: &legaia_engine_effects::summon::SummonPartRuntime| {
+                    p.tag.is_some_and(|t| w.records.contains(&t))
+                };
+                let parts: Vec<_> = if w.pool {
+                    self.casting.pool_parts_mut(&direct).collect()
+                } else {
+                    let scene = self.casting.active_summon.iter_mut();
+                    scene
+                        .flat_map(|s| &mut s.parts)
+                        .filter(|p| own(p))
+                        .collect()
+                };
+                for part in parts.into_iter().filter(|p| !p.finished) {
                     let x = w.x.unwrap_or(part.state.world_x.wrapping_add(w.dx));
                     let y = w.y.unwrap_or(part.state.world_y.wrapping_add(w.dy));
                     part.poke(0x14, x as u16);

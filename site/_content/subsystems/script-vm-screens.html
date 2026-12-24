@@ -1,0 +1,225 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field VM</a> &middot; screens a script opens</div>
+  <h1>Screens a script opens</h1>
+  <p class="lede">A field script can hand the game over to a small full-screen task: type a name, enter a code, read a notice. Opcode <code>0x49</code> of the <a href="script-vm.html">field script VM</a> does this. The script waits on that one instruction while a temporary actor runs the screen, and goes on when the player closes it.</p>
+</header>
+
+<section class="doc-section" id="example">
+  <h2>A notice, from start to end</h2>
+  <p>A Genesis Tree has been revived, and the scene&rsquo;s script wants a notice that says how far two of the Ra-Seru have grown. Five invented bytes do it:</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Byte</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>49</code></td><td>Open a screen, and wait until it closes</td></tr>
+      <tr><td><code>08</code></td><td>Which screen: the Genesis Tree notice</td></tr>
+      <tr><td><code>05</code></td><td>Meta has reached level 5</td></tr>
+      <tr><td><code>00</code></td><td>No row for Terra</td></tr>
+      <tr><td><code>02</code></td><td>Ozma has reached level 2</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="diagram timing-strip" style="--ticks: 48">
+    <div class="ts-axis"><span class="ts-name">display frame</span><span style="--at:0">0</span><span style="--at:12">12</span><span style="--at:24">24</span><span style="--at:36">36</span></div>
+    <div class="ts-lane"><span class="ts-name">script</span>
+      <span class="ts-bar" style="--at:0; --len:44">waits on the 49, once a pass</span>
+      <span class="ts-bar ts-ok" style="--at:44; --len:4">goes on</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">window</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:12">slides in</span>
+      <span class="ts-bar" style="--at:12; --len:18">heading and two rows</span>
+      <span class="ts-bar ts-accent" style="--at:30; --len:12">slides out</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">player</span>
+      <span class="ts-bar ts-warn" style="--at:30; --len:3">press</span>
+    </div>
+    <figcaption>One notice from the script&rsquo;s side. The script stays on the same instruction until the screen reports that it is done. The press at frame 30 is an arbitrary choice; the slides take twelve frames, and the script goes on fourteen frames after the press.</figcaption>
+  </figure>
+  <p>The window&rsquo;s size follows from the operands: a heading and two rows at 14 pixels each, less 2, is 40 pixels high, centred on <code>y = 44</code>. The bytes are invented, and the sizes and timing follow the documented rules by hand (<code>genesis_notice.rs</code> and <code>panel_slide.rs</code> in the port).</p>
+</section>
+
+<section class="doc-section" id="screen-list">
+  <h2>The screens</h2>
+  <h3 id="which-screen-a-sub-op-opens-the-table-at-0x801f33a4">Which screen a sub-op opens</h3>
+  <p>The byte after <code>49</code>, the sub-op, picks the screen. The game looks it up in a small table that gives the number of the routine to run each frame.</p>
+  <p><code>&amp;DAT_801F33A4</code> is <strong>the sub-op to handler-slot map</strong>: 14 signed bytes, one per op-<code>0x49</code> sub-op, <code>-1</code> where the sub-op opens no screen. The enter half reads it straight off the parked operand pointer, so this is what decides which of the 52 <code>PTR_FUN_801F33B4</code> state machines a <code>49 &lt;sub_op&gt;</code> runs.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Sub-op</th><th>Slot</th><th>Routine</th><th>Screen</th></tr></thead>
+    <tbody>
+      <tr><td class="hex">0, 1, 7, 0xD</td><td class="hex">-1</td><td>&nbsp;</td><td>no screen of its own; the actor keeps slot <code>7</code>, the state pick, which goes on to the pause-menu session</td></tr>
+      <tr><td class="hex">2</td><td class="hex">0x21</td><td><code>FUN_801EED58</code></td><td>the <strong>code lock</strong> (<a href="#sub-op-2-the-code-lock">below</a>)</td></tr>
+      <tr><td class="hex">3</td><td class="hex">0x22</td><td><code>FUN_801F03F0</code></td><td>the <strong>name-entry</strong> screen (<a href="script-vm-opcodes-2.html#op-0x49">opcode reference</a>)</td></tr>
+      <tr><td class="hex">4</td><td class="hex">0x23</td><td><code>FUN_801EF014</code></td><td>&nbsp;</td></tr>
+      <tr><td class="hex">5</td><td class="hex">0x24</td><td><code>FUN_801EF2B0</code></td><td>the <strong>tile-board</strong> walk state machine</td></tr>
+      <tr><td class="hex">6</td><td class="hex">0x25</td><td><code>FUN_801F0ADC</code></td><td>the casino coin counter</td></tr>
+      <tr><td class="hex">8</td><td class="hex">0x27</td><td><code>FUN_801F1138</code></td><td>the <strong>Genesis Tree notice</strong> (<a href="#sub-op-8-the-genesis-tree-notice">below</a>)</td></tr>
+      <tr><td class="hex">9</td><td class="hex">0x28</td><td><code>FUN_801F1FDC</code></td><td>the prompt; its window <code>9</code> is the <strong>art-learned notice</strong> (<a href="#sub-op-9-the-art-learned-notice">below</a>)</td></tr>
+      <tr><td class="hex">0xA</td><td class="hex">0x31</td><td><code>FUN_801ED590</code></td><td>&nbsp;</td></tr>
+      <tr><td class="hex">0xB</td><td class="hex">0x32</td><td><code>FUN_801F1E48</code></td><td>the Incense wear-off notice (<a href="#incense">below</a>)</td></tr>
+      <tr><td class="hex">0xC</td><td class="hex">0x33</td><td><code>FUN_801EDF00</code></td><td>the <strong>return-to-title soft reset</strong> <code>edlast</code> ends on (<a href="cutscene.html">cutscene</a>, the ending vignettes refuse the pad)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Rows <code>3</code> and <code>5</code> cross-validate the read: they name the name-entry screen and the tile-board walk, the two sub-ops identified independently elsewhere in the VM's documentation.</p>
+  <p>Port: <code>legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS</code>, with the disc pin in <code>crates/engine-scene-host/tests/hub_tables_disc.rs</code>.</p>
+
+  <details class="disclosure">
+    <summary>How the table was read</summary>
+    <div class="disclosure-body">
+  <pre><code>801f1454  lw    a1,-0x4bb0(v0)   ; a1 = _DAT_8007B450, the operand pointer
+801f145c  lbu   v0,0x0(a1)       ; sub_op = *operand
+801f1460  addiu a2,v1,0x33a4     ; a2 = 0x801F33A4
+801f1468  lb    v0,0x0(v0)       ; slot = (i8)table[sub_op]
+801f1470  beq   v0,a0,0x801f14b0 ; -1 -&gt; keep the 7 stored at 0x801F140C
+801f14ac  sh    v0,0x50(s4)      ; else install the handler</code></pre>
+  <p>The length is the VM's own bound (op <code>0x49</code> rejects <code>sub_op &gt; 0xD</code>, <code>sltiu v0,v0,0xe</code> at <code>0x801E098C</code>). The table sits immediately before <code>PTR_FUN_801F33B4</code>, whose slot <code>0</code> is the close tick <code>FUN_801F2134</code>.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="actor">
+  <h2>The actor that runs a screen</h2>
+  <span id="the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c"></span>
+  <p>Op <code>0x49</code> <code>STATE_RESUME</code> opens a sub-screen (a shop, the name-entry grid, a code lock) and holds its script until the screen is done: it spawns an actor, parks a pointer to its own operands, returns the same PC every frame, and advances once the screen writes its done mark (<a href="script-vm-opcodes-2.html#op-0x49">opcode reference</a>). The actor it spawns is the <strong>subsystem actor</strong>, and the field menu button spawns the same one.</p>
+  <p><code>FUN_801F159C</code>, the writer of that done mark, is the subsystem actor's dispatcher. It is not a party picker. Its default handler is slot <code>7</code> of the table <code>PTR_FUN_801F33B4</code>, the state pick <code>FUN_801F1F4C</code>, which moves the actor on to the pause-menu session <code>0x30</code>. A sub-op whose <code>0x801F33A4</code> byte is not <code>-1</code> replaces that <code>7</code> with its own screen.</p>
+  <p>Ported as <code>legaia_engine_field::field_subsystem_enter</code> (the installer) and <code>field_state_pick</code> (slot <code>7</code>).</p>
+
+  <h3 id="subsystem-enter">Enter: <code>FUN_801F1278(actor)</code></h3>
+  <ol class="seq">
+    <li>It suspends field input (<code>FUN_801DE190</code>): sets <code>_DAT_8007C364+0x10</code> bit <code>0x80000</code> and clears pad latch <code>_DAT_1F800394</code> bit <code>0x8000</code>.</li>
+    <li>It forces the submode context <code>_DAT_801C6EA4+0x3E = 1</code>.</li>
+    <li>It saves the caller's <code>+0x50</code> into <code>+0x40</code> and installs handler <code>7</code> (the state pick).</li>
+    <li>It seeds three roster cells <code>_DAT_801C6EA4+0x36/+0x38/+0x3A</code> from the roster <code>DAT_80084594</code> (count) / <code>DAT_80084598..A</code> (member ids).</li>
+    <li>It homes the cursor (<code>+0x46=0xA0</code>,<code>+0x48=0x58</code>).</li>
+    <li>If a parked op-<code>0x49</code> operand <code>_DAT_8007B450</code> is live, it remaps <code>+0x50</code> through the sub-op table <code>&amp;DAT_801F33A4</code> (<a href="#which-screen-a-sub-op-opens-the-table-at-0x801f33a4">below</a>).</li>
+  </ol>
+
+  <h3 id="subsystem-resume">Resume / close: <code>FUN_801F159C(actor)</code></h3>
+  <ul class="bullets">
+    <li>It is active only while submode state <code>DAT_801F2734 &isin; {1,4,7}</code>.</li>
+    <li>It re-arms via <code>FUN_801F1278</code> when a pad flag is set.</li>
+    <li>It dispatches the per-frame handler <code>PTR_FUN_801F33B4[actor+0x50]</code>.</li>
+    <li>On confirm (<code>_DAT_801C6EA4+0x3E == 0</code>) it sets the actor yield bit (<code>+0x10 |= 8</code>), releases the pad latch, and drops the field / tile-board busy flag (<code>_DAT_8007B450</code> / <code>_DAT_8007C364+0x10 &amp;= ~0x80000</code>).</li>
+  </ul>
+
+  <h3 id="subsystem-enter-on-screen">Screen changes on enter</h3>
+  <p><strong>It stands the player.</strong> Clip base <code>_DAT_8007BDD8 = 2</code>, player <code>+0x5C = 2 + leader * 7</code> (the leader's idle clip in the locomotion bank) and the party-bank bit <code>+0x10 |= 0x1000000</code> (<code>0x801F1318..0x801F1354</code>).</p>
+  <p>On the park arm it takes down a held dialog box. It rewinds <code>DAT_801F2734</code> from <code>4</code> or <code>7</code> to <code>1</code> (<code>0x801F1434..0x801F144C</code>). That word is the dialog pager's state (<a href="../formats/mes.html">MES</a>), not a submode word. <code>4</code> is the idle a <code>0x24</code> continuation leaves, which goes on drawing the box's rows, and <code>1</code> draws nothing. So a screen a script opens under a held box takes the box down.</p>
+  <p>Port: <code>World::run_submode_installer</code>, run on every op-<code>0x49</code> arm.</p>
+  <p>The current-member byte <code>_DAT_8007B469</code> it re-resolves has one reader, the equipment sub-draw <code>FUN_801E5B4C</code>, whose only caller <code>FUN_801F16C0</code> stores the entry's code before every call. So the re-resolve is never observed.</p>
+</section>
+
+<section class="doc-section" id="each-screen">
+  <h2>Notices and the code lock</h2>
+  <h3 id="sub-op-8-the-genesis-tree-notice">Sub-op <code>8</code>: the Genesis Tree notice</h3>
+  <p><code>49 08 &lt;meta&gt; &lt;terra&gt; &lt;ozma&gt;</code> is the panel a woken Genesis Tree raises: a heading, then a row for each Ra-Seru whose operand is non-zero, naming it and the level it reached. Ten records carry it, in <code>vozz</code>, <code>rikuroa</code>, <code>teien</code>, <code>retona</code>, <code>bubu1</code>, <code>korb3</code> and <code>noaru</code>.</p>
+  <p><code>FUN_801F1138</code> counts the rows, sizes window record <code>8</code> (x <code>0x22</code>, width <code>0xFC</code>) to <code>14</code> a line and centres it on <code>y = 0x2C</code>. The painter <code>FUN_801E71D0</code> draws the heading <code>0x801CF114</code> and the row template <code>0x801F2B3C</code> once a Ra-Seru, patching its ink from <code>0x801F2B38</code> and its name and level operands. A confirm closes it. Port: <code>legaia_engine_core::field_submode_screen::genesis_notice</code>.</p>
+  <h3 id="sub-op-9-the-art-learned-notice">Sub-op <code>9</code>: the art-learned notice</h3>
+  <p><code>49 09 00 &lt;char&gt; &lt;art&gt;</code> follows every scripted Hyper Art grant (<code>4C C7</code>, the masters and Drake Castle's book of Biron arts in <code>dolk2</code> P1[49]).</p>
+  <p>The prompt <code>FUN_801F1FDC</code> installs descriptor <code>PANEL_PROMPT</code>, windows <code>0</code> and <code>9</code>, waits for a confirm and hands back. Window <code>9</code>'s painter <code>FUN_801E733C</code> draws two field-overlay strings, <code>0x801F2B5C</code> and <code>0x801F2B6C</code>, stacked <code>0x0F</code> apart at the record's origin <code>(0x20, 0x60)</code> (geometry <code>0x100 x 0x1A</code>).</p>
+  <p>Before drawing it patches two operands from the parked payload:</p>
+  <ul class="bullets">
+    <li>the operand of the first <code>0xC1</code> in the first string takes the payload's <code>+2</code> byte (the character);</li>
+    <li>the operand of the first <code>0xC5</code> in the second takes <code>+3 + (+2) * 0x40</code> (the art, split back the way the dialog kernel's <code>0xC5</code> arm splits it).</li>
+  </ul>
+  <div class="callout callout-trap"><p>The search is <code>FUN_8003CBF8</code>, which steps over each <code>0xCx</code> operand. Both strings carry a zero operand on disc, so a reader that stops at the first <code>NUL</code> loses everything after the token.</p></div>
+  <p>Port: <code>legaia_engine_core::field_submode_screen::art_notice</code> (<code>World::art_notice_shown</code>, <code>World::art_notice_lines</code>), drawn by both hosts through <code>legaia_engine_screens::field_messages</code>. The disc pin is <code>crates/engine-scene-host/tests/art_notice_disc.rs</code>.</p>
+
+  <h3 id="sub-op-2-the-code-lock">Sub-op <code>2</code>: the code lock</h3>
+  <p><code>49 02</code> carries its five-symbol code as the operand bytes after the sub-op, and <code>FUN_801EED58</code> compares the player's entry against <code>_DAT_8007B450 + 1..+5</code> (<code>0x801EEF0C..0x801EEF5C</code>).</p>
+  <p>The disc has one such site, in <code>doman</code>'s streamed MAN (extraction <code>0401</code>, partition 1 record 18, <code>pc 0x0768</code>): a line of dialogue, then <code>49 02</code> and its code, then <code>70 09</code>.</p>
+  <p>That last op is a system-flag test on flag <code>9</code>, which is exactly the flag the lock's verdict writes (<code>FUN_8003CE08(9)</code> on a match at <code>0x801EEF74</code>, <code>FUN_8003CE34(9)</code> otherwise at <code>0x801EEF8C</code>). The test jumps to the success path when the flag is set and falls through to a jump away otherwise.</p>
+  <p>Symbols are entered with the face buttons, not the d-pad. Bits of the packed edge word <code>_DAT_8007B874</code> store one symbol per edge while the busy gate <code>_DAT_8007BB80</code> is clear, with cue <code>0x36</code> each:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Edge bit</th><th>Button</th><th>Symbol</th></tr></thead>
+    <tbody>
+      <tr><td class="hex">0x20</td><td>Circle</td><td class="num">1</td></tr>
+      <tr><td class="hex">0x40</td><td>Cross</td><td class="num">0</td></tr>
+      <tr><td class="hex">0x80</td><td>Square</td><td class="num">2</td></tr>
+      <tr><td class="hex">0x10</td><td>Triangle</td><td class="num">3</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>After the fifth symbol:</p>
+  <ol class="seq">
+    <li>The actor waits <code>0x0C</code> frame-step units.</li>
+    <li>It compares. Success pushes cue <code>0x25</code> through <code>FUN_80035B50</code>; failure overwrites the last ring slot with cue <code>0x23</code> through <code>FUN_80035BD0</code>.</li>
+    <li>It waits <code>0x14</code> more and hands back to the draw tick.</li>
+  </ol>
+  <p>Phase 0 installs descriptor <code>0x801F32F4</code>, window record <code>12</code> at <code>(0x40, 0x90)</code>. Its painter <code>FUN_801F17D8</code> prints the prompt string <code>0x801CF09C</code> and one system-UI cell <code>0x37 + symbol</code> per entered symbol, <code>0x20</code> apart, <code>0x10</code> below and right of the window origin.</p>
+  <p>Port: <code>legaia_engine_field::code_lock_actor</code> (the state machine) and <code>legaia_engine_field::field_submode_code_lock</code> (the slot on the submode driver, the flag write, the window's pieces), drawn on both play hosts through <code>engine-screens::submode_panel_draws</code>. The disc-gated <code>code_lock_doman_disc</code> runs <code>doman</code>'s own bytes through the field VM with the right code and a wrong one.</p>
+
+  <h3 id="incense">Sub-op <code>0xB</code>: the Incense notice</h3>
+  <p>Row <code>0xB</code> is not a sub-menu. <code>FUN_801F1E48</code> shows window record <code>16</code>, whose painter <code>FUN_801F1B64</code> draws exactly one string, <code>0x801CF1A4</code>: the <code>0xC2 0x8A</code> item-name escape (item <code>0x8A</code>, the Incense) and the line saying its effect is gone.</p>
+  <p>It then waits for a confirm or cancel edge and hands back.</p>
+  <p>Its real caller is not a script. The walk tick <code>FUN_801D0B90</code> stores the static record <code>0x801F2278</code>, whose first byte is <code>0x0B</code>, into <code>_DAT_8007B450</code> on the tick the Incense window reaches zero, so the enter half's table read lands on this row (<a href="field-menu.html#items-use-flows">field menu</a>, command sub-flows: use / throw out / arrange). The &ldquo;sub-menu&rdquo; name described the state machine's shape, not what it draws.</p>
+</section>
+
+<section class="doc-section" id="windows">
+  <h2>Panel windows</h2>
+  <p>Every one of these screens is drawn in one or two bordered windows. A window&rsquo;s place, size and paint routine come from a fixed record, and a short list called a descriptor says which records a screen puts up.</p>
+  <h3 id="the-panel-windows-slide">Panel window motion</h3>
+  <p>A panel window travels from its record&rsquo;s park position to its rest over twelve display frames, and back out when its screen closes it. The walk <code>FUN_80031AE4</code> places it at <code>from + (to - from) * t / 12</code> with the way gone truncated (<code>0x80031C6C..0x80031CDC</code>), so the two ways round apart by a pixel: <code>bubu1</code>&rsquo;s Genesis Tree notice opens through <code>-55, -44, -33</code> and closes through <code>-10, -21, -32</code>.</p>
+  <p>The latch <code>_DAT_8007BB80</code> holds the pad off every screen of the family while one moves.</p>
+  <p>A film of <code>bubu1</code> <code>P2[1]</code> at frame step <code>2</code> reads the confirm&rsquo;s cue and the script&rsquo;s next op fourteen vsyncs apart: the pass that takes the press and six of the slide. Port: <code>field_submode_screen::panel_slide</code>.</p>
+  <h3 id="panel-records">Window records and descriptors</h3>
+  <span id="the-panel-window-records-and-the-descriptors-that-install-them"></span>
+  <p>A state machine draws by installing a <strong>panel descriptor</strong> through <code>FUN_801E9B3C</code>. The descriptor is a list of 8-byte entries <code>[i16 op][i16 window][u32]</code> terminated by a zero op. The walk indexes the window-record array by the entry's window halfword and reads the record's geometry:</p>
+  <pre><code>801e9b70  addiu s4,v0,0x2b98   ; s4 = 0x801F2B98, record 0
+801e9b78  lh    s0,-0x2(s3)    ; the entry's window index
+801e9b80  sll   v0,s0,0x3      ; v0 = s0 * 0x1C
+801e9b8c  addu  v0,v0,s4
+801e9b90  lh    s1,0x8(v0)
+801e9b94  lh    s2,0xa(v0)</code></pre>
+  <p>So the table is <strong>17 records of <code>0x1C</code> bytes based at <code>0x801F2B98</code></strong>, each <code>[u32 0][u32 kind][3 geometry words][u32 0x0C][u32 painter VA]</code>, with the painter at <code>+0x18</code>. Records <code>0..=3</code> are a <code>0x2A</code> kind with no painter; <code>4..=16</code> carry one.</p>
+  <div class="callout callout-trap"><p class="callout-title">A frame shifted one word still lands on painters</p><p>A reading based at <code>0x801F2C0C</code> with the painter at <code>+0x14</code> sees the same thirteen painters, because the layout is periodic. But it starts four records late, so every index it names is four low, and a cross-check taken inside that frame cannot detect it.</p></div>
+  <p>The floor picker (record <code>14</code>) is the Sol Tower lift's. Its list uses the overlay's shared cursor <code>FUN_801E9DC8</code>, which plays cue <code>0x21</code> for a step, <code>0x36</code> for a confirm and <code>0x37</code> for a cancel.</p>
+  <p>The coin counter, the floor list and the prize counter step their cursor on the word <code>_DAT_8007BB84</code>, which the window walk <code>FUN_80031D00</code> builds after the panel's handler has run. It holds new presses, and a held direction again after <code>0x14</code> frames and every third frame from then on. Confirm and cancel read the new-press word at once. The floor list takes no input while <code>_DAT_8007BB80</code> counts a window still sliding (<code>0x801EF18C..0x801EF198</code>). Port: <code>PanelRepeat</code>.</p>
+  <p>A record is on screen only when a descriptor names it and a state machine installs that descriptor. Records <code>8</code> to <code>14</code> and <code>16</code> are the notices, the coin counter, the code lock, name entry and the floor picker.</p>
+  <p>The other five painters are screens the game never shows:</p>
+  <ul class="bullets">
+    <li>record <code>4</code>: no descriptor names it.</li>
+    <li>record <code>5</code> ("Heal" / "Save/Load"): its descriptor has no reference.</li>
+    <li>record <code>6</code> (the "strength has recovered" line): it belongs to handler slot <code>0x20</code>, which nothing installs.</li>
+    <li>record <code>7</code>: it needs panel-script op <code>12</code>, which no descriptor carries.</li>
+    <li>record <code>15</code> ("Resume" / "End Game"): it needs op <code>0x49</code> sub-op <code>0xA</code>, which no script on the disc carries.</li>
+  </ul>
+  <p>Which descriptor a state machine installs is therefore what selects its painter, not the caller:</p>
+  <ul class="bullets">
+    <li>the coin counter's confirm installs the record whose painter is <code>FUN_801F1890</code> (the three-line panel);</li>
+    <li>the sub-menu's idle and confirm both install <code>FUN_801F1B64</code> (the single label).</li>
+  </ul>
+  <p>Port: <code>legaia_engine_field::submode_hub_actors::{PANEL_WINDOW_TABLE, window, panel_windows}</code>.</p>
+  <details class="disclosure">
+    <summary>Install sites of the coin counter and the sub-menu</summary>
+    <div class="disclosure-body">
+  <p>The install sites, read from the dispatchers' own instructions:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>State machine</th><th>Descriptor</th><th>Install site</th><th>Window</th><th>Painter at <code>+0x18</code></th></tr></thead>
+    <tbody>
+      <tr><td>Coin counter, confirm</td><td><code>a0 = 0x801F3360</code></td><td>calls <code>FUN_801E9B3C</code> at <code>0x801F0CC0</code></td><td class="num">11</td><td><code>0x801F1890</code></td></tr>
+      <tr><td>Coin counter, its other two installs</td><td><code>0x801F3340</code></td><td><code>0x801F0BC8</code> and <code>0x801F0FF0</code></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+      <tr><td>Sub-menu, first install</td><td><code>0x801F3294</code></td><td><code>0x801F1E98</code></td><td class="num">16</td><td><code>0x801F1B64</code></td></tr>
+      <tr><td>Sub-menu, second install</td><td><code>0x801F32A4</code></td><td><code>0x801F1EF8</code></td><td class="num">16</td><td><code>0x801F1B64</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The window numbers come from walking those descriptors as <code>[i16 op][i16 window][u32]</code>: window <code>11</code> for the coin counter's confirm and window <code>16</code> for both sub-menu entries.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="vm-inventory.html#which-one">Which interpreter am I looking at?</a>
+    <a href="script-vm-opcodes-2.html#op-0x49">Opcode 0x49</a>
+    <a href="script-vm-dialogue.html">Field dialogue</a>
+    <a href="field-menu.html">Field menu</a>
+    <a href="script-vm-overlay-0897.html">Support functions of the field overlay</a>
+  </div>
+</section>

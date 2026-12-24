@@ -245,8 +245,13 @@ impl World {
                 current: self.camera.offset_ease,
             },
         );
-        // In the field the copy is the pass tail's (`World::tick`).
-        if self.mode != legaia_engine_mode::mode::SceneMode::Field {
+        // In the field and on the overworld the copy is the pass tail's
+        // (`World::tick`).
+        if !matches!(
+            self.mode,
+            legaia_engine_mode::mode::SceneMode::Field
+                | legaia_engine_mode::mode::SceneMode::WorldMap
+        ) {
             self.camera.ease_prev_yz = Some((y, z));
         }
     }

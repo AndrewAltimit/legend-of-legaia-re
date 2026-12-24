@@ -22,11 +22,11 @@ pub fn prize_window_draws(
     let (Some(session), Some(table)) = (menu.prize_session.as_ref(), inputs.table) else {
         return Default::default();
     };
-    if menu.shop_fade_level().is_some() {
+    if menu.shop_curtain().is_some() {
         return Default::default();
     }
     let world = inputs.world;
-    let slides = crate::shop::shop_slide_offsets(Some(table), &menu.prize_slide_motion());
+    let slides = crate::shop::shop_slide_offsets(Some(table), &menu.prize_slide_motion(), false);
     let view = px::PrizeExchangeView {
         rows: session
             .rows()

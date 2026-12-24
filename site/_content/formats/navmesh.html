@@ -21,12 +21,12 @@
   <p>A real navmesh table would be consulted through a stable base-pointer cell somewhere in RAM. A pointer-hunt over the full 2 MiB of main RAM, for any u32 pointing into the window, returns <strong>zero</strong> hits in all three save states: <code>mc1</code> (field, <code>map01</code>), <code>mc2</code> (in battle) and <code>mc3</code> (field, <code>suimon</code>).</p>
   <p>No overlay slot, SCUS data segment, kernel stack or runtime heap holds the table base. So no base-pointer cell exists, and the consumer must know the address as a compiled-in constant (a MIPS <code>lui</code> / <code>addiu</code> immediate pair), not via indirection. That consumer has not been disassembled, so the page's confidence is Inferred.</p>
   <p>Widening the hunt to <code>0x80108000..0x8010A000</code> finds 6 external pointers in <code>mc1</code>. They target the window's neighbours (<code>0x80108398</code>, <code>0x80108BC8</code>, <code>0x80108C2C</code>, <code>0x80108C38</code>): adjacent sprite-batcher structures, not this region.</p>
-  <figure class="overlay-strip">
+  <figure class="overlay-strip" data-fold="none">
     <svg viewBox="0 0 880 190" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pointer hunt over main RAM: six pointers reach structures adjacent to the window, zero reach the window itself">
       <style>
-        .nv-seg { font: 12px 'Inter', sans-serif; fill: currentColor; text-anchor: middle; }
-        .nv-note { font: 11px 'Inter', sans-serif; fill: var(--text-muted); text-anchor: middle; }
-        .nv-addr { font: 10px 'JetBrains Mono', monospace; fill: var(--accent); text-anchor: middle; }
+        .nv-seg { font: 12px var(--font-body); fill: currentColor; text-anchor: middle; }
+        .nv-note { font: 12.5px var(--font-body); fill: var(--text-muted); text-anchor: middle; }
+        .nv-addr { font: 12px var(--font-mono); fill: var(--accent); text-anchor: middle; }
         .nv-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; }
         .nv-hot { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.6; }
         .nv-arrow { stroke: currentColor; stroke-width: 1.2; fill: none; }
@@ -76,7 +76,7 @@
     <thead><tr><th>System</th><th>Data</th><th>Details</th></tr></thead>
     <tbody>
       <tr><td>Town / field locomotion + collision</td><td>Per-scene walkability tile grid, keyed on the player tile: one byte per 128-unit tile, 4 sub-cell wall bits</td><td><a href="../subsystems/field-locomotion.html">Field locomotion</a></td></tr>
-      <tr><td>Puzzle / board minigame</td><td>Tile-board grid (cell <code>2</code> = wall), installed inline by field-VM op <code>0x49</code></td><td><a href="../subsystems/tile-board.html">Tile board</a>, <a href="../subsystems/script-vm.html">Field/event VM</a></td></tr>
+      <tr><td>Puzzle / board minigame</td><td>Tile-board grid (cell <code>2</code> = wall), installed inline by field-VM op <code>0x49</code></td><td><a href="../subsystems/tile-board.html">Tile board</a>, <a href="../subsystems/script-vm.html">Field VM</a></td></tr>
       <tr><td>Per-scene region / zone boxes</td><td>18-byte records in the MAN control block, queried by player tile</td><td><a href="encounter.html#camera-region-table">Camera-region table</a></td></tr>
       <tr><td>Encounter arming</td><td>Record pointer in the actor slot <code>+0x94</code></td><td><a href="encounter.html">Encounter record</a>, <a href="../subsystems/world-map.html#encounter-installation">world map</a></td></tr>
     </tbody>

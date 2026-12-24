@@ -389,9 +389,15 @@ impl World {
             // - and that pair is the focus case 6's battle-over arm frames
             // (`noa_levelup_banner`: Vahn's pair reads `(78, -15)` off a
             // live `(2, -3)`, 38 frames into pose `0x14`). Skipping it left
-            // the pair on the killing blow's pose. The root-motion half of
-            // the locomotion pass stays with the SM.
-            // REF: FUN_8004998C
+            // the pair on the killing blow's pose. The node ticks' root
+            // motion runs on too: on retail's cadence in the anim pass
+            // (`World::tick_battle_anim_pass`), else here.
+            // REF: FUN_8004998C, FUN_80047430
+            if !self.toggles.battle_sm_frame_cadence {
+                for _ in 0..self.battle.anim_pass_vsyncs {
+                    self.tick_battle_locomotion();
+                }
+            }
             self.refresh_drawn_battle_body_pairs();
             // The battle main dispatcher still runs ahead of the sequencer
             // and steps every tracked widget glide (`FUN_801D9BBC` at
@@ -430,6 +436,13 @@ impl World {
             // and closed two or three vsyncs ahead of retail's.
             // REF: FUN_80016B6C, FUN_8004AD80
             if step != 0 {
+                // The pass opens here and not in the action SM's claim, so
+                // the blanks it spans are read off the score from this tick:
+                // the track plays on through the end, and its bursts lift
+                // single passes of the results hold over a step's edge.
+                if self.battle_grounded_in_force() {
+                    self.battle.pass_open_score_tick = Some(self.score_tick);
+                }
                 self.stage_pass_frame_cost();
             }
             return None;
@@ -1176,7 +1189,11 @@ impl World {
         if let Some(st) = self.casting.sideband_turn_passes {
             if !st.summon {
                 let now = self.clock.display_frames;
-                if self.battle.sm_pass_frame != Some(self.battle_frame_id()) {
+                let frame = Some(self.battle_frame_id());
+                if self.battle.sm_pass_frame != frame && st.frame != frame {
+                    if let Some(walk) = self.casting.sideband_turn_passes.as_mut() {
+                        walk.frame = frame;
+                    }
                     self.step_sideband_passes(now);
                 }
             }
@@ -1213,6 +1230,7 @@ impl World {
     /// PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
     fn step_sideband_passes(&mut self, now: u64) {
         let xa_busy = self.audio.battle_xa_busy_frames != 0;
+        let loading = self.battle.loader_walk.is_some();
         let base = self.battle_ctx.summon_frame_idx;
         // Over `5378` recorded passes under a read, every one the rule names
         // late ran late; a turn's seed keeps the plain count.
@@ -1230,7 +1248,12 @@ impl World {
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
             st.starts = [Some(now), st.starts[0]];
-            if xa_busy {
+            if loading {
+                // The loader has not reached its call of the applier
+                // (`jal 0x801F17F8` at `0x80052750`).
+                st.request = now;
+                st.issue = None;
+            } else if xa_busy {
                 st.request = now;
                 st.issue = None;
                 if st.summon {
@@ -1323,6 +1346,7 @@ impl World {
                 head,
                 lba: ba::sideband_slot_lba(base),
                 issue_late: 0,
+                frame: None,
             },
         );
         self.casting.sideband_read_left = Some(1);
@@ -1746,6 +1770,7 @@ mod sideband_hold_tests {
                     head: None,
                     lba: 0,
                     issue_late: 0,
+                    frame: None,
                 },
             );
             w.battle.late_vsyncs = late;
@@ -1755,6 +1780,36 @@ mod sideband_hold_tests {
         assert!(!landed(true, 0));
         assert!(landed(true, 1));
         assert!(!landed(false, 1));
+    }
+
+    /// The command band claims no action-SM pass, and the walk steps once a
+    /// battle frame there all the same: at three vsyncs a pass a two-slot
+    /// seed holds its stage `72` vsyncs (request, issue, the poll that finds
+    /// `25.6` vsyncs of read done, and the applier behind it, a slot).
+    #[test]
+    fn a_turn_seed_walks_on_passes_in_the_command_band() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.set_battle_frame_step(3);
+        while !w.clock.display_frames.is_multiple_of(3) {
+            w.clock.display_frames += 1;
+        }
+        let seed = w.clock.display_frames;
+        w.battle_ctx.menu_open = 1;
+        w.casting.sideband_turn_passes = Some(
+            legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
+                slots_left: 2,
+                request: seed,
+                starts: [Some(seed), None],
+                frame: Some(w.battle_frame_id()),
+                ..Default::default()
+            },
+        );
+        while w.battle_ctx.menu_open != 0 {
+            w.clock.display_frames += 1;
+            w.tick_sideband_token();
+        }
+        assert_eq!(w.clock.display_frames - seed, 72);
     }
 
     /// Ticks from a summon invoke's pass to the first pass that opens with

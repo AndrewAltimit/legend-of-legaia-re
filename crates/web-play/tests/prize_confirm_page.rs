@@ -44,7 +44,7 @@ fn tick(rt: &mut LegaiaRuntime, n: usize) {
 /// Neutral frames through the open menu runtime - the page feeds it one
 /// word a frame while it is up, and its fade / slide advance on that clock.
 fn settle(rt: &mut LegaiaRuntime) {
-    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_FADE_FRAMES as usize
+    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_OPEN_RAMP_TICKS as usize
         + usize::from(legaia_engine_menus::shop::SHOP_SLIDE_FRAMES)
         + 2;
     for _ in 0..frames {
@@ -80,7 +80,7 @@ fn prize_confirm_page() {
         "koin1's prize block 0 did not arm"
     );
     // The page's drain opens it; it fades in before its windows draw
-    // (`shop_fade_level`).
+    // (`shop_curtain`).
     tick(&mut rt, 1);
     settle(&mut rt);
     assert!(

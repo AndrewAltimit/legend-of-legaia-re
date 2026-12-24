@@ -17,6 +17,8 @@
      Status list     ul.status-list (+ .cols-2): badge + name + one line
      Card index      .card-grid (+ .cols-2/.cols-3/.cols-4, .compact) of
                      a.card > .card-kicker? .card-title .card-body .card-meta?
+     Subject index   ul.subject-list: li > a + p, with a nested ul of
+                     companions tagged by .subject-kind
      Spec list       dl.kv  (dt = key, dd = value; stacks on phones; the key
                      column stops at 12.5rem; a dd may hold <p>s and a list)
                      a <code> in a dt keeps its case (an identifier)
@@ -56,10 +58,11 @@
                      layout.js adds the class to a two-column table whose
                      first column is a one-line <code> of 24+ characters;
                      data-no-stack on the table opts out
-     Stack table     table.stack: a table of three or four columns of words;
+     Stack table     table.stack: a table of words (.fields: a byte layout);
                      under 560px each row is a card, the first cell its
                      title and the others under their column header
-                     (layout.js copies it into data-label). Opt-in
+                     (layout.js copies it into data-label). layout.js
+                     adds it to a table that does not fit a phone
      Register cards  table.reg-table (emitted by site/_registers.py): one
                      thread per <tr>, laid out as a card
      Byte map        .byte-map > .bm-cell (--w = bytes) .bm-off/.bm-name/.bm-size
@@ -74,7 +77,13 @@
                      restatement below it. table.dg-has-alt switches a wide
                      table the same way. The alternate is a list, never a
                      multi-column table (four columns clip at 390px)
+     Timing strip    figure.timing-strip: lanes of .ts-bar over a row of equal
+                     ticks (vsyncs, beats, passes); each bar says --at / --len
      Disclosure      details.disclosure > summary + .disclosure-body
+     Case            p.case-line (status, effect, evidence) and dl.case
+                     (dt = the question, dd = its answer, any blocks): one
+                     glitch of the write-ups, followed by one disclosure
+     Setting entry   details.knob, with the .knob-find filter box
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
      Screenshot      figure.screenshot > img + figcaption; .shot-pair of two
@@ -119,6 +128,7 @@
   --text-dim:      #808999;    /* AA (4.5:1) on --bg and --bg-card */
 
   --accent:        #6ba3ff;    /* electric blue - links, active states */
+  --on-accent:     #06231f;    /* text on an accent (or ok) fill, 4.5:1 or better */
   --accent-hi:     #8fb8ff;
   --acc:           #3d84ff;    /* saturated step - meters, rules, fills */
   --acc-fill:      #2f6fe6;    /* behind white text: 4.5:1 */
@@ -196,6 +206,7 @@
   --text-dim:      #626c7b;
 
   --accent:        #1d5bcc;
+  --on-accent:     #ffffff;
   --accent-hi:     #154599;
   --acc:           #2264dc;
   --acc-fill:      #2264dc;
@@ -601,6 +612,32 @@ body:has(> .app.no-chrome) { padding-top: 0; }
 .sidebar-nav .sidebar-group-items a.nav-child { padding-left: 1.75rem; }
 .sidebar-nav .sidebar-group-items a.nav-child::before { left: 0.9rem; }
 
+/* A subject's companion pages, folded under its row (layout.js openFamily). */
+.nav-row { display: flex; align-items: stretch; }
+.nav-row > a { flex: 1; min-width: 0; }
+.nav-more {
+  flex: none;
+  min-width: 2rem;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.nav-more:hover { color: var(--accent); background: var(--bg-card); }
+.nav-kids { margin: 0 0 0.35rem 1.3rem; border-left: 1px solid var(--border); }
+.nav-kids[hidden] { display: none; }
+.nav-kind {
+  padding: 0.3rem 0.5rem 0.05rem 0.7rem;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+.sidebar-nav .nav-kids a.nav-child { padding: 0.22rem 0.5rem 0.22rem 0.7rem; font-size: 0.88em; }
+.sidebar-nav .nav-kids a.nav-child::before { display: none; }
+.nav-kids .nav-kids { margin: 0 0 0.25rem 0.7rem; }
+
 .sidebar-foot {
   margin-top: auto;
   padding: 1rem 0.5rem 0;
@@ -756,10 +793,10 @@ body.nav-open { overflow: hidden; }
 }
 
 .page-header .lede {
-  color: var(--text-muted);
-  font-size: 1.0rem;
+  color: var(--text);
+  font-size: 1.06rem;
   max-width: var(--measure);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 section.doc-section {
@@ -850,19 +887,19 @@ section.doc-summary > h2 {
 }
 
 /* Plain ul/ol inside .doc-section also gets nice styling */
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list),
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list),
 .doc-section > ol:not(.bullets) {
   margin: 0.7rem 0 0.7rem 0;
   padding-left: 0;
 }
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list) > li {
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list) > li {
   position: relative;
   padding-left: 1.1rem;
   margin: 0.3rem 0;
   color: var(--text);
   line-height: 1.6;
 }
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list) > li::before {
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list) > li::before {
   content: "·";
   position: absolute;
   left: 0.25rem;
@@ -1023,17 +1060,23 @@ td.col-status { white-space: nowrap; }
 td.col-crate { font-family: var(--font-mono); color: var(--text-muted); font-size: 0.82rem; white-space: nowrap; }
 
 /* Disc-patching catalog: tier group rows */
-tr.dp-tier td {
+tr.dp-tier th {
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: inherit;
+  font-weight: 400;
   background: var(--bg-raised);
   color: var(--text-muted);
   font-size: 0.86rem;
   border-bottom: 1px solid var(--border-hi);
 }
-tr.dp-tier td strong { color: var(--text); }
-tr.dp-tier:hover td { background: var(--bg-raised); }
+tr.dp-tier th strong { color: var(--text); }
+tr.dp-tier:hover th { background: var(--bg-raised); }
 
 /* Secondary note under a catalog Target cell: a plain dim sub-line, not the
  * block .hint callout (whose padding/background would paint over other rows). */
+.dp-note code { white-space: normal; overflow-wrap: anywhere; }
 .dp-note {
   display: block;
   margin-top: 0.3rem;
@@ -1314,6 +1357,82 @@ details.disclosure .disclosure-body {
 details.disclosure .disclosure-body > :first-child { margin-top: 0; }
 details.disclosure .disclosure-body > :last-child { margin-bottom: 0; }
 details.disclosure .disclosure-body pre { margin: 0.6rem 0; }
+
+/* ---------- Case: one glitch, told in a fixed order ----------
+   The same questions stand on every case, so they are dt, not headings: as
+   headings they would fill the page rail and the search index. */
+.case-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.25rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.case-line b { color: var(--text-dim); font-weight: 600; margin-right: 0.3rem; }
+dl.case { margin: 1rem 0; }
+dl.case > dt {
+  margin: 1.5rem 0 0.4rem;
+  font-weight: 650;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+dl.case > dt:first-child { margin-top: 0.5rem; }
+dl.case > dd { margin: 0; }
+dl.case > dd > :first-child { margin-top: 0; }
+dl.case > dd > :last-child { margin-bottom: 0; }
+
+/* ---------- Setting entries: details.knob ----------
+   One row per setting. The summary is what a player scans: the name, what it
+   changes, and its default / key / flag; opening it shows the full text, with
+   the code names in .knob-code at the end. .knob-find is the filter box above
+   the list (js/knob-filter.js), hidden while scripts are off.
+     details.knob > summary > h3 or h4 + p.knob-what + ul.knob-facts
+                  + .knob-body > p ... + .knob-code */
+div.knob { padding: 0.55rem 1rem 0.6rem 2.1rem; }
+.knob { border: 1px solid var(--border); background: var(--bg-card); }
+.knob + .knob { margin-top: -1px; }
+details.knob > summary {
+  list-style: none;
+  cursor: pointer;
+  position: relative;
+  padding: 0.65rem 0.9rem 0.65rem 2rem;
+}
+details.knob > summary::-webkit-details-marker { display: none; }
+details.knob > summary::before { content: "+"; position: absolute; left: 0.85rem; top: 0.6rem; color: var(--accent); font-weight: 700; }
+details.knob[open] > summary::before { content: "\2212"; }
+details.knob > summary:hover { background: var(--bg-raised); }
+.doc-section details.knob > summary > :is(h3, h4), .doc-section div.knob > h3 { margin: 0; padding: 0; border: 0; font-size: 1rem; color: var(--text-bright); }
+.knob .knob-what { margin: 0.1rem 0 0.35rem; font-size: 0.92rem; line-height: 1.45; color: var(--text); max-width: none; }
+.knob-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0; padding: 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-muted); }
+.knob-facts > li { margin: 0; padding: 0; }
+.knob-facts > li::before { content: none; }
+.knob-facts b { color: var(--text-dim); font-weight: 600; margin-right: 0.3rem; }
+/* An opcode entry: the name on the left, what it does and its bytes beside it. */
+.knob-op > summary { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+.knob-op > summary > :is(h3, h4) { grid-row: 1 / span 2; }
+.knob-op > summary > .knob-what, .knob-op > summary > .knob-facts { grid-column: 2; }
+.knob-op > summary > .knob-what:last-child { margin-bottom: 0; }
+.op-index tbody th { padding-top: 0.9rem; text-align: left; font-family: inherit; font-size: 0.9rem; letter-spacing: 0; text-transform: none; color: var(--text-bright); background: none; }
+.op-index td:first-child code { white-space: nowrap; }
+.knob-body { padding: 0.75rem 1rem 0.9rem 2rem; border-top: 1px solid var(--border); background: var(--bg); }
+.knob-body > :first-child { margin-top: 0; }
+.knob-code { margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px dashed var(--border); font-size: 0.86rem; color: var(--text-muted); }
+.knob-code > b { display: block; color: var(--text-dim); font-size: 0.78rem; margin-bottom: 0.3rem; }
+.knob-code p { font-size: inherit; line-height: 1.6; margin: 0 0 0.5rem; }
+.knob-code p.provenance { margin: 0; }
+.knob-find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 1rem 0; }
+.knob-find[hidden] { display: none; }
+.doc-section [hidden] { display: none !important; } /* the filters hide rows and tables that a phone rule makes blocks */
+.knob-find input { flex: 1 1 16rem; min-width: 0; padding: 0.55rem 0.75rem; font: inherit; color: var(--text-bright); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; }
+.knob-find button { padding: 0.5rem 0.8rem; font: inherit; font-size: 0.88rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; cursor: pointer; }
+.knob-find output { font-size: 0.85rem; color: var(--text-muted); }
+@media (max-width: 720px) {
+  details.knob > summary, div.knob { padding-left: 1.7rem; }
+  details.knob > summary::before { left: 0.6rem; }
+  .knob-op > summary { display: block; }
+  .knob-body { padding-left: 1rem; }
+}
 
 /* ---------- Code copy button ---------- */
 .copy-btn {
@@ -1827,6 +1946,54 @@ kbd {
   font-size: 0.78rem;
   color: var(--text-dim);
 }
+
+/* The pages of one subject, grouped by use (layout.js buildSeriesBox). */
+.series-box {
+  margin: 0 0 1.2rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  font-size: 0.9rem;
+}
+.series-box .series-title { margin: 0 0 0.4rem; font-weight: 600; color: var(--text-bright); }
+.series-box dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0; }
+.series-box dt { color: var(--text-muted); }
+.series-box dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; }
+.series-box dd strong { color: var(--text-bright); font-weight: 600; }
+.series-box .series-count { color: var(--text-muted); font-size: 0.85em; }
+details.series-box > summary { cursor: pointer; font-weight: 600; color: var(--text-bright); }
+details.series-box[open] > summary { display: none; }
+@media (max-width: 700px) { details.series-box[open] > summary { display: list-item; margin-bottom: 0.5rem; } }
+.page-header + .series-box + .toc-inline { margin-top: -0.4rem; }
+.content > .series-box:not(.page-header + .series-box) { margin-top: 2.5rem; }
+
+/* The same list as a closed box under the page header, for every width at
+   which the rail is hidden. Display is switched in the Responsive shell
+   section at the end of this file. */
+.toc-inline {
+  margin: 0 0 1.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+.toc-inline > summary {
+  cursor: pointer;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.toc-inline > summary:hover { color: var(--accent); }
+.toc-inline .toc-list {
+  border-left: 0;
+  padding: 0.2rem 0.5rem 0.7rem;
+  columns: 2 18rem;
+  column-gap: 1.5rem;
+}
+.toc-inline .toc-list li { break-inside: avoid; }
+.toc-inline .toc-list a { margin-left: 0; font-size: 0.88rem; }
+.toc-inline .toc-list a.h3 { font-size: 0.84rem; color: var(--text-muted); }
 
 /* ===================================================================
    Prev/next navigation footer
@@ -4117,25 +4284,32 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
    declaration ends up shadowed by a later unconditional one.
    =================================================================== */
 
-/* Tablet: the in-page TOC rail is the first thing to go. */
-@media (max-width: 1100px) {
+/* The in-page TOC rail is the first thing to go. Between the sidebar and the
+   rail the article column was 640px wide on a 1280px laptop, which shrank an
+   860-unit figure's 11px labels to 8px. Below 1400px the rail's column goes to
+   the article and the same list appears as a closed "On this page" box under
+   the page header (`.toc-inline`, built by layout.js). */
+.toc-inline { display: none; }
+@media (max-width: 1399px) {
   .zone-docs .app, .zone-docs .app.no-toc {
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   }
   .toc-rail { display: none; }
+  .toc-inline { display: block; }
 }
 
 /* A prose page with a breakout (.prose-page) gives the TOC rail's column to
    the exhibit until the viewport can afford both: the breakout spans the
    grid cell, and with the rail in place that cell is no wider than the docs
    column below about 1560px - so the wide table the page exists for was
-   scrolling inside an 808px frame on a 1440px desktop. The headings stay
-   reachable through the sidebar and the page's own links. */
-@media (min-width: 1101px) and (max-width: 1679px) {
+   scrolling inside an 808px frame on a 1440px desktop. The inline contents
+   box stands in for the rail there too. */
+@media (min-width: 1400px) and (max-width: 1679px) {
   .zone-docs .app:has(> .content.prose-page) {
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   }
   .zone-docs .app:has(> .content.prose-page) > .toc-rail { display: none; }
+  .content.prose-page > .toc-inline { display: block; }
 }
 
 /* Phone / narrow tablet: the icon rail folds into the sidebar, and the
@@ -4335,8 +4509,18 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
                      style="--w:N" = its width in bytes (relative flex grow),
                      children .bm-off (offset), .bm-name, .bm-size. Add
                      .bm-accent / .bm-dim / .bm-pad to a cell to tint it.
+   .stage-strip    - numbered stage cards, each with a picture of the screen.
    .dg-note        - muted caption line under a byte-map or table.
-   On phones a figure.diagram scrolls inside its frame; .dg-fit opts out.
+   On phones js/doc-figures.js folds a figure.diagram into parts or a list, or
+   lets it scroll inside its frame; data-fold overrides it, .dg-fit opts out.
+
+   Label size: the SVG scales with its column, so a label's size on screen is
+   its size here times column / viewBox width. The docs column is about 860px
+   at a 1280px window, so draw at 760 to 860 units wide and take the default
+   sizes (13.5 for .dg-label, 12.5 for .dg-sub and .dg-edge-label): they come
+   out at 12px or more. Restating a smaller font-size inline is what makes a
+   label unreadable. Labels are in the body font; add .dg-code to one that is
+   a byte string or an address and has to line up.
 
    Theming: the dg-* classes read the --dg-* custom properties declared on
    the figure, which default to the site tokens - so a diagram follows the
@@ -4366,8 +4550,8 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
   width: 100%;
   height: auto;
   max-width: 100%;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-body);
+  font-size: 13.5px;
 }
 :is(figure.diagram, figure.pipeline) figcaption {
   margin-top: 0.6rem;
@@ -4383,14 +4567,84 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
 :is(figure.diagram, figure.pipeline) .dg-node-ok     { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1; }
 :is(figure.diagram, figure.pipeline) .dg-group       { fill: none; stroke: var(--border); stroke-dasharray: 4 3; }
 :is(figure.diagram, figure.pipeline) .dg-label       { fill: var(--dg-ink); text-anchor: middle; }
-:is(figure.diagram, figure.pipeline) .dg-sub         { fill: var(--dg-ink-dim); text-anchor: middle; font-size: 11px; }
+:is(figure.diagram, figure.pipeline) .dg-sub         { fill: var(--dg-ink-dim); text-anchor: middle; font-size: 12.5px; }
 :is(figure.diagram, figure.pipeline) .dg-edge        { fill: none; stroke: var(--dg-accent); stroke-width: 1.5; }
 :is(figure.diagram, figure.pipeline) .dg-edge-dim    { fill: none; stroke: var(--text-dim); stroke-width: 1.2; stroke-dasharray: 4 3; }
-:is(figure.diagram, figure.pipeline) .dg-edge-label  { fill: var(--dg-ink-dim); font-size: 11px; }
+:is(figure.diagram, figure.pipeline) .dg-edge-label  { fill: var(--dg-ink-dim); font-size: 12.5px; paint-order: stroke; stroke: var(--bg-raised); stroke-width: 4px; stroke-linejoin: round; }
+/* A drawing 1000 units wide: 13.3 units is 11px on screen in the article column. */
+:is(figure.diagram, figure.pipeline):not(.dg-lg) svg[viewBox^="0 0 1000 "] :is(.dg-sub, .dg-edge-label) { font-size: 13.3px; }
+/* The box border is too faint for a line that carries meaning. */
+:is(figure.diagram, figure.pipeline, figure.overlay-strip) svg { --border: color-mix(in srgb, var(--text-dim) 75%, var(--bg-card)); }
 :is(figure.diagram, figure.pipeline) .dg-arrow path  { fill: var(--dg-accent); }
+:is(figure.diagram, figure.pipeline) .dg-code        { font-family: var(--font-mono); font-size: 0.92em; }
 /* Left-aligned label variants, for text that starts at a node's edge. */
 :is(figure.diagram, figure.pipeline) .dg-label.dg-start,
 :is(figure.diagram, figure.pipeline) .dg-sub.dg-start { text-anchor: start; }
+
+/* .dg-lg - for an SVG drawn on a viewBox about 880 units wide. The article
+   column is about 645px at a 1280px window, so a 12-unit label is 9px on
+   screen; this sets the labels in the body face at a size that reads at 11px
+   or more there. .dg-code marks a label that is an address or a name in the
+   code. On a phone the drawing keeps a wider minimum and scrolls. */
+:is(figure.diagram, figure.pipeline).dg-lg svg { font-family: var(--font-body); font-size: 16px; }
+:is(figure.diagram, figure.pipeline).dg-lg .dg-label { font-weight: 600; }
+:is(figure.diagram, figure.pipeline).dg-lg :is(.dg-sub, .dg-edge-label) { font-size: 15px; font-weight: 400; }
+:is(figure.diagram, figure.pipeline).dg-lg .dg-code { font-family: var(--font-mono); font-size: 15px; font-weight: 400; }
+@media (max-width: 720px) {
+  :is(figure.diagram, figure.pipeline).dg-lg:not(.dg-fit) > svg { min-width: 720px; }
+}
+
+/* figure.stage-strip - the stages of a process as numbered cards, each with
+   a picture of the screen at that moment, its name and what happens then.
+   Markup: figure.diagram.stage-strip > ol > li > (img | svg) + b + span,
+   then a figcaption. Three to a row, two on a phone. */
+figure.stage-strip > ol {
+  list-style: none;
+  counter-reset: stage;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 0.9rem;
+  margin: 0;
+  padding: 0;
+}
+figure.stage-strip > ol > li { counter-increment: stage; margin: 0; padding: 0; line-height: 1.45; font-size: 0.88rem; }
+figure.stage-strip > ol > li::before { content: none; }
+figure.stage-strip > ol > li > :is(img, svg) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #000;
+  margin-bottom: 0.5rem;
+}
+figure.stage-strip > ol > li > b { display: block; color: var(--text-bright); font-size: 0.95rem; }
+figure.stage-strip > ol > li > b::before { content: counter(stage) ". "; color: var(--accent-hi, var(--accent)); }
+figure.stage-strip > ol > li > span { color: var(--text-muted); }
+@media (max-width: 720px) {
+  figure.diagram.stage-strip { overflow-x: visible; }
+  figure.stage-strip > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* figure.diagram.screen-map - moments of the game screen drawn as schematics,
+   two to a row and one on a phone. Each child <div> holds one SVG (.sm-screen
+   is the display's outline) and a <p>. A numbered dot is an <a> around
+   .sm-dot + .sm-num and leads to the section on that element. */
+.screen-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.screen-map > figcaption { grid-column: 1 / -1; margin-top: 0 !important; }
+.screen-map p { margin: 0.4rem 0 0; font-size: 0.88rem; line-height: 1.45; color: var(--text-muted); }
+.screen-map p b { color: var(--text-bright); }
+.screen-map .sm-screen { fill: var(--bg); stroke: var(--border-hi); }
+.screen-map .sm-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
+.screen-map .sm-num { fill: var(--bg); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.screen-map a:is(:hover, :focus-visible) .sm-dot { stroke: var(--text-bright); }
+@media (max-width: 700px) {
+  .screen-map { grid-template-columns: minmax(0, 1fr); }
+  .screen-map svg { font-size: 15px !important; }
+  .screen-map .sm-num { font-size: 14px; }
+  .screen-map .sm-dot { r: 12px; }
+}
 
 /* figure.screenshot - a captured image of an app (Legaia Explorer, the native
    window) with a caption. The frame and caption take their colours from the
@@ -4600,7 +4854,7 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 .byte-map .bm-pad    { background: repeating-linear-gradient(135deg, var(--bg-raised) 0 6px, var(--bg-card) 6px 12px); }
 .byte-map .bm-off  { color: var(--text-dim); font-size: 0.68rem; }
 .byte-map .bm-name { color: var(--text-bright); overflow-wrap: anywhere; }
-.byte-map .bm-size { color: var(--text-muted); font-size: 0.68rem; white-space: nowrap; }
+.byte-map .bm-size { color: var(--text-muted); font-size: 0.68rem; }
 
 /* Long procedures: one step per row instead of a wrapping card strip. */
 .steps.steps-vertical { flex-direction: column; }
@@ -4608,6 +4862,114 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 
 /* Muted one-line caption under a byte-map / table ("not to scale", units). */
 .dg-note { color: var(--text-dim); font-size: 0.8rem; margin: -0.75rem 0 1.25rem; }
+
+/* ---------- figure.timing-strip: what happens on which tick ----------
+   Lanes over a shared row of equal ticks (vsyncs, beats, passes). HTML, not
+   SVG, so its labels keep their size at every width and wrap inside a bar.
+
+     <figure class="diagram timing-strip" style="--ticks: 12">
+       <div class="ts-axis"><span class="ts-name">vsync</span>
+         <span style="--at:0">0</span><span style="--at:4">4</span></div>
+       <div class="ts-lane"><span class="ts-name">step 2</span>
+         <span class="ts-bar" style="--at:0; --len:2">2</span>
+         <span class="ts-mark" style="--at:6">passes</span></div>
+       <figcaption>...</figcaption>
+     </figure>
+
+   --at counts ticks from the left edge, --len is a width in ticks. Tint a bar
+   with .ts-accent, .ts-ok, .ts-warn or .ts-dim; .ts-mark is a flag planted on
+   one tick. Write the lane's outcome in the caption too: a reader who cannot
+   see the strip gets the text in lane order. Up to about 16 ticks fit a phone
+   if the bars hold a number. Bars that hold words want .ts-wide on the figure:
+   on a phone a tick then keeps the width --ts-tick (4rem by default) and the
+   strip scrolls. */
+.timing-strip { --ts-name: 9.5rem; }
+.timing-strip :is(.ts-axis, .ts-lane) {
+  display: grid;
+  grid-template-columns: var(--ts-name) repeat(var(--ticks), minmax(0, 1fr));
+  align-items: stretch;
+}
+.timing-strip .ts-name { grid-column: 1; grid-row: 1; align-self: center; padding-right: 0.8rem; font-size: 0.88rem; line-height: 1.35; color: var(--text); }
+.timing-strip .ts-axis { font-size: 0.8rem; color: var(--text-muted); }
+.timing-strip .ts-axis .ts-name { font-size: 0.8rem; color: var(--text-muted); }
+.timing-strip .ts-axis > :not(.ts-name) { white-space: nowrap; grid-row: 1; grid-column: calc(var(--at) + 2); transform: translateX(-50%); justify-self: start; }
+.timing-strip .ts-lane { position: relative; padding: 0.35rem 0; border-top: 1px solid var(--border); }
+/* The tick lines sit behind the bars, over the tick columns only. */
+.timing-strip .ts-lane::before {
+  content: "";
+  grid-column: 2 / -1;
+  grid-row: 1;
+  margin: -0.35rem 0;
+  background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px calc(100% / var(--ticks)));
+}
+.timing-strip :is(.ts-bar, .ts-mark) {
+  grid-row: 1;
+  z-index: 1;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+.timing-strip .ts-bar {
+  grid-column: calc(var(--at) + 2) / span var(--len);
+  min-width: 0;
+  margin-right: 2px;
+  padding: 0.3rem 0.25rem;
+  text-align: center;
+  color: var(--text-bright);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hi);
+  border-radius: 3px;
+}
+.timing-strip .ts-bar.ts-accent { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-raised); border-color: var(--accent-line); }
+.timing-strip .ts-bar.ts-ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--bg-raised); border-color: var(--ok); }
+.timing-strip .ts-bar.ts-warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--bg-raised); border-color: var(--warn); }
+.timing-strip .ts-bar.ts-dim { color: var(--text-muted); border-style: dashed; }
+.timing-strip .ts-mark {
+  grid-column: calc(var(--at) + 2) / -1;
+  align-self: center;
+  justify-self: start;
+  padding: 0.3rem 0 0.3rem 0.45rem;
+  border-left: 3px solid var(--ok);
+  color: var(--text-bright);
+}
+@media (max-width: 720px) {
+  /* The lane's name moves above its ticks. */
+  .timing-strip { --ts-name: 0px; }
+  .timing-strip .ts-lane { padding-top: 1.7rem; }
+  .timing-strip .ts-lane .ts-name { position: absolute; grid-area: auto; top: 0.25rem; left: 0; padding: 0; white-space: nowrap; }
+  .timing-strip .ts-axis .ts-name { display: none; }
+  .timing-strip .ts-axis { margin-left: 0.4rem; }
+  .timing-strip.ts-wide { overflow-x: auto; }
+  .timing-strip.ts-wide .ts-axis { white-space: nowrap; }
+  /* The lane's name stays in view while its bars scroll. */
+  .timing-strip.ts-wide .ts-lane .ts-name { position: sticky; left: 0; z-index: 1; grid-area: 1 / 1 / 2 / -1; place-self: start; margin-top: -1.45rem; }
+  .timing-strip.ts-wide :is(.ts-axis, .ts-lane) { width: calc(var(--ticks) * var(--ts-tick, 4rem)); }
+}
+
+/* ---------- ul.subject-list: a section index with companion pages ----------
+   One <li> per subject: <a> title, <p> what it covers, then a nested <ul> of
+   its companions, each <a> + <span class="subject-kind">Reference</span> +
+   one line. The main page of a subject stands out and its companions stay
+   beside it, which a grid of equal cards cannot show. */
+section.doc-section > ul.subject-list { list-style: none; margin: 1rem 0; padding: 0; max-width: none; }
+.subject-list > li { padding: 0.8rem 0; border-top: 1px solid var(--border); }
+.subject-list > li:last-child { border-bottom: 1px solid var(--border); }
+.subject-list > li > a { font-size: 1.05rem; font-weight: 600; }
+.subject-list > li > p { margin: 0.15rem 0 0; color: var(--text); }
+.subject-list ul { list-style: none; margin: 0.5rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border); }
+.subject-list ul > li { margin: 0.25rem 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-muted); }
+.subject-list ul > li > a { font-weight: 500; }
+.subject-list ul ul { margin: 0.2rem 0 0.5rem; border-left-width: 1px; } /* the pages under one companion */
+.doc-section .subject-list li > ul > li::before { content: none; }
+.doc-section .subject-list li > ul > li { padding-left: 0; }
+.subject-kind {
+  margin: 0 0.3rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 
 /* Tags never break mid-word inside narrow table cells. */
 td .tag, th .tag { white-space: nowrap; }
@@ -4618,7 +4980,7 @@ td .tag, th .tag { white-space: nowrap; }
    genuinely narrow opts out with .dg-fit. */
 @media (max-width: 720px) {
   :is(figure.diagram, figure.pipeline):not(.dg-fit) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  :is(figure.diagram, figure.pipeline):not(.dg-fit) > svg { min-width: 600px; }
+  :is(figure.diagram, figure.pipeline):not(.dg-fit) > svg { min-width: 760px; }
   :is(figure.diagram, figure.pipeline):not(.dg-fit) > figcaption { position: sticky; left: 0; max-width: calc(100vw - 4rem); }
 }
 
@@ -4634,7 +4996,9 @@ td .tag, th .tag { white-space: nowrap; }
   }
   .byte-map .bm-cell:last-child { border-bottom: 0; }
   .byte-map .bm-off { min-width: 3.5rem; }
-  .byte-map .bm-size { margin-left: auto; }
+  .byte-map .bm-size { margin-left: auto; white-space: normal; text-align: right; }
+  .byte-map .bm-name { min-width: max-content; }
+  .byte-map .bm-off { flex: none; white-space: nowrap; }
 }
 
 /* ===================================================================
@@ -4779,6 +5143,10 @@ td .tag, th .tag { white-space: nowrap; }
    .reg-label is the small caption inside a cell. The markup stays a
    table because the mirror gate and the page filter both address <tr>.
    =================================================================== */
+/* One area of a register, closed until its heading's bar is pressed or the filter finds a row in it. */
+.reg-fold > summary { cursor: pointer; padding: 0.55rem 0.85rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--accent); font-size: 0.92rem; }
+.reg-fold > summary:hover { background: var(--bg-raised); }
+.reg-fold[open] > summary { margin-bottom: 0.9rem; }
 .table-wrap.reg-wrap { border: 0; border-radius: 0; background: none; overflow: visible; }
 table.reg-table, .reg-table > tbody { display: block; width: 100%; }
 .reg-table > tbody > tr {
@@ -5231,7 +5599,11 @@ a.gl:hover { color: var(--accent-hi); text-decoration-style: solid; text-decorat
    layout above. */
 @media (min-width: 561px) {
   dl.kv { grid-template-columns: fit-content(12.5rem) 1fr; }
-  dl.kv > dt { min-width: 140px; overflow-wrap: break-word; }
+  /* `anywhere`, not `break-word`: the key is a grid item, and only `anywhere`
+     lets a file name longer than the column break instead of running over its
+     value. */
+  dl.kv > dt { min-width: 140px; overflow-wrap: anywhere; }
+  dl.kv > dt code { white-space: normal; }
 }
 
 /* ===================================================================
@@ -5366,8 +5738,11 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
    a block: the first cell is its title, and every other cell sits beneath
    under its column's header, which layout.js copies into `data-label`
    (write `data-label` by hand to say something else, or `data-label=""`
-   for none). From 560px up it is an ordinary table. Opt-in: an offset
-   table, or one a reader compares down a column, should keep scrolling. */
+   for none). From 560px up it is an ordinary table. layout.js adds the class
+   on a phone to a table of up to ten columns that does not fit and holds a
+   column of phrases or sentences, and `.stack.fields` to a byte layout. A
+   table of numbers keeps scrolling, and so does one with `data-no-stack`
+   (one a reader compares down a column). */
 @media (max-width: 560px) {
   .content .table-wrap > table.stack,
   .content .table-wrap > table.stack > tbody,
@@ -5401,7 +5776,37 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
     color: var(--text-dim);
   }
   .zone-docs .content .table-wrap > table.stack :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
+  /* A cell of a word or a number: its label stands beside it. */
+  .content .table-wrap > table.stack:not(.fields) > tbody > tr > td.tc-brief[data-label]:not([data-label=""])::before {
+    display: inline-block;
+    min-width: 7rem;
+    margin: 0 0.6rem 0 0;
+  }
+  .content .table-wrap > table.stack > tbody > tr > td:not(:first-child):empty { display: none; }
+  /* A byte layout: offset, size and type on one line, the meaning under it. */
+  .content .table-wrap > table.stack.fields > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; padding: 0.5rem 0.8rem; }
+  .content .table-wrap > table.stack.fields > tbody > tr > td { padding: 0; white-space: normal; }
+  .content .table-wrap > table.stack.fields > tbody > tr > td::before { content: none !important; }
+  .content .table-wrap > table.stack.fields > tbody > tr > td:last-child { flex: 1 0 100%; }
 }
+
+/* ---------- Closer cells where the column is narrow ----------
+   Many tables miss the width of a tablet or a phone by less than their own
+   padding. The first column of one that still scrolls stays in place
+   (`.pin-first`, js/doc-figures.js), so a row keeps its name. */
+.zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) { font-size: 0.86rem; }
+.zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) :is(th, td) { padding-inline: 0.5rem; }
+.zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) :is(td, th).tc-prose { min-width: 9rem; }
+.zone-docs .content .table-wrap > table.squeeze td.may-wrap { white-space: normal; }
+.zone-docs .content .table-wrap > table.squeeze code.may-break { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) :is(th, td) { padding: 0.45rem 0.4rem; }
+  .zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) th { letter-spacing: 0.02em; }
+}
+.table-wrap.pin-first > table tr > :first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: var(--bg-card); box-shadow: 1px 0 0 var(--border-hi); }
+.table-wrap.pin-first > table > tbody > tr:nth-child(even) > :first-child:not([colspan]) { background: linear-gradient(var(--zebra), var(--zebra)) var(--bg-card); }
+.table-wrap.pin-first > table thead tr > :first-child:not([colspan]) { background: var(--bg-raised); }
+.table-wrap.pin-first { --fade-l: 0px !important; }
 
 /* ---------- dl.kv: a code key keeps a readable size ----------
    The uppercase label is set small (0.78rem); a flag or a path in the key
@@ -5418,3 +5823,97 @@ dl.kv:not(.terms) > dt code { font-size: 0.82rem; }
   :is(.doc-section, .notice) ul.bullets.cols-2 > li { break-inside: avoid; }
   :is(.doc-section, .notice) ul.bullets.cols-2 > li:first-child { margin-top: 0; }
 }
+
+/* ---------- Step-through figure: figure.step-figure ----------
+   An ordered list of steps, each a title and a small table. Without scripts
+   the steps are stacked; js/step-figure.js shows one at a time and adds the
+   button bar. */
+.step-figure .sf-steps { margin: 0; padding: 0; list-style: none; }
+.step-figure .sf-steps > li { padding: 0 0 1rem; }
+.step-figure .sf-steps > li[hidden] { display: none; }
+.step-figure .sf-title { margin: 0 0 0.6rem; text-align: left; }
+.step-figure .sf-steps .table-wrap { margin: 0; }
+.step-figure .sf-steps td { text-align: left; }
+.sf-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.8rem; }
+.sf-bar output { color: var(--text-muted); font-size: 0.88rem; }
+.sf-bar button { padding: 0.5rem 0.8rem; font: inherit; font-size: 0.88rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; cursor: pointer; }
+.sf-bar button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.sf-bar button[aria-pressed="true"] { border-color: var(--accent); }
+@media print { .sf-bar { display: none; } .step-figure .sf-steps > li[hidden] { display: list-item; } }
+
+/* ===================================================================
+   Folded figures and boxes that scroll (js/doc-figures.js)
+   -------------------------------------------------------------------
+   On a phone a wide `figure.diagram` is shown in parts (`.fig-parts`) or as
+   a list of its boxes (`.fig-list`), with a button for the whole drawing.
+   A figure or a table that still scrolls carries `.scrolls`: it fades at
+   the edge that hides something and has a line under it that says so.
+   The width is the script's PHONE query.
+   =================================================================== */
+.fig-fold { display: none; }
+@media screen and (max-width: 720px) {
+  :is(figure.diagram, figure.pipeline, figure.overlay-strip) { padding-inline: 0.7rem; }
+  .fig-fold { display: block; }
+  :is(figure.diagram, figure.pipeline, figure.overlay-strip):not(.dg-fit) > .scroll-x > svg { min-width: 760px; }
+  figure.is-folded:not(.show-whole) > :is(svg, .scroll-x, .scroll-hint) { display: none; }
+  figure.is-folded.show-whole > .fig-fold > :is(.fig-parts, .fig-list) { display: none; }
+  :is(figure.diagram, figure.pipeline, figure.overlay-strip) .fig-parts > svg { min-width: 0; max-width: 100%; margin: 0 auto; }
+  .fig-parts > svg + svg { margin-top: 0.7rem !important; padding-top: 0.7rem; border-top: 1px dashed var(--border-hi); box-sizing: content-box; }
+}
+.fig-whole {
+  display: block;
+  margin: 0.8rem 0 0;
+  padding: 0.55rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hi);
+  border-radius: 4px;
+  cursor: pointer;
+}
+:is(.doc-section, .content) ol.fig-list { list-style: none; margin: 0; padding: 0; max-width: none; }
+ol.fig-list li { margin: 0; padding: 0; line-height: 1.4; }
+.content ol.fig-list li:not(.fl-down)::before { content: none; }
+:is(.doc-section, .content) ol.fl-cells { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0 0 0.9rem; padding: 0; max-width: none; }
+ol.fig-list li.fl-box {
+  position: relative;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hi);
+  border-left-width: 3px;
+  border-radius: 4px;
+  font-size: 0.86rem;
+}
+ol.fig-list li.fl-plain { border-style: dashed; background: none; }
+ol.fig-list li.fl-accent { border-left-color: var(--accent); }
+ol.fig-list li.fl-warn { border-left-color: var(--warn); }
+ol.fig-list li.fl-ok { border-left-color: var(--ok); }
+.fig-list .fl-box > b { display: block; color: var(--text-bright); font-size: 0.92rem; }
+.fig-list .fl-box > span:not(.fl-to) { display: block; color: var(--text-muted); }
+.fig-list .fl-to { display: block; margin-top: 0.25rem; padding-left: 1.2rem; text-indent: -1.2rem; color: var(--text); }
+/* Said to a screen reader, where the arrow is drawn for the eye. */
+.fig-list .fl-down > .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fig-list .fl-arrow { color: var(--accent); }
+.fig-list .fl-aside { font-size: 0.8rem; }
+.fig-list .fl-dim .fl-arrow { color: var(--text-dim); }
+.fig-list .fl-label { color: var(--text-muted); }
+ol.fig-list > li.fl-down { margin: -0.15rem 0 0.35rem; padding-left: 2.1rem; text-indent: -1.2rem; color: var(--text-muted); font-size: 0.82rem; }
+.content ol.fig-list li.fl-down::before { position: static; content: "\2193"; margin-right: 0.5rem; color: var(--accent); font-size: 1rem; line-height: 1; }
+.content ol.fig-list li.fl-down.fl-dim::before { color: var(--text-dim); }
+ol.fl-cells > li.fl-box { flex: 0 1 auto; margin: 0; padding: 0.35rem 0.55rem; }
+.fig-list :is(li, p).fl-note { margin: 0.5rem 0 0.4rem; color: var(--text-muted); font-size: 0.84rem; }
+
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+:is(figure.diagram, figure.pipeline, figure.overlay-strip):has(> .scroll-x) { overflow-x: visible; }
+.scrolls { --fade-l: 0px; --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
+.scrolls.more-left { --fade-l: 2.2rem; }
+.scrolls.more-right { --fade-r: 2.2rem; }
+.scrolls:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; -webkit-mask-image: none; mask-image: none; }
+.content .scroll-hint { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.8rem; line-height: 1.4; text-align: right; }
+.table-wrap.scrolls { margin-bottom: 0; }
+.table-wrap.scrolls + .scroll-hint { margin-bottom: 0.9rem; }
+@media print { .fig-fold, .scroll-hint { display: none !important; } .scrolls { -webkit-mask-image: none; mask-image: none; } }

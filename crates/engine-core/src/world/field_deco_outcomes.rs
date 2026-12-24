@@ -251,6 +251,19 @@ impl DecoTransform {
         }
     }
 
+    /// The transform with the actor's render scale `+0x72` on it
+    /// (`ScaleMatrix` over `(s, s, s)`, `0x8001B268..0x8001B288`). At `0`
+    /// every vertex lands on the origin, so every winding product is `0`:
+    /// the triangle and loose-quad leaves keep such a primitive and link it.
+    pub fn scaled(mut self, s: u16) -> Self {
+        if s != 0x1000 {
+            for c in self.rot.m.iter_mut().flatten() {
+                *c = ((i64::from(*c) * i64::from(s)) >> 12) as _;
+            }
+        }
+        self
+    }
+
     /// `RTPS` of an object-local vertex: the screen pair and `SZ`.
     fn project(&self, v: [i16; 3]) -> (i32, i32, i64) {
         let mac: [i64; 3] = std::array::from_fn(|r| {
@@ -684,6 +697,30 @@ mod tests {
         let side = DecoTransform::new(&view(), [600, 0, 400], [0, 0, 0]);
         let (c, _) = price_decoration(&quad(true), &side, true, true, None, &mut scratch);
         assert_eq!(c, 2165);
+    }
+
+    /// At render scale `0` every corner lands on the actor's origin, so no
+    /// winding rejects a loose quad: `korb3`'s bound object at
+    /// `(4800, 0, 3520)` links all `72` of its primitives there on retail's
+    /// walk (`retail-exec actor-units`, film state at vsync `3760`).
+    #[test]
+    fn a_zero_scale_object_links_every_loose_quad() {
+        let mut scratch = Vec::new();
+        for front in [true, false] {
+            let mut g = quad(front);
+            g.prims[0].kind = 19;
+            let flat = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]).scaled(0);
+            let (zero, _) = price_decoration(&g, &flat, true, true, Some(false), &mut scratch);
+            // The interpreter's `20676` cycles over the object's `64` quads.
+            assert!((3150..3300).contains(&zero), "{front}: {zero}");
+        }
+        // The same quad turned away at full size is a winding reject.
+        let mut back = quad(false);
+        back.prims[0].kind = 19;
+        back.verts.iter_mut().for_each(|v| v[2] = 0);
+        let whole = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
+        let (c, _) = price_decoration(&back, &whole, true, true, Some(false), &mut scratch);
+        assert!(c < 1000, "{c}");
     }
 
     /// The exact paths land on the interpreter's counts: the ordinary drawn

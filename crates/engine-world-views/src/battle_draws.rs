@@ -194,6 +194,7 @@ fn ground_shadow_scaled(
         single_sided: legaia_engine_effects::effect_default_arm::SHADOW_FLAG_WORD & 0x0800_0000
             == 0,
         tessellated: false,
+        near_buckets: false,
         far_corner: false,
         object_effect_kind: 0,
         object_effect_scale: 1.0,
@@ -386,9 +387,46 @@ pub struct BattleTableClip {
     pub hi: i32,
     pub pos: [i16; 3],
     pub node: [i16; 3],
+    /// The body's cue, `(far colour, IR0)` ([`Self::cued_by`]); `None` steps
+    /// the packet colours uncued.
+    pub cue: Option<([u8; 3], u16)>,
 }
 
 impl BattleTableClip {
+    /// The clip with the cue `plan` hands the body. The renderer cues each
+    /// corner (`DPCS` at `0x80027654..0x800277D0`) ahead of the clip
+    /// (`jal 0x80027F00` at `0x80027878`), so a crossing is stepped between
+    /// the cued colours.
+    pub fn cued_by(mut self, plan: Option<&BattleActorDrawPlan>, render_flag: u8) -> Self {
+        self.cue = plan
+            .filter(|p| p.tint_cue_applies(render_flag))
+            .map(|p| (p.tint.rgb(), p.tint.weight));
+        self
+    }
+
+    fn cue_colour(&self, rgb: [u8; 3]) -> [u8; 3] {
+        self.cue.map_or(rgb, |(far, ir0)| {
+            legaia_engine_battle_vm::battle_actor_draw::dpcs_packet(rgb, far, ir0)
+        })
+    }
+
+    /// The packet colour near `rgb` the draw's cue takes to `cued`. The cue is
+    /// a monotone step of at most one unit a unit, so one exists wherever
+    /// `cued` lies between two cued corners; a full cue keeps `rgb`.
+    fn uncue(&self, rgb: [u8; 3], cued: [u8; 3]) -> [u8; 3] {
+        let mut out = rgb;
+        for i in 0..3 {
+            for d in [0i16, -1, 1, -2, 2, -3, 3] {
+                let c = (i16::from(rgb[i]) + d).clamp(0, 255) as u8;
+                if self.cue_colour([c; 3])[i] == cued[i] {
+                    out[i] = c;
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     /// The effect transform of an object posed by keyframe `key`.
     pub fn object(&self, key: ([i16; 3], [i16; 3])) -> legaia_render_kernels::gte::EffectTransform {
         legaia_render_kernels::gte::EffectTransform::compose(
@@ -423,6 +461,7 @@ pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<Battle
         hi: i32::from(row[4]),
         pos: pos.map(|c| c.round() as i16),
         node: angles.map(|a| a as i16),
+        cue: None,
     })
 }
 
@@ -489,7 +528,10 @@ pub fn table_clip_vram_mesh(
             mesh.indices.push(mesh.positions.len() as u32);
             mesh.positions.push((place.world)(o, c.v));
             mesh.uvs.push(c.uv);
-            mesh.cba_tsb.push(src.cba_tsb[s as usize]);
+            // The table renderer's packet, not a leaf's.
+            let [cba, tsb] = src.cba_tsb[s as usize];
+            mesh.cba_tsb
+                .push([cba, tsb | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT]);
             if let Some(&n) = src.normals.get(s as usize) {
                 mesh.normals.push(n);
             }
@@ -579,9 +621,26 @@ fn table_clip_walk(
                 }
             })
             .collect();
-        let kept = clip_ring(&ring_c, clip.lo, clip.hi, textured, true);
+        let mut kept = clip_ring(&ring_c, clip.lo, clip.hi, textured, true);
         if kept.len() < 3 {
             continue;
+        }
+        // The crossings again between the cued colours, handed back as the
+        // packet colour the draw's own cue lands there.
+        if clip.cue.is_some() && kept.iter().any(|(r, c)| *c != ring_c[*r]) {
+            let cued: Vec<ClipCorner> = ring_c
+                .iter()
+                .map(|c| ClipCorner {
+                    rgb: clip.cue_colour(c.rgb),
+                    ..*c
+                })
+                .collect();
+            let cued = clip_ring(&cued, clip.lo, clip.hi, textured, true);
+            for ((r, c), (_, q)) in kept.iter_mut().zip(&cued) {
+                if *c != ring_c[*r] {
+                    c.rgb = clip.uncue(c.rgb, q.rgb);
+                }
+            }
         }
         let o = corners[ring[0] as usize].0;
         for t in 1..kept.len() - 1 {
@@ -855,6 +914,47 @@ pub fn battle_body_color_mesh_placed(
     Some(mesh)
 }
 
+/// An after-image ghost's **untextured half**: [`battle_body_color_mesh`]
+/// under the ghost word, posed with `bones` and placed by `place` where the
+/// ghost's textured half is. The walk `FUN_80049348` re-runs the body's own
+/// draw, so the dispatcher hands its `F*` / `G*` groups to their leaves too:
+/// ABE and the word's ABR on every packet, and the DPCS at weight `0x1000`,
+/// which the host's cue takes to the ghost colour.
+/// `retona_approach_m136_0a070708`'s Songi (film) adds exactly his two ghosts'
+/// `0x50/0x50/0x30` and `0x40/0x40/0x20` over the ground there, unmodulated.
+/// `None` for a body with no untextured primitive.
+// PORT: FUN_80048A08 (the object draw under the ghost word)
+pub fn battle_ghost_color_mesh(
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    bones: &[([i16; 3], [i16; 3])],
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+) -> Option<legaia_tmd::mesh::ColorMesh> {
+    if !legaia_tmd::mesh::has_untextured_prims(tmd, raw) {
+        return None;
+    }
+    let mut mesh = match place {
+        Some(f) => legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, bones, f),
+        None => legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, bones),
+    };
+    legaia_tmd::mesh::carry_untextured_abr(
+        &mut mesh.blend,
+        legaia_tmd::mesh::textured_abr(tmd, raw),
+    );
+    ghost_color_words(&mut mesh);
+    (!mesh.is_empty()).then_some(mesh)
+}
+
+/// The ghost word over an untextured half whose blend words carry the body's
+/// texpage ABR: ABE and `GHOST_ABR`. A Gouraud fill stays Gouraud in bank 2.
+pub fn ghost_color_words(mesh: &mut legaia_tmd::mesh::ColorMesh) {
+    use legaia_engine_battle::battle_body_blend as bb;
+    bb::apply_body_blend_words(
+        &mut mesh.blend,
+        Some(legaia_engine_battle::battle_afterimage::GHOST_ABR),
+    );
+}
+
 /// The actor half of the matrix the battle draw pass `FUN_80048A08` loads
 /// for body `actor_idx`: its drawn root (raw battle units, Y down), its
 /// angle triple (`+0x24` pitch, the facing, `+0x28` roll) and its `+0x72`
@@ -883,6 +983,42 @@ pub fn battle_body_gte_inputs(
         pos,
         [a.battle.render_pitch, yaw, a.battle.render_roll],
         a.battle.render_scale_q12(),
+    ))
+}
+
+/// The eye point of each corner of body `actor_idx`'s shards under camera
+/// `cam`, for a host that skins them in `f32`: what
+/// `legaia_render_kernels::shatter::collapse_unlinked_shards` tests their
+/// depth window on. `mesh` is the local mesh's positions, indices and
+/// per-vertex objects. `None` where the placement has no pose for an object
+/// ([`battle_body_gte_inputs`]) or outside a battle.
+pub fn battle_shard_eyes(
+    world: &World,
+    actor_idx: usize,
+    cam: &legaia_engine_camera::projection::BattleCamPose,
+    bones: &[legaia_render_kernels::shatter::BonePose],
+    mesh: (&[[f32; 3]], &[u32], &[u32]),
+    input: &legaia_render_kernels::shatter::ShatterInput,
+    sweep_of: impl Fn(u32) -> legaia_render_kernels::shatter::SweepFrame,
+) -> Option<Vec<[i32; 3]>> {
+    use legaia_render_kernels::shatter::{shard_eye_point, shatter_eye_corners};
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle {
+        return None;
+    }
+    let (positions, indices, object_ids) = mesh;
+    let (pos, angles, scale) = battle_body_gte_inputs(world, actor_idx)?;
+    let gte =
+        legaia_render_kernels::gte::ActorGtePlace::battle(cam).bones_at(pos, angles, scale, bones);
+    if object_ids.iter().any(|&o| o as usize >= gte.len()) {
+        return None;
+    }
+    Some(shatter_eye_corners(
+        positions,
+        indices,
+        object_ids,
+        input,
+        sweep_of,
+        |o, v, off| shard_eye_point(&gte[o as usize], v, off),
     ))
 }
 
@@ -946,6 +1082,9 @@ fn ghost_draws(world: &World, carry: bool) -> Vec<BattleGhostDraw> {
                     .map(|f| f.ghost_eligible)
                     .unwrap_or(false)
         });
+        if plans.is_empty() {
+            continue;
+        }
         // The walk re-runs the mesh-variant swap per ghost with that
         // ghost's historical entry and cursor, into the live table
         // (`0x800494E0..0x80049504`); a scratch copy carries the writes
@@ -1098,18 +1237,68 @@ pub fn battle_live_object_channels(world: &World, i: usize) -> Option<Vec<u32>> 
     Some(out)
 }
 
+/// The channel each object of actor `i`'s body is drawn in, when that is not
+/// the order the TMD stores the drawn objects in; `None` when it is, which is
+/// every body with no variant swapped in.
+///
+/// `FUN_80048A08` walks channels (`s3`, stepped at `0x80049024`) and links
+/// each channel's object as it goes, so within one ordering-table entry an
+/// earlier channel paints over a later one. A swapped-in variant is stored
+/// past the bones but takes its attach bone's place in that walk. A mesh built
+/// object by object goes through [`order_by_channel`] to stand the same way.
+// REF: FUN_80048A08
+pub fn battle_object_draw_order(world: &World, i: usize, n_objects: usize) -> Option<Vec<u32>> {
+    let channels = battle_live_object_channels(world, i).or_else(|| {
+        let (channel, object) = world
+            .casting
+            .creature_channel_object
+            .filter(|_| world.casting.summon_actor_slot == Some(i as u8))?;
+        let mut out: Vec<u32> = (0..n_objects as u32).collect();
+        *out.get_mut(usize::from(object))? = u32::from(channel);
+        Some(out)
+    })?;
+    let drawn = battle_drawn_objects(world, i, n_objects);
+    let in_order = channels
+        .iter()
+        .enumerate()
+        .filter(|(o, _)| {
+            drawn
+                .as_ref()
+                .is_none_or(|d| d.get(*o).copied().unwrap_or(true))
+        })
+        .map(|(_, &c)| c)
+        .is_sorted();
+    (!in_order).then_some(channels)
+}
+
+/// Put a mesh's triangles in channel order: `object_ids` names each vertex's
+/// object and `channels` each object's channel. The triangles of one object
+/// keep their order, so a quad's pair stays a pair.
+pub fn order_by_channel(indices: &mut Vec<u32>, object_ids: &[u32], channels: &[u32]) {
+    let channel = |t: &[u32; 3]| {
+        object_ids
+            .get(t[0] as usize)
+            .and_then(|&o| channels.get(o as usize))
+            .copied()
+            .unwrap_or(u32::MAX)
+    };
+    let mut tris: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
+    tris.sort_by_key(channel);
+    *indices = tris.into_flattened();
+}
+
 /// Actor `i`'s model table as the live draw reads it, and whether the
 /// after-image walk re-ran the swap into it this frame.
 fn battle_live_model_table(
     world: &World,
     i: usize,
 ) -> Option<(
-    legaia_engine_battle::battle_attach_swap::BattleModelTable,
+    std::borrow::Cow<'_, legaia_engine_battle::battle_attach_swap::BattleModelTable>,
     bool,
 )> {
     use legaia_engine_battle::battle_afterimage as ai;
     let actor = world.actors.get(i)?;
-    let mut table = actor.battle_model_table.clone()?;
+    let mut table = std::borrow::Cow::Borrowed(actor.battle_model_table.as_ref()?);
     let hist = &actor.battle_pose_history;
     let per_frame = world.ghost_ring_slots_per_frame();
     let monster = actor.battle_monster_id.is_some();
@@ -1124,7 +1313,7 @@ fn battle_live_model_table(
         if let Some(f) = hist.get(per_frame * p.depth)
             && f.variant_track.stream_parts != 0
         {
-            table.step(
+            table.to_mut().step(
                 &f.variant_track.windows,
                 f.frame,
                 f.variant_track.stream_parts,
@@ -1197,4 +1386,36 @@ fn ghost_model_step(
     }
     t.step(&f.variant_track.windows, f.frame, parts);
     Some(t.drawn_objects(usize::from(parts)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A variant stored past the bones takes its channel's place, whole: its
+    /// triangles keep their own order.
+    #[test]
+    fn a_swapped_variant_links_in_its_channel() {
+        let object_ids = [0, 0, 0, 1, 1, 1, 2, 2, 2, 2];
+        let mut indices = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 7, 9];
+        order_by_channel(&mut indices, &object_ids, &[0, 2, 1]);
+        assert_eq!(indices, [0, 1, 2, 6, 7, 8, 8, 7, 9, 3, 4, 5]);
+    }
+
+    /// A ghost's untextured packets carry ABE and ABR 1 over whatever rule the
+    /// body's texpage left, and keep a colour a corner: bank 2 holds bank 1's
+    /// untextured leaves.
+    #[test]
+    fn a_ghosts_untextured_half_is_additive_and_keeps_its_corners() {
+        let mut mesh = legaia_tmd::mesh::ColorMesh {
+            positions: vec![[0.0; 3]; 3],
+            colors: vec![[8, 9, 10], [20; 3], [30; 3]],
+            indices: vec![0, 1, 2],
+            blend: vec![0, 1 << 5, 0],
+        };
+        ghost_color_words(&mut mesh);
+        let additive = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT | 1 << 5;
+        assert_eq!(mesh.blend, [additive; 3]);
+        assert_eq!(mesh.colors, [[8, 9, 10], [20; 3], [30; 3]]);
+    }
 }

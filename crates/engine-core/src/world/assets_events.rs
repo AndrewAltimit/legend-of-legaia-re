@@ -82,6 +82,9 @@ impl World {
                 changed = true;
             }
         }
+        if changed {
+            self.refresh_field_cost_heads();
+        }
         changed
     }
 
@@ -487,10 +490,10 @@ impl World {
             } => {
                 // Retail escape teardown (battle SM state 0x66): stage the
                 // 0x40-frame black→white screen fade the SM spawns through
-                // the fade primitive before the battle unloads.
-                self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
-                    &legaia_engine_system::fade::escape_fade_template(),
-                ));
+                // the fade primitive before the battle unloads. The arm runs
+                // inside the battle tick (`jal 0x80024E80` at `0x801E5A70`),
+                // so the walk ramps the fade on the spawning pass.
+                self.spawn_battle_pass_fade(&legaia_engine_system::fade::escape_fade_template(), 0);
                 // A petrified member returns to normal when the party
                 // escapes (retail's run band floors every downed party
                 // slot's HP at 1 on a successful escape; the tracker-level

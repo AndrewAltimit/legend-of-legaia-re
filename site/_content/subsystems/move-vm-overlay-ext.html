@@ -1,26 +1,74 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="move-vm.html">move-table VM</a> &middot; op 0x2F extension</div>
-  <h1>Move VM: the 0x2F overlay extension</h1>
-  <p class="lede">The <a href="move-vm.html">move VM</a> is the small interpreter that animates every effect part, prop and body part from a per-actor program. Its opcode <code>0x2F</code> hands the instruction to a second dispatcher that lives in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (code loaded only while a town or dungeon is running) rather than the main executable. Its 61 sub-opcodes are the vocabulary field effects need and battle effects do not: player-relative tests, story-flag branches, shared scratch slots, self-modifying bytecode, curve motion and colour ramps. Every field scene&rsquo;s <a href="field-ambient-fx.html">ambient effect tree</a> is written in it.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="move-vm.html">move-table VM</a> &middot; opcode 0x2F</div>
+  <h1>Move-table VM: opcode 0x2F</h1>
+  <p class="lede">Opcode <code>0x2F</code> gives the <a href="move-vm.html">move VM</a> a second instruction set of 61 sub-opcodes. They let an effect react to the scene: they test where the player stands, read and set story flags, pass values between parts, draw random numbers, follow curves and shift colours. The code lives in the field <a href="../reference/glossary.html#t-overlay">overlay</a>, so only programs in towns, dungeons and the world map can use it. Every scene's <a href="field-ambient-fx.html">ambient effects</a> do.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Dispatcher</dt><dd><code>FUN_801D362C(actor, op)</code> in PROT 0897, 1293 instructions</dd>
-    <dt>Jump table</dt><dd><code>0x801CE868</code>, 61 entries (file <code>+0x50</code>)</dd>
-    <dt>Sub-opcode</dt><dd><code>op[1]</code>, range <code>0x00..0x3C</code></dd>
-    <dt>Only caller</dt><dd>The <code>jal</code> at <code>0x80023AE0</code>, the <code>0x2F</code> arm of the move VM</dd>
-    <dt>Return value</dt><dd>Instruction width in halfwords, through the shared epilogue <code>0x801D4A3C</code></dd>
-    <dt>Shared state</dt><dd>Scratch table <code>0x801F3498</code>, predicate <code>DAT_801F22F4</code>, cycle counter <code>DAT_801F22F6</code>, flag bank <code>DAT_80085758</code></dd>
-    <dt>Port</dt><dd><code>engine-vm::move_vm::ext</code> (dispatch), <code>move_vm_overlay_ext::canonical_size</code> (widths), <code>move_ext_strip</code></dd>
-  </dl>
+<section class="doc-section" id="example">
+  <h2>An example: a flickering light</h2>
+  <p>This made-up program lights a part for a fixed time, hides it for a random time, and repeats for ever. The move VM's own opcodes cannot draw a random number, so step 5 uses sub-op <code>05</code>.</p>
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>Step</th><th>Words</th><th>Instruction</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>0018&nbsp;4000</code></td><td>Open a loop</td><td>Bit <code>0x4000</code> in the count means for ever</td></tr>
+      <tr><td>2</td><td><code>000E&nbsp;1000</code></td><td>Set scale</td><td>Full size: visible</td></tr>
+      <tr><td>3</td><td><code>0009&nbsp;0002</code></td><td>Wait 2</td><td>Stay lit</td></tr>
+      <tr><td>4</td><td><code>000E&nbsp;0000</code></td><td>Set scale</td><td>Zero size: hidden</td></tr>
+      <tr><td>5</td><td><code>002F&nbsp;0005&nbsp;0003&nbsp;0006&nbsp;0001</code></td><td>Random number</td><td>Write 3 + (random modulo 6) into the operand of step 6</td></tr>
+      <tr><td>6</td><td><code>0009&nbsp;0000</code></td><td>Wait</td><td>Stay hidden for the number just written</td></tr>
+      <tr><td>7</td><td><code>0019</code></td><td>Close the loop</td><td>Go back to step 2</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 660 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seven words of a move program, before and after. The five-word instruction 2F 05 3 6 1 is followed by the two-word wait 09 0. On the disc the wait operand is zero. When the first instruction runs it writes 3 plus a random number modulo 6 into that operand, here 8.">
+      <defs><marker id="mvr-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="122" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="152" y="54.5">002F</text><text class="dg-sub" x="152" y="71.5">op</text>
+      <rect class="dg-node-accent" x="198" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="228" y="54.5">0005</text><text class="dg-sub" x="228" y="71.5">random</text>
+      <rect class="dg-node-accent" x="274" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="304" y="54.5">0003</text><text class="dg-sub" x="304" y="71.5">base</text>
+      <rect class="dg-node-accent" x="350" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="380" y="54.5">0006</text><text class="dg-sub" x="380" y="71.5">range</text>
+      <rect class="dg-node-accent" x="426" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="456" y="54.5">0001</text><text class="dg-sub" x="456" y="71.5">distance</text>
+      <rect class="dg-node" x="502" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="532" y="54.5">0009</text><text class="dg-sub" x="532" y="71.5">wait</text>
+      <rect class="dg-node-warn" x="578" y="34" width="60" height="48" rx="4"/><text class="dg-label" x="608" y="54.5">0000</text><text class="dg-sub" x="608" y="71.5">ticks</text>
+      <text class="dg-sub dg-start" x="8" y="62">on the disc</text>
+      <rect class="dg-node-accent" x="122" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="152" y="138.5">002F</text><text class="dg-sub" x="152" y="155.5">op</text>
+      <rect class="dg-node-accent" x="198" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="228" y="138.5">0005</text><text class="dg-sub" x="228" y="155.5">random</text>
+      <rect class="dg-node-accent" x="274" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="304" y="138.5">0003</text><text class="dg-sub" x="304" y="155.5">base</text>
+      <rect class="dg-node-accent" x="350" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="380" y="138.5">0006</text><text class="dg-sub" x="380" y="155.5">range</text>
+      <rect class="dg-node-accent" x="426" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="456" y="138.5">0001</text><text class="dg-sub" x="456" y="155.5">distance</text>
+      <rect class="dg-node" x="502" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="532" y="138.5">0009</text><text class="dg-sub" x="532" y="155.5">wait</text>
+      <rect class="dg-node-warn" x="578" y="118" width="60" height="48" rx="4"/><text class="dg-label" x="608" y="138.5">0008</text><text class="dg-sub" x="608" y="155.5">ticks</text>
+      <text class="dg-sub dg-start" x="8" y="146">after one pass</text>
+      <path class="dg-edge" d="M228 82 V100 H608 V116" marker-end="url(#mvr-ah)"/>
+      <text class="dg-edge-label" x="260" y="96">writes 3 + (random number modulo 6)</text>
+    </svg>
+    <figcaption>Steps 5 and 6 as seven words of memory. The random instruction overwrites the operand of the wait that follows it, so a static listing shows a wait of 0.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>On the disc, steps 5 and 6 are <code>002F 0005 0003 0006 0001</code> and <code>0009 0000</code>.</li>
+    <li>Running step 5 writes 3 + (random number modulo 6) into the last word, the wait&rsquo;s operand.</li>
+    <li>After one pass in this trace, step 6 reads <code>0009 0008</code>: a wait of 8.</li>
+  </ol>
+  <figure class="diagram timing-strip" style="--ticks: 30">
+    <div class="ts-axis"><span class="ts-name">tick</span><span style="--at:0">0</span><span style="--at:3">3</span><span style="--at:7">7</span><span style="--at:10">10</span><span style="--at:19">19</span><span style="--at:22">22</span></div>
+    <div class="ts-lane"><span class="ts-name">Part</span>
+      <span class="ts-bar ts-ok" style="--at:0; --len:3">lit</span>
+      <span class="ts-bar ts-dim" style="--at:3; --len:4">hidden: 3</span>
+      <span class="ts-bar ts-ok" style="--at:7; --len:3">lit</span>
+      <span class="ts-bar ts-dim" style="--at:10; --len:9">hidden: 8</span>
+      <span class="ts-bar ts-ok" style="--at:19; --len:3">lit</span>
+      <span class="ts-bar ts-dim" style="--at:22; --len:8">hidden: 7</span>
+    </div>
+    <figcaption>Three passes at a frame step of 1. The numbers are the waits that step 5 wrote. A wait of <code>v</code> holds for <code>v</code> + 1 ticks at this step (<a href="move-vm.html#example">why</a>). The random numbers come from the test host, so another run gives other lengths.</figcaption>
+  </figure>
+  <p class="hint">The trace is from the port's interpreter, <code>engine-vm::move_vm</code> with its <code>ext</code> module, run on these words.</p>
 </section>
 
 <section class="doc-section" id="dispatch">
-  <h2>How op 0x2F reaches a sub-opcode</h2>
+  <h2>Dispatch</h2>
   <p>The move VM's <code>0x2F</code> arm calls the extension dispatcher with the actor and the instruction. The dispatcher bounds-checks the sub-opcode in <code>op[1]</code>, jumps through its table, and returns the instruction's width so the move VM can advance its program counter. Widths count in halfwords (16-bit units), as everything in the move VM does.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch of move-VM opcode 0x2F. The move VM in the main executable reaches its 0x2F arm, which calls the fixed address 0x801D362C in the field overlay. The dispatcher loads the sub-opcode from the second halfword, bounds-checks it below 0x3D with an unsigned compare, and jumps through the 61-entry table at 0x801CE868. Every arm returns the instruction width in halfwords through one shared epilogue. Sub-opcode 0x2C alone calls out, to the strip emitter.">
       <defs><marker id="mvx-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="10" y="10" width="270" height="280" rx="6"/>
@@ -62,9 +110,14 @@
     </svg>
     <figcaption>The call is to a <strong>fixed address</strong>, so opcode <code>0x2F</code> is only executable while the field overlay is resident: in any other overlay generation the same address holds unrelated bytes. Battle-side move records therefore cannot use it.</figcaption>
   </figure>
-  <p>Two properties of the dispatcher shape everything below, and one rule applies to reading it:</p>
+  <ol class="dg-alt-narrow">
+    <li>The move VM (<code>FUN_80023070</code>, main executable) reaches its <code>0x2F</code> arm, which calls the fixed address <code>0x801D362C</code> in the field overlay.</li>
+    <li>The dispatcher takes the sub-opcode from <code>op[1]</code>, checks that it is below <code>0x3D</code>, and jumps through the 61-entry table at <code>0x801CE868</code>.</li>
+    <li>Every arm returns the instruction's width through the shared epilogue <code>0x801D4A3C</code>, and the move VM adds it to the PC.</li>
+  </ol>
+  <p>Two properties of the dispatcher:</p>
   <ul class="bullets">
-    <li><strong>No out-of-bounds jump exists.</strong> The sub-opcode is loaded sign-extended and compared unsigned, so a negative value reads as huge and is rejected with a width of 1. That matters because the bytecode is writable by the program itself (<a href="#self-mod">below</a>).</li>
+    <li><strong>No out-of-bounds jump exists.</strong> The sub-opcode is loaded sign-extended and compared unsigned, so a negative value reads as huge and is rejected with a width of 1. This protects a program that <a href="#self-mod">rewrites its own words</a>.</li>
     <li><strong>One copy, one caller.</strong> The six capture-derived dumps of this address disassemble byte-identically to the static one: it is one function seen under different scenario labels, not a per-overlay family. A five-form reference scan over the executable, every overlay image and every raw archive entry finds one reference to it.</li>
   </ul>
   <aside class="callout callout-trap">
@@ -74,8 +127,8 @@
 </section>
 
 <section class="doc-section" id="families">
-  <h2>The 61 sub-opcodes, by family</h2>
-  <p>The sub-opcodes group into families by what they touch. Operands start at <code>op[2]</code>. Width is the fall-through width in halfwords, which is the width the instruction has when it does not branch.</p>
+  <h2>Instruction set</h2>
+  <p>The 61 sub-opcodes are grouped here by what they touch; the full list is folded below. Operands start at <code>op[2]</code>. Width is the fall-through width in halfwords, which is the width the instruction has when it does not branch.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Sub-ops</th><th>Width</th><th>Family</th></tr></thead>
@@ -94,13 +147,85 @@
       <tr><td><code>0x1F</code> / <code>0x20</code></td><td>5</td><td>HSV ramp on one of the actor&rsquo;s two colours</td></tr>
       <tr><td><code>0x2B..0x2D</code></td><td>6..7</td><td>Scanline strip: set the slab, emit, add to the slab</td></tr>
       <tr><td><code>0x2E</code></td><td>13</td><td>Build a draw-mode packet and link it into the ordering table</td></tr>
-      <tr><td><code>0x3C</code></td><td>6</td><td>Screen fade colour, immediate or ramped</td></tr>
+      <tr><td><code>0x3C</code></td><td>6</td><td>Field clear colour (what shows where nothing is drawn), immediate or ramped</td></tr>
       <tr><td><code>0x00</code></td><td>16</td><td>No side effect: a bare jump to the epilogue. The widest arm</td></tr>
       <tr><td><code>0x01</code></td><td>2</td><td>Debug print of the world position</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Two notes on rows of the table:</p>
+  <details class="disclosure">
+    <summary>All 61 sub-opcodes with widths and effects</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>Sub-op</th><th>Width</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td>16</td><td>No side effect: the arm at <code>0x801D3680</code> is a bare jump to the epilogue. The widest arm.</td></tr>
+      <tr><td><code>0x01</code></td><td>2</td><td>Debug print of the world position (<code>"EFC %d %d %d"</code>)</td></tr>
+      <tr><td><code>0x02</code></td><td>2</td><td>Clears the actor's face-rotation id</td></tr>
+      <tr><td><code>0x03</code></td><td>2</td><td>Clears actor flag bit <code>0x1000</code></td></tr>
+      <tr><td><code>0x04</code></td><td>3</td><td>Self-modify: writes world XYZ into the bytecode - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#self-modifying-bytecode-ops-0x04--0x1b--0x1e">below</a></td></tr>
+      <tr><td><code>0x05</code></td><td>5</td><td>Self-modify: writes <code>op[2] + rand() % op[3]</code> to bytecode word <code>pc + op[4] + 5</code></td></tr>
+      <tr><td><code>0x06</code> / <code>0x07</code></td><td>7</td><td>Branch when the player is outside / inside a box - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">below</a></td></tr>
+      <tr><td><code>0x08</code> / <code>0x09</code></td><td>2</td><td>Set / clear the global predicate <code>DAT_801F22F4</code></td></tr>
+      <tr><td><code>0x0A</code> / <code>0x0B</code></td><td>3</td><td>Branch when <code>DAT_801F22F4</code> is set / clear</td></tr>
+      <tr><td><code>0x0C</code> / <code>0x0D</code></td><td>3</td><td><code>actor[+0x50] = op[2]</code> / <code>+= op[2]</code> (the curve parameter <code>t</code>)</td></tr>
+      <tr><td><code>0x0E</code></td><td>11</td><td>Quadratic Bezier position, all-operand form - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#curve-to-actor-0x0e--0x12">below</a></td></tr>
+      <tr><td><code>0x0F</code></td><td>2</td><td>Clears the cycle counter <code>DAT_801F22F6</code></td></tr>
+      <tr><td><code>0x10</code></td><td>2</td><td>Wraps the cycle counter mod 16, latches it into <code>actor[+0x86]</code> low byte, increments</td></tr>
+      <tr><td><code>0x11</code></td><td>2</td><td>Saves world coords to the slot indexed by <code>actor[+0x86] &amp; 0xFF</code></td></tr>
+      <tr><td><code>0x12</code></td><td>8</td><td>Quadratic Bezier position, slot-indexed start point</td></tr>
+      <tr><td><code>0x13</code> / <code>0x14</code></td><td>4</td><td>Branch when flag <code>op[2]</code> of bank <code>DAT_80085758</code> is set / clear</td></tr>
+      <tr><td><code>0x15</code> / <code>0x16</code></td><td>2</td><td>Set actor flag bit <code>0x800000</code> / <code>0x200000</code></td></tr>
+      <tr><td><code>0x17</code></td><td>8</td><td>Object-effect row write - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#0x170x1a-write-the-object-effect-parameter-table">below</a></td></tr>
+      <tr><td><code>0x18</code></td><td>5</td><td>Object-effect row reset</td></tr>
+      <tr><td><code>0x19</code></td><td>8</td><td>Object-effect row add</td></tr>
+      <tr><td><code>0x1A</code></td><td>8</td><td>Object-effect row yaw seat</td></tr>
+      <tr><td><code>0x1B</code></td><td>5</td><td>Self-modify: in-bytecode copy loop</td></tr>
+      <tr><td><code>0x1C</code> / <code>0x1D</code></td><td>3</td><td>Set / clear flag <code>op[2]</code> of bank <code>DAT_80085758</code></td></tr>
+      <tr><td><code>0x1E</code></td><td>4</td><td>Self-modify: <code>bytecode[pc + op[2] + 4] += op[3]</code></td></tr>
+      <tr><td><code>0x1F</code> / <code>0x20</code></td><td>5</td><td>HSV ramp on the colour at <code>actor[+0xA0]</code> / <code>actor[+0xA4]</code> - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#hsv-colour-ramps-0x1f--0x20">below</a></td></tr>
+      <tr><td><code>0x21</code></td><td>5</td><td><code>actor[+0x3C..+0x40] += op[2..4]</code></td></tr>
+      <tr><td><code>0x22</code></td><td>5</td><td>World XYZ <code>+= op[2..4]</code></td></tr>
+      <tr><td><code>0x23</code></td><td>6</td><td>Anim-bank lerp toward operand world coords, ratio <code>_DAT_1F800393</code> over <code>op[5]</code> (guarded against <code>op[5] == 0</code>)</td></tr>
+      <tr><td><code>0x24</code></td><td>8</td><td>World-position lerp, X / Z toward the camera focus - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">below</a></td></tr>
+      <tr><td><code>0x25</code> / <code>0x26</code></td><td>3</td><td>Save / load world coords (8 bytes) to slot <code>op[2]</code></td></tr>
+      <tr><td><code>0x27</code> / <code>0x28</code></td><td>3 / 5</td><td>Save / load the tween-source triple at <code>+0x90</code></td></tr>
+      <tr><td><code>0x29</code></td><td>5</td><td>Rung <code>op[2]</code> of the floor-height ladder <code>0x1F80035C</code>: written <code>-op[3]</code> (<code>op[4] == 0</code>) or ramped there over <code>op[4]</code> ticks through the property-ramp pool</td></tr>
+      <tr><td><code>0x2A</code></td><td>8</td><td>World-position lerp, X / Z toward the player</td></tr>
+      <tr><td><code>0x2B</code></td><td>6</td><td>Strip slab set: <code>actor[+0xB4..+0xBA] = op[2..5]</code></td></tr>
+      <tr><td><code>0x2C</code></td><td>7</td><td>Calls the strip emitter <code>FUN_801D31B0</code>; operands are padding</td></tr>
+      <tr><td><code>0x2D</code></td><td>6</td><td>Strip slab add: <code>actor[+0xB4..+0xBA] += op[2..5]</code></td></tr>
+      <tr><td><code>0x2E</code></td><td>13</td><td>Builds a GP0 draw-mode packet and links it into the ordering table</td></tr>
+      <tr><td><code>0x2F</code></td><td>3</td><td>Writes <code>_DAT_8007B9D8 = op[2]</code></td></tr>
+      <tr><td><code>0x30</code></td><td>5</td><td>Self-modify: writes <code>op[2]</code> or <code>op[3]</code> (on <code>rand() &amp; 1</code>) to bytecode word <code>pc + op[4] + 5</code></td></tr>
+      <tr><td><code>0x31</code> / <code>0x32</code></td><td>3</td><td>Save / load the render-bank section <code>+0x24..+0x2C</code></td></tr>
+      <tr><td><code>0x33</code></td><td>6</td><td><code>actor[+0xC0..+0xC6] += op[2..5]</code></td></tr>
+      <tr><td><code>0x34</code> / <code>0x35</code></td><td>3</td><td>Save / load <code>actor[+0x72]</code></td></tr>
+      <tr><td><code>0x36</code> / <code>0x37</code></td><td>4</td><td>Branch on the live actor count - <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md#player-and-pool-predicates-0x360x39">below</a></td></tr>
+      <tr><td><code>0x38</code> / <code>0x39</code></td><td>4</td><td>Branch when the actor is outside / inside radius <code>op[2]</code> of the player</td></tr>
+      <tr><td><code>0x3A</code></td><td>3</td><td>Self-modify: writes the angle to the player into the bytecode</td></tr>
+      <tr><td><code>0x3B</code></td><td>4</td><td>Self-modify: writes party member <code>op[2]</code>'s position into the bytecode</td></tr>
+      <tr><td><code>0x3C</code></td><td>6</td><td>Field clear colour, immediate or ramped</td></tr>
+    </tbody>
+  </table>
+  </div>
+    </div>
+  </details>
+  <h3 id="branches">Branches</h3>
+  <p>Ten sub-ops can jump. The last operand word is a signed distance in words, added to the instruction's normal width when the condition holds. A negative distance that lands on a preceding wait makes the program wait for the condition, which is how ambient effects idle until a story flag changes.</p>
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>Sub-ops</th><th>Encoding</th><th>Branch taken when</th><th>Delta from</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x06</code> / <code>0x07</code></td><td><code>[2F][op][xa][za][xb][zb][delta]</code>, base 7</td><td>player outside / inside the box</td><td><code>op[6]</code>, through <code>0x801D3868</code> (<code>addu s2,s2,v0</code>)</td></tr>
+      <tr><td><code>0x0A</code> / <code>0x0B</code></td><td><code>[2F][op][delta]</code>, base 3</td><td><code>DAT_801F22F4</code> set / clear</td><td><code>op[2]</code>, through <code>0x801D38C8</code></td></tr>
+      <tr><td><code>0x13</code> / <code>0x14</code></td><td><code>[2F][op][flag][delta]</code>, base 4</td><td>flag set / clear</td><td><code>op[3]</code></td></tr>
+      <tr><td><code>0x36</code>..<code>0x39</code></td><td><code>[2F][op][arg][delta]</code>, base 4</td><td>the arm's own predicate holds</td><td><code>op[3]</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="row-notes">Notes on two groups</h3>
   <ul class="bullets">
     <li><strong>Random draws.</strong> The random draws in <code>0x05</code> and <code>0x30</code> are the BIOS <code>rand</code>. <code>0x05</code>&rsquo;s divide is signed, and a zero divisor traps on retail.</li>
     <li><strong>The camera-focus lerp in use.</strong> noaru's ice-floor backdrop rides <code>0x24</code>, and kor5's sky does too, hidden by the field actor cull its op-<code>0x43</code> bit turns on.</li>
@@ -108,13 +233,13 @@
 </section>
 
 <section class="doc-section" id="scratch">
-  <h2>The shared scratch table: how parts talk to each other</h2>
+  <h2>Shared scratch table</h2>
   <p>The scratch table is sixteen slots of eight bytes at <code>0x801F3498</code>, shared <em>across actors</em>.</p>
-  <p>That sharing is how the parts of one effect tree hand each other positions, tween sources, render banks and scales: one part saves, a sibling loads. The cycle counter wraps mod 16 for the same reason - it indexes this table.</p>
+  <p>The parts of one effect use it to hand each other positions, tween sources, render banks and scales: one part saves, a sibling loads. The cycle counter wraps mod 16 for the same reason - it indexes this table.</p>
 </section>
 
 <section class="doc-section" id="self-mod">
-  <h2>Why programs rewrite themselves</h2>
+  <h2>Programs that rewrite themselves</h2>
   <p>Seven sub-ops write a value computed at run time into the operands of a later instruction of the same program. The values are:</p>
   <ul class="bullets">
     <li>a world position;</li>
@@ -124,22 +249,35 @@
     <li>the angle to the player;</li>
     <li>a scene placement&rsquo;s position (the actor whose id is the MAN&rsquo;s partition-0 count plus <code>op[2] + 1</code>: <code>map03</code>&rsquo;s smoke rises off the object that crosses the map, not off the player).</li>
   </ul>
-  <p>A program can therefore fly a part toward where the player <em>is</em> by writing that position into the lerp that follows it.</p>
+  <p>This makes up for operands being fixed constants. A program can fly a part towards the player by writing the player's position into the movement instruction that follows.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">A static listing shows the placeholder</p>
     <p>A static disassembly of such a program shows the placeholder, not the value. The <a href="#dispatch">bounds check</a> is what keeps a rewritten sub-opcode from jumping out of the table.</p>
   </aside>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Dispatcher</dt><dd><code>FUN_801D362C(actor, op)</code> in PROT 0897, 1293 instructions</dd>
+    <dt>Jump table</dt><dd><code>0x801CE868</code>, 61 entries (file <code>+0x50</code>)</dd>
+    <dt>Sub-opcode</dt><dd><code>op[1]</code>, range <code>0x00..0x3C</code></dd>
+    <dt>Only caller</dt><dd>The <code>jal</code> at <code>0x80023AE0</code>, the <code>0x2F</code> arm of the move VM</dd>
+    <dt>Return value</dt><dd>Instruction width in halfwords, through the shared epilogue <code>0x801D4A3C</code></dd>
+    <dt>Shared state</dt><dd>Scratch table <code>0x801F3498</code>, predicate <code>DAT_801F22F4</code>, cycle counter <code>DAT_801F22F6</code>, flag bank <code>DAT_80085758</code></dd>
+    <dt>Port</dt><dd><code>engine-vm::move_vm::ext</code> (dispatch), <code>move_vm_overlay_ext::canonical_size</code> (widths), <code>move_ext_strip</code></dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>This page is the overview. Every sub-opcode with its width and effect, the ten conditional-branch arms, the object-effect table, the HSV ramps and the strip emitter are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md" target="_blank" rel="noopener"><code>docs/subsystems/move-vm-overlay-ext.md</code></a>.</p>
+  <p>The object-effect table, the curve and colour arithmetic, the strip emitter and the arm addresses are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md" target="_blank" rel="noopener"><code>docs/subsystems/move-vm-overlay-ext.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="move-vm.html">Move VM</a>
     <a href="field-ambient-fx.html">Field ambient effects</a>
-    <a href="vm-inventory.html">VM inventory</a>
+    <a href="vm-inventory.html">Inventory of interpreters</a>
     <a href="effect-vm.html">Effect VM</a>
-    <a href="script-vm.html">Field / event VM</a>
+    <a href="script-vm.html">Field VM</a>
   </div>
 </section>

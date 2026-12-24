@@ -172,9 +172,9 @@ pub struct InlineDialogue {
     pub player_glide: Option<crate::cutscene_timeline::TimelinePlayerGlide>,
     /// The player turn a talk record's cross-context `B8 F8 <op0> <op1>`
     /// with a non-zero budget armed, while it is in flight: the walk
-    /// kernel's `0x38` RotateToAngle leg on the player. Only a player target
-    /// parks the caller (`0x801DEEFC`), so the record resumes past the op
-    /// when the ramp snaps. The casino seats (`koin1` P1[51..=56]) turn the
+    /// kernel's `0x38` RotateToAngle leg on the player. The record runs on
+    /// past the op (`li s7,3` at `0x801DEF00`), and its next op aimed at the
+    /// player waits for the snap. The casino seats (`koin1` P1[51..=56]) turn the
     /// player to the cabinet this way before the sit clip.
     pub player_turn: Option<crate::cutscene_timeline::TimelineFacing>,
     /// The box the pager still draws while no box is being typed
@@ -194,8 +194,10 @@ pub struct HeldBox {
     /// retail's whole box for `0x25` (state `0`, then the idle `1`, which
     /// draws nothing). It is a first frame only for the rest: `0x48` and a
     /// post-page byte outside the table store `9`, whose `0xA` successor
-    /// collapses the box over a few calls, and `0x4C FF`'s idle `7` clears
-    /// the rows but keeps the frame up (`0x801D9770`); neither is modelled.
+    /// collapses the box over a few calls
+    /// ([`crate::dialog_state::DialogState::closing_box`]), and `0x4C FF`'s
+    /// idle `7` clears the rows but keeps the frame up (`0x801D9770`), which
+    /// is not modelled.
     pub until_next_line: bool,
     /// The press stored state `9`: the pager collapses the box and rests
     /// before the next one loads
@@ -436,6 +438,11 @@ pub fn talk_dispatch(bytes: &[u8], pc: usize) -> TalkDispatch {
 }
 
 impl InlineDialogue {
+    /// Whether a leg the record armed on the player is still in flight.
+    pub fn player_leg_in_flight(&self) -> bool {
+        self.player_walk.is_some() || self.player_turn.is_some() || self.player_glide.is_some()
+    }
+
     /// Start running `bytecode` from `pc`. The stored `DialogRequest.inline`
     /// begins at the first `0x1F` segment, so callers pass `pc = 0`.
     pub fn new(bytecode: Arc<Vec<u8>>, pc: usize) -> Self {

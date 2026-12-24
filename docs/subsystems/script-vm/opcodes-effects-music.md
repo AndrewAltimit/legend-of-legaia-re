@@ -32,16 +32,16 @@ The cleanest group - three separate 1-bit-flag banks each with set / clear / tes
 | 0x2B | `LFLAG_SET` | `[2B, bit]` | `ctx[+0x62] \|= 1 << (bit & 0x1F)`. Per-script local flag bank (16 bits): the shift is a 32-bit `sllv` stored with `sh`, so a bit of 16 or more sets nothing. |
 | 0x2C | `LFLAG_CLR` | `[2C, bit]` | `ctx[+0x62] &= ~(1 << (bit & 0x1F))`. A bit of 16 or more clears nothing. |
 | 0x2D | `LFLAG_TST` | `[2D, bit]` | If `ctx[+0x62] & (1 << bit)` is 0, return `pc_offset` (halt); else continue. A bit of 16 or more always reads clear. |
-| 0x2E | `GFLAG_SET` | `[2E, bit]` | `_DAT_1F800394 \|= 1 << (bit & 0x1F)`. Global story flag bank (32 bits, in PSX scratchpad). |
+| 0x2E | `GFLAG_SET` | `[2E, bit]` | `_DAT_1F800394 \|= 1 << (bit & 0x1F)`. Shared flag word (32 bits, in PSX scratchpad). |
 | 0x2F | `GFLAG_CLR` | `[2F, bit]` | `_DAT_1F800394 &= ~(1 << (bit & 0x1F))`. |
 | 0x30 | `GFLAG_TST` | `[30, bit]` | Busy-wait with `0x33`'s polarity: hold the PC while `_DAT_1F800394 & (1 << bit)` is set, advance once it is clear (`0x801DEE14` loads the word and joins `0x33`'s test at `0x801DEE3C`). |
-| 0x31 | `CFLAG_SET` | `[31, bit]` | `ctx[+0x10] \|= 1 << (bit & 0x1F)`. Ctx flag word (32 bits). **Bit 8 special case**: copies `ctx[+0x26] → ctx[+0x5A]`, returns immediately. |
+| 0x31 | `CFLAG_SET` | `[31, bit]` | `ctx[+0x10] \|= 1 << (bit & 0x1F)`. Ctx flag word (32 bits). Bit 8 (engage) is stored like the rest (`0x801DEDB0`), and the arm then also copies `ctx[+0x26] → ctx[+0x5A]`. |
 | 0x32 | `CFLAG_CLR` | `[32, bit]` | `ctx[+0x10] &= ~(1 << (bit & 0x1F))`. The bit-0x400 form is the only opcode that bypasses the dispatch-prelude halt check on extended opcodes. |
 | 0x33 | `CFLAG_TST` | `[33, bit]` | Busy-wait: hold the PC while `ctx[+0x10] & (1 << bit)` is set, advance once it is clear (`0x801DEE2C..0x801DEE54`: `s8 += 2`, `beq` on a zero mask takes it, a set bit restores the entry PC `s4`). |
 
 The three banks line up with conventional event-script roles:
 - **`ctx[+0x62]`** - per-script local flags (sub-routine state, conditional dialog branches).
-- **`_DAT_1F800394`** - global story flags (persistent across script runs; PSX scratchpad means cheap to access).
+- **`_DAT_1F800394`** - state shared by every script and the engine (PSX scratchpad means cheap to access). It is not part of a save, so it holds no story progress; that is the [flag bank](flag-bank.md).
 - **`ctx[+0x10]`** - script context flags (halt state, move-chain state, render-gate state).
 
 <a id="0x2d-is-a-spin-not-an-end"></a>
@@ -337,8 +337,9 @@ mode-init core reset), so the next seek after a voice line or a scene change
 holds again. The shipped field scripts carry the seek at about forty sites,
 each ahead of the line it names.
 
-The port has no drive: `World::field_xa_seek_ahead` keeps the stage count with
-stage `1`'s wait met on arrival. Stage `3` holds for the seek under
+The port has no drive: `World::field_xa_seek_ahead` keeps the stage count, and
+stage `1` waits on the reads it models, a track swap's and the battle
+pre-stage's ([sequence](../cutscene/timeline-port.md#pre-stage-sequence)). Stage `3` holds for the seek under
 PCSX-Redux's CD timing (`WorldToggles::field_cd_timing`, what every film and
 comparison child runs): a `CdlSetloc` more than `16` sectors from the head
 marks the seek pending, and `CdlSeekL` then completes four 1x sector times

@@ -315,6 +315,9 @@ impl Camera {
                     self.load_scene_zone_block(world);
                 }
                 self.drain_zone_requests_under_script(world);
+                // A record holds the shot the arrival snap left it.
+                self.zone.arrival_frame_owed = false;
+                self.zone.arrival_unclamped = false;
                 self.tick_arrival_under_script(world, ease_dt);
                 self.held_shake_under_script(world, gliding || !frame_open);
             }
@@ -527,6 +530,7 @@ impl Camera {
             || !zone_camera_scene(world)
             || !world.cutscene_timeline_holds_camera()
             || self.zone.prev_timeline
+            || self.zone.arrival_unclamped
             || world.field_player_locked_at_walk_gate()
         {
             return;

@@ -5,9 +5,9 @@ use super::*;
 
 mod capture;
 mod overlay_staging;
-#[cfg(test)]
-pub(crate) use overlay_staging::overlay_vertices;
 pub(crate) use overlay_staging::{OVERLAY_VERTEX_STRIDE, TEXT_VERTEX_STRIDE};
+#[cfg(test)]
+pub(crate) use overlay_staging::{overlay_vertices, texel_tie_nudge};
 mod scene_staging;
 
 pub use capture::*;
@@ -33,7 +33,10 @@ impl Renderer {
             self.flush_mesh_rewrites();
             return Ok(());
         };
-        let frame = match surface.get_current_texture() {
+        let frame = match self.waiting(|| {
+            let _driver = super::pipes::frame_lock();
+            surface.get_current_texture()
+        }) {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             // A hidden or minimised window: nothing to present this frame,
@@ -104,7 +107,17 @@ impl Renderer {
             None => self.encode_frame(target, &view)?,
         }
         self.draw_window_overlay(&view);
-        self.queue.present(frame);
+        super::gpu_time::end_frame(&self.device, &self.queue);
+        self.waiting(|| {
+            {
+                let _driver = super::pipes::frame_lock();
+                self.queue.present(frame);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(slow) = crate::profile::slow_card() {
+                std::thread::sleep(slow);
+            }
+        });
         crate::profile::mark("present");
         Ok(())
     }
@@ -129,6 +142,8 @@ impl Renderer {
             RenderTarget::Scene(s) => Some(s.vram),
             _ => None,
         };
+        // Which build of the scene shaders this frame draws with (`look`).
+        let look = self.look();
         let composite_overlay =
             composited_vram.is_some() && !(composited_prims.is_empty() && under_prims.is_empty());
         if composited_vram.is_some() {
@@ -293,6 +308,13 @@ impl Renderer {
         // The temporal pass reads the pre-pass's linear depth for its
         // motion, so it runs the pre-pass alone when SSAO itself is off.
         let ssao_on = match &target {
+            // Nothing to occlude on a front-end screen, and the pass's
+            // pipelines may still be building behind it.
+            RenderTarget::Scene(scene)
+                if temporal.is_none() && scene.draws.is_empty() && scene.color_draws.is_empty() =>
+            {
+                false
+            }
             RenderTarget::Scene(scene) => {
                 let (full_w, full_h) = self.target_size();
                 let vp = match temporal {
@@ -431,7 +453,7 @@ impl Renderer {
                 depth_stencil_attachment: depth_attachment,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("legaia frame pass"),
             });
             // The stage rect the 3D pass and the screen-primitive overlay are
             // confined to (see `set_scene_viewport`); the text / sprite
@@ -548,7 +570,7 @@ impl Renderer {
                     // end's 2D screens) then never needs the pipeline, which
                     // may still be building ([`super::pipes`]).
                     if !scene.draws.is_empty() {
-                        rp.set_pipeline(&self.scene_vram_mesh_pipeline);
+                        rp.set_pipeline(self.scene_vram_mesh_pipeline.get(look));
                     }
                     rp.set_bind_group(1, &scene.vram.bind_group, &[]);
                     // Point-light layer (lights uniform + shadow array +
@@ -588,7 +610,7 @@ impl Renderer {
                         // optional overlay-lines slot (see stage_scene_uniforms).
                         let color_base =
                             scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
-                        rp.set_pipeline(&self.scene_color_mesh_pipeline);
+                        rp.set_pipeline(self.scene_color_mesh_pipeline.get(look));
                         for (i, draw) in scene.color_draws.iter().enumerate() {
                             let off = (color_base + i as u32) * stride;
                             rp.set_bind_group(0, bg, &[off]);
@@ -920,9 +942,9 @@ impl Renderer {
                                     self.bind_stage_keys(&mut rp);
                                     &self.stage_links.fx_blend
                                 } else if head.untextured {
-                                    &self.scene_color_mesh_blend_pipelines
+                                    self.scene_color_mesh_blend_pipelines.get(look)
                                 } else {
-                                    &self.scene_vram_mesh_blend_pipelines
+                                    self.scene_vram_mesh_blend_pipelines.get(look)
                                 };
                                 rp.set_pipeline(&pipelines[head.mode as usize]);
                                 bound_pipe = Some(pipe_key);
@@ -994,7 +1016,7 @@ impl Renderer {
                             ),
                             occlusion_query_set: None,
                             multiview_mask: None,
-                            timestamp_writes: None,
+                            timestamp_writes: super::gpu_time::pass("overlay pass"),
                         });
                         set_scene_vp(&mut rp);
                     }
@@ -1072,7 +1094,7 @@ impl Renderer {
             }
         }
         crate::profile::mark("encode");
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
         crate::profile::mark("submit");
         Ok(())
     }

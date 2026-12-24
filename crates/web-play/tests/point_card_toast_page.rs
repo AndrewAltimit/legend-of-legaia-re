@@ -28,7 +28,7 @@ const W: u32 = 320;
 const H: u32 = 240;
 
 fn settle_shop(rt: &mut LegaiaRuntime) {
-    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_FADE_FRAMES as usize
+    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_OPEN_RAMP_TICKS as usize
         + usize::from(legaia_engine_menus::shop::SHOP_SLIDE_FRAMES)
         + 2;
     for _ in 0..frames {

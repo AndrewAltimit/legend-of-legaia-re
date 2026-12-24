@@ -169,3 +169,5 @@ vell_lippian_strike --physical --state battle_vell_lippian_strike --every 8 --hi
 vell_nighto_49_strike --physical --state battle_vell_nighto_49_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vell_nighto_49_strike/retail
 vozz_mushrin_strike --physical --state battle_vozz_mushrin_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vozz_mushrin_strike/retail
 vozz_viguro_strike --physical --state battle_vozz_viguro_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vozz_viguro_strike/retail
+rugi_berserker_3_strike --physical --state battle_rugi_berserker_3_strike --hit-trace --strike-deal --retail-from captures/film-retail/strike-sound/rugi_berserker_3_strike/retail
+jou_slippery_forced_strike --physical --state battle_jou_slippery_forced_strike --hit-trace --strike-deal --retail-from captures/film-retail/strike-sound/jou_slippery_forced_strike/retail

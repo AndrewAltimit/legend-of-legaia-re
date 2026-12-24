@@ -1,23 +1,99 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; seq - psyq sequenced-music format</div>
   <h1>SEQ sequenced music <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">SEQ is the PlayStation SDK's format for sequenced music. A SEQ file holds a list of timed notes, controller changes and tempo changes, which the console plays with the instruments of a <a href="vab.html">VAB</a> bank. The format is close to a single-track MIDI file. Legaia's files differ from it in the size of one header field and in the encoding of meta events, and both differences have to be handled to read them. This page describes the header, the event stream, loops and tempo.</p>
+  <p class="lede">A SEQ file is a piece of music stored as instructions: play this note now, change instrument, wait, stop the note. It holds no sound; the console plays the notes with the instruments of a <a href="vab.html">VAB</a> bank. The format is close to a one-track MIDI file, but two small differences make a MIDI reader fail on it. This page reads a short track byte by byte, then covers the header, the events, loops and tempo.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd>Behind a VAB inside <a href="scene-bundles.html">scene-VAB-prefixed streaming</a> entries, not at the entry's start; 92 tracks. The <code>music_01</code> bank is BGM id <code>2000+k</code> = extraction <code>988+k</code>; the curated sound-test list's entry map is piecewise (track <code>i</code> = <code>988+i</code> for <code>i &lt;= 67</code>, <code>990+i</code> above) - see <a href="../reference/music-tracks.html">music tracks</a></dd>
-    <dt>Magic</dt><dd><code>pQES</code> (bytes <code>70 51 45 53</code>) at the track's own offset 0</dd>
-    <dt>Header</dt><dd>15 bytes on the disc (13 in the PsyQ documentation); big-endian fields; <code>version</code> is 1 as a u32; PPQN always 480</dd>
-    <dt>Header tempo</dt><dd>A 240 BPM placeholder (250000 &micro;s per quarter note) that the first body tempo event overrides</dd>
-    <dt>Events used</dt><dd>Channel statuses <code>0x9n</code>, <code>0xBn</code>, <code>0xCn</code>, <code>0xEn</code> only; metas <code>FF 51</code> (tempo) and <code>FF 2F</code> (end of track), neither with a length field</dd>
-    <dt>Looping</dt><dd>Control change <code>0x63</code> with value 20 (loop start) / 30 (loop end); 88 of the 92 tracks carry the markers</dd>
-    <dt>Retail reader</dt><dd>Decoder <code>FUN_80063CEC</code>; loader <code>FUN_80062410</code></dd>
-    <dt>Parser</dt><dd><code>crates/seq</code> (binary <code>seq</code>); playback <code>engine-audio::Sequencer</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - public PsyQ shape; the differences are established by the retail loader and by the tempo values of every track (<a href="#how-we-know">evidence</a>)</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a>, <a href="../media.html">Media player</a>, <a href="../viewer.html">Asset viewer</a></dd>
-  </dl>
+<section class="doc-section" id="one-note-track">
+  <h2>A one-note track</h2>
+  <p>After a 15-byte header, a SEQ is a list of events. An event is a time to wait since the event before it, a byte that says what to do and on which of 16 channels, and the values for it. Time is counted in <em>ticks</em>; a quarter note (one beat) is 480 ticks, and the tempo says how long a beat lasts.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Nineteen bytes of a track split into five events. Each event starts with a waiting time. 00, FF 51 0B 71 B0: at once, set the tempo to 750000 microseconds per quarter note, 80 beats a minute. 00, C0 05: at once, channel 0 uses program 5. 00, 90 3C 64: at once, start key 60 with strength 100. 83 60, 3C 00: after 480 ticks, key 60 with strength 0, which stops the note; the 90 of the previous event is reused. 00, FF 2F: at once, end of the track. On the clock the first three happen at tick 0 and the last two at tick 480, 0.75 seconds later.">
+      <defs><marker id="seqex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="8" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="27.5" y="63.5">00</text>
+      <rect class="dg-node-accent" x="47" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="66.5" y="63.5">FF</text>
+      <rect class="dg-node-accent" x="86" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="105.5" y="63.5">51</text>
+      <rect class="dg-node" x="125" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="144.5" y="63.5">0B</text>
+      <rect class="dg-node" x="164" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="183.5" y="63.5">71</text>
+      <rect class="dg-node" x="203" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="222.5" y="63.5">B0</text>
+      <path class="dg-edge-dim" d="M10 88 V94 H240 V88"/>
+      <text class="dg-label" x="125" y="114">set tempo</text>
+      <text class="dg-sub" x="125" y="133">750000 µs a beat</text>
+      <text class="dg-sub" x="125" y="152">= 80 beats a minute</text>
+      <rect class="dg-group" x="256" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="275.5" y="63.5">00</text>
+      <rect class="dg-node-accent" x="295" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="314.5" y="63.5">C0</text>
+      <rect class="dg-node" x="334" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="353.5" y="63.5">05</text>
+      <path class="dg-edge-dim" d="M258 88 V94 H371 V88"/>
+      <text class="dg-label" x="314.5" y="114">instrument</text>
+      <text class="dg-sub" x="314.5" y="133">program 5</text>
+      <rect class="dg-group" x="387" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="406.5" y="63.5">00</text>
+      <rect class="dg-node-accent" x="426" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="445.5" y="63.5">90</text>
+      <rect class="dg-node" x="465" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="484.5" y="63.5">3C</text>
+      <rect class="dg-node" x="504" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="523.5" y="63.5">64</text>
+      <path class="dg-edge-dim" d="M389 88 V94 H541 V88"/>
+      <text class="dg-label" x="465" y="114">note on</text>
+      <text class="dg-sub" x="465" y="133">key 60</text>
+      <text class="dg-sub" x="465" y="152">strength 100</text>
+      <rect class="dg-group" x="557" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="576.5" y="63.5">83</text>
+      <rect class="dg-group" x="596" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="615.5" y="63.5">60</text>
+      <rect class="dg-node" x="635" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="654.5" y="63.5">3C</text>
+      <rect class="dg-node" x="674" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="693.5" y="63.5">00</text>
+      <path class="dg-edge-dim" d="M559 88 V94 H711 V88"/>
+      <text class="dg-label" x="635" y="114">key 60 again,</text>
+      <text class="dg-sub" x="635" y="133">strength 0:</text>
+      <text class="dg-sub" x="635" y="152">note off</text>
+      <rect class="dg-group" x="727" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="746.5" y="63.5">00</text>
+      <rect class="dg-node-accent" x="766" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="785.5" y="63.5">FF</text>
+      <rect class="dg-node-accent" x="805" y="36" width="39" height="44" rx="0"/>
+      <text class="dg-label dg-code" x="824.5" y="63.5">2F</text>
+      <path class="dg-edge-dim" d="M729 88 V94 H842 V88"/>
+      <text class="dg-label" x="785.5" y="114">end</text>
+      <text class="dg-sub dg-start" x="8" y="24">dashed: how long to wait</text>
+      <text class="dg-sub dg-start" x="248" y="24">blue: what to do</text>
+      <text class="dg-sub dg-start" x="400" y="24">plain: its values</text>
+      <text class="dg-label dg-start" x="8" y="232">On the clock</text>
+      <path class="dg-edge" d="M150 276 H860" marker-end="url(#seqex)"/>
+      <path class="dg-edge" d="M190 268 V284"/>
+      <text class="dg-label" x="190" y="306">tick 0</text>
+      <text class="dg-sub" x="190" y="328">tempo, instrument, note on</text>
+      <path class="dg-edge" d="M690 268 V284"/>
+      <text class="dg-label" x="690" y="306">tick 480</text>
+      <text class="dg-sub" x="690" y="328">note off, end</text>
+      <rect class="dg-node-ok" x="190" y="240" width="500" height="26" rx="0"/>
+      <text class="dg-label" x="440" y="258.5">key 60 sounds</text>
+      <text class="dg-sub" x="440" y="306">480 ticks = 1 beat = 0.75 s</text>
+      <text class="dg-sub dg-start" x="8" y="362">The wait 83 60 is one number in two bytes: 3 × 128 + 96 = 480.</text>
+    </svg>
+    <figcaption>The events of a one-note track made up for this page, decoded with the project's SEQ parser. The first events happen at the same moment because their waiting time is 0. The fourth event has no byte of its own that says what to do, so it reuses the <code>90</code> before it.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>The events of a one-note track made up for this page. Each starts with a time to wait:</p>
+  <ul class="bullets">
+    <li><code>00 FF 51 0B 71 B0</code>: at once, set the tempo to 750000 &micro;s a beat, which is 80 beats a minute.</li>
+    <li><code>00 C0 05</code>: at once, use program 5.</li>
+    <li><code>00 90 3C 64</code>: at once, start key 60 with strength 100.</li>
+    <li><code>83 60 3C 00</code>: after 480 ticks (one beat, 0.75 seconds), key 60 with strength 0, which stops the note. The <code>90</code> of the event before is reused.</li>
+    <li><code>00 FF 2F</code>: at once, end of the track.</li>
+  </ul>
+  <p>The wait <code>83 60</code> is one number in two bytes: 3 &times; 128 + 96 = 480.</p></div>
 </section>
 
 <section class="doc-section" id="overview">
@@ -27,8 +103,8 @@
     <li>Meta events have no length byte. MIDI writes a tempo change as <code>FF 51 03 tt tt tt</code>, and SEQ writes <code>FF 51 tt tt tt</code>.</li>
   </ul>
   <p>A parser that expects the <code>03</code> reads the first tempo byte as a length, skips the notes that follow as payload, and loses the tempo change. Every retail track has a placeholder of 240&nbsp;BPM in its header, which the first tempo event replaces, so the track then plays about 3x too fast.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="seq-fig-title">
+  <figure class="diagram" data-fold="none">
+    <svg viewBox="0 0 720 134" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="seq-fig-title">
       <title id="seq-fig-title">The same two meta events in a standard MIDI file and in a Legaia SEQ. MIDI puts a length byte after the meta type; SEQ does not, so its tempo event is five bytes and its end-of-track is two.</title>
       <text class="dg-edge-label" x="150" y="20">set tempo</text>
       <text class="dg-edge-label" x="522" y="20">end of track</text>
@@ -50,8 +126,6 @@
       <rect class="dg-node-accent" x="374" y="90" width="56" height="34"/><text class="dg-label" x="402" y="112">tt</text>
       <rect class="dg-node" x="522" y="90" width="56" height="34"/><text class="dg-label" x="550" y="112">FF</text>
       <rect class="dg-node" x="578" y="90" width="56" height="34"/><text class="dg-label" x="606" y="112">2F</text>
-      <text class="dg-edge-label" x="150" y="148">A MIDI parser takes the first tempo byte for the length, mis-sizes the event and</text>
-      <text class="dg-edge-label" x="150" y="164">loses the tempo - so the track keeps its 240 BPM placeholder.</text>
     </svg>
     <figcaption>Amber cells are the length bytes MIDI writes and SEQ omits. The three <code>tt</code> bytes are the tempo, big-endian microseconds per quarter note.</figcaption>
   </figure>
@@ -64,6 +138,22 @@
       <tr><td>Length field</td><td>variable-length, on every meta</td><td>none; a fixed size per meta type</td></tr>
     </tbody>
   </table></div>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd>Behind a VAB inside <a href="scene-bundles.html">scene-VAB-prefixed streaming</a> entries, not at the entry's start; 92 tracks. The <code>music_01</code> bank is BGM id <code>2000+k</code> = extraction <code>988+k</code>; the curated sound-test list's entry map is piecewise (track <code>i</code> = <code>988+i</code> for <code>i &lt;= 67</code>, <code>990+i</code> above) - see <a href="../reference/music-tracks.html">music tracks</a></dd>
+    <dt>Magic</dt><dd><code>pQES</code> (bytes <code>70 51 45 53</code>) at the track's own offset 0</dd>
+    <dt>Header</dt><dd>15 bytes on the disc (13 in the PsyQ documentation); big-endian fields; <code>version</code> is 1 as a u32; PPQN always 480</dd>
+    <dt>Header tempo</dt><dd>A 240 BPM placeholder (250000 &micro;s per quarter note) that the first body tempo event overrides</dd>
+    <dt>Events used</dt><dd>Channel statuses <code>0x9n</code>, <code>0xBn</code>, <code>0xCn</code>, <code>0xEn</code> only; metas <code>FF 51</code> (tempo) and <code>FF 2F</code> (end of track), neither with a length field</dd>
+    <dt>Looping</dt><dd>Control change <code>0x63</code> with value 20 (loop start) / 30 (loop end); 88 of the 92 tracks carry the markers</dd>
+    <dt>Retail reader</dt><dd>Decoder <code>FUN_80063CEC</code>; loader <code>FUN_80062410</code></dd>
+    <dt>Parser</dt><dd><code>crates/seq</code> (binary <code>seq</code>); playback <code>engine-audio::Sequencer</code></dd>
+    <dt>Confidence</dt><dd>Confirmed - public PsyQ shape; the differences are established by the retail loader and by the tempo values of every track (<a href="#how-we-know">evidence</a>)</dd>
+    <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a>, <a href="../media.html">Media player</a>, <a href="../viewer.html">Asset viewer</a></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="header">
@@ -94,6 +184,9 @@
   <p>The retail loader <code>FUN_80062410</code> checks <code>version</code>; a file with any value other than 1 emits the <code>s_This_is_an_old_SEQ_Data_Format_*</code> message and is rejected as an old SEQ format.</p>
   <h3 id="psyq-layout">PsyQ-documented layout (13 bytes, <code>HEADER_LEN</code>)</h3>
   <p>The same fields with a two-byte version, so everything after it sits two bytes earlier.</p>
+  <details class="disclosure">
+    <summary>Byte map and field table of the 13-byte header</summary>
+    <div class="disclosure-body">
   <div class="byte-map" role="img" aria-label="PsyQ-documented SEQ header: magic, u16 BE version, PPQN, u24 tempo, time signature numerator and denominator, then events">
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">magic <code>pQES</code></span><span class="bm-size">4 B</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">version</span><span class="bm-size">u16 BE</span></div>
@@ -115,6 +208,8 @@
       <tr><td><code>0x0D</code></td><td>-</td><td>event stream</td></tr>
     </tbody>
   </table></div>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="event-stream">
@@ -201,6 +296,10 @@
   <p>A sequencer that reads the count from CC 6 alone plays the three NRPN-LSB scores once and stops, where retail loops them (<code>2057</code>, the requiem, after about <code>99</code> s). The <a href="../tooling/measuring-parity.html">keying differential</a> shows the difference.</p>
 
   <h4 id="loop-jump">Loop jumps, voices and timing</h4>
+  <p>A loop jump does not cut sounding notes and, for an endless loop, takes no time.</p>
+  <details class="disclosure">
+    <summary>Held notes and the time of the jump</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li>A jump does not affect sounding voices. Most looping scores hold notes across their loop end (54 of the 73 in <code>music_01</code>, up to 14 notes), and those keep sounding until the next pass's note-off for the key.</li>
     <li>An endless loop jumps without waiting. The jump lands on the event after the marker without waiting that event's delta: the Loop Start saved the cursor past it (<code>0x80061410..0x80061424</code>), and the endless-loop branch discards the delta at the loop end and zeroes <code>+0x90</code> (<code>0x8006147C..0x80061490</code>).</li>
@@ -209,7 +308,8 @@
     <li>On the sample clock (<code>set_exact_tempo</code>) the integer clock is reset, so the looped body re-fires on the same sample offset every pass.</li>
   </ul>
   <p><code>Sequencer::set_loop_to</code> is a viewer's choice to repeat a score at its end; no play host sets it.</p>
-
+    </div>
+  </details>
   <h3 id="tempo-math">Tempo math</h3>
   <p><code>tempo</code> is microseconds per quarter note and <code>ppqn</code> is ticks per quarter note, so per-tick duration is <code>tempo / ppqn</code> microseconds as written. A mid-stream Set Tempo overrides future events only; events that already fired at the previous tempo are unaffected.</p>
   <p>The engine clock keeps every term integer. It accumulates in units of <code>sample &times; ppqn &times; 1&nbsp;000&nbsp;000</code> and fires a delta-<code>d</code> event once the accumulator reaches <code>d &times; tempo &times; 44100</code>, so long tracks do not drift. <code>psx_seq::us_per_tick(tempo, ppqn)</code> returns the float form for inspection only.</p>

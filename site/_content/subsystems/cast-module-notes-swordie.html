@@ -1,0 +1,319 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; Swordie to Nova</div>
+  <h1>Cast modules: Swordie to Nova <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">Notes on the last four basic Seru: Swordie, Orb, Freed and Nova. Their modules are ported in one shape, so the camera and the effect records are described for the four together. The words used here are under <a href="cast-module-rules.html#terms">terms</a>.</p>
+</header>
+
+<!--SHARED:cast-notes-index:seru-->
+
+<section class="doc-section" id="prot-0910-swordie">
+  <h2>Swordie (PROT 0910)</h2>
+  <span id="what-the-port-carries-where"></span>
+  <p>Two opaque panels cover the frame, split along a diagonal cut and fall away, and Swordie then slashes the victim repeatedly. Port: <code>seru_magic_ticks::swordie_tick</code> carries the split counter, the tables and the arm gates (including the arm-<code>6..0x0A</code> timers). <code>cast_module_camera::swordie_direct</code> carries arm 0's cut, arm 2's placement, the captions of arms 4 and 5, the creature framings of arms <code>5..9</code> and arm 10's sway (<a href="#body-paced-directors">body-paced directors</a>). The presentation hook fires arm 2's kill and flash.</p>
+
+  <h3 id="opening-panels">Opening panels</h3>
+  <span id="the-panels-and-the-slash"></span>
+  <p>Both builders belong to the module and read only module words:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Routine</th><th>Called from</th><th>What it draws</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_801F7C18</code></td><td>arms <code>0..=4</code>, every pass, held or not (<code>0x801F6C80</code>, <code>0x801F6C90</code>, <code>0x801F6CD4</code>, <code>0x801F6F44</code>, <code>0x801F7030</code>)</td><td>two <code>0x38</code> <code>POLY_G4</code> from the vertex tables <code>0x801F8D6C</code> / <code>0x801F8D7C</code> in grey ramps (<code>0xC0</code> / <code>0xB0</code> over <code>0x80</code> / <code>0x70</code>, and <code>0xB0</code> / <code>0xA0</code> over <code>0x70</code> / <code>0x60</code>), linked at entry <code>3</code></td></tr>
+      <tr><td><code>FUN_801F7DD0</code></td><td>arm <code>3</code>, every pass, before the panels (<code>0x801F6F3C</code>)</td><td>the slash: below a split counter of <code>0xE</code> two <code>0x32</code> <code>POLY_G3</code> heads riding the cut at row <code>16 c</code> with two <code>0x3A</code> <code>POLY_G4</code> trailing to the top of the frame; from <code>0xE</code> two quads along the whole cut that widen with the counter. Red <code>(0x80, 0x40, 0x40)</code> on the cut, <code>(0x40, 8, 8)</code> outside, entry <code>2</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Split.</strong> Arm <code>0</code> seeds the tables with the frame's two halves cut along <code>(0x80, 0)..(0xC0, 0xE0)</code>. The split counter <code>0x801F8D8C</code> grows by <code>(rate * speed) / 4</code> a pass:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>What it does</th><th>Holds while</th></tr></thead>
+    <tbody>
+      <tr><td><code>3</code></td><td>The streak runs down the cut</td><td>the counter is below <code>0x40</code></td></tr>
+      <tr><td><code>4</code></td><td>Rewrites the tables from it, the left panel by <code>(-4c, 8c) .. (-2c, 2c)</code> and the right by <code>(6c, 3c) .. (4c, 2c)</code> per corner</td><td>it is at most <code>0x80</code></td></tr>
+      <tr><td><code>5</code></td><td></td><td>it is below <code>0x169</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>At a step of <code>32</code> that is 8, 17 and 46 passes, the measured dwell. The streak's packets set no draw mode. Retail frames show it brightening the grey panels to near-white pink, which only <code>B + F</code> does. <code>swordie_tick</code> records which builder ran on the pass (<code>SwordieDraw</code>), <code>legaia_render_kernels::cast_swordie</code> builds the packets, and <code>engine-screens::screen_layers</code> draws them for both hosts from <code>World::swordie_draw</code>.</p>
+  <p><strong>Flash.</strong> Arm <code>2</code> ends the band's flash-out before the panels open, so they show grey a few frames into arm <code>3</code> and not white. Past its CD poll it sets the done bit on the fade parked at <code>ctx[+0x102C]</code> (<code>0x801F6CFC..0x801F6D14</code>), which is the band's own <code>0x34</code> flash-out (<code>sw v0,0x102C(v1)</code> at <code>0x801E4BC0</code>). It spawns a short additive flash of its own, <code>(0xC0, 0xC0, 0xE0)</code> down to black over <code>0x10</code> frames (<code>0x801F6DD8..0x801F6E08</code>).</p>
+
+  <h3 id="prot-0910-seating">Seating</h3>
+  <span id="arm-2-the-flash-out-ends-the-creature-is-seated"></span>
+  <p>Arm <code>2</code> seats the creature half a unit from the victim toward the caster, facing that way: <code>+0x46 = h</code>, <code>+0x34 = victim.x - sin(h) / 2</code>, <code>+0x38 = victim.z - cos(h) / 2</code> at <code>0x801F6D40..0x801F6DD4</code>, with <code>h</code> the heading from victim to caster turned half round.</p>
+  <p>The same pass stages clip <code>1</code> with the bump (<code>sb s8,0x1DA</code> / <code>sb s8,0x1DC</code>, <code>0x801F6DB0..0x801F6DB4</code>, right after the installer). The host seats after the tick, so <code>World::run_cast_module_code</code> holds a store made while a seat is owed or pending, and the seat applies it behind the installer's resets on the same pass (<a href="cast-module-port-creature.html#first-tick-of-the-new-node">the seat pass</a>).</p>
+  <p>Arm 3's clip <code>0</code>, staged without the bump, then waits for clip <code>1</code>'s natural end (the clip-gated list). Arm 3 also stores the creature's cursor (<code>0x70</code>) and radius (<code>0x2A0</code>) on every pass (<code>0x801F6EC0..0x801F6EDC</code>), so clip <code>1</code>'s first seven frames never show. Grade <code>disassembly</code>.</p>
+
+  <h3 id="slashes">Slashes</h3>
+  <span id="arm-7-the-after-images-are-the-modules-store"></span>
+  <p>Arm 10 makes its four slash calls ahead of its sway (<code>jal 0x801F81DC</code> at <code>0x801F7A08</code>, then the hit count read at <code>0x801F7B04</code>), so the sway adds the yaw of the count this pass's slashes leave. Each landing stages the victim's reaction with the bump (<code>sb v0,0x1DA</code> / <code>ori 1</code> at <code>0x801F8960..0x801F8980</code>).</p>
+  <p>The victim's own node tick cuts its playing flinch there and carries the body along its facing by the flinch's <code>+0x0E</code>, pro-rated by the advanced cursor (<code>0x80047950..0x80047A28</code>). A <code>--watch</code> on Gobu Gobu's <code>+0x38</code> reads <code>+23</code> from <code>0x800479CC</code> on each of the three cuts of arm 10.</p>
+  <p>The port follows that order in two places:</p>
+  <ul>
+    <li>The director reads the count that this pass's slash calls leave (<code>World::feed_seru_cam</code>). Reading the previous pass's count would re-arm the landed slash's sway a pass late (<code>+116</code> units of yaw where retail turns <code>-228</code>).</li>
+    <li>A module's reaction is staged for the seat's own tick (<code>World::stage_battle_reaction_entry</code>). Committed at once it would carry nothing, and the victim would end the arm <code>69</code> units short.</li>
+  </ul>
+  <p>With both, the victim's pairs and the camera match retail to the unit through the arm: arm 10 reads <code>.984</code> against <code>.911</code> and <code>s88</code> <code>.987</code> against <code>.975</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="after-images">After-images</h3>
+  <p>The strike's after-images are switched on by the module, not by the disc's data. Arm 7's leaving pass writes the solo byte <code>1</code> into the creature record's third part entry (<code>lw v0,-0x6CA8(v0)</code> the record <code>0x801C9358</code>, <code>lw v0,0x54(v0)</code>, <code>sb s8,0x87(v0)</code> at <code>0x801F7708</code>), over the disc's <code>0</code>.</p>
+  <p>The entry is clip <code>2</code>, the strike clip arm 5 staged. The anim tick keys the history ring on the playing entry's byte (<code>0x80048044..0x80048060</code>: id <code>0x11</code> for a byte of <code>1</code>), so from that pass the ghost walk draws the creature.</p>
+  <p>A <code>--ghost-trace</code> recording holds seat 7 at ring depths <code>2</code> and <code>4</code> on every pass of arm 9 (<code>0x88</code>, <code>46</code> draws). With the store (<code>SWORDIE_SOLO_FLAG</code>, <code>World::write_clip_solo_flag</code>) <code>s88</code> reads <code>.9751</code> against <code>.9694</code> on <code>--retail-steps --rand-track</code>, and <code>.9732</code> against <code>.9675</code> on its own steps.</p>
+  <p>From arm 10 the creature is behind the eye. The render dispatcher's near reject drops its draw tick and the ghost walk inside it, so the recording holds no ghost there although the clip, ring and rate run on (<a href="battle-actor-rendering.html#the-after-image-ghost-walk-fun_80049348">a body behind the eye</a>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="settle">Settle</h3>
+  <p>The settle arm <code>0x0A</code> waits on the victim, as Gimard's does. Past its countdown a dead victim (<code>+0x14C == 0</code>) holds the arm until its defeat fade has walked the render word <code>+0x04</code> to zero, and a living one until its committed clip <code>+0x1D9</code> is idle again (<code>0x801F7B8C..0x801F7BBC</code>).</p>
+  <p>On the Gobu Gobu film the arm runs <code>185</code> ticks as retail's does, against <code>173</code> without the wait, and the Done band after it reads <code>.984</code> against <code>.972</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="swordies-four-slashes">Swordie's four slashes</h3>
+  <span id="prot-0910-run-time-cap"></span>
+  <p>PROT 0910 picks its cap at run time, so only the last of its four slashes can kill. The applier <code>0x801F81DC</code> counts its slashes in the module word <code>0x801F8DAC</code> and chooses the cap from that count: <code>HP - 1</code> on slashes 1..3 (<code>0x801F88D8</code> / <code>0x801F88E4</code>), live HP on slash 4 (<code>0x801F88E8</code>), with one <code>sltu</code> at <code>0x801F88F0</code> either way.</p>
+  <p>A cap of <code>HP - 1</code> on a victim already at <code>0</code> is <code>0xFFFFFFFF</code> (<code>lhu</code> then <code>addiu -1</code>), so nothing clamps.</p>
+  <p>The applier is a per-slash state machine. Each slash has a progress word at <code>0x801F8D9C + slash * 4</code>. A call returns at once when the word has reached <code>speed &lt;&lt; 6</code> (<code>0x801F8264</code>); otherwise it grows the word by <code>rate * speed</code> (<code>0x801F8280</code>, <code>rate</code> = <code>0x1F800393</code>, <code>speed</code> = <code>0x1F80037D</code>) and lands the hit (counter, wrapper roll, cap, reaction) only on the call that carries it over the limit.</p>
+  <p>The tick <code>0x801F69EC</code> calls it from three sites (<code>0x801F78E8</code>, <code>0x801F7928</code>, <code>0x801F7A08</code>); the roll is <code>addiu a0, zero, 0x12</code> / <code>addiu a1, zero, 7</code> / <code>jal 0x801DD0AC</code> at <code>0x801F8874..0x801F887C</code>, and the HP store is <code>sh v1, 0x14C(s2)</code> at <code>0x801F8910</code>.</p>
+  <p>Arm <code>9</code> starts slash <code>i</code> once <code>ctx[+0x6D8]</code> passes <code>(i + 2) * speed * 16</code>, so the four slashes overlap, and arm <code>0x0A</code> keeps calling all four until the last has landed and a <code>speed &lt;&lt; 7</code> countdown (<code>0x801F8DB0</code>) has drained.</p>
+  <p>Arm <code>9</code> tests its exit once a pass (<code>0x801F7960</code>), so at a frame step of <code>4</code> it leaves on timer <code>800</code>, a whole pass past <code>96 * speed</code>; leaving on the first vsync over that would drop the pass's other slash steps and land the later three hits a pass late.</p>
+  <p>At four vsyncs a tick those gates give arm <code>7</code> 65 ticks and arm <code>9</code> 25, the measured dwell. Port: <code>seru_magic_ticks::swordie_slash_step</code>, driven by <code>World::run_cast_module_code</code> on the world's frame step. Each landing rolls for real and applies its quarter, and the four are the cast's damage. Slashes 1..3 store <code>0</code> into the readout flag (<code>0x801F88DC</code>) and the fourth does not, so the cluster opens on it as <code>4 HIT</code>.</p>
+</section>
+
+<section class="doc-section" id="prot-09110913-arm-holds">
+  <h2>Orb, Freed and Nova: waits (PROT 0911..0913)</h2>
+  <span id="prot-0911-0913-arm-holds"></span><span id="the-countdown"></span>
+  <p>Orb, Freed and Nova hold almost every arm on one module countdown (Orb <code>0x801F8558</code>, Freed <code>0x801F92A8</code>, Nova <code>0x801F9124</code>). The arm subtracts <code>rate * speed</code> (<code>lbu 0x7F</code> times <code>lbu 0x69</code> off <code>0x1F800314</code>) and holds while the word stays positive (<code>bgtz</code> to the busy return, the <code>sw</code> in the delay slot). On its leaving pass it stores or adds the next arm's span as a multiple of the scalar.</p>
+  <p>Because the drain scales with the frame step, an arm's length in vsyncs does not depend on the cadence. The engine runs the body once a vsync and drains the scalar alone. With the scalar at <code>8</code>:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Module</th><th>Arm: ticks</th></tr></thead>
+    <tbody>
+      <tr><td>0911 Orb</td><td>3: 128, 4: 100, 5: 180, 9: 256, <code>0x0A</code>: 256</td></tr>
+      <tr><td>0912 Freed</td><td>3: 128, 4: 64, 5: 64, 6: 64, 7: 32, 8: 32, 9: 32, <code>0x0A</code>: 148, <code>0x0B</code>: clip, <code>0x0C</code>: 16, <code>0x0D</code>: 128, <code>0x0E</code>: 64, <code>0x0F</code>: 128, <code>0x10</code>: 64, <code>0x11</code>: 64, <code>0x12</code>: 128, <code>0x13</code>: 32 + row</td></tr>
+      <tr><td>0913 Nova</td><td>3: 64, 4: 160, 5: 64, 6: 32, 7: 240, 9: 128, <code>0x0A</code>: 128, <code>0x0B</code>: 64, <code>0x0C</code>: 64, <code>0x0D</code>: 48, <code>0x0F</code>: 64, <code>0x10</code>: 257, <code>0x13</code>: 129, <code>0x14</code>: 128 + victim</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="other-holds">Other holds</h3>
+  <span id="the-holds-that-are-not-the-countdown"></span>
+  <p>Some arms wait on something other than the countdown:</p>
+  <ul>
+    <li><p><strong>Orb arm 4</strong> holds on the creature's own height. Arm 3 seats it at <code>+0x36 = -0x320</code> (<code>0x801F70EC</code>), arms the clip's park (<code>+0x21B = 8</code>, <code>+0x176 = 0x80</code>) and puts its cursor on the park frame (<code>+0x68 = 0x30</code> through the anim node, <code>0x801F70D8..0x801F70E4</code>), so the orb holds its pose from the drop's first pass (<code>SeatArmWrite::cursor</code>).</p><p>Arm 4 adds <code>rate * speed</code> a pass and holds while the height reads negative (<code>bltz</code> at <code>0x801F7408</code>), so the creature drops to the ground. Arm 5's leaving pass steps it an eighth of a unit along its facing and lifts it to <code>-0x400</code>, then jumps to arm 9.</p></li>
+    <li><strong>Freed arm 9</strong> holds on the shatter word <code>+0x1BA</code>, which arm 8 already drained beside its countdown: <code>scalar &lt;&lt; 7</code> less <code>2 * rate * speed</code> a pass over arms 8 and 9.</li>
+    <li><strong>Freed arm <code>0x0B</code></strong> holds until the creature's clip cursor (the anim node's <code>+0x68</code>, a 12.4 keyframe cursor) reaches <code>0x49</code> (<code>slti v0,v0,0x49</code> at <code>0x801F785C</code>), then stores <code>scalar &lt;&lt; 4</code>.</li>
+    <li><strong>Nova arm <code>0x10</code></strong> raises the word by <code>(rate * speed) / 2</code> and holds while it is at most <code>0x400</code> (<code>slti a2,0x401</code> at <code>0x801F80A8</code>), lifting and spinning the victim on the way. Arm <code>0x13</code> drains it again and holds until it is spent (<code>blez</code> at <code>0x801F82A0</code>) before rolling the damage.</li>
+    <li><strong>The settle arms</strong> (Freed <code>0x13</code>, Nova <code>0x14</code>) add the row or victim poll to the gated drain.</li>
+  </ul>
+
+  <h3 id="measured-lengths">Measured lengths</h3>
+  <p>Retail runs longer than these figures on the arms that draw the heavy effects: Swordie's wind-up takes 347 vsyncs for 64 passes, and Freed's shatter arms three times their pass count. The frame step stays at <code>4</code> while a frame takes longer, so the drain per pass undercounts the vsyncs.</p>
+  <p>The port matches the pass count. The overrun is the emulated frame cost, which no game state the engine carries decides, and the cast-sequence oracle measures retail on its <a href="../tooling/cast-sequence-oracle.html#running-it">game clock</a> so that it does not score as an engine error.</p>
+
+  <h3 id="port">Port</h3>
+  <p>The bodies are <code>seru_magic_ticks::{orb_tick, freed_tick, nova_tick}</code>. Each of 0910..0913 has a <code>ModuleProfile::body_paced</code> profile, so <code>0x36</code> holds on the body and the creature walks nowhere the module does not move it. The stager's generic walk would drive Swordie's root-motion clip off the stage and leave the band in phase <code>0xFF</code>.</p>
+  <p>Nova's victim lift, spin and landing and its handle writes are ported beside the tick (<a href="#module-stagers-and-spawn-reports">module stagers and spawn reports</a>). The camera arms are the <a href="#body-paced-directors">body-paced directors</a>.</p>
+</section>
+
+<section class="doc-section" id="body-paced-directors">
+  <h2>Swordie, Orb, Freed and Nova: camera</h2>
+  <p>PROT 0910..0913's tick bodies are ported and hold their own arms. Their directors (<code>cast_module_camera::{swordie,orb,freed,nova}_direct</code>) run before the body, never hold, and see only the phase the body is about to run. A drift <code>P</code> below is the frame product <code>scalar * delta</code>, per engine tick the scalar alone.</p>
+
+  <h3 id="when-a-shot-is-made">When a shot is made</h3>
+  <span id="the-rule-every-pass-work-each-tick-pass-work-on-the-pass"></span><span id="order-inside-a-tick"></span><span id="what-the-second-call-buys"></span><span id="what-the-host-feeds-a-director"></span>
+  <p>A retail arm makes two kinds of camera write:</p>
+  <ul>
+    <li><strong>On every pass</strong>: drifts into the camera globals ahead of the gate, or a shot re-armed before the gate. The port makes these on every tick the body spends in the arm.</li>
+    <li><strong>On its leaving pass</strong>: the <code>FUN_801D829C</code> call after the gate, a caption, its spawn calls. The walker steps the new shot on that same pass.</li>
+  </ul>
+  <p>For the second kind the host calls the director again behind a body that has just left its arm (<code>ModuleCamState::body_pass_now</code>, <code>World::body_paced_pass_now</code>), for the passed arm's pass alone. The clock is in the director's countdown word: <code>(phase + 1) &lt;&lt; 16 | ticks in the arm</code>, its low half <code>0xFFFF</code> while the new arm's first own tick is still to come.</p>
+  <p>Made on the next arm's first tick instead, every such shot of the four casts would step a pass behind retail's for its whole length. On the camera channels of <code>0x88</code> (Swordie's arm-6 and arm-8 pulls) and <code>0x8B</code> (Nova's arm-4 and arm-5 pulls) it would read retail's previous row on every pass. On <code>party_basic_attack_vs_gobu_gobu</code> (plain seat):</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Film</th><th>On the next arm's first tick</th><th>On the pass</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x88</code> Swordie</td><td><code>.925</code></td><td><code>.965</code></td></tr>
+      <tr><td><code>0x89</code> Orb</td><td><code>.953</code></td><td><code>.964</code></td></tr>
+      <tr><td><code>0x8A</code> Freed</td><td><code>.946</code></td><td><code>.988</code></td></tr>
+      <tr><td><code>0x8B</code> Nova</td><td><code>.925</code></td><td><code>.962</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Drift first.</strong> The arm's drift ahead of its gate is in the globals before the pass builds its shot, so the host drifts first on that tick. A yaw the pass stores straight (Nova's arms 3 and 4) replaces the drift's yaw.</p>
+  <p><strong>A seat made on the same pass.</strong> A pass that seats the creature frames it where the installer and the seat arm place it, before the host has seated it (<code>World::predicted_summon_seat</code>, the seat <code>World::seat_summon_actor</code> then makes). Retail's installer runs inside the module call, ahead of the pass's shot.</p>
+  <p>In Orb's arm 3 (installer <code>FUN_801F19EC</code> at <code>0x801F70B0</code>) the <code>0x89</code> recording's camera leaves pitch <code>3776</code> on arm 4's first row, and arm 4 reads <code>.986</code> against <code>.943</code> with the shot a pass late. Orb's arm-5 pass steps and lifts the creature in the pass that cuts to it (<code>0x801F75E4..0x801F7634</code>); the seat lands before the second call, so the cut frames the lifted creature (arm 9 <code>.943</code> against <code>.893</code>).</p>
+  <p><strong>A pass the second call does not make</strong> (no victim latched yet, or a seat owed to a later arm) falls to the next arm's first tick. That tick carries both the passed arm's shot and the new arm's first drift, armed shot first (<code>ArmDirection::drift_after_shot</code>).</p>
+  <p>If the drift came first, Freed's arm-16 yaw drift (<code>+2P</code> a pass) would enter the arm-15 shot's start (yaw <code>0x810</code> onto <code>0x800</code>), and the shot would walk the yaw back and hold it on its endpoint until it landed. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>Host inputs.</strong> Three come from the host beside the seats (<code>World::feed_seru_cam</code>): the live yaw <code>0x8007B792</code>, for an arm that re-arms a shot on the yaw it drifts or stores a yaw straight into the global; <code>FUN_801DCEAC(caster[+0x1DD])</code> over the cast's own target code; and PROT 0910's module words (hit counter <code>0x801F8DAC</code>, fourth-slash progress <code>0x801F8DA8</code>).</p>
+
+  <h3 id="camera-tables">Camera tables</h3>
+  <span id="prot-0911-orb"></span><span id="prot-0913-nova"></span>
+  <p><strong>PROT 0911 (Orb)</strong>, with <code>f</code> the creature's heading:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>When</th><th>Camera</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>pass</td><td>cut: pitch <code>-0x140</code>, yaw <code>0x800 - caster[+0x46]</code>, TR <code>(0, 0xC00, 0xC00)</code> on the caster (<code>0x801F6B74</code>)</td></tr>
+      <tr><td>3</td><td>pass</td><td>pitch <code>0x40</code>, yaw <code>0x800 - f</code>, TR <code>(0, 0x300, 0x800)</code> on the creature, <code>0x80</code> frames (<code>0x801F7130</code>)</td></tr>
+      <tr><td>4, 5</td><td>pass</td><td>the spell name, then the attack name and a cut: yaw <code>0x800 - f</code>, TR <code>(0, 0x1400, 0x400)</code> (<code>0x801F7634</code>)</td></tr>
+      <tr><td>9</td><td>every pass / pass</td><td>TR z <code>+= 2P</code>; cut: pitch <code>0x80</code>, yaw <code>0x600 - f</code>, TR z the group's extent, focus its centroid (<code>0x801F7890</code>)</td></tr>
+      <tr><td>10</td><td>every pass</td><td>yaw <code>+= 4 * delta</code>, then pitch <code>0x80</code> on the live yaw, TR z six extents, <code>0x80</code> frames (<code>0x801F7EF4..0x801F7F6C</code>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>PROT 0912 (Freed)</strong>: arm 2 stores the creature's heading <code>0</code> (<code>0x801F6C54</code>) and nothing turns it after.</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>When</th><th>Camera</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>pass</td><td>cut: pitch <code>0x40</code>, TR <code>(0, 0x800, 0x1000)</code> on the caster</td></tr>
+      <tr><td>2, 3, 4</td><td>pass</td><td>on the creature: TR <code>(0, 0x600, 0x1200)</code> over <code>0x80</code>, TR <code>(0, 0x800, 0x800)</code> over <code>0x40</code>, cut pitch <code>-0x40</code></td></tr>
+      <tr><td>5..8</td><td>every pass</td><td>yaw <code>+= P</code>; TR z <code>+= 2P</code> (5, 6), <code>+= 8P</code> with TR y <code>-= P</code> (7), <code>-= 4P</code> (8)</td></tr>
+      <tr><td>8, 10</td><td>pass</td><td>spell name; pitch <code>0x40</code>, yaw <code>0x840</code>, TR <code>(0x100, 0x300, 0xA00)</code> over <code>0x30</code> - attack name; cut pitch <code>0x100</code>, yaw <code>0x980</code>, TR <code>(0, 0x300, 0x800)</code></td></tr>
+      <tr><td>11</td><td>pass</td><td>cut: yaw <code>0x800</code>, TR <code>(0x140, 0x600, 0x600)</code></td></tr>
+      <tr><td>13</td><td>every pass / pass</td><td>TR y <code>+= 4P</code> up to <code>0xC00</code>; cut pitch <code>-0x200</code>, yaw <code>0xA00</code>, TR <code>(0x200, 0x800, 0x100)</code></td></tr>
+      <tr><td>14, 15</td><td>every pass / pass</td><td>TR y <code>+= 2P</code>, cut yaw <code>0x800</code>, TR <code>(0, 0x2000, 0x600)</code> on the origin - TR z <code>-= P / 2</code>, pitch <code>0x180</code>, TR <code>(0, 0, 0x1000)</code> over <code>0x40</code></td></tr>
+      <tr><td>16..19</td><td>every pass</td><td>yaw <code>+= 2P</code> (16, 17), TR z <code>+= 4P</code> and pitch <code>-= P / 2</code> (17), TR z <code>+= 4P</code> and pitch <code>+= P / 4</code> (18), TR z <code>-= P</code> (19)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Arm <code>0x0B</code> (the creature's clip cursor) and arm <code>0x13</code> (the enemy row idle) are the body's waits, not camera waits: their length follows the creature's and the monsters' animation rates.</p>
+  <p><strong>PROT 0913 (Nova)</strong>, with <code>f</code> the creature's heading, <code>v</code> the victim and <code>d</code> the depth <code>ctx[+0x6D0]</code>:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>When</th><th>Camera</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>pass</td><td>cut: pitch <code>0x400</code>, yaw <code>0x900 - caster[+0x46]</code>, TR <code>(0, 0, 0x400)</code> on the caster</td></tr>
+      <tr><td>1, 2</td><td>every pass</td><td>TR z <code>+= P / 4</code></td></tr>
+      <tr><td>2</td><td>pass</td><td>pitch <code>0x80</code>, yaw <code>0x900 - f</code>, TR <code>(0, 0x300, 0x800)</code> on the creature over <code>0x40</code></td></tr>
+      <tr><td>3</td><td>every pass / pass</td><td>yaw <code>+= 8P</code>, one whole turn over the arm; yaw global <code>= 0x900 - f</code></td></tr>
+      <tr><td>4</td><td>every pass / pass</td><td>TR z and yaw <code>+= P / 4</code>; yaw global <code>= 0xA40 - f</code>, then pitch <code>-0x100</code>, yaw <code>0x940 - f</code>, TR <code>(0, 0x600, 0x400)</code> over <code>0x40</code></td></tr>
+      <tr><td>5..9</td><td>pass</td><td>on the creature: <code>(0, 0x900, (0, 0x800, 0x800), 0x20)</code>, spell name and <code>(-0x80, 0x900, (0, 0x400, 0x800), 0x20)</code>, attack name and <code>(-0x80, 0x700, (0, 0x400, 0x600), 1)</code>, <code>(-0x40, 0x780, (0, 0x600, 0x400), 0x80)</code>, <code>(0x40, 0x800, (0, 0x600, 0x800), 0x80)</code> as (pitch, yaw <code>- f</code>, TR, frames)</td></tr>
+      <tr><td>11</td><td>every pass</td><td>TR y <code>+= 4P</code>, TR z <code>+= 2P</code>, pitch <code>-= P / 4</code></td></tr>
+      <tr><td>12, 13</td><td>pass / every pass</td><td>pitch <code>-0x200</code>, yaw <code>0x800 - f</code>, TR <code>(0, 0x1000, 0x200)</code> on the creature over <code>0x10</code></td></tr>
+      <tr><td>13</td><td>pass</td><td>the globals stored straight (<code>0x801F7B10..0x801F7B5C</code>): pitch <code>-0x200</code>, yaw <code>0x800 - v[+0x46]</code>, TR y <code>0x1000</code>, scaled TR z <code>0x200</code>, focus the victim; the creature hidden (<code>+0x04 = 0</code>, <code>+0x21C = 0xFF</code>); <code>d</code> re-run through the target-size framing <code>FUN_801F0348</code> (<code>jal</code> at <code>0x801F7B6C</code>)</td></tr>
+      <tr><td>14, 15</td><td>pass</td><td>on the victim: pitch <code>0x40</code>, TR <code>(0, 0x600, d)</code> over <code>0x40</code>; pitch <code>-0x300</code>, TR <code>(0, d / 2, -d / 2)</code> over <code>0x100</code>; yaw <code>0x800 - v[+0x46]</code></td></tr>
+      <tr><td>16</td><td>every pass</td><td>yaw <code>+= sin(W / 2) / 2</code>, <code>W</code> the climbing countdown - a fixed step a pass, so two engine ticks take half each</td></tr>
+      <tr><td>17, 18</td><td>pass</td><td>on the victim: cut pitch <code>-0x300</code>, yaw <code>-v[+0x46]</code>, TR <code>(0, 4d, 0)</code>; pitch <code>0x40</code>, yaw <code>0x800 - v[+0x46]</code>, TR <code>(0, 0x600, d)</code> over <code>0x80</code></td></tr>
+      <tr><td>20</td><td>every pass</td><td><code>FUN_801D5854(caster, 8)</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="novas-victim">Nova's victim</h3>
+  <span id="nova-the-lift-scales-with-the-depth-arm-13-framed"></span>
+  <p>Arm 16 turns the victim by <code>sin(W) / 2</code> a pass and lifts it <code>-sin(W) * d &gt;&gt; 14</code> (<code>nova_motion</code>). The shots of arms 14..18 and the lift all scale with the <code>d</code> arm 13 framed; Gobu Gobu frames at the <code>0x0C00</code> floor.</p>
+  <p>On the summon route's <code>0x600</code> the victim would climb half as high under a camera at half the distance and fill the shot. Arm 13's hide is the colour word as well as the byte (<a href="battle-actor-rendering.html">renderer</a>); with the byte alone the creature would be in front of arm 15's pulled-back camera.</p>
+  <p><strong>Steps per pass.</strong> Three moves are a fixed step a pass and do not scale with the frame step:</p>
+  <ul>
+    <li>arm 16's turn and its camera yaw <code>+= sin(W / 2) / 2</code> (<code>0x801F8000..0x801F8038</code>, <code>0x801F8068..0x801F80A4</code>), taken at the countdown the pass climbs to;</li>
+    <li>arm <code>0x13</code>'s <code>0x600</code> landing spin.</li>
+  </ul>
+  <p>Retail's arm 16 runs 85 passes over its 260 game ticks on Gobu Gobu (steps <code>4</code>, <code>3</code>, then <code>2</code>). The port therefore makes each step on the tick that opens a battle frame (<code>ModuleCamState::opens_pass</code>, the body's countdown fed through <code>module_words</code>). On retail's frame steps the camera's 83 yaw adds match the recording's one for one and end on its <code>2587</code> (<code>1506</code> if spread per tick).</p>
+  <p><strong>Leaving pass of arm 16.</strong> The turn and the yaw add sit ahead of the arm's gate (<code>slti 0x401</code> at <code>0x801F80A8</code>), so the pass that leaves the arm turns the victim too, by close to half a turn at the top of the climb.</p>
+  <p>Without it the victim would be a half turn off from arm 17 on, and the framings of arms 18..20 that read its heading would look at its back (arm <code>0x14</code> <code>.966</code> against <code>.899</code>). The rest of that pass repeats none of the yaw add (<code>ArmDirection::rest_drift</code>). Repeated on the pass's second tick, it would open arm 17 <code>1457</code> yaw units past the recording's.</p>
+  <p><strong>Red tint.</strong> Arm <code>0x13</code>'s landing pass clears arm <code>0x0F</code>'s red: <code>sb zero,0x21c(s2)</code> at <code>0x801F83B8</code>, ahead of the <code>+0x16E &amp; 4</code> guard and the roll. The tint then eases back through the knockdown, and the body lies in its own colours when the defeat fade takes it.</p>
+  <p>If the arm stayed raised, the dead-idle fallback (which wants arm <code>0</code>) would never put the victim into the fade, and arm <code>0x14</code>'s poll of a dead victim's colour would hold <code>56</code> ticks past retail's (<code>194</code> on <code>0x8B</code> against <code>138</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="novas-arm-13-stores">Nova's arm 13 stores</h3>
+  <span id="nova-three-steps-that-are-per-pass-not-per-vsync"></span>
+  <p>Arm 13 stores the camera globals straight (<code>0x801F7B10..0x801F7B5C</code>, TR z <code>0x200</code> into <code>0x800840C0</code>) while its every-pass pull (pitch <code>-0x200</code>, TR <code>(0, 0x1000, 0x200)</code> over <code>0x10</code> frames) is still walking, and the walker <code>FUN_8002149C</code> steps the stored globals on the same frame.</p>
+  <ul>
+    <li><strong>Translation.</strong> A lane lands on its endpoint once at or past it, so TR z goes back to the pull's <code>819</code>, which the recording reads from arm 14's first row. A stored <code>0x200</code> would read <code>512</code> and open arm 15's pull <code>287</code> short.</li>
+    <li><strong>Pitch.</strong> An angle lane counts down its own arc (<code>0x800214C0..0x80021534</code>). Re-armed <code>8</code> short of <code>-0x200</code>, the pitch steps one more increment past the store, and arm 14's shot opens from <code>3580</code>. Its ceiling increment over <code>0x40</code> frames is <code>10</code> a vsync from there; cut onto <code>3584</code> it would be <code>9</code>, and arm 15 would trail the recording's pitch by up to <code>44</code> units.</li>
+  </ul>
+  <p>The port stores under the running pull (<code>ArmDirection::globals_store</code>), and arm 15 reads <code>1.000</code> against <code>.960</code> on retail's steps. With the step-per-pass rule above, the <code>0x8B</code> film's camera matches the recording's from arm 13 through arm 20. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="novas-whirlwind-rings">Nova's whirlwind rings</h3>
+  <span id="nova-the-sixteen-whirlwind-rings-draw-on-the-games-one-random-stream"></span>
+  <p><strong>Random words.</strong> The sixteen rings draw on the game's one <code>rand()</code> stream. Arm 13's pass gives each its yaw <code>rand() % 0xFFF</code> as it seats it (<code>0x801F7BBC..0x801F7C5C</code>).</p>
+  <p>Arms 14, 15 and 16 each run the same loop over the sixteen handles at <code>0x801F9134</code> on every pass, ahead of the arm's countdown: <code>x = v.x + rand() % 63 - 0x20</code>, then <code>z</code> the same, ring by ring (<code>0x801F7C80</code>, <code>0x801F7D8C</code>, <code>0x801F7F48</code>). That is <code>32</code> words a pass, which the recording's per-frame seed words hold.</p>
+  <p>The port draws them on the world stream (<code>World::nova_victim_motion</code>, the stores held until the director seats the rings), and every pass of arms 13..17 draws retail's count on the rand track. Arm 16 reads <code>.785</code> against <code>.729</code> on a private seed. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>First turn.</strong> Each yaw lands before the ring's program has turned it, and the program's spin (<code>+0x26</code> by <code>128</code> a vsync) adds to it from the ring's first tick. The port seats the ring after the pass, so its program has turned it once from <code>0</code> when the held store lands, and the store has to add.</p>
+  <p>A plain store would drop that first pass's turn and leave every ring <code>512</code> behind retail's through arms 14..16 (a <code>--retail-parts</code> recording of <code>s8B</code> against <code>LEGAIA_DIAG_CAST_PARTS</code>, every <code>0x801F8DC0</code> ring). <code>s8B</code> reads <code>.992</code> against <code>.969</code>, arm 16 <code>.995</code> against <code>.836</code>. Grade <code>capture</code>.</p>
+</section>
+<section class="doc-section" id="module-stagers-and-spawn-reports">
+  <h2>Swordie, Orb, Freed and Nova: effect records</h2>
+  <span id="spawn-calls-per-arm"></span><span id="prot-0910-arm-5"></span><span id="prot-0910-arm-8"></span><span id="prot-0911-arm-2"></span><span id="prot-0911-arm-5"></span><span id="prot-0911-arm-9"></span><span id="prot-0913-arm-2"></span><span id="prot-0913-arm-8"></span><span id="prot-0913-arm-10"></span><span id="prot-0913-arm-13"></span><span id="prot-0913-arm-18"></span><span id="prot-0913-arm-0x13"></span>
+  <p>PROT 0905, 0910, 0911 and 0913 report their spawn calls per arm (<code>ModuleProfile::stages_spawns</code>; the body-paced directors make a pass's calls on the pass, <a href="#body-paced-directors">body-paced directors</a>), and the op-<code>0x20</code> calls their parts make reach each module's stager through <code>gp[+0x714]</code>: the kernels are <code>cast_module_ticks::{vera,swordie,orb,nova}_stager_spawns</code>, run with the other part-called stagers by <code>World::run_part_stager_calls</code>.</p>
+  <p>Anchors are <code>SpawnAnchor</code> variants; a call's own scale (<code>a3</code>) lands at <code>+0x72</code> through <code>SummonScene::push_parts_scaled</code>, and a stager's stores into a part it has just seated wait for the seater's first move-VM run (<code>SummonPartRuntime::seat_pokes</code>).</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Module</th><th>Arm</th><th>Calls</th><th>Anchor</th></tr></thead>
+    <tbody>
+      <tr><td>0910</td><td>5</td><td><code>0x801F8A80</code>; <code>0x801F8B44</code> + <code>0x801F8B8C</code> per hand</td><td>the creature's frame: <code>/ 64</code> back; hands <code>/ 12</code> back, <code>/ 40</code> across, at <code>y = -0xE0</code>, the ray emitter <code>/ 32</code> further at <code>-0x118</code>, turned <code>0x400</code> (<code>0x801F71FC..0x801F7628</code>)</td></tr>
+      <tr><td>0910</td><td>8</td><td><code>0x801F8CB8</code></td><td>the creature (<code>0x801F7898</code>)</td></tr>
+      <tr><td>0911</td><td>2</td><td><code>0x801F804C</code>, <code>0x801F8098</code>, <code>0x801F80E4</code>, <code>0x801F8130</code></td><td>the caster at <code>y = -0x3E8</code> (<code>0x801F6C14..0x801F6CB8</code>)</td></tr>
+      <tr><td>0911</td><td>5</td><td><code>0x801F81DC</code>, <code>0x801F823C</code>, <code>0x801F8288</code>, <code>0x801F82D4</code></td><td>the creature lifted <code>0x140</code> (<code>0x801F76B4..0x801F774C</code>)</td></tr>
+      <tr><td>0911</td><td>9</td><td><code>0x801F8380</code>, <code>0x801F83E4</code>, <code>0x801F8430</code>, <code>0x801F847C</code>; <code>0x801F84E4</code> per live member</td><td>the healed group's centre at the extent's scale, turned to the creature plus <code>0x800</code>; each party seat (<code>0x801F795C..0x801F7A40</code>)</td></tr>
+      <tr><td>0913</td><td>2</td><td><code>0x801F889C</code>, <code>0x801F89AC</code></td><td>the caster, unturned (<code>0x801F6D2C..0x801F6D54</code>)</td></tr>
+      <tr><td>0913</td><td>8</td><td><code>0x801F89FC</code>; per side <code>0x801F8A44</code> and two of <code>0x801F8A8C</code> / <code>0x801F8B04</code>; <code>0x801F8B7C</code>, <code>0x801F8BDC</code>, <code>0x801F8C60</code>, <code>0x801F8CE4</code>, <code>0x801F8D68</code></td><td>the creature's frame: <code>/ 26</code> back at <code>y = -0x258</code>; each side <code>/ 12</code> back and <code>/ 11</code> across at <code>y = -0x280</code>, the pair's roll stepped <code>-+0x80</code> then <code>-+0x100</code> further; the last five on the creature itself (<code>0x801F7310..0x801F773C</code>)</td></tr>
+      <tr><td>0913</td><td>10</td><td><code>0x801F87F0</code>, <code>0x801F8790</code></td><td>the creature, turned <code>0x400</code> / not (<code>0x801F7824..0x801F787C</code>)</td></tr>
+      <tr><td>0913</td><td>13</td><td><code>0x801F8E28</code>; sixteen <code>0x801F8DC0</code></td><td>the victim at the depth <code>ctx[+0x6D0]</code>; ring <code>i</code> at <code>y = -0x40 i</code>, a random yaw, scale <code>(|cos(0x380 + 16 i)| + 0x800) * d &gt;&gt; 12</code> (<code>0x801F7B74..0x801F7C5C</code>)</td></tr>
+      <tr><td>0913</td><td>18</td><td><code>0x801F8EDC</code>, <code>0x801F8F34</code>, <code>0x801F8F80</code></td><td>the victim at depth scale (<code>0x801F81FC..0x801F8264</code>)</td></tr>
+      <tr><td>0913</td><td><code>0x13</code></td><td><code>0x801F9020</code>, <code>0x801F90DC</code></td><td>the landed victim at depth scale (<code>0x801F8390..0x801F83D4</code>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="the-stagers">The stagers</h3>
+  <span id="module-stagers"></span><span id="0905-fun_801f8078"></span><span id="0910-fun_801f89d4"></span><span id="0911-fun_801f7fe8"></span>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Stager</th><th>Arm: what it seats on the calling part</th></tr></thead>
+    <tbody>
+      <tr><td>0905 <code>FUN_801F8078</code></td><td>0: lifts the caller (arm 5's first glow) to <code>y = -0x1F4</code>, then eight sparks <code>0x801F8568</code>, each given a roll rate, radii and roll off four <code>rand()</code> draws; 1: <code>0x801F862C</code></td></tr>
+      <tr><td>0910 <code>FUN_801F89D4</code></td><td>0..4: <code>0x801F8A9C</code>, <code>0x801F8AF0</code> (the ground ring), <code>0x801F8BEC</code>, <code>0x801F8C34</code> (the hand rays), <code>0x801F8D0C</code></td></tr>
+      <tr><td>0911 <code>FUN_801F7FE8</code></td><td>0: <code>0x801F832C</code>; 1: <code>0x801F8498</code> at the caller's <code>+0x72</code></td></tr>
+      <tr><td>0913 <code>FUN_801F864C</code></td><td>0: six <code>0x801F8850</code> rays fanned <code>0x2AA</code> apart with radii, heights and wait stored after the seat; 1: <code>0x801F8914</code> + <code>0x801F8960</code> (the vortex); 3 / 4 / 5: <code>0x801F8E88</code> / <code>0x801F8FCC</code> / <code>0x801F9088</code> at the caller's scale</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="prot-0911-orb-parts-and-seats">PROT 0911 (Orb): parts and seats</h3>
+  <span id="0913-fun_801f864c"></span><span id="module-writes-into-parts"></span>
+  <ul>
+    <li><p>Arm 2's pass seats the opening's star swarm: sixteen <code>0x801F8190</code> billboards through <code>FUN_80050ED4</code>, two a loop pass (<code>0x801F6CDC..0x801F7070</code>). Five <code>rand()</code> draws give a star's offset (<code>y = -(r % 511)</code>, <code>x = r % 511 + 0x100</code> negated on an odd draw, <code>z = r % 255 + 0x300</code>) and its mirror's (<code>-x</code>, <code>y = -0x200 - r % 511</code>), each turned round the caster by its facing.</p><p>While arm 3 holds, each star sits <code>k / 128</code> of the way from its offset height to <code>y = -0x3E8</code> and its plane offset shrinks by <code>(0x80 - k) / 128</code>, with <code>k = 0x80 - countdown / scalar</code> (<code>0x801F7140..0x801F73D0</code>): the swarm converges on the flash point as the countdown runs out. Port: <code>orb_stager::{orb_star_pair, orb_star_place}</code>, seated with the arm's other calls on arm 3's first tick.</p></li>
+    <li>Arms 3 and 9 flush the part pool on their pass (<code>jal 0x80050E74</code> at <code>0x801F70A8</code> and <code>0x801F77D0</code>): every part seated through <code>FUN_80050ED4</code> gets its halt bit. Arm 3's reaches only the stars; arm 9's takes arm 5's four and the stager's arm-<code>0</code> records before arm 9's own calls, and a retail capture of the cast holds them halted at the start of arm 10. Port: <code>World::orb_arm_writes</code>, by record tag.</li>
+    <li><p>Arm 9's pass also raises the roster panels (<code>FUN_801D8DE8(6, 0)</code> and <code>(0x4E + i, 0)</code>, then <code>ctx[+0x18] = 6</code>, <code>0x801F7E64..0x801F7ED4</code>): the party's status window the heal counts up in, which takes the readout bar's seat (<a href="battle-hud-chrome.html#a-figure-field">battle hud</a>).</p><p>It stores <code>+0x78 = 0x800</code> into both backdrop records (<code>0x801F7848..0x801F7860</code>), lights each occupied party seat with <code>+0x04 = 0x20080200</code> as it un-hides it, and hides the creature by flag and colour word together (<code>sb 0xff,0x21c</code> / <code>sw zero,0x4</code> at <code>0x801F78BC..0x801F78CC</code>).</p></li>
+    <li>Arm 5's pass steps and lifts the creature in the pass that cuts to it (<code>0x801F75E4..0x801F7634</code>). The port holds the seat (<code>CastFxState::orb_defer_seat</code>) until the body-paced director's call behind the body lands it ahead of the cut, or the next tick's camera feed where that call makes none; otherwise one frame would show the old shot with the creature lifted out of it.</li>
+  </ul>
+
+  <h3 id="prot-0910-swordie-blades-and-hit-spark">PROT 0910 (Swordie): blades and hit spark</h3>
+  <ul>
+    <li>The slash routine <code>FUN_801F81DC</code> seats the blade <code>0x801F8C7C</code> on every call that leaves its slash travelling (<code>0x801F883C</code>), so each slash draws a trail of blades. Arm 8's pass stores the origin <code>0x801F8D90</code>: the creature's plane pair <code>trunc(sin f / 12)</code> / <code>trunc(cos f / 12)</code> along its heading.</li>
+    <li>A blade sits at <code>origin + (sin h, cos h) * W / speed &gt;&gt; 7</code> with <code>h</code> the heading from the victim to the origin turned half round and <code>W</code> the slash's progress; it bows <code>sin u &gt;&gt; 15</code> (slashes 0 / 1, either side) or <code>&gt;&gt; 16</code> (2 / 3, which also rise <code>sin u / 16</code>) across the line, <code>u = (W &lt;&lt; 5) / speed</code>, yawed <code>h - 0x400 -+ cos u / 8</code> (<code>/ 16</code> for the inner pair) (<code>0x801F829C..0x801F8840</code>).</li>
+    <li>Retail calls the slash routine once a pass at frame step 4 (the oracle's capture), fifteen blades a slash; the engine seats one on each call that brings the progress to a multiple of <code>4 * speed</code>. Port: <code>seru_magic_ticks::{swordie_blade_origin, swordie_blade_pose}</code>, <code>World::swordie_blades</code>.</li>
+    <li><p>The hit spark comes from the victim and not from the module. It is the effect script of the reaction clip the slash stages (<code>+0x1EF</code> / <code>+0x1F0</code>, <code>+0x1F1</code> on the fourth, <a href="battle.html">battle</a>) with the <code>+0x1DC</code> commit bit.</p><p>The engine's view of a combatant reads those slots off <code>World::battle_reaction_map</code>, and a staged entry among them commits on the reaction channel (<code>World::commit_battle_reaction_entry</code>, from <code>write_cast_actor_state</code>), where its tag ladder, effect script and death arm run as on a melee hit; any other staged byte (a caster's own clip) stays on the action channel.</p></li>
+  </ul>
+
+  <h3 id="prot-0913-nova-clouds-victim-and-emergence">PROT 0913 (Nova): clouds, victim and emergence</h3>
+  <ul>
+    <li><p>Arm <code>0x0D</code>'s pass carries the two cloud banks onto the victim's plane pair and turns them by the victim's heading less the creature's. Arm <code>0x10</code> lifts the victim to <code>-sin(W) * d &gt;&gt; 14</code>, turns it by <code>sin(W) / 2</code> a frame, moves each whirlwind ring at random by <code>rand() % 63 - 0x20</code> round it, and on its pass halts the rings.</p><p>Arm <code>0x13</code> brings it down along <code>-sin(W) * d &gt;&gt; 12</code>, turning <code>0x600</code> a frame with arm 18's parts moving with it, and puts it on the floor facing the creature. Port: <code>World::nova_victim_motion</code>; the director reads the victim's live heading.</p></li>
+    <li><p>Arm 3 stages the creature's clip <code>1</code> with no stage bit (<code>sb v0,0x1da(s8)</code> at <code>0x801F6EC8</code>), so the 113-frame emergence clip <code>0</code> the seat installer hung on the node plays out first: retail RAM through arms 3..7 holds <code>+0x1D9 = 0</code>, <code>+0x1DA = 1</code> and the installer's rate <code>2</code>.</p><p>The creature climbs out of the vortex on clip <code>0</code> (its green column is part of the climb) and lands at frame <code>0x62</code>, where the clip's effect script fires code <code>0x81</code>: the dust and the floor ring (<a href="battle-action.html#the-per-action-effect-script-fun_801dea50">battle action</a>). Arm 9's stage-bit store of clip <code>2</code> is the next commit. Port: PROT 0913 in <code>module_creature::CLIP_GATED_MODULES</code>; the seat installs clip <code>0</code>'s effect script (<code>World::seat_summon_actor</code>).</p></li>
+  </ul>
+
+  <h3 id="captions">Captions</h3>
+  <span id="caption-clears"></span>
+  <p>Each module clears its caption with <code>FUN_800319A8(0)</code> (<code>ModuleCaption::Cleared</code>): 0903 as arm 11's hit lands (<code>0x801F74C8</code>), 0905 on arm 10's pass (<code>0x801F802C</code>), 0907 on arm 13's, where the branch opens the result line (<code>0x801F7DF0</code>), 0910 on its settle arm's (<code>0x801F7BC4</code>), 0911 on arm 9's (<code>0x801F7ED0</code>), 0913 as arm <code>0x13</code>'s hit lands (<code>0x801F8460</code>).</p>
+  <p>PROT 0905 also puts up the spell name in arm 5 (<code>0x801F727C</code>) and the attack name in arm 8 (<code>0x801F79EC</code>).</p>
+
+  <h3 id="prot-0912-freed">PROT 0912 (Freed)</h3>
+  <span id="spawn-report-0912"></span>
+  <p>PROT 0912 seats its records on its tick body's own passes (<code>World::freed_body_effects</code>, <code>cast_module_camera::freed_arm_spawns</code>):</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>Calls</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>2</td><td>three glows at <code>y = -0x200</code> and a ring at <code>y = 0x200</code> on the creature, then the crystal triple <code>0x801F852C</code> / <code>85A4</code> / <code>861C</code> at each corner <code>(±0x200, 0x200, ±0x200)</code> off it</td><td>the four ice crystals</td></tr>
+      <tr><td>4</td><td><code>0x801F8960</code>, six <code>0x801F883C</code> and eight <code>0x801F889C</code> at <code>y = -0x200</code> on the creature, each on its own pitch / roll</td><td>the star the crystals burst into</td></tr>
+      <tr><td>12</td><td>eight records at <code>(x + 0x50, -0x200, z - 0x20)</code> off the creature</td><td>the strike's frost</td></tr>
+      <tr><td>14</td><td>ten records on the stage origin, yaw <code>0x800</code>, three at the origin and seven <code>0x800</code> above it</td><td>the ice field and its shatter</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Crystals.</strong> Arm 2's twelve crystal handles go to <code>0x801F92B0</code>.</p>
+  <p>On each held pass arm 4 steps the turn word <code>0x801F92AC</code> by <code>-(rate * speed &lt;&lt; 3)</code> and moves corner <code>k</code> to angle <code>turn + 0x200 + 0x400 k</code> at radius <code>((181 * countdown) &gt;&gt; 4) / scalar</code> off the creature (<code>0x801F7184..0x801F730C</code>), the first handle's <code>+0x14</code> / <code>+0x18</code> written and its trio copied over the other two; on its pass it kills all twelve (<code>ori 0x8</code>, <code>0x801F7158..0x801F7174</code>).</p>
+  <p><strong>Creature.</strong> Arm 7 gives the creature deformation row 1 (<code>+0x6D = 1</code>, row <code>(0, 0, 0, -0x400)</code>, flags <code>0xC</code>, <code>0x801F7500..0x801F7528</code>) beside its <code>+0x1BA</code>, and lights it <code>+0x04 = 0x3FFFFFFF</code>; arm <code>0x0F</code> restores the living row's <code>0x20080200</code> and arm <code>0x10</code> freezes it at <code>0x3FF00000</code>.</p>
+  <p>Both arms also raise <code>+0x21C</code> to <code>0xFF</code> and store <code>+0x0C = 0x1000</code>, the tint blend that pushes the body fully onto those lanes: the creature re-forms white and the monsters stand dark blue inside the ice.</p>
+  <p>The <code>0xFF</code> hides nothing on its own (the band's hide is the zero <code>+0x04</code> beside it), so the hosts gate on the pair (<code>World::battle_body_hidden</code>) and the band writes the module's <code>+0x0C</code> to the actor's tint blend.</p>
+  <p>Row 1's sweep front climbs from the floor as arms 8 and 9 drain <code>+0x1BA</code>, each centroid measured along view Y at the battle world scale (<a href="renderer.html#shatter">renderer</a>), so the body assembles from its feet up over the two arms.</p>
+  <p><strong>Stager.</strong> The stager <code>0x801F835C</code> (<code>World::run_part_stager_calls</code>, <code>freed_stager_spawns</code>) seats eight <code>0x801F88FC</code> shards on its arm 3, shard <code>k</code> then stored <code>+0x54 = k</code>, <code>+0x84 = trunc(((rand &amp; 0xFF) - 0x80) / 4)</code>, <code>+0xBA = -0x80</code>, <code>+0xB4 = rand % 31 + 0x20</code>, <code>+0xB6 = rand % 255 + 0x300</code>, <code>+0x28 = 0x200 k + (rand &amp; 0x7F)</code> after the seater's own VM run (<code>SummonPartRuntime::seat_pokes</code>); arms 4 and 5 seat <code>0x801F8CF4</code> / <code>0x801F8DC8</code> on the calling part and arm 6 spawns the <code>(0x80, 0x80, 0xFF)</code> fade over <code>0x40</code> frames.</p>
+</section>
+

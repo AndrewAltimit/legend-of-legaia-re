@@ -5,6 +5,31 @@
 
 use super::*;
 
+/// A wall a held free-angle press slid along: which press, to which side, and
+/// where the wall last answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PreciseSlide {
+    /// The cardinal the press resolved as (retail direction bit).
+    pub cardinal: u16,
+    /// The side the resolver's sweep picked (retail direction bit).
+    pub side: u16,
+    /// The player's `(x, z)` on the last frame the cardinal was blocked.
+    pub at: (i16, i16),
+}
+
+/// One frame's run of the pad controller `FUN_801D01B0`, as the field
+/// frame-cost model prices it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct CostWalk {
+    /// The resolved direction bits; `0` when no direction drove the player.
+    pub dirs: u16,
+    /// The units the game frame walks on each held axis, two a sub-step,
+    /// whether or not a wall refuses them.
+    pub units: i32,
+    /// Whether the player's position changed.
+    pub moved: bool,
+}
+
 /// Player field-locomotion state: run / slow / precise-movement gates, step deltas, ledge hop, vertical settle, wall probes and the per-tick movement cues.
 #[derive(Debug)]
 pub struct FieldLocomotion {
@@ -212,6 +237,11 @@ pub struct FieldLocomotion {
     /// zero. Only touched while [`crate::world::FieldLocomotion::precise_movement`] is active with a
     /// direction held; reset when input releases.
     pub(crate) precise_move_carry: (f32, f32),
+    /// The wall slide a held free-angle press is rounding
+    /// ([`crate::world::World::resolve_field_slide_press`]). Only touched
+    /// while [`crate::world::FieldLocomotion::precise_movement`] is active with
+    /// a direction held; dropped when input releases.
+    pub(crate) precise_slide: Option<PreciseSlide>,
     /// The player's `+0x72` ramps: op `4C` nibble-4 sub-0 aimed at the player
     /// (`CC F8 40 lo hi tlo thi` with a non-zero tick count) installs a slot of
     /// retail's generic ramp pool (`FUN_8003C5F0`, kind 2, from the live
@@ -264,6 +294,9 @@ pub struct FieldLocomotion {
     /// step, so contact must be tested ahead of the player, not at the
     /// player's feet.
     pub(crate) last_move_dir_bits: u16,
+    /// The walk the pad controller ran on the frame's tick, as the frame-cost
+    /// model prices it.
+    pub(crate) cost_walk: CostWalk,
     /// Where this tick's last collision probe stood, per probe direction
     /// (`FIELD_ACTOR_PROBES` index): the position a 2-unit sub-step tested
     /// from before it moved. Retail posts a walk touch from those probes
@@ -380,6 +413,9 @@ pub struct FieldLocomotion {
     /// the walk-on dispatcher; seeded `2` on scene entry. See
     /// [`legaia_engine_field::field_player_clip`].
     pub clip_base: u16,
+    /// [`Self::clip_base`] as the last system-channel reset found it, for an
+    /// encounter the same pass rolls (`World::on_field_step`).
+    pub(crate) clip_base_walked: u16,
     /// The player actor's clip id `+0x5C`, as the settle tail last stored it.
     /// The pad step writes a base only while it is positive.
     pub player_clip: i16,
@@ -416,10 +452,6 @@ pub struct FieldLocomotion {
     /// (post-warp pad hold) and the destination pair - see
     /// [`legaia_engine_field::field_warp_tile`].
     pub(crate) warp: legaia_engine_field::field_warp_tile::WarpTimer,
-    /// Frames left before the warp's fade-in (the second `FUN_801D58F0`,
-    /// delayed `0x29` frames from the crossing) replaces the fade-out in the
-    /// one fade slot the port has.
-    pub(crate) warp_fade_in_in: Option<i32>,
     /// Tuning of the action-movement enhancement
     /// ([`crate::world::WorldToggles::action_movement`]); the kernel's
     /// default until a mode or a host writes its own.
@@ -464,12 +496,14 @@ impl FieldLocomotion {
             camera_mover_live: false,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
+            precise_slide: None,
             player_scale_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             player_8e: 0,
             player_slot_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             motion_prev: std::collections::HashMap::new(),
             actor_moving: std::collections::HashSet::new(),
             last_move_dir_bits: 0,
+            cost_walk: CostWalk::default(),
             walk_probe_from: [None; 4],
             step_delta: (0, 0),
             vertical_settle: false,
@@ -482,6 +516,7 @@ impl FieldLocomotion {
             party_clip_meta: Vec::new(),
             player_clip_rate: legaia_engine_field::field_anim::CLIP_RATE as i16,
             clip_base: legaia_engine_field::field_player_clip::BASE_IDLE,
+            clip_base_walked: legaia_engine_field::field_player_clip::BASE_IDLE,
             player_clip: legaia_engine_field::field_player_clip::BASE_IDLE as i16,
             player_party_bank: true,
             clip_override: 0,
@@ -489,7 +524,6 @@ impl FieldLocomotion {
             player_rig_dirty: false,
             player_rig_bound: None,
             warp: legaia_engine_field::field_warp_tile::WarpTimer::default(),
-            warp_fade_in_in: None,
             arrival_facing: 0,
             action_params: legaia_engine_field::action_movement::ActionParams::default(),
             action_body: None,

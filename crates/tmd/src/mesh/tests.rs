@@ -578,36 +578,25 @@ fn a_quad_fans_from_its_first_corner() {
     assert_eq!(own, vec![0, 1, 2, 3, 4, 5]);
 }
 
-/// A hybrid mesh's untextured Gouraud vertices take the colour-mesh packet
-/// tag, its flat fills and its textured vertices do not (bit 12 of a textured
-/// prim is the lit-window tag).
+/// A hybrid mesh's untextured Gouraud vertices carry the colour mesh's packet
+/// tag, its textured vertices do not (bit 12 of a textured prim is the
+/// lit-window tag).
 #[test]
-fn a_hybrid_meshs_gouraud_fills_take_the_packet_tag() {
-    let mut mesh = VramMesh {
-        cba_tsb: vec![
-            [0, TSB_GOURAUD_BIT],
-            [0, 0],
-            [0x7F00, TSB_GOURAUD_BIT | 0x1F],
-            [0, TSB_GOURAUD_BIT | TSB_SEMI_TRANSPARENT_BIT],
-        ],
-        positions: vec![[0.0; 3]; 4],
-        uvs: vec![[0; 2]; 4],
-        indices: Vec::new(),
-        normals: Vec::new(),
-        colors: Vec::new(),
-    };
-    let shading = VertexShading {
-        colors: vec![[1, 2, 3]; 4],
-        textured: vec![0, 0, 1, 0],
-    };
-    tag_hybrid_fill_packets(&mut mesh, &shading);
-    assert_eq!(mesh.cba_tsb[0][1], TSB_GOURAUD_BIT | BLEND_GOURAUD_BIT);
-    assert_eq!(mesh.cba_tsb[1][1], 0, "a flat fill is written truncated");
-    assert_eq!(mesh.cba_tsb[2][1], TSB_GOURAUD_BIT | 0x1F, "textured");
-    assert_eq!(
-        mesh.cba_tsb[3][1],
-        TSB_GOURAUD_BIT | TSB_SEMI_TRANSPARENT_BIT | BLEND_GOURAUD_BIT
-    );
+fn a_hybrid_meshs_gouraud_fills_carry_the_packet_tag() {
+    let g3 = synth_untextured_g3_tmd();
+    let tmd = parse(&g3).unwrap();
+    let (mesh, _, shading) = tmd_to_vram_mesh_field_hybrid(&tmd, &g3);
+    assert!(!mesh.cba_tsb.is_empty() && shading.textured.iter().all(|&t| t == 0));
+    for ct in &mesh.cba_tsb {
+        assert_eq!(ct[1] & BLEND_GOURAUD_BIT, BLEND_GOURAUD_BIT);
+    }
+    let words = tmd_to_color_mesh(&tmd, &g3).blend;
+    assert!(words.iter().all(|w| w & BLEND_GOURAUD_BIT != 0));
+
+    let ft3 = synth_pyramid_tmd();
+    let (mesh, _, shading) = tmd_to_vram_mesh_field_hybrid(&parse(&ft3).unwrap(), &ft3);
+    assert!(shading.textured.iter().all(|&t| t == 1));
+    assert!(mesh.cba_tsb.iter().all(|ct| ct[1] & BLEND_GOURAUD_BIT == 0));
 }
 
 #[test]
@@ -629,4 +618,40 @@ fn the_hybrid_walk_places_each_half_in_one_count() {
     assert_eq!(c, vec![0]);
     assert_eq!(total, 1);
     assert_eq!(tmd_to_color_mesh(&tri, &g3).indices.len(), 3 * c.len());
+}
+
+/// A battle body links its objects channel by channel, so an object stored
+/// second and drawn first takes the first places.
+#[test]
+fn the_hybrid_walk_follows_the_channels() {
+    let g3 = synth_untextured_g3_tmd();
+    let mut two = parse(&g3).unwrap();
+    two.objects.push(two.objects[0].clone());
+    assert_eq!(hybrid_link_walk(&two, &g3).1, [0, 1]);
+    let (_, c, total) = hybrid_link_walk_in(&two, &g3, Some(&[1, 0]));
+    assert_eq!((c, total), (vec![1, 0], 2));
+}
+
+/// A sheet drawn from both sides has no smoothed normal, posed or not: its two
+/// faces cancel, and the shader falls back to the facet.
+#[test]
+fn a_posed_two_sided_sheet_has_no_smooth_normal() {
+    let corners = [[0.0, 0.0, 0.0], [371.0, 12.0, 5.0], [40.0, 533.0, 90.0f32]];
+    for step in 0..64 {
+        let (sin, cos) = (step as f32 * 0.37).sin_cos();
+        let posed = corners.map(|[x, y, z]| {
+            [
+                x * cos - y * sin + 1234.5,
+                x * sin + y * cos - 77.25,
+                z + 3.3,
+            ]
+        });
+        let positions: Vec<[f32; 3]> = posed.iter().chain(&posed).copied().collect();
+        // The far side starts at another corner, as a retail pair's does.
+        let normals = compute_smooth_normals(&positions, &[0, 1, 2, 4, 3, 5]);
+        assert!(
+            normals.iter().all(|n| *n == [0.0; 3]),
+            "{step}: {normals:?}"
+        );
+    }
 }

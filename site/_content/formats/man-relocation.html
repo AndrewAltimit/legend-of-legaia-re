@@ -89,7 +89,7 @@
   <p>Selection is by stable <strong>slot index</strong>, so the offset table is the door index: it is a structural table the MAN parser already exposes, and resizing a record is safe once the table is fixed.</p>
   <p>A live PCSX-Redux dispatch trace pins this (<code>autorun_door_dispatch_trace.lua</code> on the <code>drake_castle_to_worldmap</code> capture): the executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code> exactly. A disc-wide corpus census over a clean partition walk finds 160 destination ops across 48 scenes, 153 of them in partition 2.</p>
   <aside class="callout callout-warn"><p class="callout-title">Record headers</p>
-    <p>The table is flat across the three partitions (<code>[P0..P1..P2]</code>) and the runtime resolver <code>FUN_8003C8F0</code> indexes it that way. But each partition prefixes its records with a <em>different</em> header, so a record's script start is not a function of the index alone. The per-partition header table is on <a href="../subsystems/script-vm-internals.html#record-headers-are-per-partition-the-record-index-space-is-flat">field VM</a>.</p></aside>
+    <p>The table is flat across the three partitions (<code>[P0..P1..P2]</code>) and the runtime resolver <code>FUN_8003C8F0</code> indexes it that way. But each partition prefixes its records with a <em>different</em> header, so a record's script start is not a function of the index alone. The per-partition header table is on <a href="../subsystems/script-vm-records.html#record-headers-are-per-partition-the-record-index-space-is-flat">field VM</a>.</p></aside>
 </section>
 
 <section class="doc-section" id="safety">
@@ -215,7 +215,7 @@
     <a href="scene-bundles.html">Scene bundles</a>
     <a href="mes.html">MES dialog</a>
     <a href="lzs.html">LZS compression</a>
-    <a href="../subsystems/script-vm.html">Field/event VM</a>
+    <a href="../subsystems/script-vm.html">Field VM</a>
     <a href="../tooling/rom-patcher.html">ROM patcher (browser)</a>
   </div>
 </section>

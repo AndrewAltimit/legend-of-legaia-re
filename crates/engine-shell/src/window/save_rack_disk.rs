@@ -6,7 +6,6 @@
 
 use super::*;
 use legaia_engine_save_state::WorldSaveState;
-use legaia_engine_scene_host::scene_host::BgmDirector;
 
 /// The mounted-card type, shared with the browser rack.
 ///
@@ -284,11 +283,7 @@ impl PlayWindowApp {
             return Err(format!("{name} did not load"));
         }
         self.rebuild_scene_render_state();
-        if let Some(bgm) = self.session.bgm.as_mut() {
-            bgm.stop();
-            bgm.rest_audio_level();
-        }
-        self.session.restore_field_bgm();
+        self.hand_score_to_landing();
         self.boot_ui = BootUiState::Inactive;
         self.hotkey_help = false;
         Ok(if resume.location.is_empty() {

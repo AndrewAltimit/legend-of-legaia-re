@@ -7,23 +7,23 @@
 <section class="doc-section" id="desktop" data-doc="-">
   <h2>On the desktop</h2>
   <ol>
-    <li>In the launcher, click <em>Mods...</em>. The page lists the packs in the release's <code>packs/</code> folder, which include the sample pack, and in <code>packs/</code> in your saves folder.</li>
+    <li>In the launcher, click <em>Mods</em>. The page lists the packs in the release's <code>packs/</code> folder, which include the sample pack, and in <code>packs/</code> in your saves folder.</li>
     <li>To add another pack, use <em>Add a pack...</em> or drop it on the window. You can choose an <code>.lxpack</code> file, or the <code>pack.toml</code> inside a pack folder. A downloaded <code>.lxpack</code> is copied into your <code>packs/</code> folder, so you can delete the download.</li>
-    <li>Select the pack and press <kbd>Enter</kbd> to turn it on. If the pack has errors, the launcher refuses it and lists the first few. Otherwise the button shows its name (<em>Pack: Sample</em>).</li>
+    <li>Select the pack and press <kbd>Enter</kbd> to turn it on. If the pack has errors, the launcher refuses it and lists the first few. Otherwise the button reads <em>Mods: 1 on</em>.</li>
     <li>Press <em>Play</em>. New Game and Continue use the pack.</li>
   </ol>
   <figure class="screenshot">
     <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf" loading="lazy">
     <figcaption>The Mods page with two packs on, in load order.</figcaption>
   </figure>
-  <p>The launcher remembers the choice in <code>launcher.toml</code>. To turn every pack off, press <em>Delete</em> on the button or right-click it. During the game, the <em>Expansion pack</em> row on the <kbd>F12</kbd> Tools page switches packs, and its <em>None</em> turns the pack off.</p>
-  <p>From a terminal, pass the pack with <code>--expansion</code>:</p>
+  <p>The launcher remembers the choice in <code>launcher.toml</code>. To turn every pack off, press <em>Delete</em> on the button or right-click it. During the game, the <em>Expansion pack</em> row on the <kbd>F12</kbd> Tools page switches packs, and its <em>None</em> turns the pack off. Leave the pack's maps first.</p>
+  <p>From a terminal, pass the pack with <code>--expansion</code> and its id, or the path to a pack folder or <code>.lxpack</code>:</p>
 <pre><code># New Game and Continue play with the pack
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
-    --expansion packs/sample
-# Straight onto one of its maps (a folder or an .lxpack)
+    --expansion sample
+# Straight onto one of its maps
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion sample.lxpack --map genesis_1f [--spawn dais]</code></pre>
+    --expansion sample --map genesis_1f [--spawn dais]</code></pre>
   <p>If you also pass <code>--resume-save</code> with a save made on one of the pack's maps, the game starts on that map instead of the one in <code>--map</code>.</p>
 </section>
 
@@ -36,7 +36,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     <li>Press <em>Back to title</em> and start a New Game or continue a save. You can also click one of the pack's maps or game modes at the top of the Scenes list.</li>
   </ol>
   <figure class="screenshot">
-    <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the Active line naming two packs and a disc patch, a load-order line, the pack library with each pack's Up, Down and Disable buttons and one pack off with Enable, and the Disc patch section" loading="lazy">
+    <img src="../img/guides/play-mods-panel.png" width="898" height="601" alt="The play page's Mods panel: the Active line naming two packs and a disc patch, a load-order line, the pack library with each pack's Up, Down and Disable buttons and one pack off with Enable, and the Disc patch section" loading="lazy">
     <figcaption>The <strong>Mods</strong> panel with the packs that are on, their order, and the library.</figcaption>
   </figure>
   <p>Packs are experimental, so every visit starts with none turned on. <em>Disable</em> returns to the original game. Packs you install stay in the browser's library, and the panel says when a pack needs or conflicts with another.</p>
@@ -83,7 +83,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     <li>If you load the save without its pack, the game tells you ("Saved with expansion 'sample' - not loaded") and keeps the pack's progress for the next save. You lose nothing by playing without the pack for a while.</li>
     <li>If you saved on a pack map, you return to the same place on it. Without the pack, you arrive in the original scene that the map is based on.</li>
   </ul>
-  <p><a href="../formats/expansion-pack-quests.html#saves">Quests and saves</a> describes how the progress is stored.</p>
+  <p><a href="../formats/expansion-pack-saves.html">Quests and saves</a> describes how the progress is stored.</p>
 </section>
 
 <section class="doc-section" id="next" data-doc="-">

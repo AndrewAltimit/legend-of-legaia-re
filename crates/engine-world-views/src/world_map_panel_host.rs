@@ -63,7 +63,10 @@ pub fn field_hud_suppressed(
         // and that arm reads the bit a frame late
         // ([`FieldPartyHud::rearm_term`]), so the frame a record first
         // engages the player still draws it (`keikoku_chest_open`).
-        || world.cutscene.text_balloon.is_some()
+        // Nor is a text balloon: its actor `FUN_801DA7F0` writes neither the
+        // global nor any rearm word, and the readout comes up beside the
+        // place-name plate of a door out of `map01` once the player has stood
+        // for the idle.
         || world.cutscene_timeline_active()
         // The naming prompt is modal on both hosts and neither had it in its
         // copy, so the readout sat behind the name-entry overlay wherever the
@@ -157,7 +160,12 @@ pub fn field_hud_rearm_held(world: &legaia_engine_core::world::World) -> bool {
         .player_actor_slot
         .and_then(|s| world.actors.get(usize::from(s)))
         .is_some_and(|a| a.move_state.flags & 0x0008_0000 != 0);
-    player_bit || world.script_context_engages_player() || world.dialogue_owns_input()
+    player_bit
+        || world.script_context_engages_player()
+        || world.dialogue_owns_input()
+        // The session that lifts the curtain behind a shop or the prize
+        // counter stands on the talk that opened it.
+        || world.menu_return_lift_running()
 }
 
 /// Project the **present party** onto the field HUD's rows.

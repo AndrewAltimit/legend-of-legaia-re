@@ -441,6 +441,8 @@ pub(super) struct PlayWindowApp {
     pub(super) input_quiet_until: Option<std::time::Instant>,
     /// The loading screen drew on the last redraw.
     pub(super) loading_shown: bool,
+    /// *Automatic quality* ([`crate::window::auto_quality`]).
+    pub(super) auto_quality: super::auto_quality::AutoQuality,
     /// The loading window over a New Game or a card load (`load_screen`).
     pub(super) load: super::load_screen::LoadScreen,
     /// The touch-aware UI layout's reading of the on-screen controls, and
@@ -485,12 +487,6 @@ pub(super) struct PlayWindowApp {
     pub(super) pause_text_carry: std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
     pub(super) pause_sprite_carry:
         std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
-    /// Uploaded "It was the Seru." caption sprite atlas (opdeene's baked TIM,
-    /// `World::cutscene.caption`). Uploaded lazily the first frame the caption
-    /// image is present and dropped when it clears on scene change; holds
-    /// `(atlas, width, height)`. The caption is a pre-rendered scene texture,
-    /// not font text - see [`legaia_engine_scene::cutscene_caption`].
-    pub(super) caption_atlas: Option<(legaia_engine_render::UploadedSpriteAtlas, u32, u32)>,
     pub(super) uploaded_vram: Option<UploadedVram>,
     pub(super) meshes: Vec<UploadedVramMesh>,
     /// Retained TMD data (struct + raw bytes) parallel to `meshes`, used to
@@ -534,6 +530,10 @@ pub(super) struct PlayWindowApp {
     /// mesh substitutes this upload - the native side of the
     /// `FUN_8001C604` render substitution.
     pub(super) field_morph_live: std::collections::HashMap<usize, UploadedVramMesh>,
+    /// The scene's meshes were uploaded at rest since the last morph pass:
+    /// it stages every pack slot with a live lane, not the dirty ones alone,
+    /// since a held morph never marks its slot dirty again.
+    pub(super) field_morph_restage: bool,
     /// The per-object VDF morph a placed draw takes in place of
     /// `field_morph_live`, keyed `(placed-object record, uploaded-mesh
     /// index)`, valued by its lane-set key into `field_morph_sig`: a placed
@@ -581,6 +581,10 @@ pub(super) struct PlayWindowApp {
     /// The coplanar lift in each field draw's translation, per list
     /// ([`super::field_render::FieldDrawLifts`]).
     pub(super) field_draw_lifts: super::field_render::FieldDrawLifts,
+    /// Uploaded mesh -> the shell of a sky mesh, which a view wider than
+    /// retail's continues past its end (`legaia_render_kernels::sky_fill`).
+    pub(super) field_sky_shells:
+        std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>,
     /// Scene-bank model id (= env-pack slot) -> uploaded mesh, for a placed
     /// object whose motion stream swapped its model (op `0x0E`,
     /// `World::object_live_models`); textured and colour bridges.
@@ -833,7 +837,7 @@ pub(super) struct PlayWindowApp {
     /// independent 16x1 `MoveImage` walkers - ocean head + shoreline/terrain
     /// shimmer cells), with the legacy single-cell ocean-head cycle kept only
     /// as a fallback for a bundle without slot 5. `None` off the world map.
-    pub(super) ocean_anim: Option<WaterAnim>,
+    pub(super) ocean_anim: Option<legaia_engine_scene::clut_walk_anim::ClutWalkAnim>,
     /// Pristine CPU-side scene VRAM, cloned at scene-load before any battle
     /// edits. A battle injects monster texture pools into a working copy and
     /// re-uploads; leaving battle restores this base so the field renders
@@ -1029,6 +1033,9 @@ pub(super) struct PlayWindowApp {
     /// horizon mist ribbon. Drawn twice a frame, once per backdrop copy,
     /// under `backdrop_slot_1_basis`. `None` on a one-object draw list.
     pub(super) battle_stage_spun_mesh: Option<usize>,
+    /// What [`Self::battle_stage_spun_mesh`] was uploaded from
+    /// (`tick_battle_ribbon_fade`).
+    pub(super) battle_stage_ribbon: Option<super::battle::StageRibbon>,
     /// The untextured half of [`Self::battle_stage_spun_mesh`], in
     /// `color_meshes`.
     pub(super) battle_stage_spun_color_mesh: Option<usize>,
@@ -1312,6 +1319,11 @@ pub(super) struct PlayWindowApp {
     /// retail's rearm arm instead of comparing against the previous scene's
     /// player coordinates.
     pub(super) field_party_hud_scene: Option<String>,
+    /// A retail film run through this window (`LEGAIA_DIAG_FILM_WINDOW`): its
+    /// per-tick seats and its recorder. A harness seat.
+    #[cfg(feature = "oracles")]
+    pub(super) film_window:
+        Option<std::cell::RefCell<legaia_parity::retail_compare::film_window::FilmWindow>>,
     /// Whether the shell's own diagnostic rows draw. Off by default (retail
     /// draws no such text); `F1` toggles, and `LEGAIA_DIAG_HUD` starts it on
     /// so the existing diagnostic env var reaches this surface too.
@@ -1584,15 +1596,6 @@ pub(super) struct FieldLitMeshes {
     pub(super) world_map: Vec<Option<usize>>,
     /// The light the variants were shaded under.
     pub(super) light: Option<legaia_render_kernels::field_light::FieldLight>,
-}
-
-/// The scene's CLUT-walk shimmer (`legaia_engine_scene::clut_walk_anim`, the
-/// one stepper both hosts run) and this host's vsync count toward the next
-/// retail game tick (a game tick spans `World::clock.frame_step` vsyncs - the
-/// retail `DAT_1F800393` factor).
-pub(super) struct WaterAnim {
-    pub(super) anim: legaia_engine_scene::clut_walk_anim::ClutWalkAnim,
-    pub(super) vsyncs_to_game_tick: u32,
 }
 
 /// The meshes' census for `LEGAIA_DIAG_DRAWS`, aligned with the upload lists

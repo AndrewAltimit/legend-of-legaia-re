@@ -221,6 +221,17 @@ impl ActorGtePlace {
         }
     }
 
+    /// This placement for a frame shown through `shown`'s camera: a point
+    /// still goes through this one's `RT` / `TR`, and comes back where
+    /// `shown` puts it on the same eye point.
+    pub fn shown_through(self, shown: &Self) -> Self {
+        Self {
+            view_inv: shown.view_inv,
+            view_exact: shown.view_exact,
+            ..self
+        }
+    }
+
     /// The GTE state of each object of a body at world position `pos`
     /// (raw, Y down), angle triple `angles` (`+0x24..+0x28`) and render scale
     /// `scale` (`1.0` = `0x1000`).
@@ -334,9 +345,25 @@ impl ActorGtePlace {
     /// aims at the middle of the one the GTE wrote.
     pub fn world_pulled(&self, bone: &ActorGteBone, v: [i16; 3], pull: f32) -> [f32; 3] {
         let e = bone.eye_point(v);
-        let z = (e[2] as f32 * (1.0 - pull)) as i32;
+        self.world_at_depth(e, (e[2] as f32 * (1.0 - pull)) as i32)
+    }
+
+    /// [`Self::world`] taken `sz` eye units deeper on the same screen pixel:
+    /// for a body retail draws with the ordering table's base moved up, whose
+    /// packets link that much behind where its corners stand.
+    pub fn world_pushed(&self, bone: Option<&ActorGteBone>, v: [i16; 3], sz: i32) -> [f32; 3] {
+        let Some(b) = bone else {
+            return [0.0; 3];
+        };
+        let e = b.eye_point(v);
+        self.world_at_depth(e, e[2] + sz)
+    }
+
+    /// The point at depth `z` on the pixel the GTE writes for the eye point
+    /// `e`.
+    fn world_at_depth(&self, e: [i32; 3], z: i32) -> [f32; 3] {
         let h = i32::from(self.gte.h);
-        if 2 * z <= h || e[2] > 0xFFFF {
+        if 2 * z.min(e[2]) <= h || e[2] > 0xFFFF {
             return self.world_of_eye(e);
         }
         let q = super::gte_divide(self.gte.h, e[2] as u16).0;

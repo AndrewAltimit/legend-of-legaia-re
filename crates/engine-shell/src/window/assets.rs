@@ -59,6 +59,7 @@ fn static_layer_light_samples(
         color_tmd_src_index,
         tmd_vram_emitters,
         tmd_color_emitters,
+        posed_emitters,
         ..
     } = geo;
     let (field_placement_draws, field_terrain_draws) = (&draws.placement.0, &draws.terrain.0);
@@ -85,6 +86,15 @@ fn static_layer_light_samples(
         {
             light_samples.extend(legaia_render_kernels::scene_lighting::transform_samples(
                 em, model,
+            ));
+        }
+    }
+    for p in &draws.posed_props {
+        if let Some(em) = p.baked.tmd.and_then(|i| posed_emitters.get(i))
+            && !em.is_empty()
+        {
+            light_samples.extend(legaia_render_kernels::scene_lighting::transform_samples(
+                em, &p.model,
             ));
         }
     }
@@ -123,6 +133,9 @@ impl PlayWindowApp {
                 self.scene_aabb = b;
             }
             self.scene_res = Some(res);
+            // Another scene's walls: `headless::occlusion_view` builds this
+            // one's when it is asked.
+            self.field_occluders = Default::default();
             // The CLUT-walk animator steps against that image too, and its
             // install parks the walker's source strips in it: without one
             // the headless window held an image no windowed run holds, and
@@ -153,7 +166,7 @@ impl PlayWindowApp {
             && !self.pipelines_ready
         {
             let (built, total) =
-                r.pipelines_built_for(super::event_handler::loading_tier(&self.boot_ui));
+                r.pipelines_built_for(super::event_handler::loading_tier(&self.boot_ui, false));
             let (atlas, dark) = super::event_handler::loading_atlas(
                 self.chrome_dark,
                 Some(atlas),

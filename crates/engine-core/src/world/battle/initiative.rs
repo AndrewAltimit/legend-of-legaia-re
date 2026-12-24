@@ -185,6 +185,7 @@ impl World {
                         self.battle_ctx.summon_frame_idx,
                     ),
                     issue_late: 0,
+                    frame: Some(self.battle_frame_id()),
                 },
             );
             self.casting.sideband_read_left = Some(1);
@@ -207,6 +208,9 @@ impl World {
         if self.battle.round_flow.phase == RoundPhase::Command {
             self.battle_ctx.menu_open = 0;
             self.casting.sideband_read_left = None;
+            if !self.battle.leadin_seek_unparked {
+                self.park_voice_seek_head();
+            }
         }
     }
 
@@ -642,9 +646,11 @@ impl World {
         use legaia_engine_battle_menus::battle_open::{
             BANNER_BOX_STYLE, BANNER_FRAMES, FormationBanner,
         };
-        let Some(banner) =
-            FormationBanner::for_formation(self.battle_formation(), self.party.party_count)
-        else {
+        let second = match self.party.party_count {
+            0 | 1 => 0,
+            _ => self.party_roster_slot(1) as u8 + 1,
+        };
+        let Some(banner) = FormationBanner::for_formation(self.battle_formation(), second) else {
             return;
         };
         // Retail substitutes the *leader's* name, not the acting member's:
