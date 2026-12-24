@@ -29,7 +29,7 @@
 //! REF: FUN_80036888
 //! REF: FUN_80039B7C, FUN_801DE840
 
-use legaia_mes::{DialogPlayer, Format as MesFormat, Interpreter, MesEvent, PlayerState};
+use legaia_mes::{DialogPlayer, Interpreter, MesEvent, PlayerState};
 use std::sync::Arc;
 
 /// The text colour escape: `0xCF n` stages ink `n` (`_DAT_8007B454`) for the
@@ -43,7 +43,6 @@ mod inline_segments;
 mod owned_panel;
 mod page_decode;
 mod picker;
-mod scene_mes;
 mod substitutions;
 mod tick;
 
@@ -54,7 +53,6 @@ pub use picker::{
     PICKER_CONFIRM_CUE, PICKER_MOVE_CUE, PICKER_PAD_CONFIRM, PICKER_PAD_DOWN, PICKER_PAD_MASK,
     PICKER_PAD_UP, PickerPadStep,
 };
-pub use scene_mes::*;
 pub use substitutions::*;
 pub use tick::pager_reads_pad;
 

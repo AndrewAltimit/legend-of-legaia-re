@@ -21,7 +21,7 @@ asset-viewer vab   <PROT_entry> --offset <H> --sample <N>
 asset-viewer seq   <file.seq> <file.vab> [--vab-offset H] [--looped]
 asset-viewer prot  <PROT.DAT> [--cdname <CDNAME.TXT>] [--scus <SCUS_942.54>]
 asset-viewer field <SCENE> [--record N] [--cycle-records] [--max-actors N]
-asset-viewer dialog <MES_blob> [--message N]    # typewriter-paced dialog box
+asset-viewer dialog <MAN_blob> [--message N]    # typewriter-paced dialog line
 asset-viewer battle-scene [--queued-action N]   # battle-action SM driver
 asset-viewer world <SCENE> [--max-actors N]     # engine-core World composite demo
 ```

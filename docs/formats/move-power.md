@@ -164,10 +164,10 @@ rest through that held pointer.
 | Off | Type | Field | Meaning | Confidence |
 |---|---|---|---|---|
 | `+0x00` | `i16` | power | Damage magnitude; see [power shifts](#the-four-power-shifts). Loads `0x801dd1c0`, `0x801dd38c`, `0x801dd3cc` | Confirmed |
-| `+0x02` | `u16` (`lhu`) | strike Y offset | Subtracted from the per-arm Y lane (`ctx + arm*8 + 0x1146`) when the hit point is seeded from the target's position. Loads `0x801e0dc4`, `0x801e13b8`. The parser reports it as `i16` | Inferred (read confirmed) |
+| `+0x02` | `u16` (`lhu`) | landing height | On landing, the slot's position is set to the target's own (`actor+0x34..+0x3B`) and this is subtracted from its Y (`ctx + slot*8 + 0x1146`), so the landing effects sit that far above the target's feet. Loads `0x801e0dc4`, `0x801e13b8`. The parser reports it as `i16` | Confirmed |
 | `+0x04` | `u16` | move counter | Whole-move timing counter, seeded into `ctx+0x6c6` and decremented each frame. Load `0x801df288`, store `0x801df290` | Confirmed |
-| `+0x06` | `u16` | phase duration | Written to `ctx + arm*2 + 0x6c6` at the strike / re-arm transitions. Loads `0x801e0d70`, `0x801e1360` | Inferred (read confirmed) |
-| `+0x08` | `u8` | homing speed | Scales the per-frame XY step toward the target (`* DAT_1f800393 * 8`); `0x40 - speed` reseeds the approach counter. Loads `0x801e1018`, `0x801e1074`, `0x801e1274` | Inferred (read confirmed) |
+| `+0x06` | `u16` | landing counter | Frames the slot stays in phase 3 after it lands: stored in the slot's counter `ctx + slot*2 + 0x6c6` where the phase becomes `3`. Loads `0x801e0d70`, `0x801e1360` | Confirmed |
+| `+0x08` | `u8` | homing speed | World units flown per vsync along the X/Z heading: `sin * speed * DAT_1f800393 * 8 >> 15`, with `4096` as the table's unit. `0x40 - speed` is the count between flight spawns. Loads `0x801e1018`, `0x801e1074`, `0x801e1274` | Confirmed |
 | `+0x09` | `u8` | effect-tracks-strike flag | Non-zero: between two flight spawns, each homing slot's position octet `+0x1144..+0x114B` is copied into its handle actor's `+0x14..+0x1B` ([the drag](../subsystems/battle-action-helpers.md#fun_801e09f8---cast-effect-census--projectile-flight--impact)). Load `0x801e10d4` | Confirmed |
 | `+0x0a` | `u8` | impact-effect selector | `0` = none, else `1..5`: stored at `actor+0x21f`, indexes the packed-config table `0x801f53d4` (`(value-1)*4`) into `actor+0x04`; values 3/4/5 branch to extra status-proc rolls. The table holds packed `u32` words (`0x3FF`-masked lanes), not pointers | Confirmed (read); enum naming Inferred |
 | `+0x0b` | `u8` | trail texture page | The streak draw helper `FUN_801e1ab0` (called at `0x801e0ca4`) makes the GP0 texpage word `0x7700 + id` at `0x801e1d54`. Loads `0x801e0ca0`, `0x801e0cd0` | Confirmed |

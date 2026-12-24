@@ -14,7 +14,7 @@ depends on it. Hosts, tools and tests name its modules directly
 | `vfs` | Where asset bytes come from: the `Vfs` trait, its `DirVfs` (an extracted directory), `DiscVfs` (a disc image) and `MemoryVfs` backends, and the `AssetCache` over them. |
 | `scene` | `ProtIndex` (the opened `PROT.DAT` + CDNAME map, with entry and class caches), `Scene` (one CDNAME block's classified entries and every per-scene resolver on it: MAN, `.MAP`, floor LUT, triggers, heightfield, encounters, BGM), the map-id resolvers, the cutscene label / `MVn.STR` map, and the effect-texture VRAM uploads. See [`asset-loader.md`](../../docs/subsystems/asset-loader.md). |
 | `scene_bundle` | The per-scene asset table inside a loaded `Scene`, walked into typed sub-assets, and the VDF buffer lookups (`find_vdf_buffer`, `vdf_entry`). See [`scene-bundles.md`](../../docs/formats/scene-bundles.md). |
-| `scene_assets` | `SceneAssets`: the typed per-scene snapshot (MES, SEQ / VAB stream entries, event scripts). |
+| `scene_assets` | `SceneAssets`: the typed per-scene snapshot (SEQ / VAB stream entries, event scripts). |
 | `scene_resources` | `SceneResources`: a scene's TMD pools, ANM bundle and software VRAM, built per load kind (`build_targeted`). |
 | `actor_bind` | The actor render binding `FUN_80020F88`: the mesh-pool index off the placement record, the kind re-pick, and the render node the draw path walks. |
 | `model_bank` | The retail model pool `DAT_8007C018` (one slot = `GlobalTmd`) and the id space a placement's model byte and the scripted-motion VM's op `0x0E` share. |

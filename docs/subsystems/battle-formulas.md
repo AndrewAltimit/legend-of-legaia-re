@@ -2043,8 +2043,8 @@ Battle init reloads each party actor's `+0x16E` from the character record's `+0x
 record because the controller node `FUN_80046A20` (spawned by `FUN_80055B6C`,
 `0x80055FC0`) ticks ahead of the actor nodes that battle init appends behind it
 (`0x80046F74`; `FUN_80020454` links at the tail, `FUN_8002519C` walks from the head).
-That the walk finishes the frame after the controller writes the next game mode is
-**Inferred**. Port `battle_exit_party_reset`, run by `World::finish_battle`; the arena
+The walk finishes the frame after the controller writes the next game mode: its loop
+(`0x800251D0..0x800252C0`) ends only on a null next pointer and tests no mode. Port `battle_exit_party_reset`, run by `World::finish_battle`; the arena
 returns through `World::exit_muscle_dome`.
 
 ##### Writers of the special-battle word

@@ -213,8 +213,8 @@ mid-sequence (`credits_edson_fullscreen_pcsx`) holds one live helper on flat
 the drop's `C3 0C 0A`; a later one (`credits_edson_panel_pcsx`) has it on
 `(3008, 7488)`. The engine keeps every arc it starts
 (`World::start_field_script_arc`) and steps them in start order, so during
-an overlap the later arc writes last; which helper retail ticks last there is
-not measured.
+an overlap the later arc writes last. Retail does the same: `FUN_801D25EC` links
+each helper at the tail of list `0`, and the walk runs from the head.
 
 The pair is first visited a frame late, and outlives its landing.
 `FUN_801D25EC` links the helper and the watcher on list `0`

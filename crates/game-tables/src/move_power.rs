@@ -124,10 +124,10 @@
 //! | off | load | meaning | confidence | reader VAs |
 //! |---|---|---|---|---|
 //! | `+0x00` | `lhu` | **power** - see the shift table above (`>>2`/`>>3` bound `rand`, `>>0`/`>>1` are additive) | Confirmed | `0x801dd1c0`, `0x801dd38c`, `0x801dd3cc` |
-//! | `+0x02` | `lhu` | **strike-position Y offset** - subtracted from the per-arm Y lane (`ctx + arm*8 + 0x1146`) and stored back, when the hit point is seeded from the target | Inferred | `0x801e0dc4`, `0x801e13b8` |
+//! | `+0x02` | `lhu` | **landing height** - on landing the slot takes the target's position and this is subtracted from its Y (`ctx + slot*8 + 0x1146`) | Confirmed | `0x801e0dc4`, `0x801e13b8` |
 //! | `+0x04` | `lhu` | **whole-move timing counter** → `sh` to `ctx+0x6c6`, decremented per frame | Confirmed | `0x801df288` (store `0x801df290`) |
-//! | `+0x06` | `lhu` | **per-arm phase duration** → `sh` to `ctx + arm*2 + 0x6c6` at the strike / re-arm transitions | Inferred | `0x801e0d70` (store `0x801e0d78`), `0x801e1360` |
-//! | `+0x08` | `lbu` | **homing / approach speed** - scales the per-frame XY step toward the target (`* DAT_1f800393 * 8`); `0x40 - x` reseeds the approach counter | Inferred | `0x801e1018`, `0x801e1074`, `0x801e1274` |
+//! | `+0x06` | `lhu` | **landing counter** → `sh` to `ctx + slot*2 + 0x6c6` where the slot's phase becomes `3` | Confirmed | `0x801e0d70` (store `0x801e0d78`), `0x801e1360` |
+//! | `+0x08` | `lbu` | **homing / approach speed** - scales the per-frame XY step toward the target (`* DAT_1f800393 * 8`); `0x40 - x` is the count between flight spawns | Confirmed | `0x801e1018`, `0x801e1074`, `0x801e1274` |
 //! | `+0x09` | `lbu` | **flag: effect tracks the strike** - when set, the live XY is copied into the spawned effect each frame | Confirmed reader | `0x801e10d4` |
 //! | `+0x0a` | `lbu` | **impact-effect selector** (enum 1..5) - stored at `actor+0x21f`, indexes the 5-entry packed-config table at `0x801f53d4` (`(x-1)*4`) into `actor+0x04`, and switches (3/4/5) extra status-proc rolls | Confirmed reader | `0x801e1584`, `0x801e15c0`, `0x801e15f8` |
 //! | `+0x0b` | `lbu` | **trail / afterimage texture-page id** - passed to the streak draw helpers; becomes the GP0 texpage word `0x7700 + id` | Confirmed | `0x801e0ca0` (→ `jal 0x801e1ab0`, word formed at `0x801e1d54`), `0x801e0cd0` (→ `jal 0x801e1d98`) |
@@ -353,22 +353,23 @@ impl MoveRecord {
     /// seeded from the target's position (loads at `0x801e0dc4` / `0x801e13b8`,
     /// `subu` at `0x801e0dcc` / `0x801e13c0`). Retail loads it with `lhu`; this
     /// accessor reports `i16` for display, which the halfword subtract-and-store
-    /// makes indistinguishable. Inferred semantic; the read is confirmed.
+    /// makes indistinguishable. The landing effects sit this far above the
+    /// target's feet.
     pub fn strike_y_offset(&self) -> i16 {
         i16::from_le_bytes([self.raw[2], self.raw[3]])
     }
 
-    /// `+0x06` `u16` - **per-arm phase duration**: written into the per-arm
-    /// countdown slot `ctx + arm*2 + 0x6c6` at the strike / re-arm transitions,
+    /// `+0x06` `u16` - **landing counter**: how long a homing slot stays in
+    /// phase 3, written into its countdown `ctx + slot*2 + 0x6c6` on landing,
     /// distinct from the whole-move [`counter_init`](Self::counter_init) at
-    /// `+0x04`. Inferred semantic; the read is confirmed.
+    /// `+0x04`.
     pub fn phase_duration(&self) -> u16 {
         u16::from_le_bytes([self.raw[6], self.raw[7]])
     }
 
     /// `+0x08` `u8` - **homing / approach speed**: scales the per-frame XY step
     /// toward the target (`* DAT_1f800393 * 8`) and reseeds the approach counter
-    /// as `0x40 - speed` (`801e09f8`). Inferred semantic; the read is confirmed.
+    /// as `0x40 - speed` (`801e09f8`).
     pub fn homing_speed(&self) -> u8 {
         self.raw[8]
     }

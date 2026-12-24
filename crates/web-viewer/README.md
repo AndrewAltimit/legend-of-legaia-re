@@ -13,7 +13,7 @@ is this crate's own; the others are linked in:
 
 | Product | What it is | Where |
 |---|---|---|
-| **Asset inspectors** | The disc browser and the viewer pages: entry classification, TIM / TMD / MES / SEQ / VAB inspectors, full-map field scenes, NPC, shop-vendor, arts, summon and equipment viewers, `.glb` export, the world-overview geometry. | `nav_disc`, `inspect`, `viewer_render`, `catalog`, `field_scene`, `field_npc`, `npc_dialog`, `shop_vendors`, `character`, `monster`, `arts_view`, `equipment_view`, `summon_view`, `sfx_view`, `scene_export`, `scene_geom`, `audio_api`, `tmd3d`, `pose_sampler`, `player_anm`, `shop_items`, `kingdom_landmarks`, `sentinel_placements` |
+| **Asset inspectors** | The disc browser and the viewer pages: entry classification, TIM / TMD / SEQ / VAB inspectors, full-map field scenes, NPC, shop-vendor, arts, summon and equipment viewers, `.glb` export, the world-overview geometry. | `nav_disc`, `inspect`, `viewer_render`, `catalog`, `field_scene`, `field_npc`, `npc_dialog`, `shop_vendors`, `character`, `monster`, `arts_view`, `equipment_view`, `summon_view`, `sfx_view`, `scene_export`, `scene_geom`, `audio_api`, `tmd3d`, `pose_sampler`, `player_anm`, `shop_items`, `kingdom_landmarks`, `sentinel_placements` |
 | **The ROM patcher** | The client-side randomizer, texture replacer and language-pack workbench over `legaia-patcher` and its layer crates. | [`legaia-web-patcher`](../web-patcher/README.md) |
 | **The play / minigames runtime** | The browser hosts of the port: `LegaiaRuntime` and `LegaiaMinigames`. | [`legaia-web-play`](../web-play/README.md), [`legaia-web-minigames`](../web-minigames/README.md) |
 

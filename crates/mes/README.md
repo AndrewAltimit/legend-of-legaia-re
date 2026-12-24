@@ -1,30 +1,14 @@
 # legaia-mes
 
-Parser, bytecode interpreter and dialog pacer for Legaia MES (asset type
-`0x04`) dialog blobs. The `Compact` layout is decoded end to end; the `Records`
-layout is located to its record boundaries.
+The byte encoding of Legaia's dialog text (MES): the token walker, bytecode
+interpreter, dialog pacer, option pickers and box grouping.
 
-MES is the SCUS asset-type byte `0x04` in dispatcher `FUN_8001f05c`. The
-dispatcher allocates a 4-byte-aligned buffer and decodes the payload (LZS or
-raw); the byte encoding is read off the four SCUS text routines
-(`FUN_8003CA38` stride walker, `FUN_80036044` glyph count, `FUN_80036888`
-renderer, `FUN_80036514` substitution expander).
-
-## Two on-disc layouts
-
-### `Format::Compact`
-
-Magic `0x00000404` (LE bytes `04 04 00 00`) followed by 36 zero bytes
-(offsets in the `compact` constants module),
-a 16-byte header of runtime-patched pointers, a 32-byte i16 array, an
-8-byte "count + size" word pair, then a u24 LE offset table, then
-bytecode at the end. Used for short message sets (~4 KB).
-
-### `Format::Records`
-
-No fixed magic. A stream of variable-stride records marked by recurring
-`0x44 0x78` markers (typically every 20–36 bytes). Used for large
-NPC-dialog sets.
+The encoding is read off the four SCUS text routines (`FUN_8003CA38` stride
+walker, `FUN_80036044` glyph count, `FUN_80036888` renderer, `FUN_80036514`
+substitution expander). There is no container to parse. Lines sit inline in
+each scene's MAN, and the asset type named `MES` (`0x04`) is the same empty
+40-byte section in every bundle (`is_empty_section`); see
+[`docs/formats/mes.md`](../../docs/formats/mes.md#storage).
 
 ## Bytecode tokens
 
@@ -55,16 +39,14 @@ name tables each substitution reads: [`docs/formats/mes.md`](../../docs/formats/
   translation codec (`legaia-patcher translate export`, see
   [`docs/tooling/translation/`](../../docs/tooling/translation/index.md)) is the
   user-facing dialog-text path.
-- Handle `Format::Records` beyond locating record boundaries.
 
 ## Bytecode interpreter
 
-`interp::Interpreter` (`FUN_80036514`) walks the offset-table-driven bytecode
-of a `Format::Compact` blob and emits a higher-level `MesEvent` stream
+`interp::Interpreter` (`FUN_80036514`) walks the bytecode from a byte offset
+and emits a higher-level `MesEvent` stream
 (`Glyph` / `WideGlyph` / `Substitute` with a `SubstituteKind` / `Spacing` /
 `SkipTwo` / `Control` / `EndOfMessage`). `DialogPlayer` paces it a few glyphs
-per frame and pauses on `Control` bytes; `validate_compact` walks every
-message and flags ones that read as non-bytecode. `Interpreter::render_summary` formats events as a printable
+per frame and pauses on `Control` bytes. `Interpreter::render_summary` formats events as a printable
 diff-friendly form; `EventStats` is a histogram. See
 [`docs/formats/mes.md`](../../docs/formats/mes.md) for the event
 catalogue.
@@ -94,11 +76,9 @@ matters is which lines share a window.
 ## CLI
 
 ```bash
-mes info       <path>             # detect format + summary
-mes disasm     <path>             # walk bytecode tokens
-mes json       <path>             # JSON dump
-mes events     <path> [--index N] # walk one message via the interpreter
-mes stats-all  <path>             # event-type histogram across every message
+mes info       <path>             # size, line leads, whether it is the empty section
+mes disasm     <path> [--start H] # walk bytecode tokens
+mes events     <path> [--start H] # walk one line via the interpreter
 mes boxes      <path> [--start H] [--limit N] [--all] [--unfiltered]
 ```
 

@@ -426,44 +426,14 @@ pub(super) fn walk_clip_bank(buf: &[u8], sink: &mut Sink) {
     }
 }
 
-/// A bundle's type-`0x04` section - a MES dialog container
-/// (`docs/formats/mes.md`, crate `legaia-mes`).
-///
-/// The `Compact` form leads with the `0x00000404` magic and a fixed header
-/// region; the `Records` form is variable-stride records delimited by the
-/// `0x44 0x78` marker. Several retail bundles carry a 40-byte *empty* compact
-/// MES - the magic and nothing else - which is the shape the header-region
-/// bound below exists for.
+/// A bundle's type-`0x04` section: the 40-byte empty MES section
+/// (`docs/formats/mes.md`), the only one the disc carries.
 pub(super) fn walk_mes(buf: &[u8], sink: &mut Sink) {
-    match legaia_mes::detect_format(buf) {
-        Some(legaia_mes::Format::Compact) => {
-            let head = legaia_mes::compact::OFFSET_TABLE_END.min(buf.len());
-            sink.claim(0, 4.min(buf.len()), OWNER_HEADER, "compact magic");
-            sink.claim(4.min(buf.len()), head, OWNER_TOC, "compact header region");
-            if head < buf.len() {
-                sink.claim(head, buf.len(), OWNER_SCRIPT, "dialog bytecode");
-            }
-        }
-        Some(legaia_mes::Format::Records) => {
-            let Ok(blob) = legaia_mes::parse(buf) else {
-                sink.note("mes::parse failed on a records blob");
-                return;
-            };
-            let marks: Vec<usize> = blob
-                .records
-                .unwrap_or_default()
-                .iter()
-                .map(|r| r.offset)
-                .collect();
-            if let Some(&first) = marks.first() {
-                sink.claim(0, first, OWNER_HEADER, "pre-record head");
-            }
-            for (i, &m) in marks.iter().enumerate() {
-                let end = marks.get(i + 1).copied().unwrap_or(buf.len());
-                sink.claim(m, end, OWNER_RECORD, format!("record {i}"));
-            }
-        }
-        None => sink.note("mes::detect_format matched neither layout"),
+    if legaia_mes::is_empty_section(buf) {
+        sink.claim(0, 4, OWNER_HEADER, "empty MES magic");
+        sink.claim(4, buf.len(), OWNER_TOC, "empty MES body");
+    } else {
+        sink.note("a MES section that is not the empty one");
     }
 }
 

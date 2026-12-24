@@ -137,14 +137,6 @@ pub(crate) fn cmd_info(
         resources.shared_tmd_count
     );
     println!(
-        "  MES container:          {}",
-        if assets.mes.is_some() {
-            "present"
-        } else {
-            "absent"
-        }
-    );
-    println!(
         "  SEQ entries (raw):      {} (in stream wrappers: {})",
         assets.seq_entries.len(),
         assets.seq_in_stream_entries.len()

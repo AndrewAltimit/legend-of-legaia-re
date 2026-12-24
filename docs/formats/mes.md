@@ -1,10 +1,10 @@
 # MES dialog format
 
-MES is the container and text encoding for Legaia's dialog. A message is a stream of glyph bytes (indices into the [dialog font](dialog-font.md)) interleaved with two-byte substitution opcodes that splice in a character, item, spell or art name at draw time. The byte-level interpreter is statically linked into `SCUS_942.54`; the pager that types, scrolls and pages the text in a window is overlay-resident (`FUN_801D84D0`). This page covers both: the on-disc encoding first, then the pager, because the control bytes that follow a page of text only mean something to the pager.
+MES is the text encoding of Legaia's dialog. A message is a stream of glyph bytes (indices into the [dialog font](dialog-font.md)) interleaved with two-byte substitution opcodes that splice in a character, item, spell or art name at draw time. The byte-level interpreter is statically linked into `SCUS_942.54`; the pager that types, scrolls and pages the text in a window is overlay-resident (`FUN_801D84D0`). This page covers both: the on-disc encoding first, then the pager, because the control bytes that follow a page of text only mean something to the pager.
 
 | Topic | Where |
 |---|---|
-| Container variants (Compact `0x0404`, Records `0x44 0x78`) | [Variants](#variants) |
+| Where the text is stored, and the empty type-4 asset | [Storage](#storage) |
 | Glyph and substitution bytes | [Bytecode encoding](#bytecode-encoding) |
 | Japanese-build line framing | [Japanese build](#japanese-build-count-led-shift-jis-lines) |
 | The four SCUS text routines | [Interpreter functions](#interpreter-functions) |
@@ -25,48 +25,20 @@ lead                          party name  |  control byte: next page
 
 The plain letters sit at their ASCII codes in the [dialog font](dialog-font.md). `C1 00` is replaced with the name when the line is drawn. If another line followed instead of `24`, it would go on the next row of the same page.
 
-## Variants
+<a id="variants"></a>
 
-| Variant | Discriminator | Notes |
-|---|---|---|
-| Compact | First u16 = `0x0404` | Smaller; embedded inline in `data\battle\efect.dat` and similar. |
-| Records | First two bytes = `0x44 0x78` | Used by larger dialog blobs; also the form RAM-extracted from town overlays. |
+## Storage
 
-Both share a header → offset table → bytecode body shape.
+Dialog has no container of its own. Each line sits inline in the scene's MAN, inside the interaction script of the actor that says it, as `0x1F <text> 0x00`; battle and menu text is in the overlays and in `SCUS_942.54` as plain strings of the same encoding.
 
-<a id="compact-variant---fixed-header-layout"></a>
+The asset dispatcher does have a `MES` type (`0x04`), and the disc never fills it. Every scene bundle with a type-4 section carries the same 40 bytes: `04 04`, then zeros. The dispatcher's arm allocates a buffer for them and stores its address in `_DAT_8007B8A8` (`0x8001F36C`), which is the only reference to that word in any image, so nothing reads the blob back.
 
-### Compact variant: header layout
+Two readings of this blob are wrong, and both look convincing in a RAM dump:
 
-```
-+0x00   u32 LE = 0x00000404       ; magic
-+0x04   ...                        ; unused padding (0x24 bytes)
-+0x28   u32  back_ptr             ; runtime pointer (patched on load)
-+0x2C   u32  forward_ptr          ; runtime pointer
-+0x30   u32  expanded_size        ; byte count of the expanded blob
-+0x34   u32  count                ; number of messages in the offset table
-+0x38   i16[8]                    ; per-line metrics array (16 bytes)
-+0x48   ...                        ; additional header fields (16 bytes)
-+0x58   u16  ?                    ; pre-table header word
-+0x5A   u32  ?                    ; pre-table header dword
-+0x5E   u16  ?                    ; pre-table header word
-+0x60   u16  ?                    ; pre-table header word
-+0x62   u24 LE [N]                ; offset table - 3 bytes per entry, up to 0x56 entries
-...
-+0xC8   bytecode region starts here
-```
+- The 40 bytes are not the head of a longer header. The next heap block follows them: the allocator's 12-byte node (`FUN_8002B468`: two links and a size) and then that block's payload. In `dolk2` the node at `+0x28` holds the size `0xAC04`, and the payload at `+0x34` is the scene's MAN, whose first word `0x64` was once read as a message count.
+- `0x44 0x78` is not a record marker. It is the CLUT word `0x7844` of a [TMD](tmd.md) primitive, two bytes after a UV pair, so it recurs at the primitive stride through any scene mesh that uses that palette.
 
-`count` gives the number of messages; the offset table spans `0x62..0xC8`
-(maximal extent = 0x56 u24 entries = 86 messages at this point in the structure).
-Each offset is a byte offset from `0xC8` to the start of that message's bytecode.
-
-### Records variant
-
-The Records format has no fixed header. The parser identifies record boundaries
-by scanning for recurring `0x44 0x78` marker pairs (at least 4 hits required).
-Each marker starts a variable-stride record; the inter-record contents are
-the bytecode and any embedded header fields. The per-record structure is
-Unknown; `legaia_mes` detects the variant and reports marker boundaries only.
+Checked by `crates/scene-formats/tests/mes_section_corpus.rs` against every scene bundle. Grade `disassembly` + `capture`.
 
 ## Bytecode encoding
 
@@ -467,18 +439,13 @@ The engine consumes this directly: `engine_dialog::dialog::OwnedDialogPanel::fro
 
 For the **faithful** path, `engine_field::inline_dialogue` (`World::step_inline_dialogue`, the port of the dialog SM `FUN_80039B7C`) drives the whole inline interaction script through the real field VM: it executes the control bytecode between text segments (story-flag tests, `SET`/`CLEAR` flag ops, scene changes) and only pauses at each `0x1F` segment to show a box, so a chosen option's branch handler runs its side effects before the reply. It is gated by `World::toggles.use_vm_dialogue` (default `false` at the engine-core level; `legaia-engine play-window` enables it **by default**, with `--simple-dialogue` opting back into the simplified typewriter).
 
-## Live blob example
-
-A town-overlay save state captured a live MES blob in RAM at `0x80109270` (3893 bytes). The header + bytecode structure matches both Compact and Records expectations after small variant-specific tweaks. The blob is used to validate the Rust parser end-to-end.
-
 ## CLI
 
 ```
-mes info       <PATH>             # detect variant + report header
-mes disasm     <PATH>             # walk the bytecode, print decoded ops
-mes json       <PATH>             # emit machine-readable JSON
-mes events     <PATH> [--index N] # walk the interpreter for one message
-mes stats-all  <PATH>             # event-type histogram across every message
+mes info       <PATH>              # size, line leads, whether it is the empty section
+mes disasm     <PATH> [--start H]  # walk the bytecode, print decoded tokens
+mes events     <PATH> [--start H]  # walk the interpreter over one line
+mes boxes      <PATH> [--start H]  # group a branch's lines into dialog boxes
 ```
 
 ## Related

@@ -66,19 +66,6 @@ pub struct SeqRef {
     pub bpm: f32,
 }
 
-#[derive(Debug, Clone)]
-pub struct MesRef {
-    /// `None` = the whole entry; `Some(i)` = streaming chunk `i`.
-    pub chunk: Option<usize>,
-    pub offset: usize,
-    pub len: usize,
-    pub format: &'static str,
-    /// One rendered text per message (Compact layout) or per text-bearing
-    /// record (Records layout).
-    pub messages: Vec<String>,
-    pub records: usize,
-}
-
 /// Everything the UI needs about one entry.
 pub struct Analysis {
     pub pos: usize,
@@ -91,7 +78,6 @@ pub struct Analysis {
     pub tmd_sections: Vec<Vec<u8>>,
     pub vabs: Vec<VabRef>,
     pub seqs: Vec<SeqRef>,
-    pub mes: Vec<MesRef>,
     /// Dialog lines found by the translation pipeline's scanners: the
     /// scene-bundle MAN script (`from_man`) and raw dialog carriers.
     pub dialog: Vec<DialogLine>,
@@ -451,27 +437,8 @@ pub fn analyze(pos: usize, index: u32, bytes: Vec<u8>, codec: TextCodec) -> Anal
         .map(|r| r.chunks)
         .unwrap_or_default();
 
-    let mut mes = Vec::new();
-    // The Records layout has no magic, so a whole-entry match is trusted only
-    // for the Compact layout; a MES-typed chunk is trusted either way.
-    if let Some(m) =
-        mes_at(buf, None, 0, codec).filter(|m| m.format == legaia_mes::Format::Compact.name())
-    {
-        mes.push(m);
-    }
-    for (i, c) in chunks.iter().enumerate() {
-        if c.type_byte != 0x04 {
-            continue;
-        }
-        let start = c.header_offset + 4;
-        let end = (start + c.size as usize).min(buf.len());
-        if let Some(m) = mes_at(&buf[start..end], Some(i), start, codec) {
-            mes.push(m);
-        }
-    }
-
-    // Field dialog lives in the scene MAN script, not in MES blobs (scene
-    // bundles carry an empty MES stub); read it the way `legaia-patcher
+    // Field dialog lives in the scene MAN script, not in the MES section (every
+    // scene bundle's is the same empty one); read it the way `legaia-patcher
     // translate export` does, with the build's own codec.
     let mut dialog: Vec<DialogLine> = Vec::new();
     let mut scripts = Vec::new();
@@ -508,7 +475,6 @@ pub fn analyze(pos: usize, index: u32, bytes: Vec<u8>, codec: TextCodec) -> Anal
         tmd_sections: tmd_scan.lzs_sections,
         vabs,
         seqs,
-        mes,
         dialog,
         scripts,
         chunks,
@@ -526,57 +492,6 @@ pub fn analyze(pos: usize, index: u32, bytes: Vec<u8>, codec: TextCodec) -> Anal
         t.palettes = n;
     }
     a
-}
-
-/// A MES blob at the start of `buf`, with its messages rendered.
-///
-/// A Compact blob is read message by message through its offset table
-/// (`legaia_mes::interp`). A Records blob has no per-message table (its
-/// record structure is unknown, `docs/formats/mes.md`), so its text is the
-/// `0x1F`-led dialog segments inside each record, found by the translation
-/// scanner (`legaia_translate::segments::scan_ext`) and shown one message per
-/// record.
-fn mes_at(buf: &[u8], chunk: Option<usize>, offset: usize, codec: TextCodec) -> Option<MesRef> {
-    let blob = legaia_mes::parse(buf).ok()?;
-    let high = matches!(codec, TextCodec::Latin { allow_high: true });
-    let messages = match &blob.records {
-        Some(records) => records_text(buf, records, high),
-        None => legaia_mes::interp::extract_all_messages(buf)
-            .map(|all| all.iter().map(|ev| render_message(ev, high)).collect())
-            .unwrap_or_default(),
-    };
-    Some(MesRef {
-        chunk,
-        offset,
-        len: blob.size.min(buf.len()),
-        format: blob.format.name(),
-        records: blob.records.as_ref().map(Vec::len).unwrap_or(0),
-        messages,
-    })
-}
-
-/// The text of a Records-layout blob: per record (marker to next marker),
-/// its dialog segments in the language-pack markup, joined by line breaks.
-/// Records without text are skipped.
-fn records_text(buf: &[u8], records: &[legaia_mes::RecordBoundary], high: bool) -> Vec<String> {
-    let mut out = Vec::new();
-    for (i, r) in records.iter().enumerate() {
-        let end = records.get(i + 1).map_or(buf.len(), |n| n.offset);
-        let Some(rec) = buf.get(r.offset..end) else {
-            continue;
-        };
-        let lines: Vec<String> = legaia_translate::segments::scan_ext(rec, high)
-            .into_iter()
-            .map(|s| {
-                let text = legaia_translate::markup::decode(&rec[s.text_off..s.text_off + s.len]);
-                render_cells(&text, high).replace('|', "\n")
-            })
-            .collect();
-        if !lines.is_empty() {
-            out.push(format!("[record @0x{:X}]\n{}", r.offset, lines.join("\n")));
-        }
-    }
-    out
 }
 
 /// Replace the `{xx}` escapes of the accented Latin cells with the letters
@@ -616,43 +531,6 @@ fn cell_char(byte: u8) -> Option<char> {
     legaia_font::latin::cell_for_byte(byte).and_then(|c| c.ch)
 }
 
-/// Render one message's events as readable text: `0x20..=0x7E` glyph cells
-/// are ASCII (the dialog font's layout, `docs/formats/dialog-font.md`),
-/// `|` is the in-game line break, the accented Latin cells are their letters
-/// on a build that draws them (`high`), and everything else is a bracketed
-/// tag.
-pub fn render_message(events: &[legaia_mes::interp::MesEvent], high: bool) -> String {
-    use legaia_mes::interp::{MesEvent, SubstituteKind};
-    let mut out = String::new();
-    for ev in events {
-        match ev {
-            MesEvent::Glyph(b'|') => out.push('\n'),
-            MesEvent::Glyph(g @ 0x20..=0x7E) => out.push(*g as char),
-            MesEvent::Glyph(g) => match cell_char(*g).filter(|_| high) {
-                Some(ch) => out.push(ch),
-                None => out.push_str(&format!("{{{g:02x}}}")),
-            },
-            MesEvent::WideGlyph(op, arg) => out.push_str(&format!("{{{op:02x}:{arg:02x}}}")),
-            MesEvent::Substitute { kind, arg } => {
-                let tag = match kind {
-                    SubstituteKind::CharacterName => "char",
-                    SubstituteKind::ItemName => "item",
-                    SubstituteKind::MagicName => "magic",
-                    SubstituteKind::SpellName => "spell",
-                    SubstituteKind::QuestName => "quest",
-                };
-                out.push_str(&format!("[{tag} {arg}]"));
-            }
-            MesEvent::Spacing(_) => out.push(' '),
-            MesEvent::SkipTwo(g) => out.push_str(&format!("{{{g:02x}}}")),
-            MesEvent::Control(b) => out.push_str(&format!("[ctl {b:02x}]")),
-            MesEvent::EndOfMessage(_) => {}
-            MesEvent::Truncated(op) => out.push_str(&format!("[trunc {op:02x}]")),
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -664,26 +542,5 @@ mod tests {
         assert_eq!(render_cells(m, false), m);
         // A control token's operand is never mistaken for a cell.
         assert_eq!(render_cells("{cf:82}", true), "{cf:82}");
-    }
-
-    #[test]
-    fn records_blob_text_comes_from_its_segments() {
-        let mut blob = Vec::new();
-        for text in [
-            &b"Hello there, friend."[..],
-            b"The second r\x82cord is here.",
-        ] {
-            blob.extend_from_slice(&[0x44, 0x78, 0, 0]);
-            blob.push(0x1F);
-            blob.extend_from_slice(text);
-            blob.push(0x00);
-        }
-        blob.extend_from_slice(&[0x44, 0x78, 0x44, 0x78, 0x44, 0x78]);
-        let codec = TextCodec::Latin { allow_high: true };
-        let m = mes_at(&blob, Some(0), 0, codec).expect("records blob");
-        assert_eq!(m.format, "records");
-        assert_eq!(m.messages.len(), 2, "{:?}", m.messages);
-        assert!(m.messages[0].ends_with("Hello there, friend."));
-        assert!(m.messages[1].ends_with("The second récord is here."));
     }
 }

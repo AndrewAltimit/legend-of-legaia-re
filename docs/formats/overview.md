@@ -149,7 +149,7 @@ The dispatch chain *into* these files is fully traced. The per-scene `.dpk` is a
 
 | Page | Confidence | What it covers |
 |---|---|---|
-| [MES dialog](mes.md) | Confirmed | Dialog containers in two variants (Compact, Records): offset table + text bytecode. |
+| [MES dialog](mes.md) | Confirmed | Text encoding of the dialog lines inside each scene's MAN. |
 | [Dialog font](dialog-font.md) | Confirmed | Proportional font: width table `0x80073F1C`, escape table `0x80074050`, glyphs in VRAM at `(896, 0)`. |
 | [Place names](place-names.md) | Confirmed | The three carriers one place name has; editing one changes one display. |
 

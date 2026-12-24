@@ -179,7 +179,7 @@ Per-VM notes that are not on the owning pages:
 | `stage <PATH>` | A stage-geometry PROT entry, as wireframe. |
 | `vab <PATH> [--offset 0xN] [--sample N] [--rate Hz]` | One VAG sample from a VAB bank. |
 | `prot <PROT.DAT> [--cdname FILE] [--start N]` | Every PROT entry: auto-detects via `categorize` and shows / plays the first viewable sub-asset. |
-| `dialog <PATH> [--message N]` | A Compact MES blob through the dialog player against the extracted font. Z / Enter advance past page breaks; N / P jump messages. |
+| `dialog <PATH> [--message N]` | One `0x1F`-led line of a decompressed MAN through the dialog player against the extracted font. Z / Enter advance past page breaks; N / P jump messages. |
 | `save-icons <PATH> [--tile N]` | The save-slot portrait sheet from the menu overlay (PROT 899), each tile through its own CLUT. |
 | `seq <SEQ> <VAB> [--vab-offset 0xN]` | A SEQ through the sequencer against a VAB bank, with a live status window. |
 | `field <SCENE>` | A CDNAME scene with the field VM stepping its event-script records; the HUD shows the VM PC, last `StepResult` and an opcode tally. |

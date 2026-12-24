@@ -222,36 +222,31 @@ impl SceneHost {
     }
 
     /// If the world has a pending dialog request and no panel is currently
-    /// running, build an [`legaia_engine_dialog::dialog::OwnedDialogPanel`] resolved through
-    /// the scene's MES container and return it. The caller drives the
+    /// running, build an [`legaia_engine_dialog::dialog::OwnedDialogPanel`] over the
+    /// request's inline text and return it. The caller drives the
     /// panel per-frame; when [`legaia_engine_dialog::dialog::OwnedDialogPanel::is_done`]
     /// reports true, the caller calls [`SceneHost::clear_dialog`] to
     /// release the field-VM script.
     ///
-    /// Returns `None` when no dialog is pending or the scene has no MES
-    /// container. The resolved request is left on the world; calling
+    /// Returns `None` when no dialog is pending or it carries no
+    /// text. The resolved request is left on the world; calling
     /// [`SceneHost::clear_dialog`] cleans it up when the user dismisses
     /// the box.
     pub fn open_pending_dialog(
         &mut self,
     ) -> Option<legaia_engine_dialog::dialog::OwnedDialogPanel> {
         let req = self.world.dialog.current.as_ref()?;
-        // Placement-NPC / event dialogue carries its text inline (the field-VM
-        // `0x3F` op's buffer); its `text_id` is a box-config id, not an MES
-        // index, so it never resolves through the scene MES. Prefer the inline
-        // text when present, falling back to the MES `text_id` lookup (used by
-        // the message-table dialogue paths).
-        if !req.inline.is_empty()
-            && let Some(mut panel) =
-                legaia_engine_dialog::dialog::OwnedDialogPanel::from_inline_dialog(&req.inline)
-        {
-            // The same name / number escape resolution the VM-dialogue
-            // panels take (`World::dialog_substitutions`).
-            panel.substitutions = self.world.dialog_substitutions(&req.inline);
-            return Some(panel.opening_menu_at_wait());
+        // Every dialog carries its text inline (the field-VM `0x3F` op's
+        // buffer); its `text_id` is a box-config id, not a message index.
+        if req.inline.is_empty() {
+            return None;
         }
-        let mes = self.assets.as_ref()?.mes.as_ref()?;
-        legaia_engine_dialog::dialog::OwnedDialogPanel::from_scene_mes(mes, req.text_id)
+        let mut panel =
+            legaia_engine_dialog::dialog::OwnedDialogPanel::from_inline_dialog(&req.inline)?;
+        // The same name / number escape resolution the VM-dialogue
+        // panels take (`World::dialog_substitutions`).
+        panel.substitutions = self.world.dialog_substitutions(&req.inline);
+        Some(panel.opening_menu_at_wait())
     }
 
     /// Clear the world's pending dialog request. Call after the user

@@ -55,7 +55,7 @@ pub(crate) fn cmd_play(
         audio.set_master_volume(opts.master_volume);
     }
     println!(
-        "play: scene='{}' frames={} audio={} (entries={}, MES={}, VAB={}, SEQ={})",
+        "play: scene='{}' frames={} audio={} (entries={}, VAB={}, SEQ={})",
         scene,
         if frames == 0 {
             "∞".into()
@@ -69,17 +69,6 @@ pub(crate) fn cmd_play(
             .as_ref()
             .map(|s| s.entries.len())
             .unwrap_or(0),
-        if session
-            .host
-            .assets
-            .as_ref()
-            .map(|a| a.mes.is_some())
-            .unwrap_or(false)
-        {
-            "yes"
-        } else {
-            "no"
-        },
         session
             .host
             .assets

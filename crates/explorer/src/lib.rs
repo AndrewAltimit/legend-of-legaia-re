@@ -233,7 +233,7 @@ pub fn kind_blurb(kind: &str) -> &'static str {
 
 /// What an entry holds, in plain words (`"18 textures, 70 3D models"`),
 /// from the counts the analysis found: textures (TIM), 3D models (TMD),
-/// sound banks (VAB), music tracks (SEQ), text blocks (MES), dialog lines
+/// sound banks (VAB), music tracks (SEQ), dialog lines
 /// and compressed sections (LZS). Empty when it found none.
 pub fn contents_plain(counts: &ContentCounts) -> Vec<String> {
     let plural =
@@ -243,7 +243,6 @@ pub fn contents_plain(counts: &ContentCounts) -> Vec<String> {
         (counts.tmds, "3D model", "3D models"),
         (counts.vabs, "sound bank", "sound banks"),
         (counts.seqs, "music track", "music tracks"),
-        (counts.mes, "text block", "text blocks"),
         (counts.dialog, "line of dialog", "lines of dialog"),
         (counts.lzs, "compressed section", "compressed sections"),
     ]
@@ -260,7 +259,6 @@ pub struct ContentCounts {
     pub tmds: usize,
     pub vabs: usize,
     pub seqs: usize,
-    pub mes: usize,
     pub dialog: usize,
     pub lzs: usize,
 }

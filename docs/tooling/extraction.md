@@ -232,12 +232,12 @@ VRChat world kit's cabinet builder uses these files
 ([`scripts/vrchat-world/`](../../scripts/vrchat-world/README.md)). The output is
 game data and is never committed.
 
-### MES dialog (`mes`)
+### Dialog text (`mes`)
 
 ```bash
-mes info     <file>
-mes disasm   <file>
-mes json     <file>
+mes info     <file>                # a decompressed scene MAN
+mes disasm   <file> --start 0x...
+mes boxes    <file> --start 0x...
 ```
 
 ### Move tables (`mdt`)

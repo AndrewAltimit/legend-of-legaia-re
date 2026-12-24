@@ -164,13 +164,6 @@ impl OwnedDialogPanel {
         }
     }
 
-    /// Convenience: build a panel from a [`SceneMes`]
-    /// resolution. Returns `None` if `text_id` is past the offset table.
-    pub fn from_scene_mes(mes: &SceneMes, text_id: u16) -> Option<Self> {
-        let pc = mes.message_offset(text_id)?;
-        Some(Self::new(Arc::new(mes.bytes.clone()), pc))
-    }
-
     /// Build a panel over the **inline** dialog bytes a placement's
     /// interaction record carries (stored on
     /// `legaia_engine_field::dialog_state::DialogRequest::inline`).

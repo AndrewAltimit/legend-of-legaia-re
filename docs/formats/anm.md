@@ -56,7 +56,7 @@ Record (a clip), `record_size = 16 + 8 * bones * frames`:
 | `+0x02` | 2 | frame count | `3..60` across the corpus | Confirmed |
 | `+0x04` | 2 | marker | `0x080C` in every record; no reader ([below](#the-header-words-nothing-reads)) | Confirmed (value); vestigial |
 | `+0x06` | 1 | step divisor | `0x02` / `0x04` in the field corpus | Confirmed |
-| `+0x07` | 1 | (high byte) | `0x00` in field bundles; `0x02` / `0x04` in the Baka Fighter bundle; no field reader ([below](#the-header-words-nothing-reads)) | Unknown (no reader) |
+| `+0x07` | 1 | (high byte) | `0x00` in field bundles; `0x02` / `0x04` in the Baka Fighter bundle; no reader ([below](#the-header-words-nothing-reads)) | Confirmed (value); vestigial |
 | `+0x08` | `8 * bones * frames` | entries | Frame-major; [8-byte encoding](#per-bone-frame-8-byte-encoding) | Confirmed |
 | end - 8 | 8 | padding | Zero in every record | Confirmed |
 
@@ -212,8 +212,9 @@ the dump corpus for any load off an actor's bound clip `+0x4C` finds no read of 
 records and the first 20 of `town01`'s scene bank (`autorun_arena_read_watch.lua`,
 `LEGAIA_WATCH_RANGES`, `town01_field_card_boot` walked `1800` vsyncs), neither takes a read,
 while the divisor byte beside them, the control, is read `586` and `314` times on two of the
-records. So the marker is a constant no field code consults. The Baka Fighter bundle, whose
-high byte varies, was not watched. Grade `disassembly` + `capture`.
+records. So the marker is a constant no code consults. The Baka Fighter bundle, whose high byte
+varies, was not watched, but its overlay (0976) has no load of `+4`, `+5` or `+7` off a
+bound clip either, and plays its clips through the same driver. Grade `disassembly` + `capture`.
 
 <a id="the-frame-blender-two-entries-one-gate"></a>
 

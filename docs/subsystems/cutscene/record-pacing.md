@@ -202,8 +202,9 @@ vignette actor stand in the walk order):
   `224 - 48` (reversed) on the first frame after `A2 05 08`, `A2 05 09` and `A2 05 08`, two scaled
   steps each, and one a frame from there. `World::bind_npc_scene_clip` ticks the new cursor once
   at the frame step ahead of the frame's own tick and writes the control word it left (a consumed
-  restart request `0x200`) back over the actor's `+0x62`. Where the second step comes from inside
-  the poke (`FUN_80024E08` into `FUN_80020F88`) is not traced.
+  restart request `0x200`) back over the actor's `+0x62`. The extra step is the op's own:
+  the `0x22` arm stores the clip id at `+0x5C` and `-2` at `+0x5E`, then calls the anim tick
+  itself (`jal 0x800204F8` at `0x801DEAB4`), ahead of the actor's tick in the same walk.
 
 With both, the three spins hold `27` / `57` / `27` vsyncs as in retail, and the record runs from
 its second opening wait to its dolly wait in `1515` vsyncs and to its scene change in `3828`, both
