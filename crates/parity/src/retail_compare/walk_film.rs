@@ -793,7 +793,7 @@ impl WalkFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager,av,s_off"
+            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager,av,s_off,b_flow,b_state,b_side"
         )?;
         // A placement's flat MAN index is its channel slot past the scene's
         // partition-0 count, which is the scene's own: a film that crosses a
@@ -1402,8 +1402,21 @@ impl WalkFilm {
                 Some(offsets.get(event)? - offsets.first()?)
             });
             let at = at.map_or(-1, |o| o as i64);
-            let music = format!("{music},{pager},{levels},{at}");
             let world = &session.host.world;
+            // A fight's command flow, action state and side-band stage
+            // (retail's `ctx[+0x6]`, `+0x7`, `+0x276`), `-1` outside one.
+            let fight = if world.mode == SceneMode::Battle {
+                let ctx = &world.battle_ctx;
+                format!(
+                    "{},{},{}",
+                    world.battle.flow.raw(),
+                    ctx.action_state,
+                    ctx.menu_open
+                )
+            } else {
+                "-1,-1,-1".to_string()
+            };
+            let music = format!("{music},{pager},{levels},{at},{fight}");
             let Some(ms) = world
                 .player_actor_slot
                 .and_then(|s| world.actors.get(usize::from(s)))

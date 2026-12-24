@@ -128,6 +128,19 @@ Spirit), `seru-voice.txt` (every player Seru, for the caster's call) and `battle
 killing action's shout and the wipe's line). Every clip of the three pairs with retail's by id within
 the tolerance.
 
+<a id="voices-of-enemy-attacks"></a>
+
+### Voices of enemy attacks
+
+[`film-sets/enemy-voice.txt`](../../../scripts/ci/film-sets/enemy-voice.txt) films monster strikes and
+special attacks from `--sfx-callers` recordings (`captures/film-retail/enemy-voice/` and
+`strike-voice/`). Most monsters call no CD-XA line, and those films check that the port adds none.
+The attacks that do call one pair with retail's by id within the tolerance. Films already in
+`voice.txt` are not repeated here.
+
+A monster's cry on a plain strike is a cue of its own sound bank and goes through the ring, so the
+`cue` score covers it.
+
 ### Other sound logs
 
 Both are retail only.

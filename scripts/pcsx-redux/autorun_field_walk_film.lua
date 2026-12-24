@@ -89,7 +89,9 @@
 -- the field pager's state word (`_DAT_801F2734`) and `av`, the staged volume
 -- registers of the sounding cue voices 16..21, where a placed emitter's loop
 -- sits: `voice:left:right`, `;`-joined (libsnd's shadow of the SPU's voice
--- registers, `0x801CE080 + voice * 16`).
+-- registers, `0x801CE080 + voice * 16`). Last, a fight's command flow
+-- `ctx[+0x6]`, action state `ctx[+0x7]` and side-band stage `ctx[+0x276]`
+-- (the context `0x8007BD24` points at), `-1` outside a fight.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -232,7 +234,7 @@ local fh = assert(io.open(probe.out_path("walk_film.csv"), "w"))
 fh:write("vsync,x,y,z,prev_x,prev_z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z," ..
     "st_pitch,st_yaw,st_h,st_eye_x,st_eye_y,st_eye_z,offset_ease,cursor,rate,record,mode,rng," ..
     "ring_cur,frame_cost,step,talk,enc,cues," ..
-    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol,pager,av\n")
+    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol,pager,av,b_flow,b_state,b_side\n")
 
 local function scene_name()
     local out = {}
@@ -267,14 +269,21 @@ local function music_cols()
             else mv = mv + 2 ^ i end
         end
     end
-    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d,%d,%s",
+    local flow, state, side = -1, -1, -1
+    local ctx = probe.read_u32(0x8007BD24) or 0
+    if (probe.read_u16(0x8007B83C) or 0) == 0x15 and ctx >= 0x80000000 and ctx < 0x80200000 then
+        flow = probe.read_u8(ctx + 6) or -1
+        state = probe.read_u8(ctx + 7) or -1
+        side = probe.read_u8(ctx + 0x276) or -1
+    end
+    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d,%d,%s,%d,%d,%d",
         scene_name(), s32(0x8007BAC8), s32(0x8007BAB8), s32(0x8007BA9C),
         probe.read_u32(0x8007B750) or 0, probe.read_u32(0x8007BA5C) or 0,
         probe.read_u16(0x8007052C + 8) or 0, flags, off, mv, cv,
         s32(0x8007BABC), s32(0x8007BAA0), probe.read_u32(0x8007BA60) or 0, vol,
         -- the field pager's state word (`_DAT_801F2734`, `FUN_801D84D0`)
         probe.read_u32(0x801F2734) or 0,
-        #av > 0 and table.concat(av, ";") or "-")
+        #av > 0 and table.concat(av, ";") or "-", flow, state, side)
 end
 
 local WATCH = {}

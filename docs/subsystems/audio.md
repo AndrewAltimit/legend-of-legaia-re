@@ -157,11 +157,14 @@ when they get worse. "Report" sets are scored on demand.
 | Item and Spirit lines, Seru calls | `item-voice.txt`, `seru-voice.txt` | report |
 | Killing shout, wipe line | `battle-end-voice.txt` | report |
 | Enemy spell voices | `voice.txt`, where the enemy's film has one | held |
+| Lines called by enemy attacks and strikes | [`enemy-voice.txt`](../tooling/cast-sequence-oracle/sound.md#voices-of-enemy-attacks) | report |
+| Blocks, flinches and knockdowns under a party string | `reaction.txt`, by ring cue | report |
 | Victory theme, results, level-up | [battle-end films](../tooling/cast-sequence-oracle/other-films.md) and the PCM `mix` channel | held |
 | Walking, chests, inn, shops' doors, emitters | [field sound films](../tooling/walk-film.md#the-field-sound-ratchet) | held |
 | Shop, item use, menus, prize counter | `menu-sound.txt` | report |
 | Music across doors and kingdom maps | [`door-sound.txt`](../tooling/walk-film.md#the-field-sound-ratchet) | gated once its baseline is committed |
 | A fight entered from the overworld and left | [`map03_flee`](../tooling/walk-film.md#a-fight-in-a-film) | with `door-sound.txt` |
+| A random fight fought and won | [`walk-film.py --fight`](../tooling/walk-film.md#a-fight-in-a-film) on any overworld state | report |
 | Baka Fighter, slots, dance, fishing, dome lobby | [minigame sound set](../tooling/minigame-film.md#the-sound-set) | gated once its baseline is committed |
 | Leaving a minigame | the same set's `track` channel | gated once its baseline is committed |
 | The browser page | `host-pair.mjs --audio`, the page's mix against the desktop's | report |

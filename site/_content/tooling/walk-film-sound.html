@@ -18,6 +18,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
       <tr><td>Retail</td><td><code>mv</code>, <code>cv</code></td><td>the sounding voice records (<code>0x801CDB50 + i * 0x36</code>, <code>+0x6</code> non-zero) as two 24-bit masks, the score's and the cue slot's (owner <code>+0x10 == 0x21</code>)</td></tr>
       <tr><td>Retail</td><td><code>side_req</code>, <code>side_ack</code>, <code>side_stage</code></td><td>the side-band pair <code>0x8007BABC</code> / <code>0x8007BAA0</code> and its stage <code>gp+0x748</code></td></tr>
       <tr><td>Retail</td><td><code>pager</code></td><td>the field pager's state word <code>_DAT_801F2734</code></td></tr>
+      <tr><td>Both</td><td><code>b_flow</code>, <code>b_state</code>, <code>b_side</code></td><td>a fight's command flow <code>ctx[+0x6]</code>, action state <code>+0x7</code> and side-band stage <code>+0x276</code>; <code>-1</code> outside a fight</td></tr>
       <tr><td>Engine</td><td><code>word</code>, <code>track</code>, <code>playing</code>, <code>swap</code>, <code>vol</code></td><td>the host's track word, the director's attached track and its sequence's volume, the swap walk in flight</td></tr>
       <tr><td>Engine</td><td><code>mk</code>, <code>ck</code>, <code>mv</code>, <code>cv</code>, <code>fired</code></td><td>the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed</td></tr>
       <tr><td>Engine</td><td><code>side_req</code>, <code>side_ack</code></td><td><code>World::side_band_pair</code></td></tr>

@@ -306,6 +306,7 @@ scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-
 | Retail | `side_req`, `side_ack`, `side_stage` | the side-band pair `0x8007BABC` / `0x8007BAA0` and its stage `gp+0x748` |
 | Retail | `pager` | the field pager's state word `_DAT_801F2734` |
 | Retail | `av` | the staged volume registers of the sounding cue voices `16..21` (`0x801CE080 + voice * 16`), `voice:left:right` |
+| Both | `b_flow`, `b_state`, `b_side` | a fight's command flow `ctx[+0x6]`, action state `+0x7` and side-band stage `+0x276`; `-1` outside a fight |
 | Engine | `word`, `track`, `playing`, `swap`, `vol` | the host's track word, the director's attached track and its sequence's volume, the swap walk in flight |
 | Engine | `mk`, `ck`, `mv`, `cv`, `fired` | the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed |
 | Engine | `side_req`, `side_ack` | `World::side_band_pair` |
@@ -389,6 +390,15 @@ every cue pushed in the fight, and the field's track and first key-on on the way
 scripts/ci/walk-film.py karisto_sol_pre_encounter --audio --fight --frames 1400 \
     --pad 5-200:UP,520-524:RIGHT,560-564:LEFT    # a step into a random fight, Run, Yes
 ```
+
+The film's `b_flow`, `b_state` and `b_side` columns date each step of the fight on both sides. Compare
+the command flow before the cues: when one side opens its prompt later, or takes one press fewer,
+every later cue is another turn's. Hold each tap for six vsyncs. Retail reads the pad once a battle
+frame, so a tap of three can fall between two frames and be missed on one side only.
+
+A fight past its first turn does not pair cue by cue. The two sides draw another number of `rand()`
+words, so the turns differ. Compare what does not depend on the draws: the start cue, the silence, the
+first voice of the battle score, the menu's blips, the victory theme and the field track's return.
 
 In a listening film the engine's fight waits on the pad and takes the hosts' battle step
 (`BootSession::step_battle_presentation`), so what leaves the world off the ring sounds too. On that
