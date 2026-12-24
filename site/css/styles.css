@@ -4200,6 +4200,16 @@ table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-r
   color: var(--text-muted);
 }
 .disc-bar label { color: var(--text); font-weight: 600; }
+/* The status line is prose. Its colour is set only while no state class
+   (is-error, is-ok) follows the page's own. */
+.disc-bar > [class*="-status"] { flex: 1; min-width: 14rem; padding: 0; font-family: var(--font-body); font-size: 0.84rem; }
+.disc-bar > [class$="-status"] { color: var(--text-muted); }
+/* The file field's button matches the home page's. */
+.disc-bar input[type=file]::file-selector-button {
+  background: var(--warn); color: var(--on-warn); border: 0; border-radius: 6px;
+  padding: 0.4rem 0.85rem; margin-right: 0.5rem; font: 600 0.82rem var(--font-body); cursor: pointer;
+}
+.disc-bar input[type=file]::file-selector-button:hover { filter: brightness(1.08); }
 /* Play page: the controller badge in the disc bar (js/pad-bindings.js
    padBadge). Dim until the browser reports a controller, then the ok tone. */
 .play-pad-badge {

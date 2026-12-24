@@ -573,14 +573,17 @@ body.xw-preview .play-key-hint, body.play-showcase .play-key-hint { display: non
 /* Visual enhancements panel: one row per presentation toggle - control,
    name, the shared hotkey (engine-session::hotkeys), a retail / enhancement
    tag and a one-line description. */
-.play-visuals {
+.play-visuals, .play-battle-tools {
   margin-top: 0.6rem; border: 1px solid var(--border); background: var(--bg-card);
   padding: 0.45rem 0.7rem 0.6rem;
 }
-.play-visuals > summary {
+.play-visuals > summary, .play-battle-tools > summary {
   cursor: pointer; font-family: var(--font-mono); font-size: 0.8rem;
   color: var(--text); font-weight: 600;
 }
+.play-battle-tools .play-btn-row { align-items: center; }
+.play-battle-tools .play-btn-row :is(label:not(.play-dev-menu), summary) { font-size: 0.8rem; color: var(--text-muted); }
+.play-battle-tools .play-btn-row a { font-size: 0.8rem; }
 .play-vis-intro { font-size: 0.78rem; color: var(--text-muted); margin: 0.45rem 0; line-height: 1.5; }
 .play-vis-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
 .play-vis-actions button, .play-vis-desc button {
@@ -925,7 +928,7 @@ div.play-vis-head { cursor: default; }
           <button id="play-recenter" type="button">Reset camera</button>
           <button id="play-title-bar" type="button" disabled
                   title="Leave the running game for the title card (New Game, Continue, Options). Progress since your last save is lost.">Back to title</button>
-          <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">&#9974; Fullscreen</button>
+          <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
           <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music volume and Sound effects volume below set the two buses.">
@@ -1235,6 +1238,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-gameplay-tweaks">
           <summary>Gameplay tweaks</summary>
+          <p class="play-vis-intro">Changes to the rules, controls and pacing. The options guide explains each one: <a href="guides/playing-and-viewing-options.html#opt-camera-motion">camera and motion</a>, <a href="guides/playing-and-viewing-options.html#opt-play">play</a>, <a href="guides/playing-and-viewing-options.html#opt-tweaks">gameplay tweaks</a>.</p>
           <div class="play-btn-row">
             <label class="play-dev-menu"
                    title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. No enhancements holds it off. Remembered for your next visit.">
@@ -1312,6 +1316,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-battle-tuning">
           <summary>Battle tuning</summary>
+          <p class="play-vis-intro">Multipliers for rewards, enemies and AP. Each starts at the original game's value (<a href="guides/playing-and-viewing-options.html#opt-tuning">what each one does</a>).</p>
           <div class="play-btn-row">
             <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; No enhancements holds it at 1x.">
               EXP rate
@@ -1398,6 +1403,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-battle-tools">
           <summary>Battle tools</summary>
+          <p class="play-vis-intro">Start a fight or a minigame from here, choose who fights, and other controls for testing (<a href="guides/playing-and-viewing-options.html#panel-tools">the Tools page</a> of the guide describes most of them).</p>
           <div class="play-btn-row">
             <label title="Present-party composition in battle order, the native --party flag: names (vahn, noa, gala, terra) or roster indices, comma-separated. Members without stats are seeded from the disc's new-game template. terra is seated as the original seats her: in battle only, last, as the computer-controlled companion beside one or two others (noa,terra), by raising her companion flag; she never joins the field party.">
               Party <input type="text" id="play-party" size="14" placeholder="vahn,noa,gala">
@@ -1487,6 +1493,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-cheats">
           <summary>Cheats</summary>
+          <p class="play-vis-intro">What each cheat does is in <a href="guides/playing-and-viewing.html#cheats">the guide</a>. They change the running game, so save first if you want to go back.</p>
           <div class="play-btn-row">
             <label title="Set every party member to this level. Raising grants the experience that reaches it, so the stat gains are each character's own retail growth; lowering rebuilds the character from its New Game stats plus the growth for the levels it keeps (stat-up items are lost).">
               Level <input type="number" id="play-cheat-level" min="1" max="99" size="3" placeholder="20">
@@ -6650,7 +6657,7 @@ div.play-vis-head { cursor: default; }
   ['fullscreenchange', 'webkitfullscreenchange'].forEach((evt) => {
     document.addEventListener(evt, () => {
       const on = !!fsElement();
-      fsBtn.textContent = on ? '✖ Exit fullscreen' : '⛶ Fullscreen';
+      fsBtn.textContent = on ? 'Exit fullscreen' : 'Fullscreen';
       /* Keyboard play only works while the canvas holds focus, and entering
        * fullscreen moves focus to the wrap. */
       if (on) canvas.focus();
