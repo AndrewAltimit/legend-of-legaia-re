@@ -4,6 +4,7 @@
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use legaia_engine_scene::field_env;
@@ -86,14 +87,50 @@ fn only_open_ground_past_the_map_is_repeated() {
             assert!(over([5200.0, 5200.0]) > 4, "the grass runs on");
             assert_eq!(over([12480.0, 6976.0]), 0, "a room keeps its surround");
         }
-        if name.starts_with("bubu") {
-            // The rooms and the far screens the town's doors land in.
-            for (c, r) in [(15, 75), (108, 83), (116, 35), (23, 41)] {
-                let at = [c, r].map(|v| (v * 128 + 64) as f32);
-                let copies = sheets.copies(at, &clip_over(at));
-                assert!(copies.is_empty(), "{name} {c},{r} keeps its surround");
+        // Every other piece of floor on the map is a room or a far screen, and
+        // no camera over any of its cells may draw a copy: an occlusion fade
+        // there opens onto the authored black.
+        let mut left: BTreeSet<(i32, i32)> = hf
+            .positions
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|q| ((q[0][0] / 128.0) as i32, (q[0][2] / 128.0) as i32))
+            .collect();
+        let mut outdoors = Vec::new();
+        while let Some(seed) = left.pop_first() {
+            let (mut piece, mut open) = (vec![seed], vec![seed]);
+            while let Some((c, r)) = open.pop() {
+                for n in (-1..=1).flat_map(|i| (-1..=1).map(move |j| (c + i, r + j))) {
+                    if left.remove(&n) {
+                        piece.push(n);
+                        open.push(n);
+                    }
+                }
+            }
+            let drawn = piece.iter().filter(|c| {
+                let at = [c.0, c.1].map(|v| (v * 128 + 64) as f32);
+                !sheets.copies(at, &clip_over(at)).is_empty()
+            });
+            let drawn = drawn.count();
+            let (lo, hi) = (piece.iter().min(), piece.iter().max());
+            eprintln!(
+                "  {} cells {lo:?}..{hi:?}: {drawn} draw copies",
+                piece.len()
+            );
+            if drawn > 0 {
+                outdoors.push(*lo.expect("a cell"));
             }
         }
+        // Rim Elm's beach below its town, and single cells the river town's
+        // ground leaves inside its own bounds: outdoors, all of them.
+        let (town, more): (_, &[(i32, i32)]) = match name.as_str() {
+            "bubu1" => ((38, 26), &[(39, 40)]),
+            "bubu2" => ((38, 26), &[(39, 40), (41, 40), (69, 58), (90, 37)]),
+            _ => ((12, 46), &[(14, 0)]),
+        };
+        assert_eq!(outdoors[0], town, "{name}");
+        assert_eq!(outdoors[1..], *more, "{name}: a room draws copies");
         found.push(name);
     }
     assert_eq!(
