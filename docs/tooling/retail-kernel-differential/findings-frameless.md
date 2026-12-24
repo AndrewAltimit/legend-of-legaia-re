@@ -32,6 +32,15 @@ volume-slide arms differed:
   `0x7F`. The port cached the unclamped commit.
 - The ascending fast arm's ceiling test is a 32-bit sum. The port wrapped a halfword.
 
+The transport calls run on one score, one position in it and one voice file (`seq_transport`), and
+match:
+
+- The replay `FUN_800628F0` moves the cursor. It leaves the pending wait, the tempo, the channels
+  and every sounding note as they were.
+- The stop `FUN_800641EC`, under the source stop `FUN_800266E0`, puts the record back to its start,
+  with the header's tempo and the sixteen channels at rest, and leaves no voice of the score
+  sounding.
+
 ### Voices, volume and pitch
 
 The voice chooser `FUN_80066B00` (`voice_choose`), the key-on volume chain `FUN_80067550` on the
@@ -62,6 +71,9 @@ under the next track.
 In its closed-bank case the volume walk uses the bank last selected, because `FUN_80068B98`'s `-1`
 is ignored. Every such voice in the save-state corpus sits in the Muscle Dome with its envelope at
 zero.
+
+The field init's voice reset `FUN_80064BD0` silences all 24 voices and gives up their records, so
+the next score adopts no tail. The port's close behind the ramp matches (`seq_transport`).
 
 ## Sound effects and music changes
 

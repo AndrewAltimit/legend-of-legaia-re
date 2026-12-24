@@ -100,6 +100,12 @@ impl Sequencer {
         c.pan = pan;
     }
 
+    /// A channel's program, volume (CC7) and pan (CC10) as they stand.
+    pub fn channel_record(&self, channel: u8) -> (u8, u8, u8) {
+        let c = &self.channels[usize::from(channel)];
+        (c.program, c.volume, c.pan)
+    }
+
     /// Stand the flush's silent history: its words, its write index and the
     /// envelope reading the next [`Self::read_envelopes`] tests (the port reads
     /// a flush behind retail, so this is the reading retail's flush takes now).

@@ -121,6 +121,11 @@ machine is touched. A build that `ci.android.com` no longer serves fails the
 fetch with that message; bumping it means the build id and both checksums
 together.
 
+The launcher sometimes gives up on a boot that the next one completes, so `up`
+tries twice, each time from scratch. A failed attempt leaves the launcher,
+kernel and Android logs in `<workdir>-logs/attempt-<n>`, which `down` keeps;
+CI uploads them as `android-e2e-boot-logs`, also when the second attempt boots.
+
 The device's GPU is SwiftShader, a CPU renderer: the launcher and the title
 hold 60 fps, the 3D field runs at a fraction of that, so its frame rates
 say nothing about a phone.

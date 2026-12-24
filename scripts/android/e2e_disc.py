@@ -273,7 +273,9 @@ def disc_tier(run, disc):
     pad.tap("start")
     st = log.state("window", timeout=300, screen="game")
     for _ in range(30):
-        st = log.state("window", timeout=60)
+        # The first 3D frame compiles the CPU renderer's draw code while the
+        # warm-up still builds pipelines: about a minute with no state line.
+        st = log.state("window", timeout=300)
         if int(st["frames"]) > 30:
             break
     check("the game continues where it was", st["scene"] == "town01" and distance(st["player"], where) < 256,

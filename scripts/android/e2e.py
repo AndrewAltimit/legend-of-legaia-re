@@ -490,11 +490,7 @@ class Run:
         st = log.state("launcher", pad_last="Some(Nintendo)")
         self.check("the handheld names its buttons in the Nintendo positions", True, st["focus"])
         # Cross on Choose disc opens the system picker.
-        for _ in range(6):
-            st = log.state("launcher")
-            if st["focus"] == "ChooseDisc":
-                break
-            pad.hat(0, -1 if st["focus"] in ("Expansion", "Panel", "Recent", "DataFolder", "Quit") else 1)
+        self.focus_choose_disc(pad)
         pad.tap("south")
         time.sleep(3)
         top = d.sh("dumpsys window | grep mCurrentFocus")
@@ -634,6 +630,16 @@ class Run:
         _, img = d.screenshot("after-swipe-away")
         self.check("launched again after the swipe, the launcher is drawn",
                    lit_fraction(img) > 0.2, f"lit {lit_fraction(img):.2f}")
+
+    def focus_choose_disc(self, pad):
+        """Walk to Choose disc. Only the buttons above it are named, so one
+        added below it does not turn the walk back."""
+        for _ in range(12):
+            focus = self.log.state("launcher")["focus"]
+            if focus == "ChooseDisc":
+                return
+            pad.hat(0, 1 if focus in ("Play", "Online", "Update") else -1)
+        raise RuntimeError(f"the pad never reached Choose disc; last on {focus}")
 
     def set_touch_controls(self, pad, want):
         """Walk to the On-screen controls row and step it to `want`."""
