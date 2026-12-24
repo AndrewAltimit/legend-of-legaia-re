@@ -305,11 +305,14 @@ it borders:
 - The copies draw in a far layer behind the whole frame, so they cover the clear
   colour and nothing the map draws.
 - Only the sheets beside the ground under the camera's focus, or within eight
-  cells of it, are repeated. A room elsewhere on the same map keeps its black surround.
+  cells of it, are repeated. A room elsewhere on the same map keeps its black
+  surround.
 - A 4:3 view, the PSX mode and the overworld draw none of them.
 
-A town whose ground ends without such a sheet has nothing to repeat, and its
-margin stays as authored: a corner of `balden`'s street shows black at 16:9.
+A map whose ground ends without such a sheet has nothing to repeat, and its
+margins stay as authored. At 16:9 `suimon`'s banks end in the scene's grey clear
+colour on both sides, the forests (`vell`, `vozz`, `retona`, `deene`) end in near
+black at their borders, and a corner of `balden`'s street shows black.
 
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
