@@ -2999,6 +2999,40 @@ div.play-vis-head { cursor: default; }
     }
   }
 
+  /* A lost graphics context: a phone takes it from a tab in the background,
+   * and a driver reset or a sleeping laptop takes it from any. The browser
+   * gives it back empty, and only when the loss was answered with
+   * `preventDefault`. The engine holds the whole game, so a new view uploads
+   * the scene from it. The game stands still meanwhile. */
+  let contextLost = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    prewarmedRenderer = null;
+    if (!view) return;
+    view.stop();
+    statusEl.textContent = 'The browser took the graphics away. The game goes on as soon as it gives them back.';
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (!contextLost) return;
+    contextLost = false;
+    if (!view) return;
+    const old = view;
+    const running = !cancelBootTitle && !!old.scene;
+    view = null;
+    try {
+      old.dispose();
+      ensureView();
+      if (running) {
+        view.continueFrom(old);
+        statusEl.textContent = runningStatus(active || old.scene);
+      }
+    } catch (err) {
+      console.warn('graphics restore failed', err);
+      statusEl.textContent = `The graphics did not come back: ${err.message || err}. Reload the page; the title offers your game.`;
+    }
+  });
+
   /* A scene is entered: name it, and start the view on it. */
   function sceneEntered(label, st) {
     activePackMap = (st && st.expansion_map && st.expansion_map.id) || null;

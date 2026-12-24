@@ -1782,6 +1782,16 @@ it, so the game goes back a few seconds instead of losing its party. After a
 third trap in a row only the scene comes back. A trap anywhere in the page's
 frame function reaches this path (`PlayView::_onEngineTrap`).
 
+### A lost graphics context
+
+A phone's browser takes the WebGL context from a tab in the background, and a
+driver reset takes it from any tab. `play.html` answers `webglcontextlost`
+with `preventDefault`, without which the browser never gives it back, and
+stops the view. On `webglcontextrestored` it disposes the view and builds a
+new one on the same canvas; `PlayView::continueFrom` uploads the scene again
+from the engine, which lost nothing. A fight comes back in the turn it was in.
+A view's canvas listeners are removed with it.
+
 ## Memory-card rack (`cards`)
 
 The two card ports the in-canvas Load / Save screens read and write - the

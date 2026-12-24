@@ -1691,6 +1691,19 @@ void main() {
       return st;
     }
 
+    /* Take over the running scene from `old`, whose graphics context was lost
+     * and given back empty: the engine is untouched, so everything drawn is
+     * uploaded again from it and the game goes on where it stood. */
+    continueFrom(old) {
+      this.paused = old.paused;
+      this.focusPaused = old.focusPaused;
+      this.debugCamera = old.debugCamera;
+      this.cam = old.cam;
+      this._adopt(null, old.scene);
+      this._audioUp = old._audioUp;
+      this.start();
+    }
+
     /* ---------- loop ---------- */
 
     start() {
@@ -2080,6 +2093,8 @@ void main() {
       window.removeEventListener('keydown', this._onHotkey);
       window.removeEventListener('keyup', this._onShotUp);
       window.removeEventListener('blur', this._onBlur);
+      if (this._canvasInput) this._canvasInput.abort();
+      if (this._displayFilter) { this._displayFilter.dispose(); this._displayFilter = null; }
       if (this._screenPrims) { this._screenPrims.dispose(); this._screenPrims = null; }
       if (this._fogPass) { this._fogPass.dispose(); this._fogPass = null; }
       if (this._psxTarget) { this._psxTarget.dispose(); this._psxTarget = null; }

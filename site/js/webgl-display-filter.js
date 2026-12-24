@@ -238,7 +238,7 @@ void main() {
     draw(uniformsFn) {
       const gl = this.gl;
       const src = this.under;
-      if (!src.width || !src.height) return false;
+      if (!src.width || !src.height || gl.isContextLost()) return false;
       const [w, h] = this._fit();
       const u = uniformsFn(src.width, src.height, w, h);
       if (!u || u.length < 16) return false;

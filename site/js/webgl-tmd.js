@@ -338,6 +338,9 @@ function shadowGlWriteState(gl) {
     return realGet(p);
   };
   gl.canvas.addEventListener('webglcontextrestored', () => {
+    /* The programs and the extension object went with the old context. */
+    delete gl.__parallelCompile;
+    delete gl.__pendingPrograms;
     s.color = realGet(gl.COLOR_WRITEMASK);
     s.depth = realGet(gl.DEPTH_WRITEMASK);
     s.viewport = realGet(gl.VIEWPORT);
