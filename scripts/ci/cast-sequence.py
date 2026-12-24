@@ -1148,6 +1148,25 @@ def state_make_way(out: Path) -> str | None:
     return ",".join(str(v) for v in [left] + [u16(ctx + 0x6E6 + s * 2) for s in range(7)])
 
 
+def ram_tint_blends(ram: bytes, dim: bool = False) -> list[str]:
+    """`slot:blend:lanes` of every pool slot of `ram` whose tint state machine
+    sits in the decay arm, for [`state_tint_blends`] and [`cast_tint_blends`]."""
+    seats = []
+    for slot in range(7):
+        p = ram_u32(ram, 0x801C9370 + slot * 4)
+        if not RAM_BASE <= p < RAM_TOP - 0x220:
+            continue
+        blend = ram_u32(ram, p + 0x0C)
+        state = ram[p + 0x21C - RAM_BASE]
+        if state == 0 and blend <= 0x2000:
+            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}")
+        # A bystander still dimming (`+0x21C == 1`): its lanes are time since the
+        # commit, and the replay's gate pass eases them on its own step.
+        elif dim and state == 1:
+            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}:1")
+    return seats
+
+
 def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     """Every pool slot's tint blend `+0x0C` and colour lanes `+0x04` in the
     state's own RAM, for the slots whose tint state machine sits in the decay
@@ -1167,20 +1186,7 @@ def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
-    seats = []
-    for slot in range(7):
-        p = ram_u32(ram, 0x801C9370 + slot * 4)
-        if not RAM_BASE <= p < RAM_TOP - 0x220:
-            continue
-        blend = ram_u32(ram, p + 0x0C)
-        state = ram[p + 0x21C - RAM_BASE]
-        if state == 0 and blend <= 0x2000:
-            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}")
-        # A bystander still dimming (`+0x21C == 1`): its lanes are time since the
-        # commit, and the replay's gate pass eases them on its own step.
-        elif dim and state == 1:
-            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}:1")
-    return ",".join(seats) or None
+    return ",".join(ram_tint_blends(ram, dim)) or None
 
 
 def cast_tint_blends(out: Path, cast: int) -> str | None:
@@ -1191,7 +1197,15 @@ def cast_tint_blends(out: Path, cast: int) -> str | None:
     state and the cast row takes `0x20` times its step, as
     [`wound_state_backdrop_yaw`] winds the backdrop. `taiku_topaz_pre_hyper_heal`
     holds `0x17C0` in its state and its recording's tint rows read `0x1700` at
-    the cast begin, two step-`3` passes on. A harness seat."""
+    the cast begin, two step-`3` passes on.
+
+    A recording that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`) is read
+    there instead: one that plays a round first meets the cast on a flash the
+    state never held (`taiku_approach_m127_0605_hit_m141`: `0xA00` on the
+    monster that struck last and on the member it struck). A harness seat."""
+    at_cast = cast_ram_of(out, cast, None)
+    if len(at_cast) >= RAM_TOP - RAM_BASE:
+        return ",".join(b for b in ram_tint_blends(at_cast) if int(b.split(":")[1]) > 0) or None
     seats = state_tint_blends(out)
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if seats is None or ram is None:

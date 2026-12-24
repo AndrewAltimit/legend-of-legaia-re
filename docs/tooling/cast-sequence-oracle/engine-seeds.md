@@ -189,7 +189,9 @@ The same seat covers three related cases:
   The replay's gate pass eases the lanes on its own step, where the state's RAM eased them on
   retail's.
 - **A spell film**, which has no gate. The decay-arm seats are set at its cast begin, advanced
-  from the state by `0x20` times the step of every pass between (`cast_tint_blends`).
+  from the state by `0x20` times the step of every pass between (`cast_tint_blends`). A recording
+  that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`) is read there instead, because the rounds
+  it plays first raise flashes that the state does not hold.
 
 | State | State's blend | Without the seat | `exact`, with / without |
 |---|---|---|---|
