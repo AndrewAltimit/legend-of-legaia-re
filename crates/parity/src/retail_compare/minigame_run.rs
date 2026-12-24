@@ -108,12 +108,6 @@ const BAKA_SELECT_GAP: u64 = 150;
 const WARP_TICK: u64 = 20;
 /// Ticks the entry may take to reach the captured phase.
 const ENTRY_DEADLINE: u64 = 900;
-/// The displayed frame is the one built the display lag's two passes before
-/// the RAM's, each on the cabinet's step of two vsyncs, so the replay takes
-/// its frame where the lineup stands that much short of the cursors the RAM
-/// holds.
-const BAKA_DISPLAY_LAG_VSYNCS: i32 =
-    crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32 * BAKA_FRAME_STEP;
 /// The cabinet's frame step: every lineup pass in the select states moves
 /// each idle cursor `0x10`, two vsyncs of its selector step `8`.
 const BAKA_FRAME_STEP: i32 = 2;
@@ -188,10 +182,9 @@ pub struct RetailMinigame {
     pub slot_legend: (i32, u32),
     /// The Baka Fighter's player-select cursor, when its overlay is resident.
     pub baka_cursor: u32,
-    /// The player select's three lineup fighters as `(idle frame, actor
-    /// step)` by roster (Vahn, Noa, Gala): each actor's clip cursor `+0x68`
-    /// over sixteen and its step `+0x6A` ([`baka_lineup`]).
-    pub baka_lineup: Option<[(usize, i32); 3]>,
+    /// The player select's three lineup fighters' clip cursors `+0x68`, by
+    /// roster (Vahn, Noa, Gala) ([`baka_lineup`]).
+    pub baka_lineup: Option<[i32; 3]>,
 }
 
 /// Where the select's state spawns each lineup fighter: the position records
@@ -203,17 +196,14 @@ const BAKA_LINEUP_SEATS: [(i16, i16); 3] = [(0, -1000), (350, -600), (-350, -600
 /// the idle clip (`+0x5C`) the state wrote, in the actor pool. The cursors are
 /// the select's only clock - nothing else counts the lineup's age - so the
 /// replay places its frame by them.
-fn baka_lineup(ram: &[u8]) -> Option<[(usize, i32); 3]> {
+fn baka_lineup(ram: &[u8]) -> Option<[i32; 3]> {
     const POOL: std::ops::Range<u32> = 0x8008_0000..0x8009_0000;
     let mut out = [None; 3];
     for a in POOL.step_by(4) {
         let h = |off: u32| game_anchors::u16_at(ram, a + off) as i16;
         for (r, &(x, z)) in BAKA_LINEUP_SEATS.iter().enumerate() {
             if out[r].is_none() && h(0x14) == x && h(0x18) == z && h(0x5C) == 1 + 9 * r as i16 {
-                out[r] = Some((
-                    usize::from(game_anchors::u16_at(ram, a + 0x68)) >> 4,
-                    i32::from(h(0x6A)),
-                ));
+                out[r] = Some(i32::from(h(0x68)));
             }
         }
     }
@@ -1011,8 +1001,9 @@ fn run_engine_minigame(
         }
         session.host.world.input.set_pad(0);
         // The player select's lineup clips are the frame's clock: tick on
-        // until the replay's three fighters stand on retail's idle frames
-        // (`baka_lineup`), and take the frame there.
+        // until the replay's three fighters stand on retail's cursors
+        // (`baka_lineup`) less the display lag's passes, and take the frame
+        // there.
         if let Some(lineup) = mg.baka_lineup {
             for _ in 0..BAKA_LINEUP_DEADLINE {
                 let on_frame = session
@@ -1021,18 +1012,11 @@ fn run_engine_minigame(
                     .minigames
                     .baka_fighter
                     .as_ref()
-                    .and_then(|f| {
-                        let (_, clock) = f.select_lineup()?;
-                        Some(lineup.iter().enumerate().all(|(r, &(frame, step))| {
-                            f.roster_idle_header(r).is_some_and(|h| {
-                                legaia_engine_minigames::baka_fighter::lineup_idle_cursor(
-                                    &h,
-                                    step,
-                                    clock + BAKA_DISPLAY_LAG_VSYNCS,
-                                ) >> 4
-                                    == frame as i32
-                            })
-                        }))
+                    .map(|f| {
+                        f.lineup_cursors_after(
+                            crate::retail_compare_battle::DISPLAY_LAG_PASSES as u32,
+                            BAKA_FRAME_STEP,
+                        ) == lineup
                     })
                     .unwrap_or(true);
                 if on_frame {

@@ -915,31 +915,18 @@ impl BakaDuelScene {
             }
         }
         let lineup = fight.select_lineup();
+        let cursors = fight.lineup_cursors_after(0, 0);
         let mut changed = false;
         for (roster, spot) in SELECT_LINEUP.iter().enumerate().take(self.lineup.len()) {
             let range = self.lineup[roster].clone();
-            let (Some((cursor, clock)), Some(asset)) =
+            let (Some((cursor, _)), Some(asset)) =
                 (lineup, assets.fighters.get(roster).and_then(|a| a.as_ref()))
             else {
                 self.collapse(range);
                 continue;
             };
             let rec = asset.first_record;
-            let at = asset
-                .bank
-                .record(rec)
-                .ok()
-                .map(|r| {
-                    let h = legaia_engine_minigames::baka_fighter::ClipHeader::from_record_words(
-                        r.a, r.b, r.flag,
-                    );
-                    legaia_engine_minigames::baka_fighter::lineup_idle_cursor(
-                        &h,
-                        i32::from(r.flag >> 8),
-                        clock,
-                    )
-                })
-                .unwrap_or(0);
+            let at = cursors[roster];
             let [x, y, z] = *spot;
             let origin = [f32::from(x), f32::from(y), f32::from(z)];
             self.pose_range(

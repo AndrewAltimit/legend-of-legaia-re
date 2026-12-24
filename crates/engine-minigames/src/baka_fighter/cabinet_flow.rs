@@ -241,6 +241,35 @@ impl BakaFight {
         })
     }
 
+    /// The lineup's idle clips one frame of `frame_step` on, through the clip
+    /// selector: the frame that spawns the three actors ticks them too, on
+    /// the attract card's step of `1`, and the selector zeroes a cursor at
+    /// the clip's end, so the half frame that first tick leaves is dropped at
+    /// each clip's first wrap.
+    ///
+    /// REF: FUN_800204F8 (`0x800206E4..0x8002071C`)
+    pub(super) fn step_lineup(
+        &self,
+        motion: &mut [crate::baka_duel::FighterMotion; 3],
+        frame_step: i32,
+    ) {
+        for (roster, m) in motion.iter_mut().enumerate() {
+            let clip = self.roster_idle_header(roster);
+            m.step_selector(super::SPAWN_CLIP_RATE, 1, clip, frame_step);
+        }
+    }
+
+    /// The lineup's three clip cursors `+0x68` (sixteenths of a frame)
+    /// `frames` frames of `frame_step` on from the one on screen; `0` frames
+    /// reads that one's own.
+    pub fn lineup_cursors_after(&self, frames: u32, frame_step: i32) -> [i32; 3] {
+        let mut motion = self.select_motion;
+        for _ in 0..frames {
+            self.step_lineup(&mut motion, frame_step);
+        }
+        motion.map(|m| m.cursor)
+    }
+
     /// Roster `roster`'s idle clip header (action `0`), the clip the lineup
     /// stands on in the player select.
     pub fn roster_idle_header(&self, roster: usize) -> Option<super::ClipHeader> {

@@ -245,6 +245,8 @@ The exit state `0x1F4` fades to black on its way out: a full-screen subtractive 
 
 `BakaFight` runs no rule while `baka_cabinet::front_end` holds; it steps the select camera (`baka_duel::SELECT_CAMERA`) and the lineup clock, and `BakaDuelScene` poses the lineup (`SELECT_LINEUP`, the half depth cue as `SELECT_DIM_KEEP`). Every host enters here: the scene host's mode-24 arm boots the fight with `BakaFight::with_attract`, and the minigames page opens the same cabinet (`baka_start_cabinet`). The port keeps Start as its minigame escape everywhere except the attract card, whose own edge reads it.
 
+The three idle clips tick on the frame that spawns them, still on the attract card's step of `1`, so a poll of retail's cursors `+0x68` reads `8`, then `24`, `40` and on by `16` a frame of step `2`. The clip selector zeroes the cursor at the clip's end (`0x800206E4..0x8002071C`), which drops the half frame at each clip's first wrap. The port steps the lineup through the same selector (`BakaFight::step_lineup`). Grade `disassembly` + `capture`.
+
 <a id="the-epilogues-two-draw-gates"></a>
 ### Epilogue draw gates
 

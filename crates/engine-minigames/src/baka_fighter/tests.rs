@@ -1720,19 +1720,31 @@ fn the_all_clear_runs_on_retail_s_drive_word_and_fighter_load() {
     );
 }
 
-/// The player select's lineup against the two retail select states: the
-/// idle clips (17, 15 and 17 frames, double-stepped from the actor step `4`)
-/// stand on frames `(0, 8, 0)` 136 vsyncs after the lineup spawned and on
-/// `(14, 13, 14)` 130 vsyncs later - the clip cursors `+0x68` the states hold
-/// (`0` / `128` / `0`, then `224` / `208` / `224`), over sixteen.
+/// The player select's lineup against retail's cursors `+0x68`, polled each
+/// vsync from the attract card's Start: the frame that spawns the actors
+/// ticks them on a step of `1` (`8`), each later one on `2` (`24`, `40`, ..),
+/// and the wrap drops the half frame, so the cursors the two saves hold `67`
+/// and `132` frames on are whole ones again.
 #[test]
-fn the_lineup_idle_frames_follow_the_select_clock() {
-    let clip = |frames| ClipHeader {
-        frames,
-        double_step: true,
-        n: 1,
+fn the_lineup_idle_clips_drop_their_half_frame_at_the_first_wrap() {
+    let clip = |frames| {
+        let mut h = ClipHeaders::default();
+        h[0] = Some(ClipHeader {
+            frames,
+            double_step: true,
+            n: 1,
+        });
+        h
     };
-    let at = |clock| [17, 15, 17].map(|f| lineup_idle_cursor(&clip(f), 4, clock));
-    assert_eq!(at(136), [0, 128, 0]);
-    assert_eq!(at(266), [224, 208, 224]);
+    let f = fight().with_roster_clip_headers([17, 15, 17].map(clip).to_vec());
+    let mut lineup = Default::default();
+    f.step_lineup(&mut lineup, 1);
+    let mut at = vec![lineup.map(|m: crate::baka_duel::FighterMotion| m.cursor)];
+    for _ in 0..132 {
+        f.step_lineup(&mut lineup, 2);
+        at.push(lineup.map(|m| m.cursor));
+    }
+    assert_eq!(at[..3], [[8; 3], [24; 3], [40; 3]]);
+    assert_eq!(at[67], [256, 112, 256]);
+    assert_eq!(at[132], [208, 192, 208]);
 }

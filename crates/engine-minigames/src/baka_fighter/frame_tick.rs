@@ -308,8 +308,12 @@ impl BakaFight {
         if crate::baka_cabinet::front_end(st) {
             if crate::baka_cabinet::lineup_live(self.cabinet.ran()) {
                 self.select_clock += frame_step;
+                let mut lineup = self.select_motion;
+                self.step_lineup(&mut lineup, frame_step);
+                self.select_motion = lineup;
             } else {
                 self.select_clock = 0;
+                self.select_motion = Default::default();
             }
             return;
         }

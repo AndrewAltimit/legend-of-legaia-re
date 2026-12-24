@@ -230,11 +230,12 @@ rows halved to the 320x224 frame.
   capture's cursor `DAT_801DBF70` once the lineup takes the pad. The lineup's one `rand()` goes
   into a focus id that no fighter carries, so the screen does not depend on it. The `minigame`
   channel adds the state and the cursor. Nothing counts the lineup's age except its idle clips, so
-  the seed reads each fighter's clip cursor `+0x68` and step `+0x6A` (found by its seat and idle
-  clip, `baka_lineup`), and the replay takes its frame where its own lineup
-  (`baka_fighter::lineup_idle_cursor`) is two passes short of them (four vsyncs, two idle frames).
-  With one pass each fighter was a frame ahead of the screen: the outlines and shading changed
-  with no shift of the whole figure. The two select states read `.9945` and `.9946` exact.
+  the seed reads each fighter's clip cursor `+0x68` (found by its seat and idle clip,
+  `baka_lineup`), and the replay takes its frame where its own lineup
+  (`BakaFight::lineup_cursors_after`) is two passes short of them (four vsyncs, two idle frames).
+  The whole cursor is compared, sixteenths included: half a frame off, the outlines and shading
+  change with no shift of the whole figure and the stills read `.95`. Paired whole, they read
+  `.9999` and up.
 
 ### Dance
 
