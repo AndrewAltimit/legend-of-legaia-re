@@ -4313,8 +4313,10 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
 }
 
 /* Phone / narrow tablet: the icon rail folds into the sidebar, and the
-   sidebar becomes an off-canvas drawer. Content then owns the full width. */
-@media (max-width: 880px) {
+   sidebar becomes an off-canvas drawer. Content then owns the full width.
+   A large phone on its side is 900 to 960px wide: beside the sidebar the play
+   page's picture had no room, and its touch pad lay over the page list. */
+@media (max-width: 880px), (max-width: 980px) and (max-height: 500px) {
   .rail { display: none; }
   .app { margin-left: 0; }
   .zone-docs .app, .zone-docs .app.no-toc,
