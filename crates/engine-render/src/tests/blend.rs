@@ -1014,6 +1014,90 @@ fn stage_page_packet(
     m.set_global("v_pkt_n", Val::u(&[q.n]));
 }
 
+/// A clean frame's quad reads its own texels alone on both hosts: a pixel
+/// centre on the quad's edge interpolates to a hair before its first texel or
+/// onto the one past its last.
+#[test]
+fn both_hosts_keep_a_screen_quad_on_its_own_texels() {
+    use super::page_glsl::{es300_to_450, parse_glsl, parse_wgsl, template};
+    use super::shader_eval::{ImageFetch, Machine, Val};
+    use legaia_render_kernels::screen_prim::{
+        FLAG_TEXTURED, PACKET_TEXEL_CLAMP, ScreenVertex, texel_bounds,
+    };
+    let native = parse_wgsl(&crate::shaders::screen_overlay_shader_src());
+    let page = parse_glsl(
+        &es300_to_450(&template(&screen_prim_page_consts(), "FS_SCREEN_PRIM")),
+        naga::ShaderStage::Fragment,
+    );
+    // A 15-bpp page whose texel is its own row in green and column in red.
+    let fetch = || -> Box<ImageFetch> {
+        Box::new(|_, x, y| [0x8000 | (y as u32 & 31) << 5 | (x as u32 & 31), 0, 0, 0])
+    };
+    let quad: Vec<ScreenVertex> = [[8.0, 16.0], [24.0, 16.0], [8.0, 24.0], [24.0, 24.0]]
+        .into_iter()
+        .map(|uv| ScreenVertex {
+            pos: [0.0; 2],
+            uv,
+            cba_tsb: [0, 2 << 7],
+            color: [1.0; 4],
+            flags: FLAG_TEXTURED,
+            depth: 0.0,
+        })
+        .collect();
+    let q = texel_bounds(&quad, PACKET_TEXEL_CLAMP);
+    for (uv, texel) in [
+        ([7.99, 15.99], [8, 16]),
+        ([8.0, 16.0], [8, 16]),
+        ([15.5, 20.5], [15, 20]),
+        ([23.99, 23.99], [23, 23]),
+        ([24.0, 24.0], [23, 23]),
+    ] {
+        let mut m = Machine::new(&native, fetch());
+        m.gradients
+            .insert("uv".into(), (vec![0.2, 0.0], vec![0.0, 0.2]));
+        let f = m.function("fs_opaque");
+        let names = m.struct_member_names(f.arguments[0].ty);
+        let lanes = |v: [u8; 4]| Val::f(&v.map(f32::from));
+        let arg = Val::Struct(
+            names
+                .iter()
+                .map(|n| match n.as_str() {
+                    "clip_pos" => Val::f(&[4.5, 4.5, 1.0, 1.0]),
+                    "uv" => Val::f(&uv),
+                    "cba_tsb" => Val::u(&[0, 2 << 7]),
+                    "color" => Val::f(&[1.0; 4]),
+                    "flags" => Val::u(&[FLAG_TEXTURED]),
+                    "pkt_n" => Val::u(&[q.n]),
+                    "pkt_u" => lanes(q.u),
+                    "pkt_v" => lanes(q.v),
+                    "pkt_r" | "pkt_g" | "pkt_b" => Val::u(&[0; 4]),
+                    n if n.starts_with("pkt_") => Val::f(&[0.0; 4]),
+                    "first_corner" => Val::f(&[1.0]),
+                    other => panic!("unstaged overlay input {other}"),
+                })
+                .collect(),
+        );
+        let window = m.call(f, vec![arg]).expect("no discard").expect("colour");
+
+        let mut m = Machine::new(&page, fetch());
+        m.set_uniform("u_stp_pass", Val::I(vec![0]));
+        m.set_uniform("u_semi_mode", Val::I(vec![-1]));
+        m.set_uniform("u_fb_h", Val::f(&[240.0]));
+        m.set_global("gl_FragCoord", Val::f(&[4.5, 4.5, 0.5, 1.0]));
+        m.set_global("v_uv", Val::f(&uv));
+        m.set_global("v_cba_tsb", Val::u(&[0, 2 << 7]));
+        m.set_global("v_color", Val::f(&[1.0; 4]));
+        m.set_global("v_flags", Val::u(&[FLAG_TEXTURED]));
+        stage_page_packet(&mut m, &q);
+        let main = m.function("main");
+        m.call(main, Vec::new()).expect("no discard");
+        for (host, c) in [("window", window), ("page", m.global("o_color").clone())] {
+            let read = [0, 1].map(|k| (c.floats()[k] * 31.0).round() as i32);
+            assert_eq!(read, texel, "{host} at {uv:?}");
+        }
+    }
+}
+
 /// Both hosts run the GPU's integer interpolation over a screen quad's packet:
 /// the native overlay's `gpu_fragment` (its console arm) and the page's
 /// `gpuFragment` hand the rest of the shader the same texel and colour at every

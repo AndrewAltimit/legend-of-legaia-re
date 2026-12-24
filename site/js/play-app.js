@@ -222,6 +222,13 @@ int packetInterp(ivec3 x, ivec3 y, ivec3 a, ivec2 p) {
 void gpuFragment() {
   g_uv = v_uv;
   g_color = v_color;
+  if (v_pkt_n == 6u) {
+    /* The quad's own texels (screen_prim::texel_bounds): a pixel centre on
+     * its edge must not read the one packed before them. */
+    g_uv = clamp(v_uv, vec2(float(v_pkt_u.x), float(v_pkt_v.x)),
+                 vec2(float(v_pkt_u.y), float(v_pkt_v.y)) + 0.99609375);
+    return;
+  }
   if (v_pkt_n != 4u) return;
   ivec2 p = ivec2(int(gl_FragCoord.x),
                   int(u_flip_y < 0.0 ? gl_FragCoord.y : u_fb_h - gl_FragCoord.y));
@@ -467,6 +474,35 @@ void main() {
     return u8;
   }
 
+  /* Each vertex's quad packet on a clean frame: the first and last texels a
+   * textured quad draws (`screen_prim::texel_bounds`, `n` =
+   * `PACKET_TEXEL_CLAMP`), nothing for an untextured one. */
+  const PACKET_TEXEL_CLAMP = 6;
+  function quadTexelBounds(vertexBytes) {
+    const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
+    const f = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const w = new Uint32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const S = SCREEN_VERTEX_STRIDE >> 2;
+    const quads = Math.floor(f.length / (S * 4));
+    const out = new ArrayBuffer(Math.floor(f.length / S) * QUAD_PACKET_STRIDE);
+    const u8 = new Uint8Array(out), u32 = new Uint32Array(out);
+    const byte = (v) => Math.min(255, Math.max(0, v));
+    for (let q = 0; q < quads; q++) {
+      const at = q * 4 * S, to = q * 4 * QUAD_PACKET_STRIDE;
+      if ((w[at + 10] & 1) === 0) continue;
+      for (let k = 0; k < 2; k++) {
+        const o = at + 2 + k;
+        const lo = Math.floor(Math.min(f[o], f[o + S], f[o + 2 * S], f[o + 3 * S]));
+        const hi = Math.ceil(Math.max(f[o], f[o + S], f[o + 2 * S], f[o + 3 * S])) - 1;
+        u8[to + 16 + k * 4] = byte(lo);
+        u8[to + 17 + k * 4] = byte(Math.max(hi, lo));
+      }
+      u32[(to >> 2) + 9] = PACKET_TEXEL_CLAMP;
+      for (let c = 1; c < 4; c++) u8.copyWithin(to + c * QUAD_PACKET_STRIDE, to, to + QUAD_PACKET_STRIDE);
+    }
+    return u8;
+  }
+
   /* Whether two staged quads (two triangles each, `[x, y]` x 6) share
    * interior: some pair of their triangles with no separating edge normal,
    * projections that only touch counting as separated. A triangle wholly off
@@ -656,11 +692,10 @@ void main() {
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
-      if (this.psxNative) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
-        gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes, gl.drawingBufferWidth), gl.STREAM_DRAW);
-      }
-      if (this.packetsBound !== !!this.psxNative) this._bindPackets(!!this.psxNative);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.psxNative
+        ? quadPackets(vertexBytes, gl.drawingBufferWidth) : quadTexelBounds(vertexBytes), gl.STREAM_DRAW);
+      if (!this.packetsBound) this._bindPackets(true);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       /* As much again past the indices, for the merged runs `_mergeRuns`
        * gathers out of order. */

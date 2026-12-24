@@ -399,8 +399,18 @@ impl Renderer {
                 }
             }
         }
+        if !self.psx_mode.get() {
+            use legaia_render_kernels::screen_prim::{
+                PACKET_TEXEL_BOX, PACKET_TEXEL_CLAMP, texel_bounds,
+            };
+            let kind = if self.layout_is_fractional() {
+                PACKET_TEXEL_BOX
+            } else {
+                PACKET_TEXEL_CLAMP
+            };
+            packets.extend(geo.vertices.chunks(4).map(|q| texel_bounds(q, kind)));
+        }
         if self.layout_is_fractional() && !self.psx_mode.get() {
-            packets.extend(geo.vertices.chunks(4).map(texel_bounds));
             // The nearest texel decides whether a pixel draws at all: one on
             // a boundary reads the same side from both triangles
             // (`texel_tie_nudge`). The bounds above are the quad's own.
@@ -665,32 +675,6 @@ impl Renderer {
             rp.draw_indexed(range, 0, 0..1);
         }
     }
-}
-
-/// The `n` of a packet that carries only a textured quad's texel bounds.
-const PACKET_TEXEL_BOUNDS: u32 = 5;
-
-/// A quad's first and last texels as the packet fields the overlay shader
-/// box-filters inside (`smooth_word`): a stage magnified by an odd fraction
-/// must not blend in the sprite packed beside this one.
-fn texel_bounds(
-    q: &[legaia_render_kernels::screen_prim::ScreenVertex],
-) -> legaia_render_kernels::screen_prim::QuadPacket {
-    let mut p = legaia_render_kernels::screen_prim::QuadPacket::default();
-    if q[0].flags & legaia_render_kernels::screen_prim::FLAG_TEXTURED == 0 {
-        return p;
-    }
-    let span = |axis: usize| {
-        let (lo, hi) = q.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
-            (lo.min(v.uv[axis]), hi.max(v.uv[axis]))
-        });
-        let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
-        [byte(lo.floor()), byte((hi.ceil() - 1.0).max(lo.floor()))]
-    };
-    (p.u[..2]).copy_from_slice(&span(0));
-    (p.v[..2]).copy_from_slice(&span(1));
-    p.n = PACKET_TEXEL_BOUNDS;
-    p
 }
 
 /// The texel offset a composited screen quad samples with under the

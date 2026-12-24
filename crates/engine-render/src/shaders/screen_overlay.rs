@@ -136,6 +136,14 @@ var<private> uv_step: vec2<f32>;
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     uv_step = fwidth(f.uv);
+    if in.pkt_n == 5u || in.pkt_n == 6u {
+        // The quad's own texels (`screen_prim::texel_bounds`): a pixel centre
+        // on its edge must not read the one packed before them.
+        let lo = vec2<f32>(in.pkt_u.x, in.pkt_v.x);
+        let hi = vec2<f32>(in.pkt_u.y, in.pkt_v.y) + 0.99609375;
+        in.uv = clamp(in.uv, lo, hi);
+        return in;
+    }
     if in.pkt_n != 4u {
         return in;
     }

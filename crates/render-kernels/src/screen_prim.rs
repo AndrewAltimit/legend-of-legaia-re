@@ -978,7 +978,43 @@ pub struct QuadPacket {
     pub b: [u8; 4],
     /// `4` for a whole packet, `0` for a quad with none (a corner the
     /// widened view put between pixels): the host's interpolation stands.
+    /// [`PACKET_TEXEL_BOX`] and [`PACKET_TEXEL_CLAMP`] carry only the texels a
+    /// clean frame's quad may read ([`texel_bounds`]).
     pub n: u32,
+}
+
+/// A [`QuadPacket::n`] of texel bounds alone, on a stage magnified by an odd
+/// fraction: the fragment stays inside them and box-filters between them.
+pub const PACKET_TEXEL_BOX: u32 = 5;
+/// A [`QuadPacket::n`] of texel bounds alone: the fragment stays inside them.
+pub const PACKET_TEXEL_CLAMP: u32 = 6;
+
+/// The first and last texels a textured quad draws, as a packet of kind `n`
+/// whose `u` and `v` open with them; an empty packet for an untextured one.
+///
+/// A corner is a whole stage pixel, so at a stage scale such as 4.5 (a window
+/// 1080 lines high) every other one stands on a pixel centre. The fill rule
+/// gives that pixel to the quad and its texel coordinate is the corner's own,
+/// which the interpolation rounds to either side: the texel before the first
+/// is the sprite packed beside this one. A fog sheet read the row above its
+/// wisp cell there, a bright line along the sheet's edge. Whole scales have no
+/// centre on a corner.
+pub fn texel_bounds(quad: &[ScreenVertex], n: u32) -> QuadPacket {
+    let mut p = QuadPacket::default();
+    if quad.first().is_none_or(|v| v.flags & FLAG_TEXTURED == 0) {
+        return p;
+    }
+    let span = |axis: usize| {
+        let (lo, hi) = quad.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
+            (lo.min(v.uv[axis]), hi.max(v.uv[axis]))
+        });
+        let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
+        [byte(lo.floor()), byte((hi.ceil() - 1.0).max(lo.floor()))]
+    };
+    p.u[..2].copy_from_slice(&span(0));
+    p.v[..2].copy_from_slice(&span(1));
+    p.n = n;
+    p
 }
 
 /// Byte stride of a [`QuadPacket`].

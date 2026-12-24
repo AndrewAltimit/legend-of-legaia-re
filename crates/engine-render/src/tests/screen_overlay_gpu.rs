@@ -392,13 +392,24 @@ fn render_frame_with(
             v.pos[1] -= 1.0 / th as f32;
         }
     }
+    render_geometry(h, &geo, &packets, clear)
+}
+
+/// Draw one built overlay with its quads' packets and read the frame back.
+fn render_geometry(
+    h: &Harness,
+    geo: &legaia_render_kernels::screen_prim::OverlayGeometry,
+    packets: &[legaia_render_kernels::screen_prim::QuadPacket],
+    clear: [f64; 4],
+) -> Vec<u8> {
+    let (tw, th) = h.target;
     // Empty geometry -> clear only (an empty buffer slice is invalid).
     let buffers = (!geo.is_empty()).then(|| {
         let vbuf = h
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("test overlay vbuf"),
-                contents: &crate::renderer::overlay_vertices(&geo.vertices, &packets),
+                contents: &crate::renderer::overlay_vertices(&geo.vertices, packets),
                 usage: wgpu::BufferUsages::VERTEX,
             });
         let ibuf = h
@@ -565,6 +576,70 @@ fn a_packet_strip_reads_every_texel_in_turn_on_gpu() {
             }
         }
     }
+}
+
+/// A window 1080 lines high draws a stage pixel 4.5 pixels wide, so a corner
+/// on an odd row stands on a pixel centre. The pixel there reads the quad's own
+/// first row, never the one packed above it in the page: a fog sheet drew that
+/// row as a bright line along its edge.
+#[test]
+fn a_quads_edge_reads_its_own_texels_at_a_fractional_scale_on_gpu() {
+    use legaia_render_kernels::screen_prim::{PACKET_TEXEL_BOX, PACKET_TEXEL_CLAMP, texel_bounds};
+    let Some((device, queue)) = headless_device() else {
+        return;
+    };
+    // A 15bpp page at (512, 0): white, with a dark cell at (32..64, 32..64).
+    let mut vram = psx_tim::Vram::new();
+    vram.write_block(512, 0, 256, 240, &[0xFF; 256 * 240 * 2]);
+    let dark: Vec<u8> = std::iter::repeat_n(0x8421u16.to_le_bytes(), 32 * 32)
+        .flatten()
+        .collect();
+    vram.write_block(512 + 32, 32, 32, 32, &dark);
+    let (sw, sh) = (320u32, 240u32);
+    let h = build_harness_vram(device, queue, &vram, (1440, 1080));
+    // Every pairing of corner parities, upright and mirrored.
+    let prims: Vec<ScreenPrim> = (0..8i16)
+        .map(|k| {
+            let (x, y) = (5 + 38 * k + (k & 1), 11 + 50 * (k / 2) + ((k / 2) & 1));
+            let (u0, u1) = if k & 1 == 0 { (32, 64) } else { (64, 32) };
+            let (v0, v1) = if k & 4 == 0 { (32, 64) } else { (64, 32) };
+            ScreenPrim::Textured(ScreenQuad {
+                xy: [(x, y), (x + 33, y), (x, y + 41), (x + 33, y + 41)],
+                uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
+                clut: 0,
+                tpage: 0x108,
+                color: 0x80_8080,
+                gouraud: None,
+                semi_transparent: false,
+                ot_index: 8,
+                depth: None,
+            })
+        })
+        .collect();
+    let bright = |f: &[u8]| f.as_chunks::<4>().0.iter().filter(|p| p[0] > 64).count();
+    let mut geo = build_geometry(&prims, sw, sh);
+    let bounds = |geo: &legaia_render_kernels::screen_prim::OverlayGeometry, n| {
+        geo.vertices
+            .chunks(4)
+            .map(|q| texel_bounds(q, n))
+            .collect::<Vec<_>>()
+    };
+    let (clamped, boxed) = (
+        bounds(&geo, PACKET_TEXEL_CLAMP),
+        bounds(&geo, PACKET_TEXEL_BOX),
+    );
+    let clear = [0.0, 0.0, 0.0, 1.0];
+    assert_eq!(bright(&render_geometry(&h, &geo, &clamped, clear)), 0);
+    // The rounding step a box-filtered frame puts on its texels.
+    for v in &mut geo.vertices {
+        v.uv = v.uv.map(|t| t - 1.0 / 256.0);
+    }
+    assert!(
+        bright(&render_geometry(&h, &geo, &[], clear)) > 0,
+        "the scene holds no corner on a pixel centre"
+    );
+    assert_eq!(bright(&render_geometry(&h, &geo, &clamped, clear)), 0);
+    assert_eq!(bright(&render_geometry(&h, &geo, &boxed, clear)), 0);
 }
 
 #[test]
