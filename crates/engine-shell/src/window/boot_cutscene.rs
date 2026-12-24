@@ -473,8 +473,19 @@ impl PlayWindowApp {
         if let BootUiState::FieldMenu { sub } = &self.boot_ui {
             let start_closes_menu = sub.is_none();
             // A grid confirm the card screen refused still sounds
-            // (`SaveScreenFlow::blip_edge`).
-            self.fire_menu_cues(self.save_flow.blip_edge(pressed), start_closes_menu);
+            // (`SaveScreenFlow::blip_edge`). Its flags are the card screen's
+            // last tick, so no other screen reads them: a stale silent press
+            // would mute the root list behind a closed Load.
+            let save_open = matches!(
+                sub,
+                Some(legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession::Save(_))
+            );
+            let blip_edge = if save_open {
+                self.save_flow.blip_edge(pressed)
+            } else {
+                pressed
+            };
+            self.fire_menu_cues(blip_edge, start_closes_menu);
         }
 
         let boot_ui_active = match &mut self.boot_ui {
