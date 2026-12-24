@@ -390,7 +390,7 @@ impl<'a> PsxSpu<'a> {
 
     /// Reverb **output depth** `(vLOUT, vROUT)` - SPU registers
     /// `0x1F801D84`/`0x1F801D86`, the wet-signal output volumes libspu's
-    /// `SpuSetReverbDepth` writes. These are *not* part of the 32-register
+    /// `SsUtSetReverbDepth` writes. These are *not* part of the 32-register
     /// preset block ([`Self::reverb_registers`] starts at `0x1F801DC0`), so a
     /// preset match says nothing about how loud the tank is mixed back in.
     /// Signed Q15 in the SPU's usual voice-volume shape. `None` if the

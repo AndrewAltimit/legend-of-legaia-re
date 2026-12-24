@@ -2,11 +2,11 @@
 //!
 //! ## Provenance
 //!
-//! The on-disc art records are not pinned at a fixed stride: the
-//! researcher documented field positions but each record's command
-//! sequence and power-data section both vary in length. We parse what we
-//! can confidently and surface unknowns rather than fabricating a strict
-//! schema.
+//! This follows the external schema's field order, which is not the disc's: a
+//! bank record is a fixed `0xD0` bytes with no action constant in it (the
+//! constant is the record's index plus `0x10`), its stream sources at `+0x0A`
+//! and its action entry at `+0x24`. [`crate::BankRow`] models the bank.
+//! See `docs/formats/art-data.md` § the art record layout.
 //!
 //! Concretely, this module assumes each record begins with:
 //!
@@ -17,9 +17,8 @@
 //!   ...      remainder is parsed lazily; tests pin specific fields
 //! ```
 //!
-//! Until a memory-write watchpoint pins the exact byte layout, the parser
-//! returns a [`ParsedArtRecord`] that captures the bytes we recognised
-//! plus the unconsumed tail for further analysis.
+//! The parser returns a [`ParsedArtRecord`] with the bytes it recognised and
+//! the unconsumed tail.
 
 use serde::{Deserialize, Serialize};
 
@@ -75,9 +74,7 @@ pub struct ParsedArtRecord {
 /// 2. Action constant - single byte, must be in `0x1B..=0x32`.
 /// 3. Animation index - single byte (`anim_index`).
 ///
-/// Everything past field (3) is left in `tail` for callers that have more
-/// detailed knowledge (e.g. parser for a specific PROT entry whose layout
-/// has been pinned via watchpoint).
+/// Everything past field (3) is left in `tail`.
 pub fn parse_record(bytes: &[u8]) -> Result<ParsedArtRecord, ParseError> {
     let mut cur = 0usize;
     // 1. Commands.

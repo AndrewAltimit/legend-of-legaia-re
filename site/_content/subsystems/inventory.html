@@ -140,7 +140,7 @@
 
 <section class="doc-section" id="window">
   <h2>Which window is installed</h2>
-  <p>The code that handles items works between a start slot and an end slot, <code>[start, end)</code>. Window setup (<code>FUN_8004313C</code>) picks the bounds from the party roster: the member count and the first roster id. It is the only function in the executable that writes the three halfwords, from 11 call sites; a writer in an overlay has not been excluded.</p>
+  <p>The code that handles items works between a start slot and an end slot, <code>[start, end)</code>. Window setup (<code>FUN_8004313C</code>) picks the bounds from the party roster: the member count and the first roster id. It is the only function in the executable that writes the three halfwords, from 11 call sites, and a sweep of the overlay images finds only reads.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Party members</th><th>Story flag 20</th><th>First roster member</th><th>Window installed</th></tr></thead>

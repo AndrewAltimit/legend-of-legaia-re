@@ -181,8 +181,6 @@ a purchase from the pond's prize list. Their cues are ported from the disassembl
   per-constant staging inside a replacement queue is not captured.
 - **Field-VM XA seek** (`FUN_80019794`, the zero-duration operand shape) has no
   engine counterpart: the port has no drive to seek.
-- **SPU transfer timing** is not modelled, which is the one-key-on residual on
-  `dolk2_market_noa`.
 - **The direct-key blind spot is empty for battle.** `FUN_80065034`, the one cue
   key-on, has 14 `jal` sites disc-wide: the ring drainer (twice), the emitter arm, and
   the fishing, slot, dance and arena overlays, each documented on its page and ported.

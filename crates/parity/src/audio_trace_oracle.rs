@@ -163,7 +163,7 @@ pub struct AudioTraceFrame {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub reverb_eon: Option<u32>,
     /// Reverb output depth `(vLOUT, vROUT)` - SPU `0x1F801D84`/`0x86`, what
-    /// libspu `SpuSetReverbDepth` writes. Not part of a mode preset.
+    /// libspu `SsUtSetReverbDepth` writes. Not part of a mode preset.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub reverb_depth: Option<(i16, i16)>,
     /// Reverb work-area base in bytes (`mBASE * 8`). The work-area size is

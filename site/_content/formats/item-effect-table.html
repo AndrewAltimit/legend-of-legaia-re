@@ -137,10 +137,10 @@
     </div>
   </details>
   <h4 id="flag-08">Bit <code>0x08</code></h4>
-  <p>Bit <code>0x08</code> is also populated. Its meaning is not established. Its readers are:</p>
+  <p>Bit <code>0x08</code> marks the quest, key and fishing items: the 22 rows of subtypes <code>0x2A..=0x3F</code>, all of them flag <code>0x89</code>, and no other row. Bit <code>0x01</code> beside it is the no-discard bit. Two routines read <code>0x08</code>:</p>
   <ul class="bullets">
-    <li><code>0x800308D8</code> / <code>0x80030BB4</code> - the bag-list builder, gating a consumable into the third menu list at <code>0x801C6420</code>;</li>
-    <li><code>0x801D1164</code> - the sell / info panel, selecting between two glyph ids.</li>
+    <li>the bag-list builder <code>FUN_80030628</code> (<code>0x800308D8</code> / <code>0x80030BB4</code>) puts such an item in the third menu list at <code>0x801C6420</code>, which it appends last;</li>
+    <li>the item-info panel <code>FUN_801D0F1C</code> (<code>0x801D1164..0x801D11B8</code>) takes the scope icon from the class byte when the bit is set (<code>0</code> = the wearer, non-zero = the whole party, which only the Nemesis Gem carries), and from the <code>0x20</code> all-targets bit when it is clear.</li>
   </ul>
   <h4 id="usability-bits-0x04--0x02-where-an-item-may-be-used">Usability bits <code>0x04</code> / <code>0x02</code></h4>
   <ul class="bullets">

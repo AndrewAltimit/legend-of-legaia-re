@@ -674,7 +674,7 @@ fn the_flush_envelope_read_matches_retail() {
         let mut seq = sequencer(&mut cpu, &bank, 0x7F);
         let spu = Spu::new();
         let mut file = gen_file(&mut rng);
-        // Marker `1` only: a `2` calls the reverb release `FUN_8006A7A4`,
+        // Marker `1` only: a `2` calls the noise-voice clear `FUN_8006A7A4`,
         // which the port does not carry (see `voice_choose`).
         for s in &mut file {
             s.rec.held = rng.below(2) == 0;

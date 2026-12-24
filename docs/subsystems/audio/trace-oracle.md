@@ -315,10 +315,10 @@ note-on reaches the KON register. The same holds across the field states cold-bo
 card, the Gobu Gobu battle (`2026`), the title menu (`2065`) and the minigames: the casino floor
 (`2018`), the Baka Fighter duel (`2055`), the dance (`2060`) and the fishing pond (`2017`).
 
-There is one exception: `dolk2_market_noa` reads `358` against `357`. Its odd key-on is
-unexplained. It is not a KON held behind a transfer ([key-on
-deferral](#a-key-on-is-never-deferred)), and the state is listed under [measurement
-threads](../../reference/open-rev-eng-threads.md#measurement--tooling).
+Drake Castle's track (`2021`) reads **`1094` against `1094`** over 2986 vsyncs of
+`dolk2_field_door_hop`. An older census of the same track on `dolk2_market_noa` read `358` against
+`357`; that state runs a patched executable and overlays (`resident_patch` in
+[`scenarios.toml`](../../../scripts/scenarios.toml)), so its count is not a measurement of retail.
 
 ### Sequencer rules the census confirms
 

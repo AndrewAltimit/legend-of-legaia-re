@@ -75,13 +75,12 @@
   </ul>
   <aside class="callout callout-trap">
     <p class="callout-title">Bounds of the <code>0x801F6324</code> read</p>
-    <p>Neither driver bounds the <code>0x801F6324</code> read against its 61 entries. A plain code past <code>0x3C</code> reads into the next table as a "pointer": the schema's <code>0x4C</code> "hit effect" constant lands on the zero word at <code>0x801F6454</code> and stages a part from a NULL record.</p>
-    <p>So <code>0x4C</code> names no sound and no authored effect; the visible hit comes from the in-range codes, the digit spawns and the impact freeze / tint.</p>
+    <p>Neither driver bounds the <code>0x801F6324</code> read against its 61 entries, and no party record holds a plain code past <code>0x3C</code> in its effect run. The external schema's <code>0x1A</code> / <code>0x4C</code> "hit effect" constants are not effect codes: they are cue ids in the sound-cue track at entry <code>+0x54</code>.</p>
   </aside>
   <aside class="callout callout-trap">
     <p class="callout-title"><code>0x801F6418</code></p>
     <p>No battle effect id plays a sound. The table holds only <code>0xB0</code> / <code>0xC0</code> / <code>0xD0</code>, which are VRAM x coordinates outside the <code>0x00..=0x63</code> id space of the <a href="sfx-table.html">sound-effect table</a>. Each is the source x of a 16-entry CLUT row copy at VRAM <code>y = 476</code> - the effect's palette.</p>
-    <p>A party Tactical Art's audio is therefore entirely the <strong>CD-XA</strong> layer: the per-swing cue, the shout pool, and for a Hyper the per-<code>(character, action constant)</code> fanfare fired by <code>FUN_8004AD80</code>.</p>
+    <p>A party Tactical Art's audio has two sources. The strike sounds are the entry's sound-cue track, which <code>FUN_800508DC</code> walks beside the effect script (<code>0x800478E4</code>) into the cue ring <code>FUN_8004FE5C</code>. The voice is the <strong>CD-XA</strong> layer: the shout pool, and for a Hyper the per-<code>(character, action constant)</code> fanfare fired by <code>FUN_8004AD80</code>.</p>
   </aside>
   <details class="disclosure">
     <summary>Provenance: the six readers end in a VRAM copy, and no sound call is in reach</summary>
