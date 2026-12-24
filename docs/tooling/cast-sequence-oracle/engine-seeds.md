@@ -33,6 +33,23 @@ film that records nothing without the pin is recorded again with it, and `engine
 film directory keeps that choice for the next run. The pin is not used for every strike film that
 has one, because the films that reach their gate without it score higher that way.
 
+<a id="the-capture-left-in-the-party-pages"></a>
+
+## The field capture in the party's pages
+
+The battle intro lands the field it captured at VRAM `(320, 256)`, `320 x 232`, and clears four rows
+above it (`FUN_801CE8CC`, `LoadImage` at `0x801CEC4C`;
+[field capture](../../subsystems/battle-stage-camera/intro.md#where-the-capture-lands-in-the-page)).
+The battle's atlases load over it. A party member's covers the left half of its page, so the right
+halves (`x` `352`, `416` and `480`, `32` halfwords each) keep the field for the whole battle. A face
+whose corner texel stands at `u = 128`, or steps to `u = -1`, reads it.
+
+The replay's battle did not begin on the recording's field, so those texels are clear in the port and
+the face loses a pixel. The driver reads the three strips off the recording's own state
+(`state_capture_residue`) and the child stands them ahead of its battle uploads
+(`LEGAIA_SEAT_VRAM_RESIDUE`), so whatever the port uploads there wins. A harness seat. Grade
+`disassembly` + `capture`.
+
 <a id="the-scroller-seeds"></a>
 
 ## Scroller seeds

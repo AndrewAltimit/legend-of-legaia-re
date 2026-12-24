@@ -507,6 +507,37 @@ def state_file(out: Path) -> str | None:
     return sstate if Path(sstate).exists() else None
 
 
+# The right halves of the three party texture pages `(x, y, w, h)`: a character's
+# atlas covers the left half, so they keep the field the battle intro captured
+# to `(320, 256)` (`FUN_801CE8CC`).
+CAPTURE_RESIDUE_RECTS = [(x, 256, 32, 228) for x in (352, 416, 480)]
+
+
+def state_capture_residue(out: Path) -> Path | None:
+    """[`CAPTURE_RESIDUE_RECTS`] off the recording's own state, written as a
+    `LEGAIA_SEAT_VRAM_RESIDUE` file (`x, y, w, h` then the texels, `u16` LE),
+    or `None` when the state cannot be read."""
+    if (sstate := state_file(out)) is None:
+        return None
+    sys.path.insert(0, str(REPO / "scripts" / "pcsx-redux"))
+    import sstate_vram
+    raw = Path(sstate).read_bytes()
+    if raw[:2] == b"\x1f\x8b":
+        raw = sstate_vram.gzip.decompress(raw)
+    at = sstate_vram.find(raw, 0, len(raw), 0)
+    if at is None:
+        return None
+    blob = bytearray()
+    for x, y, w, h in CAPTURE_RESIDUE_RECTS:
+        blob += struct.pack("<4H", x, y, w, h)
+        for row in range(y, y + h):
+            o = at + 2 * (row * 1024 + x)
+            blob += raw[o:o + 2 * w]
+    path = out / "vram_residue.bin"
+    path.write_bytes(blob)
+    return path
+
+
 def state_ram(sstate: str) -> bytes | None:
     """A PCSX-Redux state's main RAM `0x80000000..0x80200000`, or `None` when
     the state cannot be read."""
@@ -2502,6 +2533,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if "LEGAIA_BATTLE_BACKDROP_YAW" in env and (
             yaw := recording_cast_backdrop_yaw(out, a.cast_ram)) is not None:
         env["LEGAIA_BATTLE_BACKDROP_YAW"] = str(yaw)
+    # The field picture the battle intro left in the party's texture pages, which
+    # a corner texel past a character's atlas reads
+    # ([`state_capture_residue`]). A harness seat.
+    if (residue := state_capture_residue(out)) is not None:
+        env["LEGAIA_SEAT_VRAM_RESIDUE"] = str(residue)
     if "LEGAIA_SEAT_VRAM_RECTS" in env:
         env["LEGAIA_SEAT_VRAM_RECTS_UNTIL_ACTION"] = "1"
         # The rects are the state's own instant, the recording's first row:
