@@ -840,6 +840,9 @@ impl PlayWindowApp {
                         m.env,
                     );
                 }
+                if let Some(w) = sc.seat_view_window {
+                    self.session.camera.seat_unset_view_window(w);
+                }
                 if let Some(ladder) = sc.seat_floor_ladder {
                     self.session.host.world.seed_floor_rungs(ladder);
                 }

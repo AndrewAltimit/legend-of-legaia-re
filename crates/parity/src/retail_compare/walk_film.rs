@@ -560,6 +560,9 @@ impl WalkFilm {
         }
         // The floor ladder's oscillators where the state holds them: a rung's
         // phase is time since the scene's install (`bubu1`'s sea and jetties).
+        if let Some(w) = retail.view_window {
+            session.camera.seat_unset_view_window(w);
+        }
         if let Some(ladder) = retail.floor_ladder {
             session.host.world.seed_floor_rungs(ladder);
         }

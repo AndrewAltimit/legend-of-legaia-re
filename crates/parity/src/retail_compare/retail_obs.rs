@@ -1868,6 +1868,12 @@ impl RetailObs {
                 legaia_engine_capture::field_seeds::morph_weights_env(&self.morph_weights),
             ));
         }
+        if let Some(w) = &self.view_window {
+            env.push((
+                "LEGAIA_SEAT_VIEW_WINDOW",
+                legaia_engine_capture::field_seeds::view_window_env(w),
+            ));
+        }
         if let Some(ladder) = &self.floor_ladder {
             env.push((
                 "LEGAIA_SEAT_FLOOR_LADDER",

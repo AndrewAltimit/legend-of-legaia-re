@@ -812,6 +812,9 @@ pub struct ScreenshotConfig {
     /// ladder, written under [`Self::seat_floor_bobs`] on the frame the
     /// capture is taken (`World::seed_floor_rungs`).
     pub seat_floor_ladder: Option<[i16; 16]>,
+    /// `LEGAIA_SEAT_VIEW_WINDOW=<x0:z0:x1:z1>`: a retail state's visible-tile
+    /// window (`Camera::seat_unset_view_window`).
+    pub seat_view_window: Option<[i8; 4]>,
     /// `LEGAIA_SEAT_WINDOW_ACTORS=<fields>`: a retail state's windowed static
     /// objects, whose heights name the ladder they were spawned on, written on
     /// the frame the capture is taken (`World::seed_window_spawn_ladder`).
@@ -2323,6 +2326,9 @@ impl ScreenshotConfig {
             seat_floor_ladder: std::env::var("LEGAIA_SEAT_FLOOR_LADDER")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::floor_ladder_from_env(&v)),
+            seat_view_window: std::env::var("LEGAIA_SEAT_VIEW_WINDOW")
+                .ok()
+                .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
             seat_window_actors: std::env::var("LEGAIA_SEAT_WINDOW_ACTORS")
                 .map(|v| legaia_engine_capture::field_seeds::window_actors_from_env(&v))
                 .unwrap_or_default(),

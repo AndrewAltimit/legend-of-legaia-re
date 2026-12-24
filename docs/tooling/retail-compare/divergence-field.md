@@ -69,6 +69,11 @@ its system record that owns the player's region (`4C 9E`), and an arm without th
 ladder of the region before. The state's sixteen live rungs are therefore written over the
 engine's (`LEGAIA_SEAT_FLOOR_LADDER`, `World::seed_floor_rungs`).
 
+The visible-tile window follows the same rule. A tile in no camera region keeps the window of the
+region the player last walked through, so where no op `0x46` has run since the engine's entry the
+state's own window is seated (`LEGAIA_SEAT_VIEW_WINDOW`, `Camera::seat_unset_view_window`). The
+region flags stay unseated: a region test the engine fails still shows in the `flags` channel.
+
 The windowed static objects stand on an older ladder: the sweep `FUN_801D7B50` fixes each one's
 height when it spawns it, and a door moves the player before the region's record installs the new
 rungs. Each actor's height less its descriptor's own offset names the rung it was spawned on

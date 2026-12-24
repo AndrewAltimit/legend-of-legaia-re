@@ -453,6 +453,17 @@ pub fn floor_ladder_from_env(v: &str) -> Option<[i16; 16]> {
     rungs.try_into().ok()
 }
 
+/// A state's visible-tile window as `LEGAIA_SEAT_VIEW_WINDOW`, `:`-joined.
+pub fn view_window_env(w: &[i8; 4]) -> String {
+    w.map(|b| b.to_string()).join(":")
+}
+
+/// Parse [`view_window_env`]; `None` unless it names four bytes.
+pub fn view_window_from_env(v: &str) -> Option<[i8; 4]> {
+    let w: Vec<i8> = v.split(':').filter_map(|e| e.parse().ok()).collect();
+    w.try_into().ok()
+}
+
 /// One actor of the windowed static-object list: its descriptor (`+0x60`) and
 /// position. Its height names the rung the ladder held when the sweep
 /// (`FUN_801D7B50`) spawned it, which a later `4C 9E` does not move.
@@ -943,6 +954,9 @@ mod morph_weight_seed_tests {
             Some(ladder)
         );
         assert_eq!(floor_ladder_from_env("1:2"), None);
+        let w = [-7, -9, 11, 21];
+        assert_eq!(view_window_from_env(&view_window_env(&w)), Some(w));
+        assert_eq!(view_window_from_env("1:2:3"), None);
         let window = vec![WindowActorSeed {
             descriptor: 104,
             x: 11712,
