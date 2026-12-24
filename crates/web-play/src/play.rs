@@ -367,7 +367,10 @@ pub fn build_field_render(
         .iter()
         .map(|d| field_env::placed_window_key(d, binds.as_ref()))
         .collect();
-    let (terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    let (mut terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    if !is_world_map {
+        field_env::draw_first_objects(&mut terrain, res);
+    }
     let ground = scene
         .walk_heightfield(index)
         .ok()

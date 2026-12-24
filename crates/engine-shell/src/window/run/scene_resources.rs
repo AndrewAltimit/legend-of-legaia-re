@@ -97,5 +97,6 @@ pub(in crate::window) fn build_window_scene_resources(
         Ok(n) => log::info!("play-window: field texture pool underlaid ({n} TIMs)"),
         Err(err) => log::warn!("play-window: field texture pool underlay skipped: {err:#}"),
     }
+    legaia_engine_scene::field_env::lay_cell_meshes(s, &session.host.index, &mut res);
     Ok(res)
 }

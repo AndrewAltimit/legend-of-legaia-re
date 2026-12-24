@@ -197,7 +197,7 @@ pub fn assemble_field_scene_with(
     // menu-glyph atlas the env meshes sample (town01 slots 21/26/74,
     // rikuroa slots 50/51/63) are resident here too.
     let system_ui = index.system_ui_bundle().ok();
-    let (res, _stats) = SceneResources::build_targeted_with_options(
+    let (mut res, _stats) = SceneResources::build_targeted_with_options(
         &scene,
         &shared_refs,
         BuildOptions {
@@ -210,6 +210,7 @@ pub fn assemble_field_scene_with(
     )
     .map_err(|e| format!("{e:#}"))?;
 
+    field_env::lay_cell_meshes(&scene, index, &mut res);
     let env_tmds = field_env::env_pack_tmd_indices(&scene, &res);
     let floor_lut = scene.field_floor_height_lut(index).ok().flatten();
     // World-map scenes draw two sparse walk-frame layers over the continent
@@ -294,7 +295,10 @@ pub fn assemble_field_scene_with(
         let hidden = hidden_records(&scene, index);
         field_env::retain_visible_placed_draws(&mut placements, binds, &hidden);
     }
-    let (terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    let (mut terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    if !is_world_map {
+        field_env::draw_first_objects(&mut terrain, &res);
+    }
     let ground = scene
         .walk_heightfield(index)
         .ok()

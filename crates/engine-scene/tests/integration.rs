@@ -12,6 +12,7 @@ mod ambient_motion_op_census_disc;
 mod battle_hud_subdraw_disc;
 mod battle_stage_boss_transition;
 mod cd_dma_real_prot;
+mod cell_first_object_disc;
 mod coplanar_residual_disc;
 mod dance_marker_floor_disc;
 mod effect_catalog_real;

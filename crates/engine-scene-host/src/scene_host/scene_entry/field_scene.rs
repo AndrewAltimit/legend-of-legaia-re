@@ -1345,6 +1345,9 @@ impl SceneHost {
                         );
                     }
                 }
+                if let Some(scene) = self.scene.as_ref() {
+                    legaia_engine_scene::field_env::lay_cell_meshes(scene, &self.index, &mut res);
+                }
                 // What the frame-cost model counts the scene's frames by
                 // (`World::field_frame_features`).
                 if let Some(scene) = self.scene.as_ref() {
@@ -1700,7 +1703,8 @@ pub fn field_cost_table(
         .into_iter()
         .filter(|p| p.flags & legaia_scene_formats::field_objects::FLAG_PLACED == 0)
         .collect();
-    let (terrain, _) = field_env::resolve_env_draws(&env, &terrain, lut);
+    let (mut terrain, _) = field_env::resolve_env_draws(&env, &terrain, lut);
+    field_env::draw_first_objects(&mut terrain, res);
     let placed = scene
         .field_object_placements(index)
         .ok()

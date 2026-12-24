@@ -277,6 +277,25 @@ are a solid `6 x 6` block at tiles `(40..45, 46..51)`, a ten-cell run along
 (`edteien` has the same shape and the same 400 / 45 split). The port's
 `build_walk_heightfield` gate matches retail's.
 
+<a id="a-decoration-cell-draws-its-meshs-first-object"></a>
+
+## A decoration cell draws its mesh's first object
+
+The decoration pass `FUN_801F7088` makes one draw call per cell. It hands
+`FUN_80043390` the object entry at the model's `+0xC` (`addiu s4, v0, 0xC` at
+`0x801F7818`, `jal` at `0x801F78CC`) and has no loop over the model's object
+count, so any later object of the mesh is never drawn from a cell. A placed
+object is an actor, and its draw walks every object.
+
+Few maps have such a cell. `conc3`'s broken fence at cell `(87, 109)` is a mesh
+of two halves of which retail shows one.
+
+The port keeps the scene's models whole, since a placed object can share a
+mesh with a cell (`conc2`, `retock`). `field_env::lay_cell_meshes` adds a copy cut
+to the first object for each mesh a cell needs one for, and
+`field_env::draw_first_objects` points the cells at the copies. Overworld maps
+and expansion maps are left as they are.
+
 <a id="a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner"></a>
 
 ## Decoration record flag `0x800`
