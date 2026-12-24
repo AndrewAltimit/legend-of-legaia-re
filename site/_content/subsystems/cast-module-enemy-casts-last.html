@@ -33,6 +33,10 @@
   <p><strong>Clip cursor.</strong> Arms 8 and <code>0x0A</code> set the caster's anim node back to frame <code>0x11</code> of the charge clip: <code>lw v1,0x22c(s3)</code> then <code>sh 0x110, 0x68(v1)</code> (<code>0x801F73EC..0x801F73FC</code>, <code>0x801F75F4..0x801F7604</code>).</p>
   <p>From there the clip plays back up into the <code>0x15..0x17</code> loop, so Songi rises out of his crouch on arms 9 and <code>0x0B</code>. The mid-cast film reads <code>.987</code> against <code>.981</code> without the store (arm 9 <code>.997</code> against <code>.852</code>, arm <code>0x0B</code> <code>.998</code> against <code>.813</code>). Grade <code>disassembly</code> (the store), <code>capture</code> (the film).</p>
 
+  <h3 id="seat-order">Seat order</h3>
+  <p>Parts that share an ordering-table entry paint in reverse of the order they were seated, so the order of a run of seats shows. Arm 2 calls the seater ten times, <code>0x801F8514</code> first and the four corner rings <code>0x801F8D44</code>, <code>0x801F8DB4</code>, <code>0x801F8E24</code>, <code>0x801F8E94</code> last (<code>0x801F6DBC..0x801F6EB0</code>).</p>
+  <p>A RAM image of the cast holds the surviving nodes in that order, and its ordering table paints the rings first and the ray tips of <code>0x801F86C4..0x801F87B4</code> over them. The port seats the runs of arms 2 and <code>0x0E</code> in call order. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
   <h3 id="stager-arms">Stager arms</h3>
   <span id="prot-0963-stager"></span>
   <p>Each seat goes through <code>FUN_80050ED4</code> on the caller's <code>+0x24</code> angles at its scale <code>+0x72</code>.</p>

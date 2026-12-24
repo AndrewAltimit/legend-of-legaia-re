@@ -136,12 +136,13 @@ The seated films hold no missing element. What differed was a few pixels a frame
 | `s9F` | A blended sheet drawn once where retail draws it twice | [A `GT4` with an edge-on half is always linked](../renderer/dispatch.md#winding-test) (packets `608` and `609`) |
 | `s9C`, `noaru_songi_genocidal_cannon` | Pixels along thin rays, and one bright or dark pixel at a sliver's end | The comparison's rasteriser: [a colour stepped below zero](../renderer-port/native-target.md#a-colour-stepped-below-zero) |
 | `map01_party_gala_2143_vs_43_37`, `s86` | One pixel of an opaque quad missing | The recording's VRAM: [the intro's capture in a party page](../../tooling/cast-sequence-oracle/engine-seeds.md#the-capture-left-in-the-party-pages) |
+| `noaru_songi_genocidal_cannon` | A ray's tip under a ring it should cover | [The order arm 2 seats its records in](notes-enemy-casts-late.md#seat-order) |
 
-The first two are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
+The first two and the last are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
 
 What is left has these causes, none corrected:
 
 - `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake`: an untextured `G4` of a fading body drawn right after a subtracting ray blends in the ray's mode, and the port gives it the body's ([carried draw mode](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body)).
-- `noaru_songi_genocidal_cannon`: a ray's tip over another blended layer of the same entry. Which of the two is drawn first is not settled.
+- `noaru_songi_genocidal_cannon` and its `__B3` sibling: one pixel at `(175, 53)` or `(165, 68)` on a few frames, one blue step up. Undetermined.
 - `noa_triple_lizard`: the edge pixels of a weapon trail's bands, which draw as screen primitives and do not follow the emulator's walk.
 - `tunnelc_xain_strike__5C`: the recording kept no RAM image at its cast begin. Its sibling film that did is identical on every frame.
