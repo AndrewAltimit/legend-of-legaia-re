@@ -282,6 +282,21 @@ about its own centre on both hosts. It takes only a ring of a single colour that
 covers every corner of the 4:3 picture: anything smaller, tilted or shaded is a
 thing in the scene. Zora's tunnel (Dark Typhoon) is one, and its rim shows at 21:9.
 
+**A tunnel's mouth.** Gimard's fire tunnel and the disc behind Horn are flat rings
+square to the lens, lit at the outer rim, whose rim stands just past the corners of
+the 4:3 picture. A wide view showed the rim at both sides, with nothing beyond it.
+`effect_draws::carry_ring_past_rim` adds a copy of the ring turned inside out about
+that rim, so the texture runs on without a seam; the ring itself is not touched. The
+rim has to be one closed loop round the picture, which leaves out a spray of loose
+shards and any ring that grows across the screen until it has left it.
+
+**Swordie's split sheet.** The cast opens on two opaque grey panels that cut the
+320x224 picture along a slash and fall apart. A wide view showed the battlefield
+beside them, and any clean view showed it on the sixteen lines below them.
+`cast_swordie::swordie_split_margins` carries each panel's outer side and foot on
+past the retail frame, and `swordie_streak_margin` the slash with them. All of it
+stands outside the 320x224 picture, so the retail frame is the same.
+
 **The overworld's sea.** A kingdom's ground ends with its `128 x 128` cells,
 and a 21:9 map display reaches past them at the eastern coast. Where a line's
 outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last

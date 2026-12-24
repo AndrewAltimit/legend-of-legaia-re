@@ -369,9 +369,15 @@ fn compose_screen_packets(
     if let Some(d) = world.swordie_draw() {
         if let Some(c) = d.streak {
             under.extend(legaia_render_kernels::cast_swordie::swordie_streak_prims(c));
+            under.extend(legaia_render_kernels::cast_swordie::swordie_streak_margin(
+                c,
+            ));
         }
         if let Some(p) = d.split {
             under.extend(legaia_render_kernels::cast_swordie::swordie_split_prims(&p));
+            under.extend(legaia_render_kernels::cast_swordie::swordie_split_margins(
+                &p,
+            ));
         }
     }
     // PROT 0916's light bands, additive at the framing depth's entry.

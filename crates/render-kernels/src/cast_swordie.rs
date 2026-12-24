@@ -116,6 +116,73 @@ pub fn swordie_split_prims(panels: &[[i16; 8]; 2]) -> Vec<ScreenPrim> {
         .collect()
 }
 
+/// `a -> b` carried on for `32` rows past `b`, for a side `0xE0` rows tall.
+fn carried(a: (i16, i16), b: (i16, i16)) -> (i16, i16) {
+    let on = |a: i16, b: i16| b.saturating_add(b.saturating_sub(a) / 7);
+    (on(a.0, b.0), on(a.1, b.1))
+}
+
+/// The two panels carried on past the `320x224` retail shows, for a view that
+/// is wider or shows the frame's last `16` lines: each panel's outer side runs
+/// a whole display further out in its own two greys, and its foot runs on
+/// along its two sides. The sheet so covers the whole view and falls away with
+/// its panels. The panels' outer sides stand on or past columns `0` and `320`
+/// and their feet on or past row `224`, so retail's own frame shows none of it.
+pub fn swordie_split_margins(panels: &[[i16; 8]; 2]) -> Vec<ScreenPrim> {
+    const OUT: i16 = 0x140;
+    let sheet = |xy, [a, b, c, d]: [u8; 4]| {
+        g4(
+            xy,
+            [[a; 3], [b; 3], [c; 3], [d; 3]],
+            false,
+            0,
+            SWORDIE_SPLIT_OT,
+        )
+    };
+    let mut out = Vec::with_capacity(4);
+    for ((t, g), (top, bottom, dx)) in panels
+        .iter()
+        .zip(SWORDIE_PANEL_GREYS)
+        .zip([(0, 2, -OUT), (1, 3, OUT)])
+    {
+        let at = |i: usize| (t[2 * i], t[2 * i + 1]);
+        let away = |p: (i16, i16)| (p.0.saturating_add(dx), p.1);
+        let (a, b) = (at(top), at(bottom));
+        // The foot of the side the panel is cut along, and of its outer one.
+        let (l, r) = (carried(at(0), at(2)), carried(at(1), at(3)));
+        out.push(sheet(
+            [a, away(a), b, away(b)],
+            [g[top], g[top], g[bottom], g[bottom]],
+        ));
+        // The outer half of the foot runs out with the side above it.
+        let (l, r) = if dx < 0 { (away(l), r) } else { (l, away(r)) };
+        let (p, q) = if dx < 0 {
+            (away(at(2)), at(3))
+        } else {
+            (at(2), away(at(3)))
+        };
+        out.push(sheet([p, q, l, r], [g[2], g[3], g[2], g[3]]));
+    }
+    out
+}
+
+/// The full-cut streak's foot carried on under [`swordie_split_margins`]'
+/// panels. None while the head still runs down the cut.
+pub fn swordie_streak_margin(c: u32) -> Vec<ScreenPrim> {
+    if c < SWORDIE_STREAK_HEAD_END {
+        return Vec::new();
+    }
+    let mut prims = swordie_streak_prims(c);
+    for p in &mut prims {
+        if let ScreenPrim::Flat(q) = p {
+            // The band is packed foot first.
+            let [b0, b1, a0, a1] = q.xy;
+            q.xy = [carried(a0, b0), carried(a1, b1), b0, b1];
+        }
+    }
+    prims
+}
+
 /// `FUN_801F7DD0` for split counter `c`, in `AddPrim` order.
 pub fn swordie_streak_prims(c: u32) -> Vec<ScreenPrim> {
     let quad = |xy: [(i16, i16); 4]| {
@@ -194,6 +261,40 @@ mod tests {
         let r = flat(&p[1]);
         assert_eq!(r.xy[1], (0x140, 0));
         assert_eq!(r.gouraud.unwrap()[3], [0x60, 0x60, 0x60, 0xFF]);
+    }
+
+    /// The margins continue each panel's outer side and stay off a 4:3 frame.
+    #[test]
+    fn the_margins_continue_the_panels_off_the_display() {
+        for panels in [
+            [
+                [0, 0, 0x80, 0, 0, 0xE0, 0xC0, 0xE0],
+                [0x80, 0, 0x140, 0, 0xC0, 0xE0, 0x140, 0xE0],
+            ],
+            [
+                [-40, 80, 0x58, 40, -20, 0x108, 0xAC, 0xF4],
+                [0xBC, 30, 0x168, 40, 0xD4, 0xEA, 0x168, 0xF4],
+            ],
+        ] {
+            let (p, m) = (swordie_split_prims(&panels), swordie_split_margins(&panels));
+            let (l, r) = (flat(&m[0]), flat(&m[2]));
+            assert_eq!([l.xy[0], l.xy[2]], [flat(&p[0]).xy[0], flat(&p[0]).xy[2]]);
+            assert_eq!([r.xy[0], r.xy[2]], [flat(&p[1]).xy[1], flat(&p[1]).xy[3]]);
+            assert!(l.xy.iter().all(|c| c.0 <= 0));
+            assert!(r.xy.iter().all(|c| c.0 >= 0x140));
+            for foot in [&m[1], &m[3]] {
+                assert!(flat(foot).xy.iter().all(|c| c.1 >= 0xE0));
+            }
+            // The two feet meet along the cut while the panels rest.
+            if panels[0][0] == 0 {
+                assert_eq!(flat(&m[1]).xy[3], flat(&m[3]).xy[2]);
+            }
+        }
+        for c in 0..0x40 {
+            for q in swordie_streak_margin(c) {
+                assert!(flat(&q).xy.iter().all(|c| c.1 >= 0xE0));
+            }
+        }
     }
 
     /// While the head runs, it sits on the cut line `(0x80, 0)..(0xC0,

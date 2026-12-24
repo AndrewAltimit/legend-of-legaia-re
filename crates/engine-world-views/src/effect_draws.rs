@@ -1114,6 +1114,10 @@ pub fn drop_far_bucket_quads(
 /// about its own centre, on its own plane and at its own depth. A disc that
 /// leaves part of the 4:3 picture bare is a thing in the scene and stays.
 ///
+/// A flat ring square to the lens whose lit outer rim stands round the whole
+/// 4:3 picture is a tunnel's mouth, and its wall is carried on past the rim
+/// ([`carry_ring_past_rim`]).
+///
 /// For the clean view: a node on the GTE's placement keeps retail's corners.
 pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen: f32) {
     if widen <= 1.0 {
@@ -1121,14 +1125,15 @@ pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen
     }
     for n in draws.kind4.iter_mut().filter(|n| n.gte.is_none()) {
         let model = n.model;
-        if is_screen_wash(&n.mesh, |p| {
+        let eye = |p: [f32; 3]| {
             cam.eye_point(
                 std::array::from_fn(|i| {
                     model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
                 }),
                 true,
             )
-        }) {
+        };
+        if is_screen_wash(&n.mesh, eye) {
             let count = n.mesh.positions.len() as f32;
             let centre: [f32; 3] =
                 std::array::from_fn(|k| n.mesh.positions.iter().map(|p| p[k]).sum::<f32>() / count);
@@ -1137,7 +1142,158 @@ pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen
             for p in &mut n.mesh.positions {
                 *p = std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * grow);
             }
+        } else {
+            carry_ring_past_rim(&mut n.mesh, eye, widen);
         }
+    }
+}
+
+/// The mesh's corners on the 4:3 picture's axes (origin at its centre), where
+/// it lies square to the lens in front of the eye.
+fn square_to_lens(
+    mesh: &legaia_tmd::mesh::VramMesh,
+    eye: impl Fn([f32; 3]) -> [f32; 3],
+) -> Option<Vec<[f32; 2]>> {
+    let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+    let z = eye(*mesh.positions.first()?)[2];
+    if z <= 0.0 {
+        return None;
+    }
+    mesh.positions
+        .iter()
+        .map(|&p| {
+            let e = eye(p);
+            ((e[2] - z).abs() <= z * 1.0e-3).then(|| [e[0] * h / z, e[1] * h / z])
+        })
+        .collect()
+}
+
+/// The sides of a ring's lit outer rim: the edges one triangle alone holds
+/// whose two corners are lit. A pack mesh repeats its corners per face, so
+/// edges are matched by position.
+fn lit_rim(mesh: &legaia_tmd::mesh::VramMesh, lit: u8) -> Vec<[usize; 2]> {
+    let at = |i: usize| mesh.positions[i].map(f32::to_bits);
+    let mut seen = std::collections::HashMap::new();
+    for t in mesh.indices.as_chunks::<3>().0 {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            let (a, b) = (a as usize, b as usize);
+            let key = if at(a) < at(b) {
+                (at(a), at(b))
+            } else {
+                (at(b), at(a))
+            };
+            seen.entry(key).or_insert(([a, b], 0)).1 += 1;
+        }
+    }
+    let level = |i: usize| mesh.colors[i].into_iter().max().unwrap_or(0);
+    seen.into_values()
+        .filter(|(e, n)| *n == 1 && e.iter().all(|&i| level(i) >= lit - lit / 4))
+        .map(|(e, _)| e)
+        .collect()
+}
+
+/// Carry a flat ring's wall on past its outer rim, for a view `widen` times
+/// the 4:3 one.
+///
+/// Gimard's fire tunnel (PROT 0903 arm 3's rings, seen by arms `4..=6`) is two
+/// rings square to the lens, black at the inner rim and lit at the outer one,
+/// and the outer rim stands just past the corners of the 4:3 picture: a wide
+/// view showed it as the edges of twelve-sided panels at both sides. The copy
+/// is the ring turned inside out about that rim, so the texture runs on
+/// without a seam, in the rim's own colour. The ring itself is not touched.
+///
+/// Only a ring whose rim is lit and stands round the picture is taken. Anything smaller has an edge the game shows.
+fn carry_ring_past_rim(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    eye: impl Fn([f32; 3]) -> [f32; 3],
+    widen: f32,
+) {
+    let Some(at) = square_to_lens(mesh, eye) else {
+        return;
+    };
+    let lit = mesh.colors.iter().flatten().copied().max().unwrap_or(0);
+    let spans = |k: usize, by: f32| at.iter().any(|p| p[k] < -by) && at.iter().any(|p| p[k] > by);
+    if lit < 0x10 || !spans(0, 160.0) || !spans(1, 112.0) {
+        return;
+    }
+    let rim = lit_rim(mesh, lit);
+    if rim.len() < 6 {
+        return;
+    }
+    // Every side counts each of its two corners, and so does its neighbour.
+    let count = 2.0 * rim.len() as f32;
+    let centre: [f32; 3] = std::array::from_fn(|k| {
+        rim.iter()
+            .flatten()
+            .map(|&i| mesh.positions[i][k])
+            .sum::<f32>()
+            / count
+    });
+    let mid: [f32; 2] =
+        std::array::from_fn(|k| rim.iter().flatten().map(|&i| at[i][k]).sum::<f32>() / count);
+    // One closed loop turns once about its middle. A spray of loose shards
+    // round the picture (Vera's entrance, PROT 0905) has as many lit edges,
+    // which turn back and forth.
+    let turned: f32 = rim
+        .iter()
+        .map(|e| {
+            let [a, b] = e.map(|i| (at[i][1] - mid[1]).atan2(at[i][0] - mid[0]));
+            let d = (b - a).abs();
+            d.min(std::f32::consts::TAU - d)
+        })
+        .sum();
+    if (turned - std::f32::consts::TAU).abs() > 0.5 {
+        return;
+    }
+    // How far out a point stands, `1` on the rim: `p = u a + v b` on the side
+    // `a..b` it lies toward, and that side's line is `u + v = 1`.
+    let outward = |p: [f32; 2]| -> f32 {
+        let cross = |a: [f32; 2], b: [f32; 2]| a[0] * b[1] - a[1] * b[0];
+        let from = |q: [f32; 2]| [q[0] - mid[0], q[1] - mid[1]];
+        let p = from(p);
+        let toward = |e: &[usize; 2]| {
+            let (a, b) = (from(at[e[0]]), from(at[e[1]]));
+            let area = cross(a, b);
+            (cross(p, b) / area, cross(a, p) / area)
+        };
+        rim.iter()
+            .map(toward)
+            .max_by(|x, y| x.0.min(x.1).total_cmp(&y.0.min(y.1)))
+            .map_or(f32::INFINITY, |(u, v)| u + v)
+    };
+    // A turning rim's flat sides cross the picture's last few columns at the
+    // corners in retail's own frame, so the test stops short of those.
+    let corners = [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0f32]];
+    if corners
+        .iter()
+        .any(|c| outward([c[0] * 140.0, c[1] * 105.0]) > 1.0)
+    {
+        return;
+    }
+    let out: Vec<f32> = at.iter().map(|&p| outward(p)).collect();
+    let rim_colour = mesh.colors[rim[0][0]];
+    let hole = out.iter().copied().fold(1.0, f32::min);
+    // A disc has no wall to carry on, only a middle.
+    if !(0.1..0.95).contains(&hole) {
+        return;
+    }
+    let stretch = ((widen * 1.25 - 1.0) / (1.0 - hole)).max(1.0);
+    let base = mesh.positions.len() as u32;
+    for (i, t) in out.iter().enumerate() {
+        let to = (1.0 + (1.0 - t) * stretch) / t;
+        let p = mesh.positions[i];
+        mesh.positions
+            .push(std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * to));
+        mesh.colors.push(rim_colour);
+    }
+    mesh.uvs.extend_from_within(..);
+    mesh.cba_tsb.extend_from_within(..);
+    mesh.normals.extend_from_within(..);
+    // Turned inside out, a face keeps its side by winding the other way.
+    let faces = mesh.indices.len() / 3;
+    for f in 0..faces {
+        let [a, b, c] = [0, 1, 2].map(|k| mesh.indices[3 * f + k] + base);
+        mesh.indices.extend([a, c, b]);
     }
 }
 
@@ -1457,6 +1613,72 @@ fn effect_model_draws_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A lit twelve-sided ring round the 4:3 picture grows a wall past its
+    /// rim that covers a wide view, and keeps its own corners; a ring that
+    /// ends inside the picture, a tilted one and one dark at the rim stay.
+    #[test]
+    fn a_tunnel_ring_round_the_picture_is_carried_past_its_rim() {
+        let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+        let ring = |inner: f32, outer: f32, tilt: f32, rim: [u8; 3]| {
+            let mut m = legaia_tmd::mesh::VramMesh::default();
+            for i in 0..12 {
+                let (sin, cos) = (i as f32 * std::f32::consts::TAU / 12.0).sin_cos();
+                for (r, c) in [(inner, [0; 3]), (outer, rim)] {
+                    m.positions.push([r * cos, r * sin, h + tilt * cos]);
+                    m.colors.push(c);
+                    m.uvs.push([0, 0]);
+                    m.cba_tsb.push([0, 0]);
+                    m.normals.push([0.0; 3]);
+                }
+                let (a, b) = (2 * i, 2 * ((i + 1) % 12));
+                m.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
+            }
+            m
+        };
+        let mut m = ring(90.0, 212.0, 0.0, [0x5F; 3]);
+        let (had, faces) = (m.positions.clone(), m.indices.len());
+        carry_ring_past_rim(&mut m, |p| p, 16.0 / 9.0 * 0.75);
+        assert_eq!(m.positions[..had.len()], had[..]);
+        assert_eq!(m.indices.len(), 2 * faces);
+        for (i, p) in m.positions[had.len()..].iter().enumerate() {
+            let r = p[0].hypot(p[1]);
+            // The rim's corners stay on the rim, the inner ones go out past
+            // the wide picture's corners.
+            if i % 2 == 1 {
+                assert!((r - 212.0).abs() < 0.01, "{r}");
+            } else {
+                assert!(r > 245.0 / (std::f32::consts::PI / 12.0).cos(), "{r}");
+            }
+            assert_eq!(m.colors[had.len() + i], [0x5F; 3]);
+        }
+        // The same ring's outer corners as twelve loose shards.
+        let mut shards = ring(212.0, 260.0, 0.0, [0x5F; 3]);
+        shards.colors.fill([0x5F; 3]);
+        shards.indices = (0..12)
+            .flat_map(|i| [2 * i, 2 * i + 1, 2 * i + 1])
+            .collect();
+        for i in 0..12usize {
+            let mut p = shards.positions[2 * i + 1];
+            p[0] += 9.0;
+            shards.positions.push(p);
+            shards.colors.push([0x5F; 3]);
+            shards.uvs.push([0, 0]);
+            shards.cba_tsb.push([0, 0]);
+            shards.normals.push([0.0; 3]);
+            shards.indices[3 * i + 2] = 24 + i as u32;
+        }
+        for mut keeps in [
+            shards,
+            ring(60.0, 120.0, 0.0, [0x5F; 3]),
+            ring(90.0, 212.0, 40.0, [0x5F; 3]),
+            ring(90.0, 212.0, 0.0, [0; 3]),
+        ] {
+            let n = keeps.positions.len();
+            carry_ring_past_rim(&mut keeps, |p| p, 4.0 / 3.0);
+            assert_eq!(keeps.positions.len(), n);
+        }
+    }
 
     /// Four corners past `SZ 0xFFFF` link in the table's last word; one
     /// corner back inside the range does not, and a triangle never does.
