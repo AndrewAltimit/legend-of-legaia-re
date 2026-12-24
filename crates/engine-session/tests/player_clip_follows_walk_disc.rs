@@ -1,9 +1,9 @@
 //! The player's walk clip runs for as long as the pad walks him.
 //!
-//! Three disc-gated checks on the real pad path: the re-poll tiles of Rim
-//! Elm's cliff edge, the field a scripted fight returns to, and a sweep over
-//! every field scene that seats the player on a grid of tiles and walks him
-//! off each one.
+//! Four disc-gated checks on the real pad path: the re-poll tiles of Rim
+//! Elm's cliff edge, the field a scripted fight returns to, a sweep over every
+//! field scene that seats the player on a grid of tiles and walks him off each
+//! one, and a sweep that plays every scripted beat and walks him off its end.
 use std::path::PathBuf;
 
 use legaia_engine_core::world::test_drivers::BattleTestDrivers;
@@ -330,4 +330,170 @@ fn no_scene_walks_the_player_in_the_idle_pose() {
     );
     assert!(scenes > 40 && walked > 5000, "the sweep walked");
     assert!(bad.is_empty(), "walked in the idle pose: {bad:?}");
+}
+
+/// What a beat left the player's walk in.
+enum HandBack {
+    /// The pad never came back, or he could not move.
+    Held,
+    /// He walked with his clip running.
+    Walks,
+    /// He slid.
+    Slides(String),
+}
+
+/// Play `P2[record]` of `scene` to its end, skipping its fights, and walk off.
+fn walk_off_beat(scene: &str, record: usize) -> Option<HandBack> {
+    let mut w = Walk::open(scene)?;
+    w.mash(240);
+    let host = &mut w.s.host;
+    let man = host
+        .scene
+        .as_ref()
+        .and_then(|s| s.field_man_payload(&host.index).ok().flatten())?;
+    let mf = legaia_scene_formats::man_section::parse(&man).ok()?;
+    if !host.world.install_gated_p2_record(&mf, &man, record) {
+        return Some(HandBack::Held);
+    }
+    let (mut fight, mut free) = (0u32, 0);
+    for t in 0..BEAT_TICKS {
+        if w.s.host.world.take_player_rig_change() {
+            w.b = bind_scene_actors(&mut w.s.host);
+        }
+        let world = &mut w.s.host.world;
+        if world.mode == SceneMode::Battle {
+            fight += 1;
+            if fight == 200 {
+                world.begin_battle_end_sequence();
+            }
+            w.frame(0);
+            continue;
+        }
+        fight = 0;
+        let held = world.mode != SceneMode::Field
+            || world.script_context_engages_player()
+            || world.cutscene_timeline_holds_camera()
+            || world
+                .player_actor_slot
+                .is_none_or(|s| world.actors[usize::from(s)].move_state.flags & MOVEMENT_LOCK != 0);
+        free = if held { 0 } else { free + 1 };
+        if free > 40 {
+            break;
+        }
+        w.frame(if held && t % 8 == 0 {
+            PadButton::Cross.mask()
+        } else {
+            0
+        });
+    }
+    if free <= 40 {
+        return Some(HandBack::Held);
+    }
+    w.s.host.world.toggles.live_gameplay_loop = false;
+    let label = w.s.host.world.active_scene_label.clone();
+    let (mut last, mut at) = (w.clip(), w.pos());
+    let (mut frozen, mut idle, mut moved) = (0, 0, 0);
+    for t in 0..240usize {
+        w.frame(DIRS[t / 60].mask());
+        let world = &w.s.host.world;
+        let slot = w.slot();
+        if world.mode != SceneMode::Field
+            || world.active_scene_label != label
+            || world.actors[slot].move_state.flags & MOVEMENT_LOCK != 0
+            || world.script_context_engages_player()
+            || world.locomotion.ledge_hop.is_some()
+        {
+            break;
+        }
+        if !world.clock.game_tick_fired {
+            continue;
+        }
+        let (clip, here) = (w.clip(), w.pos());
+        let walks = here != at;
+        moved += u32::from(walks);
+        frozen = if walks && clip == last { frozen + 1 } else { 0 };
+        idle = if walks && w.idles() { idle + 1 } else { 0 };
+        // The first game frames may still be the script letting go of him.
+        if t >= 8 && (frozen >= 3 || idle >= 3) {
+            return Some(HandBack::Slides(format!(
+                "{scene} P2[{record}] (in {label}, tick {t}): {clip:?} frozen {frozen} idle {idle}, clip word {:#x}",
+                w.clip_word()
+            )));
+        }
+        (last, at) = (clip, here);
+    }
+    Some(if moved > 8 {
+        HandBack::Walks
+    } else {
+        HandBack::Held
+    })
+}
+
+/// The longest beat the sweep plays to its end, in vsyncs.
+const BEAT_TICKS: u32 = 6000;
+
+/// Every scripted beat of every field scene, played on a new game: where it
+/// hands the pad back, the player walks with his clip running.
+///
+/// `LEGAIA_DIAG_HAND_BACK_SCENE=a,b` plays those scenes alone.
+#[test]
+fn no_beat_hands_back_a_sliding_player() {
+    let Some(extracted) = extracted_dir().filter(|_| std::env::var_os("LEGAIA_DISC_BIN").is_some())
+    else {
+        eprintln!("[skip] disc data missing");
+        return;
+    };
+    let index = legaia_engine_scene::scene::ProtIndex::open_extracted(&extracted).expect("index");
+    let only = std::env::var("LEGAIA_DIAG_HAND_BACK_SCENE").ok();
+    let mut jobs = Vec::new();
+    for scene in index.cdname_scene_names() {
+        if legaia_engine_scene::scene::is_world_map_scene(&scene)
+            || only
+                .as_ref()
+                .is_some_and(|o| !o.split(',').any(|s| s == scene))
+        {
+            continue;
+        }
+        let Some(man) = legaia_engine_scene::scene::Scene::load(&index, &scene)
+            .ok()
+            .and_then(|s| s.field_man_payload(&index).ok().flatten())
+        else {
+            continue;
+        };
+        let Ok(mf) = legaia_scene_formats::man_section::parse(&man) else {
+            continue;
+        };
+        jobs.extend((0..mf.partitions[2].len()).map(|r| (scene.clone(), r)));
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out = std::sync::Mutex::new((0u32, 0u32, Vec::new()));
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                while let Some((scene, r)) =
+                    jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let got = walk_off_beat(scene, *r);
+                    let mut out = out.lock().expect("no beat panicked");
+                    match got {
+                        Some(HandBack::Walks) => out.0 += 1,
+                        Some(HandBack::Slides(l)) => out.2.push(l),
+                        _ => out.1 += 1,
+                    }
+                }
+            });
+        }
+    });
+    let (walks, held, mut slides) = out.into_inner().expect("no beat panicked");
+    slides.sort();
+    eprintln!(
+        "[ran] {} beats: {walks} walked off, {held} kept the pad, {} slid",
+        jobs.len(),
+        slides.len()
+    );
+    for l in &slides {
+        eprintln!("{l}");
+    }
+    assert!(only.is_some() || walks > 100, "the sweep walked ({walks})");
+    assert!(slides.is_empty(), "slid after a beat: {slides:#?}");
 }
