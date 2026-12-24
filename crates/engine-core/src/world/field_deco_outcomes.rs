@@ -167,6 +167,34 @@ fn leaf_paths(cued: bool, kind: u8) -> Option<LeafPaths> {
     })
 }
 
+/// The paths of kind `kind`'s leaf in the kingdom overworld's bank (PROT
+/// 0901, `0x801F7644..0x801F8960`), which the dispatcher picks for every
+/// draw while `_DAT_1F800394 & 1` is up (`0x800435C0..0x80043600`), whatever
+/// bank the colour word asks for. The leaves keep the depth-cued field ones'
+/// tests and add the curvature table's screen-Y bend to every corner; the
+/// off-screen test reads the bent corners, the winding the flat ones, and
+/// the loose quad takes its near floor first and the test always.
+fn overworld_leaf_paths(kind: u8) -> Option<LeafPaths> {
+    let p = |wound, near, off, linked, far_sort| LeafPaths {
+        wound,
+        near,
+        off,
+        linked,
+        far_sort,
+    };
+    Some(match kind {
+        12 => p(73, 187, 0, 212, 17),
+        13 => p(97, 227, 0, 252, 25),
+        14 => p(72, 206, 222, 245, 15),
+        15 => p(96, 124, 261, 292, 23),
+        16 => p(67, 197, 213, 236, 17),
+        17 => p(96, 125, 275, 298, 23),
+        18 => p(72, 218, 234, 257, 17),
+        19 => p(96, 129, 259, 320, 23),
+        _ => return None,
+    })
+}
+
 /// A quad kept on its second half's winding over one kept on its first.
 const QUAD_SECOND_HALF_CYCLES: i64 = 6;
 /// A tested kind-`19` quad the near floor drops, over an untested one
@@ -226,6 +254,9 @@ pub struct DecoTransform {
     h: u16,
     ofx: i32,
     ofy: i32,
+    /// The overworld curvature table's build bias on a kingdom overworld,
+    /// whose leaf bank bends every corner.
+    bend: Option<i32>,
 }
 
 impl DecoTransform {
@@ -248,7 +279,20 @@ impl DecoTransform {
             h: view.h,
             ofx: view.ofx,
             ofy: view.ofy,
+            bend: None,
         }
+    }
+
+    /// The transform of a draw through the overworld's leaf bank, its
+    /// curvature table built at `bias` (`None`: the field's banks).
+    pub fn bent(mut self, bias: Option<i16>) -> Self {
+        self.bend = bias.map(i32::from);
+        self
+    }
+
+    /// The draw origin's view depth.
+    pub fn depth(&self) -> i64 {
+        self.tr[2]
     }
 
     /// The transform with the actor's render scale `+0x72` on it
@@ -262,6 +306,40 @@ impl DecoTransform {
             }
         }
         self
+    }
+
+    /// [`Self::new`] for a camera-relative node (`+0x52 & 0x780`,
+    /// `FUN_8001CF50`): its matrix drops the camera's turns and keeps the
+    /// base matrix's scale, so its angles turn it in eye space.
+    pub fn facing(view: &FieldGteView, pos: [i32; 3], angles: [u16; 3]) -> Self {
+        let mut t = Self::new(view, pos, angles);
+        let base = FieldGteView::field_base().m[0][0];
+        let obj = legaia_render_kernels::battle_intro::euler_rot_psx((
+            angles[0] as i16,
+            angles[1] as i16,
+            angles[2] as i16,
+        ));
+        for (row, from) in t.rot.m.iter_mut().zip(obj.m) {
+            for (c, v) in row.iter_mut().zip(from) {
+                *c = ((i64::from(v) * i64::from(base)) >> 12) as _;
+            }
+        }
+        t
+    }
+
+    /// Whether the off-screen test drops a quad of these corners: all four
+    /// outside one edge of the screen.
+    pub fn quad_off_screen(&self, verts: [[i16; 3]; 4]) -> bool {
+        let bend = |sz: i64| {
+            self.bend.map_or(0, |bias| {
+                legaia_render_kernels::overworld_curvature::curvature_at(sz as i32) + bias
+            })
+        };
+        off_test_cycles(verts.map(|v| {
+            let (x, y, sz) = self.project(v);
+            (x, y + bend(sz))
+        }))
+        .1
     }
 
     /// `RTPS` of an object-local vertex: the screen pair and `SZ`.
@@ -315,6 +393,12 @@ pub fn price_prims(
     scratch.clear();
     scratch.extend(verts.iter().map(|&v| t.project(v)));
     let c = &scratch[..];
+    // The overworld's one bank is depth-cued and priced by its own paths.
+    let (cued, far) = if t.bend.is_some() {
+        (true, Some(far.unwrap_or(false)))
+    } else {
+        (cued, far)
+    };
     let nclip = |a: (i32, i32, i64), b: (i32, i32, i64), d: (i32, i32, i64)| -> i32 {
         let (ax, ay, bx, by, cx, cy) = (
             i64::from(a.0),
@@ -348,6 +432,15 @@ pub fn price_prims(
             (true, _) => Leaf::QuadStrict,
         };
         let first = nclip(k[0], k[1], k[2]);
+        // The screen corners the off-screen test reads.
+        let seen: [(i32, i32); 4] = std::array::from_fn(|i| {
+            k.get(i).map_or((0, 0), |x| {
+                let bend = t.bend.map_or(0, |bias| {
+                    legaia_render_kernels::overworld_curvature::curvature_at(x.2 as i32) + bias
+                });
+                (x.0, x.1 + bend)
+            })
+        });
         let faced = match leaf {
             Leaf::Tri => first >= 0,
             Leaf::QuadStrict => first > 0 || nclip(k[1], k[2], k[3]) < 0,
@@ -368,7 +461,7 @@ pub fn price_prims(
             otz < NEAR_FLOOR
         };
         let off = || {
-            let all = |f: &dyn Fn(&(i32, i32, i64)) -> bool| k.iter().all(f);
+            let all = |f: &dyn Fn(&(i32, i32)) -> bool| seen[..n].iter().all(f);
             all(&|x| x.1 < 0)
                 || all(&|x| x.1 >= 0xF0)
                 || all(&|x| x.0 <= 0)
@@ -378,11 +471,13 @@ pub fn price_prims(
             && match leaf {
                 Leaf::Tri => p.kind != 12,
                 Leaf::QuadStrict => p.kind != 13,
-                Leaf::QuadLoose => offtest,
+                Leaf::QuadLoose => offtest || t.bend.is_some(),
             };
+        // Which leaves run the test ahead of the near floor.
+        let test_first = leaf == Leaf::QuadLoose && t.bend.is_none();
         let o = if !faced {
             Outcome::Rejected
-        } else if leaf == Leaf::QuadLoose {
+        } else if test_first {
             if tested && off() {
                 Outcome::RejectedOff
             } else if near {
@@ -401,7 +496,12 @@ pub fn price_prims(
         } else {
             Outcome::Linked
         };
-        let exact = far.and(leaf_paths(cued, p.kind)).map(|l| {
+        let paths = if t.bend.is_some() {
+            overworld_leaf_paths(p.kind)
+        } else {
+            leaf_paths(cued, p.kind)
+        };
+        let exact = far.and(paths).map(|l| {
             if !faced {
                 return l.wound * 10;
             }
@@ -426,8 +526,9 @@ pub fn price_prims(
                     }
                 }
             }
-            // The test runs ahead of the near floor on the loose quad only.
-            let at = |i: usize| (k[i].0, k[i].1);
+            // The test runs ahead of the near floor on the field's loose
+            // quad only.
+            let at = |i: usize| seen[i];
             let corners = if p.quad {
                 [at(0), at(1), at(2), at(3)]
             } else {
@@ -446,11 +547,9 @@ pub fn price_prims(
                     test(&mut c);
                     l.linked
                 }
-                Outcome::Linked if leaf == Leaf::QuadLoose && cued => {
-                    l.linked - LOOSE_QUAD_TEST_CYCLES
-                }
+                Outcome::Linked if test_first && cued => l.linked - LOOSE_QUAD_TEST_CYCLES,
                 Outcome::Linked => l.linked,
-                Outcome::Rejected if leaf == Leaf::QuadLoose && tested => {
+                Outcome::Rejected if test_first && tested => {
                     test(&mut c);
                     l.near + LOOSE_QUAD_TEST_CYCLES
                 }
@@ -697,6 +796,27 @@ mod tests {
         let side = DecoTransform::new(&view(), [600, 0, 400], [0, 0, 0]);
         let (c, _) = price_decoration(&quad(true), &side, true, true, None, &mut scratch);
         assert_eq!(c, 2165);
+    }
+
+    /// A kingdom overworld's leaf bank prices its own paths whatever bank the
+    /// caller names, and its bend moves the corners the off-screen test reads.
+    #[test]
+    fn an_overworld_primitive_costs_its_own_banks_path() {
+        let mut scratch = Vec::new();
+        let paths = overworld_leaf_paths(17).unwrap();
+        let at = |x: i32| DecoTransform::new(&view(), [x, 0, 400], [0, 0, 0]).bent(Some(0));
+        let mut price = |g: &DecoGeom, t: &DecoTransform| {
+            price_decoration(g, t, false, false, None, &mut scratch).0
+        };
+        let back = price(&quad(false), &at(0));
+        assert_eq!(back, 10 * paths.wound);
+        let drawn = price(&quad(true), &at(0));
+        assert!(drawn >= 10 * paths.linked, "{drawn}");
+        let side = price(&quad(true), &at(600));
+        assert!(side > back && side < drawn + 1000, "{side}");
+        // The field's bank prices the same quad differently.
+        let field = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
+        assert_ne!(price(&quad(true), &field), drawn);
     }
 
     /// At render scale `0` every corner lands on the actor's origin, so no

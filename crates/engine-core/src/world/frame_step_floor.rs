@@ -113,7 +113,8 @@ impl World {
         self.field_cost_open_cyclers = (0, 0, 0, 0, 0);
         self.field_cost_open_xa_left = 0;
         self.field_cost_xa_left_open = None;
-        self.field_cost_open_delay = 0;
+        self.field_cost_open_delay_x100 = 0;
+        self.field_cost_exact_x100 = 0;
         self.field_cost_vblanks = 0;
         self.install_field_cost_table(None);
         self.default_arm_scratch = Default::default();

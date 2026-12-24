@@ -540,6 +540,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_EXACT_PATHS",
             &mut toggles.field_cost_exact_paths,
         ),
+        // A kingdom overworld's ground, sweep and leaf bank priced by path
+        // (`WorldToggles::field_cost_overworld_paths`).
+        (
+            "LEGAIA_FIELD_COST_OVERWORLD_PATHS",
+            &mut toggles.field_cost_overworld_paths,
+        ),
         // The actor tick passes by what each entry runs
         // (`WorldToggles::field_cost_tick_paths`).
         (

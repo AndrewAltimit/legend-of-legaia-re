@@ -193,3 +193,10 @@
   <p>A fade's first call costs more. With its counter at zero the stepper allocates its scratch, reads both cells back (<code>StoreImage</code>) and builds each channel's delta before the step, <code>10663..10667</code> cycles a call on the frame <code>uru</code> <code>P2[34]</code>'s record arms its second run of twelve (the state at vsync <code>808</code>), in the tick pass that runs the record's ops. That frame passes the <code>0x2D0</code> rung on retail. <code>WorldToggles::field_cost_clut_fade_arm</code> (on) charges the frame a fade is spawned on the set-up call.</p>
   <p>The emitter&rsquo;s parts there build on the default arm&rsquo;s shape <code>3</code> and cost <code>13177</code> cycles each on retail&rsquo;s draw walk (<code>retail-exec actor-draws</code> at vsync <code>446</code>), <code>715</code> a packet against the plain rings&rsquo; <code>609</code>. Priced so, <code>uru</code> <code>P2[30]</code>&rsquo;s last op goes from <code>9</code> vsyncs early to <code>3</code>.</p>
 </section>
+
+<section class="doc-section" id="path-priced-models">
+  <h2>Models and the overworld by path</h2>
+  <p>A placement&rsquo;s model, a clone and the player are priced primitive by primitive, by the path each leaf takes, at the actor&rsquo;s live render scale and tilt. Outside its objects a drawn model costs its list entry and the set-up <code>FUN_8001B964</code> runs, <code>844</code> cycles together. A model whose flags ask for a drop shadow draws <code>FUN_8001C394</code>&rsquo;s four cells as well, <code>1076</code> more.</p>
+  <p>The kingdom overworlds draw through their own ground emitter and leaf bank in PROT 0901, which bends every corner by the curvature table. <code>field_cost_overworld_paths</code> (on) prices each ground cell by the exit the emitter takes on it, and each primitive by its path through that bank.</p>
+  <p>The price, the opening vblank&rsquo;s score work and the <code>VSync</code> return are carried in hundredths of a hblank until the frame&rsquo;s end is compared with a vblank, because a frame beside a threshold turns on the fraction.</p>
+</section>

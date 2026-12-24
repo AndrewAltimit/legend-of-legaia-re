@@ -947,7 +947,13 @@ recordings under `--cache DIR`:
 [`cutscene-story.txt`](../../scripts/ci/film-sets/cutscene-story.txt) holds the long story scenes.
 A line of a list may end with a pad schedule, which both sides press. `--library` and `--manifest`
 name another save-state library and its manifest, for a state that is not catalogued yet. A list
-other than the set is a measurement and has no baseline.
+other than the set is held to a baseline of its own, named with `--baseline FILE`; without one it is
+a measurement.
+
+A film places the player at `X Z`. `X Z:H` gives a heading too, which also moves the camera's focus
+and opens the map window. A film that starts from a state saved in the frame's prologue
+(`FUN_8001698C`) owes that frame's passes, so the engine opens it one vsync in
+(`RetailObs::frame_owed`).
 
 `--seat step,rand` runs the engine on the recording's own frames, to tell what a mismatch comes
 from:

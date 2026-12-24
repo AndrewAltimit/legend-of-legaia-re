@@ -572,8 +572,8 @@ pub fn placed_cull_gte(
 }
 
 impl FieldFrameFeatures {
-    fn add_morph(&mut self, [calls, copied, verts]: [u32; 3]) {
-        self.morph_calls += calls;
+    fn add_morph(&mut self, [cycles, copied, verts]: [u32; 3]) {
+        self.morph_call_cycles += cycles;
         self.morph_copied += copied;
         self.morph_vertices += verts;
     }
@@ -603,6 +603,9 @@ impl FieldFrameFeatures {
 /// [`World::price_placed_outcomes`].
 struct PlacedOutcomeView<'a> {
     gte: &'a legaia_render_kernels::gte::FieldGteView,
+    /// The curvature table's bias where the draws take the overworld's leaf
+    /// bank.
+    bend: Option<i16>,
     turns: std::collections::HashMap<usize, [u16; 3]>,
     moves: std::collections::HashMap<usize, [i32; 3]>,
     /// The draw keys at a render scale other than `0` and `1.0`, which keep
@@ -659,6 +662,10 @@ pub struct FieldFrameFeatures {
     /// (`FUN_8003F86C` past its screen cull), each a `POLY_FT4` the GPU
     /// fills.
     pub fog_quads: u32,
+    /// The records the last fog walk visited and the half-sheets it kept
+    /// (`FogPool::walked`, `FogPool::kept_halves`).
+    pub fog_walked: u32,
+    pub fog_kept: u32,
     pub parts: u32,
     /// The CLUT-cell cyclers uploading on the frame's tick, and the
     /// non-zero and zero texels of their captures (`FUN_80019D50`).
@@ -741,12 +748,22 @@ pub struct FieldFrameFeatures {
     /// The placements whose meshes the hosts draw this frame (the derived
     /// model's count; [`Self::npcs`] is the fitted model's).
     pub npc_models: u32,
+    /// The models, the player's among them, whose flag word casts the drop
+    /// shadow (`FUN_8001C394`), and the model objects drawn through the
+    /// dispatcher's depth-cued set-up.
+    pub model_shadows: u32,
+    pub cued_objects: u32,
     pub npc_objects: u32,
     /// Of [`Self::npc_objects`], those priced by their draw's path
     /// ([`WorldToggles::field_cost_object_paths`](super::WorldToggles::field_cost_object_paths)),
     /// and what those paths cost, dispatcher draws apart.
     pub npc_path_objects: u32,
     pub npc_object_path_cycles: u32,
+    /// The placement models the walk's static arm draws (draw kind `5`):
+    /// their own path ([`super::field_frame_units::placed_static_arm_cycles`])
+    /// and their objects.
+    pub npc_static_cycles: u32,
+    pub npc_static_objects: u32,
     /// The player's objects by their draw's path, the same way; `None`
     /// prices them at the mean.
     pub player_object_path_cycles: Option<u32>,
@@ -817,6 +834,8 @@ pub struct FieldFrameFeatures {
     pub part_image_moves: u32,
     /// The sprite arm's quads drawn on a scale other than `0x1000`.
     pub sprite_scaled_parts: u32,
+    /// The drawn ones whose quad the leaf's off-screen test drops.
+    pub sprite_off_parts: u32,
     /// Library-mesh parts the walk leaves at its near reject.
     pub mesh_near_parts: u32,
     /// The attached lights (`FUN_801E4470`) by the path of their tick: held
@@ -942,7 +961,7 @@ pub struct FieldFrameFeatures {
     pub mesh_part_cued_kinds: [u32; 12],
     /// The draws' morph substitution: `FUN_8001C604` calls, the vertices
     /// they copy, and the vertices `FUN_8005B038` blends.
-    pub morph_calls: u32,
+    pub morph_call_cycles: u32,
     pub morph_copied: u32,
     pub morph_vertices: u32,
     /// The cycles of the one-off work the frame's tick pass runs: a
@@ -1022,6 +1041,12 @@ pub struct FieldFrameFeatures {
     /// overworld emitter `FUN_801F89B8` walks.
     pub overworld_ground_rows: u32,
     pub overworld_ground_cells: u32,
+    /// Its cells by the path each takes
+    /// (`field_frame_units::overworld_ground_cell_cycles`), and whether the
+    /// sweep's and the actors' draws are priced by path as well
+    /// (`WorldToggles::field_cost_overworld_paths`).
+    pub overworld_ground_cycles: u32,
+    pub overworld_paths: bool,
     /// Charge the frame the interrupts of the vblanks its time spans
     /// ([`WorldToggles::field_cost_irq_count`](super::WorldToggles::field_cost_irq_count))
     /// rather than a share per hblank of work.
@@ -1464,7 +1489,9 @@ impl World {
             f.cycler_zero_texels,
             f.cycler_grey_texels,
         ) = self.field_cost_open_cyclers;
-        let cost = self.field_price(&f) + self.field_cost_offset;
+        let x100 = self.field_price_x100(&f) + i64::from(self.field_cost_offset) * 100;
+        self.field_cost_exact_x100 = x100;
+        let cost = (x100 / 100) as i32;
         // Retail's entry is `max(cpu, gpu of the previous table)`.
         let cost = match self.field_drawn_table_cost {
             Some(gpu) if self.toggles.field_gpu_cost_step => cost.max(i32::from(gpu)),
@@ -1550,10 +1577,8 @@ impl World {
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
         self.clock.pass_wait = Some(
-            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
-                step,
-                cost + self.field_cost_open_delay + self.field_wall_return_offset(cost),
-            ) + wait,
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, self.field_frame_end(cost))
+                + wait,
         );
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
@@ -1683,8 +1708,7 @@ impl World {
         if k == 0 || !spans {
             return;
         }
-        let cost = (i64::from(cost) + extra / 100).clamp(0, 0x7FFF) as i32;
-        self.revise_frame_in_flight(cost);
+        self.revise_frame_in_flight(self.field_cost_x100(cost) + extra);
         self.settle_frame_vblanks();
     }
 
@@ -1744,28 +1768,31 @@ impl World {
         let Some(cost) = self.clock.frame_cost else {
             return;
         };
+        let x100 = self.field_cost_x100(cost);
         let (settled, n) = super::field_frame_units::settle_vblanks(
-            cost,
+            x100,
             self.field_cost_vblanks,
-            self.field_cost_open_delay,
+            self.field_cost_open_delay_x100,
         );
         self.field_cost_vblanks = n;
-        if settled != cost {
+        if settled != x100 {
             self.revise_frame_in_flight(settled);
         }
     }
 
     /// Set the frame in flight's time to `cost`: its length and its ring
     /// sample both take it.
-    fn revise_frame_in_flight(&mut self, cost: i32) {
+    /// `x100`, in hblanks x 100.
+    fn revise_frame_in_flight(&mut self, x100: i64) {
+        let x100 = x100.clamp(0, 0x7FFF * 100);
+        self.field_cost_exact_x100 = x100;
+        let cost = (x100 / 100) as i32;
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
         let wait = u8::from(self.field_cost_vsync_wait);
         self.clock.pass_wait = Some(
-            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
-                step,
-                cost + self.field_cost_open_delay + self.field_wall_return_offset(cost),
-            ) + wait,
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, self.field_frame_end(cost))
+                + wait,
         );
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
@@ -1787,7 +1814,7 @@ impl World {
     /// never reads (`514`, then nothing before `526`).
     ///
     /// REF: FUN_8005FB84, FUN_800173BC
-    fn field_wall_return_offset(&self, cost: i32) -> i32 {
+    fn field_wall_return_offset_x100(&self) -> i64 {
         if !self.toggles.field_cost_wall_from_return || !self.toggles.field_cost_vsync_return {
             return 0;
         }
@@ -1802,8 +1829,28 @@ impl World {
         if self.field_cost_xa_loaded {
             return 0;
         }
-        let x100 = i64::from(cost) * 100 + super::field_frame_units::VSYNC_RETURN_OFFSET_X100;
-        (x100 / 100) as i32 - cost
+        super::field_frame_units::VSYNC_RETURN_OFFSET_X100
+    }
+
+    /// The frame in flight's price in hblanks x 100. The ring samples whole
+    /// hblanks; the frame's own time runs on, so the vblank it ends before
+    /// or after is read off the unrounded price while `cost` is its whole
+    /// part.
+    pub(in crate::world) fn field_cost_x100(&self, cost: i32) -> i64 {
+        if self.field_cost_exact_x100 / 100 == i64::from(cost) {
+            self.field_cost_exact_x100
+        } else {
+            i64::from(cost) * 100
+        }
+    }
+
+    /// Where the frame in flight ends, in hblanks from the vblank it opened
+    /// on: its price, its start's hold and the `VSync` return.
+    fn field_frame_end(&self, cost: i32) -> i32 {
+        let end = self.field_cost_x100(cost)
+            + self.field_cost_open_delay_x100
+            + self.field_wall_return_offset_x100();
+        (end / 100) as i32
     }
 
     /// Hold the game frame just opened for the score's note-ons of the
@@ -1825,7 +1872,7 @@ impl World {
     ///
     /// REF: FUN_80062F98, FUN_80066308, FUN_8005FB84, FUN_800173BC
     pub(in crate::world) fn delay_frame_for_opening_score(&mut self) {
-        self.field_cost_open_delay = 0;
+        self.field_cost_open_delay_x100 = 0;
         let n = self.score_vsync_note_ons;
         let from_return =
             self.toggles.field_cost_wall_from_return && self.toggles.field_cost_vsync_return;
@@ -1852,12 +1899,11 @@ impl World {
         };
         // The fitted figure stood in for the return's offset too; with the
         // length counted from the return the hold is the calc's own price.
-        self.field_cost_open_delay = (extra / 100) as i32;
+        self.field_cost_open_delay_x100 = extra;
         let step = self.clock.frame_step;
-        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(
-            step,
-            cost + self.field_cost_open_delay + self.field_wall_return_offset(cost),
-        ) + u8::from(self.field_cost_vsync_wait);
+        let wall =
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, self.field_frame_end(cost))
+                + u8::from(self.field_cost_vsync_wait);
         self.clock.pass_wait = Some(self.clock.pass_wait.unwrap_or(step).max(wall));
     }
 
@@ -1972,16 +2018,23 @@ impl World {
     /// scale `0` (`0x8001B1A8..0x8001B1E0`). `koin1`'s ten model-162
     /// placements cost `3172..3879` cycles each that way on retail's walk.
     fn field_npc_scale0_static(&self, slot: u8) -> Option<()> {
-        let c = self
-            .field_vm
+        (self.field_npc_static_arm(slot)
+            && self.field_npc_render_scale(usize::from(slot)) == Some(0))
+        .then_some(())
+    }
+
+    /// Whether the draw walk takes placement `slot` through its static arm
+    /// (draw kind `5`) and not the animated renderer.
+    fn field_npc_static_arm(&self, slot: u8) -> bool {
+        self.field_vm
             .channels
             .iter()
-            .find(|c| !c.object_bind && c.placement_index == usize::from(slot))?;
-        // The kind is the one op `0x22` leaves (`5` for move id `0`, else
-        // `1`); every seated actor starts on `5`, and one that holds a move
-        // id is on `1` by the time it draws (`koin1`'s scale-`0` model-157
-        // placements, `+0x5C = 48`, stand on kind `1`).
-        (c.ctx.field_72 == 0 && c.ctx.move_substate == 5 && c.ctx.move_id == 0).then_some(())
+            .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+            // The kind is the one op `0x22` leaves (`5` for move id `0`, else
+            // `1`); every seated actor starts on `5`, and one that holds a
+            // move id is on `1` by the time it draws (`koin1`'s scale-`0`
+            // model-157 placements, `+0x5C = 48`, stand on kind `1`).
+            .is_some_and(|c| c.ctx.move_substate == 5 && c.ctx.move_id == 0)
     }
 
     pub fn field_npc_near_rejected(&self, slot: u8, spawn: (i16, i16)) -> bool {
@@ -2053,10 +2106,15 @@ impl World {
     /// the derived per-unit table under
     /// [`WorldToggles::derived_frame_cost`](super::WorldToggles::derived_frame_cost).
     pub fn field_price(&self, f: &FieldFrameFeatures) -> i32 {
+        (self.field_price_x100(f) / 100) as i32
+    }
+
+    /// [`Self::field_price`] in hblanks x 100, unrounded.
+    fn field_price_x100(&self, f: &FieldFrameFeatures) -> i64 {
         if self.toggles.derived_frame_cost {
-            super::field_frame_units::derived_field_frame_cost(f)
+            super::field_frame_units::derived_field_frame_cost_x100(f)
         } else {
-            field_frame_cost(f)
+            i64::from(field_frame_cost(f)) * 100
         }
     }
 
@@ -2193,7 +2251,9 @@ impl World {
         // off-screen test and the far-corner sort (`0x800433C0..0x800433D8`).
         let mode = word.map_or(0, |w| w.2 >> 24);
         let scale = word.map_or(0x1000, |w| w.1);
-        let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles).scaled(scale);
+        let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles)
+            .scaled(scale)
+            .bent(view.bend);
         let offtest = p.radius != 0 || mode & 0x40 != 0;
         let far = p.far || mode & 0x10 != 0;
         let cued = offtest || far || mode != 0;
@@ -2232,7 +2292,7 @@ impl World {
             b.get(o..o + 4)
                 .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]) as usize)
         };
-        let mut verts = 0u32;
+        let (mut verts, mut records, mut matched) = (0u32, 0u32, 0u32);
         for lane in 0..lanes {
             let Some(entry) = self.vdf_record_bytes(st.anim_block_u8(0x04 + lane)) else {
                 continue;
@@ -2242,16 +2302,24 @@ impl World {
                 let (Some(group), Some(n)) = (word(entry, off), word(entry, off + 8)) else {
                     break;
                 };
+                records += 1;
                 off += 12 + n * 8;
                 if off > entry.len() {
                     break;
                 }
                 if group < usize::from(mesh.objects) {
                     verts += n as u32;
+                    matched += 1;
                 }
             }
         }
-        [u32::from(mesh.objects), u32::from(mesh.verts), verts]
+        let calls = super::field_frame_units::morph_call_cycles(
+            u32::from(mesh.objects),
+            lanes as u32,
+            records,
+            matched,
+        );
+        [calls, u32::from(mesh.verts), verts]
     }
 
     /// The model a script re-staged onto placement `slot`
@@ -2388,13 +2456,18 @@ impl World {
                 std::mem::take(&mut s.scaled),
             )
         };
+        // A kingdom overworld's draws go through PROT 0901's leaf bank, bent
+        // by the curvature table its scene load (or the map display) built.
+        let bend = (table.overworld && self.toggles.field_cost_overworld_paths)
+            .then_some(self.world_map.curve_bias);
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
                     outcome_gte.as_ref().filter(|_| d.view_skip == 0),
                     table.decoration_geoms.get(d.geom as usize),
                 ) {
-                    let t = super::field_deco_outcomes::DecoTransform::new(g, d.pos, d.angles);
+                    let t = super::field_deco_outcomes::DecoTransform::new(g, d.pos, d.angles)
+                        .bent(bend);
                     let (c, k) = super::field_deco_outcomes::price_decoration(
                         geom,
                         &t,
@@ -2409,11 +2482,20 @@ impl World {
                     }
                 }
                 f.decoration_draws += 1;
+                // The overworld's sweep hands the dispatcher a depth-cue
+                // blend past `SZ 0x5000` (`0x801F71F8..0x801F7220`), which
+                // takes the cued set-up as a colour word's top byte does.
+                let cued = d.cued
+                    || bend.is_some()
+                        && outcome_gte.as_ref().is_some_and(|g| {
+                            super::field_deco_outcomes::DecoTransform::new(g, d.pos, [0; 3]).depth()
+                                >= 0x5008
+                        });
                 f.decoration_draw_cycles += super::field_frame_units::decoration_draw_cycles(
                     d.angles,
                     d.view_skip,
                     d.lit > 0,
-                    d.cued,
+                    cued,
                 );
                 f.decoration_prims += u32::from(d.prims);
                 f.decoration_verts += u32::from(d.verts);
@@ -2423,7 +2505,8 @@ impl World {
                 for (k, n) in f.decoration_kinds.iter_mut().zip(d.mesh.kinds) {
                     *k += u32::from(n);
                 }
-            } else if self.toggles.field_cost_cell_branches && !table.overworld {
+            } else if self.toggles.field_cost_cell_branches && (!table.overworld || bend.is_some())
+            {
                 f.decoration_drop_cycles += cells
                     .decoration_drop_cycles(i32::from(d.col), i32::from(d.row), d.radius)
                     .unwrap_or(0);
@@ -2469,6 +2552,30 @@ impl World {
             let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
             f.overworld_ground_rows = rows as u32;
             f.overworld_ground_cells = (cols * rows) as u32;
+            f.overworld_paths = bend.is_some() && outcome_gte.is_some();
+            if let (Some(bias), Some(g)) = (bend, outcome_gte.as_ref()) {
+                let lut = &self.terrain.floor_height_lut;
+                let (c0, r0) = (cells.first[0], cells.first[1]);
+                let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
+                let corner = |col: i32, row: i32| {
+                    let y = table.ground_height(col, row, lut);
+                    let p = g.rtps([at(col), y, at(row)]);
+                    let sz = i32::from(p.sz);
+                    let bend = legaia_render_kernels::overworld_curvature::curvature_at(sz)
+                        + i32::from(bias);
+                    (i32::from(p.sxy.0), i32::from(p.sxy.1) + bend, sz)
+                };
+                let mut cycles = 0i64;
+                for row in r0..r0 + rows {
+                    let mut prev = [corner(c0, row), corner(c0, row + 1)];
+                    for col in c0 + 1..=c0 + cols {
+                        let new = [corner(col, row), corner(col, row + 1)];
+                        cycles += super::field_frame_units::overworld_ground_cell_cycles(prev, new);
+                        prev = new;
+                    }
+                }
+                f.overworld_ground_cycles = cycles as u32;
+            }
         }
         if !table.ground.is_empty() {
             let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
@@ -2515,7 +2622,8 @@ impl World {
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
         scaled.clear();
-        let placed_outcomes_on = self.toggles.field_cost_placed_outcomes && !table.overworld;
+        let placed_outcomes_on =
+            self.toggles.field_cost_placed_outcomes && (!table.overworld || bend.is_some());
         if placed_outcomes_on && outcome_gte.is_some() {
             self.object_scaled_keys_into(&mut scaled);
         }
@@ -2534,6 +2642,7 @@ impl World {
             .filter(|_| placed_outcomes_on)
             .map(|g| PlacedOutcomeView {
                 gte: g,
+                bend,
                 turns: self.object_draw_turns(),
                 moves: self.object_draw_displacements(),
                 scales: &scaled,
@@ -2724,8 +2833,36 @@ impl World {
                 }
                 None => m,
             };
-            f.npc_models += 1;
             f.add_morph(self.field_morph_work(MorphOwner::Placement(slot), m));
+            let render_scale = self
+                .field_npc_render_scale(usize::from(slot))
+                .unwrap_or(0x1000);
+            // A static model goes through the walk's case `5`, not the
+            // animated renderer: its own path and no drop shadow.
+            let static_arm =
+                self.toggles.field_cost_placed_static_arm && self.field_npc_static_arm(slot);
+            if static_arm && let Some(g) = outcome_gte.as_ref() {
+                f.npc_static_cycles += super::field_frame_units::placed_static_arm_cycles(
+                    actor_box_first_on_screen(g, at, 0),
+                    render_scale != 0x1000,
+                    false,
+                );
+                f.npc_static_objects += u32::from(m.objects);
+            } else {
+                f.npc_models += 1;
+            }
+            let flags = self
+                .field_vm
+                .channels
+                .iter()
+                .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                .map_or(0, |c| c.ctx.flags);
+            f.model_shadows += u32::from(
+                !static_arm
+                    && legaia_render_kernels::drop_shadow::casts_shadow(
+                        flags | super::drop_shadow_render::PLACEMENT_CLASS_BIT,
+                    ),
+            );
             // A raised `+0x42` (`lhu s2,0x42(s0)` at `0x8001B9E0`, kept as
             // `s7` at `0x8001BB00`) takes every object of the model through
             // the clip arm: `FUN_8001C204` (`0x8001BC3C`), then the TMD
@@ -2776,6 +2913,7 @@ impl World {
             // (`jal 0x8001BE80` at `0x8001BB20`), whose path the clip's
             // blend gate and the posed angles fix.
             if self.toggles.field_cost_object_paths
+                && !static_arm
                 && let Some(c) = self.npcs.clip_players.get(&slot)
             {
                 c.drawn_pose_into(None, &mut bones);
@@ -2805,6 +2943,7 @@ impl World {
                 && self.field_npc_draw_tint(usize::from(slot)).is_some())
                 || colour & 0xFF00_0000 != 0;
             let bank = if cued {
+                f.cued_objects += u32::from(m.objects);
                 &mut f.npc_cued_kinds
             } else {
                 &mut f.npc_kinds
@@ -2824,11 +2963,15 @@ impl World {
                 // `+0x24..+0x28` angles (`FUN_8001B964`); the engine's
                 // heading reads `0x800` where retail's `+0x26` reads `0`.
                 let yaw = (i32::from(self.npcs.heading(slot)) - 0x800) as u16 & 0xFFF;
+                let (pitch, roll) = self.field_npc_tilt(slot).unwrap_or((0, 0));
+                let (pitch, roll) = (pitch as u16 & 0xFFF, roll as u16 & 0xFFF);
                 let t = super::field_deco_outcomes::DecoTransform::new(
                     g,
                     [x as i32, y as i32, z as i32],
-                    [0, yaw, 0],
-                );
+                    [pitch, yaw, roll],
+                )
+                .scaled(render_scale)
+                .bent(bend);
                 // The mesh as the hosts draw it: cut to its clip's bone
                 // count, each object posed at the live clip (the world's clip
                 // player, `World::run_field_npc_clips`), its vertices moved
@@ -2847,7 +2990,8 @@ impl World {
                 let (c, k) = geom.price(
                     cued,
                     colour & 0x4000_0000 != 0,
-                    None,
+                    (self.toggles.field_cost_exact_paths || bend.is_some())
+                        .then_some(colour & 0x1000_0000 != 0),
                     self.npcs.clip_bones.get(&slot).copied(),
                     &bones,
                     |o, n| {
@@ -2910,7 +3054,11 @@ impl World {
                 // at `0x8001BC80`): a clone past its first tick draws every
                 // primitive through the depth-cued leaves, as a tinted body does.
                 let cued = self.toggles.field_cost_tint_bank && a.physics.focal_envelope != 0;
+                f.model_shadows += u32::from(legaia_render_kernels::drop_shadow::casts_shadow(
+                    a.move_state.flags,
+                ));
                 let bank = if cued {
+                    f.cued_objects += u32::from(m.objects);
                     &mut f.npc_cued_kinds
                 } else {
                     &mut f.npc_kinds
@@ -2945,11 +3093,12 @@ impl World {
                         g,
                         at.map(i32::from),
                         pose.at.map_or([0; 3], |p| [p.pitch, p.yaw, p.roll]),
-                    );
+                    )
+                    .bent(bend);
                     let (c, k) = geom.price(
                         cued,
                         false,
-                        None,
+                        self.toggles.field_cost_exact_paths.then_some(false),
                         match a.clone_of {
                             Some(crate::world::EasedMoveTarget::Placement(slot)) => {
                                 self.npcs.clip_bones.get(&slot).copied()
@@ -3095,13 +3244,30 @@ impl World {
                         [m.world_x, m.world_y, m.world_z].map(f32::from),
                     )
                 });
+        if let Some(a) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .filter(|_| {
+                f.player.is_some()
+                    && !f.player_near_rejected
+                    && !f.player_scale0
+                    && !f.player_clipped
+            })
+        {
+            f.model_shadows += u32::from(legaia_render_kernels::drop_shadow::casts_shadow(
+                a.move_state.flags,
+            ));
+            if f.player_cued {
+                f.cued_objects += f.player.map_or(0, |m| u32::from(m.objects));
+            }
+        }
         // The player's primitives by their leaf outcome at its live
         // pose (the pose its clip emitted this tick, `Actor::pose_frame`),
         // drawn at its position and its `+0x26` heading. A kingdom
         // overworld draws every model through PROT 0901's leaf bank, whose
         // pooled mix prices it.
         if self.toggles.field_cost_actor_outcomes
-            && (f.player_cued || !table.overworld)
+            && (f.player_cued || !table.overworld || bend.is_some())
             && !f.player_clipped
             && !f.player_near_rejected
             && !f.player_scale0
@@ -3124,11 +3290,12 @@ impl World {
                     i32::from(m.world_z),
                 ],
                 [0, yaw, 0],
-            );
+            )
+            .bent(bend);
             let (c, k) = geom.price(
                 f.player_cued,
                 f.player_cued,
-                None,
+                self.toggles.field_cost_exact_paths.then_some(false),
                 None,
                 &pose.bone_outputs,
                 |_, _| None,
@@ -3157,6 +3324,10 @@ impl World {
             0
         };
         // The quads the last walk left.
+        if fog_walks {
+            f.fog_walked = u32::from(self.fog.walked);
+            f.fog_kept = u32::from(self.fog.kept_halves);
+        }
         f.fog_quads = if fog_walks {
             self.fog.quads.len() as u32
         } else {
@@ -3254,6 +3425,22 @@ impl World {
                     }
                     (false, false) => {
                         f.sprite_scaled_parts += u32::from(st.field_72 != 0x1000);
+                        if let Some(g) = outcome_gte.as_ref()
+                            && let Some(q) =
+                                legaia_render_kernels::sprite_arm::sprite_arm_quad(st.field_9e, st)
+                        {
+                            use super::field_deco_outcomes::DecoTransform;
+                            let at = [st.world_x, st.world_y, st.world_z].map(i32::from);
+                            let turn = [st.render_24, st.render_26, st.render_28].map(|a| a as u16);
+                            let t = if st.field_52 & 0x780 != 0 {
+                                DecoTransform::facing(g, at, turn)
+                            } else {
+                                DecoTransform::new(g, at, turn)
+                            }
+                            .scaled(st.field_72)
+                            .bent(bend);
+                            f.sprite_off_parts += u32::from(t.quad_off_screen(q.verts));
+                        }
                     }
                 }
             }
@@ -4164,20 +4351,23 @@ mod tests {
         };
         assert!(w.toggles.field_cost_wall_from_return);
         assert_eq!(open(&mut w, 505, 12), (Some(3), Some(505)));
-        assert_eq!(w.field_cost_open_delay, 27);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 27);
         assert_eq!(open(&mut w, 494, 8), (Some(2), Some(494)));
-        assert_eq!(w.field_cost_open_delay, 18);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 18);
         assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
-        assert_eq!(w.field_cost_open_delay, 0, "a quiet opening holds nothing");
+        assert_eq!(
+            w.field_cost_open_delay_x100, 0,
+            "a quiet opening holds nothing"
+        );
         // The vblank's other events come before the return too.
         w.score_vsync_event_cycles = 16 * 2_238;
         assert_eq!(open(&mut w, 494, 8), (Some(3), Some(494)));
-        assert_eq!(w.field_cost_open_delay, 18 + 16);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 18 + 16);
         w.score_vsync_event_cycles = 0;
         w.toggles.field_cost_wall_from_return = false;
         assert_eq!(open(&mut w, 485, 12), (Some(3), Some(485)));
         assert_eq!(open(&mut w, 481, 8), (Some(2), Some(481)));
-        assert_eq!(w.field_cost_open_delay, 28);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 28);
         w.toggles.field_cost_score_opening = false;
         assert_eq!(open(&mut w, 485, 12), (Some(2), Some(485)));
     }
@@ -4220,12 +4410,9 @@ mod tests {
     #[test]
     fn a_frame_past_the_vblank_from_the_return_runs_a_vsync_longer() {
         let mut w = World::new();
-        assert_eq!(w.field_wall_return_offset(514), 11);
+        assert_eq!(w.field_wall_return_offset_x100(), 1100);
         let wall = |w: &World, step: u8, cost: i32| {
-            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
-                step,
-                cost + w.field_wall_return_offset(cost),
-            )
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, w.field_frame_end(cost))
         };
         assert_eq!(wall(&w, 2, 514), 2);
         assert_eq!(wall(&w, 2, 515), 3);

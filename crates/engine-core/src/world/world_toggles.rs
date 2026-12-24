@@ -720,6 +720,15 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_EXACT_PATHS=0` / `=1` over the default.
     pub field_cost_exact_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price a kingdom overworld's
+    /// (`map01..map03`) frame by path rather than at its states' means: each
+    /// ground cell by the exit `FUN_801F89B8` takes on it, the sweep's cells
+    /// as the field's, and every sweep, placed-object and model primitive
+    /// through PROT 0901's leaf bank with the curvature table's bend. On by
+    /// default; a timing model like [`Self::field_cost_placed_walk`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_OVERWORLD_PATHS=0` / `=1` over the default.
+    pub field_cost_overworld_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the actor tick passes by
     /// what each entry runs, rather than at class means over a count of the
     /// live channels: every script actor and placed object by its cull,
@@ -1605,6 +1614,7 @@ impl WorldToggles {
             field_vram_carry: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
+            field_cost_overworld_paths: true,
             field_cost_tick_paths: true,
             field_cost_hud: true,
             field_cost_box: true,
@@ -1639,7 +1649,7 @@ impl WorldToggles {
             field_cost_placed_live: true,
             field_cost_placed_static_arm: false,
             field_cost_cell_branches: false,
-            field_cost_plain_part_vm: false,
+            field_cost_plain_part_vm: true,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,
             field_cost_wall_from_return: true,

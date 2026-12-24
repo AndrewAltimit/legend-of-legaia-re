@@ -709,7 +709,14 @@ impl WalkFilm {
                 );
             }
         }
-        let hold_first = seat_frame_phase(&mut session.host.world, retail.vsync_phase);
+        // A state saved in the frame's prologue still owes that frame's
+        // passes: that frame opens one vsync into the film.
+        let phase = if retail.frame_owed {
+            u32::from(session.host.world.clock.game_frame_wait()).saturating_sub(1)
+        } else {
+            retail.vsync_phase
+        };
+        let hold_first = seat_frame_phase(&mut session.host.world, phase);
         let g = &mut session.camera.globals.0;
         let c = &retail.camera;
         g[0] = i32::from(c.pitch);

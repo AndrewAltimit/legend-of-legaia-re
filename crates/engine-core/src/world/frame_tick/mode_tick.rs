@@ -521,6 +521,7 @@ impl World {
         self.reprice_field_frame_in_flight();
         self.settle_frame_vblanks();
         self.charge_score_vblank();
+        self.seat_field_pad_sample(false);
         self.stretch_frame_for_xa_start();
         let cadence = match self.seated_frame {
             Some(_) => self.clock.actor_vsync_accum.max(1),
@@ -541,7 +542,7 @@ impl World {
             }
             self.clock.open_costed_game_frame();
             self.delay_frame_for_opening_score();
-            self.seat_field_pad_sample();
+            self.seat_field_pad_sample(true);
         }
         self.clock.game_tick_fired = actor_tick_fired;
         self.clock_clut_walk(runs_master_driver, actor_tick_fired);

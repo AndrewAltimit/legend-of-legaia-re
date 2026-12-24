@@ -43,7 +43,8 @@ Every knob with its effect is in [the knobs pages](knobs.md). This page lists on
 | Toggle | Env | Default | Why | Evidence |
 |---|---|---|---|---|
 | `field_cost_other_measured` | `LEGAIA_FIELD_COST_OTHER_MEASURED` | off | Owner question open; do not re-ask. It lands `garmel`'s pre-Songi box on retail's press but moves `bubu2` `P2[2]`, `conc2` `P2[12]` and `uru` `P2[32]` off retail's steps. | [Derived model](derived-frame-cost.md) |
-| `field_cost_plain_part_vm` | `LEGAIA_FIELD_COST_PLAIN_PART_VM` | off | Its constants come from one scene, and it moves `conc2` `P2[12]` off retail's steps and `uru` `P2[32]` / `P2[34]` further off. | [Derived model](derived-frame-cost.md) |
+| `field_cost_plain_part_vm` | `LEGAIA_FIELD_COST_PLAIN_PART_VM` | on | It prices the child that `uru`'s spawners seat on every other frame. With the models priced by their leaf paths no film leaves retail's steps for it, and `uru` `P2[30]` comes nearer. | [Derived model](derived-frame-cost.md) |
+| `field_cost_overworld_paths` | `LEGAIA_FIELD_COST_OVERWORLD_PATHS` | on | A kingdom overworld's frame is priced by its own leaf bank and ground emitter, not at its states' means. | [Derived model](derived-frame-cost.md#a-kingdom-overworlds-frame) |
 | `field_cost_default_arm_vm` | `LEGAIA_FIELD_COST_DEFAULT_ARM_VM` | on | It prices the parts' own passes, `3.6` hblanks of `uru`'s emitter beat. With the ticks around it priced by their paths it brings `bubu2`, `korb3` and `uru` nearer retail's steps. | [Derived model](derived-frame-cost.md) |
 | `field_cost_box` | `LEGAIA_FIELD_COST_BOX` | on | On together with the actor outcomes, placed outcomes and object paths. Alone it moves no boxed film toward retail. | [Derived model](derived-frame-cost.md) |
 | `field_cost_actor_outcomes` | `LEGAIA_FIELD_COST_ACTOR_OUTCOMES` | on | Without the placed meshes' outcomes, `bubu2` `P2[2]` meets its `AD 17 08` a clip loop late. | [Derived model](derived-frame-cost.md) |

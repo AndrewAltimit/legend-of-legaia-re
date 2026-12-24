@@ -292,6 +292,11 @@ pub struct RetailObs {
     /// on that return, so this says which vsync of retail's frame the state
     /// was saved on - the phase a walk film resumes on.
     pub vsync_phase: u32,
+    /// The state was saved in the frame prologue `FUN_8001698C`, the frame
+    /// handler's first call (`jal` at `0x80025EF4`): none of that frame's
+    /// passes has run, and the film's first vsync runs them all
+    /// ([`Self::seat_frame_owed`]).
+    pub frame_owed: bool,
     /// The scene-change actor's countdown (`gp+0x710`, `0x8007BA28`) when a
     /// state was saved mid-departure: the actor's state 0 writes the screen
     /// byte `0x8007B648 = 0x80`, which reads `0x80` until mode `0x02`.
@@ -842,6 +847,7 @@ impl RetailObs {
             encounter_step_counter: game_anchors::u32_at(ram, 0x8007_B5FC) as i32,
             vsync_phase: game_anchors::u32_at(ram, 0x8007_A894)
                 .wrapping_sub(game_anchors::u32_at(ram, 0x8007_97D4)),
+            frame_owed: false,
             departure_countdown: (game_anchors::u8_at(ram, 0x8007_B648) == 0x80)
                 .then(|| game_anchors::u32_at(ram, 0x8007_BA28) as i32)
                 .filter(|c| (-0x20..=0x46).contains(c)),
@@ -2825,11 +2831,23 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                     retail_fog_displayed(st.main_ram(), obs.frame_table, obs.step_bytes);
             }
             obs.seat_displayed_sidecar(&entry.path, st.main_ram());
+            if obs.vsync_phase == 0
+                && let Ok(cpu) = psx_retail_exec::pcsx_state::PcsxState::from_path(&entry.path)
+            {
+                obs.frame_owed = frame_owed(cpu.pc, cpu.in_isr, cpu.gpr[31]);
+            }
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
         }
     }
+}
+
+/// Whether a state's CPU stands in the frame prologue `FUN_8001698C`
+/// (`0x8001698C..0x80016B6C`) called off the frame handler `FUN_80025EEC`
+/// (`ra` its return, `0x80025EFC`), ahead of every pass of that frame.
+fn frame_owed(pc: u32, in_isr: bool, ra: u32) -> bool {
+    !in_isr && (0x8001_698C..0x8001_6B6C).contains(&pc) && ra == 0x8002_5EFC
 }
 
 /// The screen shake's jitter pair (`*(0x801C6EA4)` `+0x18` / `+0x1C`),
@@ -2859,6 +2877,24 @@ fn rects_overlap(a: (u16, u16, u16, u16), b: (u16, u16, u16, u16)) -> bool {
 #[cfg(test)]
 mod overlap_tests {
     use super::rects_overlap;
+
+    /// Only the frame handler's own prologue call owes the frame's passes.
+    #[test]
+    fn a_state_in_the_frame_prologue_owes_its_frame() {
+        assert!(super::frame_owed(0x8001_6990, false, 0x8002_5EFC));
+        assert!(
+            !super::frame_owed(0x8001_6990, true, 0x8002_5EFC),
+            "in a handler"
+        );
+        assert!(
+            !super::frame_owed(0x8001_6990, false, 0x8002_5F00),
+            "another caller"
+        );
+        assert!(
+            !super::frame_owed(0x8001_6B6C, false, 0x8002_5EFC),
+            "the pacer"
+        );
+    }
 
     /// Genocidal Cannon's retired `(512, 0, 64, 255)` lies inside its live
     /// scroller's `(512, 0, 128, 256)`; rects that only touch share no texel.

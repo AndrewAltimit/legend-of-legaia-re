@@ -604,6 +604,11 @@ pub struct FogPool {
     pub last_dt: u8,
     /// The quads the last render step produced.
     pub quads: Vec<FogQuad>,
+    /// The records the last render step walked, and the half-sheets it kept
+    /// (on screen, or under its visible rows and so not linked): what the
+    /// frame's price counts.
+    pub walked: u16,
+    pub kept_halves: u16,
     /// `_DAT_1F800394 & 1` - the overworld bit. Set on every non-battle
     /// kingdom-overworld state in the save library and clear on every other
     /// state; the spawner's world-map arm keys on it (see [`Self::spawn`]).
@@ -783,6 +788,8 @@ impl FogPool {
             free_top: -1,
             cap: FOG_CAP_DEFAULT,
             live: 0,
+            walked: 0,
+            kept_halves: 0,
             regions: Vec::new(),
             gate: false,
             spawn_cycles: 0,
@@ -821,6 +828,8 @@ impl FogPool {
             };
         }
         self.live = 0;
+        self.walked = 0;
+        self.kept_halves = 0;
         self.pending_dt = 0;
         self.last_dt = 0;
         self.quads.clear();
@@ -1078,6 +1087,7 @@ impl FogPool {
         self.quads.clear();
         self.beside_quads.clear();
         let mut live = 0u16;
+        (self.walked, self.kept_halves) = (0, 0);
         let dt = i32::from(env.dt);
         let [wx0, wz0, wx1, wz1] = env.window.map(|b| i32::from(b) << 7);
         for i in 0..self.records.len() {
@@ -1085,6 +1095,7 @@ impl FogPool {
             if !rec.alive {
                 continue;
             }
+            self.walked += 1;
             // 0x8003F440..0x8003F4C8: pre-update position against the box.
             let sx = rec.x >> 4;
             let sz = rec.z >> 4;
@@ -1132,6 +1143,7 @@ impl FogPool {
                 self.quads.extend(l_quad);
                 self.quads.extend(r_quad);
                 alive = l_alive || r_alive;
+                self.kept_halves += u16::from(l_alive) + u16::from(r_alive);
                 let wide = |dx0, dx1, row| {
                     emit_half_in_view(view, p, dx0, dx1, row, rgb, ow, FOG_MARGIN_EXTRA)
                 };
@@ -1702,6 +1714,7 @@ mod tests {
         }
         // Grey 0x7F * tint 0x80 * bright 0xFF >> 15 = 126.
         assert_eq!(quads[0].rgb, [126; 3]);
+        assert_eq!((pool.walked, pool.kept_halves), (1, 2));
         assert_eq!(pool.live, 1);
         assert!(pool.records[slot].alive);
         // `rand() == 0x7F` seeds rate `(0x7F & 7) + 8 = 15`.

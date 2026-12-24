@@ -8,8 +8,8 @@
 # land on. izumi_revisit and doman_korb2 are arrivals that play no cutscene, so their ops read 0.
 # The headless walk plays no music: the films say nothing about when a track changes.
 # Each line: the film's name, its state, its length in vsyncs, the seat's world X and Z, the
-# record's flat index, and an optional pad schedule (`A-B:BTN`, comma-separated). Retail states only.
-attack_wall town01_attack_eve 12000 3264 5120 114 36-44:UP,60-64:CROSS
+# record's flat index (`Z:H` places with a heading, which opens the map window as well), and an optional pad schedule (`A-B:BTN`, comma-separated). Retail states only.
+attack_wall town01_attack_eve 12000 3264 5120:0 114 36-44:UP,60-64:CROSS
 attack_house town0b_field_door_hop 9000 2240 3392 102 40-160:UP
 bylon_mist bylon_mist_gala_goes_ahead 5000 - - -
 conc3_ceremony conc3_ceremony_plaza 8000 - - -

@@ -201,7 +201,11 @@ pub struct World {
     /// back by: the score's note-ons that vblank keyed
     /// (`World::delay_frame_for_opening_score`). Its wall length counts
     /// them; its ring sample does not.
-    pub field_cost_open_delay: i32,
+    /// In hblanks x 100.
+    pub field_cost_open_delay_x100: i64,
+    /// The frame in flight's price in hblanks x 100, of which the clock's
+    /// `frame_cost` holds the whole part.
+    pub field_cost_exact_x100: i64,
     /// The vblanks the frame in flight's time takes the interrupt of.
     pub field_cost_vblanks: u16,
     /// A harness seat, `None` in play. A film running on a recording's own
@@ -687,7 +691,8 @@ impl World {
             score_blanks: None,
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,
-            field_cost_open_delay: 0,
+            field_cost_open_delay_x100: 0,
+            field_cost_exact_x100: 0,
             field_cost_vblanks: 0,
             seated_frame: None,
             default_arm_scratch: Default::default(),

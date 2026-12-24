@@ -45,6 +45,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("field_cost_other_measured", t.field_cost_other_measured),
         ("field_cost_plain_part_vm", t.field_cost_plain_part_vm),
         ("field_cost_default_arm_vm", t.field_cost_default_arm_vm),
+        ("field_cost_overworld_paths", t.field_cost_overworld_paths),
         ("field_cost_box", t.field_cost_box),
         ("field_cost_actor_outcomes", t.field_cost_actor_outcomes),
         ("field_cost_placed_outcomes", t.field_cost_placed_outcomes),
