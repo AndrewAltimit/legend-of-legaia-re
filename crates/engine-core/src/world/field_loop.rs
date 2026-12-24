@@ -1333,9 +1333,6 @@ impl World {
                 self.field_pc = *pc;
             }
         }
-        // The field-VM borrow has ended; install any scripted encounter the
-        // op 0x34 sub-2 forwarded-PC capture queued this step.
-        self.drain_pending_scripted_encounter();
         Some(res)
     }
 
@@ -2099,16 +2096,6 @@ impl World {
         self.field_vm.system_install_pass = false;
         self.audio.bgm_entry_latch = false;
         self.audio.bgm_field_init_open = false;
-    }
-
-    /// Drain a queued scripted-encounter install (set by the `+0x94`
-    /// forwarded-PC capture host hook) into the active encounter session.
-    /// No-op when nothing is queued. Called by [`Self::step_field`] once the
-    /// field-VM borrow has ended.
-    pub fn drain_pending_scripted_encounter(&mut self) {
-        if let Some(record) = self.encounters.pending_scripted.take() {
-            self.install_scripted_encounter(&record);
-        }
     }
 }
 

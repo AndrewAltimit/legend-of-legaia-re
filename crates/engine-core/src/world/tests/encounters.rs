@@ -102,67 +102,6 @@ fn install_encounter_from_record_registers_and_arms() {
 }
 
 #[test]
-fn install_scripted_encounter_parses_window_and_arms_battle() {
-    let mut world = World::new();
-    world.set_formation_table(
-        legaia_engine_battle::monster_catalog::vanilla_formation_table(),
-        legaia_engine_battle::monster_catalog::vanilla_monster_catalog(),
-    );
-    world.set_active_scene_label("town01");
-    world.mode = SceneMode::Field;
-    world.arm_scripted_encounter(true);
-    // Record window overlaying the arm opcode: [op][op1][op2][count=2][ids..].
-    let window = [0x37u8, 0x00, 0x00, 0x02, 0x4F, 0x50, 0x00, 0x00];
-    let formation_id = world
-        .install_scripted_encounter(&window)
-        .expect("non-empty record installs a formation");
-    // Fire-once: a successful install disarms the carrier flag.
-    assert!(!world.encounters.scripted_armed);
-    // Formation registered with the window's two ids.
-    let formation = world
-        .tables
-        .formation_table
-        .formation(formation_id)
-        .expect("formation registered");
-    assert_eq!(formation.slots.len(), 2);
-    assert_eq!(formation.slots[0].monster_id, 0x4F);
-    assert_eq!(formation.slots[1].monster_id, 0x50);
-    // Session installed at the forced-high rate.
-    assert_eq!(
-        world
-            .encounters
-            .session
-            .as_ref()
-            .unwrap()
-            .tracker()
-            .table()
-            .trigger_rate_q8,
-        0xFF
-    );
-    // Event surfaced for engine visibility.
-    assert!(world.pending_field_events.iter().any(|e| matches!(
-        e,
-        FieldEvent::ScriptedEncounter { record } if record == &window
-    )));
-    // The very next field step flips Field -> a triggered encounter.
-    assert!(
-        world.on_field_step(),
-        "forced-rate roll triggers the battle"
-    );
-}
-
-#[test]
-fn install_scripted_encounter_empty_or_short_window_returns_none() {
-    let mut world = World::new();
-    world.set_active_scene_label("town01");
-    // count = 0 -> empty record -> no install.
-    assert_eq!(world.install_scripted_encounter(&[0, 0, 0, 0]), None);
-    assert!(world.encounters.session.is_none());
-    // Too short to even hold the count byte -> parse fails.
-    assert_eq!(world.install_scripted_encounter(&[0, 0]), None);
-}
-
-#[test]
 fn seed_party_battle_stats_folds_live_stats_and_equipment() {
     use legaia_engine_battle::battle_stats::{EquipmentTable, ItemModifier};
     use legaia_save::EquipmentSlots;
@@ -348,24 +287,6 @@ fn seed_party_battle_stats_leaves_a_synthetic_mp_ceiling_alone() {
 }
 
 #[test]
-fn drain_pending_scripted_encounter_only_when_queued() {
-    let mut world = World::new();
-    world.set_formation_table(
-        legaia_engine_battle::monster_catalog::vanilla_formation_table(),
-        legaia_engine_battle::monster_catalog::vanilla_monster_catalog(),
-    );
-    world.set_active_scene_label("town01");
-    // Nothing queued -> no-op.
-    world.drain_pending_scripted_encounter();
-    assert!(world.encounters.session.is_none());
-    // Queue a window (as the armed forwarded-PC hook would) and drain.
-    world.encounters.pending_scripted = Some(vec![0, 0, 0, 1, 0x12, 0, 0, 0]);
-    world.drain_pending_scripted_encounter();
-    assert!(world.encounters.pending_scripted.is_none());
-    assert!(world.encounters.session.is_some());
-}
-
-#[test]
 fn install_encounter_from_record_empty_returns_none() {
     use legaia_scene_formats::encounter_record::EncounterRecord;
     let mut world = World::new();
@@ -535,7 +456,6 @@ fn begin_new_game_clears_state_and_enters_field() {
     world.flags.story_flag_bits = vec![1, 2, 3];
     world.party.money = 4242;
     world.party.inventory.insert(0x10, 5);
-    world.encounters.scripted_armed = true;
     world.game_over = true;
     world.clock.play_time_seconds = 9999;
 
@@ -548,7 +468,6 @@ fn begin_new_game_clears_state_and_enters_field() {
     // New-game gold is the retail constant (FUN_80034A6C), not zero.
     assert_eq!(world.party.money, NEW_GAME_STARTING_GOLD);
     assert!(world.party.inventory.is_empty());
-    assert!(!world.encounters.scripted_armed);
     assert!(world.encounters.session.is_none());
     assert!(!world.game_over);
     assert_eq!(world.clock.play_time_seconds, 0);

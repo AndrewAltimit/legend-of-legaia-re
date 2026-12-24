@@ -52,7 +52,6 @@ flowchart TD
     MAN["Scene MAN, section 0<br/>formation + condition + region tables"]
     ROLL["Random roll FUN_801D9E1C<br/>region AABB + step counter"]
     SCR["Scripted arm<br/>field-VM op 3E FF row"]
-    INL["Inline arm<br/>halt-acquire ops 0x37 / 0x41 ..."]
     PTR["actor +0x94<br/>record pointer"]
     TICK["Entity tick FUN_801DA51C<br/>confirm state"]
     CELL["Formation cell 0x8007BD0C..0F"]
@@ -61,7 +60,6 @@ flowchart TD
     MAN --> SCR
     ROLL -->|"row address, flag 0x80000"| PTR
     SCR -->|"row address"| PTR
-    INL -->|"opcode pointer, flag 0x400"| PTR
     PTR --> TICK
     TICK -->|"count + ids"| CELL
     TICK -->|"record +0 non-zero"| FLAG
@@ -73,25 +71,23 @@ flowchart TD
 - [Confidence](#confidence)
 - [Layout](#layout)
 - [Reader](#reader)
-- [Writer (record-pointer install)](#writer-record-pointer-install)
+- [Halts that write the same slot](#writer-record-pointer-install)
 - [Formation cell and battle-data variant selector](#formation-cell--battle-data-variant-selector)
 - [Scripted-battle id path (`FUN_8005567c`)](#scripted-battle-id-path-fun_8005567c)
 - [Random-encounter trigger path](#random-encounter-trigger-path)
 - [The MAN header and section chain](#the-man-header-and-section-chain)
 - [MAN section 3: camera regions](#man-section-3-the-camera-region-table)
-- [Open points](#what-this-doesnt-tell-us)
 - [Random and scripted formations](#random-vs-scripted-formations-the-man-encounter-section)
 - [Files referencing this format](#files-referencing-this-format)
 
 ## Confidence
 
-Confirmed (record shape, reader, install paths, section 0 tables, camera-region table) - Inferred (per-opcode header bytes of the inline arm).
+Confirmed (record shape, reader, install paths, section 0 tables, camera-region table).
 
 - The reader (`FUN_801DA51C` body at `0x801DA5F8..0x801DA678`) is decoded instruction by instruction.
-- Three arms install the pointer: the random roll, the scripted `3E FF <row>` op, and the field VM's halt-acquire opcodes (`0x37`/`0x41`, `0x38`, `0x43`, `0x47`, `0x4C`). The first two point at a MAN formation row. The third stores the current opcode pointer (`s0 = bytecode + pc`), so its "record" is the bytes overlaying the install opcode itself.
-- How each halt-acquire opcode packs its own bytes into `+0x0..+0x2` varies per opcode and is decoded case by case in [`subsystems/script-vm.md`](../subsystems/script-vm.md).
+- Two paths install the pointer: the random roll and the scripted `3E FF <row>` op. Both point it at a MAN formation row.
 
-The carriers are the per-scene field-VM script bundles ([`scene-v12-table.md`](scene-v12-table.md) sister pairs and [`scene-bundles.md`](scene-bundles.md) `scene_event_scripts`) and the scene MAN.
+The only carrier is section 0 of the scene MAN.
 
 ## Layout
 
@@ -148,10 +144,7 @@ Then it clears the cell and copies the ids:
 
 After the copy the reader clears `entity[+0x94]` and advances the entity's 5-state machine (`entity[+0x8A]++`), so the copy fires exactly once per arm.
 
-What `record[+0]` holds depends on the arm:
-
-- An **inline-script** arm points `+0x94` at the install opcode, so `record[+0]` is that opcode. It is never zero, and the bit is always raised.
-- The **`3E FF <row>`** arm and the **random roll** point `+0x94` at a MAN formation row (`ctrl[+0x20] + 1 + row * ctrl[+0x5D]`), so the predicate is authored per row. Retail's boss rows are the rows with a non-zero byte, with one late-game exception - `deene` row 11 (Lapis) reads `00 00 00 01 A7 00 00 00` - and four early scripted rows that are also zero (`town01` row 4, `town0b` / `town0c` row 3, `town0b` row 2, `stone` row 3): `rikuroa` rows 16 and 17 (Caruban alone) read `01 00 00`, while its sixteen random rows read `00 00 00`.
+The **`3E FF <row>`** op and the **random roll** point `+0x94` at a MAN formation row (`ctrl[+0x20] + 1 + row * ctrl[+0x5D]`), so the predicate is authored per row. Retail's boss rows are the rows with a non-zero byte, with one late-game exception - `deene` row 11 (Lapis) reads `00 00 00 01 A7 00 00 00` - and four early scripted rows that are also zero (`town01` row 4, `town0b` / `town0c` row 3, `town0b` row 2, `stone` row 3): `rikuroa` rows 16 and 17 (Caruban alone) read `01 00 00`, while its sixteen random rows read `00 00 00`.
 
 What the raised bit changes is tabulated under [the per-battle flags byte](#the-per-battle-flags-byte-dat_8007bd60).
 
@@ -161,51 +154,19 @@ What the raised bit changes is tabulated under [the per-battle flags byte](#the-
 
 There is no dedicated "encounter" opcode.
 
-- The inline install opcodes are the field VM's generic **halt-acquire** family, the same ones ordinary script yields use.
 - The *consumer* decides: only entities ticked by `FUN_801DA51C` (those carrying the `entity[+0x8A]` state machine) read `+0x94` as a formation record, and only in the confirm state.
 - The random path enters that state through the `FUN_801D9E1C` roll in state 0.
 - The general scripted arm is op **`0x3E` with `op0 = 0xFF`** (`3E FF <row>`; every `op0 < 100` runs the same body). The handler sets `entity[+0x8A] = 1` and `entity[+0x94] = ctrl[+0x20] + row * ctrl[+0x5D] + 1`. Disc sites: `garmel` rows 8 / 9 = Songi / Zeto, `rikuroa` row 17 = Caruban; boss rows sit outside every region's rollable slice. Full arm in [battle.md](../subsystems/battle.md#scripted-battle-entry-3e-ff-row).
 
-Engine port: the field VM mirrors the split:
+Engine port: `World::trigger_scripted_battle` runs the `3E FF` body and `region_encounter` the roll. A halt never installs a formation.
 
-- The bare arm op (`0x37` / `0x41`) calls `FieldSceneHost::is_scripted_encounter_armed()` and, only when armed, hands `FieldSceneHost::install_scripted_encounter()` the bounded window overlaying the opcode (`[opcode][op1][op2][count][<=4 ids]`).
-- `World` parses the window as an `EncounterRecord`, registers the formation and forces the next `on_field_step` roll (`World::install_scripted_encounter` / `arm_scripted_encounter`). A successful install disarms, matching the retail `entity[+0x94]` clear.
-- `World::encounters.scripted_armed` stands in for "the active entity's state machine reached the confirm state".
+<a id="writer-record-pointer-install"></a>
 
-## Writer (record-pointer install)
+## Halts that write the same slot
 
-The script-VM dispatcher `FUN_801DE840` ([`subsystems/script-vm.md`](../subsystems/script-vm.md)) installs the inline record with the pattern at `0x801DEEDC..0x801DEEEC`:
+The field VM's halt opcodes (`0x37` / `0x41`, `0x38`, `0x43`, `0x47`, `0x4C`) also store to `+0x94`, at `0x801DEEE0` and seven sibling sites, and raise `+0x10` bit `0x400`. What they store is the pointer to the parked opcode, which the walk and wait code reads back ([yield opcodes](../subsystems/script-vm/opcodes-yield-state.md)). It is not an encounter record.
 
-```mips
-801deedc  lw v0,0x10(s5)
-801deee0  sw s0,0x94(s5)         ; actor[+0x94] = s0 (encounter record pointer)
-801deee4  sh zero,0x54(s5)       ; reset actor sub-state
-801deee8  ori v0,v0,0x400        ; raise "encounter armed" flag
-801deeec  sw v0,0x10(s5)
-```
-
-`s0` is set once in the prologue (`addu s0, a0, s8` at `0x801DE858`): the current opcode pointer in the script bytecode. `s5` is the resolved target actor, often the player context `_DAT_8007C364`; when bit 7 of the opcode byte is set, byte `+1` routes through the system-channel resolver `FUN_8003C83C`.
-
-Each opcode pairs the install with its own gate and advances the PC by 3:
-
-| Opcode | Install line | Notes |
-|---|---|---|
-| `0x37` / `0x41` (shared case) | `0x801DEEDC` / `0x801DEF08` | Bare arm. Second install on `param_3` when the target is `_DAT_8007C364`. |
-| `0x38` | `0x801DEFA0` / `0x801DF038` | Same install clause; first branch reads a halfword table at `0x80073F04` into `actor[+0x26]` when the low 7 bits of byte `+1` are zero. |
-| `0x43` (sub-op `0/1/A/B`) | `0x801DF3FC` | Movement-target setup follows (`actor[+0x14..+0x1A]` from operands); the encounter arms when the actor arrives. |
-| `0x47` | `0x801E1C38` | |
-| `0x4C` | `0x801E1F44` / `0x801E21C0` / a third site | Three install sites in one case body, one per inner sub-op. |
-
-All share the pre-install gate:
-
-```text
-if (actor[+0x94] != 0  ||  actor == _DAT_8007C364) &&
-   ((actor[+0x10] & 0x400) == 0  ||  *_DAT_801C6EA4[+8] != 0)
-```
-
-The actor already has a record (re-arm) or is the player context, and the armed flag is clear or the scene allows re-arm.
-
-Case `0x34` also writes `actor[+0x94]` (`pbVar47 + 0xe` and `pbVar47 + 3`). Those writes do not raise `0x400` and pair with `actor[+0x9c]` / `actor[+0x9e]` zero-writes; they are a separate callback pattern, not encounter arms.
+The entity tick reads the slot as a record only in state `1` (`+0x8A`). Two stores raise that state, `0x801DA2AC` in the roll and `0x801E0740` in op `3E`, and each writes a formation row to `+0x94` beside it (`0x801DA2BC`, `0x801E0770`). The third writer of the state is the scene load, which clears it (`0x8003ACE4`).
 
 <a id="formation-cell--battle-data-variant-selector"></a>
 
@@ -293,7 +254,7 @@ Only `0xa2` / `0xa3` / `0xa4` additionally seed `DAT_8007BD10..` (with `1` / `3`
 
 Read the disassembly here, not the decompile: Ghidra's C ends with a synthesized `DAT_8007bd0d = DAT_8007bd0e;` and shows three fallback stores, both reordering artifacts. Slot 1 is written directly in the prologue.
 
-No retail battle is known to use this path. Sweeps of all 47 loaded programs (SCUS + 46 overlays) in four forms - `lui`+`addiu` stores, `lui`+`ori`, gp-relative (`gp = 0x8007B318`), pointer tables - find only readers of `DAT_8007b7fc` (`FUN_8005567c` ×4, `FUN_80055b6c`, the post-battle mode gate `FUN_80046a20`) and no writer. Every capture reads the global as `0`, and battle init takes its "`== 0` ⇒ preserve the record formation" branch. Whether any retail encounter writes it stays open.
+No retail battle is known to use this path. Sweeps of all 47 loaded programs (SCUS + 46 overlays) in four forms - `lui`+`addiu` stores, `lui`+`ori`, gp-relative (`gp = 0x8007B318`), pointer tables - find only readers of `DAT_8007b7fc` (`FUN_8005567c` ×4, `FUN_80055b6c`, the post-battle mode gate `FUN_80046a20`, PROT 0969 at `0x801F6FC8`). The writer is the [debug menu](../subsystems/battle-round-loop.md#dat_8007b7fc-is-a-writer-less-debug-forced-battle-id), which stores through a pointer. Every capture reads the global as `0`, and battle init takes its "`== 0` ⇒ preserve the record formation" branch.
 
 Bosses whose ids sit in a bespoke band still use the **record path**, so "boss id in band ⇒ battle-id path" does not hold:
 
@@ -302,7 +263,7 @@ Bosses whose ids sit in a bespoke band still use the **record path**, so "boss i
 
 The cell shape tells the two paths apart: the id path writes `[id, id, id, 0]` for a plain id, while a count-1 record leaves `[id, 0, 0, 0]`.
 
-Port status: `encounter_record::expand_battle_id` decodes this path and no host calls it. The engine resolves a battle through a typed `FormationDef` in `World::tables.formation_table`, so it has no four-byte cell, and the battle-id path depends on a global that nothing in retail writes. The live path is `EncounterRecord::parse`.
+Port status: `encounter_record::expand_battle_id` decodes this path and no host calls it. The engine resolves a battle through a typed `FormationDef` in `World::tables.formation_table`, so it has no four-byte cell, and the battle-id path depends on a global that only the debug menu writes. The live path is `EncounterRecord::parse`.
 
 ## Random-encounter trigger path
 
@@ -400,7 +361,7 @@ The scaled rate is subtracted from the step counter `_DAT_8007B5FC`. A counter a
 _DAT_8007b5fc = (RNG % 0x1e7) - ((RNG % 0x1e7) - 0x3ce);
 ```
 
-It uses the same `+0x94` slot as the inline arm but a different flag bit (`0x80000`, not `0x400`). `FUN_801DA51C` checks neither flag, so one reader serves every arm.
+The `0x80000` bit goes on the player. `FUN_801DA51C` does not test it.
 
 #### Engine port (region-keyed roll)
 
@@ -661,14 +622,6 @@ For a port:
 - A fixture for this has to cross a scene. A Rim Elm house door does not: an intra-town interior is an intra-scene warp.
 
 Section 4 is not encounter data: it is the field-fog region table (`DAT_80073ED8`, count `DAT_80073EDC`, eleven-byte records), read by the fog spawner `FUN_801D629C` (`0x801D6338..0x801D6400`) and re-enabled per story flag by op `4C C1` (`0x801E2674..0x801E26EC`); layout in [`field-ambient-fx.md`](../subsystems/field-ambient-fx.md#the-fog-pool-spawner-records-render-pass).
-
-<a id="what-this-doesnt-tell-us"></a>
-
-## Open points
-
-- Per-opcode header bytes of the inline arm. Each halt-acquire opcode packs its first 3 bytes differently (target selector / sub-op / flag bits). The count + ids layout at `+0x3..` is fixed by the reader.
-- Whether anything writes `DAT_8007b7fc` ([above](#scripted-battle-id-path-fun_8005567c)).
-- A live mid-armed pointer: no catalogued save state holds an actor with `+0x94` armed; capturing one needs the one-tick window between the roll and the `FUN_801DA51C` copy.
 
 <a id="random-vs-scripted-formations-the-man-encounter-section"></a>
 

@@ -302,14 +302,6 @@ pub fn step_from_caller<H: FieldHost>(
         // The original also propagates the halt to caller_ctx (param_3) when
         // ctx is the player. Use [`step_with_caller`] to get that propagation.
         0x37 | 0x41 => {
-            // Bare arm-encounter: when the host reports the active entity is an
-            // encounter carrier (the consumer-SM discriminator), the record
-            // overlays this opcode (`record[+0]=opcode`, count@+3, ids@+4). Hand
-            // the host the bounded window so it can install the formation.
-            if host.is_scripted_encounter_armed() {
-                let end = (pc + 8).min(bytecode.len());
-                host.install_scripted_encounter(bytecode.get(pc..end).unwrap_or(&[]));
-            }
             // The acquire guard every acquiring arm opens with
             // (`0x801DEF28..0x801DEF70`): refused, the PC stays.
             if !host.field_halt_acquire_predicate(ctx, opcode) {

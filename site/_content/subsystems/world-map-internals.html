@@ -17,12 +17,8 @@
       </ol>
   <p>The adjacent byte <code>0x8007BD11</code> selects the battle-data PROT entry (<code>0x367</code> or <code>0x36D</code>).</p>
   <h3 id="install-arming">Arming</h3>
-  <p>The random roll <code>FUN_801D9E1C</code> sets <code>+0x88</code> / <code>+0x8A</code> / <code>+0x94</code> from the rolled formation index. Scripted encounters are armed by a family of field-VM op handlers inside the script dispatcher (<code>0x801DEEDC</code>, <code>0x801DEF08</code>, <code>0x801DEFA0</code>, <code>0x801DF038</code>, <code>0x801DF3FC</code>, <code>0x801E1C38</code>, <code>0x801E1F44</code>, <code>0x801E21C0</code>). Each is a "trigger encounter on actor X" op, and all share one clause:</p>
-  <pre><code>sw   &lt;record_ptr&gt;, 0x94(&lt;actor&gt;)
-sh   $zero,         0x54(&lt;actor&gt;)
-ori  $tmp, $tmp, 0x400      ; "encounter armed" in actor[+0x10]
-sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
-  <p>The carrier is a MAN-placed entity and not the player: it is reached through the per-entity update-function-pointer dispatch and never by a direct <code>jal</code>. The call to <code>FUN_800243F0</code> in state 0 is the per-frame BGM/asset poller and not a location lookup.</p>
+  <p>The random roll <code>FUN_801D9E1C</code> sets <code>+0x88</code> / <code>+0x8A</code> / <code>+0x94</code> from the rolled formation index. Op <code>3E FF &lt;row&gt;</code> sets the state and the pointer from the row it names (<code>0x801E0740</code>, <code>0x801E0770</code>). The field VM's halt opcodes also store to <code>+0x94</code>, but what they store is their own opcode pointer, which starts no fight (<a href="../formats/encounter.html#inline-install">the halts</a>).</p>
+  <p>The entity is the scene's system context (id <code>0xFB</code>, bound to the descriptor <code>0x80073EA0</code> at scene load) and not the player. The tick is reached through that descriptor and never by a direct <code>jal</code>. The call to <code>FUN_800243F0</code> in state 0 is the per-frame BGM/asset poller and not a location lookup.</p>
 </section>
 
 <section class="doc-section" id="camera" data-doc-sub="walk-view-camera-retail-model-ram-pinned">

@@ -253,7 +253,6 @@ fn field_event_tag(e: &legaia_engine_field::field_events::FieldEvent) -> &'stati
         E::MoveTo { .. } => "MoveTo",
         E::ExecMove { .. } => "ExecMove",
         E::FmvTrigger { .. } => "FmvTrigger",
-        E::ScriptedEncounter { .. } => "ScriptedEncounter",
         E::ActorAllocate { .. } => "ActorAllocate",
         E::ActorSpawned { .. } => "ActorSpawned",
         E::ActorSpawnFailed { .. } => "ActorSpawnFailed",

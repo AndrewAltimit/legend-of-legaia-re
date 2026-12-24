@@ -362,7 +362,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   <aside class="callout callout-limit">
     <p class="callout-title">The census is a measurement, not a gate</p>
     <p>The disc-gated test <code>crates/engine-core/tests/screen_fx_widgets.rs</code> re-runs that census and <strong>prints</strong> it. It asserts only that each spawn sub-op is carried by some scene and reaches a draw list, so the count and the ten-scene list are not enforced.</p>
-    <p>The single exception to &ldquo;partition-2&rdquo; is one sub-<code>0x11</code> site that a linear walk decodes in <code>edlast</code> partition 1. A partition record whose <code>pc0</code> desyncs decodes phantom instructions, so treat that one as unconfirmed.</p>
+    <p>The one exception to &ldquo;partition-2&rdquo; is <code>edlast</code> <code>P1[0]</code>, the scene's system script: its last act is a sub-<code>0x11</code> letterbox mask (<code>+0x4C</code>, rect <code>0, 16, 320, 204</code>).</p>
   </aside>
   <p>The choreography of an ending vignette runs in this order:</p>
   <ol class="seq">

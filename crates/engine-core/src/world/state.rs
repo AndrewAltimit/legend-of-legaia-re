@@ -1041,8 +1041,6 @@ impl World {
         self.pending_named_scene_transition = None;
         self.scene_transition_hold = None;
         self.cutscene.pending_fmv_trigger = None;
-        self.encounters.pending_scripted = None;
-        self.encounters.scripted_armed = false;
         self.encounters.scripted_formation_pending = false;
         // Reset the encounter session rather than dropping it. Dropping it
         // left the per-region trackers installed with their sink gone: a

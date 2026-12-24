@@ -402,10 +402,10 @@ carrier of every CDNAME scene (124 scene blocks, 101 of them with a MAN,
 test `crates/engine-core/tests/screen_fx_widgets.rs` re-runs that census and
 **prints** it, asserting only that each spawn sub-op is carried by some scene
 and reaches a draw list - so the count and the ten-scene list are a
-measurement, not a gate. The single exception to "partition-2" is one
-sub-`0x11` site a linear walk decodes in `edlast` partition-1; a partition
-record whose `pc0` desyncs decodes phantom instructions, so treat that one as
-unconfirmed. The choreography:
+measurement, not a gate. The one exception to "partition-2" is
+`edlast` `P1[0]`, the scene's system script: its last act is a sub-`0x11`
+letterbox mask (`+0x4C`, rect `0, 16, 320, 204`), decoded with no error from
+the record's start to its idle tail. The choreography:
 mask-to-black (`0x11` with the degenerate rect `[0x20,0x20,0x20,0x20]`) →
 fullscreen photo panel (`0x13`, every retail record `[0,0,0x140,0xE0,
 0x200,0]` - the >0x100-wide two-page split is exercised by every use) →

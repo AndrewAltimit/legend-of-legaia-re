@@ -37,16 +37,13 @@
 //!
 //! ## What this can and cannot conclude
 //!
-//! Per `legaia_engine_core::field::step`'s own commentary there is **no dedicated
-//! encounter opcode**: the arm ops (`0x37`/`0x41`, `0x38`, `0x43`, `0x47`,
-//! `0x4C`) all share the yield-and-forward shape, and the *discriminator*
-//! is the consuming entity-SM state, not the opcode. So a single
-//! [`ArmSite`] whose inline window decodes as a valid `[count][ids]` record
-//! is a *candidate*, not a proof. The value here is empirical: it surfaces
-//! whether any P1 script carries an inline `[count=1][id=0x4F]` Tetsu
-//! literal at a real yield boundary - which adjudicates the inline-literal
-//! hypothesis against the indexed-formation-table hypothesis
-//! (see [`legaia_scene_formats::encounter_record::RIM_ELM_TRAINING_FORMATION_ID`]).
+//! The halt opcodes (`0x37`/`0x41` among them) store their own pointer in
+//! `+0x94`, the slot an encounter record is read from, but no path reads a
+//! record there out of an opcode (`docs/formats/encounter.md`). An
+//! [`ArmSite`] whose window decodes as `[count][ids]` is therefore a
+//! coincidence of the bytes, and the survey shows that no P1 script carries
+//! a `[count=1][id=0x4F]` literal: the Tetsu fight is row
+//! [`legaia_scene_formats::encounter_record::RIM_ELM_TRAINING_FORMATION_ID`].
 
 use legaia_scene_formats::field_disasm::{
     EffectKind, FlagKind, InsnInfo, InventoryCmpKind, LinearWalker, MenuCtrlKind, YieldKind,

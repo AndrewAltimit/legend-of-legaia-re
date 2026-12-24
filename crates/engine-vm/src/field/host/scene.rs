@@ -80,45 +80,6 @@ pub trait FieldSceneHost {
         let _ = (slot_10, slot_12, slot_14);
     }
 
-    /// Is the active field entity an encounter carrier?
-    ///
-    /// This is the engine-side stand-in for retail's scripted-encounter
-    /// **discriminator**: there is no dedicated "encounter" opcode - the
-    /// arm-encounter opcodes (`0x37`/`0x41`, `0x38`, `0x43`, `0x47`, `0x4C`)
-    /// are the field VM's generic halt-acquire family, and what turns a halt
-    /// into an encounter arm is the *consumer*. Retail only reads `+0x94` as a
-    /// formation record on entities ticked by the 5-state `FUN_801DA51C` SM,
-    /// once that SM reaches the encounter-confirm state. The field VM cannot
-    /// see that per-entity SM, so it asks the host whether the active entity
-    /// is armed; only then does the bare arm-encounter op forward the record.
-    ///
-    /// The default impl returns `false`, so generic script yields never get
-    /// mistaken for encounter arms.
-    ///
-    /// REF: FUN_801DA51C
-    fn is_scripted_encounter_armed(&self) -> bool {
-        false
-    }
-
-    /// Install a scripted encounter from the bytecode window at the bare
-    /// arm-encounter op (`0x37`/`0x41`).
-    ///
-    /// The retail writer (`0x801DEEDC..0x801DEEEC`) sets `actor[+0x94] = s0`,
-    /// where `s0 = bytecode_buffer + pc_offset` is the **current opcode
-    /// pointer** - i.e. the encounter record overlays the install opcode
-    /// itself: `record[+0] = opcode byte`, `[+1..+2] = its operands`,
-    /// `[+3] = monster_count`, `[+4..] = ids`. The consumer (`FUN_801DA51C`)
-    /// reads that pointer to fill the formation cell exactly once per arm.
-    ///
-    /// The VM hands the host the bounded window starting at the current PC
-    /// (`[opcode][op1][op2][count][<=4 ids]`, at most 8 bytes). Called only
-    /// when [`Self::is_scripted_encounter_armed`] returned `true`; the host is
-    /// expected to install the formation and disarm (fire-once semantics). The
-    /// default impl ignores the window.
-    fn install_scripted_encounter(&mut self, window: &[u8]) {
-        let _ = window;
-    }
-
     /// Op 0x4C outer-nibble-8 sub-8 - set the Door of Light (Riremito)
     /// destination: the map number and the arrival tile the travel art
     /// resolves (`docs/subsystems/field-locomotion.md`).
