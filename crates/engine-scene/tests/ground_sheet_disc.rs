@@ -60,23 +60,31 @@ fn only_open_ground_past_the_map_is_repeated() {
         let Ok((res, _)) = SceneResources::build_targeted_with_options(&scene, &[], opts) else {
             continue;
         };
-        let tiles: Vec<_> = tiles
+        let (placed, tiles): (Vec<_>, Vec<_>) = tiles
             .into_iter()
-            .filter(|p| p.flags & legaia_scene_formats::field_objects::FLAG_PLACED == 0)
-            .collect();
+            .partition(|p| p.flags & legaia_scene_formats::field_objects::FLAG_PLACED != 0);
         let lut = scene.field_floor_height_lut(&index).ok().flatten();
         let env = field_env::env_pack_tmd_indices(&scene, &res);
         let (draws, _) = field_env::resolve_env_draws(&env, &tiles, lut);
-        let sheets = GroundSheets::build(
-            draws.iter().enumerate().map(|(i, d)| {
-                let at = [d.world_x, d.world_y, d.world_z].map(|v| v as f32);
-                let turn = f32::from(d.rot_y) / 4096.0 * std::f32::consts::TAU;
-                let turn = glam::Mat4::from_rotation_y(turn);
-                (i, d.res_tmd, glam::Mat4::from_translation(at.into()) * turn)
-            }),
-            &res,
-            &hf,
-        );
+        let placed = field_env::resolve_env_draws(&env, &placed, lut).0;
+        let model = |d: &field_env::EnvDraw| {
+            let at = [d.world_x, d.world_y, d.world_z].map(|v| v as f32);
+            let turn = f32::from(d.rot_y) / 4096.0 * std::f32::consts::TAU;
+            glam::Mat4::from_translation(at.into()) * glam::Mat4::from_rotation_y(turn)
+        };
+        // The window's heightfield also carries the open-ground apron.
+        let mut laid = hf.clone();
+        legaia_engine_scene::ground_apron::extend(&mut laid);
+        let build = |hf| {
+            GroundSheets::build(
+                (draws.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d))),
+                placed.iter().map(|d| (d.res_tmd, model(d))),
+                &res,
+                hf,
+            )
+        };
+        let sheets = build(&hf);
+        assert_eq!(build(&laid), sheets, "{name}");
         if sheets.is_empty() {
             continue;
         }
@@ -85,6 +93,19 @@ fn only_open_ground_past_the_map_is_repeated() {
             // Over the east wall, and over a house's room.
             let over = |at| sheets.copies(at, &clip_over(at)).len();
             assert!(over([5200.0, 5200.0]) > 4, "the grass runs on");
+            // The sea's north edge is at z 1535: no grass under the water.
+            let sea = |c: &legaia_engine_scene::ground_sheet::SheetCopy| {
+                let z = |v| {
+                    c.turn()
+                        .transform_point3(glam::Vec3::new(5824.0, -640.0, v))
+                        .z
+                };
+                z(4672.0).min(z(6464.0))
+            };
+            let beach = [3000.0, 2500.0];
+            let copies = sheets.copies(beach, &clip_over(beach));
+            assert!(copies.iter().any(|c| (sea(c) - 1535.0).abs() < 1.0));
+            assert!(copies.iter().all(|c| sea(c) > 1534.0), "{copies:?}");
             assert_eq!(over([12480.0, 6976.0]), 0, "a room keeps its surround");
         }
         // Every other piece of floor on the map is a room or a far screen, and

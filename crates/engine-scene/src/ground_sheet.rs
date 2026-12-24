@@ -7,7 +7,9 @@
 //! sheet round the piece of ground it borders, every other copy mirrored so that
 //! the shading baked into it meets itself at each seam. The copies draw
 //! behind everything else on the frame, so they fill clear colour and nothing
-//! more. Both play hosts draw them on a clean field frame wider than 4:3.
+//! more. Water is the exception, being drawn over that colour: a map with a
+//! flat translucent sheet beside its ground (Rim Elm's sea) has the copies end
+//! at its edge, the last of them sloping down to it. Both play hosts draw them on a clean field frame wider than 4:3.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -34,15 +36,21 @@ pub struct SheetCopy {
     /// The caller's index of the draw it repeats.
     pub draw: usize,
     /// Applied to the draw's model: mirrored along the axes `scale` is `-1`
-    /// on, then moved by `offset`; `[x, z]` both.
+    /// on, then moved by `offset`; `[x, z]` both. The copy that ends at water
+    /// is also stretched to it.
     pub scale: [f32; 2],
     pub offset: [f32; 2],
+    /// What its height gains: a rise per unit of the draw's `x` and `z`, and a
+    /// constant. Zero but for a copy that slopes to water.
+    pub tilt: [f32; 3],
 }
 
 impl SheetCopy {
     pub fn turn(&self) -> Mat4 {
-        let ([sx, sz], [x, z]) = (self.scale, self.offset);
-        Mat4::from_translation(Vec3::new(x, 0.0, z)) * Mat4::from_scale(Vec3::new(sx, 1.0, sz))
+        let ([sx, sz], [x, z], [tx, tz, up]) = (self.scale, self.offset, self.tilt);
+        Mat4::from_cols_array(&[
+            sx, tx, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, tz, sz, 0.0, x, up, z, 1.0,
+        ])
     }
 
     /// Whether its faces turn the other way.
@@ -62,6 +70,100 @@ struct Sheet {
     y: f32,
     /// The extent of the ground it borders, `[x, z]`.
     ground: [[f32; 2]; 2],
+    /// The near edge and height of the water past each end of that ground,
+    /// `[axis][low, high]`.
+    shore: [[Option<Shore>; 2]; 2],
+}
+
+/// Where water begins: `(coordinate, height)`.
+type Shore = (f32, f32);
+
+/// One step of a sheet's copies along an axis: the interval it fills, whether
+/// it is mirrored, and the height its far end slopes to.
+#[derive(Debug, Clone, Copy)]
+struct Step {
+    at: [f32; 2],
+    mirrored: bool,
+    /// `(coordinate, height)` of the end at the water.
+    shore: Option<Shore>,
+}
+
+impl Sheet {
+    /// The steps along axis `k`, out to the reach past the ground or to the
+    /// water before it.
+    fn steps(&self, k: usize) -> Vec<Step> {
+        let (lo, hi) = (self.min[k], self.max[k]);
+        let size = hi - lo;
+        let mut out = vec![Step {
+            at: [lo, hi],
+            mirrored: false,
+            shore: None,
+        }];
+        for (end, dir) in [(0, -1.0), (1, 1.0)] {
+            let from = [lo, hi][end];
+            let reach = ((self.ground[end][k] - from) * dir + REACH).max(0.0);
+            let shore = self.shore[k][end].filter(|s| (s.0 - from) * dir <= reach);
+            let n = match shore {
+                Some(s) => ((s.0 - from) * dir / size).round(),
+                None => (reach / size).ceil(),
+            } as i32;
+            for i in 1..=n {
+                let near = from + dir * size * (i - 1) as f32;
+                let last = shore.filter(|_| i == n);
+                let far = last.map_or(near + dir * size, |s| s.0);
+                out.push(Step {
+                    at: [near.min(far), near.max(far)],
+                    mirrored: i % 2 != 0,
+                    shore: last,
+                });
+            }
+        }
+        out
+    }
+
+    /// Note water over the box `lo..hi`, if it lies past an end of the ground.
+    fn end_at(&mut self, lo: [f32; 3], hi: [f32; 3]) {
+        for (k, axis, other) in [(0, 0, 2), (1, 2, 0)] {
+            // Water off a corner of the ground faces neither end.
+            if hi[other] <= self.ground[0][1 - k] || lo[other] >= self.ground[1][1 - k] {
+                continue;
+            }
+            let [low, high] = &mut self.shore[k];
+            if hi[axis] <= self.ground[0][k].min(self.min[k]) && low.is_none_or(|s| s.0 < hi[axis])
+            {
+                *low = Some((hi[axis], hi[1]));
+            }
+            if lo[axis] >= self.ground[1][k].max(self.max[k]) && high.is_none_or(|s| s.0 > lo[axis])
+            {
+                *high = Some((lo[axis], hi[1]));
+            }
+        }
+    }
+
+    /// The copy that fills `steps`, one on each axis.
+    fn copy(&self, steps: [Step; 2]) -> SheetCopy {
+        let (mut scale, mut offset, mut tilt) = ([1.0; 2], [0.0; 2], [0.0; 3]);
+        for (k, s) in steps.iter().enumerate() {
+            let by = (s.at[1] - s.at[0]) / (self.max[k] - self.min[k]);
+            (scale[k], offset[k]) = if s.mirrored {
+                (-by, s.at[1] + by * self.min[k])
+            } else {
+                (by, s.at[0] - by * self.min[k])
+            };
+            if let Some((end, y)) = s.shore {
+                let start = if end == s.at[0] { s.at[1] } else { s.at[0] };
+                let rise = (y - self.y) / (end - start);
+                tilt[k] = rise * scale[k];
+                tilt[2] += rise * (offset[k] - start);
+            }
+        }
+        SheetCopy {
+            draw: self.draw,
+            scale,
+            offset,
+            tilt,
+        }
+    }
 }
 
 /// The open-ground sheets of a scene.
@@ -73,14 +175,16 @@ pub struct GroundSheets {
 impl GroundSheets {
     /// The sheets among `draws`, each a `(draw, res.tmds index, model)` of the
     /// scene's terrain layer. A floor laid on the grid itself is a room's and
-    /// is no sheet, and neither is one with no ground near it.
+    /// is no sheet, and neither is one with no ground near it. `placed` are the
+    /// placed objects, `(res.tmds index, model)`: water is laid as those.
     pub fn build(
         draws: impl IntoIterator<Item = (usize, usize, Mat4)>,
+        placed: impl IntoIterator<Item = (usize, Mat4)>,
         res: &SceneResources,
         ground: &WalkHeightfield,
     ) -> Self {
         let mut grid = None;
-        let sheets = draws
+        let mut sheets: Vec<Sheet> = draws
             .into_iter()
             .filter_map(|(draw, tmd, model)| {
                 let rtmd = res.tmds.get(tmd)?;
@@ -92,6 +196,18 @@ impl GroundSheets {
                 sheet(draw, model, &mesh.positions, &mesh.indices, grid)
             })
             .collect();
+        if !sheets.is_empty() {
+            let waters = placed.into_iter().filter_map(|(tmd, model)| {
+                let rtmd = res.tmds.get(tmd)?;
+                let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
+                let clear = |c: &[u16; 2]| c[1] & 0x8000 != 0;
+                let at = |&p: &[f32; 3]| model.transform_point3(p.into()).to_array();
+                (mesh.cba_tsb.iter().all(clear)).then(|| extent(mesh.positions.iter().map(at)))?
+            });
+            for (lo, hi) in waters {
+                sheets.iter_mut().for_each(|s| s.end_at(lo, hi));
+            }
+        }
         Self { sheets }
     }
 
@@ -111,30 +227,12 @@ impl GroundSheets {
             if off(0).max(off(1)) > BORDER as f32 * CELL {
                 continue;
             }
-            let size = [s.max[0] - s.min[0], s.max[1] - s.min[1]];
-            // Out to the reach past the ground, on either side of the sheet.
-            let span = |k: usize| {
-                let lo = (s.ground[0][k] - REACH - s.min[k]) / size[k];
-                let hi = (s.ground[1][k] + REACH - s.max[k]) / size[k];
-                lo.floor().min(0.0) as i32..=hi.ceil().max(0.0) as i32
-            };
-            for i in span(0) {
-                for j in span(1) {
-                    let by = [i as f32 * size[0], j as f32 * size[1]];
-                    if in_picture(clip, s, by) {
-                        let place = |k: usize, n: i32| {
-                            if n % 2 == 0 {
-                                (1.0, by[k])
-                            } else {
-                                (-1.0, by[k] + s.min[k] + s.max[k])
-                            }
-                        };
-                        let ((sx, x), (sz, z)) = (place(0, i), place(1, j));
-                        out.push(SheetCopy {
-                            draw: s.draw,
-                            scale: [sx, sz],
-                            offset: [x, z],
-                        });
+            let along = s.steps(1);
+            for x in s.steps(0) {
+                for &z in &along {
+                    let copy = s.copy([x, z]);
+                    if in_picture(&(*clip * copy.turn()), s) {
+                        out.push(copy);
                     }
                 }
             }
@@ -143,12 +241,12 @@ impl GroundSheets {
     }
 }
 
-/// Whether any of the sheet moved `by` may be in the picture.
-fn in_picture(clip: &Mat4, s: &Sheet, by: [f32; 2]) -> bool {
+/// Whether any of the sheet, drawn through `clip`, may be in the picture.
+fn in_picture(clip: &Mat4, s: &Sheet) -> bool {
     let corner = |k: usize| {
         let x = if k & 1 == 0 { s.min[0] } else { s.max[0] };
         let z = if k & 2 == 0 { s.min[1] } else { s.max[1] };
-        *clip * Vec3::new(x + by[0], s.y, z + by[1]).extend(1.0)
+        *clip * Vec3::new(x, s.y, z).extend(1.0)
     };
     let c: [glam::Vec4; 4] = std::array::from_fn(corner);
     !(c.iter().all(|c| c.w <= 0.0)
@@ -224,17 +322,17 @@ fn sheet(
         max: [hi[0], hi[2]],
         y: lo[1],
         ground: [[x[0], z[0]], [x[1], z[1]]],
+        shore: [[None; 2]; 2],
     })
 }
 
 /// The floor grid's cells, by the pieces that hang together.
 fn pieces(ground: &WalkHeightfield) -> Vec<HashSet<Cell>> {
-    let mut left: HashSet<Cell> = ground
-        .positions
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|q| ((q[0][0] / CELL) as i32, (q[0][2] / CELL) as i32))
+    // By the map's own triangles: `ground_apron` lays vertices past them.
+    let quads = ground.indices.as_chunks::<6>().0.iter();
+    let mut left: HashSet<Cell> = quads
+        .filter_map(|q| ground.positions.get(*q.iter().min()? as usize))
+        .map(|p| ((p[0] / CELL) as i32, (p[2] / CELL) as i32))
         .collect();
     let mut out = Vec::new();
     while let Some(&seed) = left.iter().next() {
@@ -260,6 +358,8 @@ mod tests {
     fn grid(cells: impl IntoIterator<Item = Cell>) -> Vec<HashSet<Cell>> {
         let mut hf = WalkHeightfield::default();
         for (c, r) in cells {
+            let b = hf.positions.len() as u32;
+            hf.indices.extend([b, b + 1, b + 2, b + 1, b + 3, b + 2]);
             for k in 0..4 {
                 hf.positions.push([
                     (c + (k & 1)) as f32 * CELL,
@@ -329,6 +429,28 @@ mod tests {
             });
             assert!(held, "a hole at {ndc:?}");
         }
+        // Water past the low end of z: the copies end on it, at its height.
+        let mut sheets = sheets;
+        sheets.sheets[0].end_at([-900.0, 200.0, -2900.0], [2000.0, 200.0, -2500.0]);
+        // Off the corner, it ends nothing.
+        sheets.sheets[0].end_at([-3000.0, 200.0, -2900.0], [-900.0, 200.0, -2500.0]);
+        assert_eq!(sheets.sheets[0].shore[0], [None; 2]);
+        let low = sheets.sheets[0].steps(1).into_iter().map(|s| s.at[0]);
+        assert_eq!(low.fold(f32::MAX, f32::min), -2500.0);
+        let steps = (sheets.sheets[0].steps(0)[0], sheets.sheets[0].steps(1)[1]);
+        let turn = sheets.sheets[0].copy([steps.0, steps.1]).turn();
+        // One mirrored step, stretched: the low corner meets the sheet.
+        let near = turn.transform_point3(Vec3::new(1600.0, 0.0, 0.0));
+        let far = turn.transform_point3(Vec3::new(1600.0, 0.0, 1792.0));
+        assert!(
+            (near - Vec3::new(1600.0, 0.0, 0.0)).length() < 0.01,
+            "{near}"
+        );
+        assert!(
+            (far - Vec3::new(1600.0, 200.0, -2500.0)).length() < 0.01,
+            "{far}"
+        );
+        sheets.sheets[0].shore = Default::default();
         // Across a seam the same point of the sheet stands on both sides.
         let c = copies.iter().find(|c| c.scale == [-1.0, 1.0]);
         let c = c.expect("a mirrored neighbour");

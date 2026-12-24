@@ -252,7 +252,10 @@ impl PlayWindowApp {
                     .iter()
                     .enumerate()
                     .filter_map(|(di, (m, model))| Some((di, *tmd_src_index.get(*m)?, *model)));
-                legaia_engine_scene::ground_sheet::GroundSheets::build(draws, res, &g.hf)
+                let placed = field_placement_draws
+                    .iter()
+                    .filter_map(|(m, model)| Some((*tmd_src_index.get(*m)?, *model)));
+                legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, &g.hf)
             })
             .unwrap_or_default();
         self.field_terrain_draws = field_terrain_draws;

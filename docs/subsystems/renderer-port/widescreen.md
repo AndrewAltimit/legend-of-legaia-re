@@ -262,8 +262,7 @@ past the outline mirrors the part before it and the two meet without a step.
   the polygon-size limit skips past the 4:3 picture.
 - A 4:3 view, the PSX mode and the overworld draw none of it.
 
-The empty space under the dome's rim, left of the cliff in the first seconds of
-that shot, has no sky to mirror and stays black. So do the corners of
+Left black are the corners of
 `opdeene`'s forest shot at 21:9, where the authored floor ends in a stepped edge.
 
 **A battle's mist ribbon.** The mist round an arena is a ring of upright panels
@@ -304,6 +303,9 @@ it borders:
   itself at each seam. A mirrored copy draws with the reflected `NCLIP` side.
 - The copies draw in a far layer behind the whole frame, so they cover the clear
   colour and nothing the map draws.
+- They end at water. A flat translucent sheet past one end of the ground (Rim
+  Elm's sea) blends over whatever is behind it, and grass there turned the sea
+  green. The last copy is stretched to the water's edge and slopes down to it.
 - Only the sheets beside the ground under the camera's focus, or within eight
   cells of it, are repeated. A room elsewhere on the same map keeps its black
   surround.

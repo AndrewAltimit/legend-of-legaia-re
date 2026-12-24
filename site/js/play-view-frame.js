@@ -1199,16 +1199,19 @@
       const copies = rt.field_ground_sheet_copies(vp);
       if (!copies.length) return draws;
       const r = this.renderer, out = [];
-      for (let k = 0; k + 6 <= copies.length; k += 6) {
+      for (let k = 0; k + 9 <= copies.length; k += 9) {
         const d = this.staticDraws.find((t) => t.terrainIdx === copies[k]);
         const mesh = d && r.sceneMeshes.get(d.meshId);
         if (!mesh) continue;
         const model = Float32Array.from(r._placementModel(d, mesh));
         for (let c = 0; c < 16; c += 4) {
+          /* The slope to a shore, Y-down in the kernel and Y-up here. */
+          model[c + 1] -= model[c] * copies[k + 6] + model[c + 2] * copies[k + 7];
           model[c] *= copies[k + 2];
           model[c + 2] *= copies[k + 3];
         }
         model[12] += copies[k + 4];
+        model[13] -= copies[k + 8];
         model[14] += copies[k + 5];
         out.push({
           meshId: d.meshId, model, nclip: copies[k + 1], farLayer: 0,

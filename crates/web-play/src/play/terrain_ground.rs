@@ -19,8 +19,9 @@ impl LegaiaRuntime {
     /// The copies of the map's open-ground sheets that a view wider than 4:3
     /// draws behind the frame (`legaia_engine_scene::ground_sheet`, which the
     /// native window's terrain pass draws too): `[terrain index, nclip,
-    /// scale x, scale z, x, z]` a copy, its mirroring and then its move from the
-    /// authored draw. `vp` is the page's view
+    /// scale x, scale z, x, z, tilt x, tilt z, rise]` a copy, its mirroring, then
+    /// its move from the authored draw and what its height gains
+    /// (`SheetCopy::tilt`, Y-down). `vp` is the page's view
     /// matrix, whose world is Y-up. Empty at 4:3 and off the field.
     pub fn field_ground_sheet_copies(&self, vp: &[f32]) -> Vec<f32> {
         let (Some(f), Some(s), Ok(vp)) = (
@@ -51,7 +52,8 @@ impl LegaiaRuntime {
                     word
                 };
                 let ([sx, sz], [x, z]) = (c.scale, c.offset);
-                [c.draw as f32, nclip as f32, sx, sz, x, z]
+                let [tx, tz, up] = c.tilt;
+                [c.draw as f32, nclip as f32, sx, sz, x, z, tx, tz, up]
             })
             .collect()
     }
@@ -311,7 +313,7 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         let cells = self.floor_view_cells_now(debug_camera);
-        legaia_engine_scene::field_ground::crop_indices(
+        let mut out = legaia_engine_scene::field_ground::crop_indices(
             &hf.positions,
             &legaia_engine_scene::field_ground::render_indices(hf),
             cells.as_ref(),

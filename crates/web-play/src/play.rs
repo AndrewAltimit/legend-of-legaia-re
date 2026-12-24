@@ -377,12 +377,14 @@ pub fn build_field_render(
         .as_ref()
         .filter(|_| !is_world_map)
         .map(|hf| {
-            let draws = terrain.iter().enumerate().map(|(i, d)| {
+            let model = |d: &field_env::EnvDraw| {
                 let at = [d.world_x, d.world_y, d.world_z].map(|v| v as f32);
                 let turn = glam::Mat4::from_rotation_y(f32::from(d.rot_y) * A2R);
-                (i, d.res_tmd, glam::Mat4::from_translation(at.into()) * turn)
-            });
-            legaia_engine_scene::ground_sheet::GroundSheets::build(draws, res, hf)
+                glam::Mat4::from_translation(at.into()) * turn
+            };
+            let draws = (terrain.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d)));
+            let placed = placements.iter().map(|d| (d.res_tmd, model(d)));
+            legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, hf)
         })
         .unwrap_or_default();
     let occluders = legaia_engine_scene::field_occlusion::FieldOccluders::build_with_binds(
