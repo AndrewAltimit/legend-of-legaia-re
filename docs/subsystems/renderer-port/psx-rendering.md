@@ -174,6 +174,8 @@ The body draw `FUN_80048A08` hands every group of the body's TMD to the primitiv
 
 Each blend word carries the ABR that the body's textured packets leave in the register (`legaia_tmd::mesh::textured_abr`, `1` on every monster that has such groups), and the colour word's ABE and ABR OR over it (`BattleActorDrawPlan::apply_body_blend_color`). The opaque body keeps the groups opaque.
 
+That is the mode of the body's own packets, and the register can hold another by the time the group draws: any textured packet linked between them rewrites it. On a frame of `geremi_kabuki_rat_steal` a subtracting ray (page word `0x5F`, ABR `2`) stands just ahead of the party body's grey `G4`, and retail subtracts the `G4` where the port adds a quarter of it. The port walks the table's modes for weapon trails only (`engine-scene-host::draw_mode_walk`), so this case is open. Grade `capture`.
+
 Songi, Tetsu, the Ogres, Spoon, Jette and Cort carry untextured groups (`4` to `20` triangles each), and so does a party form. The grey `G4`s that retail draws under the near-camera pass beside a faded Scale Lizard, Kabuki Rat or Acid Slime are the party body's own, linked among the monster's buckets. A header walk skips a body with no untextured group, and a body with one costs a `20`-triangle build a frame (about `35` µs for Songi).
 
 An after-image ghost draws its untextured half too, because the walk `FUN_80049348` re-runs the body's whole draw. Both hosts pose the half with the ghost, raise ABE and ABR 1 on every blend word and take the colour to the ghost's (`battle_draws::battle_ghost_color_mesh`, the page's `play_battle_actor_ghost_color_*`). A shattering body's untextured half is not modelled.

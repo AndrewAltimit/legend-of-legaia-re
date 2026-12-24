@@ -114,6 +114,9 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 | `s93` | The dying foe | [Iota shrinks its size class](notes-seru.md#struck-seats-facing) |
 | `s94` | The crystal ring | [Puera's arm `0x13` widens it](notes-summon-holds.md#pueras-ring) |
 | `s9A` | Arm 5's curtain, the meteors' edges | [Shard corners](../renderer/shatter.md), and faces judged on the saturated screen words |
+| `s82` | Single pixels along a ribbon's joints | [A ribbon stands under its entry's near edge](../renderer-port/link-order.md) |
+| `s90` | Kemaro's victim standing still in the light | Arms `0x12` and `0x13` quiver it (`0x801F86E4..0x801F8758`) |
+| `s9A`, `s95`, `s8C` | Pixels among far glints and on the floor's far edge | [The entry `SZ` saturates at](../renderer-port/link-order.md#the-entry-sz-saturates-at) |
 | `s9D` | Sparks and rings | The spark's `z`, and one walk order across emitters |
 
 ## Changes that were tried and rejected
@@ -125,12 +128,20 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 
 ## Scattered pixels
 
-The seated films hold no missing element. What differs is a few pixels a frame on texel and polygon edges. Three frames were paired corner for corner, retail's ordering table against the port's packets of the same pass. In each the pose is retail's, and the difference has a cause of its own:
+The seated films hold no missing element. What differed was a few pixels a frame on texel and polygon edges. Frames were paired corner for corner, retail's ordering table against the port's packets of the same pass. In each the pose is retail's, and the difference has a cause of its own:
 
 | Film | What differed | Cause |
 |---|---|---|
 | `s95` | The backdrop's wave, three lines off | [The wash scroll of the pass that arms it](port-presentation.md#firing-order) |
 | `s9F` | A blended sheet drawn once where retail draws it twice | [A `GT4` with an edge-on half is always linked](../renderer/dispatch.md#winding-test) (packets `608` and `609`) |
-| `s9C` | Pixels along the thin rays of Horn's summon | The comparison's rasteriser: [a sharp corner's margin](../renderer-port/native-target.md) |
+| `s9C`, `noaru_songi_genocidal_cannon` | Pixels along thin rays, and one bright or dark pixel at a sliver's end | The comparison's rasteriser: [a colour stepped below zero](../renderer-port/native-target.md#a-colour-stepped-below-zero) |
+| `map01_party_gala_2143_vs_43_37`, `s86` | One pixel of an opaque quad missing | The recording's VRAM: [the intro's capture in a party page](../../tooling/cast-sequence-oracle/engine-seeds.md#the-capture-left-in-the-party-pages) |
 
-The first two are corrected in the port. The third is a fault of the comparison and not of the picture a player sees, and is not corrected: the margin that closes it costs single pixels on slivers in other films. Grade `disassembly` + `capture`.
+The first two are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
+
+What is left has these causes, none corrected:
+
+- `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake`: an untextured `G4` of a fading body drawn right after a subtracting ray blends in the ray's mode, and the port gives it the body's ([carried draw mode](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body)).
+- `noaru_songi_genocidal_cannon`: a ray's tip over another blended layer of the same entry. Which of the two is drawn first is not settled.
+- `noa_triple_lizard`: the edge pixels of a weapon trail's bands, which draw as screen primitives and do not follow the emulator's walk.
+- `tunnelc_xain_strike__5C`: the recording kept no RAM image at its cast begin. Its sibling film that did is identical on every frame.
