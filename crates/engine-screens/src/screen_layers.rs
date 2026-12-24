@@ -366,18 +366,23 @@ fn compose_screen_packets(
     ));
     // PROT 0910's Swordie packets: the opaque split panels (entry `3`) and
     // the slash streak over them (entry `2`), both under the HUD text.
+    // The clean picture carries both on past the retail frame.
     if let Some(d) = world.swordie_draw() {
+        use legaia_render_kernels::cast_swordie::{
+            swordie_split_margins, swordie_split_prims, swordie_streak_margin, swordie_streak_prims,
+        };
+        let clean = line_walk.is_none();
         if let Some(c) = d.streak {
-            under.extend(legaia_render_kernels::cast_swordie::swordie_streak_prims(c));
-            under.extend(legaia_render_kernels::cast_swordie::swordie_streak_margin(
-                c,
-            ));
+            under.extend(swordie_streak_prims(c));
+            if clean {
+                under.extend(swordie_streak_margin(c));
+            }
         }
         if let Some(p) = d.split {
-            under.extend(legaia_render_kernels::cast_swordie::swordie_split_prims(&p));
-            under.extend(legaia_render_kernels::cast_swordie::swordie_split_margins(
-                &p,
-            ));
+            under.extend(swordie_split_prims(&p));
+            if clean {
+                under.extend(swordie_split_margins(&p));
+            }
         }
     }
     // PROT 0916's light bands, additive at the framing depth's entry.
