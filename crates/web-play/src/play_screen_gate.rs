@@ -32,11 +32,6 @@ impl LegaiaRuntime {
     pub fn play_screen_gate_tap(&mut self) -> bool {
         self.screen_gate.tap()
     }
-
-    /// Whether the screen takes presses.
-    pub fn play_screen_gate_open(&self) -> bool {
-        self.screen_gate.is_open()
-    }
 }
 
 #[cfg(test)]
@@ -46,7 +41,7 @@ mod tests {
     #[test]
     fn the_rules_word_closes_the_gate_to_a_masher() {
         let mut rt = LegaiaRuntime::new();
-        assert!(rt.play_screen_gate_open());
+        assert!(rt.screen_gate.is_open());
         assert_eq!(rt.play_screen_gate_step(0x0008, 1), 0x0008);
         rt.play_screen_gate_close("decision");
         for f in 0..600 {

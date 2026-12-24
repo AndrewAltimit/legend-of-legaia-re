@@ -79,6 +79,9 @@ over its `AudioOut`); a `wasm32` build never links cpal.
   Game rules screen between the title's NEW GAME and the opening, the run's
   start (story or Boss Rush), the Boss Rush's stage entries and
   intermission, and the ironman save rules over the card ports.
+- [`screen_gate`](src/screen_gate.rs) - which presses a screen that has just
+  come up may take, on both hosts: none made before it was seen, and on the
+  New Game rules none of a run of repeated ones.
 - [`session_switches`](src/session_switches.rs) - the port-only gameplay and
   overlay toggles both hosts throw onto a live `World` with no persisted
   option behind them (`SessionSwitches`), and how retail-faithful mode masks
