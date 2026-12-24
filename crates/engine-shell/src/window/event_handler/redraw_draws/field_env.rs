@@ -115,6 +115,7 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks,
             link_rank_marks,
             color_link_rank_marks,
+            nclip_marks,
             ..
         } = out;
         let fade = app.occl_fade.borrow();
@@ -237,6 +238,34 @@ impl<'m> DrawCtx<'_, 'm> {
                         mvp: cam * model,
                         cue: None,
                     });
+                }
+            }
+            // Open ground runs on past the sheet the map ends it with, behind
+            // everything else on a wide clean frame (`ground_sheet`).
+            if !linked && app.view_widen() > 1.0 {
+                let g = &app.session.camera.globals.0;
+                let focus = [-g[6] as f32, -g[8] as f32];
+                for copy in app.field_ground_sheets.copies(focus, &cam) {
+                    let (mesh_idx, model) = &app.field_terrain_draws[copy.draw];
+                    if let Some(mesh) = store.meshes.get(*mesh_idx) {
+                        if copy.reflected() {
+                            let nclip = legaia_render_kernels::sky_fill::reflected_nclip(
+                                legaia_engine_field::camera_frame::nclip_cull_mode(
+                                    cutscene_cam.is_some(),
+                                    app.session.frame_draw_mode(),
+                                ),
+                            );
+                            nclip_marks.push((draws.len(), nclip));
+                        }
+                        draws.push(SceneDraw {
+                            mesh,
+                            mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                                cam * copy.turn() * *model,
+                                0,
+                            ),
+                            cue: None,
+                        });
+                    }
                 }
             }
         }

@@ -52,7 +52,7 @@ impl SkyShell {
 /// The NCLIP word a reflected copy of a draw under `nclip` takes: the other
 /// side is the one retail kept (`1` drops back faces, `2` front ones, `0`
 /// neither).
-fn reflected_nclip(nclip: u32) -> u32 {
+pub fn reflected_nclip(nclip: u32) -> u32 {
     match nclip {
         1 => 2,
         2 => 1,

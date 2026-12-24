@@ -81,6 +81,9 @@ pub struct FieldRender {
     /// are excluded - they are already drawn, posed, by the placement layer
     /// (the native window's `resolve_field_terrain_draws` rule).
     pub terrain: Vec<EnvDraw>,
+    /// The open-ground sheets among [`Self::terrain`], which a view wider
+    /// than retail's repeats round the map.
+    pub ground_sheets: legaia_engine_scene::ground_sheet::GroundSheets,
     /// Walk-ground heightfield surface, when the scene has a resolvable floor.
     pub ground: Option<legaia_scene_formats::field_objects::WalkHeightfield>,
     /// The scene's MAN-frame floor-height ladder, i.e. the one the two draw
@@ -370,6 +373,18 @@ pub fn build_field_render(
         .ok()
         .flatten()
         .filter(|h| !h.indices.is_empty());
+    let ground_sheets = ground
+        .as_ref()
+        .filter(|_| !is_world_map)
+        .map(|hf| {
+            let draws = terrain.iter().enumerate().map(|(i, d)| {
+                let at = [d.world_x, d.world_y, d.world_z].map(|v| v as f32);
+                let turn = glam::Mat4::from_rotation_y(f32::from(d.rot_y) * A2R);
+                (i, d.res_tmd, glam::Mat4::from_translation(at.into()) * turn)
+            });
+            legaia_engine_scene::ground_sheet::GroundSheets::build(draws, res, hf)
+        })
+        .unwrap_or_default();
     let occluders = legaia_engine_scene::field_occlusion::FieldOccluders::build_with_binds(
         &[&terrain, &placements],
         res,
@@ -394,6 +409,7 @@ pub fn build_field_render(
         placement_records,
         placement_keys,
         terrain,
+        ground_sheets,
         ground,
         floor_lut,
         ground_lut_applied: None,

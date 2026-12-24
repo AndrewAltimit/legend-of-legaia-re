@@ -748,6 +748,7 @@
           || !rt.field_placed_near_culled(m[3] * d.x + m[7] * d.y + m[11] * d.z + m[15], d.placeIdx));
       }
 
+      draws = this._pushGroundSheets(rt, draws, fieldVp);
       draws = this._pushSkyBacking(rt, draws, fieldVp);
 
       /* Field party-status HUD: retail's decision kernel compares the
@@ -1186,6 +1187,35 @@
         else if (d.effectPlayer) d.linkClass = 0;
         else d.linkClass = EFFECT_RANK;
       }
+    }
+
+    /* A view wider than 4:3 runs open ground on past the sheet the map ends
+     * it with (`field_ground_sheet_copies`, engine-scene ground_sheet, the
+     * native window's terrain pass): copies of the sheet behind everything
+     * else on the frame. PSX mode keeps the authored map alone.
+     * Guarded against a cached WASM. */
+    _pushGroundSheets(rt, draws, vp) {
+      if (!vp || this.psxRender || typeof rt.field_ground_sheet_copies !== 'function') return draws;
+      const copies = rt.field_ground_sheet_copies(vp);
+      if (!copies.length) return draws;
+      const r = this.renderer, out = [];
+      for (let k = 0; k + 6 <= copies.length; k += 6) {
+        const d = this.staticDraws.find((t) => t.terrainIdx === copies[k]);
+        const mesh = d && r.sceneMeshes.get(d.meshId);
+        if (!mesh) continue;
+        const model = Float32Array.from(r._placementModel(d, mesh));
+        for (let c = 0; c < 16; c += 4) {
+          model[c] *= copies[k + 2];
+          model[c + 2] *= copies[k + 3];
+        }
+        model[12] += copies[k + 4];
+        model[14] += copies[k + 5];
+        out.push({
+          meshId: d.meshId, model, nclip: copies[k + 1], farLayer: 0,
+          x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
+        });
+      }
+      return draws.concat(out);
     }
 
     /* A view wider than 4:3 continues the scene's sky past its end

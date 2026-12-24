@@ -245,6 +245,16 @@ impl PlayWindowApp {
         self.scene_tmd_data = tmd_data;
         self.masked_tmds.borrow_mut().clear();
         self.morph_tmd_scratch.borrow_mut().clear();
+        self.field_ground_sheets = ground_src
+            .as_ref()
+            .map(|g| {
+                let draws = field_terrain_draws
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(di, (m, model))| Some((di, *tmd_src_index.get(*m)?, *model)));
+                legaia_engine_scene::ground_sheet::GroundSheets::build(draws, res, &g.hf)
+            })
+            .unwrap_or_default();
         self.field_terrain_draws = field_terrain_draws;
         self.field_lit.sources = lit_sources;
         self.field_sky_shells = sky_shells;

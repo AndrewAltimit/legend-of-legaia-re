@@ -289,6 +289,28 @@ outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last
 four cells outward for 24 more, so the sea runs on. The mesh takes the extra
 cells when the scene loads, unless the session is held to the original game.
 
+**Open ground past a town.** Some maps end their open ground with flat sheets
+laid off the floor grid: Rim Elm's grass east of its wall is one sheet of
+`512 x 1792` units, and the river town (`bubu1`, `bubu2`) backs its south bank
+with three. A 4:3 picture stays inside them. A wide one shows the clear colour
+past their ends, and in the gap between Rim Elm's wall and its sheet.
+`engine-scene::ground_sheet` repeats such a sheet round the piece of floor grid
+it borders:
+
+- A sheet is flat, fills its own rectangle, measures at least `512` units a
+  side, and lies off the grid within eight cells of it. A room's floor lies on
+  the grid and is never taken for one.
+- Every other copy is mirrored, so the shading baked into the sheet meets
+  itself at each seam. A mirrored copy draws with the reflected `NCLIP` side.
+- The copies draw in a far layer behind the whole frame, so they cover the clear
+  colour and nothing the map draws.
+- Only the sheets beside the ground under the camera's focus, or within eight
+  cells of it, are repeated. A room elsewhere on the same map keeps its black surround.
+- A 4:3 view, the PSX mode and the overworld draw none of them.
+
+A town whose ground ends without such a sheet has nothing to repeat, and its
+margin stays as authored: a corner of `balden`'s street shows black at 16:9.
+
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
 authored geometry that stops just past the 4:3 edge, so the margins show

@@ -16,6 +16,46 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The copies of the map's open-ground sheets that a view wider than 4:3
+    /// draws behind the frame (`legaia_engine_scene::ground_sheet`, which the
+    /// native window's terrain pass draws too): `[terrain index, nclip,
+    /// scale x, scale z, x, z]` a copy, its mirroring and then its move from the
+    /// authored draw. `vp` is the page's view
+    /// matrix, whose world is Y-up. Empty at 4:3 and off the field.
+    pub fn field_ground_sheet_copies(&self, vp: &[f32]) -> Vec<f32> {
+        let (Some(f), Some(s), Ok(vp)) = (
+            self.field.as_ref(),
+            self.scene_host.session(),
+            <&[f32; 16]>::try_from(vp),
+        ) else {
+            return Vec::new();
+        };
+        if self.page_toggles.view_widen <= 1.0
+            || s.frame_draw_mode() == legaia_engine_mode::mode::SceneMode::WorldMap
+        {
+            return Vec::new();
+        }
+        let flip = glam::Mat4::from_scale(glam::Vec3::new(1.0, -1.0, 1.0));
+        let g = &s.camera.globals.0;
+        f.ground_sheets
+            .copies(
+                [-g[6] as f32, -g[8] as f32],
+                &(glam::Mat4::from_cols_array(vp) * flip),
+            )
+            .into_iter()
+            .flat_map(|c| {
+                let word = self.play_render_nclip_mode();
+                let nclip = if c.reflected() {
+                    legaia_render_kernels::sky_fill::reflected_nclip(word)
+                } else {
+                    word
+                };
+                let ([sx, sz], [x, z]) = (c.scale, c.offset);
+                [c.draw as f32, nclip as f32, sx, sz, x, z]
+            })
+            .collect()
+    }
+
     /// Per-terrain-draw authored roll (object record `+0x0C`). See
     /// [`Self::field_terrain_rot_x`].
     pub fn field_terrain_rot_z(&self) -> Vec<u16> {

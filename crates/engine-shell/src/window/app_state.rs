@@ -603,6 +603,9 @@ pub(super) struct PlayWindowApp {
     /// Drawn in `SceneMode::Field` UNDER the placed buildings so the town rests
     /// on its ground instead of floating over the bare clear colour.
     pub(super) field_terrain_draws: Vec<(usize, Mat4)>,
+    /// The open-ground sheets among them, which a view wider than retail's
+    /// repeats round the map (`legaia_engine_scene::ground_sheet`).
+    pub(super) field_ground_sheets: legaia_engine_scene::ground_sheet::GroundSheets,
     /// The field's **light-source** row shading
     /// (`legaia_engine_field::field_lit_mesh`): per env mesh with lit-row
     /// vertices, the CPU mesh + its lit vertices (keyed by `meshes` index),
