@@ -1087,17 +1087,9 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     // A field-pack extra (savepoint / aux) has no battle-side counterpart.
     if (form !== 'field' && selectedSlot !== null && !isHero(selectedSlot)) selectedSlot = 0;
     equipItemPreview = null;
-    // Destroy any current viewer so we can re-instantiate with the right class.
-    if (meshView && typeof meshView.dispose === 'function') meshView.dispose();
-    meshView = null;
+    // The viewer stays: every form draws through the same MeshView, and a new
+    // WebGL context can cost seconds. The next push uploads the form's VRAM.
     _loadedBattleVramForm = null;
-    // Reset the canvas's GL context by replacing the element - switching
-    // contexts on a live canvas isn't permitted in WebGL.
-    const oldCanvas = document.getElementById('char-viewer-canvas');
-    if (oldCanvas) {
-      const fresh = oldCanvas.cloneNode(false);
-      oldCanvas.replaceWith(fresh);
-    }
     // Route the ANM scrubber to the form-appropriate bundle, remembering
     // the bundle per form so toggling doesn't reset the scrubber.
     if (!isEquipLoadoutForm(form)
@@ -1349,12 +1341,12 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
   function pushMesh(canvasEl, positions, uvsI32, cbaTsb, indices, bounds, objectIds, flatRgba, vramBytes) {
     if (!meshView || !(meshView instanceof window.MeshView)) {
       if (meshView && typeof meshView.dispose === 'function') meshView.dispose();
-      // The field-form TMDs rest facing the opposite way from the battle
-      // models; the default framing turns to meet the character's face.
-      const yaw = -0.4 + (curForm === 'field' ? Math.PI : 0);
-      meshView = new window.MeshView(canvasEl, { onSpin: updateSpinLabel, cam: { yaw, distance: 2.2 } });
+      meshView = new window.MeshView(canvasEl, { onSpin: updateSpinLabel, cam: { distance: 2.2 } });
       _loadedBattleVramForm = null;
     }
+    // The field-form TMDs rest facing the opposite way from the battle
+    // models; the default framing turns to meet the character's face.
+    meshView.defaultCam.yaw = -0.4 + (curForm === 'field' ? Math.PI : 0);
     if (vramBytes && vramBytes.length) meshView.uploadVram(vramBytes);
     const uvs8 = new Uint8Array(uvsI32.length);
     for (let i = 0; i < uvsI32.length; i++) uvs8[i] = uvsI32[i] & 0xFF;

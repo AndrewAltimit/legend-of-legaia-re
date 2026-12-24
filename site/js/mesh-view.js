@@ -129,6 +129,7 @@
       this._cbaTsb = cbaTsb;
       this._indices = indices;
       this._flat = flatRgba || null;
+      if (this.anim && this.anim.sampler) this.anim.sampler.free();
       this.anim = null;
       this.playing = false;
       this._frameOverride = -1;
