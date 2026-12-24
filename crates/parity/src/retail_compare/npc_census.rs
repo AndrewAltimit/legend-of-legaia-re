@@ -1,6 +1,6 @@
 //! The NPC census: every placement a field state holds, retail's node beside
 //! the port's, one CSV row each. `LEGAIA_DIAG_NPC_CENSUS=<dir>` writes
-//! `<dir>/<label>.csv`; `scripts/ci/npc-census.py` reads them.
+//! `<dir>/<label>.csv`; `scripts/ci/npc-casts.py` reads them.
 //!
 //! The scored channels leave out what a card load cannot replay (a wanderer,
 //! a placement on its MAN seat, one a beat moved) and seat the clips they

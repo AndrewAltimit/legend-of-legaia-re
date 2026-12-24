@@ -829,6 +829,25 @@ impl World {
                                     .object_glide_legs
                                     .contains_key(&channels[ci].ctx.script_id)
                         });
+                // Nor does it matter who armed the leg: a placement's spawn
+                // section, or a record that ended, leaves it to the walk
+                // kernel, and the bit it holds refuses this record too.
+                // `geremi` `P1[15]` starts on `41 06 01`, one step along
+                // `+X`, and the scene's opening beat `P2[1]` stands her with
+                // `A3 21 E1 54`: retail seats her once the step has landed,
+                // on `x` `12544`, where a seat ahead of it would carry on to
+                // `12608`.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944), FUN_8003774C
+                let standing_leg_target = opcode_byte & 0x80 != 0
+                    && !(opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A))
+                    && vm::field::peek_extended(&tl.bytecode, pc)
+                        .filter(|&t| t != 0xF8 && t != 0xFB)
+                        .and_then(|t| {
+                            legaia_engine_field::field_channels::resolve_target(&channels, t)
+                        })
+                        .filter(|&ci| !channels[ci].object_bind)
+                        .and_then(|ci| u8::try_from(channels[ci].placement_index).ok())
+                        .is_some_and(|slot| host.world.npc_standing_leg(slot));
                 // The engaged actor's own leg in flight: as in the talk runner
                 // (`InlineDialogue::own_turn`), plain ops run on, another
                 // acquire on it waits, and `33 0A` spins on the bit the leg
@@ -887,6 +906,7 @@ impl World {
                     || own_glide_target
                     || own_npc_glide_target
                     || own_object_leg_target
+                    || standing_leg_target
                 {
                     tl.frames = tl.frames.saturating_sub(1);
                     break;

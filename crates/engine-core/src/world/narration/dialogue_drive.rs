@@ -2207,6 +2207,19 @@ impl World {
             || (self.leg_landed_this_frame(slot) && !self.passed_by_talker(slot))
     }
 
+    /// Whether placement `slot` carries a compass walk, a turn or a face-at
+    /// that no running record steps ([`Self::tick_field_npc_face_legs`] does),
+    /// or landed one on the current game frame.
+    ///
+    /// REF: FUN_801DE840 (0x801DE90C..0x801DE944), FUN_8003774C
+    pub(crate) fn npc_standing_leg(&self, slot: u8) -> bool {
+        let n = &self.npcs;
+        n.glide_legs.contains_key(&slot)
+            || n.rotate_legs.contains_key(&slot)
+            || n.face_legs.contains_key(&slot)
+            || self.leg_landed_this_frame(slot)
+    }
+
     /// Whether the actor walk has ticked placement `slot` ahead of the talk
     /// whose record is stepping now: placements tick in spawn order, so one
     /// spawned before the talker lands its leg ahead of the talker's dialog
