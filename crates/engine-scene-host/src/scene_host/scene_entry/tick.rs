@@ -523,13 +523,19 @@ impl SceneHost {
         }
         let parked =
             slice.iter().find_map(start) == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
-        // The park is all the poller reads, so the scene's track never starts;
-        // the minigame's score has ramped out.
+        // The park is all the poller reads, so the scene's track never starts,
+        // and nothing closes the minigame's score: the poller's stage 4 is
+        // what closes its source (`0x8002474C..0x80024760`), on the next
+        // track's walk. Under the held load the score ramps down in its own
+        // time, past the load's end; without the load it is stopped here.
         if parked && displaced {
-            events = vec![FieldEvent::Bgm {
-                text_id: 0,
-                sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_STOP,
-            }];
+            events.clear();
+            if self.world.toggles.skip_load_holds {
+                events.push(FieldEvent::Bgm {
+                    text_id: 0,
+                    sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_STOP,
+                });
+            }
         }
         events.extend(slice);
         if self.world.toggles.skip_load_holds {

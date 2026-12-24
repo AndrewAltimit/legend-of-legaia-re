@@ -577,13 +577,18 @@ fn cue_ids(session: &mut NativeSession) -> (Vec<i64>, usize) {
 ///   of the clip starter `FUN_8003D53C`.
 /// * `keyed`: the cue ids that started a voice.
 /// * `silent`: ring cues that came due and started none, by count.
-/// * `word`, `play`, `vol`, `mv`: the track word, whether the director's
-///   sequence plays, its volume, and the score's sounding voices.
+/// * `word`, `play`, `vol`, `mv`: the track word, whether the field source's
+///   sequence plays, the sounding sequence's volume, and the score's sounding
+///   voices. The director has one sequence for retail's two sources, so a
+///   minigame's own track, on `0x8007056C`, reads as no field-source play.
 struct FilmSound {
     commands: u64,
     silent: u64,
     /// Each voice's key-on count at the last row (`audio_sweep::film_frame`).
     keys: Vec<u32>,
+    /// The minigame's own track while the director still sounds it: through
+    /// the session, and through its fade under the load behind it.
+    own_track: Option<u16>,
 }
 
 impl FilmSound {
@@ -593,6 +598,7 @@ impl FilmSound {
             commands: d.map_or(0, |d| d.commands().count()),
             silent: d.map_or(0, |d| d.silent_ring().count()),
             keys: Vec::new(),
+            own_track: None,
         }
     }
 
@@ -628,6 +634,11 @@ impl FilmSound {
         let silent = d.silent_ring().count() - self.silent;
         self.silent = d.silent_ring().count();
         let heard = heard.unwrap_or_default();
+        if session.host.world.minigame_owns_bgm() {
+            self.own_track = d.last_started;
+        } else if !heard.playing || d.last_started != self.own_track {
+            self.own_track = None;
+        }
         format!(
             "{},{},{},{},{},{},{}",
             join(&clips),
@@ -638,7 +649,7 @@ impl FilmSound {
                 silent.to_string()
             },
             session.host.bgm_track_word.map_or(-1, i32::from),
-            u8::from(heard.playing),
+            u8::from(heard.playing && self.own_track.is_none()),
             heard.vol,
             heard.bgm_mask
         )

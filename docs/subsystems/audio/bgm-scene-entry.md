@@ -226,6 +226,8 @@ score](#the-return-closes-the-battle-score-before-the-fields-track-loads) does. 
 - The entry script of a venue may park the track word under a marker its door raised. The poller
   latches a parked word without a read, which takes `55` vsyncs off the load. The init's warp arm does
   not close the field source (`0x801D6A68`), so a track that was playing there plays on.
+  Nothing closes the minigame's score behind a park either: it ramps down to volume `1` and stays there
+  until the next track's walk closes its source (`0x8002474C..0x80024760`).
 
 | Exit | Mode `2` | Field track |
 |---|---|---|

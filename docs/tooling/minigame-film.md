@@ -73,10 +73,11 @@ columns of its own: `keyed`, the cue ids that started a voice, and `silent`, how
 due and started none. The pairing is written to `film-clips.tsv`, and the counts of every channel to
 `film-sound.json`.
 
-Both sides end on the music: `word` (the track word), `play` and `vol` (whether its sequence plays,
-and at what volume) and `mv` (the score's sounding voices), paired as edges in `film-music.tsv`. It
-is a report only, because retail's `play` is the field source's while a minigame's own track sits on
-another. It shows how a minigame is left ([music after a
+Both sides end on the music: `word` (the track word), `play` (whether the field source's sequence
+plays), `vol` (the volume) and `mv` (the score's voices with a note keyed, at any volume), paired as
+edges in `film-music.tsv`. A minigame's own track sits on another source, so neither side counts it as
+`play`. The pairing is a report only: retail's `vol` is the field source's, the engine's the sounding
+sequence's. It shows how a minigame is left ([music after a
 minigame](../subsystems/audio/bgm-scene-entry.md#music-after-a-minigame)).
 
 The `track` channel is the part of it the sound set holds: the vsyncs on which a track starts

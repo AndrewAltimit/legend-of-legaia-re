@@ -442,6 +442,12 @@ impl World {
         });
     }
 
+    /// Whether a minigame's own track stands on the director: retail's second
+    /// sound source (`0x8007056C`), beside the field's.
+    pub fn minigame_owns_bgm(&self) -> bool {
+        self.audio.minigame_bgm_active
+    }
+
     /// Resume the field track a minigame's own music displaced, on the
     /// mode-24 return warp. No-op unless [`Self::swap_to_minigame_bgm`] armed
     /// the swap. A scene that had no track at entry gets a stop
