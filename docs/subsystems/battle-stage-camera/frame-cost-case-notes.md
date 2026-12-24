@@ -1487,11 +1487,10 @@ once where the table queues one.
 
 ### Films that fall with the table
 
-Of the battle sets' `850` films, `21` score more than `.01` under the fitted price with the table on. They are the fifteen fights below; the others are films of the same fights with the voice. Each row gives the pass that parts each from retail's steps, with retail's entry and the grounded table's (hblanks). The ring clamps an entry of `720` or more. Grade `capture`.
+Of the battle sets' `850` films, `20` score more than `.01` under the fitted price with the table on. They are the fourteen fights below; the others are films of the same fights with the voice. Each row gives the pass that parts each from retail's steps, with retail's entry and the grounded table's (hblanks). The ring clamps an entry of `720` or more. Grade `capture`.
 
 | Film | Fitted | Grounded | Retail | Table | Threshold |
 |---|---:|---:|---|---|---|
-| Tough Love | `1.0000` | `.9598` | `520` | `506` | `0x1FF` |
 | Rolling Combo | `.9971` | `.9629` | over `720` | `718` | `0x2D1` |
 | Maximum Blow | `.9356` | `.9090` | `720` or less | `725` | `0x2D1` |
 | Side Kick | `.9990` | `.9791` | over `720` | `720` | `0x2D1` |
@@ -1507,9 +1506,9 @@ Of the battle sets' `850` films, `21` score more than `.01` under the fitted pri
 | The spikefish flute, voiced | `.9606` | `.9393` | not traced | | |
 | Gimard's kill (`gaza2_s81`) | `.9748` | `.9645` | `513` | `532` | `0x1FF` |
 
-- **Tough Love.** The recording's pass holds `14` hblanks the interpreter's does not. Run from the same state, retail's own code puts a calc of `3.6` hblanks on that pass's first blank, as the table does, and the burst of `13.6` beside it falls outside the pass.
+- **Tough Love** reads `1.0000` on both prices. Its deciding pass stores `520` hblanks where the interpreter's run of the same pass reads `506`: a score burst of `13.6` lands on the blank the pass opens on, holds its start, and lets the pass reach a second blank ([the opening blank](frame-cost-grounded.md#the-opening-blanks-calc)). With `LEGAIA_BATTLE_SCORE_OPENING_BLANK=0` the film reads `.9598`.
 - **Green Slime's strike, `map01_party_gala_2143_vs_31_43` and `map01_approach_m031_05`** fell only because the replay reached the gate on another frame step than the recording's. With the gate frame opened on the recording's step (`World::seat_gate_frame`) all three read `.9948` or more with the table on.
-- **The battle ends.** The battle-end gate reads `25` rows under its baseline with the table on, on five films: both of Garmel's (the end gate's `rand()` word), `ropeway_noa_javelin_kill` (its `0x20` passes price `712` to `735` against `701` to `719`), Gimard's kill, and `rugi_flee` (the run band's opening, `474` to `487` against `683` to `719`).
+- **The battle ends.** The battle-end gate reads `25` rows under its baseline with the table on, on five films: both of Garmel's (the end gate's `rand()` word), `ropeway_noa_javelin_kill` (its `0x20` passes price `712` to `735` against `701` to `719`), Gimard's kill, and `rugi_flee` (its exit fade, `528` to `542` against `503` to `520`).
 - **Fissure.** The table's pass holds a score burst of `16.7` hblanks.
 - **Aluru's cannon.** The film opens inside a voice line, and retail's frames stay long for two passes after the port's polls end. With the line's remaining span seated from the recording, the film parts two passes later and scores `.9727`.
 - **Call Wave on all.** Retail's frame stays long for one pass after the module arm's fixed table hands over. Not traced.

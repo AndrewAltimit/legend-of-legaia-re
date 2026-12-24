@@ -441,7 +441,7 @@ impl World {
                 // the track plays on through the end, and its bursts lift
                 // single passes of the results hold over a step's edge.
                 if self.battle_grounded_in_force() {
-                    self.battle.pass_open_score_tick = Some(self.score_tick);
+                    self.stamp_pass_open_score();
                 }
                 self.stage_pass_frame_cost();
             }

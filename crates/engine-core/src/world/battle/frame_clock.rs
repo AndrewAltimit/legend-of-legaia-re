@@ -680,6 +680,7 @@ impl World {
             .map(|(_, t, gw)| {
                 (
                     legaia_engine_battle_loop::grounded_cost::open_cycles(&t, &gw),
+                    gw.open_score,
                     gw.blank_score,
                 )
             });
@@ -715,10 +716,10 @@ impl World {
                     // On the grounded table the stop watch takes its own
                     // share of the time, over the frame's own cycles.
                     (Some(_), CdTiming::PcsxRedux, Some(wait))
-                        if let Some((open, score)) = grounded_open =>
+                        if let Some((open, held, score)) = grounded_open =>
                     {
                         legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                            open, wait, polls_left, &score,
+                            open, wait, polls_left, held, &score,
                         )
                     }
                     // ... and the same share under a module's own line: the
@@ -726,11 +727,11 @@ impl World {
                     // frames on the vsync count the arts' share gives them,
                     // where a ratio over the line's work holds a half.
                     (Some(_), CdTiming::PcsxRedux, None)
-                        if let Some((open, score)) = grounded_open
+                        if let Some((open, held, score)) = grounded_open
                             && n > 1 =>
                     {
                         legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                            open, 0, polls_left, &score,
+                            open, 0, polls_left, held, &score,
                         )
                     }
                     // A clip whose seek the port times: its polls open `wait`
@@ -919,10 +920,10 @@ impl World {
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
                 (Some(_), Some(_), CdTiming::PcsxRedux)
-                    if let Some((open, score)) = grounded_open =>
+                    if let Some((open, held, score)) = grounded_open =>
                 {
                     legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                        open, 0, polls_left, &score,
+                        open, 0, polls_left, held, &score,
                     )
                 }
                 (Some(_), Some(work), CdTiming::PcsxRedux) => {
@@ -1113,6 +1114,7 @@ impl World {
                 + u64::from(self.battle.sequencer_work) * 2152,
             cd_command_cycles: self.pass_cd_command_cycles(),
             blank_score: self.pass_blank_score(),
+            open_score: self.pass_open_score(),
         };
         (gc::frame_terms(units, &gw), gw)
     }
@@ -1168,6 +1170,27 @@ impl World {
             }
         }
         out
+    }
+
+    /// The score calc of the vertical blank the pass opened on, in cycles
+    /// over a quiet one (`GroundedWorld::open_score`); `0` where no host
+    /// handed one over, with [`Self::pass_blank_score`]'s toggle lowered or
+    /// with `WorldToggles::battle_score_opening_blank` lowered.
+    fn pass_open_score(&self) -> u32 {
+        if self.toggles.battle_score_blank_cost && self.toggles.battle_score_opening_blank {
+            self.battle.pass_open_score_cycles
+        } else {
+            0
+        }
+    }
+
+    /// Stamp the pass that opens now on the score's clock: the tick its
+    /// blanks are counted from and the calc of the blank it opens on, which
+    /// a later tick's counts no longer hold.
+    pub(in crate::world) fn stamp_pass_open_score(&mut self) {
+        self.battle.pass_open_score_tick = Some(self.score_tick);
+        self.battle.pass_open_score_cycles =
+            self.score_blank_cycles_at(self.score_tick).unwrap_or(0);
     }
 
     /// Where the side-band slot the stage walk is timing stands against the
@@ -3042,7 +3065,7 @@ impl World {
         let starts = &mut self.battle.frame_start_ticks;
         starts.rotate_right(1);
         starts[0] = Some(self.clock.display_frames);
-        self.battle.pass_open_score_tick = Some(self.score_tick);
+        self.stamp_pass_open_score();
         self.take_pending_frame_step();
         true
     }

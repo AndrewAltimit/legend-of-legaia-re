@@ -114,7 +114,7 @@ table's error now is.
 <a id="what-the-interrupts-carry"></a>
 ## Interrupt costs
 
-Four costs that come with a frame's interrupts can decide a rung on their own, and the table
+Five costs that come with a frame's interrupts can decide a rung on their own, and the table
 prices each where it lands. Only the grounded pricing reads them.
 
 <a id="a-side-band-slots-sectors"></a>
@@ -161,6 +161,20 @@ unchanged.
 A frame takes a burst or not by its own phase against the score, so a film whose passes stand a
 vsync off retail's puts the burst on another frame. Seven recordings' lone bursts land on retail's
 own frames ([case notes](frame-cost-case-notes.md#score-bursts)). Grade `capture` + `disassembly`.
+
+<a id="the-opening-blanks-calc"></a>
+### The opening blank's calc
+
+A frame's window does not start at its opening blank. The pacer waits in `FUN_8005FB84`, which
+stores the horizontal count the window is measured from on its way out
+(`0x8005FCA4..0x8005FCB0`), after that blank's handler has run. A burst the handler keys there is
+no part of the frame's own time, but it holds the frame's start back, so the blanks behind it land
+that much earlier in the window and a frame a few hblanks short of one reaches it.
+
+The table brings a frame's blanks forward by the opening blank's calc over a quiet one
+(`GroundedWorld::open_score`, `WorldToggles::battle_score_opening_blank`, on;
+`LEGAIA_BATTLE_SCORE_OPENING_BLANK=0` leaves them in place). Over the arts films it moves one, Tough
+Love, from `.9598` to `1.0000`. Grade `disassembly` + `capture`.
 
 <a id="the-seek-ahead-selectors-seek"></a>
 ### Seek of the seek-ahead selector

@@ -397,6 +397,12 @@ pub struct WorldToggles {
     /// in place of the handler's mean. PCSX-Redux's timing only. The native
     /// session lowers it from `LEGAIA_BATTLE_SCORE_BLANK_COST=0`.
     pub battle_score_blank_cost: bool,
+    /// On by default, read by the grounded table alone: the score calc of
+    /// the blank a battle frame opens on holds the frame's start, which
+    /// brings its own blanks forward (`grounded_cost::with_scored_interrupts`).
+    /// The native session lowers it from
+    /// `LEGAIA_BATTLE_SCORE_OPENING_BLANK=0`.
+    pub battle_score_opening_blank: bool,
     /// On by default, read by the grounded table alone: the pass on which
     /// the battle seek-ahead selector sends its seek pays the three
     /// commands' waits (`grounded_cost::SELECTOR_SEEK_CYCLES`). PCSX-Redux's
@@ -1582,6 +1588,7 @@ impl WorldToggles {
             battle_grounded_frame_cost: false,
             battle_sideband_sector_cost: true,
             battle_score_blank_cost: true,
+            battle_score_opening_blank: true,
             battle_selector_seek_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,

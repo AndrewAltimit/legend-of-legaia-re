@@ -491,6 +491,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_SCORE_BLANK_COST",
             &mut toggles.battle_score_blank_cost,
         ),
+        // The score calc of the blank a battle frame opens on
+        // (`WorldToggles::battle_score_opening_blank`).
+        (
+            "LEGAIA_BATTLE_SCORE_OPENING_BLANK",
+            &mut toggles.battle_score_opening_blank,
+        ),
         // The selector's seek commands on the pass that sends them
         // (`WorldToggles::battle_selector_seek_cost`).
         (

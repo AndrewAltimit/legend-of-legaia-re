@@ -1432,6 +1432,9 @@ pub struct BattleState {
     /// the clock the score's blank counts are stamped on
     /// (`World::score_blank_cycles_at`).
     pub pass_open_score_tick: Option<u64>,
+    /// The score calc of the vertical blank that pass opened on, in cycles
+    /// over a quiet one (`World::stamp_pass_open_score`).
+    pub pass_open_score_cycles: u32,
     /// The battle frame the actor anim tick last ran its pass on
     /// (`World::battle_anim_pass_vsyncs`).
     pub anim_pass_frame: Option<u64>,
@@ -2618,6 +2621,7 @@ impl BattleState {
             surface_pass_due: false,
             frame_start_ticks: [None; 3],
             pass_open_score_tick: None,
+            pass_open_score_cycles: 0,
             anim_pass_frame: None,
             action_fx_pass_frame: None,
             summon_fx_pass_frame: None,
