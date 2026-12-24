@@ -2528,6 +2528,7 @@
     "field_occlusion",
     "field_view_window",
     "fog_ground",
+    "ground_sheet",
     "man_census",
     "mesh_memo",
     "model_bank",
