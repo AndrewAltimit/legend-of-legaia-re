@@ -83,7 +83,7 @@ RAM, the sparkles were a volley's drift further in (`.967`), and
 
 Retail integrates once a pass and rounds down each time, so the words are taken back pass by pass
 over the history's
-newest whole passes (`rewound_passes`, `ram_read::passes_delta`, as the tick's `level_block` does), with `delta` the pass's step times the
+newest whole passes (`rewound_passes`, as the tick's `level_block` does), with `delta` the pass's step times the
 game-speed byte `8`:
 
 - rotation banks `+0x24/+0x26/+0x28`: `(rate * delta) >> 6` (`0x800228B8..0x800228F8`);

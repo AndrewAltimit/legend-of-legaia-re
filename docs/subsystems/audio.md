@@ -133,7 +133,7 @@ Voice clips are CD-XA one-shots through `FUN_8003D53C`, mixed beside the SPU out
 
 <a id="audio-trace-parity-oracle"></a><a id="the-audio-state-sweep"></a><a id="the-keying-differential"></a><a id="the-cue-differential"></a><a id="real-retail-pcm"></a>
 
-Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in every retail library state, the key-on and cue differentials, and mednafen's own PCM output scored channel by channel against the engine's render (`legaia-engine pcm-retail`, `scripts/audio-pcm.py`).
+Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in every retail library state, the key-on and cue differentials, and mednafen's own PCM output scored channel by channel against the engine's render (`legaia-engine pcm-retail`, `scripts/ci/audio-pcm.py`).
 
 - [Audio trace oracle](audio/trace-oracle.md) - capture shapes, which captured values can be compared, and the key-on census.
 - [Audio state sweep](audio/state-sweep.md) - whether the engine plays the same track, volume and cues as every retail library state.

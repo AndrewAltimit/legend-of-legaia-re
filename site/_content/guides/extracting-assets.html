@@ -141,7 +141,7 @@
   <p>VAB sound banks contain the instrument samples for the music, and the sound effects:</p>
   <div class="cli"><code>./vab list extracted/PROT/&lt;entry&gt;.BIN
 ./vab extract extracted/PROT/&lt;entry&gt;.BIN --out vab_out --wav</code></div>
-  <p>For the music entries (the <code>music_01</code> block), the tool warns about a truncated header after it has extracted the real banks. This is expected, and the exit code is still 0.</p>
+  <p><code>list</code> says whether an entry holds a bank and how many samples are in it. Nearly every entry of the <code>music_01</code> block (<code>0990_music_01.BIN</code> and the ones after it) holds the bank its song plays.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/vab.html">VAB</a>

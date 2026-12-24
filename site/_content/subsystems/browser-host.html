@@ -283,6 +283,17 @@
   <p>The first entry of a visit also builds the renderer, which is most of its time. The page starts that work while a title screen reads no input: the first second of the New Game rules, the card check and the card load. A later entry that takes under half a second is made in one call, with no window. So is every entry in an automated browser, unless the page is opened with <code>?load-window=1</code>.</p>
 </section>
 
+<section class="doc-section" id="kept-game">
+  <h2>The kept game and lost graphics</h2>
+  <p>A phone&rsquo;s browser drops a tab in the background without asking, so the page keeps a copy of the running game (<code>play-kept-game.js</code>), as the desktop keeps <code>interrupted.lgsf</code>. The engine takes the copy (<code>play_interrupted_copy</code>) on the field or the world map, outside a fight, a script, a movie or an online room. The page asks for one every twenty seconds, when the tab is hidden and on <code>pagehide</code>, and stores it in the browser beside the saves.</p>
+  <ul class="bullets">
+    <li>Only a game that was started or loaded is kept, not a scene opened from the picker.</li>
+    <li>The title screen offers the copy. <em>Back to title</em> and a party wipe forget it, and starting another game over an unanswered copy moves it to the saves list first.</li>
+    <li>After an engine trap (a crash inside the WebAssembly module) the page rebuilds the engine and loads the same copy, so the game goes back a few seconds. After a third trap in a row only the scene comes back.</li>
+  </ul>
+  <p id="lost-graphics-context">A browser can also take the WebGL context away, from a background tab or after a graphics driver reset. The page stops the view on <code>webglcontextlost</code>. On <code>webglcontextrestored</code> it builds a new view on the same canvas and uploads the scene again from the engine, which lost nothing (<code>PlayView::continueFrom</code>). A fight comes back in the turn it was in.</p>
+</section>
+
 <section class="doc-section" id="input">
   <h2>Touch pad and the bug report</h2>
   <p id="the-touch-pad-touch-padjs"><strong>The touch pad</strong> (<code>touch-pad.js</code>) is an on-screen PSX pad over the picture: a D-pad, the four face buttons, the shoulders and Select / Start.</p>

@@ -181,7 +181,7 @@ additive blue, where a fan composited over the frame paints it across them.
 
 A fade's layer is an entry as well: `FUN_80024EE4` links its quad at `ot + 4 * layer`.
 Cross Beam's subtractive wash links at `128` and its rings and beams at `64` and `63`,
-so the beams draw over it untouched (`screen_layers::link_battle_fade`). The fade also
+so the beams draw over it untouched (`screen_layers::scene_fade_prim`). The fade also
 links a draw mode with the dither bit down (`0xE100004E` on that frame), so retail draws
 everything nearer undithered, and the beam builder's own packets at `0x400` and `2` do the
 same through arm 3: the port cuts the frame's dither there

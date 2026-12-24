@@ -3,7 +3,9 @@
 `legaia-patcher translate` exports the text of a retail disc you supply as an
 editable YAML language pack, and applies a filled pack to a copy of that disc.
 It is made for community translations: export the pack, fill in its
-`translation:` fields in any text editor, and import it.
+`translation:` fields in any text editor, and import it. The port's launcher
+and play page also take the `.yaml` itself, without a patched disc
+([installing mods](../../guides/installing-mods.md#playing-in-another-language)).
 
 The pack comes from your own disc, and no game data is redistributed. To share a
 translation, share a PPF patch or a distributable pack

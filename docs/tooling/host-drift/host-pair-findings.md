@@ -27,7 +27,7 @@ differed.
 | A menu's close is read one tick late | A menu that opened straight on a sub-screen (a save point's Save) closes on the tick that sub-screen does, with no frame of the root list between |
 | The music starts before queued events are routed | A late audio output's start leaves queued op-`0x35` events to the routing (`start_field_bgm_on_attach`), and both hosts restart a track through `restore_field_bgm` |
 | A draw rule reads the menu's mode | NCLIP and per-primitive order read `BootSession::frame_draw_mode`, the suspended scene's mode while the menu holds the world |
-| A layer closes before its screen does | The overlay stays open while a closing shop covers the field (`MenuRuntime::covers_field`), pinned by `shop_overlay_parity::a_closing_shop_stands_on_black_until_it_drops` |
+| A layer closes before its screen does | The overlay stays open while a closing shop covers the field (`MenuRuntime::covers_field`), pinned by `shop_overlay_parity::a_closing_shop_stands_on_black_until_the_curtain_lifts` |
 | A balloon's end is left to another step | Retail's accept raises the engaged bit and the unlinked balloon ends on it: `open_field_menu` ends it (`World::end_unlinked_balloon_on_engage`), pinned by `save_gate_field_menu::the_pause_press_ends_the_place_name_banner`. A save crystal's edges, a hair apart on the load hold's frames, stay open |
 | The load hold is drawn by the menu's rules | The pause menu's load hold draws by the field's rules (`MenuState::held_frame_mode`), pinned by `the_load_hold_draws_the_field_by_its_own_rules` |
 | A sub-screen closes the menu one tick late | A sub-screen that closes the whole menu closes it on its own tick (`close_finished_menu`) |

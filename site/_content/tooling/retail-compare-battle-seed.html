@@ -634,7 +634,7 @@
   </details>
 
   <h3 id="rounding-per-pass">Rounding per pass</h3>
-    <p>Retail integrates once a pass and rounds down each time, so the words are taken back pass by pass over the history's newest whole passes (<code>rewound_passes</code>, <code>ram_read::passes_delta</code>, as the tick's <code>level_block</code> does), with <code>delta</code> the pass's step times the game-speed byte <code>8</code>:</p>
+    <p>Retail integrates once a pass and rounds down each time, so the words are taken back pass by pass over the history's newest whole passes (<code>rewound_passes</code>, as the tick's <code>level_block</code> does), with <code>delta</code> the pass's step times the game-speed byte <code>8</code>:</p>
   <ul class="bullets">
     <li>rotation banks <code>+0x24/+0x26/+0x28</code>: <code>(rate * delta) &gt;&gt; 6</code> (<code>0x800228B8..0x800228F8</code>);</li>
     <li>channel block <code>+0xB4..+0xBA</code> / <code>+0xC8</code>: the same (<code>0x80021E90..0x80021F98</code>);</li>
