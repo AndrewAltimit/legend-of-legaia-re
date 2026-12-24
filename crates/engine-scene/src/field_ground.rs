@@ -432,6 +432,7 @@ mod tests {
 
     fn grid() -> WalkHeightfield {
         WalkHeightfield {
+            aprons: Vec::new(),
             positions: vec![
                 [0.0, 0.0, 0.0],
                 [128.0, 0.0, 0.0],

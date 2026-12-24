@@ -309,10 +309,33 @@ it borders:
   surround.
 - A 4:3 view, the PSX mode and the overworld draw none of them.
 
-A map whose ground ends without such a sheet has nothing to repeat, and its
-margins stay as authored. At 16:9 `suimon`'s banks end in the scene's grey clear
-colour on both sides, the forests (`vell`, `vozz`, `retona`, `deene`) end in near
-black at their borders, and a corner of `balden`'s street shows black.
+**Open ground on the floor grid.** A map lays its places side by side on one
+`128 x 128` grid, and a forest or a bank ends where its cells do. Retail's
+picture stops short of that edge; a wide one showed the ground cut off on a
+straight or stepped line with the clear colour beyond (`suimon`, `vell`,
+`vozz`, `retona`, `deene`). `engine-scene::ground_apron` runs each row of such a
+piece on for up to 24 cells, mirrored about its last cell and level with it:
+
+- A piece is open ground when it holds at least `400` cells joined edge to edge
+  and fills 60% of the rectangle round it. Room floors hold under `200`, and a
+  cave's passages leave most of their rectangle empty.
+- The scene must clear to a colour. Maps shown to their edge have one near their
+  ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
+  halls clear to black and keep their black surround.
+- Only the piece under the camera's focus is continued, a row stops where it
+  meets another piece, and the cells draw in the ground's far bucket, under
+  everything the map draws.
+- The piece's own columns past the walk region's box draw with it. The ground
+  crop ends at that box, and `vozz`'s western forest has four columns outside
+  it, so the apron alone stood off from the ground it continues.
+- A 4:3 view, the PSX mode, the overworld and a session held to the original
+  game draw none of it.
+
+Left as authored: `son`'s gaps show its dark blue clear colour between the rocks
+and read as sky; the caves of `retona` and `deene` stand in near black and read as
+darkness; `balden`'s street ends in a small black corner under a black clear
+colour. The apron runs along rows only, so the near-black strip behind the last
+row of a forest, which the 4:3 picture shows too, stays.
 
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are

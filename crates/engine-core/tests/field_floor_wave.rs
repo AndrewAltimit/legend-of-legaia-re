@@ -232,6 +232,7 @@ fn op_4c_90_deforms_the_ground_heightfield_per_vertex() {
     // Two cells side by side: corners on tiers 4 | 4/5 straddle | 5.
     let tiers = [4u8, 4, 4, 4, 4, 5, 4, 5];
     let hf = WalkHeightfield {
+        aprons: Vec::new(),
         positions: tiers
             .iter()
             .enumerate()

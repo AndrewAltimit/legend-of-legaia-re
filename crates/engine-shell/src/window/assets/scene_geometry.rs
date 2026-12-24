@@ -557,9 +557,14 @@ impl PlayWindowApp {
         {
             // The sea past the map's edge, which a wide map display reaches
             // (the play page's call too).
-            if legaia_engine_scene::scene::is_world_map_scene(&scene.name) && !self.retail_session()
-            {
-                legaia_engine_scene::sea_apron::extend(&mut hf);
+            // Open field ground runs on past its piece of map likewise, for a
+            // wide view (`ground_apron`).
+            if !self.retail_session() {
+                if legaia_engine_scene::scene::is_world_map_scene(&scene.name) {
+                    legaia_engine_scene::sea_apron::extend(&mut hf);
+                } else {
+                    legaia_engine_scene::ground_apron::extend(&mut hf);
+                }
             }
             let vmesh = heightfield_to_vram_mesh(&hf);
             // Each vertex also carries its cell's four corners, so the

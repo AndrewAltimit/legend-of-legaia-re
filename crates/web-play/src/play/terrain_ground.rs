@@ -253,8 +253,25 @@ impl LegaiaRuntime {
         let floor = self
             .floor_view_cells_now(debug_camera)
             .map_or(0, |c| c.stamp());
-        self.ground_view_cells_now(debug_camera)
-            .map_or(floor, |c| (c.stamp().rotate_left(1) ^ floor).max(1))
+        let crop = self
+            .ground_view_cells_now(debug_camera)
+            .map_or(floor, |c| (c.stamp().rotate_left(1) ^ floor).max(1));
+        legaia_engine_scene::ground_apron::stamp(crop, self.ground_apron_now())
+    }
+
+    /// The continuation of open ground this frame draws
+    /// (`legaia_engine_scene::ground_apron`, the native window's
+    /// `sync_ground_crop`): none in PSX mode or at 4:3.
+    fn ground_apron_now(&self) -> Option<usize> {
+        let hf = self.field.as_ref()?.ground.as_ref()?;
+        let s = self.scene_host.session()?;
+        let g = &s.camera.globals.0;
+        legaia_engine_scene::ground_apron::under(
+            hf,
+            self.page_toggles.view_widen > 1.0 && !self.page_toggles.psx_render,
+            [-g[6] as f32, -g[8] as f32],
+            s.host.world.presentation.clear_rgb,
+        )
     }
 
     /// Per-terrain-draw **live** mask (parallel to [`Self::field_terrain_slots`]):
@@ -298,7 +315,15 @@ impl LegaiaRuntime {
             &hf.positions,
             &legaia_engine_scene::field_ground::render_indices(hf),
             cells.as_ref(),
-        )
+        );
+        if let Some(a) = self.ground_apron_now() {
+            out.extend(legaia_engine_scene::ground_apron::indices(
+                hf,
+                a,
+                cells.as_ref(),
+            ));
+        }
+        out
     }
 
     /// Turn retail's visible-tile crop on / off (the `retail_view_window`

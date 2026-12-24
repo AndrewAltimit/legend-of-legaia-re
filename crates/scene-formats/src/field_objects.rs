@@ -814,6 +814,20 @@ pub struct WalkHeightfield {
     /// every cell on its own corners (`legaia_engine_field::overworld_draw_order`)
     /// and leaves this `false`. Empty on a heightfield built without it.
     pub far_bucket: Vec<bool>,
+    /// The port's continuations of the map's open ground
+    /// (`legaia_engine_scene::ground_apron`), whose vertices follow the
+    /// map's. Empty as built.
+    pub aprons: Vec<GroundApron>,
+}
+
+/// The quads one open piece of ground is continued by, outside its cells.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GroundApron {
+    /// The piece's own cells, `[x0, z0, x1, z1]` inclusive.
+    pub bounds: [i32; 4],
+    /// The piece's cells: each one's column and first vertex.
+    pub cells: Vec<(i32, u32)>,
+    pub indices: Vec<u32>,
 }
 
 /// The GP0 modulation colour every retail ground primitive carries: neutral

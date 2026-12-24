@@ -32,6 +32,7 @@ depends on it. Hosts, tools and tests name its modules directly
 | `man_census` | A scene's MAN carriers and the scene-name entry points of the censuses whose decoders are `legaia_engine_field::man_field_scripts`. |
 | `ground_sheet` | The flat sheets a map ends its open ground with, repeated for a picture wider than 4:3. |
 | `sea_apron` | The overworld's open sea repeated past the map's edge, for a picture wider than 4:3. |
+| `ground_apron` | Open field ground run on past its piece of the floor grid, for a picture wider than 4:3. |
 | `clut_walk_anim` | The CLUT-walk shimmer: installs a scene's walker table and steps it over a VRAM. |
 | `expansion_map` | An expansion-pack map as a scene's field layer: the synthetic `.MAP` image built from the map's tiles, its detail and terrain meshes, and the `Scene::overrides` seat it rides ([`expansion-pack-maps.md`](../../docs/formats/expansion-pack-maps.md)). |
 | `cd_dma` / `overlay_loader` / `stream_file` | The CD streaming reader host traits, the `ProtIndex`-backed host, the overlay loaders and the dual-mode stream-file API. |

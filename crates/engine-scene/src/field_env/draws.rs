@@ -374,7 +374,12 @@ pub fn env_draws_world_aabb(
     }
 
     if let Some(g) = ground {
-        for p in &g.positions {
+        // The map's own quads, not the apron a wide view adds past them.
+        for p in g
+            .indices
+            .iter()
+            .filter_map(|&i| g.positions.get(i as usize))
+        {
             for ax in 0..3 {
                 lo[ax] = lo[ax].min(p[ax]);
                 hi[ax] = hi[ax].max(p[ax]);
