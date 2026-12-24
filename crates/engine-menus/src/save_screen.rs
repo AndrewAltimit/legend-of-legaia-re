@@ -586,7 +586,7 @@ impl SaveScreenFlow {
             self.drawn_cursor = 0;
             return 0;
         }
-        if !session.pills_read_pad() {
+        if !session.pills_read_pad() || session.confirm_sliding() {
             return 0;
         }
         if session.leaving() {
@@ -930,9 +930,15 @@ pub struct SaveBanner {
     /// The write panel's slide timer (`0..=0x1000`, `+0x100` a frame,
     /// retail's `_DAT_801F01CC`).
     pub slide_t: u16,
+    /// The timer the panel's x is drawn from: the write and read arms load it
+    /// ahead of the call that steps it (`0x801DF6CC`, `0x801DF3B4`).
+    pub x_t: u16,
     /// The write panel's progress timer (`0..=0x1000`, `+0x20` a frame,
     /// retail's `_DAT_801F01D0`): the fill bar under the panel.
     pub progress_t: u16,
+    /// The launch ramp the result line fades out on: the word `0x801EF154`
+    /// as the pass's own quad reads it, ahead of the pass's step.
+    pub fade_t: u16,
 }
 
 /// Whether the outer fade suppresses the slot-select confirm this frame.
@@ -1054,6 +1060,8 @@ pub struct SaveOverlayModel<'a> {
     pub banner: Option<SaveBanner>,
     pub preview: Option<SaveOverlayPreview<'a>>,
     pub confirm: Option<(&'static str, u8)>,
+    /// The confirm box's slide timer ([`SaveSelectSession::confirm_t`]).
+    pub confirm_t: u16,
 }
 
 impl SaveScreenFlow {
@@ -1138,6 +1146,11 @@ impl SaveScreenFlow {
                 _ => None,
             };
             let caption = mode.and_then(|m| m.caption(session.mode()));
+            // The panel stands empty until the "Now checking" dialog is gone
+            // (`FUN_801E08D8`, `0x801E0978..0x801E0988`).
+            let covered = session.now_checking_t() > 0;
+            let info = info.filter(|_| !covered);
+            let caption = caption.filter(|_| !covered);
             // "Able to save." carries the block's face and badge; the other
             // captions are the line alone (`0x801E0EB0`).
             let caption_icon = (mode == Some(crate::save_select::SlotInfoMode::FreeBlock)
@@ -1160,11 +1173,26 @@ impl SaveScreenFlow {
                 grid_t: session.info_panel_slide_anim_t(),
             }
         });
-        let confirm = layout.confirm.then_some(match phase {
-            SelectPhase::ConfirmOverwrite { cursor, .. } => (self.confirm_prompt(session), cursor),
-            SelectPhase::ConfirmDelete { cursor, .. } => ("Delete this save?", cursor),
-            _ => ("", 0),
-        });
+        // A card's question slides on its own timer, in and out; a flat rack
+        // has no slide and stands on the info panel's.
+        let (confirm, confirm_t) = if session.card_slots_mode() {
+            (
+                (session.confirm_t() > 0)
+                    .then(|| (self.confirm_prompt(session), session.confirm_row())),
+                session.confirm_t(),
+            )
+        } else {
+            (
+                layout.confirm.then_some(match phase {
+                    SelectPhase::ConfirmOverwrite { cursor, .. } => {
+                        (self.confirm_prompt(session), cursor)
+                    }
+                    SelectPhase::ConfirmDelete { cursor, .. } => ("Delete this save?", cursor),
+                    _ => ("", 0),
+                }),
+                session.info_panel_slide_anim_t(),
+            )
+        };
         let banner = layout.banner.then(|| {
             let work = session.committing_work() == Some(true);
             let (a, b, note) = commit_banner(
@@ -1178,7 +1206,11 @@ impl SaveScreenFlow {
                 line_y: SAVE_RESULT_Y,
                 work,
                 slide_t: crate::save_select::commit_slide_t(session.committing_elapsed()),
+                x_t: crate::save_select::commit_slide_t(
+                    session.committing_elapsed().saturating_sub(1),
+                ),
                 progress_t: crate::save_select::commit_progress_t(session.committing_elapsed()),
+                fade_t: session.result_fade_t(),
             }
         });
         let banner = banner.or(notice.map(|n| {
@@ -1190,7 +1222,9 @@ impl SaveScreenFlow {
                 work: false,
                 // Landed: the box does not slide.
                 slide_t: crate::save_select::SLIDE_ANIM_FULL,
+                x_t: crate::save_select::SLIDE_ANIM_FULL,
                 progress_t: 0,
+                fade_t: 0,
             }
         }));
         Some(SaveOverlayModel {
@@ -1210,6 +1244,7 @@ impl SaveScreenFlow {
             banner,
             preview,
             confirm,
+            confirm_t,
         })
     }
 
@@ -1447,6 +1482,10 @@ mod tests {
             s.phase(),
             SelectPhase::NowChecking { slot: 1, .. }
         ));
+        // The check's own first pass is two frames past the press.
+        for _ in 0..crate::save_select::CARD_CHECK_LEAD {
+            frame(&mut flow, &mut s, 0);
+        }
         // Before the answer: the dialog alone.
         for _ in 1..CARD_ANSWER_FRAMES {
             frame(&mut flow, &mut s, 0);
@@ -1490,17 +1529,28 @@ mod tests {
         assert_eq!(n, card_walk_frames(&present) + 1);
         let m = flow.overlay_model(&s).unwrap();
         let p = m.preview.as_ref().unwrap();
-        assert!(p.info.is_some());
+        assert!(p.info.is_none(), "empty until the dialog is gone");
         assert!(p.cells.iter().all(|c| !c.foreign));
         // The dialog slides back out on its own timer (`DAT_801EF160`, a
-        // `0x100` step a frame): still up as the grid opens, gone sixteen
-        // frames later.
-        assert!(m.now_checking && m.now_checking_t < 0x1000);
-        for _ in 0..16 {
+        // `0x100` step a frame, two passes behind its flag): still up as the
+        // grid opens, and the panel fills once it is gone.
+        assert!(m.now_checking);
+        let mut out = 0;
+        while flow.overlay_model(&s).unwrap().now_checking_t > 0 {
+            assert!(
+                flow.overlay_model(&s)
+                    .unwrap()
+                    .preview
+                    .unwrap()
+                    .info
+                    .is_none()
+            );
             frame(&mut flow, &mut s, 0);
+            out += 1;
         }
+        assert!((16..=18).contains(&out), "{out}");
         let m = flow.overlay_model(&s).unwrap();
-        assert!(!m.now_checking && m.now_checking_t == 0);
+        assert!(!m.now_checking && m.preview.unwrap().info.is_some());
         // A second check in the same screen holds the plain 0x78 grace.
         frame(&mut flow, &mut s, PadButton::Circle.mask());
         slide_back(&mut flow, &mut s);
@@ -1706,14 +1756,29 @@ mod tests {
         );
     }
 
-    /// Step a raised confirm to Yes, confirm it, and run the write / read
-    /// beat and the result line out to the outcome - one `before_tick` per
-    /// frame, the way a host drives it.
-    fn confirm_yes_and_run_out(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+    /// Raise the question over the cell under the cursor and answer it Yes.
+    fn answer_yes(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+        let edge = flow.before_tick(s, cross());
+        s.tick(SelectInput::from_pad_edge(edge));
+        say_yes(flow, s);
+    }
+
+    /// Wait a raised question's box in, step it to Yes and confirm.
+    fn say_yes(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+        while s.confirm_sliding() {
+            run_beat(flow, s, 1);
+        }
         for e in [PadButton::Left.mask(), cross()] {
             let edge = flow.before_tick(s, e);
             s.tick(SelectInput::from_pad_edge(edge));
         }
+    }
+
+    /// Step a raised confirm to Yes, confirm it, and run the write / read
+    /// beat and the result line out to the outcome - one `before_tick` per
+    /// frame, the way a host drives it.
+    fn confirm_yes_and_run_out(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+        say_yes(flow, s);
         let (a, b, _) = commit_banner(s.mode(), true, CommitReport::Pending);
         assert_eq!(
             flow.overlay_model(s).unwrap().banner.map(|b| b.lines),
@@ -1749,10 +1814,7 @@ mod tests {
             let beat =
                 s.now_checking_frames() + 1 + crate::save_select::card_scan_frames(SLOT_GRID_CELLS);
             run_beat(&mut flow, &mut s, beat);
-            for e in [cross(), PadButton::Left.mask(), cross()] {
-                let edge = flow.before_tick(&mut s, e);
-                s.tick(SelectInput::from_pad_edge(edge));
-            }
+            answer_yes(&mut flow, &mut s);
             // No answer: the beat parks on the write panel indefinitely.
             for _ in 0..400 {
                 let edge = flow.before_tick(&mut s, 0);
@@ -1815,10 +1877,7 @@ mod tests {
             let beat =
                 s.now_checking_frames() + 1 + crate::save_select::card_scan_frames(SLOT_GRID_CELLS);
             run_beat(&mut flow, &mut s, beat);
-            for e in [cross(), PadButton::Left.mask(), cross()] {
-                let edge = flow.before_tick(&mut s, e);
-                s.tick(SelectInput::from_pad_edge(edge));
-            }
+            answer_yes(&mut flow, &mut s);
             assert!(flow.save_request(&s).is_some(), "a write is asked for");
             assert!(!flow.blocks()[0].present, "cell 0 starts empty");
             flow.save_written_pending_store(&s);
@@ -1862,10 +1921,7 @@ mod tests {
                 })
                 .collect(),
         );
-        for e in [cross(), PadButton::Left.mask(), cross()] {
-            let edge = flow.before_tick(&mut s, e);
-            s.tick(SelectInput::from_pad_edge(edge));
-        }
+        answer_yes(&mut flow, &mut s);
         assert_eq!(s.committing_work(), Some(true), "the read panel runs first");
         use crate::save_select::{COMMIT_LOAD_WORK_FRAMES, COMMIT_RESULT_FRAMES};
         for _ in 0..(COMMIT_LOAD_WORK_FRAMES + COMMIT_RESULT_FRAMES + 60) {

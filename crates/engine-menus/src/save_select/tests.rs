@@ -658,6 +658,7 @@ fn card_slots_save_confirms_overwrite_from_the_preview() {
         SelectPhase::ConfirmOverwrite { slot: 0, cursor: 1 } => {}
         other => panic!("expected ConfirmOverwrite defaulting to No, got {other:?}"),
     }
+    settle_confirm(&mut s);
     // "No" returns to the grid, not to the pill row.
     s.tick(SelectInput {
         circle: true,
@@ -667,11 +668,13 @@ fn card_slots_save_confirms_overwrite_from_the_preview() {
         matches!(s.phase(), SelectPhase::SlotPreview { slot: 0 }),
         "cancelling the overwrite must return to the card's block grid"
     );
+    settle_confirm(&mut s);
     // Yes commits.
     s.tick(SelectInput {
         cross: true,
         ..Default::default()
     });
+    settle_confirm(&mut s);
     s.tick(SelectInput {
         left: true,
         ..Default::default()
@@ -728,6 +731,7 @@ fn card_slots_load_asks_then_loads() {
         SelectPhase::ConfirmOverwrite { slot: 0, cursor: 1 }
     ));
     assert_eq!(s.outcome(), None, "the confirm does not load");
+    settle_confirm(&mut s);
     s.tick(SelectInput {
         left: true,
         ..Default::default()
@@ -793,6 +797,7 @@ fn a_load_result_line_holds_then_ramps_the_title_level_to_silence() {
             ..Default::default()
         },
     ] {
+        settle_confirm(&mut s);
         s.tick(input);
     }
     while s.committing_work() == Some(true) {
@@ -1050,4 +1055,83 @@ fn the_block_walk_flags_a_cell_a_pass_and_holds_on_each_read() {
     assert_eq!(369 + at(14), 426);
     assert_eq!(369 + card_walk_frames(&saves), 434);
     assert_eq!(card_walk_frames(&[false; 15]), 2, "no save: one walk pass");
+}
+
+/// Run the Yes / No box's slide out, in or out, with no input.
+fn settle_confirm(s: &mut SaveSelectSession) {
+    while s.confirm_sliding() {
+        s.tick(SelectInput::default());
+    }
+}
+
+/// The question's box rises over sixteen frames and reads the pad from the
+/// frame it lands on; backing out sends it down again, and the grid reads the
+/// pad from the frame it is gone on. The box is up under the write panel.
+#[test]
+fn the_question_slides_in_and_out_and_reads_no_pad_on_the_way() {
+    let cross = SelectInput {
+        cross: true,
+        ..Default::default()
+    };
+    let circle = SelectInput {
+        circle: true,
+        ..Default::default()
+    };
+    let up = SelectInput {
+        up: true,
+        ..Default::default()
+    };
+    let mut s = SaveSelectSession::new(SaveSelectMode::Save, slots(&[true]));
+    s.set_card_slots_mode(true);
+    s.set_now_checking_frames(0);
+    s.tick(cross);
+    s.tick(SelectInput::default());
+    s.tick(cross);
+    assert_eq!(s.confirm_t(), 0, "the press's frame draws no box");
+    for n in 1..=15u16 {
+        s.tick(up);
+        assert_eq!(s.confirm_t(), 0x100 * n);
+        assert!(matches!(
+            s.phase(),
+            SelectPhase::ConfirmOverwrite { cursor: 1, .. }
+        ));
+    }
+    s.tick(circle);
+    assert_eq!(s.confirm_t(), 0x1000, "lands on the frame that reads");
+    assert!(matches!(s.phase(), SelectPhase::SlotPreview { .. }));
+    for n in 1..=15u16 {
+        s.tick(cross);
+        assert_eq!(s.confirm_t(), 0x1000 - 0x100 * n);
+        assert!(matches!(s.phase(), SelectPhase::SlotPreview { .. }));
+    }
+    s.tick(cross);
+    assert_eq!(s.confirm_t(), 0);
+    assert!(matches!(s.phase(), SelectPhase::ConfirmOverwrite { .. }));
+    settle_confirm(&mut s);
+    s.tick(up);
+    assert_eq!(s.confirm_row(), 1, "the hand moves a frame after its press");
+    s.tick(cross);
+    assert_eq!((s.confirm_row(), s.committing_work()), (0, Some(true)));
+    assert_eq!(s.confirm_t(), 0x1000, "parked under the write panel");
+}
+
+/// A clean save's line holds undimmed for ninety-one frames, then loses
+/// sixteen levels a frame: a PCSX-Redux film of an overwrite shows the line
+/// from vsync 251 and its first dimmed picture at 342.
+#[test]
+fn a_clean_save_line_fades_out_on_the_launch_ramp() {
+    let mut s = SaveSelectSession::new(SaveSelectMode::Save, slots(&[true]));
+    s.phase = SelectPhase::Committing {
+        slot: 0,
+        frames_remaining: commit_result_frames(SaveSelectMode::Save),
+        report: CommitReport::Ok,
+    };
+    let mut fades = Vec::new();
+    while !s.is_done() {
+        fades.push(s.result_fade_t());
+        s.tick(SelectInput::default());
+    }
+    assert_eq!(fades.iter().take_while(|&&t| t == 0).count(), 91);
+    let ramp: Vec<u16> = (1..=16).map(|k| k * 0x100).collect();
+    assert_eq!(fades[91..], ramp[..]);
 }

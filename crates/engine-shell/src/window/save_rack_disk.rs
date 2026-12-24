@@ -950,6 +950,9 @@ mod save_rack_tests {
             legaia_engine_system::input::PadButton::Cross.mask(),
         );
         assert_eq!(flow.commit(&session), None, "the load asks first");
+        while session.confirm_sliding() {
+            step(&mut session, &mut flow, 0);
+        }
         step(
             &mut session,
             &mut flow,

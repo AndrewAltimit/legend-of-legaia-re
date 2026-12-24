@@ -1631,10 +1631,13 @@ pub fn save_select_overlay_draws(
             line_y: b.line_y,
             work: b.work,
             slide_t: b.slide_t,
+            x_t: b.x_t,
             progress_t: b.progress_t,
+            fade_t: b.fade_t,
         }),
         preview,
         confirm: m.confirm,
+        confirm_t: m.confirm_t,
         location_tab,
     };
     Some(ui::save_select_overlay_draws(

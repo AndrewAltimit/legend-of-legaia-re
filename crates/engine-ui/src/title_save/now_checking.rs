@@ -241,9 +241,15 @@ pub struct CardBannerView<'a> {
     pub work: bool,
     /// The write panel's slide timer, `0..=0x1000`.
     pub slide_t: u16,
+    /// The timer the write panel's x is drawn from: the call passes the
+    /// timer as it stood before the pass's own step.
+    pub x_t: u16,
     /// The write panel's progress timer `_DAT_801F01D0`, `0..=0x1000`
     /// (`+0x20` a frame): the fill's width and its green ramp.
     pub progress_t: u16,
+    /// The launch ramp the result line fades out on: the word `0x801EF154`
+    /// as the pass's own quad reads it, ahead of the pass's step.
+    pub fade_t: u16,
 }
 
 /// The block badge - record 3 (`No.`) and record 2 (the numeral cell
@@ -381,7 +387,7 @@ pub fn card_banner_draws_for(
     if banner.work {
         let (y, w, h, lead) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
-            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.slide_t)
+            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t)
                 / 0x1000;
         if let Some(rects) = rects {
             if let Some(frame) = messagebox_rect(x, y, w, h) {
@@ -579,13 +585,21 @@ pub(crate) fn confirm_dialog_frames(slide_y: i32) -> Vec<(i32, i32, i32, i32)> {
         .collect()
 }
 
+/// The write / read panel's progress tube, a stage rect.
+pub(crate) fn card_work_tube_frame(banner: &CardBannerView<'_>) -> (i32, i32, i32, i32) {
+    let (_, _, w, h) = legaia_ui_formats::title_pak::SAVE_MENU_ATLAS_PROGRESS_TUBE;
+    let x = CARD_WORK_SLIDE_START_X
+        + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t) / 0x1000;
+    (x + CARD_WORK_TUBE.0, CARD_WORK_TUBE.1, w as i32, h as i32)
+}
+
 /// The frame [`card_banner_draws_for`] boxes for `banner`: the sliding write
 /// / read panel, the damaged-data box or the result line's box.
 pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> Option<(i32, i32, i32, i32)> {
     if banner.work {
         let (y, w, h, _) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
-            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.slide_t)
+            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t)
                 / 0x1000;
         messagebox_rect(x, y, w, h)
     } else if !banner.note.is_empty() {
@@ -700,7 +714,6 @@ pub const CONFIRM_PROMPT_FREE_BLOCK: &str = "Do you wish to save?";
 pub fn confirm_dialog_text_draws_for(
     font: &legaia_font::Font,
     (prompt, options): (&str, [&str; 2]),
-    cursor: u8,
     slide_y: i32,
     stage_origin: (i32, i32),
     stage_scale: u32,
@@ -738,28 +751,21 @@ pub fn confirm_dialog_text_draws_for(
         SAVE_SELECT_TITLE_COLOR,
     );
 
-    // Yes over No, both centred on the same x inside the small box; the
-    // picked one takes the bright menu ink, the other stays dim.
-    let dim: [f32; 4] = [
-        SAVE_SELECT_TITLE_COLOR[0] * 0.55,
-        SAVE_SELECT_TITLE_COLOR[1] * 0.55,
-        SAVE_SELECT_TITLE_COLOR[2] * 0.55,
-        1.0,
-    ];
+    // Yes over No, both centred on the same x inside the small box and both in
+    // the menu's ink: the hand alone marks the row.
     let option_center_x = CONFIRM_DIALOG_CENTER_X + CONFIRM_OPTION_CENTER_DX;
-    for (i, (opt, trail, dy)) in [
+    for (opt, trail, dy) in [
         (options[0], "", CONFIRM_OPTION_YES_DY),
         (options[1], CONFIRM_NO_TRAIL, CONFIRM_OPTION_NO_DY),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let color = if i as u8 == cursor {
-            SAVE_SELECT_TITLE_COLOR
-        } else {
-            dim
-        };
-        emit("", opt, trail, option_center_x, slide_y + dy, color);
+    ] {
+        emit(
+            "",
+            opt,
+            trail,
+            option_center_x,
+            slide_y + dy,
+            SAVE_SELECT_TITLE_COLOR,
+        );
     }
     out
 }
@@ -960,7 +966,6 @@ mod messagebox_geometry_tests {
         let draws = confirm_dialog_text_draws_for(
             &font,
             ("Do you wish to save?", ["Yes", "No"]),
-            0,
             CONFIRM_DIALOG_SLIDE_TARGET_Y,
             (0, 0),
             1,

@@ -561,6 +561,10 @@ leaves the panel only once the card op is done **and** `_DAT_801F01D0` reads
 `0x1000 / 0x20 = 128` sixtieth-second units; the write arm waits on the card
 alone.
 
+How long a write takes is therefore the memory card's own speed. On a
+PCSX-Redux film the panel stands about `150` vsyncs over a save; the port holds
+it `COMMIT_WORK_FRAMES`, a shorter beat of its own.
+
 **The result line.** "Save successful." / "Load successful."
 (`0x801DF920..0x801DF9B0`), or "Unable to save." / "Unable to load data." on a
 failed op, drawn as `FUN_801E3EE0(msg, 0xA0, 0x60)` in a box
@@ -570,7 +574,11 @@ failed op, drawn as `FUN_801E3EE0(msg, 0xA0, 0x60)` in a box
 stores cue `0x20` (`0x801DF91C`). A successful Load's line is the
 `LaunchFade` arm (sub-mode `0x16`): past the hold its ramp word `0x801EF154`
 climbs `0x100` a frame and the load lands at `0x1200`, so the line stays up
-eighteen more frames, a press only starting the ramp early. Under the title's
+eighteen more frames, a press only starting the ramp early. The line fades to
+black over the ramp: the dispatcher's top pushes one full-screen subtract of
+`min(ramp >> 4, 0xFF)` at the front ordering-table link
+(`0x801DD774..0x801DD7B8`), ahead of the arm that steps the word, so the line
+shows undimmed for ninety-one frames (`SaveSelectSession::result_fade_t`). Under the title's
 entry word the arm also fades the title theme out
 ([audio](audio/state-sweep.md#the-load-fades-the-title-theme)). A clean write takes the
 same line: the write arm leaves sub-mode `3` for `0x17` and then, with no
@@ -695,6 +703,19 @@ up while the check runs and down once it ends, clamped `0..=0x1000`, and the
 dialog draws while it is non-zero (`0x801DD6B8..0x801DD76C`). So the dialog
 slides back out to the right over sixteen frames as the grid opens, while
 the pill composite's timer `0x801EF194` stays landed.
+
+The info panel stands empty for as long as that timer is up: its drawer takes
+the empty mode while `0x801EF160` is non-zero (`0x801E0978..0x801E0988`), so
+the block's text appears on the frame the dialog is gone.
+
+The Yes / No box slides on `0x801EF1A4` (mode `3`, up from below the screen).
+The question (sub-mode `0x0E`, `0x801DEC40`) adds the frame step `<< 8` and
+reads the pad only from `0x1000`. Its way back is the grid's own arm
+(`0x0B`, `0x801DEA5C`), which takes the step off again and reads the pad only
+once the timer is spent. The box stays landed under the transfer panel, whose
+quad darkens it with the rest, and goes when that panel parks. The port's
+timer is `SaveSelectSession::confirm_t`; a film of an overwrite refused with No
+matches on every pass *(disassembly + capture)*.
 
 Circle on the grid runs the way in backwards (sub-mode `0x14`, `0x801DE030..0x801DE060`). The block
 cursor goes back to cell 0, the fade `0x801EF1A0` falls by the frame step `<< 8`, which sends the

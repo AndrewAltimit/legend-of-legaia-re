@@ -63,6 +63,17 @@ pub struct SaveSelectSession {
     /// right when the grid opens, where the pill composite's timer above
     /// stays landed.
     pub(super) now_checking_t: u16,
+    /// Frames from a pill's confirm to the check's own first pass, and the
+    /// check's flag `0x801EF15C` as the dialog's timer reads it: the timer
+    /// steps at the top of a pass on the flag of the pass before, and the
+    /// dialog drew ahead of the step (`0x801DD6B8..0x801DD7F4`), so what is on
+    /// screen trails the flag by two passes.
+    pub(super) check_lead: u8,
+    pub(super) checking_seen: [bool; 2],
+    /// The Yes / No box's slide timer `0x801EF1A4` ([`Self::confirm_t`]).
+    pub(super) confirm_t: u16,
+    /// The row the box's hand draws on ([`Self::confirm_row`]).
+    pub(super) confirm_row: u8,
     /// Opt-in retail two-stage flow: the slot list is the console's two
     /// **memory-card slots** rather than the save blocks themselves, so
     /// Save mode must cross the same `NowChecking` card-read beat Load
@@ -175,6 +186,10 @@ impl SaveSelectSession {
             opening: 0,
             info_panel_slide_anim_t: 0,
             now_checking_t: 0,
+            check_lead: 0,
+            checking_seen: [false; 2],
+            confirm_t: 0,
+            confirm_row: 1,
             card_slots_mode: false,
             card_events: [false; CARD_STATUS_EVENTS],
             card_poll_counter: 0,
@@ -426,6 +441,13 @@ impl SaveSelectSession {
             }
             return events;
         }
+        let mut input = input;
+        if self.step_confirm_slide() {
+            input = SelectInput::default();
+        }
+        if let SelectPhase::ConfirmOverwrite { cursor, .. } = self.phase {
+            self.confirm_row = cursor;
+        }
         match self.phase {
             SelectPhase::Browsing { cursor } => self.tick_browsing(cursor, input, &mut events),
             SelectPhase::NowChecking {
@@ -452,6 +474,50 @@ impl SaveSelectSession {
         }
         self.advance_slide_anim();
         events
+    }
+
+    /// The Yes / No box's slide timer `0x801EF1A4`, `0..=0x1000`: the box
+    /// stands at `y = 0x158 - t / 0x10` and draws while the timer is non-zero
+    /// (mode `3`, `0x801DFCE8..0x801DFD14`). It stays landed under the write /
+    /// read panel, which covers it.
+    pub fn confirm_t(&self) -> u16 {
+        self.confirm_t
+    }
+
+    /// The row the box's hand draws on, `0` = Yes: a step shows a frame after
+    /// its press, as the grid's does.
+    pub fn confirm_row(&self) -> u8 {
+        self.confirm_row
+    }
+
+    /// Whether the next frame of the box's slide reads no pad. The question
+    /// (sub-mode `0x0E`) reads it from the frame the box lands on
+    /// (`0x801DEC64..0x801DEC78`), the grid (`0x0B`) from the frame the box is
+    /// gone on (`0x801DEA70..0x801DEA88`).
+    pub fn confirm_sliding(&self) -> bool {
+        self.card_slots_mode
+            && match self.phase {
+                SelectPhase::ConfirmOverwrite { .. } => {
+                    self.confirm_t + SLIDE_ANIM_RATE < SLIDE_ANIM_FULL
+                }
+                SelectPhase::SlotPreview { .. } => self.confirm_t > SLIDE_ANIM_RATE,
+                _ => false,
+            }
+    }
+
+    /// One frame of the box's slide. Returns whether the pad is withheld.
+    fn step_confirm_slide(&mut self) -> bool {
+        let held = self.confirm_sliding();
+        self.confirm_t = match self.phase {
+            _ if !self.card_slots_mode => 0,
+            SelectPhase::ConfirmOverwrite { .. } => {
+                (self.confirm_t + SLIDE_ANIM_RATE).min(SLIDE_ANIM_FULL)
+            }
+            SelectPhase::SlotPreview { .. } => self.confirm_t.saturating_sub(SLIDE_ANIM_RATE),
+            SelectPhase::Committing { .. } => self.confirm_t,
+            _ => 0,
+        };
+        held
     }
 
     /// One frame of the way back to the pill row: the card-text fade
@@ -488,7 +554,11 @@ impl SaveSelectSession {
     pub(super) fn advance_slide_anim(&mut self) {
         // The dialog's flag `0x801EF15C` is up for the card check alone; its
         // timer steps toward the flag either way (`0x801DD6E8..0x801DD76C`).
-        self.now_checking_t = if matches!(self.phase, SelectPhase::NowChecking { .. }) {
+        let checking =
+            matches!(self.phase, SelectPhase::NowChecking { .. }) && self.check_lead == 0;
+        let flag = self.checking_seen[1];
+        self.checking_seen = [checking, self.checking_seen[0]];
+        self.now_checking_t = if flag {
             self.now_checking_t
                 .saturating_add(SLIDE_ANIM_RATE)
                 .min(SLIDE_ANIM_FULL)
@@ -500,6 +570,7 @@ impl SaveSelectSession {
                 self.slide_anim_t = 0;
                 self.info_panel_slide_anim_t = 0;
             }
+            SelectPhase::NowChecking { .. } if self.check_lead > 0 => {}
             SelectPhase::NowChecking { .. } => {
                 self.slide_anim_t = self.slide_anim_t.saturating_add(SLIDE_ANIM_RATE);
                 if self.slide_anim_t > SLIDE_ANIM_FULL {
@@ -657,6 +728,11 @@ impl SaveSelectSession {
             self.now_checking_frames
         };
         self.probed = true;
+        self.check_lead = if self.beat_overridden {
+            0
+        } else {
+            CARD_CHECK_LEAD
+        };
         self.check_elapsed = 0;
         self.card_scan_saves = None;
         self.scan_elapsed = None;
@@ -694,6 +770,10 @@ impl SaveSelectSession {
         frames_remaining: u16,
         events: &mut Vec<SelectEvent>,
     ) {
+        if self.check_lead > 0 {
+            self.check_lead -= 1;
+            return;
+        }
         self.check_elapsed = self.check_elapsed.saturating_add(1);
         let mut counter = self.card_poll_counter;
         let status = card_status_poll(self.card_events, &mut counter);
@@ -1028,6 +1108,23 @@ impl SaveSelectSession {
                 Some(load_launch_ramp(frames_remaining))
             }
             _ => None,
+        }
+    }
+
+    /// The launch ramp `0x801EF154` as the top of this pass reads it, for a
+    /// clean Save's or Load's result line: the fade's quad is pushed there
+    /// (`0x801DD774..0x801DD7B8`), ahead of the arm that steps the word, so
+    /// the first ramp frame still shows the line undimmed.
+    pub fn result_fade_t(&self) -> u16 {
+        match self.phase {
+            SelectPhase::Committing {
+                frames_remaining,
+                report: CommitReport::Ok,
+                ..
+            } if frames_remaining <= commit_result_frames(self.mode) => {
+                (load_launch_ramp(frames_remaining) - 0x100).max(0) as u16
+            }
+            _ => 0,
         }
     }
 

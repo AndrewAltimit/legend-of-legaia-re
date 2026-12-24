@@ -387,6 +387,7 @@ fn load_screen_walks_the_retail_card_flow_off_an_inserted_card() {
         rt.play_menu_take_load_scene().is_empty(),
         "the load confirm must not load on its own"
     );
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(LEFT); // -> Yes
     rt.play_menu_press(CROSS);
     run_commit_beat(&mut rt);
@@ -436,6 +437,7 @@ fn save_screen_writes_the_session_into_the_inserted_card() {
         !rt.card_slot_dirty(0),
         "the prompt must not write on its own"
     );
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(LEFT); // -> Yes
     rt.play_menu_press(CROSS);
     // "Saving to MEMORY CARD", then "Save successful.", then the write.
@@ -464,6 +466,13 @@ fn save_screen_writes_the_session_into_the_inserted_card() {
     assert!(escaped.is_empty(), "writes escaped block 3: {escaped:?}");
 }
 
+/// The Yes / No box's slide: no pad is read until it lands.
+fn confirm_slides_in(rt: &mut LegaiaRuntime) {
+    for _ in 0..16 {
+        rt.play_menu_input(0);
+    }
+}
+
 /// Walk a Save of the live session into free block 1 of a blank card in
 /// port 1, up to the confirmed Yes.
 fn confirm_a_save_into_a_blank_card(rt: &mut LegaiaRuntime) {
@@ -477,6 +486,7 @@ fn confirm_a_save_into_a_blank_card(rt: &mut LegaiaRuntime) {
         rt.play_menu_input(0); // "Now checking" beat
     }
     rt.play_menu_press(CROSS); // cell 0 = block 1, free
+    confirm_slides_in(rt);
     rt.play_menu_press(UP); // the prompt opens on No -> Yes
     rt.play_menu_press(CROSS);
 }
@@ -515,6 +525,7 @@ fn the_save_beat_waits_for_the_page_to_store_the_card() {
 
     // The same Save tried again, once there is room, is written again.
     rt.play_menu_press(CROSS);
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(UP);
     rt.play_menu_press(CROSS);
     for _ in 0..200 {
@@ -565,6 +576,7 @@ fn a_save_never_replaces_one_another_tab_filed_in_the_picked_block() {
     // Back on the grid the save is listed, so an overwrite of it is the
     // player's own choice.
     rt.play_menu_press(CROSS);
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(UP);
     rt.play_menu_press(CROSS);
     run_commit_beat(&mut rt);
@@ -894,6 +906,9 @@ fn a_cold_title_continue_loads_a_save_off_the_card() {
         rt.boot_continue_step(0);
     }
     rt.boot_continue_step(CROSS); // block 1 -> "Do you wish to load?"
+    for _ in 0..16 {
+        rt.boot_continue_step(0); // the question's box slides in
+    }
     rt.boot_continue_step(LEFT);
     let mut step = rt.boot_continue_step(CROSS);
     // The read beat and its result line, with no input.
