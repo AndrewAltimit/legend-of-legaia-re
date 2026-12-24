@@ -435,8 +435,9 @@ pub struct ModuleCamState {
     pub ozma_shake: (u32, i32),
     /// PROT 0918's parity halfword `0x801F92F8`: arm 4 bumps it and keeps
     /// its low bit every pass its countdown is still above `scalar << 5`
-    /// (`0x801F7088..0x801F70A0`). Nothing in the module zeroes it, so a
-    /// cast opens on the image's `0`.
+    /// (`0x801F7088..0x801F70A0`), from the image's `0`. Arm 12's pass zeroes
+    /// it, arm 13 latches its spawns on it, and arms `0x12` and `0x13` count
+    /// the victim's quiver in it ([`kemaro_quiver`]).
     pub kemaro_shake: u16,
     /// PROT 0922's alternation word `0x801FA0BC` as its arms 14 and 15 read
     /// it for the camera: zeroed on arm 13's way out (`0x801F7988`), read

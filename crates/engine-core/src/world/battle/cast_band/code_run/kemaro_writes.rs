@@ -28,6 +28,7 @@ impl World {
     /// | 15 (`0x801F8088..0x801F80BC`, pass) | the victim's flinch staged |
     /// | 16 (`0x801F81E0..0x801F825C`, `0x801F8370..0x801F8388`, pass) | the victim on `+0x04 = 0x401004`, `+0x21C = 0xC8`; on the neutral word for ids `0xA8`, `0x53..0x55`; frozen on its flinch (cursor `0x30`, rate `0`, pitch `1`) |
     /// | `0x12` (`0x801F8698..0x801F86E0`, every pass) | the victim at `z = ctx[+0x6D0] / 8 - 0xA00`, or `-0x600` for monster ids `0x4B` / `0xB3` |
+    /// | `0x12`, `0x13` (`0x801F86E4..0x801F8758`, every pass) | the victim's anim cursor quivers by `2` ([`kemaro_quiver`]) |
     /// | `0x13` (`0x801F893C..0x801F8A48`, pass) | the victim's pose restored, clip `0` at rate `8`, pitch `0`; shown, or `+0x21C = 2` when it died, and in a scripted fight (`ctx[+0x287]`) laid half a unit in front of the caster |
     ///
     /// PORT: overlay_summon_kemaro_0918_801f6c70 (PROT 0918; the victim and creature seat writes of arms 0, 1, 6, 8 (height, pitch), 13, 14, 16, 0x12 and 0x13)
@@ -136,6 +137,21 @@ impl World {
             } else {
                 (depth / 8 - 0xA00) as i16
             };
+        }
+        // The two arms share one body, so the victim quivers on through the
+        // last one: once a pass, on the tick that ends it.
+        if matches!(phase, 0x12 | 0x13) && (rest == 0 || passed) {
+            let by = legaia_engine_cast::cast_module_camera::kemaro_quiver(
+                &mut self.casting.module_cam.kemaro_shake,
+            );
+            if by != 0
+                && let Some(p) = self
+                    .actors
+                    .get_mut(v)
+                    .and_then(|a| a.battle_animation.as_mut())
+            {
+                p.seek_sixteenths(p.cursor_sixteenths().wrapping_add_signed(by));
+            }
         }
         if !passed {
             return;
