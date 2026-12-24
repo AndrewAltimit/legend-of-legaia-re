@@ -543,11 +543,14 @@ impl<'m> DrawCtx<'_, 'm> {
                 // all: the lanes ride the drawn model
                 // (`World::object_morph_draw_slots`) - `vell`'s Bridge
                 // Grass grows as the swapped-in bridge.
-                let swapped_idx = object_swaps
-                    .get(di)
-                    .copied()
-                    .flatten()
-                    .and_then(|id| app.field_pack_meshes.get(id).copied().flatten());
+                let swapped_idx = match object_swaps.get(di).copied().flatten() {
+                    Some(id) => match app.field_pack_meshes.get(id).copied().flatten() {
+                        Some(m) => Some(m),
+                        // The new model has no textured half.
+                        None => continue,
+                    },
+                    None => None,
+                };
                 // A placed object whose own morph lanes part from the
                 // slot's shared morph draws its own staged mesh
                 // (`World::object_morph_splits`): retail stages each actor's
@@ -749,12 +752,15 @@ impl<'m> DrawCtx<'_, 'm> {
                     );
                     c * m
                 };
-                let color_idx = object_color_swaps
-                    .get(di)
-                    .copied()
-                    .flatten()
-                    .and_then(|id| app.field_pack_color_meshes.get(id).copied().flatten())
-                    .unwrap_or(*mesh_idx);
+                // A swapped-in model with no untextured half leaves none of
+                // the old one's behind (`rikuroa`'s cave mouth at `(97, 57)`).
+                let color_idx = match object_color_swaps.get(di).copied().flatten() {
+                    Some(id) => match app.field_pack_color_meshes.get(id).copied().flatten() {
+                        Some(m) => m,
+                        None => continue,
+                    },
+                    None => *mesh_idx,
+                };
                 if let Some(mesh) = store.color_meshes.get(color_idx) {
                     if let Some(c) = object_key(record).and_then(|k| effect_clip(k, model)) {
                         color_clip_marks.push((color_draws.len(), c));
