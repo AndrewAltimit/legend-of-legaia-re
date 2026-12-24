@@ -55,4 +55,5 @@ pub mod nested_record_copy;
 pub mod panel_backread_loader;
 pub mod rgb_wash_scale;
 pub mod seru_side_effect;
+pub mod short_list;
 pub mod status_effects;

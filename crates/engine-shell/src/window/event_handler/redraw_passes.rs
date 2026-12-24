@@ -1653,10 +1653,16 @@ impl PlayWindowApp {
             }
             // A single-sided node keeps retail's front faces only, the
             // faces the browser page bakes too
-            // (`effect_draws::leaf_faces`).
+            // (`effect_draws::leaf_faces`). The mesh is copied only when a
+            // face can go.
             let culled;
             let mut placed = false;
-            let mesh = if n.single_sided || n.gte.is_some() {
+            let mesh = if legaia_engine_world_views::effect_draws::leaf_faces_drops(
+                &n.mesh,
+                n.gte.as_ref(),
+                n.single_sided,
+                &mut gte_positions,
+            ) {
                 let mut m = n.mesh.clone();
                 legaia_engine_world_views::effect_draws::leaf_faces(
                     &mut m,

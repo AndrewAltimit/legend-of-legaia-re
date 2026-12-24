@@ -117,13 +117,14 @@ pub const TRAIL_LATCH_SEAT: i16 = 7;
 pub const DEFEATED_STATE: u8 = 2;
 
 /// One call the tick makes, in order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BattleDrawStep {
     /// `FUN_8005112C` - per-character signature effect trigger.
     SignatureEffect,
     /// `FUN_80049348` - arts after-image / motion-trail walk.
     Afterimage,
     /// `FUN_8004A908` - tint / fade pass.
+    #[default]
     Tint,
     /// `FUN_80048A08` - TMD draw pass.
     Draw,
@@ -164,11 +165,14 @@ pub struct BattleTickGates {
     pub seat_state: u8,
 }
 
+/// The most calls one tick makes: a tinted body the gate stamps grey.
+const MAX_STEPS: usize = 6;
+
 /// The tick's result.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BattleActorTick {
     /// Calls in retail order.
-    pub steps: Vec<BattleDrawStep>,
+    pub steps: crate::short_list::ShortList<BattleDrawStep, MAX_STEPS>,
     /// The colour word the [`BattleDrawStep::Draw`] step sees - the tint
     /// pass's word, or [`DEFEATED_GREY`] when the gate stamped it.
     pub colour: u32,
@@ -339,6 +343,26 @@ mod tests {
         assert_eq!(t.colour, 0x123456);
     }
 
+    /// The longest path: a tinted body the gate stamps grey is drawn, then
+    /// tinted a third time.
+    #[test]
+    fn a_tinted_gated_actor_takes_every_step() {
+        let mut most = 0;
+        for seat in 0..8 {
+            for colour in [0, 0x20_3040] {
+                for open in [false, true] {
+                    let a = BattleActorView {
+                        flags: 0,
+                        colour,
+                        seat,
+                    };
+                    most = most.max(battle_actor_tick(&a, &gates(open)).steps.len());
+                }
+            }
+        }
+        assert_eq!(most, MAX_STEPS);
+    }
+
     #[test]
     fn untinted_actor_that_fails_the_gate_is_not_drawn() {
         let a = BattleActorView {
@@ -347,7 +371,7 @@ mod tests {
             seat: 4,
         };
         let t = battle_actor_tick(&a, &gates(false));
-        assert_eq!(t.steps, vec![BattleDrawStep::Tint]);
+        assert_eq!(*t.steps, [BattleDrawStep::Tint]);
         assert!(!t.drawn());
         assert!(t.trail_flag.is_none());
     }
@@ -361,8 +385,8 @@ mod tests {
         };
         let t = battle_actor_tick(&a, &gates(true));
         assert_eq!(
-            t.steps,
-            vec![
+            *t.steps,
+            [
                 BattleDrawStep::Tint,
                 BattleDrawStep::Draw,
                 BattleDrawStep::Tint
@@ -380,8 +404,8 @@ mod tests {
         };
         let t = battle_actor_tick(&a, &gates(false));
         assert_eq!(
-            t.steps,
-            vec![
+            *t.steps,
+            [
                 BattleDrawStep::Tint,
                 BattleDrawStep::SignatureEffect,
                 BattleDrawStep::Afterimage,

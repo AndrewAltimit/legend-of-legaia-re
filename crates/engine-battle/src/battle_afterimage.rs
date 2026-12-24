@@ -53,6 +53,8 @@
 //! mesh, the ghost colour staged as a full-weight depth cue
 //! ([`ghost_far_colour`], [`GHOST_ABR`]).
 
+use legaia_engine_battle_vm::short_list::ShortList;
+
 /// Depth of the retail history ring (`0x1F` shifts + slot 0).
 pub const HISTORY_DEPTH: usize = 32;
 
@@ -189,7 +191,7 @@ pub fn ghost_depths(rate: u8, monster: bool) -> Option<[usize; 2]> {
 }
 
 /// One planned ghost draw.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GhostPlan {
     /// History-ring depth in frames (1 = last frame).
     pub depth: usize,
@@ -206,8 +208,8 @@ pub fn plan_ghosts(
     monster: bool,
     base: [u8; 3],
     mut eligible: impl FnMut(usize) -> bool,
-) -> Vec<GhostPlan> {
-    let mut out = Vec::with_capacity(GHOST_COUNT);
+) -> ShortList<GhostPlan, GHOST_COUNT> {
+    let mut out = ShortList::default();
     let mut color = base;
     for depth in ghost_depths(rate, monster).into_iter().flatten() {
         if !eligible(depth) {
@@ -424,8 +426,8 @@ mod tests {
         // Both eligible: second ghost is one decay step dimmer.
         let plans = plan_ghosts(8, false, [0x60, 0x30, 0x30], |_| true);
         assert_eq!(
-            plans,
-            vec![
+            *plans,
+            [
                 GhostPlan {
                     depth: 1,
                     color: [0x60, 0x30, 0x30]
@@ -440,8 +442,8 @@ mod tests {
         // colour (the decay follows draws, not depths).
         let plans = plan_ghosts(8, false, [0x60, 0x30, 0x30], |d| d == 2);
         assert_eq!(
-            plans,
-            vec![GhostPlan {
+            *plans,
+            [GhostPlan {
                 depth: 2,
                 color: [0x60, 0x30, 0x30]
             }]

@@ -304,10 +304,17 @@ impl FxPlacement {
     /// [`Self::apply_eye`]'s corners alone: the whole eye points of
     /// `positions`, for a host that bakes them into a stream of its own.
     pub fn eye_points(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
-        let mut eye = positions.to_vec();
-        self.shift(&mut eye);
-        self.place.place_node_eye(&self.node, self.scale, &mut eye);
+        let mut eye = Vec::with_capacity(positions.len());
+        self.eye_points_into(positions, &mut eye);
         eye
+    }
+
+    /// [`Self::eye_points`] into a buffer the caller keeps.
+    fn eye_points_into(&self, positions: &[[f32; 3]], eye: &mut Vec<[f32; 3]>) {
+        eye.clear();
+        eye.extend_from_slice(positions);
+        self.shift(eye);
+        self.place.place_node_eye(&self.node, self.scale, eye);
     }
 
     /// A diagnostic row (`LEGAIA_DIAG_FX_READBACK`): how the PSX vertex
@@ -663,32 +670,82 @@ pub fn leaf_faces(
     let sxy = g.screen_points(&mesh.positions);
     let ix = &mesh.indices;
     let mut keep = Vec::with_capacity(ix.len());
+    for p in leaf_prims(mesh) {
+        let corners = p.corners.map(|v| sxy[v as usize]);
+        if leaf_links(&corners[..p.sides], p.flat_quad, single_sided) {
+            keep.extend_from_slice(&ix[p.indices]);
+        }
+    }
+    mesh.indices = keep;
+}
+
+/// Whether [`leaf_faces`] can take a face from `mesh`, asked before a host
+/// copies it: always for a `single_sided` node; for any other GTE-placed one,
+/// only while a flat quad of it stands edge-on. `eye` is the caller's buffer
+/// for the node's eye points.
+pub fn leaf_faces_drops(
+    mesh: &legaia_tmd::mesh::VramMesh,
+    gte: Option<&FxPlacement>,
+    single_sided: bool,
+    eye: &mut Vec<[f32; 3]>,
+) -> bool {
+    if single_sided {
+        return true;
+    }
+    let Some(g) = gte else {
+        return false;
+    };
+    if !leaf_prims(mesh).any(|p| p.flat_quad) {
+        return false;
+    }
+    g.eye_points_into(&mesh.positions, eye);
+    leaf_prims(mesh).filter(|p| p.flat_quad).any(|p| {
+        let corners = p.corners.map(|v| {
+            g.place
+                .battle_screen_point(eye[v as usize].map(|c| c as i32))
+        });
+        !leaf_links(&corners, true, false)
+    })
+}
+
+/// One packet of a mesh's index stream, as its leaf takes it.
+struct LeafPrim {
+    /// The vertices in packet order; a triangle's last is its third again.
+    corners: [u32; 4],
+    sides: usize,
+    /// A quad of the flat textured bank.
+    flat_quad: bool,
+    indices: std::ops::Range<usize>,
+}
+
+/// The packets of `mesh`: two triangles over four corners in a row are one quad.
+fn leaf_prims(mesh: &legaia_tmd::mesh::VramMesh) -> impl Iterator<Item = LeafPrim> + '_ {
+    use legaia_tmd::mesh::{TSB_FLAT_QUAD_BIT, TSB_GOURAUD_BIT};
+    let ix = &mesh.indices;
     let mut i = 0;
-    while i + 3 <= ix.len() {
-        let b = ix[i];
+    std::iter::from_fn(move || {
+        let tri = ix.get(i..i + 3)?;
+        let b = tri[0];
         let quad = matches!(ix.get(i..i + 6), Some(&[_, p, q, r, s, t])
             if p == b + 1
                 && q == b + 2
                 && ((r, s, t) == (b + 2, b + 1, b + 3) || (r, s, t) == (b + 1, b + 3, b + 2)));
-        let n = if quad { 6 } else { 3 };
-        let flat = quad
-            && mesh.cba_tsb[b as usize][1]
-                & (legaia_tmd::mesh::TSB_FLAT_QUAD_BIT | legaia_tmd::mesh::TSB_GOURAUD_BIT)
-                == legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
-        let at = |v: u32| sxy[v as usize];
-        let front = if quad {
-            let corners = [at(b), at(b + 1), at(b + 2), at(b + 3)];
-            leaf_links(&corners, flat, single_sided)
-        } else {
-            let corners = [at(ix[i]), at(ix[i + 1]), at(ix[i + 2])];
-            leaf_links(&corners, false, single_sided)
-        };
-        if front {
-            keep.extend_from_slice(&ix[i..i + n]);
-        }
-        i += n;
-    }
-    mesh.indices = keep;
+        let sides = if quad { 4 } else { 3 };
+        let at = i;
+        i += if quad { 6 } else { 3 };
+        Some(LeafPrim {
+            corners: if quad {
+                [b, b + 1, b + 2, b + 3]
+            } else {
+                [b, tri[1], tri[2], tri[2]]
+            },
+            sides,
+            flat_quad: quad
+                && mesh.cba_tsb[b as usize][1] & (TSB_FLAT_QUAD_BIT | TSB_GOURAUD_BIT)
+                    == TSB_FLAT_QUAD_BIT,
+            indices: at..i,
+        })
+    })
 }
 
 /// Whether the dispatcher's leaf links the primitive standing on `sxy`, three
@@ -1459,6 +1516,38 @@ mod tests {
         );
         assert!(leaf_links(&open, true, false) && leaf_links(&away, true, false));
         assert_ne!(leaf_links(&open, true, true), leaf_links(&away, true, true));
+    }
+
+    /// A flat quad turned past edge-on under a battle camera: the question a
+    /// host asks before it copies the mesh answers what the copy would lose.
+    #[test]
+    fn asking_first_agrees_with_the_faces_that_go() {
+        use legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
+        let pose = legaia_engine_camera::projection::BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            tr: [0.0, 0.0, 2000.0],
+            focus: [0.0; 3],
+        };
+        let place = std::sync::Arc::new(ActorGtePlace::battle(&pose));
+        let g = FxPlacement::new(&place, 0, [0.0; 3], [0.0; 3], 0x1000);
+        let (mut eye, mut went, mut stayed) = (Vec::new(), 0, 0);
+        for deg in 0..360 {
+            let (s, c) = (deg as f32).to_radians().sin_cos();
+            let at = |x: f32, y: f32| [x * c, y, x * s];
+            let mut mesh = legaia_tmd::mesh::VramMesh {
+                positions: vec![at(-9., -90.), at(9., -90.), at(-9., 90.), at(9., 90.)],
+                cba_tsb: vec![[0, TSB_FLAT_QUAD_BIT]; 4],
+                indices: vec![0, 1, 2, 2, 1, 3],
+                ..Default::default()
+            };
+            let drops = leaf_faces_drops(&mesh, Some(&g), false, &mut eye);
+            leaf_faces(&mut mesh, Some(&g), &[0.0; 16], false);
+            assert_eq!(drops, mesh.indices.is_empty(), "{deg} degrees");
+            if drops { went += 1 } else { stayed += 1 }
+        }
+        assert!(went > 0 && stayed > 0, "{went} went, {stayed} stayed");
     }
 
     /// The far quads go, the near quad and every triangle stay.

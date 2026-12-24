@@ -1256,6 +1256,7 @@
     "panel_backread_loader",
     "rgb_wash_scale",
     "seru_side_effect",
+    "short_list",
     "status_effects"
    ],
    "band": "kernels",

@@ -1082,6 +1082,9 @@ fn ghost_draws(world: &World, carry: bool) -> Vec<BattleGhostDraw> {
                     .map(|f| f.ghost_eligible)
                     .unwrap_or(false)
         });
+        if plans.is_empty() {
+            continue;
+        }
         // The walk re-runs the mesh-variant swap per ghost with that
         // ghost's historical entry and cursor, into the live table
         // (`0x800494E0..0x80049504`); a scratch copy carries the writes
@@ -1290,12 +1293,12 @@ fn battle_live_model_table(
     world: &World,
     i: usize,
 ) -> Option<(
-    legaia_engine_battle::battle_attach_swap::BattleModelTable,
+    std::borrow::Cow<'_, legaia_engine_battle::battle_attach_swap::BattleModelTable>,
     bool,
 )> {
     use legaia_engine_battle::battle_afterimage as ai;
     let actor = world.actors.get(i)?;
-    let mut table = actor.battle_model_table.clone()?;
+    let mut table = std::borrow::Cow::Borrowed(actor.battle_model_table.as_ref()?);
     let hist = &actor.battle_pose_history;
     let per_frame = world.ghost_ring_slots_per_frame();
     let monster = actor.battle_monster_id.is_some();
@@ -1310,7 +1313,7 @@ fn battle_live_model_table(
         if let Some(f) = hist.get(per_frame * p.depth)
             && f.variant_track.stream_parts != 0
         {
-            table.step(
+            table.to_mut().step(
                 &f.variant_track.windows,
                 f.frame,
                 f.variant_track.stream_parts,
