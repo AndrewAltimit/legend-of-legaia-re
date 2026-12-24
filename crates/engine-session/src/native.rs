@@ -729,6 +729,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLAIN_PART_VM",
             &mut toggles.field_cost_plain_part_vm,
         ),
+        // The option picker's window beside the dialogue box
+        // (`WorldToggles::field_cost_picker`).
+        ("LEGAIA_FIELD_COST_PICKER", &mut toggles.field_cost_picker),
         // The score's flush priced a voice a keyed tone
         // (`WorldToggles::field_cost_score_flush_voices`).
         (

@@ -1046,6 +1046,11 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_PLAIN_PART_VM=0` / `=1` over the default.
     pub field_cost_plain_part_vm: bool,
+    /// Under [`Self::field_cost_box`], price the option picker's own window
+    /// beside the dialogue box: its frame and its rows. On by default; a
+    /// timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_PICKER=0` / `=1` over the default.
+    pub field_cost_picker: bool,
     /// Under the score's note term, charge the flush `FUN_80065BAC` a voice
     /// a keyed tone (a layered note's extra tones with its note-ons) rather
     /// than a voice a note-on: `koin1b` `P2[5]`'s section start keys nine
@@ -1650,6 +1655,7 @@ impl WorldToggles {
             field_cost_placed_static_arm: false,
             field_cost_cell_branches: false,
             field_cost_plain_part_vm: true,
+            field_cost_picker: true,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,
             field_cost_wall_from_return: true,

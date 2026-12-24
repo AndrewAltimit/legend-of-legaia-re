@@ -1018,6 +1018,11 @@ pub struct FieldFrameFeatures {
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
+    /// The option picker the pager draws in a frame of its own beside the
+    /// box (`FUN_801D84D0`'s second `FUN_8002C69C` call): its rows, none
+    /// with no picker up, and the glyphs they link.
+    pub picker_rows: u32,
+    pub picker_glyphs: u32,
     /// The narration crawl's roller (`FUN_80037174`, an actor tick), live
     /// this frame: the text slots it draws and their pages' bytes, and the
     /// retired pages it walks past to reach them
@@ -1404,6 +1409,40 @@ impl World {
         (n, d)
     }
 
+    /// The panel the pager's box is drawn off this frame, in
+    /// [`Self::field_cost_dialog_box`]'s order.
+    fn field_cost_live_panel(&self) -> Option<&legaia_engine_dialog::dialog::OwnedDialogPanel> {
+        self.card_pager_panel()
+            .or_else(|| self.script_dialog_panel())
+            .or_else(|| self.card_held_panel())
+            .or_else(|| {
+                let inline = self.dialog.inline.as_ref()?;
+                inline
+                    .panel
+                    .as_ref()
+                    .or(inline.held_box.as_ref().map(|h| &h.panel))
+            })
+    }
+
+    /// The option picker drawn beside the box, for
+    /// [`FieldFrameFeatures::picker_rows`]: its rows and the glyphs they
+    /// link, `(0, 0)` with none up or with its slide not started.
+    fn field_cost_picker(&self) -> (u32, u32) {
+        let up = self.toggles.field_cost_box && self.toggles.field_cost_picker;
+        let Some(panel) = self
+            .field_cost_live_panel()
+            .filter(|p| up && p.picker_rect().is_some())
+        else {
+            return (0, 0);
+        };
+        let labels = panel.picker_labels();
+        let glyphs = labels
+            .iter()
+            .map(|l| l.iter().filter(|&&b| b != b' ').count() as u32)
+            .sum();
+        (labels.len() as u32, glyphs)
+    }
+
     /// The dialogue box the pager draws this frame, for
     /// [`FieldFrameFeatures::box_drawn`]: the box both hosts draw (a title
     /// card's pager first, then the script panel, a card's held rows and the
@@ -1424,16 +1463,7 @@ impl World {
             return None;
         }
         let card = self.card_pager_panel();
-        let live = card
-            .or_else(|| self.script_dialog_panel())
-            .or_else(|| self.card_held_panel())
-            .or_else(|| {
-                let inline = self.dialog.inline.as_ref()?;
-                inline
-                    .panel
-                    .as_ref()
-                    .or(inline.held_box.as_ref().map(|h| &h.panel))
-            });
+        let live = self.field_cost_live_panel();
         let folding = live.is_none();
         let panel = match live {
             Some(panel) => panel,
@@ -2398,6 +2428,7 @@ impl World {
             morph_weights[2] += deltas.min(0xFFFF);
         }
         let dialog_box = self.field_cost_dialog_box();
+        let picker = self.field_cost_picker();
         let crawl = self
             .cutscene
             .narration
@@ -2415,6 +2446,8 @@ impl World {
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_unframed: dialog_box.is_some() && self.dialog.box_register.frame_skin().is_none(),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
+            picker_rows: picker.0,
+            picker_glyphs: picker.1,
             crawl_live: crawl.is_some(),
             crawl_lines: crawl.map_or(0, |c| c.lines),
             crawl_line_bytes: crawl.map_or(0, |c| c.line_bytes),

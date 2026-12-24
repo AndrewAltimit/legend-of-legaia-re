@@ -895,6 +895,16 @@ const BOX_GLYPH_CYCLES: i64 = 232;
 const BOX_TYPING_CYCLES: i64 = 1_957;
 const BOX_HIDDEN_GLYPH_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
+/// The option picker beside the box: its frame's emitter call (`34` packets
+/// on a two-row picker, `189` cycles each, a border tile more a side for
+/// each row past the second) and the pager's own path around it. Read off
+/// `bylon` `P2[17]`'s state at vsync `4080` (`retail-exec frame-cost
+/// --calls`): `5926` cycles in the emitter, and `2989` in the pager's own
+/// path where a page at rest takes `1679`. Its rows go through the box's
+/// row printer ([`BOX_ROW_CYCLES`], [`BOX_GLYPH_CYCLES`]).
+const PICKER_SKIN_CYCLES: i64 = 5_926;
+const PICKER_SKIN_ROW_CYCLES: i64 = BOX_SKIN_CYCLES - PICKER_SKIN_CYCLES;
+const PICKER_PAGER_CYCLES: i64 = 2_989 - 1_679;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
 
 /// The narration crawl's roller `FUN_80037174`, an actor tick on every frame
@@ -1838,6 +1848,17 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
         } else {
             0
         };
+    // The option picker's own window.
+    let tick = tick
+        + if f.picker_rows > 0 {
+            PICKER_SKIN_CYCLES
+                + (n(f.picker_rows) - 2).max(0) * PICKER_SKIN_ROW_CYCLES
+                + PICKER_PAGER_CYCLES
+                + n(f.picker_rows) * BOX_ROW_CYCLES
+                + n(f.picker_glyphs) * BOX_GLYPH_CYCLES
+        } else {
+            0
+        };
     // The narration crawl's roller.
     let tick = tick
         + if f.crawl_live {
@@ -2070,6 +2091,20 @@ mod tests {
         assert!(tick(&unframed) < tick(&page), "no skin is cheaper");
         assert!(tick(&unframed) > tick(&none));
         assert!(tick(&typing) > tick(&page), "typing costs more");
+        // `bylon` `P2[17]` at vsync `4080`: three rows of `53` glyphs and a
+        // picker of two rows, `43206` cycles in the pager.
+        let asked = FieldFrameFeatures {
+            box_rows: 3,
+            box_glyphs: 53,
+            box_mark: false,
+            picker_rows: 2,
+            picker_glyphs: 46,
+            ..page
+        };
+        let d = derived_field_frame_split(&asked).1 - derived_field_frame_split(&none).1;
+        // The idle call and the class mean it replaces leave the sum.
+        let want = (43_206 - TICK_PAGER_MEAN_CYCLES) * 100 / 2146;
+        assert!((d - want).abs() < 150, "{d} against {want}");
     }
 
     /// A default-arm part's tick is the same routine's: `uru` `P2[34]`'s
