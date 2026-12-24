@@ -34,6 +34,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("battle_me_decode_cost", t.battle_me_decode_cost),
         ("battle_gpu_census_bodies", t.battle_gpu_census_bodies),
         ("battle_opening_frame_cost", t.battle_opening_frame_cost),
+        ("battle_escape_exit_table", t.battle_escape_exit_table),
         ("battle_opening_rand_order", t.battle_opening_rand_order),
         ("battle_sideband_turn_passes", t.battle_sideband_turn_passes),
         (
@@ -58,6 +59,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("field_cost_scroll_fire", t.field_cost_scroll_fire),
         ("field_cost_clut_fades", t.field_cost_clut_fades),
         ("field_cost_clut_fade_arm", t.field_cost_clut_fade_arm),
+        ("field_cost_clut_walk", t.field_cost_clut_walk),
         ("field_cost_bgm_reattach", t.field_cost_bgm_reattach),
         ("field_cost_vsync_return", t.field_cost_vsync_return),
         ("field_cost_wall_from_return", t.field_cost_wall_from_return),

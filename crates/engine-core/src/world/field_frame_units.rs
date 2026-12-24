@@ -293,7 +293,8 @@ fn object_unit_cycles(classes: &str) -> Option<f64> {
 /// A drawn model actor: its list entry's path (`148`) and the model set-up
 /// `FUN_8001B964` runs around its objects (`691..696` on every shadowless
 /// model of `son` `P2`'s film state at vsync `400`).
-const NPC_CYCLES: i64 = 148 + 696;
+const NPC_CYCLES: i64 = 148 + MODEL_SETUP_CYCLES;
+const MODEL_SETUP_CYCLES: i64 = 696;
 /// The drop shadow a model's flag word asks for (`+0x10 & 0x01020000` with
 /// `0x00200000` clear, `0x8001BE20..0x8001BE4C`), drawn at the end of the
 /// model's own pass: `FUN_8001C394`'s four cells. Every shadowed model of
@@ -463,32 +464,58 @@ pub const STATIC_ARM_SCALED_CYCLES: i64 = 699 - 267;
 pub const STATIC_ARM_FACING_CYCLES: i64 = 646 - 176;
 /// The on-screen probe `FUN_8001B73C` as those plain rings ran it: a hit on
 /// its third point.
-pub const ONSCREEN_PROBE_RING_CYCLES: i32 = 183;
-/// What the on-screen probe `FUN_8001B73C` costs by the point it leaves on
-/// (`first`, [`actor_box_first_on_screen`](super::field_frame_cost::actor_box_first_on_screen)):
-/// `145` cycles on its first point, `19` a point that fails before it and
-/// `59` for each later `RTPT` batch of three, `414` when all nine fail.
-/// Interpreter calls on the two states above read `145`, `164`, `183`,
-/// `381` and `414`; a point that fails on its row test costs a few more
-/// (`439` once).
-pub fn onscreen_probe_cycles(first: Option<u32>) -> i32 {
-    match first {
-        Some(i) => 145 + 19 * i as i32 + 59 * (i as i32 / 3),
-        None => 414,
+pub const ONSCREEN_PROBE_RING_CYCLES: i32 = 179;
+/// Where a probe point fails (`0x8001B7EC..0x8001B824` and its two copies):
+/// off the screen's columns, above its rows, or below them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProbeMiss {
+    Column,
+    Above,
+    Below,
+}
+impl ProbeMiss {
+    const fn cycles(self) -> i32 {
+        match self {
+            Self::Column => 19,
+            Self::Above => 28,
+            Self::Below => 32,
+        }
     }
 }
-/// A placed object the static arm draws (draw kind `5`), its own path
-/// outside its mesh, by the branches it takes: `724` cycles, the on-screen
-/// probe's exit, the scaled set-up and the camera-relative matrix. Read off
-/// `korb3` `P2[2]`'s film state at vsync `3760` (`retail-exec actor-draws`),
-/// where the class mean [`PLACED_CYCLES`] is `48..54` cycles over an object
-/// that fails all nine probe points and `328..334` over one that leaves on
-/// the first.
-const PLACED_STATIC_CYCLES: i32 = 724;
-pub fn placed_static_arm_cycles(probe: Option<u32>, scaled: bool, facing: bool) -> u32 {
-    (PLACED_STATIC_CYCLES
-        + onscreen_probe_cycles(probe)
-        + if scaled {
+/// What the on-screen probe `FUN_8001B73C` costs over the points it tests:
+/// each point's miss, `None` for the hit it leaves on. Counted off the
+/// disassembly: `117` for the call and its first `RTPT`, `77` and `45` for
+/// the second and third, a miss by the test that takes it, and `24` for the
+/// hit. `retail-exec marks` reads the same on every actor of `uru`, `korb3`,
+/// `nilboa` and `conc3` (`141` on a first-point hit; `410` with all nine off
+/// the columns, `9` more for each one above and `13` for each below).
+pub fn onscreen_probe_cycles(points: impl IntoIterator<Item = Option<ProbeMiss>>) -> i32 {
+    let mut c = 117;
+    for (i, p) in points.into_iter().enumerate() {
+        c += match i {
+            3 => 77,
+            6 => 45,
+            _ => 0,
+        };
+        match p {
+            Some(miss) => c += miss.cycles(),
+            None => return c + 24,
+        }
+    }
+    c
+}
+/// An object the static arm draws (draw kind `5`), its whole list entry
+/// outside its meshes, by the branches it takes (`0x8001ADF4..0x8001B704`):
+/// `747` cycles, `11` less at render scale `0` (which skips the depth test)
+/// and `11` more when the probe misses (the `+0x10 & 4` test), beside the
+/// probe, the scaled set-up and the camera-relative matrix. `retail-exec
+/// marks` reads each stretch the same on every static object of `korb3`,
+/// `uru`, `nilboa`, `conc3` and `vozz`.
+const STATIC_ARM_CYCLES: i32 = 747;
+pub fn placed_static_arm_cycles(probe: (bool, i32), scale: u16, facing: bool) -> u32 {
+    let (hit, probe) = probe;
+    (STATIC_ARM_CYCLES + probe + if hit { 0 } else { 11 } - if scale == 0 { 11 } else { 0 }
+        + if scale != 0x1000 {
             STATIC_ARM_SCALED_CYCLES as i32
         } else {
             0
@@ -499,6 +526,32 @@ pub fn placed_static_arm_cycles(probe: Option<u32>, scaled: bool, facing: bool) 
             0
         }) as u32
 }
+/// A list entry whose `+0x10 & 4` box test finds it off screen: the probe
+/// and the walk around it.
+pub const PROBE_CULLED_ENTRY_CYCLES: i32 = 128;
+/// What the same test adds to a model that passes it
+/// (`0x8001AED0..0x8001AED8`, `0x8001B190`).
+pub const PROBE_MODEL_ENTRY_CYCLES: i32 = 18;
+/// An entry the walk drops at its flag test (`0x8001AE58`), one of the
+/// system entries that skip the view transform too (`0x8001AE04`), and how
+/// many of those the lists hold.
+const LIST_DROPPED_CYCLES: i64 = 61;
+const LIST_SYSTEM_CYCLES: i64 = 50;
+const LIST_SYSTEM_ENTRIES: i64 = 5;
+/// A CLUT-walk actor's list entry (`FUN_8001ADA4` case `0xB`): `103` cycles
+/// while its accumulator is under the frame's hold, `1541..1544` on the
+/// frame it copies its cell (`retail-exec actor-draws` on `map01`'s and
+/// `map03`'s eight).
+const CLUT_WALK_CYCLES: i64 = 103;
+const CLUT_WALK_COPY_CYCLES: i64 = 1541 - CLUT_WALK_CYCLES;
+/// A drawn model's own entry, where [`NPC_CYCLES`] holds [`LIST_ENTRY_CYCLES`]
+/// apart.
+const MODEL_ENTRY_CYCLES: i64 = 123;
+/// A placed object posed through a clip (draw kind `1`), outside its mesh:
+/// its entry, the model set-up without a shadow (`687`) and the blended
+/// pose (`563`, `korb3_field_walk`'s seven such objects), less the
+/// [`PLACED_MESH_OWN_CYCLES`] the mesh count carries.
+const PLACED_POSED_CYCLES: i64 = MODEL_ENTRY_CYCLES + 687 + 563 - PLACED_MESH_OWN_CYCLES;
 const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
@@ -1173,17 +1226,17 @@ pub const SCORE_KEY_ON_FLUSH_CYCLES: i64 = 1_014;
 
 /// What a note-on costs a PCSX-Redux film's frame past
 /// [`SCORE_NOTE_ON_CYCLES`], the interpreter's price of its calls. Read off
-/// the frame-cost films (`13,428` game frames under the `0x2D0` rung): each
-/// frame's measured time less the model's price, less its film's median
-/// over frames that span no note, against the note-ons of the vblanks the
-/// frame's time spans, rises `0.43` hblanks a note (the median ratio over
-/// the `774` frames with a burst; `0.45` by least squares, which the few
-/// eight-note frames pull up), with a spread of about `5` hblanks a frame
-/// at any count. The films measure the whole
+/// the frame-cost films: each frame's measured time less the model's price,
+/// less its film's median over frames that span no note, against the
+/// note-ons of the vblanks the frame's time spans, rises `0.13` hblanks a
+/// note (the median ratio over the frames with a burst). The vblank's other
+/// score work (attribute events, layered voices, the flush) has prices of
+/// its own; read without them, the same ratio is `0.43` and charges that
+/// work twice. The films measure the whole
 /// interrupt on the emulator's clock, as [`FRAME_INTERRUPT_X100`] is read,
 /// so this is the same scale's share of a note that the profiled calls do
 /// not see.
-pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 925;
+pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 280;
 
 /// What the score's volume fade adds to one vblank's calc, in cycles:
 /// `FUN_80062F98` runs `24551` cycles while `FUN_80062004`'s decrescendo is
@@ -1575,7 +1628,23 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
     };
     let actors = 5 * 120
         + overworld_groups * OVERWORLD_GROUP_EXTRA_CYCLES
-        + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
+        + n(f.clut_walkers) * CLUT_WALK_CYCLES
+        + n(f.clut_walkers_fired) * CLUT_WALK_COPY_CYCLES
+        + match f.list_dropped {
+            // The entries by what the walk does with them: a drawn one's
+            // stands in its own price.
+            Some(dropped) => {
+                n(dropped) * LIST_DROPPED_CYCLES
+                    + n(f.parts) * LIST_ENTRY_CYCLES
+                    + LIST_SYSTEM_ENTRIES * LIST_SYSTEM_CYCLES
+                    + n(f.list_probe_cycles)
+                    - (n(f.npc_models) + 1) * (NPC_CYCLES - MODEL_ENTRY_CYCLES - MODEL_SETUP_CYCLES)
+            }
+            None => {
+                (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES)
+                    * LIST_ENTRY_CYCLES
+            }
+        }
         + match (f.player, f.player_clipped) {
             // Its list entry is among the fixed ones.
             _ if f.player_near_rejected || f.player_scale0 => 0,
@@ -1618,7 +1687,12 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
         + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
-        + n(f.placed_draws).saturating_sub(n(f.placed_static_draws)) * PLACED_CYCLES
+        + n(f.placed_draws).saturating_sub(n(f.placed_static_draws))
+            * if f.list_dropped.is_some() {
+                PLACED_POSED_CYCLES
+            } else {
+                PLACED_CYCLES
+            }
         + n(f.placed_static_cycles)
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
@@ -2145,11 +2219,23 @@ mod tests {
     /// rings' price reads `12084`.
     #[test]
     fn a_column_part_pays_the_static_arm_paths_it_takes() {
-        assert_eq!(onscreen_probe_cycles(Some(0)), 145);
-        assert_eq!(onscreen_probe_cycles(Some(1)), 164);
-        assert_eq!(onscreen_probe_cycles(Some(2)), ONSCREEN_PROBE_RING_CYCLES);
-        assert_eq!(onscreen_probe_cycles(Some(6)), 377);
-        assert_eq!(onscreen_probe_cycles(None), 414);
+        let probe = |misses: &[ProbeMiss], hit: bool| {
+            onscreen_probe_cycles(misses.iter().map(|&m| Some(m)).chain(hit.then_some(None)))
+        };
+        use ProbeMiss::{Above, Below, Column};
+        assert_eq!(probe(&[], true), 141);
+        assert_eq!(probe(&[Column; 2], true), ONSCREEN_PROBE_RING_CYCLES);
+        assert_eq!(probe(&[Column; 9], false), 410);
+        assert_eq!(probe(&[Above; 9], false), 491);
+        assert_eq!(
+            probe(
+                &[
+                    Below, Below, Below, Below, Below, Below, Below, Below, Column
+                ],
+                false
+            ),
+            514
+        );
         let plain = FieldFrameFeatures {
             sprite_parts: 6,
             default_arm_parts: 6,
@@ -2164,7 +2250,7 @@ mod tests {
             static_arm_paths: true,
             default_arm_column_scaled_parts: 6,
             default_arm_column_facing_parts: 6,
-            default_arm_column_probe_cycles: 6 * (414 - ONSCREEN_PROBE_RING_CYCLES),
+            default_arm_column_probe_cycles: 6 * (410 - ONSCREEN_PROBE_RING_CYCLES),
             ..plain
         };
         let cycles = |f: &FieldFrameFeatures| {
@@ -2581,25 +2667,26 @@ mod tests {
     }
 
     /// `ropeway` `P2[31]`'s nine-note vblank: the keys in the frame that
-    /// spans it, the flush in the frame that spans the next.
+    /// spans it (`505` hblanks against `488` around it), the flush in the
+    /// frame that spans the next.
     #[test]
     fn a_vblank_prices_its_keys_and_the_flush_before() {
         assert_eq!(score_vblank_x100(0, 0), 0);
         let keys = score_vblank_x100(9, 0);
-        assert!((2_000..=2_100).contains(&keys), "{keys}");
+        assert!((1_700..=1_800).contains(&keys), "{keys}");
         let flush = score_vblank_x100(0, 9);
         assert!((420..=430).contains(&flush), "{flush}");
         assert!(keys + flush <= score_note_ons_x100(9) + 50);
     }
 
     /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
-    /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
+    /// `23` hblanks of score calc on the interpreter's scale and `1.3` more
     /// on the films'.
     #[test]
     fn a_note_burst_prices_its_note_ons() {
         assert_eq!(score_note_ons_x100(0), 0);
         let ten = score_note_ons_x100(10);
-        assert!((2_700..=2_800).contains(&ten), "{ten}");
+        assert!((2_400..=2_450).contains(&ten), "{ten}");
     }
 
     /// The crawl prices its pass, its drawn lines and their bytes, and the

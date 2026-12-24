@@ -322,6 +322,8 @@ impl World {
         // The `0xFE` arm's handle reset (`FUN_801D99BC` at `0x801D31E8`)
         // drains the confirm's exit records with every other text actor.
         self.battle.commit_exit = None;
+        // The last action's landed plaque, bar and line go with them.
+        self.battle.drop_closed_action_hud();
         // An armed expansion challenge's turn limit counts rounds.
         self.expansion_round_begun();
         self.battle.commit_log_launch = None;

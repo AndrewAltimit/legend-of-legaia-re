@@ -85,6 +85,8 @@ Set pass by pass against `retail-exec frame-cost` on the hundred-odd states kept
 
 A film's camera is not a good measure of a term this small. Pricing a placed object's own path by the branches it takes (`field_cost_placed_static_arm`, opt-in) moves a frame by about one hblank and brings each object to within `92` cycles of retail's. It moves the camera count the wrong way, because `bubu2` `P2[2]` and `conc2` `P2[12]` hold frames within a hblank of a threshold. Grade `capture`.
 
+Some objects are priced on the wrong arm. Eleven objects of `genesis_vozz_gala` that retail draws through the static arm at `260` cycles each carry a posed bone's price, about `1119`. The frame at vsync `454` then prices `511` where retail's ring reads `503..505`, and the film's camera runs `22` vsyncs off. The static arm's own price puts that film at `0`, but over the main set it takes the count from `1185` to `2290` (`koin1b` `P2[5]`, `uru` `P2[32]` and `P2[34]`, `town0b`, `ropeway`), so it stays opt-in. Limiting it to placed objects or to characters does not help: the character half alone reads `2444`. Grade `capture`.
+
 ## The emitter beat in `uru`
 
 The model prices the emitter beat (vsyncs `718..810` of `P2[34]`) `4..12` hblanks under the film, `7` in the median. `retail-exec frame-cost`, run on a state inside the beat (`captures/film-retail/_w81-s3/uru_p2_34_states`, vsync `790`), gives each pass beside the price the class means gave it:

@@ -68,10 +68,7 @@ impl World {
                 // list first (`jal 0x801D99BC` at `0x801E640C`, the unload at
                 // `0x801E6418`): the teardown's closing records go, and the
                 // line's is the list's only one.
-                self.battle.action_hud_close = None;
-                self.battle.target_plaque_glide = None;
-                self.battle.target_plaque_close_seat = None;
-                self.battle.landed_banner = None;
+                self.battle.drop_closed_action_hud();
             }
             self.battle.unload_message_banner(element);
             return;

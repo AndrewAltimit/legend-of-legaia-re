@@ -523,6 +523,14 @@ pub struct WorldToggles {
     /// arts' and enemy casts' step agreement, no film falling past `.01`.
     /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
+    /// On PCSX-Redux's battle timing, price the passes of a granted flee's
+    /// exit on the grounded table whatever prices the fight
+    /// (`grounded_cost::EndFrame::Escape`). Behind the end signal retail runs
+    /// neither the action machine, the separation driver nor the effect
+    /// walker, which the fitted line's intercept holds: it priced every pass
+    /// of the exit about `50` hblanks over, on step `3` where retail runs
+    /// `2`. `LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0` / `=1` in a native session.
+    pub battle_escape_exit_table: bool,
     /// Under [`Self::battle_census_retail_culls`], the census priced on the
     /// retail interpreter's own frames (`frame_clock::regrounded_leaf_frame_work`):
     /// the grid at its walk's cycles, a shadow packet at its builder's and each
@@ -1036,6 +1044,11 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_PLACED_STATIC_ARM=0`
     /// / `=1` over the default.
     pub field_cost_placed_static_arm: bool,
+    /// Price the scene's CLUT-walk actors' draw-list entries, by whether each
+    /// copies its cell on the frame. A timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_CLUT_WALK=0` / `=1` over the default.
+    pub field_cost_clut_walk: bool,
     /// Under [`Self::field_cost_exact_paths`], price two more steps by their
     /// branches: an in-box decoration cell whose record the window drops
     /// ([`ViewCells::decoration_drop_cycles`](legaia_engine_scene::field_view_window::ViewCells::decoration_drop_cycles))
@@ -1606,6 +1619,7 @@ impl WorldToggles {
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,
+            battle_escape_exit_table: true,
             battle_leaf_regrounded: false,
             battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
@@ -1660,6 +1674,7 @@ impl WorldToggles {
             field_cost_static_arm_paths: true,
             field_cost_placed_live: true,
             field_cost_placed_static_arm: false,
+            field_cost_clut_walk: true,
             field_cost_cell_branches: false,
             field_cost_plain_part_vm: true,
             field_cost_picker: true,

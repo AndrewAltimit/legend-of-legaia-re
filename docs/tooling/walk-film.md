@@ -650,7 +650,9 @@ prices `korb3`'s BGM swap read past the `0x1FE` rung.
 
 The sound films run anchored, and `field-sound-films.py --play-cost` runs them on play's own price.
 It goes with `--propose` and not with `--check`, because the committed sound baselines hold anchored
-runs.
+runs. Play's price is the closer gate for the door and cutscene films: their rows that fall by a
+vsync under the anchor hold their baseline without it. The field films are the exception, for
+`kor5_raise`'s sake, whose widest cue gap is larger on play's price.
 
 The cutscene films run without an anchor, on the price play uses (`LEGAIA_RC_NO_COST_ANCHOR=1`);
 `cutscene-films.py --state-anchor` puts the state's back.

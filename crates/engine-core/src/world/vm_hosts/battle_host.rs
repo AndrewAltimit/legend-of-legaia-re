@@ -408,6 +408,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         self.world.begin_counterattack(counterer, attacker)
     }
     fn seed_entry(&mut self, actor: u8) {
+        // `jal 0x801D99BC` at `0x801E2CF4` wipes the element list on every
+        // action's seed, ahead of the category tests: a Run raises no plaque
+        // and wipes the last action's all the same. Left standing, a flee's
+        // frames were priced for `70` packets retail does not link.
+        // REF: FUN_801D99BC
+        self.world.battle.drop_closed_action_hud();
         self.world.seed_capture_gauges(actor);
         // `0x801E2CE4..0x801E2CE8`: the shout selector's last pick starts
         // every action over.

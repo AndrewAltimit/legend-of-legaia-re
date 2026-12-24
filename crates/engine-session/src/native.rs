@@ -464,6 +464,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         ),
         ("LEGAIA_BATTLE_LEAF_BUILDS", &mut toggles.battle_leaf_builds),
         (
+            "LEGAIA_BATTLE_ESCAPE_EXIT_TABLE",
+            &mut toggles.battle_escape_exit_table,
+        ),
+        (
             "LEGAIA_BATTLE_LEAF_REGROUNDED",
             &mut toggles.battle_leaf_regrounded,
         ),
@@ -722,6 +726,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
             &mut toggles.field_cost_placed_static_arm,
+        ),
+        // The CLUT-walk actors' list entries
+        // (`WorldToggles::field_cost_clut_walk`).
+        (
+            "LEGAIA_FIELD_COST_CLUT_WALK",
+            &mut toggles.field_cost_clut_walk,
         ),
         // Two more cell paths by their branches
         // (`WorldToggles::field_cost_cell_branches`).

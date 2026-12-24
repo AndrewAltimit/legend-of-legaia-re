@@ -656,8 +656,15 @@ impl World {
             // first field frame after it ran up to 600 of their passes at
             // once, every `rand()` op among them. The dance hall's tree is
             // its own (`World::stage_dance_ambient`) and does tick.
-            // REF: FUN_8001E1B4
-            let walks = self.field_lists_walk();
+            //
+            // The battle intro runs over the field's mode here, and its init
+            // makes the same re-seed (`FUN_801CE8CC` -> `FUN_8001DCF8` ->
+            // `FUN_8001E1B4`). Banked under it, the overworld's emitters drew
+            // on through the whole window (`map03`'s three words a pass,
+            // `141` of them) where retail's stream stands at the intro's
+            // seeding, so the formation roll took other words.
+            // REF: FUN_8001E1B4, FUN_801CE8CC
+            let walks = self.field_lists_walk() && !self.battle_intro_owns_frame();
             if !self.ambient.fx.is_empty() && walks {
                 self.ambient.pending_game_ticks = (self.ambient.pending_game_ticks + 1).min(600);
             }

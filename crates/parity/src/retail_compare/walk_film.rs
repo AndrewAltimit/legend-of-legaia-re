@@ -608,6 +608,9 @@ impl WalkFilm {
         // Where the sea's palette walkers stand in their cycles.
         // The seed's settle banked steps the state's words already count.
         session.host.world.take_clut_walk_steps();
+        for w in &mut session.host.world.terrain.clut_walk_clocks {
+            w.seat(&retail.clut_walk);
+        }
         session.host.world.terrain.clut_walk_seat =
             (!retail.clut_walk.walkers.is_empty()).then(|| retail.clut_walk.clone());
         // The fog pool as the state left it: its live count gates the next

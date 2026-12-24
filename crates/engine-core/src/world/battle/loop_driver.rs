@@ -537,6 +537,14 @@ impl World {
             if let Some(session) = self.battle.arts_input.as_mut() {
                 session.step_glides();
             }
+            // A held pass is still a frame the pacer measures. The opening's
+            // formation banner ("Back Attack", "Pre-emptive Attack") holds
+            // every pass of the names, and those passes carry the stage
+            // load's dear frames out of the ring: unpriced, the ring kept
+            // them and the whole banner ran at step `3`. The name timer
+            // counts vsyncs, so its length does not move, only its passes.
+            // REF: FUN_80016B6C
+            self.price_opening_pass();
             return None;
         }
         // The fight's open: retail's flow sits in `0x0A` / `0x0B` under the
@@ -553,9 +561,7 @@ impl World {
         // round fifteen passes after retail's (`vozz_genesis_tree_songi`).
         // REF: FUN_80016B6C
         if self.battle.round_open_pending {
-            if self.toggles.battle_opening_frame_cost && self.battle.pass_step() != 0 {
-                self.stage_pass_frame_cost();
-            }
+            self.price_opening_pass();
             return None;
         }
 

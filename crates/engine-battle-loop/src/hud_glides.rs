@@ -91,6 +91,20 @@ impl BattleState {
         ));
     }
 
+    /// The element list's wipe `FUN_801D99BC` as it falls on the last
+    /// action's closed records: its plaque, bar and panels, the target
+    /// plaque and the landed line. They stay linked, off the screen, until
+    /// one of the wipes (every action's seed at `0x801E2CF4`, the round's
+    /// hand-off at `0x801D31E8`, an absorption's end at `0x801E640C`).
+    ///
+    /// REF: FUN_801D99BC
+    pub fn drop_closed_action_hud(&mut self) {
+        self.action_hud_close = None;
+        self.target_plaque_glide = None;
+        self.target_plaque_close_seat = None;
+        self.landed_banner = None;
+    }
+
     /// One pass of the launch glide ([`Self::pass_step`]). A
     /// settled inbound launch retires - the log is back at rest; a settled
     /// outbound one stays, which keeps the log hidden until the member

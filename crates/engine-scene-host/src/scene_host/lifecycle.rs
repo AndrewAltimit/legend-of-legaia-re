@@ -224,8 +224,9 @@ impl SceneHost {
         scene.overrides = overrides;
         // The field init's CLUT-walk actors hold pool slots for the scene's
         // life (`World::actor_pool_top`).
-        self.world.terrain.clut_walk_actors =
-            legaia_engine_scene::clut_walk_anim::ClutWalkAnim::walker_count(&scene);
+        let walkers = legaia_engine_scene::clut_walk_anim::ClutWalkAnim::walkers(&scene);
+        self.world.terrain.clut_walk_actors = walkers.len();
+        self.world.terrain.clut_walk_clocks = walkers;
         // `_DAT_80084540`: the scene's raw CDNAME define (the `block_range`
         // start, before the extraction-frame shift `Scene::start` carries).
         self.world.battle.map_id = self.index.block_range(name).map_or(0, |(raw, _)| raw);

@@ -729,7 +729,9 @@ fn the_done_teardown_slides_the_plaque_and_bar_out_into_the_next_hold() {
     // A seed mid-glide wipes them.
     w.battle.action_hud_close.as_mut().unwrap().glide.elapsed = 3;
     w.battle_ctx.action_state = 0x0C;
+    w.battle.drop_closed_action_hud();
     w.note_action_plate_raise(HUD_CASTER_BANNER, 0);
+    assert_eq!(battle_action_plaque_dy(&w), -38, "the next actor's raise");
     assert!(w.battle.action_hud_close.is_none());
 }
 
@@ -1590,8 +1592,6 @@ fn a_landed_closing_record_still_counts_among_the_linked_surfaces() {
     assert!(landed.readout && landed.plaque.is_some() && landed.target.is_some());
     assert!(landed.banner.is_some());
     // The next wipe takes them all.
-    w.battle.action_hud_close = None;
-    w.battle.target_plaque_close_seat = None;
-    w.battle.landed_banner = None;
+    w.battle.drop_closed_action_hud();
     assert_eq!(battle_hud_surfaces(&w), empty);
 }

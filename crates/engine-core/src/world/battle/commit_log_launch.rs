@@ -82,11 +82,6 @@ impl World {
             return;
         }
         if element == HUD_CASTER_BANNER {
-            // A new action's seed: its `FUN_801D99BC` (`0x801E2CF4`) wiped
-            // the last action's closing glides.
-            self.battle.action_hud_close = None;
-            self.battle.landed_banner = None;
-            self.battle.target_plaque_close_seat = None;
             // A new action's seed: whatever cleared the last target plate's
             // content is behind it.
             self.battle.action_plaque_glide = Some(LogLaunch::new(false));

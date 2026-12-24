@@ -512,7 +512,11 @@ impl World {
                 // its line's clip on frames retail's ring clamps, the line's
                 // `251` under the ratio reaching the clamp where the derived
                 // `245` read `681` and step `3`.
-                let grounded = grounded.filter(|_| self.battle_grounded_in_force());
+                // So does an escape's exit, whatever prices the fight
+                // (`Self::escape_exit_on_table`).
+                let grounded = grounded.filter(|_| {
+                    self.battle_grounded_in_force() || self.escape_exit_on_table()
+                });
                 // The fitted leaves' price of the same census, which a
                 // shout's poll ratios were fitted over: without the
                 // leaves' own-path term too, as the ratios were fitted without it (a shout's
@@ -1017,6 +1021,17 @@ impl World {
         }
     }
 
+    /// Whether this pass is an escape's exit priced on the grounded table
+    /// ([`WorldToggles::battle_escape_exit_table`](crate::world::WorldToggles::battle_escape_exit_table)):
+    /// its cycles are PCSX-Redux's, so on that timing alone.
+    fn escape_exit_on_table(&self) -> bool {
+        use legaia_engine_battle_loop::grounded_cost::EndFrame;
+        self.toggles.battle_escape_exit_table
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.battle_end_frame() == Some(EndFrame::Escape)
+    }
+
     /// The battle's end as the grounded table prices it, once the signal is
     /// up (`grounded_cost::EndFrame`).
     fn battle_end_frame(&self) -> Option<legaia_engine_battle_loop::grounded_cost::EndFrame> {
@@ -1063,8 +1078,7 @@ impl World {
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
             action_state: self.priced_action_state(),
-            end: self
-                .battle_grounded_in_force()
+            end: (self.battle_grounded_in_force() || self.escape_exit_on_table())
                 .then(|| self.battle_end_frame())
                 .flatten(),
             party_acts: u32::from(self.battle_ctx.active_actor) < party,
@@ -2253,6 +2267,18 @@ impl World {
             (!unloaded).then_some(step)
         });
         self.battle.pass_frame_cost_due = Some(measured);
+    }
+
+    /// Stage the price of a pass of the fight's opening, ahead of its first
+    /// round ([`WorldToggles::battle_opening_frame_cost`](crate::world::WorldToggles::battle_opening_frame_cost)).
+    /// Nothing past the opening, whose passes their own arms price.
+    pub(in crate::world) fn price_opening_pass(&mut self) {
+        if self.battle.round_open_pending
+            && self.toggles.battle_opening_frame_cost
+            && self.battle.pass_step() != 0
+        {
+            self.stage_pass_frame_cost();
+        }
     }
 
     /// Close a pass's frame: push what it cost and leave the step that reads
@@ -5450,6 +5476,27 @@ mod tests {
         w.note_linked_polys(3000);
         w.reprice_opening_pass_on_census();
         assert_eq!(w.battle.frame_work, c);
+    }
+
+    /// The formation banner parks the battle driver over the opening's
+    /// names, and the pacer measures those passes all the same
+    /// ([`World::price_opening_pass`]); past the opening a held pass is its
+    /// surface's to price.
+    #[test]
+    fn a_held_opening_pass_is_priced() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        assert_ne!(w.battle.pass_step(), 0);
+        w.price_opening_pass();
+        assert!(w.battle.pass_frame_cost_due.is_none(), "no round to open");
+        w.battle.round_open_pending = true;
+        w.price_opening_pass();
+        assert!(w.battle.pass_frame_cost_due.is_some());
+        w.battle.pass_frame_cost_due = None;
+        w.toggles.battle_opening_frame_cost = false;
+        w.price_opening_pass();
+        assert!(w.battle.pass_frame_cost_due.is_none());
     }
 
     /// Under the census an arm table's step and the summon band's opening

@@ -514,19 +514,18 @@ pub fn actor_box_on_screen(
     at: [i16; 3],
     r: i16,
 ) -> bool {
-    actor_box_first_on_screen(g, at, r).is_some()
+    actor_box_points(g, at, r).any(|p| p.is_none())
 }
 
-/// [`actor_box_on_screen`]'s first point on screen, in the probe's own
-/// order (`0..9`), or `None` when it tests all nine and returns `0`. The
-/// probe leaves at the first hit, so the index is what the call costs
-/// ([`super::field_frame_units::onscreen_probe_cycles`]).
+/// [`actor_box_on_screen`]'s points in the probe's own order, each its miss
+/// and `None` the one on screen, where the probe leaves.
 // PORT: FUN_8001B73C
-pub fn actor_box_first_on_screen(
+fn actor_box_points(
     g: &legaia_render_kernels::gte::FieldGteView,
     [x, y, z]: [i16; 3],
     r: i16,
-) -> Option<u32> {
+) -> impl Iterator<Item = Option<super::field_frame_units::ProbeMiss>> + '_ {
+    use super::field_frame_units::ProbeMiss;
     let h = r.wrapping_add(1).wrapping_shl(6);
     let top = y.wrapping_sub(r.wrapping_add(1).wrapping_shl(7));
     let (x0, x1) = (x.wrapping_sub(h), x.wrapping_add(h));
@@ -543,11 +542,32 @@ pub fn actor_box_first_on_screen(
         [x, top.wrapping_add(h), z],
     ]
     .into_iter()
-    .position(|v| {
+    .map(|v| {
         let (sx, sy) = g.rtps(v).sxy;
-        (sx as u16) < 0x140 && (0..0xF1).contains(&sy)
+        if (sx as u16) >= 0x140 {
+            Some(ProbeMiss::Column)
+        } else if sy < 0 {
+            Some(ProbeMiss::Above)
+        } else if sy >= 0xF1 {
+            Some(ProbeMiss::Below)
+        } else {
+            None
+        }
     })
-    .map(|i| i as u32)
+}
+
+/// [`actor_box_on_screen`]'s verdict and what the call costs
+/// ([`super::field_frame_units::onscreen_probe_cycles`]).
+pub fn actor_box_probe(
+    g: &legaia_render_kernels::gte::FieldGteView,
+    at: [i16; 3],
+    r: i16,
+) -> (bool, i32) {
+    let mut hit = false;
+    let cycles = super::field_frame_units::onscreen_probe_cycles(
+        actor_box_points(g, at, r).inspect(|p| hit |= p.is_none()),
+    );
+    (hit, cycles)
 }
 
 /// The matrix `FUN_800172C0` builds from the camera globals `g`: the field
@@ -764,6 +784,17 @@ pub struct FieldFrameFeatures {
     /// and their objects.
     pub npc_static_cycles: u32,
     pub npc_static_objects: u32,
+    pub npc_static_models: u32,
+    /// The render lists' entries the draw walk drops at its flag test
+    /// (`None` prices every entry at one mean), the unbound placements among
+    /// the lists' actors, and the box tests of the entries that ask for one.
+    pub list_dropped: Option<u32>,
+    pub list_unbound: u32,
+    pub list_probe_cycles: u32,
+    /// The scene's CLUT-walk actors (draw kind `0xB`), and those that copy a
+    /// cell on this frame.
+    pub clut_walkers: u32,
+    pub clut_walkers_fired: u32,
     /// The player's objects by their draw's path, the same way; `None`
     /// prices them at the mean.
     pub player_object_path_cycles: Option<u32>,
@@ -2244,9 +2275,14 @@ impl World {
             .live
             .and_then(|l| l.iter().find(|w| Some(w.0) == p.object));
         if self.toggles.field_cost_placed_static_arm && !p.posed {
-            let scaled = p
-                .object
-                .is_some_and(|k| view.scales.contains(&k) || view.zero_scales.contains(&k));
+            // The live words hold the scale; without them a scaled object is
+            // only known to be off `1.0`.
+            let scale = match (word, p.object) {
+                (Some(w), _) => w.1,
+                (None, Some(k)) if view.zero_scales.contains(&k) => 0,
+                (None, Some(k)) if view.scales.contains(&k) => 0x800,
+                _ => 0x1000,
+            };
             let d = p
                 .object
                 .and_then(|k| view.moves.get(&k).copied())
@@ -2255,8 +2291,8 @@ impl World {
             let at = [c(p.x, d[0]), c(p.y, d[1]), c(p.z, d[2])];
             f.placed_static_draws += 1;
             f.placed_static_cycles += super::field_frame_units::placed_static_arm_cycles(
-                actor_box_first_on_screen(view.gte, at, i16::from(p.radius)),
-                scaled,
+                actor_box_probe(view.gte, at, i16::from(p.radius)),
+                scale,
                 p.facing,
             );
         }
@@ -2287,6 +2323,9 @@ impl World {
         let offtest = p.radius != 0 || mode & 0x40 != 0;
         let far = p.far || mode & 0x10 != 0;
         let cued = offtest || far || mode != 0;
+        if self.toggles.field_cost_placed_static_arm && cued {
+            f.cued_objects += u32::from(p.mesh.objects);
+        }
         let (c, k) = super::field_deco_outcomes::price_decoration(
             geom,
             &t,
@@ -2738,6 +2777,17 @@ impl World {
                 z: c(p.z, d[2]),
                 ..*p
             });
+            // An unbound placement is its own actor, outside the channels
+            // [`FieldFrameFeatures::tick_actors`] counts: the scene-init
+            // sweep's for the whole scene, a window-owned one while the last
+            // re-centre's list holds it.
+            if p.bind.is_none()
+                && p.window
+                    .as_ref()
+                    .is_none_or(|k| sw.window.is_none() || sw.draws(k))
+            {
+                f.list_unbound += 1;
+            }
             if self.field_actor_culled_at(at.x, at.z, i16::from(p.radius)) {
                 continue;
             }
@@ -2855,8 +2905,19 @@ impl World {
             let probed = self.field_vm.channels.iter().any(|c| {
                 !c.object_bind && c.placement_index == usize::from(slot) && c.ctx.flags & 4 != 0
             });
-            if probed && gte.as_ref().is_some_and(|g| !actor_box_on_screen(g, at, 0)) {
-                continue;
+            if probed && let Some(g) = gte.as_ref() {
+                use super::field_frame_units::{
+                    PROBE_CULLED_ENTRY_CYCLES, PROBE_MODEL_ENTRY_CYCLES,
+                };
+                let (hit, cycles) = actor_box_probe(g, at, 0);
+                if !hit {
+                    // The dropped entry's `61` is counted with the others.
+                    f.list_probe_cycles += (cycles + PROBE_CULLED_ENTRY_CYCLES - 61) as u32;
+                    continue;
+                }
+                if !self.field_npc_static_arm(slot) {
+                    f.list_probe_cycles += (cycles + PROBE_MODEL_ENTRY_CYCLES) as u32;
+                }
             }
             let cut;
             let m = match self.npcs.clip_bones.get(&slot) {
@@ -2876,10 +2937,11 @@ impl World {
                 self.toggles.field_cost_placed_static_arm && self.field_npc_static_arm(slot);
             if static_arm && let Some(g) = outcome_gte.as_ref() {
                 f.npc_static_cycles += super::field_frame_units::placed_static_arm_cycles(
-                    actor_box_first_on_screen(g, at, 0),
-                    render_scale != 0x1000,
+                    actor_box_probe(g, at, 0),
+                    render_scale,
                     false,
                 );
+                f.npc_static_models += 1;
                 f.npc_static_objects += u32::from(m.objects);
             } else {
                 f.npc_models += 1;
@@ -3157,6 +3219,10 @@ impl World {
             }
         }
         f.list_actors = self.actors.iter().filter(|a| a.active).count() as u32;
+        if self.toggles.field_cost_clut_walk {
+            f.clut_walkers = self.terrain.clut_walk_clocks.len() as u32;
+            f.clut_walkers_fired = self.clut_walkers_due(self.field_cost_repricing);
+        }
         // The tick passes' entries (`FUN_8002519C`), one per live script
         // actor: the placements and the bound objects.
         f.tick_actors = self
@@ -3165,6 +3231,12 @@ impl World {
             .iter()
             .filter(|c| c.is_live())
             .count() as u32;
+        if self.toggles.field_cost_placed_static_arm && outcome_gte.is_some() {
+            f.list_dropped = Some(
+                (f.tick_actors + f.list_unbound)
+                    .saturating_sub(f.placed_draws + f.npc_models + f.npc_static_models),
+            );
+        }
         f.tick_model_actors = self
             .field_vm
             .channels
@@ -3288,7 +3360,7 @@ impl World {
             })
         {
             f.model_shadows += u32::from(legaia_render_kernels::drop_shadow::casts_shadow(
-                a.move_state.flags,
+                a.move_state.flags | super::drop_shadow_render::PARTY_CLASS_BIT,
             ));
             if f.player_cued {
                 f.cued_objects += f.player.map_or(0, |m| u32::from(m.objects));
@@ -3578,11 +3650,9 @@ impl World {
                     f.default_arm_column_scaled_parts += u32::from(st.field_72 != 0x1000);
                     f.default_arm_column_facing_parts += u32::from(st.field_52 & 0x780 != 0);
                     if let Some(g) = gte.as_ref() {
-                        let hit =
-                            actor_box_first_on_screen(g, [st.world_x, st.world_y, st.world_z], 0);
-                        f.default_arm_column_probe_cycles +=
-                            super::field_frame_units::onscreen_probe_cycles(hit)
-                                - super::field_frame_units::ONSCREEN_PROBE_RING_CYCLES;
+                        let at = [st.world_x, st.world_y, st.world_z];
+                        f.default_arm_column_probe_cycles += actor_box_probe(g, at, 0).1
+                            - super::field_frame_units::ONSCREEN_PROBE_RING_CYCLES;
                     }
                 }
             }
@@ -4315,8 +4385,8 @@ mod tests {
         w.charge_score_vblank();
         // The keys alone: the flush lands in the next vblank's calc.
         let burst = w.clock.frame_cost.unwrap();
-        assert!((510..=512).contains(&burst), "{burst}");
-        // The second vblank lies past a `511`-hblank frame's time.
+        assert!((507..=509).contains(&burst), "{burst}");
+        // The second vblank lies past a `508`-hblank frame's time.
         w.clock.actor_vsync_accum = 2;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));
@@ -4384,9 +4454,9 @@ mod tests {
         };
         assert!(w.toggles.field_cost_wall_from_return);
         assert_eq!(open(&mut w, 505, 12), (Some(3), Some(505)));
-        assert_eq!(w.field_cost_open_delay_x100 / 100, 27);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 23);
         assert_eq!(open(&mut w, 494, 8), (Some(2), Some(494)));
-        assert_eq!(w.field_cost_open_delay_x100 / 100, 18);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 15);
         assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
         assert_eq!(
             w.field_cost_open_delay_x100, 0,
@@ -4395,7 +4465,7 @@ mod tests {
         // The vblank's other events come before the return too.
         w.score_vsync_event_cycles = 16 * 2_238;
         assert_eq!(open(&mut w, 494, 8), (Some(3), Some(494)));
-        assert_eq!(w.field_cost_open_delay_x100 / 100, 18 + 16);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 32);
         w.score_vsync_event_cycles = 0;
         w.toggles.field_cost_wall_from_return = false;
         assert_eq!(open(&mut w, 485, 12), (Some(3), Some(485)));

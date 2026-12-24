@@ -75,6 +75,48 @@ pub struct ClutWalkerSeed {
     pub frame: usize,
 }
 
+/// One walker's clock apart from its palettes: what a frame-cost model needs
+/// to know which frames it copies a cell on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClutWalkerClock {
+    pub dest: (u16, u16),
+    pub holds: Vec<u8>,
+    pub accumulator: u32,
+    pub frame: usize,
+}
+
+impl ClutWalkerClock {
+    /// Whether a drawn frame of `step` vsyncs copies this walker's cell.
+    pub fn due(&self, step: u8) -> bool {
+        self.holds
+            .get(self.frame)
+            .is_some_and(|&h| self.accumulator + u32::from(step.max(1)) >= u32::from(h))
+    }
+
+    /// Bank the frame, as [`ClutWalkAnim::game_tick`] does; `true` on a copy.
+    pub fn bank(&mut self, step: u8) -> bool {
+        let due = self.due(step);
+        if due {
+            self.accumulator = 0;
+            self.frame = (self.frame + 1) % self.holds.len();
+        } else {
+            self.accumulator += u32::from(step.max(1));
+        }
+        due
+    }
+
+    /// Stand the clock where a retail state's walker does.
+    pub fn seat(&mut self, seat: &ClutWalkSeat) {
+        if let Some(s) = seat
+            .walkers
+            .iter()
+            .find(|s| s.dest == self.dest && s.frame < self.holds.len())
+        {
+            (self.accumulator, self.frame) = (s.accumulator, s.frame);
+        }
+    }
+}
+
 /// A retail state's walkers and the VRAM rows their source cells lie on.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ClutWalkSeat {
@@ -141,6 +183,11 @@ impl ClutWalkAnim {
     ///
     /// REF: FUN_801D6704, FUN_80024CFC
     pub fn walker_count(scene: &Scene) -> usize {
+        Self::walkers(scene).len()
+    }
+
+    /// Those actors as the field init seeds them ([`ClutWalkerClock`]).
+    pub fn walkers(scene: &Scene) -> Vec<ClutWalkerClock> {
         let table = if is_world_map_scene(&scene.name) {
             scene
                 .entries
@@ -152,7 +199,17 @@ impl ClutWalkAnim {
                 .iter()
                 .find_map(|e| clut_walk::from_scene_bundle(&e.bytes).ok())
         };
-        table.map_or(0, |t| t.entries.len())
+        table.map_or_else(Vec::new, |t| {
+            t.entries
+                .iter()
+                .map(|e| ClutWalkerClock {
+                    dest: (e.dest_x, e.dest_y),
+                    holds: e.frames.iter().map(|f| f.hold_vsyncs).collect(),
+                    accumulator: clut_walk::ACCUMULATOR_SEED,
+                    frame: 0,
+                })
+                .collect()
+        })
     }
 
     /// Resolve the scene's CLUT-walk animation and park its source strips
