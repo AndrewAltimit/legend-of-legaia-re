@@ -34,6 +34,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Where does move-VM op `0x34` store? | resolved (through `actor + 0x90`) | `disassembly` | Arm `0x80023B64` (jump-table word `0x80010848`) stores its `lh` operands as sign-extended words - `+0xAC`, `+0x9C` (sign half in `+0x9E`), `+0xA0`, `+0xA4`, `+0xA8` - and its `lhu` operands as halfwords at `+0xB0`, `+0x90`, `+0x92`. All eight operands are stored; none wraps to an 8-bit block offset ([`move-vm.md`](../../subsystems/move-vm.md)). |
 | Why does a new clip take two steps on the frame that starts it? | resolved (op `0x22` runs the tick itself) | `disassembly` + `capture` | The arm stores the id at `+0x5C` and `-2` at `+0x5E`, then calls `FUN_800204F8` (`0x801DEAB4`); the actor's own tick follows later in the same walk ([`record-pacing.md`](../../subsystems/cutscene/record-pacing.md)). |
 | Does anything read a clip header's byte `+7`? | resolved (no) | `disassembly` | No image loads `+4`, `+5` or `+7` off an actor's bound clip `+0x4C`, the Baka Fighter overlay (0976) included, whose bundle is the only one with a varying `+7` ([`anm.md`](../../formats/anm.md#the-header-words-nothing-reads)). |
+| What are the two six-halfword halves of an actor kind-`6` record? | resolved (a from-pose and a to-pose) | `disassembly` | `0x80022F50..0x80023038` interpolates them by `actor[+0x22]` over `4096` and packs the result as a one-frame clip at `+0x4C` ([`actor-vm.md`](../../subsystems/actor-vm.md)). |
 
 ### Player ANM per-record layout
 

@@ -1305,8 +1305,9 @@ things in `FUN_801D629C`:
   `SVECTOR` of `(tile_x << 7, y, tile_z << 7)` on its stack and transforms
   it with `FUN_8003D344` (`0x801D6460`) - one `MVMVA` of `V0` by the
   rotation matrix plus the translation, i.e. the resident camera
-  (**Inferred**: the routine never loads a matrix of its own, so the matrix
-  is read as the one the frame draws with). A result depth past `0x4000`
+  (the routine loads no matrix of its own; on all 260 spawns of a `map01`
+  run the GTE's rotation and translation equal the frame's view matrix at
+  `0x1F8003C8`). A result depth past `0x4000`
   (`slti v0,v0,0x4001` at `0x801D6470`) ends the spawn before the slot pop,
   having consumed two draws.
 - **A further lift.** After the record is filled, `0x801D651C..0x801D653C`

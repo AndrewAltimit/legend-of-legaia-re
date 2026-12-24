@@ -784,8 +784,9 @@ table at file `0x26C68`. The factors are small:
 | thunder (id 4) row | - | attacks every element at 102, takes 98 from dark |
 
 Element ids: 0 earth, 1 water, 2 fire, 3 wind, 4 thunder, 5 light, 6 dark, 7
-neutral. Ids 2 / 3 / 4 / 7 are byte-pinned; 0 / 1 / 5 / 6 are **Inferred** from
-the reciprocal pairs and the spell-table element vocabulary. The byte takes only
+neutral. The damage finisher tests passive bit `0x1D + attacker element`,
+and the passive table names bits `0x1D..=0x23` Earth, Water, Fire, Wind, Thunder, Light
+and Dark Guard ([`accessory-passive-table.md`](../formats/accessory-passive-table.md)). The byte takes only
 `0..=7` across the character table, every monster record and every summon cast
 record (disc-gated tests in `crates/game-tables/tests/`).
 

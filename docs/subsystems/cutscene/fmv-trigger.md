@@ -67,10 +67,10 @@ EVENT FLAG editor; see [`functions.md`](../../reference/functions.md).
 
 Coverage limits of the sweep:
 
-- It reads raw bytes, so it cannot see code inside an LZS-compressed section. Every code-bearing
-  class in `PROT/categorize.json` (`mips_overlay`, `overlay_data_blob`, `overlay_ptr_table`) is
-  stored uncompressed, so no overlay hides there - an inference from the classifier, not a
-  decode.
+- It reads raw bytes, so it cannot see code inside an LZS-compressed section. None holds any:
+  across the decoded sections of every scene bundle, the word `jr ra` occurs twice, both times
+  inside a TMD pack, and `asset find-overlay`, which also decodes each entry, ranks only raw
+  entries.
 - Entry attribution uses the sector-gap entry size ([`prot.md`](../../formats/prot.md)); a scan
   that over-reads entries reports the STR overlay's head again under PROT 0967 / 0968 / 0969,
   which are 6 / 4 / 2 KB (battle-tutorial overlay, a slot-B module, the STR-path table) and hold

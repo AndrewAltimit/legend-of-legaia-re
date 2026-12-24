@@ -418,8 +418,11 @@ side-buffers a freshly loaded actor record does not carry.
   indices `+0xCC` and `+0xCE`, allocates `count*0x20 + 8` bytes into
   `+0x4C`, and fills a `0x18`-stride record per key with six halfwords
   from the first stream at `+0x00` and six from the second at `+0x0C`.
-  The "from-pose / to-pose pair" reading of those two six-halfword halves
-  is **Inferred**; the copy itself is Confirmed.
+  The halves are a from-pose and a to-pose. The handler's tail
+  (`0x80022F00..0x80023038`) writes `from + ((to - from) * actor[+0x22] >> 12)`
+  for each part, packs the three translations to 12 bits and the three
+  angles to 8, and stores the result as a one-frame
+  [clip](../formats/anm.md) at the head of the same buffer.
 
 **`FUN_801D9C3C()`** is the field overlay's **MAN-load reset hook**,
 called from the SCUS MAN decoder `FUN_8003AEB0` at `0x8003B444` - so it

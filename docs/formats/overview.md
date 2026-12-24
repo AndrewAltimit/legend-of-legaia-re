@@ -205,7 +205,7 @@ Two names that older notes and tools use for something else. The pages say what 
 | Page | Confidence | What it covers |
 |---|---|---|
 | [Field-pack](field-pack.md) | Confirmed | **Not a format.** `0x01059B84` is a `TIM_LIST` chunk header wrapping a pack of one scene's TIMs. |
-| [Per-scene primitive scratch](navmesh.md) | Inferred | **Negative finding.** `0x80108EA4..0x80109550` is rendering scratch, not a navmesh. |
+| [The RAM window at `0x80108EA4`](navmesh.md) | Confirmed | **Negative finding.** Ordinary heap memory, not a navmesh. |
 
 ## Video and streamed audio
 
