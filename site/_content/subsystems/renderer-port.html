@@ -187,7 +187,7 @@
     <tbody>
       <tr><td>Effect part whose colour word carries the far-corner bit</td><td>At its farthest corner, as a field prop does</td></tr>
       <tr><td>After-image ghost</td><td>Twenty buckets behind its own corners (the <code>0x50</code>-byte table offset the body draw gives a ghost node, <code>FUN_80048A08</code>), so its body covers it wherever they overlap</td></tr>
-      <tr><td>Ground grid</td><td>Keeps its far bucket</td></tr>
+      <tr><td>Ground grid</td><td>Its own far entry (<code>0x3FEC &gt;&gt; 2</code>), so what links past it paints under it</td></tr>
       <tr><td>Weapon-trail bands</td><td>Depth-tested and sorted at the entry retail links them at (their corners' averaged depth), each under the <a href="battle-actor-rendering.html#how-the-weapon-trail-blends">blend rule it inherits</a></td></tr>
       <tr><td>The move-FX streak, the clip-tag ribbon</td><td>Depth-tested at the entry retail links them at (their anchor's depth), so a nearer body covers them</td></tr>
       <tr><td>Cast-arm and flight ribbons</td><td>Depth-tested at the anchor's depth, through the view in effect when the ribbon was built rather than the drawn camera (<a href="renderer-port-case-notes.html#ribbon-links">example</a>)</td></tr>

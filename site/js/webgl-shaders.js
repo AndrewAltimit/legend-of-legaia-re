@@ -837,12 +837,13 @@ vec2 depthAffine(mat4 m) {
 uniform float u_prim_mean_depth;
 /* The view depth place of the way through an ordering-table entry. SZ saturates
  * at 0xFFFF, so every triangle past it links at one entry; from there on an
- * entry takes the room of 64, on a battle frame (engine-render's prim_entry_w). */
+ * entry takes the room of 256, its links the near half and the ground grid the
+ * far one, on a battle frame (engine-render's prim_entry_w). */
 float primEntryW(int entry, float place) {
   int shift = int(u_prim_near.z);
   int full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14;
   if (entry < full || u_prim_near.y != 1.0) return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
-  return (float(full) + 64.0 * (float(entry - full) + place)) * float(4 << shift) / u_prim_near.y;
+  return (float(full) + 256.0 * (float(entry - full) + 0.5 * place)) * float(4 << shift) / u_prim_near.y;
 }
 /* The depth of a primitive in a frame drawn by entry (setLinkEntries; twin of
  * engine-render's prim_link_entry_w): its integer ordering-table entry, stepped
@@ -890,9 +891,11 @@ float primMeanW(mat4 m, float vw) {
   }
   if (a_prim_c0.w < 2.5) return -1.0;
   /* The ground grid's one entry in a frame drawn by entry: what links past it
-   * paints first and the grid covers it (engine-render's prim_mean_depth). */
+   * paints first and the grid covers it. Its tiles stand behind the entry's own
+   * links, the first linked nearest (engine-render's far_pinned_entry_depth). */
   if (u_far_slice == 1 && linked > 0 && u_gte_sat.z > 0.0) {
-    return primEntryW(0x3FEC >> int(u_prim_near.z), 0.0);
+    float tile = min((fract(a_prim_c0.w) * 2097152.0 + 0.5) / 4096.0, 1.0);
+    return primEntryW(0x3FEC >> int(u_prim_near.z), 1.0 + tile);
   }
   /* Each corner as the GTE's SZ holds it: one behind the eye counts as 0. */
   float w0 = max((m * vec4(a_prim_c0.xyz, 1.0)).w, 0.0);

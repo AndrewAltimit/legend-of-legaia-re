@@ -198,8 +198,9 @@ ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
 ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
 bolt shows on it. The port keeps each built ribbon's link depth beside its packets
 (`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
-dealing view) and both hosts test the packets there. The depth tested is the near edge of
-the ribbon's entry, `16n`. The ribbons are linked ahead of the walk that links the bodies, and
+dealing view) and both hosts test the packets there. The depth tested is one float step under the
+near edge of the ribbon's entry, `16n`: on the edge itself the rounding of the depth lost single
+pixels to the entry's own first links. The ribbons are linked ahead of the walk that links the bodies, and
 an entry paints its first link last, so retail draws the ribbon over a face that shares its
 entry (`FUN_801E1D98` takes the entry from the projector's return, `jal 0x800195A8` at
 `0x801E1E44`).
@@ -625,6 +626,18 @@ pixel alone; a box with a corner at or behind the eye takes the whole view. `LEG
 The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
 <a id="the-far-bucket-under-the-cast-wash"></a>
+
+<a id="the-entry-sz-saturates-at"></a>
+### The entry `SZ` saturates at
+
+A triangle whose corners all stand past `SZ = 0xFFFF` links at entry `0xFFB` (`ZSF3 = 0x555 >> 2`),
+and the ground grid's own word is the same entry (`0x3FEC >> 2`). Thousands of a cast's far glints
+can tie there, drawn last link first. An `f32` depth holds hardly one link apart from the next at
+that distance, so from that entry on the port gives each entry the room of `256`
+(`prim_entry_w`, the page's `primEntryW`). In a frame drawn by entry the grid takes the depth of its
+own entry too (`far_pinned_entry_depth`), so a quad linked past it paints first and the grid covers
+it. The grid links after every body and part, so its tiles stand in the far half of the entry's
+room, behind the entry's other links, and the first tile linked is the nearest. Both hold in PSX mode only: a clean battle keeps the grid behind everything.
 
 ### Backdrops in the far bucket
 

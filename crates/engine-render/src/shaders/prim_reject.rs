@@ -77,14 +77,16 @@ const SCENE_FAR: f32 = 1000000.0;
 // past it links at one entry (`0xFFB` at shift `2`), and a shower of thousands
 // stands inside that one: at such a distance an `f32` depth holds hardly one
 // link apart from the next. Nothing is measured out there, so from that entry
-// on each takes the room of `64`. A battle's rule (`SZ` scale `1`): a field's
+// on each takes the room of `256`: its links the near half, by `place`, and the
+// ground grid, which links after them all, the far half
+// (`far_pinned_entry_depth`). A battle's rule (`SZ` scale `1`): a field's
 // ground keys its cells by its own bucket at that distance.
 fn prim_entry_w(entry: i32, place: f32, shift: u32, sz_per_w: f32) -> f32 {
     let full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14u;
     if (entry < full || sz_per_w != 1.0) {
         return (f32(entry) + place) * f32(4u << shift) / sz_per_w;
     }
-    let at = 64.0 * (f32(entry - full) + place);
+    let at = 256.0 * (f32(entry - full) + 0.5 * place);
     return (f32(full) + at) * f32(4u << shift) / sz_per_w;
 }
 
@@ -123,14 +125,16 @@ fn prim_link_entry_w(
 
 // The depth of the ground grid's one entry, `0x3FEC >> shift`, in a frame drawn
 // by entry. The table runs on past it to `0xFFFF >> shift`, so a primitive
-// linked farther, or behind the grid on that entry, paints first and the grid
-// covers it. The pin left no camera in the depth row: the constants are the
-// projection's own (`reverse_z_exact`).
+// linked farther paints first and the grid covers it. The grid takes no place
+// among the frame's links (`upload_ground_grid`): it links after them, so its
+// tiles stand behind the entry's others, `GRID_TILES` places apart from one to
+// two of an entry's `place`, the first linked nearest. The pin left no camera
+// in the depth row: the constants are the projection's own (`reverse_z_exact`).
+const GRID_TILES: f32 = 4096.0;
 fn far_pinned_entry_depth(c0_w: f32) -> f32 {
     let p = prim_near_params();
     let shift = u32(p.z);
-    let base = max(u32(max(-u.flags.w, 0.0)) / LINK_WORD_STRIDE, 1u) - 1u;
-    let place = clamp((f32(base) + fract(c0_w) * 2097152.0 + 0.5) / gte_sat_params().z, 0.0, 1.0);
+    let place = 1.0 + min((fract(c0_w) * 2097152.0 + 0.5) / GRID_TILES, 1.0);
     let slope = -SCENE_NEAR / (SCENE_FAR - SCENE_NEAR);
     return slope + SCENE_NEAR * (1.0 - slope) / prim_entry_w(0x3FEC >> shift, place, shift, p.y);
 }
