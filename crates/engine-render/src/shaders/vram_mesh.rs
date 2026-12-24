@@ -754,8 +754,12 @@ fn mesh_vertex_clip(
         // draws last. Tiles overlap where a corner behind the eye is seated
         // on screen, and one shared depth ties by the divide's rounding.
         if draw_far_pinned(u.mvp) {
-            let ordinal = fract(prim_c0.w) * 2097152.0;
-            clip.z = clip.w * 1.0e-6 * (1.0 - ordinal * 4.0e-6);
+            if gte_sat_params().z > 0.0 {
+                clip.z = clip.w * far_pinned_entry_depth(prim_c0.w);
+            } else {
+                let ordinal = fract(prim_c0.w) * 2097152.0;
+                clip.z = clip.w * 1.0e-6 * (1.0 - ordinal * 4.0e-6);
+            }
         }
         clip = psx_snap_stage(clip);
     }

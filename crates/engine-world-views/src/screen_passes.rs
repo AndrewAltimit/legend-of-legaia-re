@@ -636,10 +636,12 @@ pub fn ribbon_link_depth(w: f32) -> f32 {
 fn ribbon_link(w: f32) -> legaia_render_kernels::screen_prim::CornerDepth {
     use legaia_render_kernels::battle_trail::{ot_entry_scene_key, ot_entry_view_depth};
     let entry = (w as i32) >> 4;
-    legaia_render_kernels::screen_prim::CornerDepth::new(
-        [ribbon_link_depth(ot_entry_view_depth(entry)); 4],
-    )
-    .with_scene_key(ot_entry_scene_key(entry))
+    // A step under the edge: next to `1` an `f32` holds the depth only to a
+    // tenth of an `SZ`, and the first links of an entry stand closer to its edge
+    // than that. Rounded the far way, the packet lost pixels to them.
+    let edge = ribbon_link_depth(ot_entry_view_depth(entry));
+    legaia_render_kernels::screen_prim::CornerDepth::new([edge.next_down(); 4])
+        .with_scene_key(ot_entry_scene_key(entry))
 }
 
 fn cast_ribbon_prims_at(
@@ -993,7 +995,7 @@ mod tests {
         let d = q.depth.expect("a linked ribbon is depth-tested").get();
         // Entry `341`, at its near edge: a body primitive of the entry
         // stands behind the packet that linked ahead of it.
-        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
+        assert_eq!(d, [ribbon_link_depth(5456.0).next_down(); 4]);
         assert!(ribbon_link_depth(5470.0) > ribbon_link_depth(2190.0));
     }
 
@@ -1015,7 +1017,7 @@ mod tests {
             panic!("one textured packet");
         };
         let d = q.depth.expect("a linked ribbon is depth-tested").get();
-        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
+        assert_eq!(d, [ribbon_link_depth(5456.0).next_down(); 4]);
         let clean = move_fx_streak_prims(&world, 7, false);
         assert!(matches!(clean.as_slice(), [ScreenPrim::Textured(q)] if q.depth.is_none()));
     }

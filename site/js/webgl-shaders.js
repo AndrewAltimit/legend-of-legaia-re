@@ -835,6 +835,15 @@ vec2 depthAffine(mat4 m) {
  * retail links it by, so one quad's whole area sorts as that mean. Twin of
  * engine-render's prim_mean_depth; -1 where it keeps the per-pixel depth. */
 uniform float u_prim_mean_depth;
+/* The view depth place of the way through an ordering-table entry. SZ saturates
+ * at 0xFFFF, so every triangle past it links at one entry; from there on an
+ * entry takes the room of 64, on a battle frame (engine-render's prim_entry_w). */
+float primEntryW(int entry, float place) {
+  int shift = int(u_prim_near.z);
+  int full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14;
+  if (entry < full || u_prim_near.y != 1.0) return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
+  return (float(full) + 64.0 * (float(entry - full) + place)) * float(4 << shift) / u_prim_near.y;
+}
 /* The depth of a primitive in a frame drawn by entry (setLinkEntries; twin of
  * engine-render's prim_link_entry_w): its integer ordering-table entry, stepped
  * back inside it by its place in the link order - base primitives linked
@@ -857,7 +866,7 @@ float primLinkEntryW(mat4 m, bool farCorner, int base) {
   int entry = farCorner ? far >> (shift + 2) : (zsf * sum) >> 14;
   float ordinal = fract(a_prim_c0.w) * 2097152.0;
   float place = clamp((float(base) + ordinal + 0.5) / u_gte_sat.z, 0.0, 1.0);
-  return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
+  return primEntryW(entry, place);
 }
 float primMeanW(mat4 m, float vw) {
   if (u_prim_mean_depth < 0.5) return -1.0;
@@ -880,6 +889,11 @@ float primMeanW(mat4 m, float vw) {
     return vw > 0.0 ? max(vw - 320.0 / 6.0, 1.0) : -1.0;
   }
   if (a_prim_c0.w < 2.5) return -1.0;
+  /* The ground grid's one entry in a frame drawn by entry: what links past it
+   * paints first and the grid covers it (engine-render's prim_mean_depth). */
+  if (u_far_slice == 1 && linked > 0 && u_gte_sat.z > 0.0) {
+    return primEntryW(0x3FEC >> int(u_prim_near.z), 0.0);
+  }
   /* Each corner as the GTE's SZ holds it: one behind the eye counts as 0. */
   float w0 = max((m * vec4(a_prim_c0.xyz, 1.0)).w, 0.0);
   float w1 = max((m * vec4(a_prim_c1, 1.0)).w, 0.0);
@@ -1516,6 +1530,7 @@ void main() {
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);
   if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
+  if (u_far_slice == 1 && flatW > 0.0) v_far_bucket = 4.0;
   v_normal = a_normal;
   v_obj_pos = a_position;
   v_stage_link_w = 0.0;
@@ -2514,19 +2529,22 @@ void main() {
    * the clear value, keeping its own per-pixel order inside the slice
    * (FIELD_FAR_BUCKET_DEPTH_SCALE in engine-render - same scale, mirrored for
    * this page's forward depth). */
-  if (v_far_bucket > 2.5) {
+  if (v_far_bucket > 2.5 && v_far_bucket < 3.5) {
     /* A frame drawn by entry: the bucket's cells share one depth, and the
      * grid's mesh runs in the emitter's order, whose first cell is the one on
      * top (engine-render's field_far_bucket_depth). */
     far_bucket_depth = 1.0 - 2.0e-6;
-  } else if (v_far_bucket > 0.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
+  } else if (v_far_bucket > 0.5 && v_far_bucket < 2.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
   /* A whole draw the page marks far-bucket (u_far_slice: the battle ground
    * grid, which retail links into one far ordering-table entry) sits on one
    * depth just in front of the clear, behind everything else on the frame
    * (engine-render's pin_to_far_bucket / FAR_BUCKET_DEPTH, mirrored for this
    * page's forward depth). The grid is one flat layer with no order of its
    * own to keep. */
-  if (u_far_slice == 1) far_bucket_depth = 1.0 - 1.0e-6;
+  if (u_far_slice == 1) {
+    /* A frame drawn by entry staged the entry's own depth (primMeanW). */
+    if (v_far_bucket < 3.5) far_bucket_depth = 1.0 - 1.0e-6;
+  }
   /* A sky copy's layer (2 the nearest, 4 the farthest: engine-render's
    * pin_to_far_bucket_layer, FAR_BUCKET_LAYER_DEPTHS and
    * FAR_BUCKET_LAYER_NEAR: of two panels of one layer the nearer stands in

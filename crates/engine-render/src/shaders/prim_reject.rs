@@ -68,6 +68,25 @@ pub(crate) const PRIM_NEAR_WGSL: &str = r#"
 // place in the link order: `AddPrim` prepends, so the first linked draws last
 // and stands nearest, whatever its blend.
 const LINK_WORD_STRIDE: u32 = 64u;
+// The scene projection's planes (`projection::PSX_NEAR`, `SCENE_FAR`).
+const SCENE_NEAR: f32 = 4.0;
+const SCENE_FAR: f32 = 1000000.0;
+
+// The view depth `place` of the way through ordering-table entry `entry`:
+// `4 << shift` `SZ` an entry. `SZ` saturates at `0xFFFF`, so every triangle
+// past it links at one entry (`0xFFB` at shift `2`), and a shower of thousands
+// stands inside that one: at such a distance an `f32` depth holds hardly one
+// link apart from the next. Nothing is measured out there, so from that entry
+// on each takes the room of `64`. A battle's rule (`SZ` scale `1`): a field's
+// ground keys its cells by its own bucket at that distance.
+fn prim_entry_w(entry: i32, place: f32, shift: u32, sz_per_w: f32) -> f32 {
+    let full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14u;
+    if (entry < full || sz_per_w != 1.0) {
+        return (f32(entry) + place) * f32(4u << shift) / sz_per_w;
+    }
+    let at = 64.0 * (f32(entry - full) + place);
+    return (f32(full) + at) * f32(4u << shift) / sz_per_w;
+}
 
 fn prim_link_entry_w(
     m: mat4x4<f32>,
@@ -99,7 +118,21 @@ fn prim_link_entry_w(
     }
     let ordinal = fract(c0.w) * 2097152.0;
     let place = clamp((f32(base) + ordinal + 0.5) / total, 0.0, 1.0);
-    return (f32(entry) + place) * f32(4u << shift) / p.y;
+    return prim_entry_w(entry, place, shift, p.y);
+}
+
+// The depth of the ground grid's one entry, `0x3FEC >> shift`, in a frame drawn
+// by entry. The table runs on past it to `0xFFFF >> shift`, so a primitive
+// linked farther, or behind the grid on that entry, paints first and the grid
+// covers it. The pin left no camera in the depth row: the constants are the
+// projection's own (`reverse_z_exact`).
+fn far_pinned_entry_depth(c0_w: f32) -> f32 {
+    let p = prim_near_params();
+    let shift = u32(p.z);
+    let base = max(u32(max(-u.flags.w, 0.0)) / LINK_WORD_STRIDE, 1u) - 1u;
+    let place = clamp((f32(base) + fract(c0_w) * 2097152.0 + 0.5) / gte_sat_params().z, 0.0, 1.0);
+    let slope = -SCENE_NEAR / (SCENE_FAR - SCENE_NEAR);
+    return slope + SCENE_NEAR * (1.0 - slope) / prim_entry_w(0x3FEC >> shift, place, shift, p.y);
 }
 
 fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
@@ -905,5 +938,17 @@ mod tests {
             legaia_engine_camera::projection::GTE_OFY_NDC_BIAS
         );
         assert!(super::PRIM_NEAR_WGSL.contains(&lit), "{lit}");
+    }
+
+    /// The WGSL's planes are the scene projection's.
+    #[test]
+    fn the_scene_planes_are_the_projections() {
+        use legaia_engine_camera::projection::{PSX_NEAR, SCENE_FAR};
+        for lit in [
+            format!("const SCENE_NEAR: f32 = {PSX_NEAR:?};"),
+            format!("const SCENE_FAR: f32 = {SCENE_FAR:?};"),
+        ] {
+            assert!(super::PRIM_NEAR_WGSL.contains(&lit), "{lit}");
+        }
     }
 }
