@@ -21,6 +21,19 @@ writing states; function addresses are identical across the captures). Record
 format detail is on [`save-record.md`](../formats/save-record.md); the
 portrait sheet on [`save-icon.md`](../formats/save-icon.md).
 
+Sections of this page:
+[Summary](#summary),
+[Outer dispatcher (`FUN_801DC6B4`)](#outer-dispatcher-fun_801dc6b4),
+[Globals used](#globals-used),
+[Sub-screen function pointer table](#sub-screen-function-pointer-table),
+[Card flow](#card-flow),
+[The save block](#the-save-block),
+[Scene after a load, and Continue](#scene-after-a-load-and-continue),
+[Availability of the Save row](#availability-of-the-save-row),
+[Screen drawing](#screen-drawing),
+[Debug character-parameter editor (`FUN_801D6E18`)](#debug-character-parameter-editor-fun_801d6e18),
+[Sub-screen `0x15` - the per-character list screen (`FUN_801DA2A0`)](#sub-screen-0x15---the-per-character-list-screen-fun_801da2a0).
+
 <a id="at-a-glance"></a>
 
 ## Summary

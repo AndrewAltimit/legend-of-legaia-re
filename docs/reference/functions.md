@@ -32,6 +32,29 @@ This directory covers the functions that other pages refer to; an address missin
 | [`functions/world-map.md`](functions/world-map.md) | World map - controller, dev menu, render pipeline. |
 | [`functions/minigames-debug.md`](functions/minigames-debug.md) | Minigames; debug-menu overlay (PROT 0971, mode-0 CONFIG); other-game minigame overlay (PROT 0977); dev modules OTHER2 / OTHER3 (PROT 0973 / 0974); FIELD BACK READ overlay (PROT 0978). |
 
+### Subjects of the two longest pages
+
+- **Battle:** [loading and setting up a battle](functions/battle.md#loading-and-setting-up-a-battle),
+  [turn order, commands and the action state machine](functions/battle.md#turn-order-commands-and-the-action-state-machine),
+  [damage, status effects and recovery](functions/battle.md#damage-status-effects-and-recovery),
+  [the end of a battle](functions/battle.md#the-end-of-a-battle),
+  [Seru magic and summons](functions/battle.md#seru-magic-and-summons),
+  [equipment, passive abilities and the inventory](functions/battle.md#equipment-passive-abilities-and-the-inventory),
+  [HUD, chips and messages](functions/battle.md#hud-chips-and-messages),
+  [bodies: animation and per-frame drawing](functions/battle.md#bodies-animation-and-per-frame-drawing),
+  [battle camera](functions/battle.md#battle-camera),
+  [effects and screen widgets](functions/battle.md#effects-and-screen-widgets),
+  [voices and cues](functions/battle.md#voices-and-cues),
+  [staged overlay loads](functions/battle.md#staged-overlay-loads).
+- **Audio:** [loading sound data](functions/audio.md#loading-sound-data),
+  [frame drivers and timed releases](functions/audio.md#frame-drivers-and-timed-releases),
+  [sound sources bound to actors](functions/audio.md#sound-sources-bound-to-actors),
+  [sound-effect cues and voice clips](functions/audio.md#sound-effect-cues-and-voice-clips),
+  [sequencer (SsAPI)](functions/audio.md#sequencer-ssapi),
+  [SPU: volume, voices, memory and transfer (libspu)](functions/audio.md#spu-volume-voices-memory-and-transfer-libspu),
+  [streamed tracks and the VAB-header builder](functions/audio.md#streamed-tracks-and-the-vab-header-builder),
+  [controllers and memory cards](functions/audio.md#controllers-and-memory-cards).
+
 ## See also
 
 - [`docs/subsystems/script-vm.md`](../subsystems/script-vm.md) - the field/event VM dispatcher (`FUN_801DE840`) anchoring many of these entries.

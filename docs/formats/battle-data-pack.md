@@ -14,6 +14,22 @@ The files are the retail `battle_data` CDNAME block (defines `865..868`, extract
 from the loader's disassembly and byte-matched against live battle RAM and VRAM. Per-field
 exceptions are marked in the tables below.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Contents](#contents),
+[Load chain and index space](#load-chain-and-index-space),
+[Not the monster archive](#not-the-monster-archive),
+[File layout](#file-layout),
+[Descriptor table](#descriptor-table),
+[Slot region](#slot-region),
+[Decompressed slot layout](#decompressed-slot-layout),
+[Battle animations (record[0])](#battle-animations-record0),
+[Texture-pool VRAM placement](#texture-pool-vram-placement),
+[Parser status](#parser-status),
+[VRAM byte-match corpus](#vram-byte-match-corpus),
+[CLI](#cli),
+[Open questions](#open-questions).
+
 ## At a glance
 
 | Layer | What it is | Reader |

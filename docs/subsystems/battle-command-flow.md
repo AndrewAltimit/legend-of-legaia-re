@@ -4,6 +4,15 @@ This page covers how the player enters commands in a battle. The command-flow st
 
 Recordings behind the rules are in the [case notes](battle-command-flow/case-notes.md). The port runs the same flow on both play hosts: round prompt, direct-commit D-pad ring, commit log, commit-confirm screen, the tutorial boxes read off the user's disc, and both boss-stage phase machines.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Flow states](#flow-states),
+[Command surfaces](#command-surfaces),
+[Battle target picker](#battle-target-picker),
+[Port](#port),
+[The sparring-tutorial prompt machine (overlay 967)](#the-sparring-tutorial-prompt-machine-overlay-967),
+[Boss stage modules (overlays 968 / 969)](#boss-stage-modules-overlays-968--969).
+
 ## At a glance
 
 | Item | Value |

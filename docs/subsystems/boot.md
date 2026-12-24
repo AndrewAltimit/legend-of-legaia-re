@@ -13,6 +13,16 @@ Terms used below: an **overlay** is a block of code + data streamed from
 **slot A** is the overlay window based at `0x801CE818`; a **VA** is a runtime
 virtual address; **SCUS** is the main executable `SCUS_942.54`.
 
+Sections of this page:
+[Summary](#summary),
+[The main loop (`FUN_80015E90`)](#the-main-loop-fun_80015e90),
+[TOC loader (`FUN_8003E4E8`)](#toc-loader-fun_8003e4e8),
+[Asset-type dispatcher (`FUN_8001F05C`)](#asset-type-dispatcher-fun_8001f05c),
+[Game-mode state machine](#game-mode-state-machine),
+[Title-screen overlay state](#title-screen-overlay-state),
+[Boot init.pak (PROT 0895)](#boot-initpak-prot-0895),
+[Debug flags](#debug-flags).
+
 <a id="at-a-glance"></a>
 
 ## Summary

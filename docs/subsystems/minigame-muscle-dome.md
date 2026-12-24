@@ -10,6 +10,27 @@ Three things it is **not**:
 - There is no turn limit. A leg ends with a knockout or Run. The `Turns Left / HP Left` strip in the same overlay is the Koru boss fight's ([below](#the-koru-timed-fight-strip)).
 - It is separate from the minigame-hub family. It shares no controller library with fishing, the slot machine, dance or Baka Fighter.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Contest hub](#contest-hub),
+[Course ladder](#course-ladder),
+[Score tally and restores](#score-tally-and-restores),
+[Contest settlement and prize](#contest-settlement-and-prize),
+[Hub screens](#hub-screens),
+[Arena data file (`other6`, extraction 1220..=1225)](#arena-data-file-other6-extraction-12201225),
+[Legs](#legs),
+[Retail presentation](#retail-presentation),
+[HUD chrome texture sources](#hud-chrome-texture-sources),
+[Command input](#command-input),
+[Sound](#sound),
+[Koru timed-fight strip](#koru-timed-fight-strip),
+[Shared battle code in the `overlay_muscle_dome_*` dumps](#shared-battle-code-in-the-overlay_muscle_dome_-dumps),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Engine port](#engine-port),
+[Open questions](#open-questions).
+
 ## At a glance
 
 | What | Where |

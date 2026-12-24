@@ -8,6 +8,28 @@ The minigame lives in its own code overlay (a code image loaded into RAM at `0x8
 
 Provenance is `ghidra/scripts/funcs/overlay_dance_<addr>.txt` unless a section says otherwise. Statements are read from the disassembly; the few that are consistent readings without a separate observation are marked **Inferred**.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Beat-clock state machine](#beat-clock-state-machine),
+[Step chart and scoring tables](#step-chart-and-scoring-tables),
+[Input judging + timing windows](#input-judging--timing-windows),
+[The triangle wildcard (the "groovy move")](#the-triangle-wildcard-the-groovy-move),
+[Scoring](#scoring),
+[The setumei (how-to) tutorial script (`FUN_801d0750`)](#the-setumei-how-to-tutorial-script-fun_801d0750),
+[Dancers](#dancers),
+[Dance-floor rendering](#dance-floor-rendering),
+[Camera and scene staging](#camera-and-scene-staging),
+[Assets](#assets),
+[Ambient tree](#ambient-tree),
+[HUD](#hud),
+[Sound](#sound),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Engine port](#engine-port),
+[Negative findings](#negative-findings),
+[Open questions](#open-questions).
+
 ## At a glance
 
 | Item | Value |

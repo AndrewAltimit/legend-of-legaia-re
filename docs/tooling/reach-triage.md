@@ -29,6 +29,24 @@ In this page, to *convert* a row is to make some ladder enter it, and the *union
 ladders whose coverage is joined, `CANONICAL_LADDERS` in
 `scripts/ci/replay_port_coverage/ladders.py`.
 
+Sections of this page:
+[Running it](#running-it),
+[Reading the report](#reading-the-report),
+[Converting a row](#converting-a-row),
+[Errors when reading a figure](#errors-when-reading-a-figure),
+[Code a pad-only ladder cannot reach](#code-a-pad-only-ladder-cannot-reach),
+[Open rows](#open-rows),
+[`engine-core`](#engine-core),
+[Per-crate verdicts](#per-crate-verdicts),
+[Actor VM bytecode source](#actor-vm-bytecode-source),
+[The op-`0x49` submode screens](#the-op-0x49-submode-screens),
+[Cast-module band](#cast-module-band),
+[Battle render, battle target and arts swing](#battle-render-battle-target-and-arts-swing),
+[Ladder proposals](#ladder-proposals),
+[Gates of the (b) rows](#gates-of-the-b-rows),
+[Rows that no test entered](#rows-that-no-test-entered),
+[Rows added by refreshes](#rows-added-by-refreshes).
+
 ## Running it
 
 ```bash

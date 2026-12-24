@@ -12,6 +12,23 @@ semantics, an inputs table (input -> where it comes from), provenance, and the
 Rust mirror. The Offense Value / Defense Value shape of the physical formula
 follows ZetaPhoenix's community analysis; see [Credits and sources](#credits-and-sources).
 
+Sections of this page:
+[Summary](#summary),
+[Conventions](#conventions),
+[Kernel index](#kernel-index),
+[Melee hit - `FUN_801EC3E4`](#melee-hit---fun_801ec3e4),
+[Special-attack and Seru-magic damage](#special-attack-and-seru-magic-damage),
+[Gauges](#gauges),
+[Stats and the actor record](#stats-and-the-actor-record),
+[Applicator - `FUN_800402F4`](#applicator---fun_800402f4),
+[Round mechanics and status](#round-mechanics-and-status),
+[Rewards and costs](#rewards-and-costs),
+[Engine-side mirror - `engine-battle-vm::battle_formulas`](#engine-side-mirror---engine-battle-vmbattle_formulas),
+[Open and settled questions](#open-and-settled-questions),
+[Credits and sources](#credits-and-sources),
+[Address appendix](#address-appendix),
+[Case notes](#case-notes).
+
 ## Summary
 
 A normal hit or an Art is computed as follows:

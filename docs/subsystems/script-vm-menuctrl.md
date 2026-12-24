@@ -29,6 +29,14 @@ flowchart LR
     HI --> NF["F: error printer<br/>(except 4C FF)"]
 ```
 
+Sections of this page:
+[How it works](#how-it-works),
+[Nibble reference](#nibble-reference),
+[Nibble 9 is the floor-height ladder, not a fade](#nibble-9-is-the-floor-height-ladder-not-a-fade),
+[Which sub-ops act on the resolved actor](#which-sub-ops-act-on-the-resolved-actor),
+[Port notes](#port-notes),
+[Evidence](#evidence).
+
 ## How it works
 
 ### 0x4C MENU_CTRL - outer-nibble dispatch

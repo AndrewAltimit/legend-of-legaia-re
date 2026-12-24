@@ -39,6 +39,12 @@ flowchart TD
 | MIPS layer | [`crates/code-hooks`](../../crates/code-hooks/README.md) | instruction encoders, R3000 test simulator, injection arenas, hook mods |
 | Feature modules | `crates/patcher/src/*.rs` | one module per randomizer / hook, named in each section below |
 
+Sections of this page:
+[The write path](#the-write-path),
+[Code-injection features](#code-injection-features),
+[Tests](#tests),
+[Game data](#game-data).
+
 ## The write path
 
 <a id="why-this-needs-three-new-capabilities"></a>

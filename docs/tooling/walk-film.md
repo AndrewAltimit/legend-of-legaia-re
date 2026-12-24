@@ -36,6 +36,22 @@ Terms used on this page:
   Only the harness does this; play never does.
 - A film **agrees** up to the first row on which the two sides differ, and **parts** there.
 
+Sections of this page:
+[Running it](#running-it),
+[Reading the output](#reading-the-output),
+[State copied from the save](#state-copied-from-the-save),
+[The music's columns](#the-musics-columns),
+[The game frame's phase](#the-game-frames-phase),
+[Finding the cause of a difference](#finding-the-cause-of-a-difference),
+[Menus and shops in a film](#menus-and-shops-in-a-film),
+[Cutscene films](#cutscene-films),
+[The field sound ratchet](#the-field-sound-ratchet),
+[Picture films](#picture-films),
+[The rand ratchet](#the-rand-ratchet),
+[NPC talks](#npc-talks),
+[The frame-cost gates](#the-frame-cost-gates),
+[Findings](#findings).
+
 ## Running it
 
 ### Pad input

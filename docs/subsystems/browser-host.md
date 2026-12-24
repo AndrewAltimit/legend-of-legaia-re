@@ -2,6 +2,53 @@
 
 What the site's wasm bundle exports, one section per module family: the play runtime, the minigames page, the viewer pages and the ROM patcher. The architecture the browser host shares with the native window is in [`engine.md`](engine/hosts.md#the-browser-host); the gates that keep the two in step are in [`host-drift.md`](../tooling/host-drift.md).
 
+Sections of this page:
+[Five crates, one bundle](#five-crates-one-bundle),
+[Playing the port in the browser (`runtime` + `play`)](#playing-the-port-in-the-browser-runtime--play),
+[Scene BGM (`runtime`)](#scene-bgm-runtime),
+[Retail dialog reading box (`play_dialog`)](#retail-dialog-reading-box-play_dialog),
+[Opening prologue chain (`play_cutscene`)](#opening-prologue-chain-play_cutscene),
+[The disc image](#the-disc-image),
+[The report button (`play-report.js`)](#the-report-button-play-reportjs),
+[The touch pad (`touch-pad.js`)](#the-touch-pad-touch-padjs),
+[The key hint on the picture](#the-key-hint-on-the-picture),
+[Controllers (`pad_bindings` + `pad-bindings.js`)](#controllers-pad_bindings--pad-bindingsjs),
+[FMV beats (`play_fmv`)](#fmv-beats-play_fmv),
+[The camera (`play_camera`)](#the-camera-play_camera),
+[Retail pause menu (`play_menu`)](#retail-pause-menu-play_menu),
+[Settling a frame's draws](#settling-a-frames-draws),
+[Live battles (`play_battle`)](#live-battles-play_battle),
+[Battle 3D scene (`play_battle_render`)](#battle-3d-scene-play_battle_render),
+[Battle effects (`play_battle_fx`)](#battle-effects-play_battle_fx),
+[Field merchant + banners (`play_shop`)](#field-merchant--banners-play_shop),
+[Expansion packs (`play_expansion`)](#expansion-packs-play_expansion),
+[Developer menu (`play_dev_menu`)](#developer-menu-play_dev_menu),
+[Fishing minigame (`play_fishing`)](#fishing-minigame-play_fishing),
+[Sound effects (`play_sfx`)](#sound-effects-play_sfx),
+[The quality step-down (`play-quality-ladder.js`)](#the-quality-step-down-play-quality-ladderjs),
+[Keeping the two hosts in step](#keeping-the-two-hosts-in-step),
+[Boot title screen (`boot_title`)](#boot-title-screen-boot_title),
+[Loading in steps (`play_loading`)](#loading-in-steps-play_loading),
+[In-world minigames (`play_minigames`)](#in-world-minigames-play_minigames),
+[Field effects and script-spawned actors](#field-effects-and-script-spawned-actors),
+[Name entry (`play_name_entry`)](#name-entry-play_name_entry),
+[Battle-stage backdrops in the entry viewer](#battle-stage-backdrops-in-the-entry-viewer),
+[Assembled full-scene maps (`field_scene`)](#assembled-full-scene-maps-field_scene),
+[Field-NPC catalog (`field_npc`)](#field-npc-catalog-field_npc),
+[Shop vendors (`shop_vendors`)](#shop-vendors-shop_vendors),
+[Tactical Arts viewer (`arts_view`)](#tactical-arts-viewer-arts_view),
+[Keyframe playback on the viewer pages (`pose_sampler`)](#keyframe-playback-on-the-viewer-pages-pose_sampler),
+[Seru-magic viewer and the cast in battle (`summon_view`)](#seru-magic-viewer-and-the-cast-in-battle-summon_view),
+[Equipment loadout viewer (`equipment_view`)](#equipment-loadout-viewer-equipment_view),
+[Playable minigames (`legaia-web-minigames`)](#playable-minigames-legaia-web-minigames),
+[The game-modes page (`modes_page`)](#the-game-modes-page-modes_page),
+[Session saves + retail cards (`session_save`)](#session-saves--retail-cards-session_save),
+[Memory-card rack (`cards`)](#memory-card-rack-cards),
+[Scene `.glb` export (`scene_export`)](#scene-glb-export-scene_export),
+[In-browser ROM patcher (`rom_patcher`)](#in-browser-rom-patcher-rom_patcher),
+[Other modules](#other-modules),
+[Expansion workbench (`legaia-web-expansion`)](#expansion-workbench-legaia-web-expansion).
+
 ## Five crates, one bundle
 
 The browser side is five crates:

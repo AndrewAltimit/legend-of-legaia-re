@@ -6,6 +6,22 @@ The machine is drawn as a 3D scene. The reels are textured cylinders, the paylin
 
 The code lives in a minigame overlay (a code module loaded into RAM for the visit). Shared locomotion, sprite and SDK helpers are documented elsewhere; this page covers the slot-specific logic, its data tables, its rendering and the Rust port.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Reel state machine](#reel-state-machine),
+[RNG](#rng),
+[Payout / win evaluation](#payout--win-evaluation),
+[Coin economy](#coin-economy),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Engine port](#engine-port),
+[Rendering](#rendering),
+[Art pack (PROT 1200)](#art-pack-prot-1200),
+[Sound](#sound),
+[Open questions](#open-questions),
+[Case notes](#case-notes).
+
 ## At a glance
 
 | | |

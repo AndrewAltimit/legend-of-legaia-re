@@ -21,6 +21,17 @@ scene of a PROT entry is resolved from its index, because extraction filename la
 against `CDNAME.TXT` ([`cdname.md`](../../formats/cdname.md#numbering-space)). `gp` is
 `0x8007B318`. `P1[n]` and `P2[n]` are records of a scene MAN's partitions 1 and 2.
 
+Sections of this page:
+[WORK ERR on Mt. Rikuroa](#work-err-on-mt-rikuroa),
+[No encounters in Jette's Absolute Fortress](#no-encounters-in-jettes-absolute-fortress),
+[Rogue's Tower water changes the encounter rate](#rogues-tower-water-changes-the-encounter-rate),
+[Spikefish Flute escape can freeze the game](#spikefish-flute-escape-can-freeze-the-game),
+[Gaza 2 softlock](#gaza-2-softlock),
+[Dialogue inconsistencies](#dialogue-inconsistencies),
+[Conkram mirror freeze](#conkram-mirror-freeze),
+[Cursed Book in the Buma lift station](#cursed-book-in-the-buma-lift-station),
+[The two summon flutes](#the-two-summon-flutes).
+
 ## WORK ERR on Mt. Rikuroa
 
 **Status:** partially explained

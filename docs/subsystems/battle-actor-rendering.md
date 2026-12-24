@@ -8,6 +8,16 @@ A **pass** here is one battle frame, which lasts the frame step `DAT_1F800393` i
 
 All retail routines here are resident in `SCUS_942.54` unless marked as battle-overlay code (`0x801D....` and above, PROT entry 0898). GTE is the PlayStation's geometry coprocessor; CLUT is a colour look-up table (palette) in VRAM; TSB / CBA are a primitive's texture-page and CLUT words; OT is the ordering table primitives are linked into for depth-sorted drawing.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Draw pipeline](#draw-pipeline),
+[Meshes](#meshes),
+[Clip selection](#clip-selection),
+[Arts presentation: slow-motion and after-image ghosts](#arts-presentation-slow-motion-and-after-image-ghosts),
+[Tint and blend](#tint-and-blend),
+[Trails and streaks](#trails-and-streaks),
+[Port hosts](#port-hosts).
+
 ## At a glance
 
 | Retail routine | Role |

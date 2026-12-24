@@ -4,6 +4,19 @@ This page describes how a field step or a script op starts a battle, how turns a
 
 Recordings and measurements behind the rules are in the [case notes](battle-round-loop/case-notes.md). The per-state detail of the action state machine (the "action SM" below) is on [`battle-action.md`](battle-action.md), the command menu on [`battle-command-flow.md`](battle-command-flow.md), and the damage formulas on [`battle-formulas.md`](battle-formulas.md).
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Overview](#overview),
+[Encounters](#encounters),
+[Live gameplay loop - Field ↔ Battle in `tick`](#live-gameplay-loop---field--battle-in-tick),
+[Battle end](#battle-end),
+[Party wipe + the game-over overlay](#party-wipe--the-game-over-overlay),
+[Status effects](#status-effects),
+[AP / Spirit gauge](#ap--spirit-gauge),
+[Monster AI (`FUN_801E9FD4` action picker + `FUN_801E7320` target resolver)](#monster-ai-fun_801e9fd4-action-picker--fun_801e7320-target-resolver),
+[Seru capture + spell learning](#seru-capture--spell-learning),
+[Port modules](#port-modules).
+
 ## At a glance
 
 | Retail routine | Where | Role |

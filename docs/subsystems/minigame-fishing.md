@@ -6,6 +6,27 @@ The retail code is PROT entry 0972 (`data\OTHER1`), loaded at the slot-A overlay
 
 The port runs the whole game as one session type, `PondSession`, on all three hosts: the native `play-window`, the browser play page and the site's standalone minigames page.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[State machine](#state-machine),
+[Reel input](#reel-input),
+[Species selection and the band-4 gate](#species-selection-and-the-band-4-gate),
+[Tension and the fight](#tension-and-the-fight),
+[Per-species parameter table](#per-species-parameter-table),
+[Catch scoring and the result plate](#catch-scoring-and-the-result-plate),
+[No-lure screen](#no-lure-screen),
+[Point exchange (prize shop)](#point-exchange-prize-shop),
+[Fishing actors and scene render](#fishing-actors-and-scene-render),
+[HUD](#hud),
+[Scene geometry helpers](#scene-geometry-helpers),
+[VA aliasing in this band](#va-aliasing-in-this-band),
+[RAM state](#ram-state),
+[Engine port](#engine-port),
+[Cast and line](#cast-and-line),
+[Open questions](#open-questions),
+[Case notes](#case-notes).
+
 ## At a glance
 
 | What | Where |

@@ -8,6 +8,25 @@ This page describes how a battle loads and the records it works on, and links to
 
 Three terms recur. A **seat** is a combatant's place in the formation and its index in the actor table. A **record** is a block of data loaded from disc for a character, a monster or one animation. A **pass** is one run of the battle's per-frame code; the picture is redrawn once per pass, and a pass can span several vsyncs.
 
+Sections of this page:
+[Where things live](#where-things-live),
+[At a glance](#at-a-glance),
+[Battle scene loader (`FUN_800520F0`)](#battle-scene-loader-fun_800520f0),
+[Battle context struct](#battle-context-struct),
+[Battle actor record](#battle-actor-record),
+[Stage seats (`FUN_800513F0` placement tables)](#stage-seats-fun_800513f0-placement-tables),
+[Range / line-of-sight (`FUN_8004E2F0`)](#range--line-of-sight-fun_8004e2f0),
+[Monster init (`FUN_80054CB0`)](#monster-init-fun_80054cb0),
+[Battle archive loaders (`FUN_80052FA0` / `FUN_800542C8`)](#battle-archive-loaders-fun_80052fa0--fun_800542c8),
+[Character record layout](#character-record-layout),
+[Stat aggregator (`FUN_80042558`)](#stat-aggregator-fun_80042558),
+[Battle main dispatcher (`FUN_801D0748`)](#battle-main-dispatcher-fun_801d0748),
+[Battle action state machine (`FUN_801E295C`)](#battle-action-state-machine-fun_801e295c),
+[HUD element renderer (`FUN_801D8DE8`)](#hud-element-renderer-fun_801d8de8),
+[Per-frame actor maintenance (`FUN_8004CE2C`)](#per-frame-actor-maintenance-fun_8004ce2c),
+[Additional SCUS battle-band helpers](#additional-scus-battle-band-helpers),
+[Moved sections](#moved-sections).
+
 ## Where things live
 
 | Topic | Page |

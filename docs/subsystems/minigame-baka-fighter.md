@@ -4,6 +4,24 @@ Baka Fighter is the Sol casino's one-on-one fighting cabinet. The player chooses
 
 The whole minigame is one RAM overlay (code loaded at run time above `0x801C0000`): PROT 0976 (an entry of the disc's `PROT.DAT` archive), `0xE000` bytes at base `0x801CE818`. Fight logic occupies the `0x801D4C50`-`0x801D6F44` band; the cabinet and round state machines sit below it. The Rust port runs the same rules, cabinet, chrome and 3D duel on all three hosts (native play window, browser play page, standalone minigames page).
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Assets](#assets),
+[Cabinet state machine (`FUN_801CF388`)](#cabinet-state-machine-fun_801cf388),
+[Round state machine (`FUN_801D3468`)](#round-state-machine-fun_801d3468),
+[Combat tick (`FUN_801D3F44`)](#combat-tick-fun_801d3f44),
+[Arena in 3D](#arena-in-3d),
+[Effects](#effects),
+[HUD and chrome](#hud-and-chrome),
+[Sound](#sound),
+[Developer screens](#developer-screens),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Shared code outside this overlay](#shared-code-outside-this-overlay),
+[Engine port](#engine-port),
+[Case notes](#case-notes).
+
 ## At a glance
 
 | Item | Value |
