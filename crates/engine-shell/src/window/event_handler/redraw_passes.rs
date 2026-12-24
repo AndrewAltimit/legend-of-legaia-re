@@ -701,6 +701,11 @@ impl PlayWindowApp {
                 legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai);
             if let Some(plan) = plan.as_ref() {
                 plan.apply_body_blend_color_on(&mut mesh, fans);
+                if !fans && clip_sources.is_none() {
+                    legaia_engine_world_views::battle_draws::carry_body_draw_modes(
+                        world, ai, tmd, raw, &mut mesh,
+                    );
+                }
             }
             if fans && clip_sources.is_none() {
                 for v in mesh.fan_quads_from_first_corner_sources() {

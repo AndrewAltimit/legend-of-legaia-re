@@ -143,6 +143,18 @@ pub enum TargetStepPick {
     Spell(u8),
 }
 
+/// The GPU draw mode each untextured primitive of one battle body blends
+/// under this frame (`engine-scene-host::draw_mode_walk`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BodyDrawModes {
+    /// The body's actor slot.
+    pub slot: u8,
+    /// `(TMD object, ABR)` per untextured primitive of the objects drawn, in
+    /// the TMD's order. `None` for one that links no packet, or that no
+    /// textured packet draws ahead of.
+    pub prims: Vec<(u8, Option<u8>)>,
+}
+
 /// Live battle session state: per-seat stat arrays, command / submenu sessions, flow + round state, tutorial, intro transition, escape timer, buffs, hit / effect queues and the end-of-battle latches.
 #[derive(Debug)]
 pub struct BattleState {
@@ -1098,6 +1110,11 @@ pub struct BattleState {
     /// own (`engine-scene-host::draw_mode_walk`). Empty when the census did
     /// not run.
     pub trail_draw_modes: Vec<u8>,
+    /// The same rule for each untextured primitive of the bodies whose colour
+    /// word blends this frame. Empty when none does or the census did not
+    /// run, and then a body's untextured half takes its own textured
+    /// packets' rule.
+    pub body_draw_modes: Vec<BodyDrawModes>,
     /// The CLUT-cell recolours the live effect parts' mode-3 render tail
     /// wrote this frame - `FUN_80019D50` on a `0x4000` part that captured a
     /// VRAM rect with op `0x2C` (Mule's backdrop CLUT `0x7A00` hue cycle).
@@ -2541,6 +2558,7 @@ impl BattleState {
             vram_scrolls: Vec::new(),
             trail_scratch: [[[0; 3]; 3]; 16],
             trail_draw_modes: Vec::new(),
+            body_draw_modes: Vec::new(),
             cell_fx: Vec::new(),
             cell_captures: Default::default(),
             cell_restores: Vec::new(),

@@ -400,3 +400,46 @@ pub fn carry_untextured_abr(blend: &mut [u16], abr: u8) {
         *b = (*b & !0x60) | (u16::from(abr & 3) << 5);
     }
 }
+
+/// Give each primitive of an untextured colour mesh its own ABR:
+/// `abr(object, n)` names the mode of the object's `n`th untextured
+/// primitive, `None` leaves the word it has. `mesh` is `tmd`'s own build in
+/// file order, unclipped ([`tmd_to_color_mesh_with_object_ids`] and its posed
+/// twins); one with another corner count is left alone.
+pub fn carry_untextured_prim_abrs(
+    mesh: &mut ColorMesh,
+    tmd: &Tmd,
+    buf: &[u8],
+    mut abr: impl FnMut(usize, usize) -> Option<u8>,
+) {
+    use crate::descriptor::Descriptor;
+    let mut words = Vec::with_capacity(mesh.blend.len());
+    for (oi, o) in tmd.objects.iter().enumerate() {
+        let mut n = 0;
+        for g in
+            legaia_prims::groups_lenient_iter(buf, o.primitives_byte_offset, o.primitives_byte_size)
+        {
+            if Descriptor::for_flags(g.header.flags).is_none_or(|d| d.packet_shape.is_textured()) {
+                continue;
+            }
+            for p in g.prims() {
+                let idx = p.vertex_indices();
+                if idx.is_empty() || idx.iter().any(|&i| u32::from(i) >= o.header.n_vert) {
+                    continue;
+                }
+                if matches!(idx.len(), 3 | 4) {
+                    let mode = abr(oi, n);
+                    words.extend(idx.iter().map(|_| mode));
+                }
+                n += 1;
+            }
+        }
+    }
+    if words.len() == mesh.blend.len() {
+        for (b, m) in mesh.blend.iter_mut().zip(words) {
+            if let Some(m) = m {
+                *b = (*b & !0x60) | (u16::from(m & 3) << 5);
+            }
+        }
+    }
+}

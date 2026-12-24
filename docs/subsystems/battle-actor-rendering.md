@@ -605,7 +605,7 @@ That packet is the oldest link made after the quad on the quad's own table entry
 
 The kernel is `engine-world-views::screen_passes::weapon_trail_prims`, and both hosts reach it through one caller, `engine-screens::battle_fx::battle_fx_prims`. `the_weapon_trail_lands_on_the_body_it_trails` checks a trail point against the body's own drawn point under both hosts' `f32` compositions. PROT 0904's Theeder beam projects through the hosts' `f32` battle view (`battle_trail::project_battle_point`), from `engine-screens::battle_fx::theeder_prims`.
 
-In PSX mode each quad is depth-tested and sorted into the scene's blended primitives at its own entry, under the rule the table walk leaves it (`engine-scene-host::draw_mode_walk::trail_draw_modes`, stored on `BattleState::trail_draw_modes` by the link census). The walk places every textured packet of the frame through the GTE's integer arithmetic and runs only on a frame with a trail. It leaves out the screen-space packets (the streak ribbons, a scene fade's draw mode). A clean frame composites the bands over the scene and adds them.
+In PSX mode each quad is depth-tested and sorted into the scene's blended primitives at its own entry, under the rule the table walk leaves it (`engine-scene-host::draw_mode_walk::frame_draw_modes`, stored on `BattleState::trail_draw_modes` by the link census). The walk places every textured packet of the frame through the GTE's integer arithmetic and runs only on a frame with a trail or a blending body that has untextured primitives. It leaves out the screen-space packets (the streak ribbons, a scene fade's draw mode). A clean frame composites the bands over the scene and adds them.
 
 <a id="weapon-trail-afterimage-streak"></a>
 

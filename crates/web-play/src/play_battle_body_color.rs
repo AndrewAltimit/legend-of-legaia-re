@@ -71,6 +71,20 @@ impl LegaiaRuntime {
                 actor_idx,
             );
             plan.apply_body_blend_color_on(&mut mesh, table);
+            if !table
+                && let Some((_, src)) = self
+                    .battle_render
+                    .as_ref()
+                    .and_then(|r| r.actor_color_src(i as usize))
+            {
+                legaia_engine_world_views::battle_draws::carry_body_draw_modes(
+                    &host.world,
+                    actor_idx,
+                    &src.0,
+                    &src.1,
+                    &mut mesh,
+                );
+            }
         }
         Some((mesh, skip))
     }
