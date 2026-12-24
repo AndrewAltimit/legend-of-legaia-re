@@ -344,11 +344,9 @@ fn step_equip_character_picker(active: &mut FieldMenuSubsession, edge: u16, worl
     }
     let list = world.present_party_list();
     let at = list.iter().position(|&s| s == *char_slot).unwrap_or(0);
-    let next = if down {
-        (at + 1).min(list.len().saturating_sub(1))
-    } else {
-        at.saturating_sub(1)
-    };
+    // The picker wraps (`a2 = 1` at `0x801D9994`).
+    let n = list.len().max(1);
+    let next = if down { (at + 1) % n } else { (at + n - 1) % n };
     if let Some(&slot) = list.get(next)
         && slot != *char_slot
     {

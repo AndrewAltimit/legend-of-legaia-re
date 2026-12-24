@@ -148,3 +148,14 @@ pub const fn fold_mask_buttons(edge: u16) -> u16 {
     }
     out
 }
+
+/// The word a menu screen reads: `word` (its edges and the cursor
+/// auto-repeat) with the confirm and cancel masks taken off `edge` alone, so
+/// a held L1 does not confirm again on the repeat. L1 and L2 leave the word
+/// as Cross and Circle, except those in `own`, which the screen reads as
+/// buttons of its own.
+pub const fn mask_word(edge: u16, word: u16, own: u16) -> u16 {
+    let shoulders = (PadButton::L1 as u16 | PadButton::L2 as u16) & !own;
+    let face = PadButton::Cross as u16 | PadButton::Circle as u16;
+    word & !shoulders | fold_mask_buttons(edge & !own) & face
+}

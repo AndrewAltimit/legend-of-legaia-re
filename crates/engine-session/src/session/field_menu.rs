@@ -648,8 +648,7 @@ fn reset_pause_slide_lock(world: &mut legaia_engine_core::world::World) {
 }
 
 /// The edge word the root list or the sub-screen `sub` reads: the screen's
-/// own ([`World::screen_edge_with`]) with retail's mask buttons folded in, so
-/// L1 confirms and L2 cancels. Two of the port's own screens keep L1 for
+/// own (`World::screen_edge_with`), where L1 confirms and L2 cancels. Two of the port's own screens keep L1 for
 /// themselves: the Journal's pages, and the Status screen's member step
 /// outside the retail-faithful mode.
 fn menu_edge(
@@ -657,18 +656,13 @@ fn menu_edge(
     edge: u16,
     sub: Option<&FieldMenuSubsession>,
 ) -> u16 {
-    use legaia_engine_system::pad::{PadButton, fold_mask_buttons};
-    let word = world.screen_edge_with(edge, cursor_lags(sub));
-    let l1_is_its_own = match sub {
-        Some(FieldMenuSubsession::Journal { .. }) => true,
-        Some(FieldMenuSubsession::Status(_)) => world.toggles.immediate_pad,
-        _ => false,
+    let l1 = legaia_engine_system::pad::PadButton::L1.mask();
+    let own = match sub {
+        Some(FieldMenuSubsession::Journal { .. }) => l1,
+        Some(FieldMenuSubsession::Status(_)) if world.toggles.immediate_pad => l1,
+        _ => 0,
     };
-    if l1_is_its_own {
-        let l1 = PadButton::L1.mask();
-        return fold_mask_buttons(word & !l1) | word & l1;
-    }
-    fold_mask_buttons(word)
+    world.screen_edge_with(edge, cursor_lags(sub), own)
 }
 
 /// Whether the open pause-menu screen's cursor reads the window kernel's word

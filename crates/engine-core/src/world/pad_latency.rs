@@ -316,18 +316,22 @@ impl World {
     ///
     /// REF: FUN_801D688C, FUN_80031D00, FUN_8001822C
     pub fn screen_edge(&mut self, edge: u16) -> u16 {
-        self.screen_edge_with(edge, true)
+        self.screen_edge_with(edge, true, 0)
     }
 
     /// [`Self::screen_edge`] for a screen whose cursor reads the frame's own
     /// edge word rather than the window kernel's (`cursor_lags = false`):
     /// the Save / Load block grid steps on the press's second vsync, as its
     /// confirm does (a capture over `save_grid_endgame_card_conc`).
-    pub fn screen_edge_with(&mut self, edge: u16, cursor_lags: bool) -> u16 {
+    ///
+    /// Either way L1 confirms and L2 cancels, except those in `own`, which
+    /// the screen keeps for itself ([`legaia_engine_system::pad::mask_word`]).
+    pub fn screen_edge_with(&mut self, edge: u16, cursor_lags: bool, own: u16) -> u16 {
         if self.toggles.immediate_pad || self.input.screen_immediate() {
-            edge | self.input.take_menu_repeat()
+            let word = edge | self.input.take_menu_repeat();
+            legaia_engine_system::pad::mask_word(edge, word, own)
         } else {
-            self.input.retail_screen_edge(cursor_lags)
+            self.input.retail_screen_edge(cursor_lags, own)
         }
     }
 }

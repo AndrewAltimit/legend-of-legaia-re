@@ -1101,6 +1101,10 @@ scripts/ci/motion-films.py --check                          # score the set agai
 scripts/ci/motion-films.py --selftest
 ```
 
+`--set FILE` runs another film list, to record and score films that are not in the committed set; it
+is refused with `--check`. A film that names a `card=` is recorded against a copy of that library
+card, so a film may write a save.
+
 Recordings are kept in `captures/film-retail/motion/<name>/`. The engine needs a build with the
 `oracles` feature; `LEGAIA_ENGINE_BIN` names another binary. `--record` never overwrites a recording.
 

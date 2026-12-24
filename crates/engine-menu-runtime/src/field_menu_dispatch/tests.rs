@@ -255,7 +255,9 @@ fn equip_opens_on_the_character_picker() {
     tick_open_subsession(&mut s, PadButton::Down.mask(), None, &mut w);
     assert_eq!(state(&s), (1, true));
     tick_open_subsession(&mut s, PadButton::Down.mask(), None, &mut w);
-    assert_eq!(state(&s), (1, true), "the walk stops at the last member");
+    assert_eq!(state(&s), (0, true), "Down wraps past the last member");
+    tick_open_subsession(&mut s, PadButton::Up.mask(), None, &mut w);
+    assert_eq!(state(&s), (1, true), "and Up past the first");
     tick_open_subsession(&mut s, PadButton::Cross.mask(), None, &mut w);
     assert_eq!(state(&s), (1, false));
     tick_open_subsession(&mut s, PadButton::Circle.mask(), None, &mut w);

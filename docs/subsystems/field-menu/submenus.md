@@ -141,9 +141,24 @@ family's frame floor, `1`. A session installs the overlay's programs at boot
 (`BootSession::from_host`), so headless drivers run the lock the hosts run;
 without the overlay there is no window list and the lock is open. A driver
 that presses into the menu waits on `BootSession::field_menu_settled` (the
-page's `play_menu_press`) rather than on a frame count. Not keyed: the
-Options value popup (`[01 47]`), the shop's sub-screens (their own slide model,
-[shop.md](../shop.md)) and the save screen's inner card steps.
+page's `play_menu_press`) rather than on a frame count. Not keyed: the shop's
+sub-screens (their own slide model, [shop.md](../shop.md)) and the save
+screen's inner card steps.
+
+### The buttons a screen confirms and cancels with
+
+Every picker and list tests the edge word `0x8007B874` against two mask words:
+confirm `0x800846D0` and cancel `0x800846D4`. The new-game init `FUN_80034A6C`
+seeds them to `0x44` and `0x21` (`0x80034A9C`, `0x80034AA4`) and nothing else
+writes them, so **L1 confirms like Cross and L2 cancels like Circle**. The
+auto-repeat word is a different word (`0x8007BB84`), so a held L1 confirms once.
+The port folds both shoulder buttons in one place, `World::screen_edge_with`.
+Two screens of the port keep L1 for themselves: the Journal's pages, and the
+Status member step outside the retail-faithful mode.
+
+The picker `FUN_801D688C` takes a wrap flag in `a2`. All of the menu's pickers
+pass `1` except the one in Status at `0x801DA6CC`, which stops at its ends. The
+list kernel `FUN_80032A44` has its own rule: Up and Down wrap inside the page.
 
 Retail draws each window at its current position in the list, so every screen
 change slides its windows in over twelve frames. Both hosts pass the composition the list's live origins
@@ -151,8 +166,7 @@ change slides its windows in over twelve frames. Both hosts pass the composition
 `MenuRects::with_live_origins`), and every rect, pen and painter rect follows
 them, as does what a renderer paints outside its window (window 17's widget
 box at `WY + 0x38`). A window the list closes, or one no lock program creates
-(a list window the list kernel opens, the Options popup), keeps its
-descriptor rect.
+(a list window the list kernel opens), keeps its descriptor rect.
 
 The old screen is still drawn on the press frame. The master tick dispatches a requested
 screen the frame after the press, so retail draws the old screen whole on the

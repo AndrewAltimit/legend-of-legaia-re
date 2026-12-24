@@ -262,20 +262,25 @@ impl InputState {
     ///
     /// `cursor_lags = false` is a screen whose step reads the frame's own
     /// edge word: its cursor bits come with the confirm's, two vsyncs on.
+    ///
+    /// L1 confirms and L2 cancels ([`crate::pad::fold_mask_buttons`]) on the
+    /// edge word alone: with the face buttons, never a frame late with the
+    /// cursor and never on the repeat. `own` names the shoulder buttons the
+    /// screen keeps for itself.
     // REF: FUN_801D688C, FUN_80031D00
-    pub fn retail_screen_edge(&mut self, cursor_lags: bool) -> u16 {
+    pub fn retail_screen_edge(&mut self, cursor_lags: bool, own: u16) -> u16 {
         let h = self.screen_held;
         let now = h[2] & !h[3];
         let repeat = std::mem::take(&mut self.screen_repeat_now);
         self.retail.take_menu_repeat();
         if !cursor_lags {
             self.screen_repeat_prev = 0;
-            return now | repeat;
+            return crate::pad::mask_word(now, now | repeat, own);
         }
-        let face = now & !SCREEN_CURSOR_BITS;
+        let face = crate::pad::mask_word(now, 0, own);
         let cursor = ((h[3] & !h[4]) | self.screen_repeat_prev) & SCREEN_CURSOR_BITS;
         self.screen_repeat_prev = repeat;
-        face | cursor
+        face | crate::pad::mask_word(0, cursor, own)
     }
 
     /// Run the retail pump for a tick no [`Self::set_pad`] is made on: a
@@ -1284,7 +1289,7 @@ mod tests {
         for t in 0..8u16 {
             let held = if t == 1 { cross | down } else { 0 };
             s.pump_held(held);
-            seen.push(s.retail_screen_edge(true));
+            seen.push(s.retail_screen_edge(true, 0));
         }
         assert_eq!(
             seen[3], cross,
@@ -1308,11 +1313,36 @@ mod tests {
             let mut seen = Vec::new();
             for t in 0..40 {
                 s.pump_held(if t >= 1 { down } else { 0 });
-                if s.retail_screen_edge(lags) & down != 0 {
+                if s.retail_screen_edge(lags, 0) & down != 0 {
                     seen.push(t);
                 }
             }
             assert_eq!(seen[..4], [first, first + 20, first + 23, first + 26]);
+        }
+    }
+
+    /// A held L1 confirms once, on the tick Cross does, whatever the cursor
+    /// reads; a screen that keeps L1 for itself gets the button instead.
+    #[test]
+    fn a_held_l1_confirms_a_retail_screen_once() {
+        let (l1, cross) = (PadButton::L1.mask(), PadButton::Cross.mask());
+        for lags in [true, false] {
+            for (own, want) in [(0, cross), (l1, l1)] {
+                let mut s = InputState::default();
+                let mut first = None;
+                let mut crosses = 0;
+                for t in 0..60 {
+                    s.pump_held(if t >= 1 { l1 } else { 0 });
+                    let e = s.retail_screen_edge(lags, own);
+                    if e != 0 && first.is_none() {
+                        first = Some((t, e));
+                    }
+                    crosses += u32::from(e & cross != 0);
+                }
+                let late = u16::from(lags && own != 0);
+                assert_eq!(first, Some((3 + late, want)), "lags {lags} own {own:#x}");
+                assert_eq!(crosses, u32::from(own == 0));
+            }
         }
     }
 

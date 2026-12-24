@@ -117,8 +117,7 @@ impl MenuRuntime {
             // A list window's kernel steps inside the draw, on the frame's own
             // edge.
             let list = self.shop_kernel_list();
-            let edge =
-                legaia_engine_system::pad::fold_mask_buttons(world.screen_edge_with(edge, !list));
+            let edge = world.screen_edge_with(edge, !list, 0);
             let mut edge = if open { edge } else { 0 };
             let mut early = None;
             if self.shop_session.is_some()
