@@ -248,6 +248,8 @@ impl NameEntryInput {
     /// cursor repeat folded in, so a held direction walks the grid.
     pub fn from_pad_words(edge: u16, repeat: u16) -> Self {
         use legaia_engine_system::input::PadButton;
+        let start = edge == PadButton::Start.mask();
+        let edge = legaia_engine_system::pad::fold_mask_buttons(edge);
         let pressed = |b: PadButton| edge & b.mask() != 0;
         let stepped = |b: PadButton| repeat & b.mask() != 0;
         Self {
@@ -257,7 +259,7 @@ impl NameEntryInput {
             right: stepped(PadButton::Right),
             confirm: pressed(PadButton::Cross),
             cancel: pressed(PadButton::Circle) || pressed(PadButton::Triangle),
-            start: edge == PadButton::Start.mask(),
+            start,
         }
     }
 }

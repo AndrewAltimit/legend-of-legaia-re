@@ -93,6 +93,10 @@ def record(film, out, iso):
                LEGAIA_POKE=":".join(film.get("poke", "").split(":")[:4]),
                LEGAIA_PAGE_AFTER=film.get("page", "0"),
                LEGAIA_RAM_POKE=",".join(f"1:{p}" for p in film.get("ram", "").split(",") if p))
+    if film.get("card"):
+        # A copy: a film may write a save.
+        shutil.copyfile(REPO / "saves/library/cards" / film["card"], tmp / "memcard1.mcd")
+        env["LEGAIA_MCD1"] = str(tmp / "memcard1.mcd")
     lua = "autorun_field_walk_film.lua"
     if film["kind"] != "walk":
         spec = minigame().SETS[film["kind"]]
@@ -360,6 +364,7 @@ def main():
     ap.add_argument("--only", default="", help="film names, comma separated")
     ap.add_argument("--record", action="store_true", help="film retail's side where no recording stands, and stop")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
+    ap.add_argument("--set", type=Path, default=SET, help="another film list, scored without the baseline")
     ap.add_argument("--retail", type=Path, default=RETAIL, help="the recordings' directory")
     ap.add_argument("--out", type=Path, default=REPO / "captures/motion-films")
     ap.add_argument("--no-engine", action="store_true", help="score the engine frames of the last run (--keep)")
@@ -374,7 +379,7 @@ def main():
     if a.selftest:
         return selftest()
     only = set(filter(None, a.only.split(",")))
-    films = [f for f in film_set() if not only or f["name"] in only]
+    films = [f for f in film_set(a.set) if not only or f["name"] in only]
     if only - {f["name"] for f in films}:
         raise SystemExit(f"no such film: {only - {f['name'] for f in films}}")
     for f in films:
@@ -384,6 +389,8 @@ def main():
             print(f"{f['name']}: {len(table(a.retail / f['name'] / 'passes.csv'))} retail passes", flush=True)
     if a.record:
         return 0
+    if a.check and a.set != SET:
+        raise SystemExit("--check holds the committed set to its baseline: another --set is a measurement")
     if a.check and not (BASELINE.exists() and a.retail.exists()):
         print("[skip] motion-films: no committed baseline or no recording on this machine")
         return 0

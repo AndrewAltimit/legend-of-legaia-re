@@ -95,6 +95,11 @@ pub struct InputState {
     /// The cursor auto-repeat the last screen tick raised, for the next
     /// ([`Self::retail_screen_edge`]).
     screen_repeat_prev: u16,
+    /// The window kernel's repeat count over the held word a retail screen
+    /// reads (`screen_held[2]`), and what it raised on the last pump: the
+    /// count is behind the press by the same pipeline as the press.
+    screen_repeat: crate::retail_pad::MenuRepeat,
+    screen_repeat_now: u16,
     /// A harness whose screen presses are one-tick edges authored for a
     /// screen that reads them on their tick: host screens take the pad
     /// immediately even in the retail-faithful mode, while the field keeps
@@ -200,6 +205,8 @@ impl InputState {
     pub fn reset_menu_repeat(&mut self) {
         self.retail.reset_menu_repeat();
         self.screen_repeat_prev = 0;
+        self.screen_repeat.last = 0;
+        self.screen_repeat_now = 0;
     }
 
     /// [`Self::screen_immediate`]: whether a harness has the host screens
@@ -230,6 +237,12 @@ impl InputState {
     pub fn record_screen_held(&mut self, held: u16) {
         self.screen_held.rotate_right(1);
         self.screen_held[0] = held;
+        // One pump a vsync, on the word the screens' frame latched.
+        self.screen_repeat_now = crate::pad::retail_packed(self.screen_repeat.step(
+            crate::pad::retail_packed(self.screen_held[2]),
+            crate::retail_pad::MENU_REPEAT_MASK,
+            1,
+        ));
     }
 
     /// The edge word a menu-overlay screen reads on this tick under the
@@ -253,7 +266,8 @@ impl InputState {
     pub fn retail_screen_edge(&mut self, cursor_lags: bool) -> u16 {
         let h = self.screen_held;
         let now = h[2] & !h[3];
-        let repeat = self.take_menu_repeat();
+        let repeat = std::mem::take(&mut self.screen_repeat_now);
+        self.retail.take_menu_repeat();
         if !cursor_lags {
             self.screen_repeat_prev = 0;
             return now | repeat;
@@ -378,6 +392,18 @@ impl InputState {
     pub fn just_pressed(&self, button: PadButton) -> bool {
         let m = button.mask();
         self.pad & m != 0 && self.pad_prev & m == 0
+    }
+
+    /// A new press of a button in retail's confirm mask
+    /// ([`crate::pad::CONFIRM_MASK`]: Cross or L1).
+    pub fn confirm_pressed(&self) -> bool {
+        self.pad & !self.pad_prev & crate::pad::CONFIRM_MASK != 0
+    }
+
+    /// A new press of a button in retail's cancel mask
+    /// ([`crate::pad::CANCEL_MASK`]: Circle or L2).
+    pub fn cancel_pressed(&self) -> bool {
+        self.pad & !self.pad_prev & crate::pad::CANCEL_MASK != 0
     }
 
     /// Was the button down last frame and up this frame?
@@ -1269,6 +1295,42 @@ mod tests {
             seen.iter()
                 .enumerate()
                 .all(|(t, &e)| e == 0 || t == 3 || t == 4)
+        );
+    }
+
+    /// A direction held under the retail pipeline steps again `0x14` vsyncs
+    /// after its first step and then every third.
+    #[test]
+    fn a_held_direction_repeats_twenty_vsyncs_after_the_step_a_retail_screen_took() {
+        for (lags, first) in [(true, 4), (false, 3)] {
+            let mut s = InputState::default();
+            let down = PadButton::Down.mask();
+            let mut seen = Vec::new();
+            for t in 0..40 {
+                s.pump_held(if t >= 1 { down } else { 0 });
+                if s.retail_screen_edge(lags) & down != 0 {
+                    seen.push(t);
+                }
+            }
+            assert_eq!(seen[..4], [first, first + 20, first + 23, first + 26]);
+        }
+    }
+
+    /// L1 is in the confirm mask and L2 in the cancel mask.
+    #[test]
+    fn the_shoulder_buttons_of_the_masks_confirm_and_cancel() {
+        let mut s = InputState::new();
+        s.set_pad(PadButton::L1.mask());
+        assert!(s.confirm_pressed() && !s.cancel_pressed());
+        s.set_pad(PadButton::L1.mask() | PadButton::L2.mask());
+        assert!(!s.confirm_pressed() && s.cancel_pressed());
+        assert_eq!(
+            crate::pad::fold_mask_buttons(PadButton::L1.mask()),
+            PadButton::L1.mask() | PadButton::Cross.mask()
+        );
+        assert_eq!(
+            crate::pad::fold_mask_buttons(PadButton::R1.mask()),
+            PadButton::R1.mask()
         );
     }
 

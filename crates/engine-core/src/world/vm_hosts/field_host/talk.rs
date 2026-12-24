@@ -203,8 +203,7 @@ impl FieldHostImpl<'_> {
             self.world.handle_carrier_menu();
             return self.world.dialog.current.is_some();
         }
-        let dismissed = (self.world.input.just_pressed(input::PadButton::Cross)
-            || self.world.input.just_pressed(input::PadButton::Circle))
+        let dismissed = (self.world.input.confirm_pressed() || self.world.input.cancel_pressed())
             && !self.world.dialog.input_consumed;
         if dismissed {
             self.world.dialog.input_consumed = true;

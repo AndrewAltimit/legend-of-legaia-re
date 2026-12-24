@@ -697,8 +697,7 @@ impl World {
         if !is_prop_run {
             return;
         }
-        let confirm =
-            self.input.just_pressed(PadButton::Cross) || self.input.just_pressed(PadButton::Circle);
+        let confirm = self.input.confirm_pressed() || self.input.cancel_pressed();
         let up = self.input.just_pressed(PadButton::Up);
         let down = self.input.just_pressed(PadButton::Down);
 

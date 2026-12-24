@@ -3002,8 +3002,7 @@ impl World {
                 return;
             }
         }
-        let confirm = self.input.just_pressed(input::PadButton::Cross)
-            || self.input.just_pressed(input::PadButton::Circle);
+        let confirm = self.input.confirm_pressed() || self.input.cancel_pressed();
         let up = self.input.just_pressed(input::PadButton::Up);
         let down = self.input.just_pressed(input::PadButton::Down);
         // A clip the slice binds on a placement linked behind the talker takes

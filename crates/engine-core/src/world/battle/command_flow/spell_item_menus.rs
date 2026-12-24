@@ -87,8 +87,8 @@ impl World {
             down: held(PadButton::Down),
             left: held(PadButton::Left),
             right: held(PadButton::Right),
-            cross: self.input.just_pressed(PadButton::Cross),
-            circle: self.input.just_pressed(PadButton::Circle),
+            cross: self.input.confirm_pressed(),
+            circle: self.input.cancel_pressed(),
             cross_entry: self.toggles.battle_command
                 == legaia_engine_system::option_values::BattleCommandOpt::CrossButton,
         };
@@ -560,9 +560,9 @@ impl World {
             && (self.input.just_pressed(PadButton::Right) || repeat & PadButton::Right.mask() != 0)
         {
             Some(InventoryUseInput::Right)
-        } else if self.input.just_pressed(PadButton::Cross) {
+        } else if self.input.confirm_pressed() {
             Some(InventoryUseInput::Confirm)
-        } else if self.input.just_pressed(PadButton::Circle) {
+        } else if self.input.cancel_pressed() {
             Some(InventoryUseInput::Cancel)
         } else {
             None

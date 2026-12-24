@@ -488,7 +488,7 @@ impl World {
         &self,
     ) -> legaia_engine_battle_menus::battle_input::BattleCommandInput {
         use legaia_engine_system::input::PadButton;
-        let s2 = self.battle_command_s2();
+        let s2 = legaia_engine_system::pad::fold_mask_buttons(self.battle_command_s2());
         let on = |b: PadButton| s2 & b.mask() != 0;
         legaia_engine_battle_menus::battle_input::BattleCommandInput {
             up: on(PadButton::Up),

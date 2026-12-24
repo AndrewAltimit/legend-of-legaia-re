@@ -9,7 +9,9 @@ use legaia_engine_core::world::World;
 use legaia_engine_menus::equip_session::{EquipSession, EquipState};
 use legaia_engine_menus::field_menu::{FieldMenuOutcome, FieldMenuPhase, FieldMenuSession};
 use legaia_engine_menus::list_frame::ListView;
-use legaia_engine_menus::menu_slide_lock::{MenuScreen, STEP_ARRANGE, STEP_NOTICE, SUBSCREEN_EXIT};
+use legaia_engine_menus::menu_slide_lock::{
+    MenuScreen, STEP_ARRANGE, STEP_NOTICE, STEP_POPUP, SUBSCREEN_EXIT,
+};
 use legaia_engine_menus::pause_screens::{
     PauseItemsFocus, PauseItemsSession, SpecialUsePhase, UseRoute,
 };
@@ -49,6 +51,7 @@ pub fn subsession_screen(sub: &FieldMenuSubsession) -> MenuScreen {
         FieldMenuSubsession::Equip { session, .. } => equip_screen(session),
         FieldMenuSubsession::Spells(s) => spells_screen(s),
         FieldMenuSubsession::ListOrder(_) | FieldMenuSubsession::Status(_) => MenuScreen::at(0x15),
+        FieldMenuSubsession::Config(s) if s.popup().is_some() => MenuScreen::step(0x17, STEP_POPUP),
         FieldMenuSubsession::Config(_) => MenuScreen::at(0x17),
         FieldMenuSubsession::Save(s) => MenuScreen::at(match s.mode() {
             SaveSelectMode::Load => 0x18,
@@ -135,6 +138,22 @@ pub fn pause_slide_gate(
         world.system_flag_test(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW);
     let state = &mut world.menu;
     state.widgets.rewrite_money_box(coin_row);
+    if let Some(FieldMenuSubsession::Config(s)) = sub
+        && let Some(popup) = s.popup()
+        && let Some(settings_y) = state
+            .widgets
+            .home(legaia_game_tables::menu_windows::window_ids::OPTIONS_MAIN as u8)
+            .map(|p| i32::from(p.y))
+    {
+        let (_, y, _, h) = legaia_engine_menus::options::options_popup_content_rect(
+            settings_y,
+            0,
+            0,
+            popup.row,
+            popup.choices.len(),
+        );
+        state.widgets.stamp_options_popup(y, h);
+    }
     let open = state.pause_slide_lock.frame(
         &mut state.widgets,
         state.widget_scripts.as_ref(),

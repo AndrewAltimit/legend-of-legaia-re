@@ -655,22 +655,28 @@ fn status_page_draws(
     )
 }
 
-/// The options value popup's per-open content rect: x / w off window 0x0B's
-/// descriptor, y / h stamped from the hovered row of the main window.
+/// The options value popup's per-open content rect: x / w off window 47's
+/// descriptor, y / h stamped from the hovered row of the main window. While
+/// the popup is on the window list it stands where the walker has it.
 pub fn options_popup_rect(
     ctx: &PauseMenuCtx<'_>,
     popup: &legaia_engine_menus::options::OptionsPopup,
 ) -> (i32, i32, i32, i32) {
     use legaia_game_tables::menu_windows::window_ids;
-    let (px, _, pw, _) = ctx.rects.rect(window_ids::OPTIONS_POPUP);
-    let (_, sy, _, _) = ctx.rects.rect(window_ids::OPTIONS_MAIN);
-    legaia_engine_menus::options::options_popup_content_rect(
+    let (px, _, pw, _) = ctx.rects.home_rect(window_ids::OPTIONS_POPUP);
+    let (_, sy, _, _) = ctx.rects.home_rect(window_ids::OPTIONS_MAIN);
+    let (hx, hy, w, h) = legaia_engine_menus::options::options_popup_content_rect(
         sy,
         px,
         pw,
         popup.row,
         popup.choices.len(),
-    )
+    );
+    let (x, y) = ctx
+        .rects
+        .live_origin(window_ids::OPTIONS_POPUP)
+        .unwrap_or((hx, hy));
+    (x, y, w, h)
 }
 
 /// The Options screen's row / value text off the menu overlay's pool

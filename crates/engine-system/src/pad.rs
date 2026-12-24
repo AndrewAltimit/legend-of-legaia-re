@@ -123,3 +123,28 @@ pub const PACK_LEFT: u16 = 0x8000;
 pub fn retail_packed(raw: u16) -> u16 {
     raw.swap_bytes()
 }
+
+/// The buttons a retail screen takes as a confirm: the mask word
+/// `0x800846D0`, which the new-game init `FUN_80034A6C` seeds to `0x44`
+/// (`0x80034A9C`) and nothing else writes.
+// REF: FUN_80034A6C
+pub const CONFIRM_MASK: u16 = PadButton::Cross as u16 | PadButton::L1 as u16;
+
+/// The buttons a retail screen takes as a cancel: the mask word
+/// `0x800846D4`, seeded to `0x21` (`0x80034AA4`).
+// REF: FUN_80034A6C
+pub const CANCEL_MASK: u16 = PadButton::Circle as u16 | PadButton::L2 as u16;
+
+/// An edge word with the shoulder half of each mask folded onto its face
+/// button, for a reader that tests Cross and Circle: L1 confirms as Cross
+/// does and L2 cancels as Circle does. The shoulder bits stay.
+pub const fn fold_mask_buttons(edge: u16) -> u16 {
+    let mut out = edge;
+    if edge & CONFIRM_MASK != 0 {
+        out |= PadButton::Cross as u16;
+    }
+    if edge & CANCEL_MASK != 0 {
+        out |= PadButton::Circle as u16;
+    }
+    out
+}

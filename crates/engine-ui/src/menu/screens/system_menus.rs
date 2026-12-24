@@ -166,10 +166,11 @@ pub fn options_popup_hand_pos(popup: &OptionsPopupDraw<'_>) -> (i32, i32) {
 }
 
 /// The options value popup's window frame around its content rect - the
-/// one rect the chrome pass frames and the text pass occludes with.
+/// one rect the chrome pass frames and the text pass occludes with. It is a
+/// window like any other, its border 8 px past the content on every side.
 pub fn options_popup_frame(content: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     let (x, y, w, h) = content;
-    (x - 6, y - 2, w + 12, h + 12)
+    (x - 8, y - 8, w + 16, h + 16)
 }
 
 /// The options settings window's selected-row marker: the 16x16

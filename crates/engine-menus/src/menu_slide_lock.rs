@@ -169,6 +169,11 @@ pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
     // (0x801DC408..0x801DC41C, `[01 46]`) and out on No, cancel or the
     // commit (0x801DC4A0..0x801DC4B0 / 0x801DC66C, `[0A 44][04 46]`).
     (0x20, 1, 0x801E_4F2C, 0x801E_4F34),
+    // FUN_801DA9F8's value popup: window 47 slides in on the confirm
+    // (0x801DAC04 `[01 47]`). Both ways out set phase 1 (0x801DACE4,
+    // 0x801DAD30), which runs the settings screen's program again the frame
+    // after: it closes every window but the settings and the tab.
+    (0x17, STEP_POPUP, 0x801E_4E20, 0x801E_4E08),
 ];
 
 /// The step the Items command window stands on while Arrange has its list
@@ -178,6 +183,15 @@ pub const STEP_ARRANGE: u8 = 1;
 /// The step an apply screen (`0x0A`, `0x10`, `0x11`) stands on while the
 /// notice its use raised is up.
 pub const STEP_NOTICE: u8 = 1;
+
+/// The step the Options screen stands on while a row's value popup is up.
+pub const STEP_POPUP: u8 = 1;
+
+/// Whether the press that leaves `screen` for its base step runs the leave
+/// program a frame late, on a phase of its own that reads no pad.
+fn leaves_late(screen: MenuScreen) -> bool {
+    screen == MenuScreen::step(0x17, STEP_POPUP)
+}
 
 /// The sub-screen program addresses [`MenuWidgetScripts`] resolves for the
 /// lock: every program above.
@@ -294,6 +308,13 @@ impl MenuSlideLock {
             Some(b) if b.subscreen == now.subscreen => {
                 // A step inside the screen: the press ran its program last
                 // frame, before that frame's walker pass.
+                if now.step == 0 && leaves_late(b) {
+                    if let Some(va) = step_program(b, false) {
+                        run(widgets, scripts, va);
+                    }
+                    widgets.step_motion(frame_delta);
+                    return false;
+                }
                 let va = if now.step == 0 {
                     step_program(b, false)
                 } else {

@@ -1727,8 +1727,7 @@ impl World {
         if self.dialogue_owns_input() {
             // The inline-script runner, when active, owns dismissal.
             if self.dialog.inline.is_none()
-                && (self.input.just_pressed(input::PadButton::Cross)
-                    || self.input.just_pressed(input::PadButton::Circle))
+                && (self.input.confirm_pressed() || self.input.cancel_pressed())
             {
                 self.dialog.current = None;
                 self.pending_field_events.push(FieldEvent::DialogDismissed);

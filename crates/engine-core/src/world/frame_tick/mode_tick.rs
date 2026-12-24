@@ -948,9 +948,7 @@ impl World {
                     self.drive_inline_dialogue();
                     None
                 } else if self.dialog.current.is_some() {
-                    if self.input.just_pressed(input::PadButton::Cross)
-                        || self.input.just_pressed(input::PadButton::Circle)
-                    {
+                    if self.input.confirm_pressed() || self.input.cancel_pressed() {
                         self.dialog.current = None;
                         self.pending_field_events
                             .push(legaia_engine_field::field_events::FieldEvent::DialogDismissed);

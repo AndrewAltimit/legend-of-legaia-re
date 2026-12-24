@@ -552,8 +552,8 @@ impl World {
         if self.dialog.input_consumed {
             return true; // already handled this tick
         }
-        let confirm = self.input.just_pressed(PadButton::Cross);
-        let cancel = self.input.just_pressed(PadButton::Circle);
+        let confirm = self.input.confirm_pressed();
+        let cancel = self.input.cancel_pressed();
         if confirm || cancel {
             self.dialog.input_consumed = true;
             self.carriers.menu = None;
@@ -609,9 +609,8 @@ impl World {
     ///
     /// REF: FUN_801cf9f4, FUN_8003A1E4, FUN_80024C88
     pub(crate) fn tick_field_interaction_probe(&mut self) {
-        use legaia_engine_system::input::PadButton;
-        let confirm = self.input.just_pressed(PadButton::Cross);
-        let cancel = self.input.just_pressed(PadButton::Circle);
+        let confirm = self.input.confirm_pressed();
+        let cancel = self.input.cancel_pressed();
 
         // A prop record run (door swing / cupboard search) owns the frame's
         // input: its own stepper routes the confirm edges

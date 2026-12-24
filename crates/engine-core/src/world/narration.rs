@@ -1688,12 +1688,7 @@ impl World {
         let Some((mut panel, mut auto, end)) = tl.card_pager.take() else {
             return;
         };
-        let confirm = self
-            .input
-            .just_pressed(legaia_engine_system::input::PadButton::Cross)
-            || self
-                .input
-                .just_pressed(legaia_engine_system::input::PadButton::Circle);
+        let confirm = self.input.confirm_pressed() || self.input.cancel_pressed();
         // The pager runs once a game frame: a frame that outlasts its step
         // credits no pager call on the vsyncs past it, so a title card typed
         // over long frames takes as many frames as retail's
@@ -1769,8 +1764,7 @@ impl World {
         };
         let pressed =
             |w: &Self, b: legaia_engine_system::input::PadButton| routed && w.input.just_pressed(b);
-        let confirm = pressed(self, legaia_engine_system::input::PadButton::Cross)
-            || pressed(self, legaia_engine_system::input::PadButton::Circle);
+        let confirm = routed && (self.input.confirm_pressed() || self.input.cancel_pressed());
         // One Cross / Circle edge per tick feeds one reader: this box took it,
         // so the talk probe later in the frame does not. A press that closed
         // the last box of an engaged context otherwise re-opened the talk

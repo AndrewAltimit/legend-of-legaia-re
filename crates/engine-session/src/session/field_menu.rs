@@ -466,7 +466,7 @@ impl<S: AudioSink> BootSession<S> {
     /// window kernel's word a frame late, the Save / Load grid and the list
     /// kernel's windows the frame's own (`World::screen_edge_with`).
     pub fn pause_menu_edge(&mut self, edge: u16, sub: Option<&FieldMenuSubsession>) -> u16 {
-        self.host.world.screen_edge_with(edge, cursor_lags(sub))
+        menu_edge(&mut self.host.world, edge, sub)
     }
 
     /// Drive one frame of the open pause menu, both levels. Returns `true`
@@ -492,8 +492,7 @@ impl<S: AudioSink> BootSession<S> {
         // window kernel's cursor auto-repeat folded in (`gp+0x86C`).
         let pad = &self.host.world.input;
         let edge = pad.pad() & !pad.pad_prev();
-        let lags = cursor_lags(self.field_menu_sub.as_ref());
-        let mut pressed = self.host.world.screen_edge_with(edge, lags);
+        let mut pressed = menu_edge(&mut self.host.world, edge, self.field_menu_sub.as_ref());
         // Retail's sub-screens read nothing while a window slides
         // (`_DAT_8007BB80`); the lock is stepped every menu frame.
         if !pause_slide_gate(
@@ -646,6 +645,30 @@ impl<S: AudioSink> BootSession<S> {
 fn reset_pause_slide_lock(world: &mut legaia_engine_core::world::World) {
     world.menu.pause_slide_lock.reset();
     world.menu.widgets.reset();
+}
+
+/// The edge word the root list or the sub-screen `sub` reads: the screen's
+/// own ([`World::screen_edge_with`]) with retail's mask buttons folded in, so
+/// L1 confirms and L2 cancels. Two of the port's own screens keep L1 for
+/// themselves: the Journal's pages, and the Status screen's member step
+/// outside the retail-faithful mode.
+fn menu_edge(
+    world: &mut legaia_engine_core::world::World,
+    edge: u16,
+    sub: Option<&FieldMenuSubsession>,
+) -> u16 {
+    use legaia_engine_system::pad::{PadButton, fold_mask_buttons};
+    let word = world.screen_edge_with(edge, cursor_lags(sub));
+    let l1_is_its_own = match sub {
+        Some(FieldMenuSubsession::Journal { .. }) => true,
+        Some(FieldMenuSubsession::Status(_)) => world.toggles.immediate_pad,
+        _ => false,
+    };
+    if l1_is_its_own {
+        let l1 = PadButton::L1.mask();
+        return fold_mask_buttons(word & !l1) | word & l1;
+    }
+    fold_mask_buttons(word)
 }
 
 /// Whether the open pause-menu screen's cursor reads the window kernel's word
