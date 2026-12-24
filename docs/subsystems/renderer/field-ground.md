@@ -43,6 +43,11 @@ The window bytes are relative tile offsets, so the double loop runs
   branches straight to the loop increment; there is no second arm;
 - takes the four corner tiers from the collision grid at `+0x4000` (`& 0xf`,
   through the height ladder), `RTPT`s them, and near-clips on `OTZ < 0x40`;
+- runs no `NCLIP`: past the near clip every cell links, whichever way it faces
+  (`0x801F6F6C..0x801F7020`), where the mesh handlers drop back faces. The port's
+  ground draw states both sides (`field_ground::GROUND_NCLIP`) under the field's
+  facing cull; a slope falling away from the camera is part of the picture on
+  `rikuroa2`'s cliff tops and `conc2`'s rubble;
 - indexes the object-record table at the block's base by `cell & 0x1FF`
   (`* 0x20`), taking the tile from record `+0x14`, its tpage from `+0x15`, its
   CLUT from `+0x16`, and OR-ing the semi-transparency bit and ABR `+0x1A - 1` when

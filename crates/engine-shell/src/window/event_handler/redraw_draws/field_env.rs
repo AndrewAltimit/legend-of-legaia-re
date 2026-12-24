@@ -137,8 +137,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // FIELD_WORLD_FLIP provides the single net Y
         // negation, so elevated tiers (e.g. the tier -192
         // cliff-top town core) render ABOVE sea-level
-        // tier-0 cells, matching retail. Pipelines don't
-        // cull, so winding is immaterial.
+        // tier-0 cells, matching retail.
         // Under the visible-tile crop the cropped copy draws
         // instead (`sync_ground_crop`).
         // (`sync_ground_crop` keeps it `None` while no crop applies.)
@@ -149,6 +148,8 @@ impl<'m> DrawCtx<'_, 'm> {
         if layer_on("hf")
             && let Some(hf_mesh) = ground
         {
+            // Retail's ground pass has no facing test (`field_ground::GROUND_NCLIP`).
+            nclip_marks.push((draws.len(), legaia_engine_scene::field_ground::GROUND_NCLIP));
             // The ground emitter runs last in the decoration sweep.
             link_rank_marks.push((draws.len(), overworld_link_rank(Link::Ground, (0, 0))));
             draws.push(SceneDraw {

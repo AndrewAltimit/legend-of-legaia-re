@@ -1454,6 +1454,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
          * unless this frame's fade names only the draws that hide the
          * player (`occlGroundSolid`, play-view-field-sync.js). */
         gl.uniform1i(this.locOcclAllow, this.occlGroundSolid ? 2 : 1);
+        /* Retail's ground pass has no facing test: both sides
+         * (engine-scene field_ground::GROUND_NCLIP). */
+        nclipOn = this._setPlacementNclip(0, nclipOn);
         this._setHazeDraw(1);
         gl.bindVertexArray(this.ground.vao);
         gl.drawElements(gl.TRIANGLES, this.ground.indexCount, gl.UNSIGNED_INT, 0);

@@ -10,11 +10,10 @@
 //!   authored floor art on the same plane wins the depth test.
 //! - **Winding**: the heightfield is engine-synthesised geometry with no
 //!   retail winding to preserve, and its builder winds opposite to the scene
-//!   TMDs. Nothing notices under the both-sided passes, but the field
-//!   pass's NCLIP cull (`camera_frame::nclip_cull_mode` = 2) discards one
-//!   facing, and a ground wound against the disc meshes is the half it
-//!   discards. Every triangle is reversed here so the ground carries the
-//!   disc meshes' parity.
+//!   TMDs. Every triangle is reversed here so the ground carries the disc
+//!   meshes' parity.
+//!
+//! The ground draw itself shows both sides ([`GROUND_NCLIP`]).
 //!
 //! The winding half used to live in the native window only
 //! (`heightfield_to_vram_mesh`), so the browser play page drew the grid as
@@ -25,6 +24,18 @@
 //! [`GROUND_SINK`]: crate::coplanar_draws::GROUND_SINK
 
 use legaia_scene_formats::field_objects::WalkHeightfield;
+
+/// The NCLIP word of the walk-ground draw: both sides, under the field's
+/// facing cull (`camera_frame::nclip_cull_mode`) or not.
+///
+/// `FUN_801F6D48` projects a cell's four corners, near-clips on the average
+/// depth and links the packet (`0x801F6E94..0x801F7020`); no `NCLIP` runs, so
+/// a slope that falls away from the camera draws like any other. Culled, a
+/// raised cell behind a ridge left a hole (`rikuroa2`'s cliff top at
+/// `(96..104, 46..48)`).
+///
+/// REF: FUN_801F6D48
+pub const GROUND_NCLIP: u32 = 0;
 
 /// The heightfield's vertex positions as drawn: authored positions sunk by
 /// [`crate::coplanar_draws::GROUND_SINK`] (retail Y-down frame, so the sink
