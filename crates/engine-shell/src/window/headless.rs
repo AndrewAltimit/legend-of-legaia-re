@@ -240,6 +240,30 @@ impl HeadlessPlayWindow {
         Ok(Self { app })
     }
 
+    /// Close the screen gates as for a player
+    /// (`legaia_engine_session::screen_gate`): a scripted run leaves them
+    /// open, and a headless window is one.
+    pub fn gate_as_player(&mut self) {
+        self.app.gates_when_scripted = true;
+    }
+
+    /// Whether the New Game rules screen is up.
+    pub fn run_rules_up(&self) -> bool {
+        matches!(self.app.boot_ui, BootUiState::RunRules)
+    }
+
+    /// Whether the screen that is up takes presses yet.
+    pub fn takes_presses(&self) -> bool {
+        self.app.screen_gate.is_open()
+    }
+
+    /// Whether a frame on the screen now up waits for the 2D pipelines only,
+    /// not for the scene's.
+    pub fn waits_for_2d_only(&self) -> bool {
+        super::event_handler::loading_tier(&self.app.boot_ui, false)
+            == legaia_engine_render::PipelineTier::Ui
+    }
+
     /// One display frame: hold `pad` (the word the key events maintain) and
     /// run `ticks` sim ticks, then the draw path's world-moving steps.
     pub fn display_frame(&mut self, pad: u16, ticks: u32) {

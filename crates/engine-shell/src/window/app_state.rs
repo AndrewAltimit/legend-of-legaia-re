@@ -434,11 +434,12 @@ pub(super) struct PlayWindowApp {
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
-    /// Presses are dropped until this instant: the second after the loading
-    /// screen ends and after the New Game rules screen opens, so a player
-    /// mashing Start through the front end cannot confirm a screen they have
-    /// not seen ([`Self::quiet_input`]). Never set on a scripted run.
-    pub(super) input_quiet_until: Option<std::time::Instant>,
+    /// Keeps presses made before a screen could be seen out of it
+    /// ([`Self::close_gate`]).
+    pub(super) screen_gate: legaia_engine_session::screen_gate::ScreenGate,
+    /// A headless test drives this window as a player would, so its gates
+    /// close although it is a scripted run.
+    pub(super) gates_when_scripted: bool,
     /// The loading screen drew on the last redraw.
     pub(super) loading_shown: bool,
     /// *Automatic quality* ([`crate::window::auto_quality`]).

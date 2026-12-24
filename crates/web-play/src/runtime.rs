@@ -509,6 +509,9 @@ pub struct LegaiaRuntime {
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
+    /// Keeps presses made before a front-end screen could be seen out of it
+    /// (`crate::play_screen_gate`).
+    pub(crate) screen_gate: legaia_engine_session::screen_gate::ScreenGate,
     /// The touch pad's state as the current screen took it, with that
     /// screen's key (`PageToggles::touch_shown`, the window's
     /// `touch_layout` latch): the UI layout's *Auto* reads the pad once per
@@ -670,6 +673,7 @@ impl LegaiaRuntime {
             load_window: Default::default(),
             load_split_entry: false,
             page_toggles: Default::default(),
+            screen_gate: Default::default(),
             touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),
             link_lead_place: std::cell::Cell::new(0.0),

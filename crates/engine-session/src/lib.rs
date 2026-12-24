@@ -53,6 +53,7 @@ pub mod quick_save;
 pub mod run_rules;
 pub mod scene_actors;
 pub mod score_shadow;
+pub mod screen_gate;
 pub mod session;
 pub mod session_switches;
 pub mod ssao_scope;

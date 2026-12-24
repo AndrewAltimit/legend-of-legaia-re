@@ -32,7 +32,7 @@ pub enum PadButton {
 impl PadButton {
     /// Numeric mask, identical to `self as u16`. Convenience for code that
     /// works in raw u16 land.
-    pub fn mask(self) -> u16 {
+    pub const fn mask(self) -> u16 {
         self as u16
     }
 

@@ -3,6 +3,7 @@
 use super::*;
 use legaia_engine_audio::AudioSink;
 use legaia_engine_save_state::WorldSaveState;
+use legaia_engine_session::screen_gate::GateRule;
 // `NativeAudioDirector::stop` is a `BgmDirector` trait item; the title/boot
 // hand-offs below stop the score through it.
 use legaia_engine_scene_host::scene_host::BgmDirector as _;
@@ -386,6 +387,7 @@ impl PlayWindowApp {
         self.session.host.world.hold_title_rand();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title());
         self.start_title_bgm();
+        self.close_gate(GateRule::Seen);
     }
 
     /// The title a party wipe lands on: retail's own entry, the menu
@@ -394,6 +396,7 @@ impl PlayWindowApp {
     pub(super) fn reopen_title_after_wipe(&mut self) {
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_after_wipe());
         self.start_title_bgm();
+        self.close_gate(GateRule::Seen);
     }
 
     /// Tick the boot-UI state machine (when active) using the latest
@@ -490,11 +493,15 @@ impl PlayWindowApp {
                 };
                 let step = front_end.step(&mut self.session.mode_seat, pressed, &mut lane);
                 match step {
-                    FrontEndStep::TitleOpened(_) => self.start_title_bgm(),
+                    FrontEndStep::TitleOpened(_) => {
+                        self.start_title_bgm();
+                        self.close_gate(GateRule::Seen);
+                    }
                     FrontEndStep::AttractStart(id) => start_attract = Some(id),
                     FrontEndStep::AttractEnded if lane.aborted => abort_attract = true,
                     FrontEndStep::AttractEnded => attract_finished = true,
                     FrontEndStep::Picked(TitleOutcome::NewGame) if self.run_rules_screen => {
+                        legaia_engine_render::profile::startup("title: New Game confirmed");
                         // The New Game rules screen first (the page's
                         // `play_run_rules_open`); its retail rules with the
                         // cursor on Start make one confirm the original New
@@ -517,10 +524,11 @@ impl PlayWindowApp {
                             ports,
                             entropy,
                         );
+                        legaia_engine_render::profile::startup("rules screen: opened");
                         self.boot_ui = BootUiState::RunRules;
-                        // A Start mashed through the title would confirm
-                        // the rules unseen: hold presses off for a second.
-                        self.quiet_input();
+                        // Mashing through the title must not begin a run on
+                        // rules nobody has seen.
+                        self.close_gate(GateRule::Decision);
                     }
                     FrontEndStep::Picked(TitleOutcome::NewGame) => {
                         start_load = Some(super::load_screen::LoadWork::NewGame(None));
@@ -534,6 +542,7 @@ impl PlayWindowApp {
                         self.boot_ui = BootUiState::Continue(
                             legaia_engine_session::ContinueScreen::open(self.card_ports()),
                         );
+                        self.close_gate(GateRule::Seen);
                     }
                     FrontEndStep::Picked(TitleOutcome::Options) => {
                         // The retail options screen is the pause menu's
@@ -547,6 +556,7 @@ impl PlayWindowApp {
                         ) {
                             self.reopen_title();
                         }
+                        self.close_gate(GateRule::Seen);
                     }
                     FrontEndStep::Logos | FrontEndStep::Title(_) | FrontEndStep::AttractPlaying => {
                     }
@@ -559,6 +569,7 @@ impl PlayWindowApp {
                     RunRulesStep::Running => {}
                     RunRulesStep::Cancelled => self.reopen_title(),
                     RunRulesStep::Start { rules, source } => {
+                        legaia_engine_render::profile::startup("rules screen: begin");
                         start_load =
                             Some(super::load_screen::LoadWork::NewGame(Some((rules, source))));
                     }

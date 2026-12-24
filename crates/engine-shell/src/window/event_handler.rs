@@ -303,6 +303,7 @@ impl ApplicationHandler for PlayWindowApp {
                 }
                 let prev = self.pad | self.gamepad_held;
                 self.pad = 0;
+                self.keys_down.clear();
                 self.gamepad_held = 0;
                 if let Some(gp) = self.gamepad.as_mut() {
                     gp.reset();

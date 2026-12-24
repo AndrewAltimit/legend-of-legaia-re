@@ -45,12 +45,6 @@ impl PlayWindowApp {
         self.platform_frame();
         self.desktop_frame();
         self.poll_gamepad();
-        if self
-            .input_quiet_until
-            .is_some_and(|t| std::time::Instant::now() < t)
-        {
-            self.drop_loading_input();
-        }
         self.run_sim_ticks(ticks);
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
         if let Some(gp) = self.gamepad.as_mut() {
@@ -209,6 +203,16 @@ impl PlayWindowApp {
         } else {
             ticks
         };
+        // Presses made before the screen now up could be seen are not for it
+        // (`close_gate`). The panel, a movie and a paused window read the
+        // word ahead of the screen.
+        let (first_tick_pad, held_pad) =
+            if panel_holds || self.focus_paused || self.cutscene.is_some() {
+                (first_tick_pad, held_pad)
+            } else {
+                let takes = self.screen_gate.step(first_tick_pad, run_ticks);
+                (takes, held_pad & takes)
+            };
         // A display faster than the 60 Hz sim redraws between two ticks, and
         // a press that arrived on such a redraw and was let go before the
         // next tick would reach nobody: it stays latched for that tick.

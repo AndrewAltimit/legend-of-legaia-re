@@ -2957,6 +2957,13 @@ div.play-vis-head { cursor: default; }
     }
     try {
       ensureView();
+      /* Presses made while the entry held the page arrive after it: they are
+       * not the scene's. Not an automated browser's, which are its script. */
+      const entered = view;
+      if (!navigator.webdriver) {
+        entered.holdPad(true);
+        requestAnimationFrame(() => requestAnimationFrame(() => entered.holdPad(false)));
+      }
       const t0 = performance.now();
       const st = run(view);
       lastEntryMs = performance.now() - t0;
@@ -3168,16 +3175,15 @@ div.play-vis-head { cursor: default; }
       e.preventDefault();
       titleHeld.add(e.code);
       /* The rules screen repeats a held direction itself, on the values a
-       * hold may walk; the browser's own repeat would flip its switches. */
-      if (e.repeat && handoff === 'rules') return;
+       * hold may walk; the browser's own repeat would flip its switches. On
+       * the other screens it steps the lists, but a held confirm is one
+       * press, as in the native window. */
+      if (e.repeat && (handoff === 'rules' || !(padMaskOf([e.code]) & 0xF0))) return;
       pulse.add(e.code);
     };
     const titleHeld = new Set();
-    /* Keys and buttons held through the quiet window below, out of the pad
-     * until let go. */
-    const quietHeld = new Set();
-    const onKeyUp = (e) => { titleHeld.delete(e.code); quietHeld.delete(e.code); };
-    const onBlur = () => { titleHeld.clear(); quietHeld.clear(); };
+    const onKeyUp = (e) => { titleHeld.delete(e.code); };
+    const onBlur = () => { titleHeld.clear(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -3372,24 +3378,22 @@ div.play-vis-head { cursor: default; }
      * up to thirty. A press is held until a tick runs to take it. */
     let titleLast = 0;
     let titleEdge = 0;
-    /* The front end's quiet window (`play_input_quiet_ms`, the native
-     * window's `QUIET_INPUT`): for a second after the title starts off a
-     * disc load, and after NEW GAME opens the rules screen, every press is
-     * dropped - keys, controllers, the rules screen's taps - so a player
-     * mashing Start through the boot does not begin a run on a rules screen
-     * they never saw. A party wipe's title has nothing to mash through, and
-     * an automated browser's presses are its script (`?input-quiet` arms it
+    /* Presses made before a screen could be seen are not for it: the
+     * engine's screen gate, the native window's too (`play_screen_gate_*`,
+     * `legaia_engine_session::screen_gate`). Closed as each screen of the
+     * front end comes up; after NEW GAME opens the rules screen it takes no
+     * confirm - key, controller, touch, click - until the mashing stops. An
+     * automated browser's presses are its script (`?input-gate` closes it
      * there for a check). */
-    const quietMs = (() => {
-      if (navigator.webdriver && !new URLSearchParams(location.search).has('input-quiet')) return 0;
-      try { return typeof runtime.play_input_quiet_ms === 'function' ? runtime.play_input_quiet_ms() : 1000; }
-      catch (e) { return 1000; }
-    })();
-    let quietUntil = afterWipe ? 0 : performance.now() + quietMs;
+    const gated = typeof runtime.play_screen_gate_step === 'function'
+      && (!navigator.webdriver || new URLSearchParams(location.search).has('input-gate'));
+    const closeGate = (rule) => { if (gated) runtime.play_screen_gate_close(rule); };
+    closeGate(afterWipe ? 'seen' : 'loaded');
     /* The first scene entry also builds the renderer. Its context and programs
-     * are started while a screen of the title reads no input - the rules
-     * screen's quiet second, the card check, the card load - so the entry
-     * finds them ready: a hitch there moves nothing the player steers. */
+     * are started while a screen of the title stands still - the rules
+     * screen once it has been painted, the card check, the card load - so
+     * the entry finds them ready: a hitch there moves nothing the player
+     * steers. */
     const loadWindowOn = !!window.LegaiaPlayLoading && window.LegaiaPlayLoading.allowed(runtime);
     let warmed = false;
     const warmFirstLoad = (busy) => {
@@ -3401,6 +3405,12 @@ div.play-vis-head { cursor: default; }
       }
       if (!prewarmedRenderer) prewarmFirstEntry(runtime, true);
     };
+    /* The atlases the screens behind the title's rows draw off, ahead of the
+     * first of them: built with it, they came between the press and the
+     * picture. */
+    (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => {
+      if (!torn) { ensureFont(); ensureChrome(); }
+    });
     const titleTicks = () => {
       const now = performance.now();
       const dt = titleLast ? now - titleLast : 0;
@@ -3427,30 +3437,15 @@ div.play-vis-head { cursor: default; }
     const framePass = () => {
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
-      if (quietUntil && performance.now() < quietUntil) {
-        /* A key or button still held when the window ends stays out until
-         * it is let go and pressed again, as natively (the window's
-         * `GamepadHost::swallow_held` and its held-key latch): the poll
-         * re-asserts a held button every frame and a key's auto-repeat
-         * re-adds it, so without `quietHeld` a direction held through the
-         * window walked the rules screen's rows the frame it ended. */
-        for (const k of titleHeld) quietHeld.add(k);
-        pulse.clear();
-        titleHeld.clear();
-        rulesTaps.length = 0;
-      } else {
-        quietUntil = 0;
-        /* A controller button is let go when the poll stops re-asserting
-         * it; a key when its keyup lands (`onKeyUp`). */
-        for (const k of quietHeld) {
-          if (k.startsWith('Gamepad:') && !titleHeld.has(k)) { quietHeld.delete(k); continue; }
-          titleHeld.delete(k);
-          pulse.delete(k);
-        }
-      }
       titleEdge |= padMaskOf(pulse);
       pulse.clear();
       const ticks = titleTicks();
+      let heldWord = padMaskOf(titleHeld);
+      if (gated) {
+        const takes = runtime.play_screen_gate_step(heldWord | titleEdge, ticks);
+        titleEdge &= takes;
+        heldWord &= takes;
+      }
       const edge = ticks > 0 ? titleEdge : 0;
       if (ticks > 0) titleEdge = 0;
       /* Nearest-neighbour, as the in-game overlay (`play-view-overlay.js`)
@@ -3512,6 +3507,7 @@ div.play-vis-head { cursor: default; }
         }
         if (done) {
           logos = false;
+          closeGate('seen');
           if (frontShape && frontShape.displayH > 240) { frontShape._applyNativeResolution(); fitPixelExact(); }
           startTitleBgm();
           statusEl.textContent = TITLE_PROMPT;
@@ -3553,6 +3549,7 @@ div.play-vis-head { cursor: default; }
         handoff = '';
         try { runtime.boot_title_start(); } catch (e) { return finish('new_game'); }
         screenChanged = true;
+        closeGate('seen');
         statusEl.textContent = 'Press Start (Enter). Up/Down to choose, Z to confirm.';
       };
       if (handoff === 'rules') {
@@ -3563,11 +3560,12 @@ div.play-vis-head { cursor: default; }
          * 'start' stages the run; `play_new_game` then starts it. */
         let step = '';
         for (let i = 0; i < ticks && !step; i++) {
-          try { step = runtime.play_run_rules_step(i === 0 ? edge : 0, padMaskOf(titleHeld)); } catch (e) { return finish('new_game'); }
+          try { step = runtime.play_run_rules_step(i === 0 ? edge : 0, heldWord); } catch (e) { return finish('new_game'); }
         }
         /* Taps and the Begin / Back buttons, queued by their handlers. */
         while (!step && rulesTaps.length) {
           const t = rulesTaps.shift();
+          if (gated && !runtime.play_screen_gate_tap()) continue;
           try {
             step = t.button
               ? runtime.play_run_rules_button(t.button === 'begin')
@@ -3704,6 +3702,7 @@ div.play-vis-head { cursor: default; }
       if (outcome === 'continue' || outcome === 'options') {
         handoff = outcome;
         screenChanged = true;
+        closeGate('seen');
         statusEl.textContent = outcome === 'continue'
           ? 'Pick a memory-card port, then a save block. Z confirms, X backs out.'
           : 'Options. Up/Down picks a row, Z opens it, X returns to the title.';
@@ -3718,8 +3717,13 @@ div.play-vis-head { cursor: default; }
         if (opened) {
           handoff = 'rules';
           screenChanged = true;
-          quietUntil = performance.now() + quietMs;
-          warmFirstLoad();
+          rulesTaps.length = 0;
+          closeGate('decision');
+          /* Once the screen has been painted: the warm-up's first steps can
+           * hold the page for longer than a player waits. */
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!torn && handoff === 'rules') warmFirstLoad();
+          }));
           statusEl.textContent = 'New Game rules. Q/E switch tabs, Up/Down picks a row, Left/Right changes it, Z confirms, V resets the tab, Enter begins, X returns to the title. Z on the seed opens its editor, where the keyboard types. On a touch screen, tap a tab or a row, tap left or right of a value to change it, and use Begin and Back.';
           return;
         }

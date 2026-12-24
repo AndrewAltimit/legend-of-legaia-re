@@ -236,7 +236,7 @@ impl PlayWindowApp {
         // The loading window's presses are its own: no hotkey acts on the
         // scene behind it, whose quick save would be of a game not loaded.
         if state == ElementState::Pressed && self.load.window.visible() {
-            self.key_pad_button(code, state);
+            self.key_pad_button(code, state, repeat);
             return;
         }
         // The panel first: `Tab` is the multiplayer screen's key everywhere else.
@@ -250,7 +250,7 @@ impl PlayWindowApp {
         {
             return;
         }
-        self.key_pad_button(code, state);
+        self.key_pad_button(code, state, repeat);
     }
 
     /// One latched key name per physical press, for the pause menu's Key
@@ -343,9 +343,21 @@ impl PlayWindowApp {
 
     /// The pad mapping: a key bound to a pad button holds or releases its
     /// bit, and a transition is recorded for a replay.
-    fn key_pad_button(&mut self, code: KeyCode, state: ElementState) {
+    ///
+    /// The system's auto-repeat (`repeat`) holds a bit a loading screen
+    /// cleared again for a direction only: a held Start or Cross would
+    /// otherwise come back as a fresh press on the screen after it.
+    fn key_pad_button(&mut self, code: KeyCode, state: ElementState, repeat: bool) {
+        use legaia_engine_system::input::PadButton;
         let key_name = keycode_to_name(code);
         if let Some(button) = self.mapping.pad_button_for_key(key_name) {
+            let direction = matches!(
+                button,
+                PadButton::Up | PadButton::Down | PadButton::Left | PadButton::Right
+            );
+            if repeat && !direction {
+                return;
+            }
             let prev = self.pad;
             if state == ElementState::Pressed {
                 self.pad |= button.mask();

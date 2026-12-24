@@ -61,6 +61,7 @@ mod preset_room_disc;
 mod retail_compare_corpus;
 mod rim_elm_opening_issues;
 mod ropeway_gondola_walk_off_disc;
+mod rules_screen_input_disc;
 mod run_rules_random_live_disc;
 mod scenarios;
 mod shop_slide_wide_layout_native;

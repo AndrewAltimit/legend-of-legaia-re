@@ -16,6 +16,7 @@
 //! splices the step files back in at their call sites.
 
 use super::super::*;
+use legaia_engine_session::screen_gate::GateRule;
 
 impl PlayWindowApp {
     /// Whether a `LEGAIA_CAPTURE_GATE` capture's phase holds this frame.
@@ -447,7 +448,7 @@ impl PlayWindowApp {
             return;
         }
         if std::mem::take(&mut self.loading_shown) {
-            self.quiet_input();
+            self.close_gate(GateRule::Loaded);
         }
         legaia_engine_render::profile::begin_frame();
         // A sweep's further view redraws the tick just captured.
@@ -482,6 +483,12 @@ impl PlayWindowApp {
             self.run_film_hook();
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
+            if matches!(self.boot_ui, BootUiState::RunRules) {
+                static RULES: std::sync::Once = std::sync::Once::new();
+                RULES.call_once(|| {
+                    legaia_engine_render::profile::startup("rules screen: first frame")
+                });
+            }
             crate::launcher::announce_window_up(self.from_launcher);
         }
         // The transition emitter was taken out of `self` for the render
@@ -546,11 +553,16 @@ impl PlayWindowApp {
     ///
     /// [`Renderer::new`]: legaia_engine_render::Renderer::new
     /// [`PipelineTier::Ui`]: legaia_engine_render::PipelineTier::Ui
-    /// Drop presses for [`QUIET_INPUT`] from now (not on a scripted run,
-    /// whose presses are the script).
-    pub(in crate::window) fn quiet_input(&mut self) {
-        if !self.scripted_run() {
-            self.input_quiet_until = Some(std::time::Instant::now() + QUIET_INPUT);
+    /// A screen came up: hold presses off it as `rule` says
+    /// (`legaia_engine_session::screen_gate`). Not on a scripted run, whose
+    /// presses are the script; and a recording or a multiplayer room keeps
+    /// its scenes ungated, since a replay and the peers feed the scene the
+    /// pad word as it came.
+    pub(in crate::window) fn close_gate(&mut self, rule: GateRule) {
+        let raw_scene =
+            rule == GateRule::Scene && (self.record_log.is_some() || self.netplay.is_some());
+        if (!self.scripted_run() || self.gates_when_scripted) && !raw_scene {
+            self.screen_gate.close(rule);
         }
     }
 
@@ -1255,16 +1267,10 @@ pub(super) fn tick_menu_runtime_session(
     menu.step_field_session(world, pressed_edge)
 }
 
-/// How long presses are dropped after the loading screen ends and after
-/// the New Game rules screen opens: the shared front-end quiet window
-/// (`legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS`).
-pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Duration::from_millis(
-    legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS as u64,
-);
-
-/// The pipelines a frame on `boot_ui` waits for: the 2D tier on the front
-/// end's screens, the scene's elsewhere, and in a `battle` the battle's own
-/// too. The scene upload's loading frame (`upload_assets`) counts the same
+/// The pipelines a frame on `boot_ui` waits for: the 2D tier on the screens
+/// that draw no scene (the front end's, the New Game rules and the menu, the
+/// title's Options among them), the scene's elsewhere, and in a `battle` the
+/// battle's own too. The scene upload's loading frame (`upload_assets`) counts the same
 /// tier, so the bar never jumps between two totals.
 pub(in crate::window) fn loading_tier(
     boot_ui: &BootUiState,
@@ -1272,7 +1278,10 @@ pub(in crate::window) fn loading_tier(
 ) -> legaia_engine_render::PipelineTier {
     use legaia_engine_render::PipelineTier;
     match boot_ui {
-        BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
+        BootUiState::FrontEnd(_)
+        | BootUiState::Continue(_)
+        | BootUiState::RunRules
+        | BootUiState::FieldMenu { .. } => PipelineTier::Ui,
         _ if battle => PipelineTier::Battle,
         _ => PipelineTier::Scene,
     }

@@ -16,6 +16,7 @@
 use super::*;
 use legaia_engine_scene_host::scene_host::BgmDirector;
 use legaia_engine_screens::load_window::{LoadWindow, SHOW_FROM_MS, load_window_draws};
+use legaia_engine_session::screen_gate::GateRule;
 
 /// Frames the window is drawn before the work starts: the one being drawn
 /// and one more, so the picture has left the swap chain when the load takes
@@ -84,6 +85,7 @@ impl PlayWindowApp {
         self.boot_ui = BootUiState::Inactive;
         if !show {
             self.run_load_work(work);
+            self.close_gate(GateRule::Scene);
             return;
         }
         let place = match &work {
@@ -200,7 +202,7 @@ impl PlayWindowApp {
             if pressed && self.load.painted > 30 {
                 self.load.window.dismiss();
                 self.reopen_title();
-                self.quiet_input();
+                self.close_gate(GateRule::Loaded);
                 return false;
             }
         } else {
@@ -236,6 +238,7 @@ impl PlayWindowApp {
             self.session.release_carried_load();
         }
         if !self.load.window.visible() {
+            self.close_gate(GateRule::Scene);
             return false;
         }
         self.draw_load_window();
