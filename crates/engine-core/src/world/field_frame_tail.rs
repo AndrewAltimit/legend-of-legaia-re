@@ -348,8 +348,13 @@ impl World {
                         match poke_flags.get(&slot) {
                             Some(&(f, r)) => {
                                 // A rate word no op has written is the
-                                // clip's own step.
-                                let own = i16::try_from(r_step).unwrap_or(i16::MAX);
+                                // clip's own step, or the template's rate
+                                // where the clip's divisor is applied live.
+                                let own = if self.npcs.clip_rate_live.contains(&slot) {
+                                    legaia_engine_field::field_anim::CLIP_RATE as i16
+                                } else {
+                                    i16::try_from(r_step).unwrap_or(i16::MAX)
+                                };
                                 let r = if r > 0 { r } else { own };
                                 self.tick_npc_clip_slot_under(slot, grid, f, r)
                             }
@@ -1476,6 +1481,38 @@ mod tests {
         assert!(stream > 0);
         assert_eq!(poked, 2 * stream, "the poke's two steps");
         assert!(w.npcs.poked_cues.is_empty(), "the drain spends the marks");
+    }
+
+    /// A clip with the sub-frame gate divides the actor's rate by its own
+    /// divisor, once: a poke's first step on an actor whose rate no op has
+    /// written is as long as the tick's. `nilboa` `P2[0]` waits for flat
+    /// `0x31`'s clip `26` to end (`AD 31 08`), and a shorter first step ends
+    /// it a game frame late.
+    #[test]
+    fn a_poked_party_clip_divides_the_template_rate_once() {
+        let mut loco = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 4); 3]);
+        for r in 0..3 {
+            let at = loco.record_offsets[r] as usize;
+            loco.decoded[at + 1] = 1;
+            loco.decoded[at + 6] = 4;
+        }
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 2;
+        w.clock.game_tick_fired = true;
+        let party = legaia_engine_field::field_player_clip::PARTY_BANK_FLAG;
+        w.field_vm.channels.push(party_channel(3, party));
+        w.field_vm.channels.push(party_channel(4, party));
+        w.carry_npc_run_anim(3, 2);
+        w.seat_npc_run_anim(4, 2);
+        // As a record's `A2` leaves it: the word, and a rate no op wrote.
+        w.npcs.poke_flags.insert(4, (0, 0));
+        let _ = w.drain_field_anim_cues(None, Some(&loco), |_| Some(true));
+        let stream = w.npcs.clip_cursors[&3];
+        assert!(stream.scaled_step && stream.step_div == 4, "a gated clip");
+        assert!(stream.cursor > 0);
+        assert_eq!(w.npcs.clip_cursors[&4].cursor, 2 * stream.cursor);
     }
 
     /// A clip for another skeleton never replaces a bound one: the hosts cut
