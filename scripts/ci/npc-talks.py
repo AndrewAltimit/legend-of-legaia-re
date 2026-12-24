@@ -254,6 +254,32 @@ def lag(rt, et, end, window=48, reach=SETTLE):
     return None
 
 
+def paced(rt, et, end, reach=SETTLE):
+    """The furthest apart (engine minus retail) the two tracks stand on any
+    pose, where both take the same poses in the same order and each within
+    `reach` vsyncs of the other; `None` where they do not. `lag` wants one
+    shift for the whole window, which a frame that falls a step late in the
+    middle of a walk does not leave."""
+    def stands(track):
+        out = []
+        for v, r in track:
+            if v <= end and (not out or out[-1][1] != pose(r)):
+                out.append((v, pose(r)))
+        return out
+    a, b = stands(rt), stands(et)
+    n = min(len(a), len(b))
+    if not n or any(x[1] != y[1] for x, y in zip(a, b)) or any(v <= end - reach for v, _ in a[n:] + b[n:]):
+        return None
+    apart = [y[0] - x[0] for x, y in list(zip(a, b))[1:]] or [0]
+    far = max(apart, key=abs)
+    return far if abs(far) <= reach else None
+
+
+def shift(rt, et, end):
+    d = lag(rt, et, end)
+    return paced(rt, et, end) if d is None else d
+
+
 def parked(r):
     return r["x"] >= PARK and r["z"] >= PARK
 
@@ -330,7 +356,7 @@ def compare(cache, out, label, flat):
     # The talker likewise: a walk or turn it is still in at the end reads a
     # value short on the side that runs behind.
     if a and b and pose(a) != pose(b):
-        d = lag(talker_r, talker_e, end)
+        d = shift(talker_r, talker_e, end)
         cut_short = all(x[:n] == y[:n] for x, y in (row["heading"], row["clip"]) for n in [min(len(x), len(y))])
         if d is not None and cut_short:
             lags.append([flat, d])
@@ -343,7 +369,7 @@ def compare(cache, out, label, flat):
             continue
         moved = len({(r["x"], r["z"]) for _, r in tr}) > 1
         if pose(a) != pose(b):
-            d = lag(tr, et.get(f, []), end)
+            d = shift(tr, et.get(f, []), end)
             if d is not None:
                 lags.append([f, d])
                 continue
@@ -418,6 +444,12 @@ def self_test():
     late = [(v + 2, r) for v, r in track]
     assert lag(track, track, 70) == 0 and lag(track, late, 70) == 2
     assert lag(track, [(v, dict(r, clip=2)) for v, r in track], 70) is None
+    # A frame a step late half way leaves no one shift, and the same path.
+    slip = [(v + (2 if v > 41 else 0), r) for v, r in track]
+    assert lag(track, slip, 60) is None
+    assert paced(track, slip, 60) == 2
+    assert paced(track, [(v + 9 * (v > 41), r) for v, r in track], 60) is None
+    assert paced(track, [(v, dict(r, x=int(v > 41))) for v, r in track], 60) is None
     apart = dict(same, heading=[[1, 2, 1], [1, 2]], recording="a", open=0, close=0)
     assert summary(apart)["fault"] == ["heading"]
     assert summary(dict(apart, cause={"heading": "rand"}))["fault"] == []

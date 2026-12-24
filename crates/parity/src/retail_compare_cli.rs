@@ -74,6 +74,12 @@ pub struct RetailCompareArgs {
     /// engine ([`crate::retail_coverage`], `docs/tooling/capture-coverage.md`).
     #[arg(long)]
     pub census: Option<PathBuf>,
+    /// Plan the retail recordings of the NPC cast sweep: the port enters every
+    /// scene of the library under every story it holds, writes the casts it
+    /// finds as CSV to this path and exits (`scripts/ci/npc-casts.py`,
+    /// `docs/tooling/npc-casts.md`). `--filter` names scenes here.
+    #[arg(long)]
+    pub plan_casts: Option<PathBuf>,
     /// States run at once, each on a worker thread with its own image child.
     /// `report.json` is the same at any count; states with one label run in
     /// turn. Default 1.
@@ -111,6 +117,22 @@ pub fn run(args: RetailCompareArgs) -> Result<()> {
             c.disc.monsters.len(),
             c.disc.spells.len(),
             c.disc.scenes.len(),
+            p.display()
+        );
+        return Ok(());
+    }
+    if let Some(p) = &args.plan_casts {
+        let plan = crate::retail_compare::plan_casts(
+            &extracted,
+            &library,
+            &manifest,
+            args.filter.as_deref(),
+            args.jobs,
+        )?;
+        std::fs::write(p, &plan)?;
+        println!(
+            "retail-compare cast plan: {} entries -> {}",
+            plan.lines().count() - 1,
             p.display()
         );
         return Ok(());

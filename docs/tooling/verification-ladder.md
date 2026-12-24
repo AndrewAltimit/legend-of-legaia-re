@@ -219,6 +219,7 @@ These values are exact, so each has a baseline:
 | Pictures in motion | `motion-films.py --check` ([picture films](walk-film.md#picture-films)) | Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass, with `scripts/ci/motion-films-baseline.json` |
 | Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
 | NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is `scripts/ci/npc-talks-baseline.json`; until one is accepted, `--check` skips |
+| NPC casts | `npc-casts.py --check` ([NPC casts](npc-casts.md)) | Where every placement of a scene stands, its heading, animation, tint and flags, over the library's field states and over scenes entered on another state's story. The baseline is `scripts/ci/npc-casts-baseline.json` |
 | Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
 
 In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or

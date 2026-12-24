@@ -107,6 +107,11 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("talks/*/close", "down"),
         ("talks/*", "skip"),
     ],
+    # An NPC cast: the placement parts that differ from retail's fall.
+    "scripts/ci/npc-casts-baseline.json": [
+        ("casts/*/parts", "down"),
+        ("casts/*", "skip"),
+    ],
     # A battle-end film: its cue, match and image figures and each state's
     # reach, rand and image rise; a state's length gap falls. The retail
     # lengths and cue count belong to the recording.

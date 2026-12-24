@@ -49,6 +49,8 @@ pub struct EngineObs {
     /// The same for a placement with no surfaced position: where it stands
     /// by its MAN seat. `LEGAIA_RC_FACING_DUMP` lists these; no channel scores them.
     pub npc_seated_facings: BTreeMap<u16, (i16, i16, i16)>,
+    /// Every placement with the words the NPC census compares.
+    pub npc_rows: Vec<super::npc_census::NpcRow>,
 }
 
 /// Records which track the field VM starts.
@@ -550,6 +552,11 @@ fn seed_and_settle_cut(
     // Retail's measured frame step is load history (`World::seed_frame_step`,
     // `RetailObs::seat_step`).
     session.host.world.seed_frame_step(retail.seat_step());
+    // The NPC census reads the clips the port's own scripts pick, so its
+    // placements bind theirs as a play host's do, on the entry.
+    if super::npc_census::enabled() {
+        legaia_engine_session::scene_actors::bind_scene_actors(&mut session.host);
+    }
 
     // The entry itself may already have queued a start.
     route_bgm(&mut session, &mut director)?;
@@ -1088,6 +1095,9 @@ pub(super) fn sample_engine(
                 .collect()
         })
         .unwrap_or_default();
+    let npc_rows = n0
+        .map(|n0| super::npc_census::engine_npc_rows(&session.host.world, n0))
+        .unwrap_or_default();
     EngineObs {
         scene,
         mode,
@@ -1113,5 +1123,6 @@ pub(super) fn sample_engine(
         player_facing,
         npc_facings,
         npc_seated_facings,
+        npc_rows,
     }
 }

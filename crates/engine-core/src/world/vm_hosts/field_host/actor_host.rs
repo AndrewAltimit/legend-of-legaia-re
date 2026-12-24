@@ -163,7 +163,7 @@ impl<'a> FieldActorHost for FieldHostImpl<'a> {
 
     fn spawn_arc_jump(
         &mut self,
-        _ctx: &FieldCtx,
+        ctx: &mut FieldCtx,
         ext: Option<u8>,
         req: &legaia_engine_vm::field_ledge_hop_arc::ScriptArcRequest,
     ) {
@@ -172,6 +172,17 @@ impl<'a> FieldActorHost for FieldHostImpl<'a> {
         // with the player (`0x801DF3F0..0x801DF408`).
         let release = self.world.field_vm.executing_channel;
         if let Some(actor) = self.world.resolve_script_actor(ext) {
+            // The arm stands the actor on a tile target for the length of its
+            // floor sample (`0x801DF4F0..0x801DF50C`), under a height hold or
+            // not, and the sampler rewrites the draw-order bit: the actor
+            // draws at the landing cell's depth from the take-off on.
+            if actor != ScriptActorRef::Player
+                && let Some((x, z)) = req.landing_xz()
+            {
+                ctx.flags =
+                    self.world
+                        .floor_sampler_sort_flags(ctx.flags, i32::from(x), i32::from(z));
+            }
             self.world.start_field_script_arc(actor, req, release);
         }
     }

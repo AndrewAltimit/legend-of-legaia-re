@@ -54,6 +54,7 @@ full-game ladder's automated player.
 | [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | Records one spell, summon or monster attack on both sides and scores it frame by frame. |
 | [`walk-film.md`](walk-film.md) | Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music; also NPC talks, one press at a time. |
 | [`minigame-film.md`](minigame-film.md) | Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter. |
+| [`npc-casts.md`](npc-casts.md) | Enters every scene on every story the save library holds, on the original game and in the port, and compares where each NPC stands, which way it faces and what it plays. |
 | [`gate-replay.md`](gate-replay.md) | Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers. |
 | [`free-run.md`](free-run.md) | Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart. |
 | [`recomp-differential.md`](recomp-differential.md) | Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs. The traces are never committed. |

@@ -618,6 +618,8 @@ pub struct RetailObs {
     pub arrival_facing: i16,
     /// Every field-actor-ticked placement's heading ([`retail_actor_facings`]).
     pub actor_facings: Vec<ActorFacing>,
+    /// The same placements with every word the NPC census compares.
+    pub npc_rows: Vec<super::npc_census::NpcRow>,
     /// The save-allow word `_DAT_8007B6A8` is raised: the scene is a kingdom
     /// overworld, or a capture probe poked it (the scenario's `ram_poked`
     /// names that). The seed lands the same bit, so the pause menu's Save
@@ -1189,6 +1191,11 @@ impl RetailObs {
             arrival_facing: rd16(ram, ARRIVAL_FACING),
             actor_facings: if matches!(class, StateClass::Field) {
                 retail_actor_facings(ram)
+            } else {
+                Vec::new()
+            },
+            npc_rows: if matches!(class, StateClass::Field) {
+                retail_npc_rows(ram)
             } else {
                 Vec::new()
             },

@@ -244,6 +244,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_FX_SPAWNS", "additive": False, "note": "cast-film diagnostic: log each effect the pool is asked to seat to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
+    {"env": "LEGAIA_DIAG_NPC_CENSUS", "additive": False, "note": "retail-compare child: write both sides' placement rows of each field state to a CSV in the named directory (npc-casts.py); draws nothing"},
+    {"env": "LEGAIA_DIAG_NO_PLACEMENT_SEATS", "additive": False, "note": "retail-compare child: leave the placement seats a finished cutscene wrote off the seed, so the scene entry's own seats are compared; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY", "additive": False, "note": "retail-compare child: a capture-band 0x70 step seed opens on the pass entering its arm; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_LEADIN_BAND", "additive": False, "note": "retail-compare child: the lead-in's table pricing ends where the drive's acting seat enters the capture band (0x6E..=0x70), so the census prices the band's opening; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_S5E_PAGER_KEEPS_CLIP", "additive": False, "note": "battle: the module pager's queue leaves a sounding CD-XA clip playing (the port before FUN_8003E800's stop at 0x8003E850); A/B seat, draws nothing"},

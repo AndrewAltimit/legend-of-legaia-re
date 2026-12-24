@@ -405,17 +405,19 @@ impl World {
         // A party-bank record is not in the scene's clip table, so its gate
         // and divisor come with the player: the advance reads `+0x6A` for
         // either bank (`0x800205C8`, `0x800205EC`). `deroa` `P2[9]` halves
-        // flat `21`'s rate (`CC 15 41 08`) for party clip `18`.
-        let live = self
-            .npc_party_bank(slot)
-            .filter(|&party| party)
-            .and_then(|_| self.npc_channel_clip_rate(slot));
-        if let Some(rate) = live {
+        // flat `21`'s rate (`CC 15 41 08`) for party clip `18`. The gate is
+        // kept at the template rate too, for a record that slows the actor
+        // with the clip already playing: `bubu1` `P2[0]` seats Noa in clip
+        // `10` with `CC 4F 51 .. 0A` and walks her on `CC 4F 41 08`.
+        let live = self.npc_party_bank(slot) == Some(true);
+        if live {
             (cursor.scaled_step, cursor.step_div) = player.step_gate();
-            cursor.rate = rate;
+            cursor.rate = self
+                .npc_channel_clip_rate(slot)
+                .unwrap_or(legaia_engine_field::field_anim::CLIP_RATE as i16);
         }
         self.npcs.clip_cursors.insert(slot, cursor);
-        if live.is_some() {
+        if live {
             self.npcs.clip_rate_live.insert(slot);
         } else {
             self.npcs.clip_rate_live.remove(&slot);
@@ -1371,6 +1373,16 @@ mod tests {
         let at = w.npcs.clip_cursors[&7].cursor;
         w.tick_npc_clips();
         assert_eq!(w.npcs.clip_cursors[&7].cursor - at, 4);
+        // The rate written with the clip already playing (`bubu1` `P2[0]`'s
+        // flat 79) counts from the next tick.
+        w.field_vm.channels.push(party_channel(8, party));
+        w.bind_npc_clip_cursor(8, 1, &player);
+        let at = w.npcs.clip_cursors[&8].cursor;
+        w.tick_npc_clips();
+        assert_eq!(w.npcs.clip_cursors[&8].cursor - at, 8);
+        w.field_vm.channels.last_mut().unwrap().ctx.field_6a = 4;
+        w.tick_npc_clips();
+        assert_eq!(w.npcs.clip_cursors[&8].cursor - at, 12);
     }
 
     fn party_channel(slot: usize, flags: u32) -> legaia_engine_field::field_channels::FieldChannel {

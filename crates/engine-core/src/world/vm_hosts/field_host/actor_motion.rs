@@ -616,6 +616,17 @@ impl FieldHostImpl<'_> {
         if self.world.field_vm.entry_prerun {
             ctx.world_x = world_x;
             ctx.world_z = world_z;
+            // The arm's floor sample runs here too, ahead of whatever the
+            // prologue does next: a hold raised after the seat (`koin1b`
+            // `P1[4]`, `4C 51 9F 8F 07 2A` then `31 1D`) keeps the draw-order
+            // bit the seat's cell gave.
+            if self.world.seat_refloors(ctx.flags) {
+                ctx.world_y = self
+                    .world
+                    .sample_field_floor_height(i32::from(world_x as i16), i32::from(world_z as i16))
+                    as u16;
+            }
+            self.world.seat_floor_sample_sort_bit(ctx, world_x, world_z);
             // The case-5 sub-1 body stores the LUT heading into `+0x26`
             // (`0x801E1900`) along with the tile, on whichever story arm
             // the prologue took. The load-time facing seed reads the first
@@ -1067,6 +1078,38 @@ mod seat_and_cursor_tests {
         let mut bare = FieldCtx::default();
         field_step_routed(&mut FieldHostImpl { world: &mut w }, &mut bare, &op, 0);
         assert!(!w.npcs.glide_y.contains_key(&34));
+    }
+
+    /// The seat of a spawn section samples the floor as any other does, so a
+    /// height hold raised behind it keeps the bit (`koin1b` `P1[4]`), and an
+    /// arc's arm samples its landing tile under the hold itself.
+    #[test]
+    fn an_entry_seat_and_an_arc_leave_the_cell_s_near_bucket_bit() {
+        const NEAR: u32 = 0x0080_0000;
+        const CLASS: u32 = legaia_engine_field::field_channels::PLACEMENT_CLASS_BIT;
+        let run = |cell: u16, flags: u32, prerun: bool, op: &[u8]| {
+            let mut w = World::new();
+            w.terrain.object_cells = vec![0x1000; 0x4000];
+            w.terrain.object_cells[0x73 * 128 + 0x6E] = cell;
+            w.npcs.positions.insert(30, (6336, 4544));
+            w.field_vm.entry_prerun = prerun;
+            w.field_vm.in_spawned_record_slice = !prerun;
+            w.field_vm.executing_channel = Some(30);
+            let mut ctx = FieldCtx {
+                flags,
+                ..FieldCtx::default()
+            };
+            field_step_routed(&mut FieldHostImpl { world: &mut w }, &mut ctx, op, 0);
+            ctx.flags & NEAR
+        };
+        let seat = [0x4C, 0x51, 0x6E, 0x73, 0x00, 0x2A];
+        assert_eq!(run(0x0004, CLASS, true, &seat), NEAR);
+        assert_eq!(run(0x1000, CLASS | NEAR, true, &seat), 0);
+        // `nilboa` `P2[7]`: `C3 1E 0A 6E 73 04 01 50 00 00 00`.
+        let arc = [0x43, 0x0A, 0x6E, 0x73, 0x04, 0x01, 0x50, 0x00, 0x00, 0x00];
+        let held = CLASS | 0x2000_0000;
+        assert_eq!(run(0x0004, held, false, &arc), NEAR);
+        assert_eq!(run(0x1000, held | NEAR, false, &arc), 0);
     }
 
     /// The seat's floor sampler (`jal 0x80019278` at `0x801E1938`) rewrites

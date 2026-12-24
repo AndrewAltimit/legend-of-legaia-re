@@ -474,6 +474,10 @@ pub(super) fn run_one(
             &entry.spawned_under_flags,
         ));
         retail.scripted_headings = scripted_heading_seats(&beats, &retail.actor_facings);
+        if std::env::var_os("LEGAIA_DIAG_NO_PLACEMENT_SEATS").is_some() {
+            retail.scripted_seats.clear();
+            retail.scripted_headings.clear();
+        }
     }
     let engine = match run_engine_with(opts.extracted, &retail, opts.order) {
         Ok(e) => e,
@@ -482,6 +486,7 @@ pub(super) fn run_one(
             return report;
         }
     };
+    super::npc_census::write(&entry.label, &retail, &engine);
     // The rewound seat on the composer's own floor under the walk.
     retail.reseat_walk_rewind_on_floors(engine.walk_floors, engine.walk_older_step);
     let mut panel: Option<f64> = None;
