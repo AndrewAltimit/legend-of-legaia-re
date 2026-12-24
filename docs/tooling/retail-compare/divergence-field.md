@@ -64,6 +64,18 @@ display lag (`LEGAIA_SEAT_FLOOR_BOBS`).
 Example: `concnow`'s four rungs swing `22` units in antiphase, so the party's floor reads anywhere
 from `-213` to `-235` for the same `(X, Z)` and its ground differs at every corner.
 
+The rungs nothing drives are seated too. A map can hold several ladders, installed by the arm of
+its system record that owns the player's region (`4C 9E`), and an arm without that op keeps the
+ladder of the region before. The state's sixteen live rungs are therefore written over the
+engine's (`LEGAIA_SEAT_FLOOR_LADDER`, `World::seed_floor_rungs`).
+
+The windowed static objects stand on an older ladder: the sweep `FUN_801D7B50` fixes each one's
+height when it spawns it, and a door moves the player before the region's record installs the new
+rungs. Each actor's height less its descriptor's own offset names the rung it was spawned on
+(`retail_window_actors`, `LEGAIA_SEAT_WINDOW_ACTORS`, `World::seed_window_spawn_ladder`). In
+`rikuroa` this moves whole cliffs: one room reads `1.0000` from `.6884`, another `.9988` from
+`.6424`. The live game keeps the same two ladders apart (`StaticObjectWindow::spawn_lut`).
+
 The player stands a pass behind the rungs. His tick `FUN_801D1344` leads actor list `0`, and the
 oscillators `FUN_801DA930` and the ramp pool `FUN_80036D80` follow it on the same list, so the
 floor his settle glides to is the one the pass before left. A placement ticks on list `2`, after

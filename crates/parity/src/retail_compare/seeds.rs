@@ -2373,6 +2373,25 @@ pub fn retail_floor_bobs(ram: &[u8]) -> Vec<legaia_engine_capture::field_seeds::
     bobs
 }
 
+/// Every actor of the windowed static-object list (head `0x8007C36C`), as the
+/// sweep `FUN_801D7B50` seated it.
+pub fn retail_window_actors(
+    ram: &[u8],
+) -> Vec<legaia_engine_capture::field_seeds::WindowActorSeed> {
+    let mut out = Vec::new();
+    let mut p = game_anchors::u32_at(ram, 0x8007_C36C);
+    while (0x8000_0000..0x8020_0000).contains(&p) && out.len() < 0x400 {
+        out.push(legaia_engine_capture::field_seeds::WindowActorSeed {
+            descriptor: game_anchors::u16_at(ram, p + 0x60),
+            x: game_anchors::i16_at(ram, p + 0x14),
+            y: game_anchors::i16_at(ram, p + 0x16),
+            z: game_anchors::i16_at(ram, p + 0x18),
+        });
+        p = game_anchors::u32_at(ram, p);
+    }
+    out
+}
+
 /// A floor-ladder oscillator `steps` of its tick (`0x801DA9B0..0x801DAA34`) back:
 /// `vel` steps toward the rest height off the position it read, then `pos` adds
 /// `vel`, so the position before a step is `pos - vel` and the accel sign is the

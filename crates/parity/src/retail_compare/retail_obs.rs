@@ -515,6 +515,12 @@ pub struct RetailObs {
     /// headless sample writes them as they stand, the image child takes them
     /// back by the display lag.
     pub floor_bobs: Vec<legaia_engine_capture::field_seeds::FloorBobSeed>,
+    /// The sixteen rungs of the live floor ladder (scratchpad `0x1F80035C`).
+    /// Set by [`RetailObs::seat_view_window`].
+    pub floor_ladder: Option<[i16; 16]>,
+    /// The windowed static objects as they stand ([`retail_window_actors`]),
+    /// handed to the image child as `LEGAIA_SEAT_WINDOW_ACTORS`.
+    pub window_actors: Vec<legaia_engine_capture::field_seeds::WindowActorSeed>,
     /// Ambient walkers' live seats ([`retail_walkers`]), handed to the image
     /// child as `LEGAIA_SEAT_WALKERS`.
     pub walkers: Vec<WalkerSeed>,
@@ -1069,6 +1075,12 @@ impl RetailObs {
             },
             floor_bobs: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_floor_bobs(ram)
+            } else {
+                Vec::new()
+            },
+            floor_ladder: None,
+            window_actors: if class == StateClass::Field {
+                retail_window_actors(ram)
             } else {
                 Vec::new()
             },
@@ -1856,6 +1868,12 @@ impl RetailObs {
                 legaia_engine_capture::field_seeds::morph_weights_env(&self.morph_weights),
             ));
         }
+        if let Some(ladder) = &self.floor_ladder {
+            env.push((
+                "LEGAIA_SEAT_FLOOR_LADDER",
+                legaia_engine_capture::field_seeds::floor_ladder_env(ladder),
+            ));
+        }
         if !self.floor_bobs.is_empty() {
             let back = usize::from(self.frame_step())
                 * crate::retail_compare_battle::DISPLAY_LAG_PASSES as usize;
@@ -1867,6 +1885,12 @@ impl RetailObs {
             env.push((
                 "LEGAIA_SEAT_FLOOR_BOBS",
                 legaia_engine_capture::field_seeds::floor_bobs_env(&shown),
+            ));
+        }
+        if !self.window_actors.is_empty() {
+            env.push((
+                "LEGAIA_SEAT_WINDOW_ACTORS",
+                legaia_engine_capture::field_seeds::window_actors_env(&self.window_actors),
             ));
         }
         if !self.walkers.is_empty() {
@@ -2483,6 +2507,11 @@ impl RetailObs {
             .then(|| scratchpad?.get(0x3E8..0x3EC))
             .flatten()
             .map(|b| [b[0] as i8, b[1] as i8, b[2] as i8, b[3] as i8]);
+
+        self.floor_ladder = (self.class == StateClass::Field)
+            .then(|| scratchpad?.get(0x35C..0x37C))
+            .flatten()
+            .map(|b| std::array::from_fn(|k| i16::from_le_bytes([b[k * 2], b[k * 2 + 1]])));
 
         self.region_box = (self.class == StateClass::Field)
             .then(|| scratchpad?.get(0x384..0x388))

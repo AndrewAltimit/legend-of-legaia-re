@@ -277,6 +277,26 @@ A screen behind a conversation or a menu path takes
 gated on the game mode or the sub-screen word, so a shop's lists come from a town
 state and one run. A step that stays unmet ends the run with what it saved.
 
+### Rooms of a scene
+
+A scene with one still has one room compared, and a map holds up to a few dozen
+behind its own doors.
+[`autorun_room_sweep.lua`](../../scripts/pcsx-redux/autorun_room_sweep.lua) goes
+through a list of them from one field state (`LEGAIA_DOORS`,
+`name:src_x:src_z:land_x:land_z` per door) and saves a state with its
+displayed-frame sidecar where each lands. The state is reloaded before every
+door.
+
+- The player is stood a tile beside the door first, for the region's arm of the
+  scene's system record to run. Poked straight onto it from a far region he
+  lands with that region's floor ladder, which no walk brings there: `retona`'s
+  room at `(16, 48)` stood on rungs of `64` units where its own are `32`.
+- A door that does not carry a player standing on it is walked into from each
+  side, with a press. What still refuses him tests a story flag or needs a real
+  approach, and `rooms.log` names it `REFUSED`.
+- A capture whose screen is still black scores no picture. It covers nothing.
+- Runs may take `--turbo`. A still needs no frame timing.
+
 A harvested state is a candidate, not a corpus state, until:
 
 1. its census row (`retail-compare --census` over a scratch manifest naming

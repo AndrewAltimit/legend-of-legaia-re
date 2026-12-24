@@ -957,6 +957,11 @@ pub(super) fn sample_engine(
     menu_subscreen: Option<u8>,
 ) -> EngineObs {
     let world = &mut session.host.world;
+    // The ladder a region's record left installed (`4C 9E`), which a seed that
+    // enters by the scene's own door never runs.
+    if let Some(ladder) = retail.floor_ladder {
+        world.seed_floor_rungs(ladder);
+    }
     // The rungs at the state's own instant ([`retail_floor_bobs`]): the floor
     // reading below measures the model, not how long the seed ran.
     if !retail.floor_bobs.is_empty() {

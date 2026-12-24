@@ -1649,6 +1649,25 @@ impl World {
             .collect()
     }
 
+    /// Capture harness (`LEGAIA_SEAT_FLOOR_LADDER`): write a retail state's
+    /// live floor ladder over the engine's and stand a player the hosts keep
+    /// on the floor on it. A map can hold several, installed a region at a
+    /// time by the records of its doors (`4C 9E`).
+    pub fn seed_floor_rungs(&mut self, ladder: [i16; 16]) {
+        if self.terrain.floor_height_lut == ladder {
+            return;
+        }
+        self.terrain.floor_height_lut = ladder;
+        if self.locomotion.follow_terrain_height
+            && let Some(slot) = self.player_actor_slot
+            && let Some(a) = self.actors.get(usize::from(slot))
+        {
+            let (x, z) = (a.move_state.world_x, a.move_state.world_z);
+            let y = self.sample_field_floor_height(i32::from(x), i32::from(z)) as i16;
+            self.actors[usize::from(slot)].move_state.world_y = y;
+        }
+    }
+
     /// Capture harness (`LEGAIA_SEAT_FLOOR_BOBS`): write a retail state's live
     /// floor-ladder oscillators over the engine's, with each rung they drive,
     /// and stand a player the hosts keep on the floor where the floor now is.
