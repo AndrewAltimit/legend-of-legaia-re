@@ -56,6 +56,10 @@ import lane_guards
 REPO = Path(__file__).resolve().parents[2]
 SET = REPO / "scripts/ci/film-sets/npc-talks.txt"
 CACHE = REPO / "captures/film-retail/npc-talks"
+# Talks `CACHE` holds no recording of: a recorder that opened the walk-region
+# box inside the ground pass left the placement culled, and nobody answered.
+# New recordings go here.
+CACHE_MORE = REPO / "captures/film-retail/npc-talks-region"
 BASELINE = REPO / "scripts/ci/npc-talks-baseline.json"
 MANIFEST = REPO / "scripts/scenarios.toml"
 LIBRARY = REPO / "saves/library"
@@ -382,16 +386,17 @@ def compare(cache, out, label, flat):
     return row
 
 
-def walks(cache, out, label, flat):
+def walks(cache, out, label, flat, talker=False):
     """`{flat: vsyncs apart or None}` for every bystander that walked or
-    turned during a talk: its whole path, pose by pose, on films seated on
-    retail's random words and frame steps."""
+    turned during a talk (and for the one pressed at, with `talker`): its
+    whole path, pose by pose, on films seated on retail's random words and
+    frame steps."""
     rp = read(cache / label / f"{flat}.p.csv")
     rt = actor_tracks([r for r in read(cache / label / f"{flat}.a.csv") if r["flags"] != ""], "vsync")
     et = actor_tracks(read(out / label / f"{flat}.actors.csv"), "tick")
     end = min([rp[-1]["vsync"]] + [r["vsync"] for r in rp if r["mode"] != 3 or r["scene"] != rp[0]["scene"]]) - SETTLE
     return {f: paced(tr, et[f], end) for f, tr in rt.items()
-            if f != flat and f in et and not any(parked(r) for _, r in tr) and len({pose(r)[::2] + pose(r)[3:] for _, r in tr}) > 1}
+            if (talker or f != flat) and f in et and not any(parked(r) for _, r in tr) and len({pose(r)[::2] + pose(r)[3:] for _, r in tr}) > 1}
 
 
 def verdict(r):
@@ -481,7 +486,7 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
     ap.add_argument("--set", default=str(SET))
-    ap.add_argument("--cache", type=Path, default=CACHE)
+    ap.add_argument("--cache", type=Path, help="one cache in place of the two under captures/film-retail")
     ap.add_argument("--baseline", type=Path, default=BASELINE)
     ap.add_argument("--out", type=Path, default=REPO / "target/npc-talks")
     ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
@@ -499,10 +504,12 @@ def main():
         return plan()
     only = [s for s in a.only.split(",") if s]
     todo = [(l, f) for l, f in talks(a.set) if not only or l in only or f"{l}:{f}" in only]
-    cache, out = a.cache.resolve(), a.out.resolve()
+    caches = [c.resolve() for c in ([a.cache] if a.cache else [CACHE, CACHE_MORE])]
+    out = a.out.resolve()
     if a.record:
-        record(todo, cache, a.iso)
-    have = [(l, f) for l, f in todo if (cache / l / f"{f}.poke").is_file()]
+        record([(l, f) for l, f in todo if not any((c / l / f"{f}.poke").is_file() for c in caches)], caches[-1], a.iso)
+    kept = {(l, f): c for l, f in todo for c in reversed(caches) if (c / l / f"{f}.poke").is_file()}
+    have = [t for t in todo if t in kept]
     if not have:
         print("[skip] no recording of the set on this machine")
         return 0
@@ -510,16 +517,16 @@ def main():
     if not a.no_engine:
         lane_guards.require_oracles(exe, "npc-talks")
         with cf.ThreadPoolExecutor(a.jobs) as ex:
-            for err in ex.map(film, [(l, f, cache, out, exe) for l, f in have]):
+            for err in ex.map(film, [(l, f, kept[l, f], out, exe) for l, f in have]):
                 if err:
                     print("[no film]", err)
     if a.walks:
         seated = out / "seat-rand+step"
         if not a.no_engine:
             with cf.ThreadPoolExecutor(a.jobs) as ex:
-                list(ex.map(lambda t: film((*t, cache, seated, exe), SEATS["rand+step"]), have))
+                list(ex.map(lambda t: film((*t, kept[t], seated, exe), SEATS["rand+step"]), have))
         paths = {(l, f, w): d for l, f in have if (seated / l / f"{f}.actors.csv").is_file()
-                 for w, d in walks(cache, seated, l, f).items()}
+                 for w, d in walks(kept[l, f], seated, l, f).items()}
         for (l, f, w), d in sorted(paths.items()):
             if d is None:
                 print(f"{l}:{f}: placement {w} takes another path")
@@ -529,7 +536,7 @@ def main():
     rows = {}
     for l, f in have:
         if (out / l / f"{f}.actors.csv").is_file():
-            rows[f"{l}:{f}"] = compare(cache, out, l, f)
+            rows[f"{l}:{f}"] = compare(kept[l, f], out, l, f)
     apart = [(l, f) for l, f in have if f"{l}:{f}" in rows and verdict(rows[f"{l}:{f}"])]
     for cause, seats in SEATS.items():
         seated = out / f"seat-{cause}"
@@ -537,10 +544,10 @@ def main():
         todo_here = [t for t in apart if "PRESS" not in seats or 0 < abs(raced[t]) <= RACE]
         if not a.no_engine:
             with cf.ThreadPoolExecutor(a.jobs) as ex:
-                list(ex.map(lambda t: film((*t, cache, seated, exe), seats, raced[t] if "PRESS" in seats else 0), todo_here))
+                list(ex.map(lambda t: film((*t, kept[t], seated, exe), seats, raced[t] if "PRESS" in seats else 0), todo_here))
         for l, f in todo_here:
             if (seated / l / f"{f}.actors.csv").is_file():
-                r, still = rows[f"{l}:{f}"], verdict(compare(cache, seated, l, f))
+                r, still = rows[f"{l}:{f}"], verdict(compare(kept[l, f], seated, l, f))
                 # A talk that no longer opens says nothing of the other parts.
                 for k in verdict(r) if "opens" not in still else []:
                     if k not in still:

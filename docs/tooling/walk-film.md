@@ -1268,7 +1268,17 @@ page through the talk. The recorder is
 [`autorun_field_talk_sweep.lua`](../../scripts/pcsx-redux/autorun_field_talk_sweep.lua); it loads the
 state again for every talk, tries each side of the placement in turn, and presses on the vsync after
 the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each
-time. The recordings are kept in `captures/film-retail/npc-talks/`.
+time. The recordings are kept in `captures/film-retail/npc-talks/` and `npc-talks-region/`.
+
+A placement outside the walk region (`0x1F800384..87`) is culled, and the touch probe skips a culled
+actor. The recorder opens the region to the whole map, and it does so from the entry of the pad
+controller `FUN_801D01B0`: the ground pass keeps the low corner in registers while it draws and
+writes it back at its tail (`FUN_801F76F4`), so a write from inside the pass is undone and nobody
+answers.
+
+The listed talks without a recording are placements that stay silent from all four sides. The
+recorder logs each try in `talks.log` with the actor's flags and place, the player's, the camera focus
+and the region.
 
 The recorder moves the player to the touch and the camera's focus with it (`0x80089118` /
 `0x80089120`), and the engine side does the same. A focus left behind draws and prices another view
@@ -1325,6 +1335,26 @@ retail, with the score closing at `512`.
 stops at `B7 0F 87 02` (`0x20D`): it aims a walk at object `15`, that state holds no actor `15`, and
 the dispatcher returns the same PC for a target it cannot find (`0x801DE8B4..0x801DE8DC`), so the talk
 never ends. The engine skips the op and finishes the talk.
+
+### Walkers with the player in their way
+
+[`npc-blocks.py`](../../scripts/ci/npc-blocks.py) stands the player in front of a placement that
+walks, leaves him there while it comes up, and then holds him into it on the pad. Both sides run on
+retail's random words and frame steps. It compares the path of every placement that walked or turned,
+and the player's own, pose by pose: the wait of a blocked walker, the pause a touch cuts short, and the
+way the player slides round a body.
+
+```bash
+scripts/ci/npc-blocks.py                       # every entry of film-sets/npc-blocks.txt
+scripts/ci/npc-blocks.py --only bubu1_field_door_hop:37
+scripts/ci/npc-blocks.py --record --iso DISC   # record what is missing
+scripts/ci/npc-blocks.py --check               # against the baseline
+```
+
+The set holds up to three placements a state, the ones that walk furthest in the talk recordings. The
+recordings are in `captures/film-retail/npc-blocks/`. A film whose first frames have another length
+than retail's draws its random words on other frames, and every wanderer in it then takes another
+path; that is work for the [frame-cost model](#the-frame-cost-gates).
 
 ## The frame-cost gates
 

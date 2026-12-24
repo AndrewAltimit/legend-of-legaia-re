@@ -112,6 +112,11 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("casts/*/parts", "down"),
         ("casts/*", "skip"),
     ],
+    # A walker with the player in its way: the paths that differ fall.
+    "scripts/ci/npc-blocks-baseline.json": [
+        ("films/*/off", "down"),
+        ("films/*", "skip"),
+    ],
     # A battle-end film: its cue, match and image figures and each state's
     # reach, rand and image rise; a state's length gap falls. The retail
     # lengths and cue count belong to the recording.

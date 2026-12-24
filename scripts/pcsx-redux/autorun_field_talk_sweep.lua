@@ -28,6 +28,11 @@
 --                         vsyncs (default 25), for four vsyncs.
 --      LEGAIA_TALK_MAX    vsyncs a talk may run (default 900).
 --      LEGAIA_TALK_TAIL   vsyncs logged past its end (default 90).
+--      LEGAIA_TALK_BLOCK  `1`: no talk. The player is stood once in each
+--                         placement's way, `BLOCK_AHEAD` units along its heading,
+--                         left there, then held into it by the pad
+--                         (scripts/ci/npc-blocks.py). The `poke` file's second
+--                         line is that hold, `A-B:BTN`.
 --
 -- Outputs, per talk that opened: `<flat>.p.csv` (one row a vsync),
 -- `<flat>.a.csv` (a placement's row whenever it changes), `<flat>.poke`
@@ -45,6 +50,7 @@ local GAME_MODE, SCENE, PAGER = 0x8007B83C, 0x8007050C, 0x801F2734
 local FIELD_TICK, FOCUS_X, FOCUS_Z = 0x8003BC08, 0x80089118, 0x80089120
 local POKE_1, POKE_2, PRESS_FROM = 8, 48, 49
 local RING_CURSOR = 0x8007B758 -- the frame pacer's: moves as a game frame opens
+local BLOCK_AHEAD, HOLD_FROM, HOLD_TO, BLOCK_END = 112, 260, 380, 480
 local OPEN_BY = 40 -- vsyncs past the press a talk has to open in
 
 local OUT = env.getenv("LEGAIA_OUT_DIR", "captures/npc-talks")
@@ -53,6 +59,7 @@ local PAGE_AFTER = tonumber(env.getenv("LEGAIA_PAGE_AFTER", "25"))
 local TALK_MAX = tonumber(env.getenv("LEGAIA_TALK_MAX", "900"))
 local TAIL = tonumber(env.getenv("LEGAIA_TALK_TAIL", "90"))
 local SCRATCH = ffi.cast("uint8_t*", PCSX.getScratchPtr())
+local BLOCK = env.getenv("LEGAIA_TALK_BLOCK", "") == "1"
 local TALKS = {}
 for f in string.gmatch(env.getenv("LEGAIA_TALKS", ""), "%d+") do TALKS[#TALKS + 1] = tonumber(f) end
 
@@ -92,6 +99,20 @@ local SIDES = { { 0, -104, 0x800 }, { 104, 0, 0x400 }, { 0, 104, 0x000 }, { -104
 
 local ti, side, v, pokes = 1, 0, nil, {}
 local press, ring
+local WHOLE_MAP = { 0, 0, 0x7F, 0x7F }
+local box_due = false
+local function open_box()
+    for i, b in ipairs(WHOLE_MAP) do SCRATCH[0x384 + i - 1] = b end
+    box_due = true
+end
+-- The ground pass keeps the box's low corner in registers while it draws and
+-- writes it back at its tail (`FUN_801F76F4`), so a poke from a vsync inside
+-- the pass is undone. The pad controller's entry is outside it.
+PROBE_BP = PCSX.addBreakpoint(0x801D01B0, "Exec", 4, "talk box", function()
+    if not box_due then return end
+    for i, b in ipairs(WHOLE_MAP) do SCRATCH[0x384 + i - 1] = b end
+    box_due = false
+end)
 local pf, af, last, opened, closed_at, page_state, stood, scene0
 local held = false
 local function cross(on)
@@ -104,7 +125,7 @@ local function begin()
     if pf then pf:close(); af:close(); pf = nil end
     if ti > #TALKS then log("done"); LOG:close(); PCSX.quit(0); return end
     if not sstate.load(START) then PCSX.quit(1); return end
-    press, ring = nil, nil
+    press, ring, box_due = nil, nil, false
     v, pokes, last, opened, closed_at, page_state, stood, scene0 = 0, {}, {}, nil, nil, 1, 0, nil
     pf = assert(io.open(string.format("%s/%d.p.csv", OUT, TALKS[ti]), "w"))
     pf:write("vsync,x,y,z,heading,clip,talk,pager,mode,scene,rng,step\n")
@@ -134,6 +155,16 @@ local function poke(pl, n)
     write_poke(pl, s16(n + 0x14) + s[1], s16(n + 0x18) + s[2], s[3])
 end
 
+-- Stand the player ahead of the placement, on the axis nearest its heading,
+-- facing it; the button that walks back into it under a camera facing +Z.
+local hold
+local function stand_in_the_way(pl, n)
+    local q = math.floor(((s16(n + 0x26) + 0x200) % 0x1000) / 0x400) % 4
+    local way = ({ [0] = { 0, -1, 0x800, "UP" }, { -1, 0, 0xC00, "RIGHT" }, { 0, 1, 0x000, "DOWN" }, { 1, 0, 0x400, "LEFT" } })[q]
+    hold = way[4]
+    write_poke(pl, s16(n + 0x14) + way[1] * BLOCK_AHEAD, s16(n + 0x18) + way[2] * BLOCK_AHEAD, way[3])
+end
+
 local boot = 0
 local function on_vsync()
     if not v then
@@ -150,16 +181,25 @@ local function on_vsync()
     local pager = mode == 3 and mem.read_u32(PAGER) or 0
     local talk = mode == 3 and mem.in_ram(ctl) and mem.read_u8(ctl + 0x62) or 0
     local engaged = math.floor((mem.read_u32(pl + 0x10) or 0) / 0x80000) % 2 == 1
-    if v == POKE_1 or v == POKE_2 then
+    if BLOCK then
+        if v == POKE_1 then
+            local n = actor(TALKS[ti])
+            if not n then return fail("absent") end
+            stand_in_the_way(pl, n)
+            open_box()
+        end
+        if v == HOLD_FROM then pad.force(pad.BTN[hold]) end
+        if v == HOLD_TO then pad.release(pad.BTN[hold]) end
+    elseif v == POKE_1 or v == POKE_2 then
         local n = actor(TALKS[ti])
         if not n then return fail("absent") end
         poke(pl, n)
         if v == POKE_1 then
-            for i, b in ipairs({ 0, 0, 0x7F, 0x7F }) do SCRATCH[0x384 + i - 1] = b end
+            open_box()
         end
     end
     local cur = mem.read_u32(RING_CURSOR)
-    if not press and v >= PRESS_FROM and ring and cur ~= ring then press = v + 1 end
+    if not BLOCK and not press and v >= PRESS_FROM and ring and cur ~= ring then press = v + 1 end
     ring = cur
     local want = press ~= nil and v >= press and v < press + 4
     if pager ~= page_state then page_state, stood = pager, 0 end
@@ -180,6 +220,15 @@ local function on_vsync()
             s16(n + 0x26), s16(n + 0x5C), s16(n + 0x6A), mem.read_u32(n + 0x10) or 0, s16(n + 0x5A), mem.read_u16(n + 0x9E) or 0)
         if last[f] ~= key then last[f] = key; af:write(string.format("%d,%d,%s\n", v, f, key)) end
     end)
+    if BLOCK then
+        if v < BLOCK_END and mode == 3 and scene() == scene0 then return end
+        if v >= HOLD_FROM and v < HOLD_TO then pad.release(pad.BTN[hold]) end
+        local f = assert(io.open(string.format("%s/%d.poke", OUT, TALKS[ti]), "w"))
+        f:write(string.format("%s\n%d-%d:%s\n%d\n", table.concat(pokes, ","), HOLD_FROM, HOLD_TO, hold, TALKS[ti])); f:close()
+        log(string.format("%d ok block end %d", TALKS[ti], v))
+        ti = ti + 1
+        return begin()
+    end
     if engaged and v > POKE_1 and (not press or v < press) then return fail("engaged before the press") end
     if press and v > press and not opened and engaged then
         -- The actor whose record runs (`+0x10 & 0x100`): the one asked for,
