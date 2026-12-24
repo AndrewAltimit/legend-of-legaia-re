@@ -763,7 +763,7 @@ impl WalkFilm {
         // The anchor prices the seat with the fog sheets the state's pool
         // draws, which the seat itself has not emitted (an installed
         // snapshot carries no quads): a walk over a copy of the pool counts
-        // them, and only the count is kept. Anchored on an empty sheet list,
+        // them, and only its counts are kept. Anchored on an empty sheet list,
         // `retona_field_card_boot`'s `45` sheets had read as a cost rise the
         // moment the first walk drew them.
         // The HUD panel the state's frame builds is part of the measured
@@ -780,9 +780,11 @@ impl WalkFilm {
             let saved = session.host.world.fog.clone();
             session.host.world.fog.pending_dt = 1;
             session.fog_render_tick();
-            let quads = std::mem::take(&mut session.host.world.fog.quads);
-            session.host.world.fog = saved;
-            session.host.world.fog.quads = quads;
+            let drawn = std::mem::replace(&mut session.host.world.fog, saved);
+            let pool = &mut session.host.world.fog;
+            pool.quads = drawn.quads;
+            // The walk's price reads its records and its kept halves.
+            (pool.walked, pool.kept_halves) = (drawn.walked, drawn.kept_halves);
             session.host.world.anchor_field_frame_cost(cost);
         }
         hold_first
