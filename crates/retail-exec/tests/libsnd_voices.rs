@@ -92,12 +92,12 @@ const SPU_BUSY_WORD: u32 = 0x8007_AF38;
 const STACK_TOP: u32 = 0x801F_FF00;
 
 /// The sequence's slot (its owner handle, sub-sequence `0`) and bank.
-const SLOT: u16 = 1;
-const VAB: u16 = 2;
+pub(crate) const SLOT: u16 = 1;
+pub(crate) const VAB: u16 = 2;
 const CUE_OWNER: u16 = 0x21;
 const PROGRAMS: u8 = 4;
 const TONES: u8 = 4;
-const VOICES: usize = 24;
+pub(crate) const VOICES: usize = 24;
 
 fn tone(rng: &mut Rng, vag: i16) -> VagAtr {
     let level = |rng: &mut Rng| {
@@ -158,7 +158,7 @@ fn tone_bytes(t: &VagAtr) -> [u8; 32] {
 /// A random bank, seated in retail's RAM for VAB id [`VAB`] and returned as
 /// the port's. Tone `(p, t)` plays VAG `p * TONES + t + 1`, whose SPU address
 /// sits in the program table's packed address words, as libsnd keeps them.
-fn seat_bank(cpu: &mut Cpu, rng: &mut Rng) -> VabBank {
+pub(crate) fn seat_bank(cpu: &mut Cpu, rng: &mut Rng) -> VabBank {
     let master = [0x7F, 0x7F, 0x40, rng.below(0x80) as u8][rng.below(4) as usize];
     let vags = usize::from(PROGRAMS) * usize::from(TONES);
     let addrs: Vec<u32> = (0..vags).map(|_| 0x1010 + rng.below(0x8000) * 8).collect();
@@ -223,23 +223,23 @@ fn empty_seq() -> Seq {
 
 /// One record of the file both sides stand on.
 #[derive(Clone, Copy)]
-struct Seat {
+pub(crate) struct Seat {
     owner: u16,
     vab: u16,
-    rec: VoiceRecord,
+    pub(crate) rec: VoiceRecord,
 }
 
 impl Seat {
     /// The sequence under test owns the record (a cue's is the port's note
     /// with its stamp stale).
-    fn ours(&self) -> bool {
+    pub(crate) fn ours(&self) -> bool {
         self.vab == VAB && (self.owner == SLOT || self.owner == CUE_OWNER)
     }
 }
 
 /// A random record file: most records the sequence's, programs and keys
 /// drawn narrow so the walks find several.
-fn gen_file(rng: &mut Rng) -> Vec<Seat> {
+pub(crate) fn gen_file(rng: &mut Rng) -> Vec<Seat> {
     gen_file_with(rng, false)
 }
 
@@ -290,7 +290,13 @@ fn gen_file_with(rng: &mut Rng, stale: bool) -> Vec<Seat> {
 
 /// Write the file into retail's records, the sequence record and the shadow
 /// state, and stand the port's sequencer on it.
-fn seat(cpu: &mut Cpu, spu: &Spu, seq: &mut Sequencer, file: &[Seat], chans: &[(u8, u8, u8)]) {
+pub(crate) fn seat(
+    cpu: &mut Cpu,
+    spu: &Spu,
+    seq: &mut Sequencer,
+    file: &[Seat],
+    chans: &[(u8, u8, u8)],
+) {
     cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
     cpu.mem.wr16(MONO, 0);
     seat_tail(cpu, spu, seq, file, chans);
@@ -338,7 +344,7 @@ fn seat_tail(cpu: &mut Cpu, spu: &Spu, seq: &mut Sequencer, file: &[Seat], chans
 }
 
 /// A sequencer on the synthetic bank, whose sequence volume both sides hold.
-fn sequencer(cpu: &mut Cpu, bank: &VabBank, seq_vol: u8) -> Sequencer {
+pub(crate) fn sequencer(cpu: &mut Cpu, bank: &VabBank, seq_vol: u8) -> Sequencer {
     let mut seq = Sequencer::new(empty_seq(), bank.clone());
     seq.set_master_vol(seq_vol);
     cpu.mem.wr16(SEQ_RECORD + 0x58, u16::from(seq_vol));
@@ -346,7 +352,7 @@ fn sequencer(cpu: &mut Cpu, bank: &VabBank, seq_vol: u8) -> Sequencer {
     seq
 }
 
-fn gen_chans(rng: &mut Rng) -> Vec<(u8, u8, u8)> {
+pub(crate) fn gen_chans(rng: &mut Rng) -> Vec<(u8, u8, u8)> {
     (0..4)
         .map(|_| {
             (
@@ -359,7 +365,7 @@ fn gen_chans(rng: &mut Rng) -> Vec<(u8, u8, u8)> {
 }
 
 /// The voices whose dirty byte has any of `bits`.
-fn dirty(cpu: &mut Cpu, bits: u8) -> u32 {
+pub(crate) fn dirty(cpu: &mut Cpu, bits: u8) -> u32 {
     (0..VOICES as u32).fold(0, |m, v| {
         if cpu.mem.rd8(DIRTY + v) & bits != 0 {
             m | 1 << v
@@ -379,7 +385,7 @@ fn held(cpu: &mut Cpu) -> u32 {
     })
 }
 
-fn retail_vol(cpu: &mut Cpu, v: usize) -> (i16, i16) {
+pub(crate) fn retail_vol(cpu: &mut Cpu, v: usize) -> (i16, i16) {
     let at = SHADOW + v as u32 * 0x10;
     (cpu.mem.rd16(at) as i16, cpu.mem.rd16(at + 2) as i16)
 }
@@ -516,7 +522,7 @@ fn the_channel_remix_walk_folds_mono_as_retail_does() {
 /// Whether retail's staged pair and the port's voice volumes sound alike: the
 /// same pair in stereo, or under `mono` retail's folded pair against the
 /// port's, the port folding at the mix.
-fn sounds_as_retail(retail: (i16, i16), port: (i16, i16), mono: bool) -> bool {
+pub(crate) fn sounds_as_retail(retail: (i16, i16), port: (i16, i16), mono: bool) -> bool {
     if mono {
         retail.0 == retail.1 && mono_sound(retail, false) == mono_sound(port, true)
     } else {

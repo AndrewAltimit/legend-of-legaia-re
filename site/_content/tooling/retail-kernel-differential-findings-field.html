@@ -751,6 +751,7 @@
       <tr><td>TMD registrar <code>FUN_800268DC</code>, over every TMD in the raw PROT entries</td><td><code>tmd_register</code></td></tr>
       <tr><td>Sprite arm <code>FUN_8002A5A4</code>, over every mode word</td><td><code>sprite_arm</code></td></tr>
       <tr><td>Back-read loader tick <code>FUN_801F6B24</code></td><td><code>panel_backread</code></td></tr>
+      <tr><td>Teardown sequencer <code>FUN_80025358</code>, with that tick on its field path, to the end of the load</td><td><code>teardown_load</code></td></tr>
       <tr><td>Battle loader <code>FUN_800520F0</code>, the stage overlay it names</td><td></td></tr>
       <tr><td><code>"ME"</code> reader <code>FUN_8002B28C</code> and codec <code>FUN_8002A9CC</code>, over every slot of <code>summon.dat</code> / <code>readef.DAT</code></td><td></td></tr>
       <tr><td>Battle XA seek-ahead</td><td><code>battle_voice</code></td></tr>
@@ -839,6 +840,7 @@
     <li>The blocking wait answers <code>2</code>, where the host answered <code>0</code>.</li>
   </ul>
   <p>The stream load queue <code>FUN_8003DDA0</code>, the overlay loaders <code>FUN_8003EBE4</code> / <code>FUN_8003EC70</code> and the read sync <code>FUN_8005EA84</code> match.</p>
+  <p>The CD-XA stop <code>FUN_8003EE00</code> (<code>field_xa_stop</code>) re-arms the field's battle pre-stage, or parks its loader while the mode switch is off <code>0</code>, only in game mode <code>3</code> (<code>0x8003EE30</code>). The port did so in every mode, so a voice line that ended after a fight had begun restarted the loader under it.</p>
     </div>
   </details>
   <div class="knob"><h3 id="lzs-decoder">LZS decoder</h3><p class="knob-what"><code>FUN_8001A55C</code> matches over every container section on the disc and both packers.</p></div>
@@ -867,6 +869,11 @@
     <li>The slide's cached pair is read back through the set <code>FUN_80067E9C</code>, which clamps each side to <code>0x7F</code>. The port cached the unclamped commit.</li>
     <li>The ascending fast arm's ceiling test is a 32-bit sum. The port wrapped a halfword.</li>
   </ul>
+  <p>The transport calls run on one score, one position in it and one voice file (<code>seq_transport</code>), and match:</p>
+  <ul class="bullets">
+    <li>The replay <code>FUN_800628F0</code> moves the cursor. It leaves the pending wait, the tempo, the channels and every sounding note as they were.</li>
+    <li>The stop <code>FUN_800641EC</code>, under the source stop <code>FUN_800266E0</code>, puts the record back to its start, with the header's tempo and the sixteen channels at rest, and leaves no voice of the score sounding.</li>
+  </ul>
     </div>
   </details>
   <details class="knob">
@@ -881,6 +888,7 @@
     <div class="knob-body">
   <p>A track change silences the outgoing score. After the stop keys the notes off, <code>SsSeqClose</code> <code>FUN_80061D18</code> opens with the sequence-volume walk at level <code>0</code> (<code>0x80061D38</code>), so every voice that the score holds, a release tail included, is at <code>(0, 0)</code> by the next flush. The port only keyed off and let the tails sound under the next track.</p>
   <p>In its closed-bank case the volume walk uses the bank last selected, because <code>FUN_80068B98</code>'s <code>-1</code> is ignored. Every such voice in the save-state corpus sits in the Muscle Dome with its envelope at zero.</p>
+  <p>The field init's voice reset <code>FUN_80064BD0</code> silences all 24 voices and gives up their records, so the next score adopts no tail. The port's close behind the ramp matches (<code>seq_transport</code>).</p>
     </div>
   </details>
 </section>

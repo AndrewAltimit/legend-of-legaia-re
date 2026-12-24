@@ -389,11 +389,19 @@ impl World {
     /// (`_DAT_8007BA3C`). So the reads of the party's battle files start over
     /// behind every voice line, and a seek-ahead waits for the one it meets:
     /// `garmel`'s record 14 holds its second line's seek nine passes, the
-    /// first one's stop `307` vsyncs behind it.
+    /// first one's stop `307` vsyncs behind it. A line that ends after the
+    /// field has handed over to a fight, a menu, a movie or a minigame leaves
+    /// the pre-stage alone (game mode `3`, `0x8003EE30`).
     ///
     /// PORT: FUN_8003EE00 (`0x8003EE1C..0x8003EE68`)
     fn stop_field_xa(&mut self) {
-        if !self.toggles.field_battle_prestage {
+        use legaia_engine_mode::mode::GameMode;
+        // The overworld runs under the field's own mode.
+        let in_field = matches!(
+            GameMode::for_scene_mode(self.mode),
+            None | Some(GameMode::MainMode | GameMode::MapdispMode)
+        );
+        if !in_field || !self.toggles.field_battle_prestage {
             return;
         }
         if self.dialog.mode_switch.target == 0 {
@@ -411,6 +419,14 @@ impl World {
         self.audio.field_xa_busy_frames = self.audio.field_xa_busy_frames.saturating_sub(1);
         self.audio.field_xa_seek_settle = self.audio.field_xa_seek_settle.saturating_sub(1);
         self.audio.field_xa_seek_left = self.audio.field_xa_seek_left.saturating_sub(263);
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// One vsync of the modelled drive alone, the one-shot's stop included.
+    pub fn drive_field_xa_vsync(&mut self) {
+        self.tick_field_xa_busy();
     }
 }
 

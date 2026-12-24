@@ -146,6 +146,18 @@ pub struct PumpClock {
     header_tempo: bool,
 }
 
+impl PumpClock {
+    /// The clock of a score whose last tempo came from a tempo meta: `wait`
+    /// tenths of a tick to its next event, at `tempo_us_per_qn`.
+    pub fn at(wait: i64, tempo_us_per_qn: u32) -> Self {
+        Self {
+            wait: Some(wait),
+            tempo_us_per_qn,
+            header_tempo: false,
+        }
+    }
+}
+
 /// The voice records a closed sequence leaves on its slot
 /// ([`Sequencer::tail_records`], [`Sequencer::adopt_tail_records`]).
 #[derive(Debug, Clone, Copy)]

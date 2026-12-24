@@ -63,6 +63,7 @@ module's own seat-arm stores taken as the arm's.
 | TMD registrar `FUN_800268DC`, over every TMD in the raw PROT entries | `tmd_register` |
 | Sprite arm `FUN_8002A5A4`, over every mode word | `sprite_arm` |
 | Back-read loader tick `FUN_801F6B24` | `panel_backread` |
+| Teardown sequencer `FUN_80025358`, with that tick on its field path, to the end of the load | `teardown_load` |
 | Battle loader `FUN_800520F0`, the stage overlay it names | |
 | `"ME"` reader `FUN_8002B28C` and codec `FUN_8002A9CC`, over every slot of `summon.dat` / `readef.DAT` | |
 | Battle XA seek-ahead | `battle_voice` |
@@ -163,6 +164,10 @@ The DMA primitives showed three defects in the offline host, which only tests bu
 
 The stream load queue `FUN_8003DDA0`, the overlay loaders `FUN_8003EBE4` / `FUN_8003EC70` and the
 read sync `FUN_8005EA84` match.
+
+The CD-XA stop `FUN_8003EE00` (`field_xa_stop`) re-arms the field's battle pre-stage, or parks its
+loader while the mode switch is off `0`, only in game mode `3` (`0x8003EE30`). The port did so in
+every mode, so a voice line that ended after a fight had begun restarted the loader under it.
 
 ### LZS decoder
 
