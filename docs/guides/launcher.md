@@ -11,6 +11,7 @@ your saves, and starts the game.
 | Button | Does |
 |---|---|
 | *Play* | [Starts the game](#starting-the-game) at its title screen |
+| *Resume game* and *Title screen* | Take the place of *Play* when a game [stopped before you quit it](troubleshooting.md#continue-where-you-were), or a session file is waiting. The first goes on with that game, the second opens the title and keeps it |
 | *Play online* | Starts the game at the [multiplayer screen](playing-online.md) |
 | *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
 | *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |

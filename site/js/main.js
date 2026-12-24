@@ -97,6 +97,12 @@
     silence: ['sound'], opening: ['intro'], fmv: ['movie'], video: ['movie'], iso: ['disc', 'image'], rom: ['disc'], cd: ['disc'],
     song: ['music'], soundtrack: ['music'], subtitle: ['translation'], language: ['translation'], enemy: ['monster'],
     battle: ['fight'], make: ['packs'], create: ['make', 'packs'], build: ['make', 'packs'], level: ['levels'], texture: ['tim'], model: ['tmd'], camera: ['orbit'],
+    multiplayer: ['online'], coop: ['online'], netplay: ['online'], steamdeck: ['steam', 'linux'], mac: ['macos'],
+    iphone: ['phone', 'browser'], ipad: ['tablet', 'browser'], ios: ['iphone', 'browser'], mobile: ['phone', 'android'],
+    xbox: ['controller'], playstation: ['ps1'], dualshock: ['controller'], dualsense: ['controller'], ps4: ['controller'], ps5: ['controller'],
+    forward: ['speed'], fast: ['speed'], turbo: ['speed'], faster: ['speed'], hard: ['difficulty'], easy: ['difficulty'], easier: ['difficulty'], harder: ['difficulty'],
+    money: ['gold'], lag: ['slow'], laggy: ['slow'], stutter: ['slow'], dash: ['run', 'action'], sprint: ['run'], limit: ['length', 'budget'],
+    undub: ['japanese'], legal: ['disc', 'copy'], install: ['download'], unlock: ['open'], discord: ['issue'], contact: ['issue'], rate: ['chance'],
     fail: ['error'], fails: ['error'], turn: ['round'], turns: ['rounds'],
     accurate: ['accuracy', 'measuring', 'verification'], faithful: ['accuracy', 'measuring'], measured: ['measuring', 'verification'],
   };
@@ -152,6 +158,7 @@
       /* The words of an entry are cut once and kept with it. */
       const f = e._words || (e._words = {
         title: searchWords(e.title + ' ' + (e.alt || '')), section: searchWords(e.section), snippet: searchWords(e.snippet),
+        more: e.more ? e.more.split(' ') : [],
       });
       let sum = 0;
       let met = 0;
@@ -164,7 +171,7 @@
           return h;
         };
         const title = field(f.title);
-        const best = Math.max(10 * title, 5 * field(f.section), 3 * field(f.snippet));
+        const best = Math.max(10 * title, 5 * field(f.section), 3 * field(f.snippet), 1.5 * field(f.more));
         const w = SEARCH_WEAK.has(t.w) ? 0.4 : 1;
         if (best > 0) met += w;
         if (title > 0.5) titled++;
@@ -174,12 +181,13 @@
       if (met < 0.6 * weight) continue;
       let s = sum / weight * Math.pow(met / weight, 2);
       const title = (e.title || '').toLowerCase();
-      if (title === phrase || (e.alt || '').toLowerCase() === phrase) s += e.anchor ? 5 : 12;
-      else if (phrase.length > 3 && title.includes(phrase)) s += 4;
+      if (title === phrase || (e.alt || '').toLowerCase().split(', ').includes(phrase)) s += e.anchor ? 5 : 12;
+      else if (phrase.length > 3 && (title.includes(phrase) || (e.alt || '').toLowerCase().includes(phrase))) s += 4;
       else if (phrase.length > 3 && (e.snippet || '').toLowerCase().includes(phrase)) s += 1.5;
       if (titled === terms.length) s += 4 * Math.min(1, terms.length / Math.max(1, searchWords(e.title).filter(w => !SEARCH_STOP.has(w)).length));
-      if (!e.anchor) s += titled ? 4 : 0.5; /* the page before a section of it */
-      s += 2 * (e.rank || 0);
+      const rank = e.rank || 0;
+      if (!e.anchor) s += titled ? (rank < 0 ? 1.5 : 4) : 0.5; /* the page before a section of it */
+      s += 2.5 * rank;
       if (problem && /^guides\/(troubleshooting|faq)/.test(e.href)) s += 5;
       scored.push({ e, s });
     }

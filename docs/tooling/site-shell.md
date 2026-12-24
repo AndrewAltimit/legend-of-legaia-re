@@ -289,10 +289,16 @@ its other forms ("translate", "translating") and the start of a longer word, and
 `SEARCH_ALIASES` holds the words a player uses where the pages say another
 ("infinite" for "endless"). A match in the title counts most, then the page's
 name, then the first 200 characters of the section. An entry needs six tenths of
-the words. Among equals, the page comes before its sections, a page a player
+the words. The entries of the pages a player opens also carry `more`, the words of
+the section past those characters, which count half as much. Among equals, the page comes before its sections, a page a player
 opens before a technical one, and a companion page after its subject; the last
 two are the entry's `rank`, set by `_gen.py` from `NAV`. A query about something
 that does not work prefers the troubleshooting page and the FAQ.
+
+Words a reader would type that a heading does not have go in `data-search` on the
+`h1` to `h4`, comma-separated: `<h3 id="casts" data-search="fast forward, turbo">`.
+They are searched as part of the title, and a query equal to one of them counts as
+the title itself. They are not shown, so the text under the heading must answer them.
 
 A query that is a RAM address in any spelling (`0x801E295C`, `FUN_801e295c`,
 `801E295C`) lists every section that names it, from `address-index.json`, which

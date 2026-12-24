@@ -11,6 +11,9 @@
   <p>You need a disc image of your own copy of <em>Legend of Legaia</em> for the PlayStation: a raw <code>.bin</code> file with every sector whole (Mode&nbsp;2/2352). The desktop apps also accept the matching <code>.cue</code> sheet; the browser page takes the <code>.bin</code>. The port includes no data, music or program code from the game. It reads your disc image on your own machine and uploads nothing.</p>
   <p>The port is built and measured against the USA release (<code>SCUS-94254</code>). The French, German, Italian and Spanish discs also play, as an experiment (<a href="#pal-disc">details</a>). The ROM patcher, the randomizer, translations and mods need the USA disc.</p>
 
+  <h3 id="get-disc" data-search="where to get the ROM, ISO, is it legal">Can I download the disc image?</h3>
+  <p>Not from this project. The game belongs to Sony, so the site and the releases contain none of it, and the project does not say where to find a copy. Use a disc that you own and make the image from it, as below.</p>
+
   <h3 id="no-image">I have the CD but no image file. How do I make one?</h3>
   <p>With a PC and a CD or DVD drive: ImgBurn's <em>Create image file from disc</em> on Windows, or <code>cdrdao read-cd --read-raw</code> on Linux and macOS. The steps are in <a href="desktop-apps.html#disc-image">Making a disc image</a>.</p>
 
@@ -132,8 +135,13 @@
   </table>
   <p>You can plug it in at any time, and the game shows <em>Controller connected</em>. A browser detects a controller only after you press a button on it. If the browser does not recognise the model, the buttons may be in the wrong places; set them in Key Config. On a phone or tablet, the play page shows a <a href="playing-and-viewing.html#touch">touch pad</a>.</p>
 
-  <h3 id="android">Does it run on a phone or a handheld?</h3>
+  <h3 id="android" data-search="iPhone, iPad, iOS, Steam Deck, tablet">Does it run on a phone or a handheld?</h3>
   <p>Yes. The Android app (<code>android-arm64.apk</code> on the release page) runs on arm64 phones, tablets and handhelds with Android 14 or later. It supports touch controls, built-in buttons and Bluetooth controllers. See the <a href="android.html">Android guide</a>.</p>
+  <p>There is no iPhone or iPad app. The play page has a touch pad for phones and tablets, but it has not been tested on an iPhone or iPad.</p>
+  <p>For a Steam Deck or another handheld PC, use the desktop archive for its system: the Linux x86_64 one for SteamOS, started from the desktop mode. This has not been tested on a Steam Deck either.</p>
+
+  <h3 id="which-browser">Which browser does the play page need?</h3>
+  <p>One with WebGL&nbsp;2 and hardware acceleration turned on, such as a current Chrome, Edge or Firefox. If the picture cannot start, the page says so and lists what to check. VR needs a browser with WebXR, such as Chrome or Edge on a PC. The page keeps the whole disc image in the browser's storage, so it needs about 470&nbsp;MB there.</p>
 
   <h3 id="keys">Which key is which button?</h3>
   <table>
@@ -152,7 +160,7 @@
   </table>
   <p>To change the keys and buttons, use <em>Key Config</em> (press Select on the pause menu's Options screen) or the launcher's <em>Controls</em> page. The mouse moves the camera: drag to turn it, use the wheel to zoom, and double-click to reset it.</p>
 
-  <h3 id="run">How do I run?</h3>
+  <h3 id="run" data-search="run, sprint">How do I run?</h3>
   <p>Hold Cross, Square or R1 while you walk. To run all the time, change <em>Field Move</em> on the pause menu's Options screen; the same buttons then make you walk.</p>
 
   <h3 id="pause-menu">How do I open the menu?</h3>
@@ -277,7 +285,7 @@
   <h3 id="no-sound">Why does the play page have no sound?</h3>
   <p>Browsers allow sound only after you click or press a key on the page. Also check the page's volume slider and <kbd>F2</kbd> (mute).</p>
 
-  <h3 id="slow-desktop">Why is the desktop game slow?</h3>
+  <h3 id="slow-desktop" data-search="fps, lag, stutter, performance">Why is the desktop game slow?</h3>
   <p>If the graphics card cannot keep up, the game turns its heaviest effects down after a few seconds: first ambient occlusion, then the number of lines it draws, then lamp shadows. A line at the bottom of the picture says so. It lasts until you close the game, and your settings are not changed. <em>Automatic quality</em> in the settings (<kbd>F12</kbd>) shows what is turned down and the name of the graphics card in use; turn it off to have everything back.</p>
   <p>On a laptop with two graphics chips the game asks for the faster one. Windows can overrule that under <em>Settings &gt; System &gt; Display &gt; Graphics</em>: add <code>legaia-engine.exe</code> there and pick <em>High performance</em>. If it is still slow, turn <em>Ambient occlusion</em> off, lower <em>Resolution</em> in the game's settings (<kbd>F12</kbd>), or turn on <em>PlayStation pixel look</em>, which draws the original 320&times;240 picture. To save battery, start the game with <code>LEGAIA_GPU=low</code> set and it uses the slower chip.</p>
 

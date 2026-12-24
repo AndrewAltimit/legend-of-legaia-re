@@ -1,6 +1,6 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; translating</div>
-  <h1>Translating the game</h1>
+  <h1 data-search="translate, how to translate">Translating the game</h1>
   <p class="lede">How to translate the game's text from your own USA disc and play the result. You edit one text file and need no programming. You can work in the browser or on the command line. The <a href="../tooling/translation.html">translation reference</a> has the technical details.</p>
 </header>
 
@@ -10,7 +10,7 @@
     <li>A disc image of your own <strong>USA</strong> copy (<code>SCUS-94254</code>): a <code>.bin</code> file (Mode 2/2352) or its <code>.cue</code> sheet. A translation does not apply to the European or Japanese discs, but you can <em>export</em> those to read their text beside yours. A Japanese export gives the original dialog as readable text.</li>
     <li>The <a href="../tooling/rom-patcher.html">ROM patcher page</a>, which runs in your browser and uploads nothing, or the <code>legaia-patcher</code> program from a release (<a href="getting-started.html">getting started</a>).</li>
     <li>For editing outside the browser, a text editor that saves UTF-8, such as Notepad++, VS Code, Kate, or TextEdit in plain-text mode.</li>
-    <li>An emulator to play the result.</li>
+    <li>Something to play it in: the port (desktop or browser), which takes the pack file itself, or an emulator, which needs a patched disc.</li>
   </ul>
 </section>
 
@@ -42,7 +42,7 @@
   <h2>Translating in the browser</h2>
   <p>Use the <a href="../tooling/rom-patcher.html">ROM patcher page</a> to export, check and apply the pack.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 860 150" role="img" aria-label="Translation loop: export a starter pack from your disc, edit translations in a text editor or the workbench, check against your disc, fix skipped lines and check again, then patch and download, and make a shareable pack">
+    <svg viewBox="0 0 860 150" role="img" aria-label="Translation loop: export a starter pack from your disc, edit translations in a text editor or the workbench, check against your disc, fix skipped lines and check again, then play it in the port or on a patched disc, and make a shareable pack">
       <defs><marker id="tr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="20" width="150" height="56" rx="5"/>
       <text class="dg-label" x="85" y="44">Export</text><text class="dg-sub" x="85" y="62">working pack</text>
@@ -51,7 +51,7 @@
       <rect class="dg-node-accent" x="360" y="20" width="150" height="56" rx="5"/>
       <text class="dg-label" x="435" y="44">Check</text><text class="dg-sub" x="435" y="62">nothing written</text>
       <rect class="dg-node" x="535" y="20" width="150" height="56" rx="5"/>
-      <text class="dg-label" x="610" y="44">Patch</text><text class="dg-sub" x="610" y="62">disc for your play</text>
+      <text class="dg-label" x="610" y="44">Play</text><text class="dg-sub" x="610" y="62">in the port, or patched</text>
       <rect class="dg-node-ok" x="710" y="20" width="140" height="56" rx="5"/>
       <text class="dg-label" x="780" y="44">Share</text><text class="dg-sub" x="780" y="62">pack, no English</text>
       <path class="dg-edge" d="M160 48 L183 48" marker-end="url(#tr-arrow)"/>
@@ -70,7 +70,7 @@
     <li>Set <em>Language</em> to <em>Import my own pack (.yaml)</em> and choose your file.</li>
     <li>Press <em>Check pack against my disc</em>. The page tries the import without writing anything, and reports for each section how many lines fit and why the others do not.</li>
     <li>If lines were skipped, <em>Download skipped lines (.csv)</em> lists each one with its <code>key</code>, a <code>reason</code> and the full <code>message</code>. Correct them and check again (<a href="#stayed-english">messages</a>).</li>
-    <li>Press <em>Patch &amp; download</em> to make a patched disc for your own use. You can add randomizer options, and <em>Give translated dialog more room</em> if scenes are too full (<a href="#more-room">details</a>).</li>
+    <li>Play it. In the port, drop the <code>.yaml</code> on the launcher or on the <a href="../play.html">play page</a> (<a href="#testing">testing</a>). For an emulator, press <em>Patch &amp; download</em> to make a patched disc for your own use. You can add randomizer options, and <em>Give translated dialog more room</em> if scenes are too full (<a href="#more-room">details</a>).</li>
     <li>To share your work, press <em>Make a shareable pack (.yaml, no English)</em>.</li>
   </ol>
   <h3 id="workbench">The translation workbench</h3>
@@ -92,7 +92,7 @@
     <li><em>Space and budgets</em> shows the room left in each section, name table, menu and scene. Click a row to list its lines.</li>
     <li><em>Check against my disc</em> runs the full check.</li>
   </ul>
-  <p>The browser saves your edits as you type, and the page offers to continue them next time. Download the working pack to keep a copy. To make a patched disc, load your pack on the ROM patcher page.</p>
+  <p>The browser saves your edits as you type, and the page offers to continue them next time. Download the working pack to keep a copy. To try it in the port, drop that file on the launcher or the play page; to make a patched disc, load it on the ROM patcher page.</p>
 </section>
 
 <section class="doc-section" id="cli">
@@ -216,7 +216,9 @@
 <section class="doc-section" id="testing">
   <h2>Testing your translation</h2>
   <ul class="bullets">
-    <li>Start the patched disc from the beginning or from a memory-card save. An emulator save state contains the text of the disc it was made on, so it shows the old text, or fails if the disc's layout changed.</li>
+    <li>The quickest way is the port. Drop the pack's <code>.yaml</code> on the desktop launcher or on the <a href="../play.html">play page</a>. It takes a working pack, finished or not, and says how many lines stay in English. The F12 panel's <a href="playing-and-viewing-options.html#panel-scenes"><em>Scenes</em> page</a> then goes straight to the scene you are working on. After an edit, drop the file again.</li>
+    <li>The port applies a pack without <em>Give translated dialog more room</em>. To test with that option, choose the patched <code>.bin</code> as your disc.</li>
+    <li>In an emulator, start the patched disc from the beginning or from a memory-card save. An emulator save state contains the text of the disc it was made on, so it shows the old text, or fails if the disc's layout changed.</li>
     <li>Read the lines of a scene together. A text box shows up to three lines, and consecutive entries in the pack are consecutive rows of the same box.</li>
     <li>Look at lists and menus, where long names can run into the next column.</li>
     <li>Keep your original image. The tools never change it.</li>

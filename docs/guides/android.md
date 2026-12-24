@@ -14,7 +14,7 @@ game data.
   builds](../reference/pal-builds.md#supported-features)). Put it where the system's
   file picker can reach it, such as the Download folder, an SD card, a USB
   stick or a cloud folder.
-- Free space of about twice the disc's size. The app's copy takes 450 MB, and
+- Free space of about twice the disc's size. The app's copy takes about 470 MB, and
   copying needs some room as well.
 
 ## Installing
