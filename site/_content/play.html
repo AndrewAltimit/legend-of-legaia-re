@@ -743,7 +743,7 @@ div.play-vis-head { cursor: default; }
       <button class="play-dock-btn" type="button" data-panel="saves" aria-expanded="false" aria-controls="play-saves-card"
               title="Export the running session, or import a .lgsf / memory-card save.">Saves</button>
       <button class="play-dock-btn" type="button" data-panel="expansion" aria-expanded="false" aria-controls="play-expansion-card"
-              title="Your mods: install and enable an expansion pack (experimental, incomplete), or play a disc patch (.ppf). Dropping either anywhere on the page works too.">Mods</button>
+              title="Your mods: install and enable an expansion pack (experimental, incomplete), play in another language, or play a disc patch. Dropping a file anywhere on the page works too.">Mods</button>
       <button class="play-dock-btn" type="button" data-panel="keys" aria-expanded="false" aria-controls="play-keys-card"
               title="The keyboard and controller bindings, the stick dead zone and the key reset.">Controls</button>
     </div>
@@ -783,15 +783,26 @@ div.play-vis-head { cursor: default; }
                   title="Leave the running game for the title card, where New Game and Continue play with the pack now enabled (or with none).">Back to title</button>
         </div>
         <div class="play-save-status" id="expansion-status" aria-live="polite">Load a disc first. Off by default. Expansion packs are experimental and incomplete: enabling one adds its maps and custom game modes to the Scenes list, and New Game and Continue play with it.</div>
-        <h4>Disc patch</h4>
-        <label class="play-save-import">Play a disc patch (.ppf: a randomizer seed, a translation, a texture edit)
-          <input type="file" id="disc-patch-import" accept=".ppf">
+        <h4>Language or disc patch</h4>
+        <label class="play-save-import">Language
+          <select id="play-language" title="Community translations, put over your USA disc while you play. Nothing is written.">
+            <option value="">Your disc's own</option>
+            <option value="de">Deutsch</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="it">Italiano</option>
+            <option value="pl">Polski</option>
+            <option value="pt-BR">Português do Brasil</option>
+          </select>
+        </label>
+        <label class="play-save-import">Play a patch file (.ppf or .xdelta: a translation, a randomizer seed; or a language pack, .yaml)
+          <input type="file" id="disc-patch-import" accept=".ppf,.xdelta,.xdelta3,.vcdiff,.yaml,.yml">
         </label>
         <div class="play-btn-row">
           <button id="disc-patch-remove" type="button" disabled
                   title="Play your disc without the patch again (the disc reloads).">Remove patch</button>
         </div>
-        <div class="play-save-status" id="disc-patch-status" aria-live="polite">No patch. A patch is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
+        <div class="play-save-status" id="disc-patch-status" aria-live="polite">None. It is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
       </div>
 
       <div class="play-card play-keys-card" id="play-keys-card" data-panel="keys" hidden>
@@ -2126,22 +2137,29 @@ div.play-vis-head { cursor: default; }
       : null;
     baseDisc = file;
     const blob = file instanceof Blob ? file : file && file.blob;
-    if (!discPatch || !window.LegaiaDiscPatch) return loadDisc(file);
+    /* Another patch, or none, may be chosen while this one is applied. */
+    const own = discPatch;
+    if (!own || !window.LegaiaDiscPatch) return loadDisc(file);
     if (!(blob instanceof Blob)) {
-      discPatchMsg(`${discPatch.name} was not applied: this disc source cannot take a patch.`, true);
+      discPatchMsg(`${own.name} was not applied: this disc source cannot take a patch.`, true);
       return loadDisc(file);
     }
-    statusEl.textContent = `Applying ${discPatch.name}…`;
-    let patched;
+    statusEl.textContent = `Applying ${own.name}…`;
+    let patched, note;
     try {
-      patched = await window.LegaiaDiscPatch.apply(blob, discPatch.patch);
+      ({ blob: patched, note } = await window.LegaiaDiscPatch.apply(blob, own.patch, (pct) => {
+        statusEl.textContent = `Applying ${own.name}… ${pct}%`;
+      }));
     } catch (e) {
-      discPatchMsg(`${discPatch.name} was not applied: ${e && e.message ? e.message : e}`, true);
+      if (discPatch !== own) return undefined;
+      discPatchMsg(`${own.name} was not applied: ${e && e.message ? e.message : e}`, true);
       discPatch = null;
+      statusEl.textContent = '';
       renderModsLine();
       return loadDisc(file);
     }
-    discPatchMsg(`Playing with ${discPatch.name}${discPatch.patch.description ? ` (${discPatch.patch.description})` : ''}, laid over ${file.name || 'your disc'}. Remove patch goes back to the disc as it is.`);
+    if (discPatch !== own) return undefined;
+    discPatchMsg(`Playing with ${own.name}${own.patch.description ? ` (${own.patch.description})` : ''}, laid over ${file.name || 'your disc'}. ${note ? `${note} ` : ''}Remove patch goes back to the disc as it is.`);
     return loadDisc(new File([patched], file.name || 'disc.bin'));
   }
 
@@ -2595,6 +2613,7 @@ div.play-vis-head { cursor: default; }
   const discPatchInput = document.getElementById('disc-patch-import');
   const discPatchRemove = document.getElementById('disc-patch-remove');
   const discPatchStatus = document.getElementById('disc-patch-status');
+  const languageSelect = document.getElementById('play-language');
   const modsLine = document.getElementById('play-mods-line');
 
   function discPatchMsg(text, bad) {
@@ -2612,24 +2631,28 @@ div.play-vis-head { cursor: default; }
     if (discPatch) parts.push(`disc patch ${discPatch.name}`);
     modsLine.textContent = parts.length ? `Active: ${parts.join(' + ')}.` : 'No mods: the game as it shipped.';
     discPatchRemove.disabled = !discPatch;
+    languageSelect.value = discPatch ? discPatch.language : '';
   }
   window.__playRenderModsLine = renderModsLine;
 
   /* A patch picked or dropped: parse it, then reload the disc under it when
    * one is up (asking first if a game is running). */
-  async function setDiscPatch(bytes, name) {
+  async function setDiscPatch(bytes, name, language) {
+    const file = language ? `${language}.yaml` : name;
     let patch;
     try {
-      patch = window.LegaiaDiscPatch.parse(bytes);
+      patch = window.LegaiaDiscPatch.read(file, bytes);
     } catch (e) {
-      discPatchMsg(`${name} is not a disc patch this page can play: ${e && e.message ? e.message : e}`, true);
+      discPatchMsg(`${name} was not applied: ${e && e.message ? e.message : e}.`, true);
+      renderModsLine();
       return;
     }
     if (baseDisc && view && !window.confirm(`Restart on your disc with ${name}? The running game ends (export a save first to keep it).`)) {
       discPatchMsg(`${name} was not applied.`);
+      renderModsLine();
       return;
     }
-    discPatch = { name, patch };
+    discPatch = { name, patch, language: language || '' };
     renderModsLine();
     if (baseDisc) {
       await load(baseDisc);
@@ -2644,15 +2667,36 @@ div.play-vis-head { cursor: default; }
     if (f) await setDiscPatch(new Uint8Array(await f.arrayBuffer()), f.name);
   });
 
-  discPatchRemove.addEventListener('click', async () => {
+  /* A language off the list: the same pack the ROM patcher page offers. */
+  languageSelect.addEventListener('change', async () => {
+    const code = languageSelect.value;
+    if (!code) { await removeDiscPatch(); return; }
+    const name = languageSelect.selectedOptions[0].textContent;
+    discPatchMsg(`Fetching ${name}…`);
+    let bytes;
+    try {
+      const res = await fetch(new URL(`lang/${code}.yaml`, document.baseURI));
+      if (!res.ok) throw new Error(`the server answered ${res.status}`);
+      bytes = new Uint8Array(await res.arrayBuffer());
+    } catch (e) {
+      discPatchMsg(`${name} did not load: ${e && e.message ? e.message : e}.`, true);
+      renderModsLine();
+      return;
+    }
+    await setDiscPatch(bytes, name, code);
+  });
+
+  discPatchRemove.addEventListener('click', () => removeDiscPatch());
+
+  async function removeDiscPatch() {
     if (!discPatch) return;
-    if (baseDisc && view && !window.confirm('Restart on your disc without the patch? The running game ends (export a save first to keep it).')) return;
+    if (baseDisc && view && !window.confirm('Restart on your disc without the patch? The running game ends (export a save first to keep it).')) { renderModsLine(); return; }
     const name = discPatch.name;
     discPatch = null;
     renderModsLine();
     discPatchMsg(`Removed ${name}: the disc as it is.`);
     if (baseDisc) await load(baseDisc);
-  });
+  }
 
   /* Drop a mod, a save or a disc anywhere on the page: routed by what it
    * is, as the launcher routes a drop on its window. The expansion card's

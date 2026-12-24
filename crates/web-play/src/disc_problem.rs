@@ -50,8 +50,7 @@ pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
         return Some(
             d.to_string()
                 .replace(", or the .cue beside it", "")
-                .replace("the .bin or .cue inside", "the .bin inside")
-                .replace("the disc's .bin or .cue", "the disc's .bin"),
+                .replace("the .bin, .cue or patch", "the .bin or patch"),
         );
     }
     let files = walk_iso_source(head);

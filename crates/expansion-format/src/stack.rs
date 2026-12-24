@@ -349,6 +349,13 @@ fn merge(members: &[Member], ids: &BTreeSet<String>, report: &mut StackReport) -
                     out.insert(path.clone(), bytes);
                 }
                 Some(_) if out.get(path) == Some(&bytes) => {}
+                // The set shows the first pack's cover, so another pack's is
+                // no content, and nearly every pack names its own the same.
+                Some(_) if m.manifest.cover.as_ref() == Some(path) => {}
+                Some(&j) if j > 0 && members[j].manifest.cover.as_ref() == Some(path) => {
+                    file_owner.insert(path.clone(), k);
+                    out.insert(path.clone(), bytes);
+                }
                 Some(&j) => {
                     let (earlier, later) = (&members[j].manifest, &m.manifest);
                     if requires(later, &earlier.id) {
@@ -849,6 +856,21 @@ mod tests {
         assert_eq!(m.id, "base");
         assert_eq!(m.name, "base pack + addon pack");
         assert!(m.requires.is_empty());
+    }
+
+    /// Two packs with a cover each play together, under the first's.
+    #[test]
+    fn covers_do_not_clash() {
+        let with_cover = |id: &str, art: &str| {
+            pack(
+                id,
+                "cover = \"assets/cover.png\"\n",
+                &[("assets/cover.png", art)],
+            )
+        };
+        let (out, r) = compose(vec![with_cover("a", "one"), with_cover("b", "two")]).unwrap();
+        assert!(r.errors.is_empty() && r.warnings.is_empty(), "{r:?}");
+        assert_eq!(text(&out, "assets/cover.png"), "one");
     }
 
     /// The same content id from two unrelated packs refuses the set and

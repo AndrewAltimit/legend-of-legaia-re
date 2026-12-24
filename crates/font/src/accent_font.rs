@@ -122,6 +122,11 @@ impl FontPage {
         }
     }
 
+    /// The page's palette indices, row by row.
+    pub(crate) fn indexed(&self) -> &[u8] {
+        &self.px
+    }
+
     /// `true` when the cell has any ink in its drawn 14x15 area.
     pub fn has_ink(&self, byte: u8) -> bool {
         if byte < crate::FIRST_CHAR {

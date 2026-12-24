@@ -3467,8 +3467,10 @@ dependencies = [
 name = "legaia-web-party"
 version = "0.1.0"
 dependencies = [
+ "legaia-disc-patch",
  "legaia-engine-session",
  "legaia-expansion-format",
+ "legaia-translate",
  "serde_json",
  "wasm-bindgen",
 ]

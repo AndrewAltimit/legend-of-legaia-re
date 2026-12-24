@@ -11,14 +11,18 @@ page's Mods panel, and using several mods together.
 | Kind | File | What it changes | Where it plays |
 |---|---|---|---|
 | Expansion pack | `.lxpack` (or a pack folder) | Adds maps, quests, fights, trading cards and game modes; can change who the party is | The port, desktop and browser |
-| Disc patch | `.ppf` | The disc's own data: a randomizer seed, a translation, textures | The port, emulators and consoles |
-| Translation pack | `.yaml` | The game's text in another language | Make a disc patch from it first |
+| Disc patch | `.ppf`, `.xdelta` | The disc's own data: a randomizer seed, a translation, textures | The port, emulators and consoles |
+| Language pack | `.yaml` | The game's text in another language | The port, desktop and browser |
 | Texture pack | `.pack.json` | Replacement images | Make a disc patch from it first |
 
 Mods contain no game data, so you also need your own disc image. They are made
-for the USA disc (`SCUS-94254`). The launcher does not apply a disc patch to
-the French, German, Italian or Spanish disc, and expansion packs are untested
-on those ([PAL builds](../reference/pal-builds.md#supported-features)).
+for the USA disc (`SCUS-94254`), except that a disc patch goes onto whichever
+release its author used. Expansion packs are untested on the French, German,
+Italian and Spanish discs ([PAL
+builds](../reference/pal-builds.md#supported-features)).
+
+To play in Portuguese, French or another language, see [Playing in another
+language](#playing-in-another-language).
 
 You can make expansion packs with the [expansion
 workbench](../tooling/expansion-workbench.md), and disc patches with the [ROM
@@ -89,6 +93,8 @@ it and so loads after it.
   packs that are already on.
 - *Add a pack...* opens a file dialog, and *Open packs folder* opens the
   folder, creating it if needed.
+- *Language* lists the translations that came with the game ([Playing in
+  another language](#playing-in-another-language)).
 - *Disc patches* lists your own disc, each patched copy with its size, and
   *Remove N unused copies*.
 
@@ -99,11 +105,12 @@ pack outside the packs folder.
 
 ### Disc patches
 
-1. Drop the `.ppf` on the launcher, or pick it with *Choose disc...* (*Change
-   disc...*).
-2. The launcher makes a patched copy of your disc in the `patched/` folder
-   beside `packs/`, checks it, and uses it as the disc to play. It does not
-   change your own disc image.
+1. Drop the patch on the launcher, or pick it with *Choose disc...* (*Change
+   disc...*). With a controller, pick it in the launcher's file finder.
+2. The launcher finds which of your discs the patch was made for: the chosen
+   one, those you used before, or another in the same folder. It makes a
+   patched copy in the `patched/` folder beside `packs/`, checks it, and uses
+   it as the disc to play. It does not change your own disc image.
 3. To return to your own disc, right-click *Change disc...*.
 
 A new patch is always applied to your original disc, not to an earlier patched
@@ -115,12 +122,14 @@ twice on a copy, or `Enter` twice on *Remove N unused copies*.
 
 Two patched copies: the one in use, and an older one that can be removed.
 
-The launcher refuses a patch made for another disc before it writes anything.
-It checks that the patch does not write past the end of your image, that its
-validation block matches, and that the result is a Legend of Legaia (USA)
-disc.
+The launcher takes PPF 1.0, 2.0 and 3.0, and the `.xdelta` files that xdelta3
+and Delta Patcher write. If a patch fits none of your discs, the launcher says
+so, and names the disc image the patch was made from when the patch records
+it. It also refuses a patch if the result is not a Legend of Legaia disc that
+plays. For an `.ips` or `.bps` patch, use the program its author names, then
+choose the patched `.bin` as your disc.
 
-From a terminal, `legaia-patcher verify --input <your disc> --patch <file.ppf>
+From a terminal, `legaia-patcher verify --input <your disc> --patch <file>
 --output <copy.bin>` makes the same copy, and `legaia-engine play-window
 --disc <copy.bin>` plays it.
 
@@ -147,14 +156,14 @@ settings that one pack overrides in another. Its buttons are:
 - *Disable* below the list turns every pack off.
 - *Remove* deletes a pack from the browser.
 
-![The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc.](../../site/img/guides/play-mods-panel.png)
+![The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Language or disc patch section saying the randomizer seed is laid over the disc.](../../site/img/guides/play-mods-panel.png)
 
 The Mods panel with two packs on and a randomizer seed applied to the disc.
 
 ### Disc patches
 
-Drop the `.ppf` on the page, or choose it with *Play a disc patch*, before or
-after you load the disc. The page applies the patch as it reads your disc, so
+Drop the patch on the page, or choose it with *Play a patch file*, before or
+after you load the disc. Load the disc the patch was made for. The page applies the patch as it reads your disc, so
 it changes no file and makes no copy.
 
 If a game is running, choosing or removing a patch restarts it. The page asks
@@ -169,27 +178,69 @@ it only if you agree. Some sites do not let other pages read their files. In
 that case the page says so, and you can download the file and drop it on the
 page instead.
 
-## Translations and texture packs
+<a id="translations-and-texture-packs"></a>
 
-To play a translation pack or a texture pack, make a disc patch from it:
+## Playing in another language
 
-1. Open the [ROM
-   patcher](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html)
-   and choose your disc.
-2. For a translation, use *Language translation patch* and choose one of the
-   included languages, or *Import my own pack* for a `.yaml`. For textures,
-   import the `.pack.json` under *Texture replacement*. You can add randomizer
-   options to the same patch.
-3. Press *Patch & download*. This downloads the patched `.bin` and `.cue` for
-   an emulator. *Download the patch (.ppf) to share* then gives you the patch.
+The game comes with community translations for the USA disc: Brazilian
+Portuguese, French, German, Italian, Polish and Spanish. Fan translations made
+for other programs work too. What to do depends on what you have:
+
+| You have | On the desktop | In the browser |
+|---|---|---|
+| A USA disc and no translation | *Mods*, then your language under *Language* | *Mods*, then *Language* |
+| A disc image that is already translated (`.bin`, `.cue`) | *Choose disc...*, as with any disc | Load it as your disc |
+| A patch from a translation's site (`.ppf`, `.xdelta`) | Choose the disc it was made for, then drop the patch | The same |
+| A language pack (`.yaml`) | Drop it on the launcher | Drop it on the page |
+| An archive (`.zip`, `.7z`, `.rar`) | Extract it first, then use the file inside | The same |
+
+The launcher makes a translated copy of your disc in a few seconds and uses it
+from then on. The disc box then names the language, for example *Legend of
+Legaia (USA, Brazilian Portuguese) - ready*. To go back, choose the first row
+under *Language*. In the browser nothing is written, and you choose the
+language again on your next visit.
+
+![The launcher's Mods page after Brazilian Portuguese was chosen: the disc box reads Legend of Legaia (USA, Brazilian Portuguese) - ready, the Language section lists English, Português do Brasil marked In use, French, German, Italian, Polish and Spanish, and the help box says the disc is ready.](../../site/img/guides/launcher-language.png)
+
+The Mods page with a translation in use.
+
+- **Which disc a patch needs.** Its author names the release. The Brazilian
+  Portuguese translation by somentedan, for example, is an `.xdelta` for the
+  Spanish disc, so it needs that disc. The game's own *Português do Brasil*
+  has the same translation for the USA disc.
+- **On Android** the app has no *Language* list. Download the pack
+  ([Brazilian Portuguese](https://andrewaltimit.github.io/legend-of-legaia-re/lang/pt-BR.yaml),
+  [French](https://andrewaltimit.github.io/legend-of-legaia-re/lang/fr.yaml),
+  [German](https://andrewaltimit.github.io/legend-of-legaia-re/lang/de.yaml),
+  [Italian](https://andrewaltimit.github.io/legend-of-legaia-re/lang/it.yaml),
+  [Polish](https://andrewaltimit.github.io/legend-of-legaia-re/lang/pl.yaml),
+  [Spanish](https://andrewaltimit.github.io/legend-of-legaia-re/lang/es.yaml)) and
+  open it through *Change disc*.
+- **Saves** work in every language, and you can change language between
+  sessions.
+- **The port's own screens**, such as the launcher and the `F12` settings, are
+  in English. Pictures with text, such as the title screen, stay as they are
+  on the disc.
+- **Accents.** The included translations are written without accents, because
+  the USA disc's font has none. A pack can bring its own
+  ([Accents](translating.md#accents)).
+
+To combine a translation with a randomizer seed or textures, choose all of
+them in one [ROM patcher](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html) run and play the `.ppf` it gives you. A
+translation imported there with *Give translated dialog more room* makes the
+disc larger, which a `.ppf` cannot describe; choose the patched `.bin` as your
+disc instead. [Translating the game](translating.md) explains how to write or
+improve a translation.
+
+## Texture packs
+
+To play a texture pack (`.pack.json`), make a disc patch from it:
+
+1. Open the [ROM patcher](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html) and choose your disc.
+2. Import the pack under *Texture replacement*. You can add randomizer options
+   and a language to the same patch.
+3. Press *Patch & download*, then *Download the patch (.ppf) to share*.
 4. Drop the `.ppf` on the launcher or the play page.
-
-A translation imported with the relayout option makes the disc larger, which a
-`.ppf` cannot describe. To play one, choose the patched `.bin` as the disc.
-
-From a terminal, `legaia-patcher translate import --pack <file.yaml> --input
-<disc> --patch <file.ppf>` makes the translation patch. [Translating the
-game](translating.md) covers translations in full.
 
 ## Using several mods at once
 
@@ -324,7 +375,8 @@ limit and then showed as 0 or a negative number. To repair a save:
 | Turn a pack off | `Enter` on its Mods row | *Disable* on its row |
 | Reorder packs | `Shift+Up` / `Shift+Down`, or L2 / R2 | *Up* / *Down* |
 | Remove a patched copy | `Delete` twice on its Mods row | No copy is made |
-| Add a disc patch | Drop it, or *Change disc...* | Drop it anywhere, or *Play a disc patch* |
+| Add a disc patch | Drop it, or *Change disc...* | Drop it anywhere, or *Play a patch file* |
+| Choose a language | *Language* on the Mods page | *Language* in the Mods panel |
 | How a patch is applied | A patched copy in `patched/` | Applied as the disc is read |
 | How long a patch stays | Until you change disc | This visit |
 | Packs at once | Several; the last party change applies | Several; the last party change applies |
@@ -342,8 +394,9 @@ limit and then showed as 0 or a negative number. To repair a save:
 | *only one party applies: b's party.toml replaces a's* | Two packs change the party | Reorder them, or keep one on |
 | *a (...) and b (...) both change the encounters of scene ...* | Two packs change the same game data under different names | Turn one off, or ask an author to add the other to `requires` |
 | *the party changes (...); quit and start again* | A pack loaded into a running desktop game has another party | Quit to the launcher and start the game with that pack on |
-| *was made for a different disc* | The patch targets another disc or build | Use a patch made for the USA disc (`SCUS-94254`) |
-| *Choose your own Legend of Legaia (USA) disc first* | No unpatched disc is known yet | Choose your disc, then drop the patch again |
+| *It was made for a different disc* or *It was made for "..."* | None of your discs is the one the patch was made from | Choose that disc first, unpatched, then the patch again |
+| *Choose your own disc first* | No unpatched disc is known yet | Choose your disc, then the patch again |
+| *Language packs are for the USA disc* | The launcher knows only a European disc of yours | Choose a USA disc first |
 | *The pack could not be fetched* | The hosting site does not let other pages read it | Download the `.lxpack` and drop it on the page |
 | The game looks unpatched in an emulator | Started from a save state made on the original disc | Start from the title screen or a memory-card save |
 

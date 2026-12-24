@@ -14,6 +14,13 @@ The launcher says what is wrong with the file. The common cases are a
 download that stopped early. [Accepted discs](launcher.md#accepted-discs)
 lists them all.
 
+### A translation or patch is not applied
+
+The launcher says why. Most patches fit only the exact disc image their author
+used, so choose that disc first, unpatched, and then the patch. [Playing in
+another language](installing-mods.md#playing-in-another-language) covers each
+kind of file.
+
 ### Windows or macOS blocks the program
 
 The release is not signed, so both systems ask before they run it the first

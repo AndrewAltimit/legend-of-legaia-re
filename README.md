@@ -47,7 +47,7 @@ The archive also contains **Legaia Explorer**, a desktop app for browsing the di
 
 ![Legaia Explorer previewing Gimard Lv3's textured battle model beside the monster list](site/assets/legaia-explorer.jpg)
 
-The two programs, `README-PLAY.txt`, the licenses and `packs/` (the bundled Sample Expansion Pack) are in the archive's top folder. The command-line programs, including the engine `legaia-engine`, are in `command-line-tools/`. `README-PLAY.txt` covers the first launch, including the macOS Gatekeeper prompt, and [`docs/tooling/releases.md`](docs/tooling/releases.md) describes the archive contents and the release build. The engine and `asset-viewer` need a GPU and, on Linux, ALSA.
+The two programs, `README-PLAY.txt`, the licenses, `packs/` (the bundled Sample Expansion Pack) and `languages/` (the community translations) are in the archive's top folder. The command-line programs, including the engine `legaia-engine`, are in `command-line-tools/`. `README-PLAY.txt` covers the first launch, including the macOS Gatekeeper prompt, and [`docs/tooling/releases.md`](docs/tooling/releases.md) describes the archive contents and the release build. The engine and `asset-viewer` need a GPU and, on Linux, ALSA.
 
 ### Use a controller
 
@@ -61,6 +61,7 @@ Xbox, PlayStation, Switch and other common USB or Bluetooth controllers work wit
 | Play the minigames on their own | Slot machine, Noa's dance, Baka Fighter, fishing, Muscle Dome | [Minigames page](https://andrewaltimit.github.io/legend-of-legaia-re/minigames.html) |
 | Get the assets out | Textures, models, music, sound banks, dialog, FMVs, data tables | `legaia-extract` and a CLI per format, or the [asset viewer](https://andrewaltimit.github.io/legend-of-legaia-re/viewer.html) and [media browser](https://andrewaltimit.github.io/legend-of-legaia-re/media.html) in the browser |
 | Randomize or mod your disc | Shuffles, tuning sliders, MIPS code hooks, custom models and textures | `legaia-patcher`, or the [ROM patcher page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html) |
+| Play in another language | Community translations (Brazilian Portuguese, French, German, Italian, Polish, Spanish), or a `.ppf` / `.xdelta` translation patch you already have | *Mods* in the launcher or on the play page ([guide](docs/guides/installing-mods.md#playing-in-another-language)) |
 | Translate the game | Export all text to YAML, edit, reimport in place | `legaia-patcher translate`, or the [translation workbench](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/translation-workbench.html) |
 | Look things up | Enemies, characters, NPCs, magic, arts, shops, every town and kingdom in 3D | The site's data pages, starting at [enemies](https://andrewaltimit.github.io/legend-of-legaia-re/monsters.html) and the [world](https://andrewaltimit.github.io/legend-of-legaia-re/world.html) |
 | Export to Blender, Unity or VRChat | Scenes, NPCs, props, equipment and the party as `.glb` | `legaia-engine export-glb` ([guide](docs/tooling/vrchat-world-export.md)) |
@@ -95,7 +96,7 @@ Known gaps:
 
 - Some scenes and effects do not yet match the original frame for frame. The [retail comparison corpus](docs/tooling/retail-compare.md) scores the port's RAM, camera and picture against retail save states and ranks the differences.
 - The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards. They run at the USA disc's pace unless the *PAL speed (50 Hz)* setting is on ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
-- The patcher, the randomizer, disc patches, translation packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
+- The patcher, the randomizer, language packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A disc patch made elsewhere goes onto the release it was made for. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
 - Some reverse-engineering questions are unanswered: [open threads](docs/reference/open-rev-eng-threads.md).
 
 If you see a visual glitch, a mistimed animation or a stuck script, please open an [issue](https://github.com/AndrewAltimit/legend-of-legaia-re/issues) that names the scene and what you did.

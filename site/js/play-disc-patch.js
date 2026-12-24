@@ -1,24 +1,24 @@
-/* play-disc-patch.js - a PPF disc patch played over the player's disc, with
- * nothing written anywhere: the play page's twin of the launcher's dropped
- * `.ppf` (crates/engine-shell/src/launcher.rs `apply_disc_patch`).
+/* play-disc-patch.js - a disc patch or a translation played over the player's
+ * disc, with nothing written anywhere: the play page's twin of the launcher's
+ * dropped patch (crates/engine-shell/src/launcher/patch.rs).
  *
  * Classic script (no `import` / `export` - see docs/tooling/site-shell.md).
- * Defines `window.LegaiaDiscPatch` = { parse, apply, looksLikePatch }.
+ * Defines `window.LegaiaDiscPatch` = { read, apply, looksLikePatch, write }.
  *
- *   parse(bytes)          the PPF 3.0 patch as { description, blockCheck,
- *                         records: [{ offset, bytes }] }, or throws with a
- *                         player-facing reason. Reads what
- *                         `legaia_disc_patch::ppf::parse_ppf3` reads: the
- *                         optional 1024-byte validation block, per-record undo
- *                         data and a trailing FILE_ID.DIZ.
- *   apply(blob, patch)    a Blob of the patched image. Every raw sector a
- *                         record touches is read off `blob`, patched, and
- *                         stitched between untouched slices of `blob`, so the
- *                         image is never copied: the result stays disk-backed
- *                         and `LegaiaPlayDisc` reads it in parts as it reads
- *                         the disc itself. Throws when the patch writes past
- *                         the image or its validation block does not match.
- *   looksLikePatch(name, head)  a `.ppf` name or the PPF magic.
+ *   read(name, bytes)     the patch as { kind, description, ... }, or throws
+ *                         with a player-facing reason. `kind` is `ppf` (PPF
+ *                         1.0, 2.0 and 3.0, what
+ *                         `legaia_disc_patch::ppf::parse_ppf` reads), `xdelta`
+ *                         or `language` (a language pack's .yaml).
+ *   apply(blob, patch, progress)  { blob, note }: the patched image, the
+ *                         changed parts stitched between untouched slices of
+ *                         `blob`, so the image stays disk-backed and
+ *                         `LegaiaPlayDisc` reads it in parts as it reads the
+ *                         disc itself. Throws when the patch is for another
+ *                         disc. `xdelta` and `language` run in the module
+ *                         `LegaiaWasm.loadParty` fetches (crates/web-party);
+ *                         `progress` hears percentages from them.
+ *   looksLikePatch(name, head)  a patch by its name or its first bytes.
  *   write(original, patched, description)  a PPF 3.0 patch (Uint8Array) of
  *                         every byte that differs between two same-size images,
  *                         in the layout `legaia_disc_patch::ppf::write_ppf3`
@@ -32,6 +32,7 @@
 
   const RAW = 2352;
   const BLOCK_CHECK_OFFSET = 0x9320, BLOCK_CHECK_LEN = 1024;
+  const WRONG_DISC = 'the patch was made for a different disc image';
   const DIZ = 'BEGIN_FILE_ID.DIZ';
 
   function ascii(b, start, end) {
@@ -51,56 +52,55 @@
   function parse(b) {
     if (!(b instanceof Uint8Array)) b = new Uint8Array(b);
     const magic = ascii(b, 0, 5);
-    if (magic === 'PPF10' || magic === 'PPF20') {
-      throw new Error(`this is an older PPF ${magic[3]} patch; only PPF 3.0 is supported`);
-    }
-    if (magic !== 'PPF30') throw new Error('this file is not a PPF disc patch');
-    if (b.length < 0x3C) throw new Error('the patch is too short');
-    if (b[5] !== 0x02) throw new Error('unsupported PPF encoding');
+    const version = { PPF10: 1, PPF20: 2, PPF30: 3 }[magic];
+    if (!version) throw new Error('it is not a PPF patch');
+    if (b.length < 0x3C) throw new Error('the patch is cut short');
     const description = ascii(b, 6, 0x38).replace(/[\s\0]+$/, '');
-    const undo = b[0x3A] !== 0;
-    const end = findDiz(b);
-    let pos = 0x3C;
+    const undo = version === 3 && b[0x3A] !== 0;
+    const end = version === 1 ? b.length : findDiz(b);
+    /* 1.0 has no more header; 2.0 has the image's size and always a
+     * validation block; 3.0 flags. */
+    let pos = version === 1 ? 0x38 : 0x3C;
     let blockCheck = null;
-    if (b[0x39] !== 0) {
-      if (pos + BLOCK_CHECK_LEN > end) throw new Error('the patch\'s validation block is truncated');
+    if (version === 2 || (version === 3 && b[0x39] !== 0)) {
+      if (pos + BLOCK_CHECK_LEN > end) throw new Error('the patch is cut short');
       blockCheck = b.subarray(pos, pos + BLOCK_CHECK_LEN);
       pos += BLOCK_CHECK_LEN;
     }
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
     const records = [];
     while (pos < end) {
-      if (pos + 9 > end) throw new Error('the patch is truncated');
-      const lo = dv.getUint32(pos, true), hi = dv.getUint32(pos + 4, true);
-      const offset = hi * 4294967296 + lo;
-      const len = b[pos + 8];
-      pos += 9;
-      if (pos + len * (undo ? 2 : 1) > end) throw new Error('the patch is truncated');
+      const at = version === 3 ? 8 : 4;
+      if (pos + at + 1 > end) throw new Error('the patch is cut short');
+      const offset = dv.getUint32(pos, true) + (at === 8 ? dv.getUint32(pos + 4, true) * 4294967296 : 0);
+      const len = b[pos + at];
+      pos += at + 1;
+      if (pos + len * (undo ? 2 : 1) > end) throw new Error('the patch is cut short');
       records.push({ offset, bytes: b.subarray(pos, pos + len) });
       pos += len * (undo ? 2 : 1);
     }
-    return { description, blockCheck, records };
+    return { kind: 'ppf', description, blockCheck, records };
   }
 
   function readBlob(blob, start, end) {
     return blob.slice(start, end).arrayBuffer().then((ab) => new Uint8Array(ab));
   }
 
-  async function apply(blob, patch) {
+  async function applyPpf(blob, patch) {
     const size = blob.size;
     if (patch.blockCheck) {
       const head = await readBlob(blob, BLOCK_CHECK_OFFSET, BLOCK_CHECK_OFFSET + BLOCK_CHECK_LEN);
       const want = patch.blockCheck;
       let same = head.length === want.length;
       for (let i = 0; same && i < want.length; i++) same = head[i] === want[i];
-      if (!same) throw new Error('the patch was made for a different disc image (its validation block does not match)');
+      if (!same) throw new Error(WRONG_DISC);
     }
     /* The touched sectors, grouped into runs of neighbours. */
     const touched = new Set();
     for (const r of patch.records) {
       if (!r.bytes.length) continue;
       if (r.offset + r.bytes.length > size) {
-        throw new Error('the patch writes past the end of this disc image: it was made for a different disc');
+        throw new Error(WRONG_DISC);
       }
       for (let s = Math.floor(r.offset / RAW); s <= Math.floor((r.offset + r.bytes.length - 1) / RAW); s++) touched.add(s);
     }
@@ -149,9 +149,90 @@
     return new Blob(parts);
   }
 
+  const starts = (b, magic) => !!b && b.length >= magic.length && magic.every((m, i) => b[i] === m);
+  const isPpf = (b) => starts(b, [0x50, 0x50, 0x46]);
+  const isXdelta = (b) => starts(b, [0xD6, 0xC3, 0xC4]);
+
   function looksLikePatch(name, head) {
-    if (/\.ppf$/i.test(name || '')) return true;
-    return !!(head && head.length >= 3 && head[0] === 0x50 && head[1] === 0x50 && head[2] === 0x46);
+    return isPpf(head) || isXdelta(head) || /\.(ppf|xdelta3?|vcdiff|ya?ml)$/i.test(name || '');
+  }
+
+  function read(name, bytes) {
+    if (isPpf(bytes)) return parse(bytes);
+    if (isXdelta(bytes)) return { kind: 'xdelta', description: '', bytes };
+    if (/\.ya?ml$/i.test(name)) {
+      const yaml = new TextDecoder().decode(bytes);
+      if (!/^format:\s*['"]?legaia-text-pack/m.test(yaml)) throw new Error('it is not a Legend of Legaia language pack');
+      return { kind: 'language', description: '', yaml };
+    }
+    throw new Error('it is not a PPF or xdelta patch');
+  }
+
+  /* An .xdelta, window by window: a window that comes out as the original has
+   * it at the same place stays a slice of the disc. */
+  async function applyXdelta(blob, patch, progress) {
+    const mod = await window.LegaiaWasm.loadParty();
+    const dec = new mod.XdeltaPatch(patch.bytes);
+    try {
+      const parts = [];
+      let at = 0;
+      for (let w = dec.next_window(); w; w = dec.next_window()) {
+        const [pos, len] = w;
+        if (pos + len > blob.size) throw new Error(WRONG_DISC);
+        const source = await readBlob(blob, pos, pos + len);
+        const built = dec.decode(source);
+        const same = pos === at && len === built.length && source.every((v, i) => v === built[i]);
+        /* A Blob part holds the bytes outside this page's memory. */
+        parts.push(same ? blob.slice(at, at + len) : new Blob([built]));
+        at += built.length;
+        progress(Math.min(99, Math.floor(at * 100 / blob.size)));
+      }
+      return { blob: new Blob(parts), note: '' };
+    } catch (e) {
+      const from = dec.made_from();
+      const why = e && e.message ? e.message : String(e);
+      throw new Error(from && /different disc/.test(why) ? `it was made for "${from}", not for this disc` : why);
+    } finally {
+      dec.free();
+    }
+  }
+
+  const PART = RAW * 256;
+  async function applyLanguage(blob, patch, progress) {
+    const mod = await window.LegaiaWasm.loadParty();
+    progress(5);
+    let done;
+    try {
+      done = new mod.TranslatedDisc(new Uint8Array(await blob.arrayBuffer()), patch.yaml);
+    } catch (e) {
+      if (e instanceof RangeError || e instanceof WebAssembly.RuntimeError) {
+        throw new Error('this device has too little memory free to translate the disc in the browser');
+      }
+      throw e;
+    }
+    try {
+      const parts = [];
+      for (let at = 0; at < blob.size; at += PART) {
+        const end = Math.min(blob.size, at + PART);
+        const changed = done.changed(at, await readBlob(blob, at, end));
+        parts.push(changed ? new Blob([changed]) : blob.slice(at, end));
+        progress(Math.min(99, 50 + Math.floor(end * 50 / blob.size)));
+      }
+      const kept = done.lines_kept();
+      return {
+        blob: new Blob(parts),
+        note: `In ${done.language()}.${kept ? ` ${kept} lines did not fit and stay in English.` : ''}`,
+      };
+    } finally {
+      done.free();
+    }
+  }
+
+  async function apply(blob, patch, progress) {
+    const said = progress || (() => {});
+    if (patch.kind === 'xdelta') return applyXdelta(blob, patch, said);
+    if (patch.kind === 'language') return applyLanguage(blob, patch, said);
+    return { blob: await applyPpf(blob, patch), note: '' };
   }
 
   function write(original, patched, description) {
@@ -188,5 +269,5 @@
     return out;
   }
 
-  window.LegaiaDiscPatch = { parse, apply, looksLikePatch, write };
+  window.LegaiaDiscPatch = { read, apply, looksLikePatch, write };
 }());

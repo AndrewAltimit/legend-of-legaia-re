@@ -1440,6 +1440,7 @@ impl LauncherApp {
         let name = name_in_text(path);
         match launcher::inspect_session(path) {
             Ok(scene) => {
+                self.typed.clear();
                 log::info!("launcher: session save {} ({scene})", path.display());
                 self.pending_session =
                     Some(std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()));
@@ -1673,6 +1674,7 @@ impl LauncherApp {
         };
         match launcher::inspect_expansion(&path) {
             Ok(mut info) if info.playable() => {
+                self.typed.clear();
                 log::info!(
                     "launcher: expansion pack {} at {}",
                     info.summary(),
@@ -2813,6 +2815,7 @@ impl LauncherApp {
     fn try_card(&mut self, path: &Path) {
         match launcher::inspect_card(path) {
             Ok(info) => {
+                self.typed.clear();
                 log::info!("launcher: memory card {}", info.path.display());
                 self.settings.remember_card(&info.path);
                 self.save_settings();
@@ -6341,16 +6344,10 @@ impl Canvas<'_> {
         self.rect(Rect::new(r.x + r.w - 1, r.y, 1, r.h), color);
     }
 
-    /// `|` is the dialog font's line break, and a byte outside ASCII has no
-    /// glyph; both are replaced so a path draws on one line.
+    /// `|` is the dialog font's line break: replaced, so a path draws on one
+    /// line.
     fn clean(text: &str) -> String {
-        text.chars()
-            .map(|c| match c {
-                '|' => '/',
-                c if c.is_ascii() => c,
-                _ => '?',
-            })
-            .collect()
+        legaia_font::builtin::encode(&text.replace('|', "/"))
     }
 
     fn width(&self, text: &str) -> i32 {
@@ -8269,6 +8266,22 @@ mod tests {
             eprintln!("skip: disc-font half (LEGAIA_DISC_BIN unset)");
         }
         v
+    }
+
+    /// A language's name and a folder's draw every letter, accents
+    /// included, in the built-in font and in the disc's.
+    #[test]
+    fn accented_letters_take_their_own_room() {
+        for (font, condense, which) in fonts() {
+            let c = canvas_for(&font, condense);
+            for l in legaia_translate::language::LANGUAGES {
+                for ch in l.own.chars().filter(|ch| !ch.is_ascii()) {
+                    let w = c.width(&ch.to_string());
+                    assert!(w >= c.width("i"), "{which}: {ch} in {} is {w} px", l.own);
+                }
+            }
+            assert_eq!(c.width("João"), c.width("Joao"), "{which}");
+        }
     }
 
     fn canvas_for(font: &legaia_font::Font, condense: bool) -> Canvas<'_> {

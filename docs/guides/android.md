@@ -53,8 +53,9 @@ the app's copy of it.
 
 To add an expansion pack, choose *Mods*, then *Add a pack...*, and pick an
 `.lxpack` file. Tap a pack to select it and tap again to turn it on or off. To
-use a `.ppf` patch, choose it through *Change disc*, and the app makes a
-patched copy of your disc ([installing mods](installing-mods.md)).
+use a disc patch (`.ppf`, `.xdelta`) or a language pack (`.yaml`), choose it
+through *Change disc*, and the app makes a patched copy of your disc
+([installing mods](installing-mods.md)).
 
 ## Controls
 

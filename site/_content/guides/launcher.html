@@ -53,7 +53,7 @@
   <h3 id="where-it-looks">Where it looks</h3>
   <p>It checks the discs you opened in Legaia Explorer, then its own folder, Downloads, the Desktop, Documents and your home folder, and the folders directly inside those. It looks for a <code>.bin</code> or <code>.cue</code> that is named for the game or is in a folder named for it. When it finds several releases, it offers the USA disc.</p>
   <h3 id="other-files">Other files you can open</h3>
-  <p>Expansion packs, disc patches, memory cards and <code>.lgsf</code> session files can be opened in the same ways. A session file starts the game from that point the next time you press <em>Play</em>; <kbd>Delete</kbd> on <em>Play</em> cancels it.</p>
+  <p>Expansion packs, disc patches (<code>.ppf</code>, <code>.xdelta</code>), language packs (<code>.yaml</code>), memory cards and <code>.lgsf</code> session files can be opened in the same ways. A disc patch or language pack is applied to a copy of your disc (<a href="installing-mods.html#translations">Playing in another language</a>). A session file starts the game from that point the next time you press <em>Play</em>; <kbd>Delete</kbd> on <em>Play</em> cancels it.</p>
 
   <h3 id="disc-check">Accepted discs</h3>
   <p>The launcher accepts an image when all of these are true:</p>
@@ -69,12 +69,12 @@
     <tbody>
       <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted as experimental: <em>Legend of Legaia (France) - ready, experimental</em> (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</td></tr>
       <tr><td>The English European or Japanese disc</td><td>Refused: <em>Legend of Legaia (Europe) does not play here</em>, with its serial and the releases that play.</td></tr>
-      <tr><td>A disc that boots another executable</td><td>Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted.</td></tr>
+      <tr><td>A disc that boots another executable</td><td>Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted: <em>Legend of Legaia (USA, patched) - ready</em>, or the language in place of <em>patched</em>.</td></tr>
       <tr><td>A disc that is not a PlayStation game (no <code>SYSTEM.CNF</code>)</td><td>It is not a PlayStation game disc.</td></tr>
       <tr><td>An image whose <code>PROT.DAT</code> is missing or whose <code>SCUS_942.54</code> is damaged</td><td>The image is damaged or partial; make it again.</td></tr>
       <tr><td>An image shorter than its own file table says</td><td>The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early.</td></tr>
       <tr><td>A 2048-byte <code>.iso</code></td><td>The file leaves out the movie and voice sectors.</td></tr>
-      <tr><td>A compressed <code>.chd</code>, an EBOOT <code>.pbp</code>, an ECM image, an archive, a patch file</td><td>The type of file, and that it is not a raw disc image.</td></tr>
+      <tr><td>A compressed <code>.chd</code>, an EBOOT <code>.pbp</code>, an ECM image, an archive</td><td>The type of file, and that it is not a raw disc image.</td></tr>
       <tr><td>A <code>.cue</code> whose <code>.bin</code> was renamed</td><td>The name of the <code>.bin</code> beside it, if there is only one.</td></tr>
     </tbody>
   </table>

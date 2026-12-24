@@ -7,14 +7,15 @@ pub struct Language {
     pub code: &'static str,
     /// Its name in English.
     pub english: &'static str,
-    /// Its own name, in letters the game's font has.
+    /// Its own name.
     pub own: &'static str,
     /// Words that its item, magic and arts texts use often and those of the
     /// others here seldom, accents dropped ([`guess`]).
     words: &'static [&'static str],
 }
 
-const LANGUAGES: [Language; 7] = [
+/// Every language the port names.
+pub const LANGUAGES: [Language; 7] = [
     Language {
         code: "en",
         english: "English",
@@ -24,7 +25,7 @@ const LANGUAGES: [Language; 7] = [
     Language {
         code: "pt-BR",
         english: "Brazilian Portuguese",
-        own: "Portugues do Brasil",
+        own: "Português do Brasil",
         words: &[
             "do", "da", "os", "em", "com", "mais", "fogo", "joia", "chave", "ao",
         ],
@@ -32,7 +33,7 @@ const LANGUAGES: [Language; 7] = [
     Language {
         code: "es",
         english: "Spanish",
-        own: "Espanol",
+        own: "Español",
         words: &[
             "el", "los", "del", "al", "sube", "joya", "llave", "fuego", "con", "y",
         ],
@@ -40,7 +41,7 @@ const LANGUAGES: [Language; 7] = [
     Language {
         code: "fr",
         english: "French",
-        own: "Francais",
+        own: "Français",
         words: &[
             "les", "le", "du", "des", "eau", "cle", "feu", "et", "pour", "aux",
         ],

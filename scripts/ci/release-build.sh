@@ -92,6 +92,8 @@ STUB_BIN=legaia-launch
 # go, and the icon sources.
 TOOLS_DIR="command-line-tools"
 PACKS_DIR="packs"
+# legaia_app_theme::release_layout::LANGUAGES_DIR.
+LANGUAGES_DIR="languages"
 BUNDLED_PACKS=(sample)
 ICONS="crates/app-theme/icons"
 
@@ -422,6 +424,10 @@ for pack in "${BUNDLED_PACKS[@]}"; do
     "${BUNDLER[@]}" expansion bundle --out "$STAGE/$PACKS_DIR/${pack}.lxpack" "packs/${pack}"
 done
 
+# The community language packs the launcher's Mods page offers.
+mkdir -p "$STAGE/$LANGUAGES_DIR"
+cp site/lang/*.yaml "$STAGE/$LANGUAGES_DIR/"
+
 cp LICENSE "$STAGE/LICENSE"
 cp LICENSE-MIT "$STAGE/LICENSE-MIT"
 
@@ -495,6 +501,12 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
     printf 'Arrow keys move, Left / Right change an option, Esc quits. If the game\n'
     printf 'stops with an error, the launcher comes back and shows it; the full\n'
     printf 'log is legaia-engine-game.log in the saves folder.\n\n'
+    printf 'OTHER LANGUAGES\n\n'
+    printf 'In the launcher, click "Mods" and pick a language: Brazilian Portuguese,\n'
+    printf 'French, German, Italian, Polish or Spanish. These are community\n'
+    printf 'translations for the USA disc (the %s folder). A translation patch\n' "$LANGUAGES_DIR"
+    printf 'you already have (.ppf or .xdelta) can be dropped on the launcher. Your\n'
+    printf 'own disc image is never changed.\n\n'
     printf 'EXPANSION PACK\n\n'
     printf 'The %s folder holds the Sample Expansion Pack (sample.lxpack), an\n' "$PACKS_DIR"
     printf 'example expansion pack made for the port: a new tower to climb past level 60,\n'

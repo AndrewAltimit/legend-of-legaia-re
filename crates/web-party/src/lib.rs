@@ -8,6 +8,11 @@
 //! (`LegaiaRuntime::load_expansion` answers `party_needed`): it hands the
 //! runtime's boot files here and the rewritten ones back to
 //! `LegaiaRuntime::install_party_files`.
+//!
+//! [`disc_patch`] is here for the same reason: an `.xdelta` or a language pack
+//! laid over the player's disc, which most players never use.
+
+pub mod disc_patch;
 
 use legaia_expansion_format::party::PartySection;
 use wasm_bindgen::prelude::*;

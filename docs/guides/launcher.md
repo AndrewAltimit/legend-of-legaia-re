@@ -79,8 +79,10 @@ the USA disc.
 
 ### Other files you can open
 
-Expansion packs, disc patches, memory cards and `.lgsf` session files can be
-opened in the same ways. A session file starts the game from that point the
+Expansion packs, disc patches (`.ppf`, `.xdelta`), language packs (`.yaml`),
+memory cards and `.lgsf` session files can be opened in the same ways. A disc
+patch or language pack is applied to a copy of your disc ([Playing in another
+language](installing-mods.md#playing-in-another-language)). A session file starts the game from that point the
 next time you press *Play*; `Delete` on *Play* cancels it.
 
 ### Accepted discs
@@ -100,12 +102,12 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 |---|---|
 | A French, German, Italian or Spanish disc | Accepted as experimental: *Legend of Legaia (France) - ready, experimental* ([PAL builds](../reference/pal-builds.md#supported-features)). |
 | The English European or Japanese disc | Refused: *Legend of Legaia (Europe) does not play here*, with its serial and the releases that play. |
-| A disc that boots another executable | Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted. |
+| A disc that boots another executable | Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted: *Legend of Legaia (USA, patched) - ready*, or the language in place of *patched*. |
 | A disc that is not a PlayStation game (no `SYSTEM.CNF`) | It is not a PlayStation game disc. |
 | An image whose `PROT.DAT` is missing or whose `SCUS_942.54` is damaged | The image is damaged or partial; make it again. |
 | An image shorter than its own file table says | The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early. |
 | A 2048-byte `.iso` | The file leaves out the movie and voice sectors. |
-| A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive, a patch file | The type of file, and that it is not a raw disc image. |
+| A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive | The type of file, and that it is not a raw disc image. |
 | A `.cue` whose `.bin` was renamed | The name of the `.bin` beside it, if there is only one. |
 
 ### The file finder
@@ -114,8 +116,8 @@ With a controller, or on a desktop without a file window, *Choose disc...*
 opens the launcher's own file finder. From the keyboard, open it with *Find a
 disc on this computer...* on the *Recent* page.
 
-- It lists the folders and the `.bin` and `.cue` files, also `.img`, `.iso`
-  and `.mdf`, starting in the folder of your last disc, or in Downloads or
+- It lists the folders, the `.bin` and `.cue` files, also `.img`, `.iso` and
+  `.mdf`, and disc patches and language packs, starting in the folder of your last disc, or in Downloads or
   your home folder. A `.cue` with its `.bin` beside it is one row, the `.bin`.
 - Below them are your home folder, Downloads, Desktop, Documents, the
   program's folder and each drive.
