@@ -190,7 +190,21 @@ local function on_vsync()
         end)
         opened = { v, table.concat(who, ";") }
     end
-    if not opened and v > PRESS_FROM + OPEN_BY then return fail("no talk") end
+    if not opened and v > PRESS_FROM + OPEN_BY then
+        local n = actor(TALKS[ti])
+        local where = "gone"
+        if n then
+            -- What the interact probe tests: the actor's cull bits, and the
+            -- focus, region box and tile window the cull was judged by.
+            local w = {}
+            for i = 0, 3 do w[#w + 1] = SCRATCH[0x384 + i] end
+            for i = 0, 3 do w[#w + 1] = SCRATCH[0x3E8 + i] end
+            where = string.format("%08X at %d,%d,%d player %08X %d,%d,%d focus %d,%d box %s", mem.read_u32(n + 0x10) or 0,
+                s16(n + 0x14), s16(n + 0x16), s16(n + 0x18), mem.read_u32(pl + 0x10) or 0, s16(pl + 0x14), s16(pl + 0x16),
+                s16(pl + 0x18), s16(FOCUS_X), s16(FOCUS_Z), table.concat(w, "/"))
+        end
+        return fail("no talk (" .. where .. ")")
+    end
     local over
     if opened then
         if mode ~= 3 or scene() ~= scene0 then over = "left the field" end

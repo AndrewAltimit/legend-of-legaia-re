@@ -266,7 +266,8 @@ def paced(rt, et, end, reach=SETTLE):
             if v <= end and (not out or out[-1][1] != pose(r)):
                 out.append((v, pose(r)))
         return out
-    a, b = stands(rt), stands(et)
+    # The engine writes a row for the vsync ahead of the recording's first.
+    a, b = stands(rt), stands([x for i, x in enumerate(et) if i + 1 == len(et) or et[i + 1][0] > rt[0][0]] if rt else [])
     n = min(len(a), len(b))
     if not n or any(x[1] != y[1] for x, y in zip(a, b)) or any(v <= end - reach for v, _ in a[n:] + b[n:]):
         return None
@@ -381,6 +382,18 @@ def compare(cache, out, label, flat):
     return row
 
 
+def walks(cache, out, label, flat):
+    """`{flat: vsyncs apart or None}` for every bystander that walked or
+    turned during a talk: its whole path, pose by pose, on films seated on
+    retail's random words and frame steps."""
+    rp = read(cache / label / f"{flat}.p.csv")
+    rt = actor_tracks([r for r in read(cache / label / f"{flat}.a.csv") if r["flags"] != ""], "vsync")
+    et = actor_tracks(read(out / label / f"{flat}.actors.csv"), "tick")
+    end = min([rp[-1]["vsync"]] + [r["vsync"] for r in rp if r["mode"] != 3 or r["scene"] != rp[0]["scene"]]) - SETTLE
+    return {f: paced(tr, et[f], end) for f, tr in rt.items()
+            if f != flat and f in et and not any(parked(r) for _, r in tr) and len({pose(r)[::2] + pose(r)[3:] for _, r in tr}) > 1}
+
+
 def verdict(r):
     """The fields of a row that part, by name."""
     out = []
@@ -474,6 +487,8 @@ def main():
     ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--no-engine", action="store_true", help="score the engine films already in --out")
+    ap.add_argument("--walks", action="store_true",
+                    help="film every talk on retail's random words and steps, and compare the whole path of each bystander")
     ap.add_argument("--propose", type=Path)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--self-test", action="store_true")
@@ -498,6 +513,19 @@ def main():
             for err in ex.map(film, [(l, f, cache, out, exe) for l, f in have]):
                 if err:
                     print("[no film]", err)
+    if a.walks:
+        seated = out / "seat-rand+step"
+        if not a.no_engine:
+            with cf.ThreadPoolExecutor(a.jobs) as ex:
+                list(ex.map(lambda t: film((*t, cache, seated, exe), SEATS["rand+step"]), have))
+        paths = {(l, f, w): d for l, f in have if (seated / l / f"{f}.actors.csv").is_file()
+                 for w, d in walks(cache, seated, l, f).items()}
+        for (l, f, w), d in sorted(paths.items()):
+            if d is None:
+                print(f"{l}:{f}: placement {w} takes another path")
+        apart = [abs(d) for d in paths.values() if d is not None]
+        print(f"{len(paths)} paths, {len(apart)} the same pose by pose, {sum(d <= 1 for d in apart)} of them within a vsync")
+        return 0
     rows = {}
     for l, f in have:
         if (out / l / f"{f}.actors.csv").is_file():

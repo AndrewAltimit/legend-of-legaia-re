@@ -137,6 +137,12 @@ pub(super) fn enabled() -> bool {
     std::env::var_os("LEGAIA_DIAG_NPC_CENSUS").is_some()
 }
 
+/// `<dir>/<label>.flags`: the system flag bank a cast was entered on.
+pub(super) fn entry_flags(label: &str) -> Option<Vec<u8>> {
+    let dir = std::env::var_os("LEGAIA_DIAG_NPC_CENSUS")?;
+    std::fs::read(std::path::Path::new(&dir).join(format!("{label}.flags"))).ok()
+}
+
 /// `<dir>/<label>.csv`: the two sides' rows, `side` `r` or `e`.
 pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
     let Some(dir) = std::env::var_os("LEGAIA_DIAG_NPC_CENSUS") else {

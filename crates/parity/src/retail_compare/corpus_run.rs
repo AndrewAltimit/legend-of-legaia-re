@@ -479,6 +479,7 @@ pub(super) fn run_one(
             retail.scripted_headings.clear();
         }
     }
+    retail.entry_flags = super::npc_census::entry_flags(&entry.label);
     let engine = match run_engine_with(opts.extracted, &retail, opts.order) {
         Ok(e) => e,
         Err(e) => {

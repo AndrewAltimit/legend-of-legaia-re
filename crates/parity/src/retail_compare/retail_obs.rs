@@ -620,6 +620,10 @@ pub struct RetailObs {
     pub actor_facings: Vec<ActorFacing>,
     /// The same placements with every word the NPC census compares.
     pub npc_rows: Vec<super::npc_census::NpcRow>,
+    /// The system flags the scene was entered on, where the recording says so
+    /// ([`super::npc_census::entry_flags`]): a record running at the save has
+    /// raised its own latch by then, and the placements read the bank before it.
+    pub entry_flags: Option<Vec<u8>>,
     /// The save-allow word `_DAT_8007B6A8` is raised: the scene is a kingdom
     /// overworld, or a capture probe poked it (the scenario's `ram_poked`
     /// names that). The seed lands the same bit, so the pause menu's Save
@@ -1194,6 +1198,7 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            entry_flags: None,
             npc_rows: if matches!(class, StateClass::Field) {
                 retail_npc_rows(ram)
             } else {

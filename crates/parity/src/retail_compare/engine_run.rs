@@ -515,9 +515,15 @@ fn seed_and_settle_cut(
     let field_cost_model = std::mem::take(&mut session.host.world.toggles.field_frame_cost);
     let opts = FieldLiveOpts::default();
     let mut director = RecordingDirector::default();
-    let save = retail
+    let mut save = retail
         .seed_save()
         .context("retail state has no liftable save window")?;
+    for (i, byte) in retail.entry_flags.iter().flatten().enumerate() {
+        for bit in 0..8 {
+            let on = byte & (0x80 >> bit) != 0;
+            super::save_flags::set_system_flag(&mut save, (i * 8 + bit) as u16, on);
+        }
+    }
     // The seed's card load raises the loader's "first scene since boot"
     // flag (`World::man_load_entry_flags`); a state is no such scene unless
     // its own bank says so, so it keeps the state's bit.

@@ -1307,6 +1307,15 @@ one frame apart. A row without a cause is an engine or seating difference that i
 or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a
 talk is not compared.
 
+A placement may also take the same poses in the same order with one frame of pacing somewhere between
+them. That is a `lag` too, as long as no pose is more than eight vsyncs from retail's.
+
+`--walks` compares the bystanders over the whole of each talk instead of at its end. It films every
+talk on retail's random words and frame steps, and reports each placement that walked or turned and did
+not take retail's path pose by pose: every seat, heading and animation, in order, within eight vsyncs.
+With those two inputs the same, the walk speed, the turn rate, the route and the pauses are the port's
+own. Talks whose frames fall differently around the press leave a few placements a step apart.
+
 The score of a talk ends eight vsyncs before its recording does, and a record that acts on that
 vsync can read as a difference. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record
 turns the player to heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in

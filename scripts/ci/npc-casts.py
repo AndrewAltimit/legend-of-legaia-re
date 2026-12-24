@@ -48,7 +48,7 @@ LIBRARY = REPO / "saves/library"
 # The state one held press from a scene change, which every entry starts from.
 DOOR_STATE = "drake_castle_to_worldmap"
 WINDOW, WINDOW_LEN = 0x84140, 0x1A18
-FLAG_BANK = 0x85758 - WINDOW
+FLAG_BANK, FLAG_LEN = 0x85758 - WINDOW, 0x200
 PARK = 16256
 # `+0x10`: hidden, the held animation, the talk / sort / bank classes, the
 # shadow drop and the held height. Bit 23, the draw-order bit the floor sampler
@@ -107,8 +107,10 @@ def recording(cache, name):
     return cache / "pcsx-redux" / f"{fingerprint(name)}.sstate"
 
 
-def story_window(w, fp):
-    """The live game state of a library backup of either emulator."""
+def story_window(w, scen, story):
+    """The live game state of a library backup of either emulator, its flags turned over."""
+    label, *turned = story.split("^")
+    fp = scen[label]["backup_fingerprint"]
     path = LIBRARY / "pcsx-redux" / f"{fp}.sstate"
     if path.is_file():
         ram = w.extract_ram(path)
@@ -116,7 +118,10 @@ def story_window(w, fp):
         data = gzip.decompress(next((LIBRARY / "mednafen").glob(fp + "*")).read_bytes())
         at = data.index(b"\x0dMainRAM.data8") + 14
         ram = data[at + 4:at + 4 + int.from_bytes(data[at:at + 4], "little")]
-    return bytes(ram[WINDOW:WINDOW + WINDOW_LEN])
+    state = bytearray(ram[WINDOW:WINDOW + WINDOW_LEN])
+    for flag in turned:
+        state[FLAG_BANK + (int(flag, 16) >> 3)] ^= 0x80 >> (int(flag, 16) & 7)
+    return bytes(state)
 
 
 def record(todo, cache, iso):
@@ -133,11 +138,7 @@ def record(todo, cache, iso):
     for name, scene, story, x, z in todo:
         win = raw / f"{story}.win"
         if not win.is_file():
-            label, *turned = story.split("^")
-            state = bytearray(story_window(w, scen[label]["backup_fingerprint"]))
-            for flag in turned:
-                state[FLAG_BANK + (int(flag, 16) >> 3)] ^= 0x80 >> (int(flag, 16) & 7)
-            win.write_bytes(state)
+            win.write_bytes(story_window(w, scen, story))
         lines.append(f"{name} {scene} {x} {z} {win}\n")
     # The emulator writes each state raw: a batch at a time, packed behind it.
     for i in range(0, len(lines), 40):
@@ -181,12 +182,25 @@ def run_casts(exe, out, cache, todo, jobs):
     manifest.write_text("".join(
         f'[[scenarios]]\nlabel = "{n}"\nbackup_fingerprint = "{fingerprint(n)}"\n'
         f'description = "cast"\nphase = "field"\ntopics = ["field"]\n\n' for n in names))
-    run(exe, out / "cast", cache, manifest, names, jobs, out)
+    # The flags each was entered on: a record that runs from the entry has
+    # raised its own by the save.
+    sys.path.insert(0, str(REPO / "scripts/pcsx-redux"))
+    import walk_actor_lists as w
+    scen = {s["label"]: s for s in tomllib.loads(MANIFEST.read_text())["scenarios"]}
+    banks = out / "flags"
+    banks.mkdir(exist_ok=True)
+    for n in names:
+        if not (banks / f"{n}.flags").is_file():
+            (banks / f"{n}.flags").write_bytes(story_window(w, scen, n.split("@")[1])[FLAG_BANK:FLAG_BANK + FLAG_LEN])
+    run(exe, out / "cast", cache, manifest, names, jobs, out, banks)
     return names
 
 
-def run(exe, dst, library, manifest, names, jobs, out):
+def run(exe, dst, library, manifest, names, jobs, out, banks=None):
     shutil.rmtree(dst, ignore_errors=True)
+    dst.mkdir(parents=True)
+    for n in names if banks else []:
+        shutil.copy(banks / f"{n}.flags", dst)
     r = engine(exe, "--library", library, "--manifest", manifest, "--out", out / "rc", "--jobs", jobs,
                "--filter", ",".join("=" + n for n in names),
                env={"LEGAIA_DIAG_NPC_CENSUS": str(dst), "LEGAIA_DIAG_NO_PLACEMENT_SEATS": "1"})
