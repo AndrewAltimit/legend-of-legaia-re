@@ -18,7 +18,7 @@ use legaia_disc_patch::disc::DiscPatcher;
 use legaia_patcher::apply;
 
 use crate::cli::RandomizeArgs;
-use crate::disc_io::{check_usa_disc, load_image, note_overwrite};
+use crate::disc_io::{check_usa_disc, describe_exe, detect_exe, load_image, note_overwrite};
 use crate::flag_values::{clock_seed, resolve_seed};
 
 mod arts;
@@ -222,26 +222,62 @@ pub(crate) fn cmd_randomize(args: RandomizeArgs) -> Result<()> {
     output::write_outputs(&args, seed, &original, &patched, manifest, relayout_sectors)
 }
 
-/// Apply a PPF to a copy of the disc and confirm the result still parses.
+/// Apply a PPF or xdelta patch to a copy of the disc and confirm the result
+/// still parses.
 pub(crate) fn cmd_verify(
     input: &Path,
     patch: &Path,
     output: Option<&Path>,
     allow_region_mismatch: bool,
 ) -> Result<()> {
+    use legaia_disc_patch::{ppf, vcdiff};
     let mut image = load_image(input)?;
-    let disc_label = check_usa_disc(&image, allow_region_mismatch, "this patch")?;
-    println!("disc: {disc_label}");
-    let ppf = std::fs::read(patch).with_context(|| format!("read patch {}", patch.display()))?;
-    let applied =
-        legaia_disc_patch::ppf::apply_ppf3(&mut image, &ppf).context("apply PPF to disc image")?;
+    let bytes = std::fs::read(patch).with_context(|| format!("read patch {}", patch.display()))?;
+    let applied = if vcdiff::is_vcdiff(&bytes) {
+        // Its checksums name the disc it was made for.
+        let made_for = vcdiff::Decoder::new(&bytes)?
+            .source_name()
+            .map(|n| format!("; it was made from {n:?}"))
+            .unwrap_or_default();
+        let mut out = Vec::with_capacity(image.len());
+        vcdiff::apply_to(
+            &bytes,
+            &mut std::io::Cursor::new(&image),
+            &mut out,
+            |_, _| {},
+        )
+        .map_err(|e| anyhow::anyhow!("{e}{made_for}"))?;
+        image = out;
+        "xdelta patch".to_string()
+    } else {
+        let parsed = ppf::parse_ppf(&bytes)?;
+        let fit = parsed.fits(image.len() as u64, |at, buf| {
+            buf.copy_from_slice(&image[at as usize..][..buf.len()]);
+            Ok(())
+        })?;
+        match fit {
+            ppf::Fit::Yes => {}
+            ppf::Fit::No if !allow_region_mismatch => {
+                anyhow::bail!("the patch was made for a different disc image")
+            }
+            _ => {
+                check_usa_disc(&image, allow_region_mismatch, "this patch")?;
+            }
+        }
+        let n = ppf::apply_ppf(&mut image, &bytes).context("apply PPF to disc image")?;
+        format!("{n} PPF records")
+    };
+    println!(
+        "disc: {}",
+        detect_exe(&image).map_or_else(|| "unknown".into(), |e| describe_exe(&e))
+    );
     // Re-parse the patched image end to end as a sanity check.
     let patcher = DiscPatcher::open(image).context("patched image no longer parses as a disc")?;
     let drops = apply::current_drops(&patcher)
         .map(|d| d.iter().filter(|x| x.item != 0).count())
         .unwrap_or(0);
     println!(
-        "verify OK: {applied} PPF records applied; disc parses ({} PROT entries, {drops} monster drops)",
+        "verify OK: {applied} applied; disc parses ({} PROT entries, {drops} monster drops)",
         patcher.entry_count()
     );
     if let Some(out) = output {

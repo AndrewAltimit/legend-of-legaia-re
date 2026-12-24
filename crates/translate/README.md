@@ -10,7 +10,8 @@ The crate root is the pipeline (`legaia_translate::lift`,
 
 - **Pack + markup** - `pack` (the YAML schema and coverage stats), `markup`
   (the reversible text <-> game-byte codec), `symbols` (the `0xCE` escape
-  names), `accents` (language-specific characters against the disc font).
+  names), `accents` (language-specific characters against the disc font),
+  `language` (a language's name, and which one a disc's texts are in).
 - **Export / import** - `export` (walk a disc into a source pack), `import`
   (apply a filled pack), `segments` (the `0x1F`-lead dialog segment scanner
   both share), `stream_man` (the uncompressed scene MAN of a streaming scene),

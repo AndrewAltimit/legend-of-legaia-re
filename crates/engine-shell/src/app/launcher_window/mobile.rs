@@ -30,7 +30,7 @@ pub(super) const ADD_PACK_HELP: &str =
 
 /// The Mods page's line with no patched disc: the disc picker takes a patch
 /// too ([`LauncherApp::open_path`]).
-pub(super) const NO_PATCHES: &str = "None: Change disc takes a .ppf too.";
+pub(super) const NO_PATCHES: &str = "None: Change disc takes patches too.";
 
 /// How often the device page reads the controllers again.
 const DEVICE_REFRESH: Duration = Duration::from_millis(80);

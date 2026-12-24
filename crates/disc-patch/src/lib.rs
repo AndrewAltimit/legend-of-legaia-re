@@ -12,10 +12,12 @@
 #![forbid(unsafe_code)]
 
 pub mod disc;
+mod djw;
 pub mod field_script;
 pub mod monster;
 pub mod ppf;
 pub mod space_ledger;
+pub mod vcdiff;
 
 /// Compressed-stream budget for a scene bundle's MAN: the space its LZS stream
 /// may occupy without overflowing into the next asset, i.e. the distance from

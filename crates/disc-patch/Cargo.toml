@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 anyhow.workspace = true
+lzma-rust2.workspace = true
 psx-iso.workspace = true
 psx-lzs.workspace = true
 legaia-prot.workspace = true

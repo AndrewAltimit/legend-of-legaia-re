@@ -26,6 +26,12 @@ use legaia_app_theme::portable;
 use legaia_engine_session::session_switches::PersistedSwitches;
 use serde::{Deserialize, Serialize};
 
+mod patch;
+pub use patch::{
+    DiscText, LanguageOffer, PATCH_EXTENSIONS, Patch, PatchKind, PatchProblem, Patched, bases,
+    bundled_languages, is_disc_patch_file, language_offers, own_disc,
+};
+
 /// Directory name under the platform config / data directories.
 pub const APP_DIR: &str = "legaia-engine";
 /// Settings file name inside [`config_dir`].
@@ -454,6 +460,13 @@ fn settings_mistake(err: &toml::de::Error, text: &str) -> String {
 }
 
 impl DiscInfo {
+    /// The language of the release's own text, by its name in English.
+    pub fn language_name(&self) -> &'static str {
+        legaia_translate::lift::source_build_for_exe(&self.executable)
+            .and_then(|b| legaia_translate::language::by_code(b.lang))
+            .map_or("English", |l| l.english)
+    }
+
     /// The disc's build. A disc that validated always names one; the USA
     /// build answers for a hand-made value that does not.
     pub fn version(&self) -> legaia_prot::DiscVersion {
@@ -477,6 +490,8 @@ pub struct DiscInfo {
     pub bin: PathBuf,
     /// `SYSTEM.CNF`'s boot executable.
     pub executable: String,
+    /// Whether it is the release as it shipped, patched or translated.
+    pub text: DiscText,
 }
 
 /// Why a disc cannot be used, phrased for the picker screen.
@@ -522,6 +537,17 @@ pub enum DiscProblem {
 }
 
 impl DiscProblem {
+    /// What is wrong, without the file's name or what to do about it.
+    pub fn why(&self) -> String {
+        match self {
+            Self::Unreadable { reason, .. } | Self::WrongDisc { reason, .. } => {
+                reason.trim_end_matches('.').to_string()
+            }
+            Self::OtherRelease { version, .. } => Self::other_release_why(*version),
+            other => other.to_string(),
+        }
+    }
+
     /// What to do about a release the engine does not start: what still
     /// works with it, then the discs that play.
     pub fn other_release_fix(version: legaia_prot::DiscVersion) -> String {
@@ -719,6 +745,7 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
     Ok(DiscInfo {
         path: path.to_path_buf(),
         bin,
+        text: patch::disc_text(&exe, &detected.executable),
         executable: detected.executable,
     })
 }
@@ -1865,7 +1892,7 @@ pub fn size_label(bytes: u64) -> String {
     }
 }
 
-/// The folder [`apply_disc_patch`] writes patched disc copies into:
+/// The folder [`Patch::apply`] writes patched disc copies into:
 /// `patched/` under the data directory ([`data_dir`]).
 pub fn patched_dir() -> Option<PathBuf> {
     data_dir().map(|d| d.join(PATCHED_DIR))
@@ -1873,133 +1900,6 @@ pub fn patched_dir() -> Option<PathBuf> {
 
 /// [`patched_dir`]'s name under the data directory.
 pub const PATCHED_DIR: &str = "patched";
-
-/// The largest disc patch [`apply_disc_patch`] reads: a randomizer seed with
-/// every option on is tens of megabytes, so anything far past that is not a
-/// patch for this disc.
-const DISC_PATCH_MAX: u64 = 256 << 20;
-
-/// Whether `path` is a disc patch the launcher applies: a `.ppf` file, or
-/// any file opening with the PPF magic.
-pub fn is_disc_patch_file(path: &Path) -> bool {
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("ppf"))
-    {
-        return path.is_file();
-    }
-    let mut head = [0u8; 3];
-    std::fs::File::open(path)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .is_ok()
-        && &head == b"PPF"
-}
-
-/// The disc a dropped patch goes onto: the chosen disc, unless it is itself
-/// a patched copy in `patched_dir` - then the newest remembered disc
-/// outside that folder that still `validate`s, so a second seed goes onto
-/// the original and not onto the first seed's copy. `None` when there is no
-/// unpatched disc to start from.
-pub fn disc_patch_base(
-    settings: &LauncherSettings,
-    patched_dir: Option<&Path>,
-    validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
-) -> Option<DiscInfo> {
-    let patched = |p: &Path| patched_dir.is_some_and(|d| p.starts_with(d));
-    settings
-        .disc
-        .iter()
-        .map(PathBuf::as_path)
-        .chain(settings.other_recent_discs())
-        .filter(|p| !patched(p))
-        .find_map(|p| validate(p).ok())
-}
-
-/// Apply the PPF disc patch at `ppf_path` onto a copy of `base` (an
-/// unpatched USA disc that [`validate_disc`] accepted), written to
-/// `out_dir/<patch name>.bin` with a `.cue` beside it, and check the result
-/// the way any chosen disc is checked. The original image is only read.
-/// An earlier copy made from a patch of the same name is replaced.
-/// Returns the patched disc (its `.cue`), or why it could not be made.
-pub fn apply_disc_patch(
-    base: &DiscInfo,
-    ppf_path: &Path,
-    out_dir: &Path,
-) -> std::result::Result<DiscInfo, String> {
-    if base.is_experimental() {
-        return Err(format!(
-            "disc patches are made for the USA disc ({USA_EXECUTABLE}); this is the {} release \
-             ({})",
-            base.version().name(),
-            base.executable
-        ));
-    }
-    let size = std::fs::metadata(ppf_path)
-        .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?
-        .len();
-    if size > DISC_PATCH_MAX {
-        return Err(format!(
-            "{} is {} MB, far larger than any patch for this disc",
-            ppf_path.display(),
-            size >> 20
-        ));
-    }
-    let ppf = std::fs::read(ppf_path)
-        .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?;
-    let parsed = legaia_disc_patch::ppf::parse_ppf3(&ppf).map_err(|e| format!("{e:#}"))?;
-    let base_len = std::fs::metadata(&base.bin)
-        .map_err(|e| format!("could not read the disc {}: {e}", base.bin.display()))?
-        .len();
-    if parsed.end() > base_len {
-        return Err(
-            "the patch writes past the end of your disc image: it was made for a different disc"
-                .into(),
-        );
-    }
-    let stem = ppf_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "patched".into());
-    let stem: String = stem
-        .chars()
-        .map(|c| {
-            if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    std::fs::create_dir_all(out_dir)
-        .map_err(|e| format!("could not create {}: {e}", out_dir.display()))?;
-    let bin = out_dir.join(format!("{stem}.bin"));
-    let part = out_dir.join(format!("{stem}.bin.part"));
-    let cue = out_dir.join(format!("{stem}.cue"));
-    let fail = |why: String| {
-        let _ = std::fs::remove_file(&part);
-        why
-    };
-    std::fs::copy(&base.bin, &part).map_err(|e| {
-        fail(format!(
-            "could not copy the disc into {} ({e}); is the drive full?",
-            out_dir.display()
-        ))
-    })?;
-    legaia_disc_patch::ppf::apply_ppf3_to_file(&part, &ppf).map_err(|e| fail(format!("{e:#}")))?;
-    std::fs::rename(&part, &bin)
-        .map_err(|e| fail(format!("could not write {}: {e}", bin.display())))?;
-    let cue_text =
-        format!("FILE \"{stem}.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n");
-    std::fs::write(&cue, cue_text)
-        .map_err(|e| format!("could not write {}: {e}", cue.display()))?;
-    validate_disc(&cue).map_err(|p| {
-        format!(
-            "the patched copy does not start as a Legend of Legaia (USA) disc ({p}); the \
-             patch was likely made for another disc"
-        )
-    })
-}
 
 const SPIRIT_AP_RETAIL: i16 = legaia_engine_core::world::SPIRIT_AP_RETAIL;
 const DAMAGE_AP_RETAIL: i16 = legaia_engine_core::world::DAMAGE_AP_RETAIL;
@@ -4190,6 +4090,7 @@ mod tests {
                 path: p.to_path_buf(),
                 bin: p.to_path_buf(),
                 executable: USA_EXECUTABLE.into(),
+                text: DiscText::Release,
             })
         };
         let found = find_disc(&[root.to_path_buf()], accept_all).expect("found");
@@ -4225,6 +4126,7 @@ mod tests {
                 } else {
                     USA_EXECUTABLE.into()
                 },
+                text: DiscText::Release,
             })
         };
         let found = find_disc(&[root.to_path_buf()], by_name).expect("found");
@@ -4245,6 +4147,7 @@ mod tests {
                 path: p.to_path_buf(),
                 bin: p.to_path_buf(),
                 executable: USA_EXECUTABLE.into(),
+                text: DiscText::Release,
             })
         };
         let missing = Pb::from("/gone/my dump.bin");
@@ -4315,6 +4218,7 @@ mod tests {
                     path: p.to_path_buf(),
                     bin: p.to_path_buf(),
                     executable: USA_EXECUTABLE.into(),
+                    text: DiscText::Release,
                 })
             } else {
                 Err(DiscProblem::Missing(p.to_path_buf()))
@@ -4331,6 +4235,7 @@ mod tests {
             path: "/g/l.bin".into(),
             bin: "/g/l.bin".into(),
             executable: USA_EXECUTABLE.into(),
+            text: DiscText::Release,
         };
         let s = LauncherSettings::default();
         let args = play_args_continuing(&info, &s, Path::new("/d/continue.lgsf"));
@@ -4466,15 +4371,15 @@ mod tests {
     fn a_disc_patch_goes_onto_the_unpatched_disc() {
         let patched = Path::new("/data/patched");
         let mut s = LauncherSettings::default();
-        assert_eq!(disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))), None);
+        assert_eq!(own_disc(&s, Some(patched), |p| Ok(ok_info(p))), None);
         s.remember_disc(Path::new("/g/retail.cue"));
-        let base = disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
+        let base = own_disc(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
         assert_eq!(base.path, Path::new("/g/retail.cue"));
         s.remember_disc(Path::new("/data/patched/seed1.cue"));
-        let base = disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
+        let base = own_disc(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
         assert_eq!(base.path, Path::new("/g/retail.cue"), "not the seed's copy");
         // A remembered original that no longer validates is skipped.
-        let none = disc_patch_base(&s, Some(patched), |p| {
+        let none = own_disc(&s, Some(patched), |p| {
             Err(DiscProblem::Missing(p.to_path_buf()))
         });
         assert_eq!(none, None);
@@ -4506,61 +4411,6 @@ mod tests {
             None,
             "a folder is read in place"
         );
-    }
-
-    /// A PPF dropped on the launcher lands as a checked patched copy, the
-    /// original untouched; a patch past the disc's end is refused.
-    /// Disc-gated; the copy is a scratch file.
-    #[test]
-    fn a_disc_patch_applies_to_a_copy() {
-        let Some(bin) = std::env::var_os("LEGAIA_DISC_BIN").filter(|v| !v.is_empty()) else {
-            eprintln!("[skip] LEGAIA_DISC_BIN not set");
-            return;
-        };
-        use legaia_disc_patch::ppf::{PatchRun, write_ppf3};
-        let base = validate_disc(Path::new(&bin)).expect("the disc validates");
-        let before = std::fs::metadata(&base.bin).unwrap().modified().unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        // One byte in sector 0's user data: harmless to the file system.
-        let ppf_path = dir.path().join("seed 7.ppf");
-        let ppf = write_ppf3(
-            "t",
-            &[PatchRun {
-                offset: 24 + 100,
-                bytes: vec![0x5A],
-            }],
-        );
-        std::fs::write(&ppf_path, ppf).unwrap();
-        assert!(is_disc_patch_file(&ppf_path));
-        let out = dir.path().join("patched");
-        let info = apply_disc_patch(&base, &ppf_path, &out).expect("applied");
-        assert_eq!(info.path, out.join("seed 7.cue"));
-        let mut b = [0u8; 1];
-        use std::io::{Read, Seek, SeekFrom};
-        let mut f = std::fs::File::open(&info.bin).unwrap();
-        f.seek(SeekFrom::Start(124)).unwrap();
-        f.read_exact(&mut b).unwrap();
-        assert_eq!(b[0], 0x5A);
-        assert_eq!(
-            std::fs::metadata(&base.bin).unwrap().modified().unwrap(),
-            before
-        );
-        let len = std::fs::metadata(&base.bin).unwrap().len();
-        let past = dir.path().join("past.ppf");
-        std::fs::write(
-            &past,
-            write_ppf3(
-                "t",
-                &[PatchRun {
-                    offset: len,
-                    bytes: vec![1],
-                }],
-            ),
-        )
-        .unwrap();
-        let e = apply_disc_patch(&base, &past, &out).unwrap_err();
-        assert!(e.contains("different disc"), "{e}");
-        assert!(!out.join("past.bin").exists());
     }
 
     /// The patched folder lists each copy with its size (a leftover `.part`
@@ -4662,6 +4512,7 @@ mod tests {
             path: p.to_path_buf(),
             bin: p.to_path_buf(),
             executable: USA_EXECUTABLE.into(),
+            text: DiscText::Release,
         }
     }
 
@@ -5024,6 +4875,7 @@ mod tests {
             path: "/g/l.cue".into(),
             bin: "/g/l.bin".into(),
             executable: USA_EXECUTABLE.into(),
+            text: DiscText::Release,
         };
         let a = play_args(&info);
         assert_eq!(a[0], "play-window");
@@ -5991,8 +5843,16 @@ mod tests {
         assert!(font.advance_of(b'i') < font.advance_of(b'M'));
         // e-acute: a cell the USA width table leaves empty.
         assert!(font.advance_of(0x82) > 1);
-        let refused = apply_disc_patch(&info, Path::new("unused.ppf"), Path::new("unused"))
-            .expect_err("no USA patch on a PAL base");
-        assert!(refused.contains(&info.executable), "{refused}");
+        // Its own text is not a translation, and a pack for the USA disc is
+        // refused by the release's name.
+        assert_eq!(info.text, DiscText::Release);
+        let dir = tempfile::tempdir().unwrap();
+        let pack = dir.path().join("fr.yaml");
+        std::fs::write(&pack, patch::tests::PACK).unwrap();
+        let refused = Patch::read(&pack)
+            .unwrap()
+            .apply(std::slice::from_ref(&info), dir.path(), |_| {})
+            .expect_err("no USA pack on a PAL base");
+        assert!(refused.why.contains(info.version().name()), "{refused:?}");
     }
 }

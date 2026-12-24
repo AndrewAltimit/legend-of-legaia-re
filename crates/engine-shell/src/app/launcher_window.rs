@@ -112,6 +112,8 @@ use winit::window::WindowId;
 
 #[path = "launcher_window/mobile.rs"]
 mod mobile;
+#[path = "launcher_window/patching.rs"]
+mod patching;
 #[path = "launcher_window/prepare.rs"]
 pub(crate) mod prepare;
 
@@ -155,6 +157,19 @@ const FINDER_UP: &str = "Up one folder";
 /// finder opens in its place, as Legaia Explorer's in-app browser does. A
 /// dialog the player cancelled takes longer than this to close.
 const DIALOG_NEVER_SHOWN: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The patches the file dialog lists ([`launcher::PATCH_EXTENSIONS`]); its
+/// filter minds the case on Linux.
+const PATCH_DIALOG: &[&str] = &[
+    "ppf", "xdelta", "xdelta3", "vcdiff", "yaml", "yml", "PPF", "XDELTA",
+];
+
+/// What the finder lists for the disc: images, and the patches that go onto
+/// one ([`launcher::PATCH_EXTENSIONS`]).
+const DISC_AND_PATCH_FILES: &[&str] = &[
+    "bin", "cue", "img", "iso", "mdf", "chd", "pbp", "ecm", "ppf", "xdelta", "xdelta3", "vcdiff",
+    "yaml", "yml",
+];
 
 /// What the finder on the Recent page was opened to pick: the list a
 /// controller works where the desktop's file dialog wants a mouse or a
@@ -202,7 +217,7 @@ impl FinderTarget {
     /// The file extensions the listing shows.
     fn extensions(self) -> &'static [&'static str] {
         match self {
-            Self::Disc => legaia_app_theme::folder_list::DISC_FILES,
+            Self::Disc => DISC_AND_PATCH_FILES,
             Self::Card => &launcher::CARD_EXTENSIONS,
             Self::Expansion => &["lxpack", "toml"],
         }
@@ -706,7 +721,7 @@ const FIRST_RUN_CARD: &str =
 
 /// The *Choose disc* help on the first run. The disc card above says how to
 /// choose.
-const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue). A modded copy works too. No game data is included. Ctrl+O.";
+const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue), translated or modded too. No game data is included. Ctrl+O.";
 
 /// The line under *Disc ready* for a build the engine runs through a
 /// relocation map: the help box's short form of
@@ -827,6 +842,9 @@ enum RecentKind {
     PatchedDisc(launcher::PatchedCopy),
     /// The Mods page: back to the player's own unpatched disc.
     OwnDisc(PathBuf),
+    /// The Mods page: a language pack that came with the game. Enter plays
+    /// the game in it.
+    Language(launcher::LanguageOffer),
     /// The Mods page: remove every patched copy not in use (asked twice).
     RemoveUnusedPatched,
     /// The device page's actions ([`mobile`]).
@@ -890,6 +908,8 @@ struct LauncherApp {
     win: EngineWindow,
     /// The open file dialog's answer to come, and what it was asked for.
     asking: Option<(Receiver<Answer>, Asked)>,
+    /// The patched copy being made ([`patching`]).
+    patching: Option<patching::PatchJob>,
     font: legaia_font::Font,
     /// Whether [`Self::font`] is the disc's own (vs the built-in one).
     disc_font: bool,
@@ -1156,6 +1176,7 @@ impl LauncherApp {
             drawn: false,
             starting: false,
             asking: None,
+            patching: None,
             pad: None,
             controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
@@ -1402,7 +1423,7 @@ impl LauncherApp {
         if launcher::expansion_pack_path(path).is_some() {
             self.try_expansion(path);
         } else if launcher::is_disc_patch_file(path) {
-            self.try_disc_patch(path);
+            self.try_patch(path);
         } else if launcher::is_card_file(path) {
             self.try_card(path);
         } else if launcher::is_session_file(path) {
@@ -1410,109 +1431,6 @@ impl LauncherApp {
         } else {
             self.try_disc(path);
         }
-    }
-
-    /// A dropped `.ppf` disc patch (a randomizer seed, a translation, a
-    /// texture edit shared as a patch): applied onto a copy of the player's
-    /// unpatched disc in the patched-discs folder, and that copy becomes the
-    /// disc. The original stays the newest other remembered disc, so
-    /// *Choose disc*'s right-click puts it back.
-    fn try_disc_patch(&mut self, ppf: &Path) {
-        let patched_dir = launcher::patched_dir();
-        let in_patched = |p: &Path| patched_dir.as_deref().is_some_and(|d| p.starts_with(d));
-        // The chosen disc, else the one found on a first run (what *Use
-        // this disc* would take), else a remembered original.
-        let base = self
-            .disc
-            .clone()
-            .or_else(|| self.found_disc.clone())
-            .filter(|d| !in_patched(&d.path))
-            .or_else(|| {
-                launcher::disc_patch_base(
-                    &self.settings,
-                    patched_dir.as_deref(),
-                    launcher::validate_disc,
-                )
-            });
-        let (Some(base), Some(out_dir)) = (base, patched_dir.clone()) else {
-            self.status = Some(vec![(
-                format!(
-                    "{} is a disc patch. Choose your own Legend of Legaia (USA) disc first, \
-                     then drop the patch again: it is applied to a copy, never to your disc.",
-                    name_in_text(ppf)
-                ),
-                WARN,
-            )]);
-            self.win.request_redraw();
-            return;
-        };
-        log::info!(
-            "launcher: applying disc patch {} onto a copy of {}",
-            ppf.display(),
-            base.bin.display()
-        );
-        match launcher::apply_disc_patch(&base, ppf, &out_dir) {
-            Ok(info) => {
-                // The original first, then the copy on top: the copy plays,
-                // and the original is the disc *Choose disc* offers back.
-                self.settings.remember_disc(&base.path);
-                self.settings.remember_disc(&info.path);
-                self.save_settings();
-                self.problem = None;
-                self.typed.clear();
-                let name = name_in_text(&info.path);
-                self.set_disc(Some(info));
-                self.refresh_recent_offer();
-                self.focus = Item::Play;
-                // Older copies stay until the player removes them: say what
-                // they hold and where that is done, never delete them here.
-                let older = self.unused_patched(&out_dir);
-                let older_line = (!older.is_empty()).then(|| {
-                    (
-                        format!(
-                            "{} older patched cop{} use {}: Mods lists them, Delete removes one.",
-                            older.len(),
-                            if older.len() == 1 { "y" } else { "ies" },
-                            launcher::size_label(older.iter().map(|c| c.bytes).sum())
-                        ),
-                        DIM,
-                    )
-                });
-                self.status = Some(vec![
-                    (
-                        format!(
-                            "Patched disc ready: {name}. Press {} to play.",
-                            self.play_key()
-                        ),
-                        GOOD,
-                    ),
-                    (
-                        format!(
-                            "Made from {} (left untouched) in {}. Right-click Change disc to \
-                             go back to it.",
-                            name_in_text(&base.path),
-                            short_folder(&out_dir)
-                        ),
-                        DIM,
-                    ),
-                ]);
-                if let (Some(line), Some(st)) = (older_line, self.status.as_mut()) {
-                    st.push(line);
-                }
-            }
-            Err(e) => {
-                log::warn!("launcher: disc patch {}: {e}", ppf.display());
-                let mut msg = vec![
-                    (format!("{} was not applied:", name_in_text(ppf)), WARN),
-                    (sentence(&e), WARN),
-                ];
-                if !std::fs::read(ppf).is_ok_and(|b| b.starts_with(b"PPF")) {
-                    msg.push((PPF_FIX.into(), DIM));
-                }
-                self.status = Some(msg);
-            }
-        }
-        self.win.request_redraw();
     }
 
     /// A dropped session save: checked, then held for the next *Play*,
@@ -1668,7 +1586,7 @@ impl LauncherApp {
                     "PlayStation disc image",
                     legaia_app_theme::folder_list::DISC_DIALOG,
                 ),
-                ("Disc patch (applied to a copy)", &["ppf", "PPF"]),
+                ("Disc patch or translation", PATCH_DIALOG),
             ],
             folder: folder.as_deref(),
             parent: self.win.window.as_deref(),
@@ -2374,6 +2292,13 @@ impl LauncherApp {
                 &mut lines,
             );
         }
+        let languages = self.language_rows();
+        if !languages.is_empty() {
+            lines.push(RecentLine::Heading(patching::LANGUAGE_HEADING));
+            for l in languages {
+                row(l, &mut lines);
+            }
+        }
         lines.push(RecentLine::Heading("Disc patches"));
         let patched_dir = launcher::patched_dir();
         let copies = patched_dir
@@ -2386,7 +2311,7 @@ impl LauncherApp {
                 .is_some_and(|p| d.path.starts_with(p))
         });
         if in_use_patched
-            && let Some(own) = launcher::disc_patch_base(
+            && let Some(own) = launcher::own_disc(
                 &self.settings,
                 patched_dir.as_deref(),
                 launcher::validate_disc,
@@ -2411,7 +2336,7 @@ impl LauncherApp {
                 RecentEntry::note(if phone {
                     mobile::NO_PATCHES
                 } else {
-                    "None: drop a .ppf here to add one."
+                    "None: drop a .ppf or .xdelta here."
                 }),
                 &mut lines,
             );
@@ -2608,7 +2533,11 @@ impl LauncherApp {
     /// plays, L1 / R1 page the option list.
     fn pad_input(&mut self, evl: &ActiveEventLoop) {
         let Some(pad) = &mut self.pad else { return };
-        if self.win.window.is_none() || self.starting || self.asking.is_some() {
+        if self.win.window.is_none()
+            || self.starting
+            || self.asking.is_some()
+            || self.patching.is_some()
+        {
             return;
         }
         // The table the Controls page edits, and the stick's dead zone.
@@ -3591,6 +3520,13 @@ impl LauncherApp {
         if self.disc.as_ref().is_some_and(|d| d.path == path) {
             return ("In use", GOOD, "The disc Play starts.".to_string());
         }
+        if launcher::is_disc_patch_file(path) {
+            return (
+                "Patch",
+                GOLD,
+                "Apply this patch or language pack to a copy of your disc, and play that.".into(),
+            );
+        }
         match launcher::validate_disc(path) {
             Ok(info) if same_disc_as(self.disc.as_ref(), &info) => (
                 "In use",
@@ -4033,6 +3969,12 @@ impl LauncherApp {
             RecentKind::FinderFile(path) => {
                 // Taken: back to the options, focused where it shows.
                 let taken = match self.finder_for {
+                    // The copy is made while the options show; it says when
+                    // it is ready.
+                    FinderTarget::Disc if launcher::is_disc_patch_file(&path) => {
+                        self.try_patch(&path);
+                        self.patching.is_some().then_some(Item::Play)
+                    }
                     FinderTarget::Disc => {
                         self.try_disc(&path);
                         self.disc
@@ -4101,6 +4043,12 @@ impl LauncherApp {
                     self.status = Some(vec![("This patched disc is already in use.".into(), DIM)]);
                 } else {
                     self.try_disc(&copy.cue);
+                    self.after_recent_change(Item::RecentRow(index));
+                }
+            }
+            RecentKind::Language(offer) => {
+                self.use_language(&offer);
+                if self.patching.is_none() {
                     self.after_recent_change(Item::RecentRow(index));
                 }
             }
@@ -4194,6 +4142,7 @@ impl LauncherApp {
             | RecentKind::AddPack
             | RecentKind::OpenPacksFolder
             | RecentKind::OwnDisc(_)
+            | RecentKind::Language(_)
             | RecentKind::ShareReport
             | RecentKind::CopyReport
             | RecentKind::DownloadPage
@@ -4940,14 +4889,24 @@ impl LauncherApp {
             (Some(d), _) => (
                 GOOD,
                 format!(
-                    "Legend of Legaia ({}) - ready{}{}",
+                    "Legend of Legaia ({}{}) - ready{}{}",
                     d.version().name(),
+                    match d.text {
+                        launcher::DiscText::Release
+                            if launcher::patched_dir().is_some_and(|p| d.path.starts_with(p)) =>
+                        {
+                            ", patched".into()
+                        }
+                        launcher::DiscText::Release => String::new(),
+                        launcher::DiscText::Patched => ", patched".into(),
+                        launcher::DiscText::Translated(l) => format!(", {}", l.english),
+                    },
                     if d.is_experimental() {
                         ", experimental"
                     } else {
                         ""
                     },
-                    if d.path != d.bin {
+                    if d.path != d.bin && d.text == launcher::DiscText::Release {
                         " (from the .cue)"
                     } else {
                         ""
@@ -5499,8 +5458,8 @@ impl LauncherApp {
                     "These packs cannot play together: {} Enter opens Mods to change the set.",
                     r.errors.first().cloned().unwrap_or_default()
                 ),
-                (None, _) => "Expansion packs and patched discs: turn them on and off, order \
-                              and remove them. Dropping an .lxpack or .ppf here adds one."
+                (None, _) => "Expansion packs, translations and disc patches. Dropping one here \
+                              adds it: .lxpack, .ppf, .xdelta or .yaml."
                     .into(),
                 (Some(Ok(info)), None) if info.playable() => format!(
                     "{}. New Game and Continue play with it. Enter: Mods. Delete: none.",
@@ -5777,6 +5736,7 @@ impl ApplicationHandler for LauncherApp {
             return;
         }
         self.poll_asking(evl);
+        self.poll_patching(evl);
         self.poll_game(evl);
         self.poll_update(evl);
         self.poll_preparing(evl);
@@ -5806,6 +5766,18 @@ impl ApplicationHandler for LauncherApp {
                 _ => {}
             }
             return;
+        }
+        // A patched copy is being made: the screen says how far it is, and
+        // nothing else may start on the disc meanwhile.
+        if self.patching.is_some() {
+            match &event {
+                WindowEvent::KeyboardInput { .. }
+                | WindowEvent::MouseInput { .. }
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::HoveredFile(_)
+                | WindowEvent::DroppedFile(_) => return,
+                _ => {}
+            }
         }
         // The desktop's file dialog has the player's attention: only Esc and a
         // dropped file reach the screen behind it.
@@ -6031,7 +6003,7 @@ impl ApplicationHandler for LauncherApp {
                     Key::Named(NamedKey::Enter) => {
                         if typing {
                             let p = PathBuf::from(clean_typed_path(&self.typed));
-                            self.try_disc(&p);
+                            self.open_path(&p);
                             self.typed_tried = !self.typed.is_empty();
                         } else {
                             // Shift+Enter is the right-click: the second
@@ -6890,8 +6862,6 @@ fn name_in_text(p: &Path) -> String {
 
 /// What a pack's own errors are for: its author, not the player.
 const PACK_ERRORS_FIX: &str = "Its author has to fix that; get a newer copy.";
-/// After a `.ppf` that is none: where a real one comes from.
-const PPF_FIX: &str = "Download or make the patch again.";
 
 /// A pack file that did not open, the name alone (a whole path pushed the
 /// reason out of the box), the reason and the way on.
@@ -6954,7 +6924,7 @@ fn drop_hint(path: &Path) -> String {
     if launcher::expansion_pack_path(path).is_some() {
         format!("Drop to play with the expansion pack {name}.")
     } else if launcher::is_disc_patch_file(path) {
-        format!("Drop to apply the disc patch {name} to a copy of your disc.")
+        format!("Drop to apply {name} to a copy of your disc.")
     } else if launcher::is_card_file(path) {
         format!("Drop to load the saves on the memory card {name}.")
     } else if launcher::is_session_file(path) {
@@ -7611,6 +7581,7 @@ mod tests {
             path: path.to_path_buf(),
             bin: bin.to_path_buf(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         let in_use = info(&bin, &bin);
         assert!(same_disc_as(
@@ -7957,6 +7928,7 @@ mod tests {
             path: "/d/Legaia.bin".into(),
             bin: "/d/Legaia.bin".into(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         });
         app.status = None;
         app.pending_session = None;
@@ -8031,7 +8003,7 @@ mod tests {
         assert!(drop_hint(Path::new("/g/run.LGSF")).contains("session saved in run.LGSF"));
         let ppf = dir.path().join("seed 12345.ppf");
         std::fs::write(&ppf, b"PPF30\x02").unwrap();
-        assert!(drop_hint(&ppf).contains("disc patch seed 12345.ppf"));
+        assert!(drop_hint(&ppf).contains("apply seed 12345.ppf"));
         std::fs::write(dir.path().join("pack.toml"), "").unwrap();
         assert!(drop_hint(dir.path()).contains("expansion pack"));
     }
@@ -8078,6 +8050,7 @@ mod tests {
             path: "/g/l.cue".into(),
             bin: "/g/l.bin".into(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         let settings = LauncherSettings {
             switches: legaia_engine_session::session_switches::PersistedSwitches {
@@ -8404,6 +8377,7 @@ mod tests {
             path: path.clone(),
             bin: path.clone(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         for p in problems {
             out.push((format!("{p:?}"), problem_message(&p)));
@@ -8452,22 +8426,7 @@ mod tests {
                 (PACK_ERRORS_FIX.into(), DIM),
             ],
         ));
-        out.push((
-            "not a patch".into(),
-            vec![
-                ("Legaia seed 1234567.ppf was not applied:".into(), WARN),
-                (
-                    sentence(
-                        &legaia_disc_patch::ppf::parse_ppf3(b"junk")
-                            .err()
-                            .unwrap()
-                            .to_string(),
-                    ),
-                    WARN,
-                ),
-                (PPF_FIX.into(), DIM),
-            ],
-        ));
+        out.extend(patching_messages());
         // The memory card's lines: the Saves folder help with each card
         // state, and the refusals.
         let card = |saves| launcher::CardInfo {
@@ -8598,6 +8557,60 @@ mod tests {
             out.push((
                 "failed game, disc gone".into(),
                 failure_message(&status, None, None, Some(&DiscProblem::Moved(path.clone()))),
+            ));
+        }
+        out
+    }
+
+    /// What the help box says of patches and languages: refusals at their
+    /// longest, the finished copy, and each language's help.
+    fn patching_messages() -> Vec<(String, Vec<Message>)> {
+        use launcher::{DiscText, PatchProblem};
+        let mut out = Vec::new();
+        for (why, fix) in [
+            (
+                "it was made for \"Legend of Legaia (Spain).bin\", not for your USA disc",
+                "Choose that disc first, then the patch again.",
+            ),
+            (
+                "the patch uses a rare kind of compression that is not supported",
+                "Apply it with the xdelta program, then choose the patched .bin here.",
+            ),
+            (
+                "it is not a Legend of Legaia language pack",
+                "A pack is a .yaml file from the project's site.",
+            ),
+            (
+                "language packs are for the USA disc, not your Germany disc",
+                "Choose a USA disc first.",
+            ),
+        ] {
+            let e = PatchProblem {
+                why: why.into(),
+                fix: Some(fix.into()),
+            };
+            out.push((
+                format!("patch refused: {why}"),
+                patching::patch_refused_status(&e),
+            ));
+        }
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/lang");
+        for o in launcher::language_offers(&site) {
+            let info = DiscInfo {
+                path: o.copy_in(Path::new("/x")),
+                bin: o.copy_in(Path::new("/x")),
+                executable: launcher::USA_EXECUTABLE.into(),
+                text: DiscText::Translated(o.language),
+            };
+            let mut done =
+                patching::patched_status(&info, Some("130 lines stay English.".into()), "Enter");
+            out.push((format!("{} ready", o.language.code), done.clone()));
+            done.pop();
+            done.push(("12 older copies (5.2 GB): see Mods.".into(), DIM));
+            out.push((format!("{} ready, copies left", o.language.code), done));
+            out.push((
+                format!("{} on the Mods page", o.language.code),
+                vec![(patching::language_help(&o), DIM)],
             ));
         }
         out
@@ -8755,6 +8768,7 @@ mod tests {
             path: "/home/player/Games/Legend of Legaia (USA).bin".into(),
             bin: "/home/player/Games/Legend of Legaia (USA).bin".into(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         let mut cut = Vec::new();
         for (font, condense, name) in fonts() {

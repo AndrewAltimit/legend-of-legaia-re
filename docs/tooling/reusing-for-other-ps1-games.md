@@ -61,7 +61,7 @@ unless noted.
 Four more crates carry one generic module each inside a Legaia crate: the
 memory-card walker `legaia_save::card` (a 128 KiB PSX card's directory frames
 and block chains), the PPF 3.0 writer and applier `legaia_disc_patch::ppf`
-(`diff_runs`, `write_ppf3`, `apply_ppf3`), the R3000 instruction encoders and
+(`diff_runs`, `write_ppf3`, `apply_ppf`), the R3000 instruction encoders and
 small simulator `legaia_code_hooks::{mips, mips_sim}`, and the GameShark text
 and Mednafen `.cht` parsers in `legaia-cheats` (its address classifier is
 Legaia's RAM map). `disc-patch` and `code-hooks` depend on Legaia format

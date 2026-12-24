@@ -95,7 +95,7 @@ fn shuffle_drops_ppf_round_trips_and_is_deterministic() {
     assert!(!runs.is_empty());
     let ppf_bytes = ppf::write_ppf3("test", &runs);
     let mut rebuilt = original.clone();
-    let applied = ppf::apply_ppf3(&mut rebuilt, &ppf_bytes).unwrap();
+    let applied = ppf::apply_ppf(&mut rebuilt, &ppf_bytes).unwrap();
     assert_eq!(applied, runs.len());
     assert!(
         rebuilt == patched,

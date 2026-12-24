@@ -1118,7 +1118,7 @@ PPF 3.0 patch writer.
 
 - `diff_runs` finds the byte runs that differ between the original and the patched image.
 - `write_ppf3` serializes them.
-- `apply_ppf3` replays a patch (used by the round-trip test).
+- `apply_ppf` replays a patch (used by the round-trip test).
 
 The PPF is the file to share. It holds only the changed bytes.
 
