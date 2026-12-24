@@ -132,9 +132,9 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
 
   <h3 id="side-effect-staging">Applying the effect</h3>
   <ol class="seq">
-    <li>The summon module calls <code>FUN_801F3D3C</code> once per cast.</li>
+    <li>The summon module calls <code>FUN_801F3D3C</code> once per cast, right after it prints the attack name and before the first hit.</li>
     <li>The routine reads the summon's element from byte <code>+0x1D</code> of the slot-7 record, the same byte the affinity scale uses, and the caster's level for the spell from record <code>+0x161</code>.</li>
-    <li>It stores a percentage at <code>0x801F6960</code> and a banner string at <code>0x800775B4</code>.</li>
+    <li>It stores a percentage at <code>0x801F6960</code> and a banner string at <code>0x800775B4</code>, then raises the line at the top of the screen for <code>0xB4</code> frames.</li>
     <li>On every hit, the damage finisher <code>FUN_801DDB30</code> subtracts <code>stat &times; pct / 100</code> from the target's stat.</li>
   </ol>
   <p class="provenance">Table <code>0x801F6870</code> (PROT 0898 file <code>0x28058</code>), parsed by <code>legaia_game_tables::seru_side_effect</code>.</p>

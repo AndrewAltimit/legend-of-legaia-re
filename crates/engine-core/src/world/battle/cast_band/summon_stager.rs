@@ -80,6 +80,7 @@ impl World {
         // tick of the module, the way retail's arm 0 draws it. The ring sweep
         // starts from zero for the same reason.
         self.casting.module_nighto_outcome = None;
+        self.casting.module_side_effect = None;
         self.casting.module_stager_calls.clear();
         self.casting.module_barra_counter = 0;
         self.casting.module_gizam_calls.clear();
@@ -253,6 +254,13 @@ impl World {
         // spawns are seated.
         if let Some(c) = run.as_ref().and_then(|r| r.caption) {
             self.casting.module_caption = Some(c);
+            // Every module that stages a side effect calls the stager right
+            // behind the call that prints its attack name (`jal 0x801F3D3C`
+            // eight bytes past `jal 0x8003541C` in all nineteen images,
+            // PROT 0903's at `0x801F70D4`).
+            if c == legaia_engine_cast::cast_module_camera::ModuleCaption::AttackName {
+                self.stage_module_side_effect(st.spell_id);
+            }
         }
         let directed_hit = profile.and_then(|p| p.hit_arm);
         let module_busy =

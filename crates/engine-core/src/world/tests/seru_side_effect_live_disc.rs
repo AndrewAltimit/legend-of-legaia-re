@@ -239,6 +239,11 @@ fn a_live_seru_cast_shaves_the_table_percentage_off_the_target() {
     const LEVEL: u8 = 9;
 
     let mut w = seat_monster(&rec, false);
+    let banner_va = table
+        .record(FIRE, LEVEL)
+        .expect("a level-9 record")
+        .banner_va;
+    w.tables.move_power_overlay = Some(overlay.into());
     w.tables.seru_side_effects = Some(table);
     w.tables.summon_elements.insert(SPELL_ID, FIRE);
     // A roster member carrying the spell at level 9, so the caster's
@@ -284,6 +289,21 @@ fn a_live_seru_cast_shaves_the_table_percentage_off_the_target() {
     // The base half moves with it - that is what makes a second cast of the
     // same element land again in a random fight and be refused in a boss one.
     assert_eq!(u32::from(w.battle.attack_base[m as usize]), want);
+    // The staged record's line is up on the timed-message element.
+    let line = w
+        .battle
+        .message_banner
+        .as_ref()
+        .expect("the side effect raises its line");
+    assert_eq!(
+        line.element,
+        legaia_engine_battle_loop::message_banner::TIMED_MESSAGE_ELEMENT
+    );
+    assert_eq!(
+        line.hold,
+        legaia_engine_battle_loop::message_banner::SIDE_EFFECT_MESSAGE_HOLD
+    );
+    assert_eq!(Some(line.text.clone()), w.battle_overlay_string(banner_va));
     eprintln!("[ok] ATK {before} -> {after} at {pct}%");
 }
 

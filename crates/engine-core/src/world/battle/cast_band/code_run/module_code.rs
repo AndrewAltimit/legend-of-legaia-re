@@ -2101,6 +2101,9 @@ impl World {
                                 self.casting.module_caption = Some(
                                     legaia_engine_cast::cast_module_camera::ModuleCaption::AttackName,
                                 );
+                                // ... and the stager call right behind it
+                                // (`jal 0x801F3D3C` at `0x801F7220`).
+                                self.stage_module_side_effect(spell_id);
                             }
                             // The retract's last pass clears the attack name
                             // (`FUN_800319A8(0)` at `0x801F7FC4`).

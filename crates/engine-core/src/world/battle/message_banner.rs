@@ -78,6 +78,15 @@ impl World {
         {
             self.battle.message_banner = Some(BattleMessageBanner::raised(element, text, 0));
         }
+        // The action SM's one raise of the timed element is the "No effect."
+        // pass (`FUN_801F3C34`). It stores no hold: its id goes into
+        // `ctx[+0x18]`, and the action's teardown unloads it.
+        if element == TIMED_MESSAGE_ELEMENT && self.battle.message_banner.is_none() {
+            self.raise_timed_message(
+                legaia_engine_battle_vm::move_no_effect_guard::NO_EFFECT_TEXT_VA,
+                0,
+            );
+        }
     }
 
     /// The run band's outcome line for record `0x43`: the escaped or the

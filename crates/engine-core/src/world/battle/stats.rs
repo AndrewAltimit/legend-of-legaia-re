@@ -633,10 +633,42 @@ impl World {
             StagerOutcome::Staged { amount, .. } => amount,
             _ => 0,
         };
+        // The staged record's own line on the timed-message element
+        // (`0x801F4444..`: the content word, the hold, the raise).
+        if let (StagerOutcome::Staged { .. }, Some(record)) =
+            (outcome, table.record(summon_element, level))
+        {
+            self.raise_timed_message(
+                record.banner_va,
+                legaia_engine_battle_loop::message_banner::SIDE_EFFECT_MESSAGE_HOLD,
+            );
+        }
         match outcome {
             StagerOutcome::Staged { kind, amount, .. } => Some((kind, amount)),
             _ => None,
         }
+    }
+
+    /// The resident Seru module's call to the stager, once a cast, for a
+    /// party caster whose cast is still owed its fold. The fold takes what it
+    /// staged ([`legaia_engine_battle_loop::cast_fx_state::CastFxState::module_side_effect`]).
+    pub(in crate::world) fn stage_module_side_effect(&mut self, spell_id: u8) {
+        if self.casting.module_side_effect.is_some()
+            || !legaia_engine_effects::summon::module_stages_side_effect(spell_id)
+        {
+            return;
+        }
+        let Some((caster, targets)) = self
+            .casting
+            .pending_cast
+            .as_ref()
+            .filter(|p| p.spell_id == spell_id && p.caster < self.party.party_count)
+            .map(|p| (p.caster, p.targets.clone()))
+        else {
+            return;
+        };
+        let staged = self.stage_seru_side_effect(caster, spell_id, &targets);
+        self.casting.module_side_effect = Some(staged);
     }
 
     /// Seat `slot`'s stat block `+0x158..+0x16A`, the halfwords every roll

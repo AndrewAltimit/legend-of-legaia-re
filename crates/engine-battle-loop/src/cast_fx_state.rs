@@ -354,6 +354,12 @@ pub struct CastFxState {
     /// re-rolling per frame (which would make a resist flicker into a kill).
     /// `None` while no Nighto cast is resident.
     pub module_nighto_outcome: Option<legaia_engine_cast::seru_magic_ticks::NightoOutcome>,
+    /// What the resident cast's own call to the side-effect stager
+    /// (`FUN_801F3D3C`) decided: `None` until the module makes it, then the
+    /// staged kind and percent, or `Some(None)` when nothing staged. The
+    /// cast's fold takes it.
+    pub module_side_effect:
+        Option<Option<(legaia_game_tables::seru_side_effect::SideEffectKind, u8)>>,
     /// The move VM's op-`0x20` calls a resident module's parts made since
     /// the module's last tick - `(*gp[0x714])(actor, op[1], op[2])`, the
     /// module's own `0x801F6734` stager row - as `(arm, what the stager reads
@@ -833,6 +839,7 @@ impl CastFxState {
             module_mule_backdrop_follow: false,
             module_settle_ticks: 0,
             module_nighto_outcome: None,
+            module_side_effect: None,
             module_stager_calls: Vec::new(),
             stager_arm_calls_run: 0,
             module_barra_counter: 0,

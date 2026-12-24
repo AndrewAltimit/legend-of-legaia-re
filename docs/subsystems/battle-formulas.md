@@ -1154,13 +1154,18 @@ separate mechanism; see
 
 **Callers.** The `jal 0x801f3d3c` word `0x0C07CF4F` sits in 19 of
 the 21 Seru-magic images `0903..=0923`; **Nighto** `0907` and **Aluru** `0916`
-carry none, and no Ra-Seru image `0927..=0934` does.
+carry none, and no Ra-Seru image `0927..=0934` does. In every one of the 19 the call
+sits eight bytes behind the `FUN_8003541C` that prints the attack name, on the pass
+that lets that arm go (PROT 0903 `0x801F70D4`, PROT 0904 `0x801F7220`), so the
+banner starts down as the name comes up and well ahead of the first hit. The stager
+seeds its hold with `0xB4`; state `0x36` cuts what is left of it to one frame.
 
 **"No effect." banner.** `FUN_801F3C34` runs at the summon's return-from-fade (state
 `0x36`). When the spell is levelled (`>= 3`) but `0x801F6960` is still zero, it
 installs the `0x801CFA20` string at `0x800775B4` and fires the same banner id. Its
 early-out ids `0x85` / `0x8E` / `>= 0x96` are the spells whose modules do not call the
-stager.
+stager. It seeds no hold and stores its element in `ctx[+0x18]` (`0x801F3D28`), so the
+line stays until the action's teardown unloads it.
 
 **Provenance.** `overlay_muscle_dome_801f3d3c.txt` (the stager, PROT 0898 file
 `0x25524`: a 0898 body under a capture-named file, see `dump-corpus-integrity.md`);
@@ -1179,10 +1184,13 @@ site's enemy table renders per row by fight class
 (`legaia_disc_audit::formation_census`, CLI `asset formation-census`).
 
 Both halves run in the live loop. `engine-battle-vm::seru_side_effect::stage_side_effect`
-runs once per player cast through `World::stage_seru_side_effect`, for the ids whose
-module calls it (`summon::module_stages_side_effect`). `apply_hit` runs per damaged
+runs once per player cast on the pass the module prints its attack name
+(`World::stage_module_side_effect`), for the ids whose module calls it
+(`summon::module_stages_side_effect`), and raises the staged record's line on element
+`0x66`. The cast's fold takes the staged pair. `apply_hit` runs per damaged
 target through `World::apply_seru_side_effect`. The banner pass is
-`engine-battle-vm::move_no_effect_guard`, live from state `0x36`. Three pieces of state
+`engine-battle-vm::move_no_effect_guard`, live from state `0x36`, and its raise puts
+the `0x801CFA20` line on the same element. Three pieces of state
 support it:
 
 - **Base halfwords.** `BattleState::attack_base` / `defense_base` /
