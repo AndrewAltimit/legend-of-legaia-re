@@ -80,6 +80,22 @@ pub(crate) fn find_font(candidates: &[PathBuf]) -> Option<Font> {
         .and_then(|dir| Font::load_from_extracted(dir).ok())
 }
 
+/// Whether `code` moves through the entries or types an entry's number.
+fn browses(code: KeyCode) -> bool {
+    matches!(
+        code,
+        KeyCode::ArrowRight
+            | KeyCode::ArrowLeft
+            | KeyCode::KeyN
+            | KeyCode::KeyP
+            | KeyCode::Space
+            | KeyCode::PageDown
+            | KeyCode::PageUp
+            | KeyCode::Home
+            | KeyCode::End
+    ) || digit_of(code).is_some()
+}
+
 /// The help's lines: the entry's full name and the keys that work now.
 fn help_lines(title: &str, detail: Option<&str>, browsing: bool) -> Vec<(String, bool)> {
     let mut out = vec![(title.to_string(), true)];
@@ -433,6 +449,7 @@ impl App {
     }
 
     fn step(&mut self, delta: i32) {
+        self.help = false;
         if self.browser.is_some() {
             self.step_prot(delta);
         } else if self.mesh_browser.is_some() {
@@ -456,6 +473,7 @@ impl App {
 
     /// Show item `pos` (a position in the active browse mode's list).
     fn show_at(&mut self, pos: usize) {
+        self.help = false;
         if let Some(b) = self.browser.as_mut() {
             b.current = pos as u32;
             self.show_browser_current();
@@ -756,8 +774,14 @@ impl ApplicationHandler for App {
                 ..
             } => match code {
                 KeyCode::KeyH | KeyCode::F1 if self.font.is_some() => self.help = !self.help,
-                // While the help is up, any key closes it and does nothing else.
-                _ if self.help && self.font_atlas.is_some() => self.help = false,
+                // Any key closes the help; one that browses also does its
+                // work, so the first N or number is not lost.
+                code if self.help
+                    && self.font_atlas.is_some()
+                    && !(browses(code) && self.browse_len().is_some()) =>
+                {
+                    self.help = false;
+                }
                 // Esc first cancels a number being typed, then quits.
                 KeyCode::Escape => {
                     if self.goto.cancel() {
@@ -785,6 +809,7 @@ impl ApplicationHandler for App {
                     if let Some(d) = digit_of(code)
                         && self.browse_len().is_some()
                     {
+                        self.help = false;
                         self.goto.push(d);
                         self.refresh_title();
                     }
@@ -908,5 +933,27 @@ mod tests {
         assert_eq!(sound.last(), Some(&("Go to 7_".to_string(), true)));
         let single = blank_note_lines("x.tim", false, false, None);
         assert!(single.iter().any(|(l, _)| l.contains("Esc: quit")));
+    }
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+
+    /// Every key the help names for browsing works while the help is up;
+    /// Esc and Enter only close it.
+    #[test]
+    fn the_browsing_keys_work_over_the_help() {
+        for k in [
+            KeyCode::KeyN,
+            KeyCode::PageUp,
+            KeyCode::End,
+            KeyCode::Digit7,
+        ] {
+            assert!(browses(k), "{k:?}");
+        }
+        for k in [KeyCode::Escape, KeyCode::Enter, KeyCode::KeyQ] {
+            assert!(!browses(k), "{k:?}");
+        }
     }
 }
