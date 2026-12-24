@@ -296,6 +296,15 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     if (u.flags.y >= 0.5 && ((in.blend & 0x8000u) != 0u || u.flags.y >= 1.5)) {
         discard;
     }
+    // `drawPolyShade4` paints a quad's second half and then its first, and by a
+    // seam the walks of both can fill one pixel: an opaque one is the first's.
+    if fill_apart_second(in)
+        && tri_span_has(
+            PrimTri(vec3<i32>(in.corner_x.xyz), vec3<i32>(in.corner_y.xyz)),
+            vec2<i32>(floor(in.clip_pos.xy)),
+        ) {
+        discard;
+    }
     // Camera-occlusion fade (opt-in see-through-walls enhancement):
     // screen-door discard of fragments between the camera and the player,
     // mirroring the textured opaque pass. Identity while disabled.
