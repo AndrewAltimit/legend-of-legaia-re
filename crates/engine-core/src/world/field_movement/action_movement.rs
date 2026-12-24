@@ -215,7 +215,6 @@ impl World {
         }
         if step.steering {
             self.check_field_walk_touch();
-            self.post_ambient_motion_touch();
         }
     }
 

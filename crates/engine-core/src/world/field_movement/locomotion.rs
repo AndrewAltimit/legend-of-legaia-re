@@ -463,9 +463,6 @@ impl World {
         // `FUN_801d01b0`, posting `FUN_801d5b5c` on a static-entity contact
         // with no button press): post a touched placement's walk-touch event.
         self.check_field_walk_touch();
-        // The sibling post the same probe makes: the motion VM's one-slot
-        // touch mailbox, which wakes a bumped NPC out of its ambient wait.
-        self.post_ambient_motion_touch();
 
         // Terrain follow (gated): after the X/Z step commits, snap the
         // player's Y to the per-scene floor elevation at the new tile. Done
@@ -680,6 +677,9 @@ impl World {
         // `FUN_801cfc40` at `2 * s` (`0x801D1A8C`) then at `3 * s`
         // (`0x801D1AB0`), each a bare non-zero refusing the hop.
         for mul in [2, 3] {
+            // The routine posts a hit placement's touch wherever it is
+            // called from (`0x801CFDFC`).
+            self.post_ambient_motion_touch(x + mul * sx, z + mul * sz);
             if self.field_actor_point_blocked(x + mul * sx, z + mul * sz) {
                 return false;
             }
@@ -1581,6 +1581,12 @@ impl World {
         solid_npcs: bool,
     ) -> bool {
         let prop = self.probe_props_for_step(x, z, dir);
+        for &(dx, dz) in &FIELD_ACTOR_PROBES[dir & 3] {
+            self.post_ambient_motion_touch(
+                i32::from(x.saturating_add(dx)),
+                i32::from(z.saturating_sub(dz)),
+            );
+        }
         prop || (solid_npcs && self.field_actor_dir_blocked(x, z, dir))
     }
 

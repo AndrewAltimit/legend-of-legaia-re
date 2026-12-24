@@ -523,6 +523,11 @@ impl World {
     /// PORT: FUN_801CF754 (the `flags & 3` filter), FUN_801CFC40 (the moving arm)
     /// REF: FUN_8003A1E4, FUN_801D79E8
     pub fn field_moving_actor_centres(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.field_moving_actors().map(|(_, centre)| centre)
+    }
+
+    /// [`Self::field_moving_actor_centres`] with each actor's placement slot.
+    pub(crate) fn field_moving_actors(&self) -> impl Iterator<Item = (u8, (i32, i32))> + '_ {
         let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
         let channels = self.field_vm.channels.iter().filter(|c| !c.object_bind);
         let placed = channels.clone().filter_map(move |c| {
@@ -537,7 +542,7 @@ impl World {
                 .copied()
                 .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
             (!(x == hide && z == hide) && !self.field_npc_culled(x, z))
-                .then_some((i32::from(x), i32::from(z)))
+                .then_some((slot, (i32::from(x), i32::from(z))))
         });
         let bare = self
             .npcs
@@ -548,7 +553,7 @@ impl World {
                     .clone()
                     .any(|c| c.placement_index == usize::from(slot))
                     && !self.field_npc_culled(x, z))
-                .then_some((i32::from(x), i32::from(z)))
+                .then_some((slot, (i32::from(x), i32::from(z))))
             });
         placed.chain(bare)
     }

@@ -441,16 +441,25 @@ impl World {
                 .any(|&(_, (x, z))| (i32::from(x), i32::from(z)) == c.center)
     }
 
-    /// Post a player-NPC contact into the motion VM's one-slot touch mailbox
-    /// (`DAT_80073F1C`), the sibling of [`Self::check_field_walk_touch`].
+    /// One collision probe's post into the motion VM's one-slot touch mailbox
+    /// (`DAT_80073F1C`): the player's walk tests the world point `(qx, qz)`.
     ///
     /// Retail's producer is the actor box test `FUN_801CFC40`, which the
-    /// per-axis collision `FUN_801CFE4C` calls three times per step: an
-    /// overlap both refuses the step and tail-calls `FUN_8003D038` with the
-    /// touched actor's `+0x50`. The consumer is the ambient motion VM's
-    /// `0x05` wait arm (`FUN_80038158` at `0x8003882C`), which ends the wait
-    /// on the frame the post names its own actor - so bumping into a town
-    /// NPC breaks it out of its idle pause instead of leaving it parked.
+    /// per-axis collision `FUN_801CFE4C` calls on its three points for every
+    /// 2-unit sub-step: each candidate a point lands in calls `FUN_8003D038`
+    /// with its `+0x50` (`0x801CFDFC`). So a contact the walk slides off within
+    /// one frame posts too, and of several hits the last
+    /// posted stands. The consumer is the
+    /// ambient motion VM's `0x05` wait arm (`FUN_80038158` at `0x8003882C`),
+    /// which ends the wait on the frame the post names its own actor - so
+    /// bumping into a town NPC breaks it out of its idle pause instead of
+    /// leaving it parked.
+    ///
+    /// The ledge-hop classifier `FUN_801D1878` tests its near and far points
+    /// through the same routine on every walked frame
+    /// ([`World::try_field_ledge_hop`]), and the far one stands `96` units
+    /// ahead: a villager in the player's way stirs while he is still `136`
+    /// units off, two frames before the step meets the body.
     ///
     /// The `0x801C6470` arena the guard reads is assembled from the live
     /// channels' op-`0x17` records rather than from
@@ -460,43 +469,40 @@ impl World {
     /// sentinel there, which suppresses the post.
     ///
     /// REF: FUN_801cfc40, FUN_8003d038, FUN_80038158
-    pub(crate) fn post_ambient_motion_touch(&mut self) {
+    pub(crate) fn post_ambient_motion_touch(&mut self, qx: i32, qz: i32) {
         if self.npcs.ambient.is_empty() {
             return;
         }
-        let Some((px, pz)) = self.player_field_position() else {
+        let mut hits: Vec<u8> = self
+            .field_moving_actors()
+            .filter(|&(_, (ax, az))| {
+                (qx - ax).abs() < FIELD_NPC_BOX_HALF && (qz - az).abs() < FIELD_NPC_BOX_HALF
+            })
+            .map(|(slot, _)| slot)
+            .collect();
+        if hits.is_empty() {
             return;
-        };
-        // The same probe fan the NPC collision test walks
-        // (`Self::field_npc_dir_blocked`), plus the stand-inside point.
-        //
-        // The leading points stand where the step's last probe stood, not
-        // where the step ended: retail tests each 2-unit sub-step before it
-        // moves, so a step that ends one unit short of a door's box has not
-        // touched it, and the next frame's first sub-step does (and is
-        // refused). Probed from the step's end, the walk touched a pass
-        // early and the player stood short of the step retail takes:
-        // `mei_house_door_pcsx` (`10-70:UP`) steps into the doorway at vsync
-        // `12` and engages on `14` on retail.
-        // REF: FUN_801D01B0, FUN_801CFE4C, FUN_801CFC40
-        let probed = std::mem::take(&mut self.locomotion.walk_probe_from);
-        let mut points: Vec<(i32, i32)> = vec![(px as i32, pz as i32)];
-        for dir in Self::dirs_of_bits(self.locomotion.last_move_dir_bits) {
-            let (fx, fz) = probed[dir].unwrap_or((px, pz));
-            for &(dx, dz) in &FIELD_ACTOR_PROBES[dir] {
-                points.push((fx.saturating_add(dx) as i32, fz.saturating_sub(dz) as i32));
+        }
+        // The candidate table is filled in actor-list order.
+        hits.sort_by_key(|&slot| self.actor_list_key(slot));
+        let arena = self.default_move_arena();
+        for slot in hits {
+            // `None`: suppressed by the record's class byte, and the mailbox
+            // keeps what it held.
+            let Some(posted) =
+                legaia_engine_motion_vm::motion_vm::post_touch(&arena, usize::from(slot))
+            else {
+                continue;
+            };
+            // One word for the whole scene: a post replaces the last.
+            for (&s, chan) in &mut self.npcs.ambient {
+                chan.vm.pending_touch = (s == slot).then_some(posted);
             }
         }
-        let hit = self.npcs.ambient.keys().copied().find(|slot| {
-            let Some(&(ax, az)) = self.npcs.positions.get(slot) else {
-                return false;
-            };
-            points.iter().any(|&(qx, qz)| {
-                (qx - ax as i32).abs() < FIELD_NPC_BOX_HALF
-                    && (qz - az as i32).abs() < FIELD_NPC_BOX_HALF
-            })
-        });
-        let Some(slot) = hit else { return };
+    }
+
+    /// Byte 0 of every `0x801C6470` record, off the live channels.
+    fn default_move_arena(&self) -> Vec<u8> {
         let stride = legaia_engine_motion_vm::motion_vm::BIND_RECORD_STRIDE;
         let slots = usize::from(*self.npcs.ambient.keys().next_back().unwrap_or(&0)) + 1;
         let mut arena =
@@ -504,13 +510,6 @@ impl World {
         for (&s, chan) in &self.npcs.ambient {
             arena[usize::from(s) * stride] = chan.vm.default_move[0];
         }
-        let Some(posted) =
-            legaia_engine_motion_vm::motion_vm::post_touch(&arena, usize::from(slot))
-        else {
-            return; // suppressed by the record's class byte
-        };
-        if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
-            chan.vm.pending_touch = Some(posted);
-        }
+        arena
     }
 }
