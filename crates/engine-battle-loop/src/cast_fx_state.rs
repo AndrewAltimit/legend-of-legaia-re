@@ -228,6 +228,12 @@ pub struct CastFxState {
     /// `World::arm_capture_read_wait` vsync constant. A film recorded on another
     /// drive reads its own; no play path sets it.
     pub capture_read_seat: Option<u16>,
+    /// A capture harness seat: the vsyncs the summon band's `0x32` waits on
+    /// its module's read in the recording, in place of the hold modelled off
+    /// the module's length (`battle_action::summon_invoke_drive_vsyncs`). The
+    /// drive answers one pass later in some recordings of the same module. No
+    /// play path sets it.
+    pub summon_read_seat: Option<u8>,
     /// A capture harness seat: a capture child (the retail comparison's
     /// in-process seed and image child, a cast film, the real-PCM cast
     /// channel) replays a
@@ -806,6 +812,7 @@ impl CastFxState {
             sideband_first_seek_seat: None,
             drive_seek_seat: None,
             capture_read_seat: None,
+            summon_read_seat: None,
             capture_seek_recorded: false,
             module_beam_counter: 0,
             module_beam_live: false,

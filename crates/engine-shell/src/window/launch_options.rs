@@ -648,6 +648,10 @@ pub struct ScreenshotConfig {
     /// capture band opened on its `0x6E` poll, in place of the engine's constant
     /// (`CastFxState::capture_read_seat`). Set by the cast-sequence driver.
     pub seat_capture_read: Option<u16>,
+    /// `LEGAIA_SEAT_SUMMON_READ=<vsyncs>`: how long the recording's summon
+    /// band waited on its module's read in `0x32`, in place of the modelled
+    /// hold (`CastFxState::summon_read_seat`). Set by the cast-sequence driver.
+    pub seat_summon_read: Option<u8>,
     /// `LEGAIA_SEAT_CAPTURE_SEEK_LEFT=<vsyncs>`: what is left of the capture band's
     /// `0x6F` seek at a state that stands inside it, read off the emulator's
     /// CD controller (`World::seat_capture_seek_left`). The seed's drive is idle,
@@ -2052,6 +2056,9 @@ impl ScreenshotConfig {
                 .ok()
                 .and_then(|v| v.parse().ok()),
             seat_drive_seek: std::env::var("LEGAIA_SEAT_DRIVE_SEEK")
+                .ok()
+                .and_then(|v| v.parse().ok()),
+            seat_summon_read: std::env::var("LEGAIA_SEAT_SUMMON_READ")
                 .ok()
                 .and_then(|v| v.parse().ok()),
             seat_capture_read: std::env::var("LEGAIA_SEAT_CAPTURE_READ")

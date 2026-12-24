@@ -162,6 +162,9 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     /// module image's length off the disc's copy; disc-free, the long read.
     fn summon_invoke_drive_vsyncs(&self, slot: u8) -> u8 {
         use legaia_engine_battle_vm::battle_action as ba;
+        if let Some(seat) = self.world.casting.summon_read_seat {
+            return seat;
+        }
         self.world
             .actors
             .get(usize::from(slot))

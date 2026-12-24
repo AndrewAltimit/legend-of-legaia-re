@@ -1505,6 +1505,24 @@ def retail_capture_read_passes(out: Path) -> int | None:
     return n or None
 
 
+def retail_summon_read_vsyncs(out: Path) -> int | None:
+    """How long the recording's `0x32` waited on the summon module's read, as
+    the engine counts it: the state leaves on the first pass whose vsyncs
+    reach the hold, so a span of `n` is held by `n - 1` whether its passes are
+    two or three vsyncs long and wherever in a pass the first row was taken.
+    `None` for a film that skips the state or opens inside it."""
+    first = begun = None
+    with open(out / "retail" / "meta.csv") as f:
+        for r in csv.DictReader(f):
+            st7, v = int(r["st7"]), int(r["vsync"])
+            if st7 == 0x32 and begun:
+                first = v if first is None else first
+            elif first is not None:
+                return v - first - 1 if st7 == 0x33 else None
+            begun = begun or st7 == 0x28
+    return None
+
+
 def retail_cast_begin_key(out: Path, done: dict) -> str | None:
     """`st7:phase` of the retail row on the cast's begin (`done.txt`'s
     `cast` vsync), the key the engine recording opens on."""
@@ -2635,6 +2653,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # the cast begin. A harness seat.
     if not a.physical and (n := retail_capture_read_passes(out)) is not None:
         env.setdefault("LEGAIA_SEAT_CAPTURE_READ", str(n))
+    # The summon band's `0x32` waits on the same kind of read, and the drive
+    # answers a pass later in some recordings of one module (`18` vsyncs where
+    # the others hold `15`), which stands every idling body a pass further on.
+    if not a.physical and (n := retail_summon_read_vsyncs(out)) is not None:
+        env.setdefault("LEGAIA_SEAT_SUMMON_READ", str(n))
     # The sound channel reads the audio director's command record, so the
     # child keeps its director, routed to no device (`LEGAIA_AUDIO_DETACHED`).
     if not a.no_sound:
