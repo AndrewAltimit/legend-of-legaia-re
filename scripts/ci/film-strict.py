@@ -68,6 +68,8 @@ BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
 PAGE_BASELINE = REPO / "scripts" / "ci" / "film-page-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
 GATE_SETS = ("seru", "enemy", "arts", "strike", "item", "reaction")
+# The sets `PAGE_BASELINE`'s films come from.
+PAGE_SETS = (*GATE_SETS, "battle-end")
 # Of the strike set the gate films one fight a battle stage, and every fight a shared rule was read
 # from (a double hit, a floor ring, a death, a spun backdrop); `--sets strike` films all 170.
 GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
@@ -398,6 +400,13 @@ def main() -> int:
             sys.exit("--gate needs --out")
         only = {f for f in a.only.split(",") if f}
         sets = tuple(s for s in a.sets.split(",") if s) or GATE_SETS
+        if a.page:
+            exe = os.environ.get("LEGAIA_CAST_SEQ_EXE")
+            if exe and not Path(exe).name.startswith("legaia-page-film"):
+                sys.exit(f"--page: LEGAIA_CAST_SEQ_EXE is {exe}, which lends the page no frames; unset it, or name a legaia-page-film")
+            if not only and not a.sets and PAGE_BASELINE.is_file():
+                # The page's own films, which the gate's sets hold only part of.
+                only, sets = set(json.loads(PAGE_BASELINE.read_text())), PAGE_SETS
         if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env), sets, a.page)) is None:
             print("[skip] none of the gate's recordings is on this machine")
             return 0

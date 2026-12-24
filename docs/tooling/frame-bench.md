@@ -344,6 +344,10 @@ play-window run (`systemd-run --user --scope -p MemoryMax=24G`, `XMODIFIERS=@im=
 Without `--lane`, a tree with no built bundle reads as a `[skip]` for both the bundle and the
 browser parts.
 
+`native/town01/retail` has two values, 438.6 and 446.5 allocations a frame, and a launch gives
+one or the other. wgpu's buffer tracker grows its lists past a size step, and how many buffers
+are alive by the first frame depends on the warm-up threads. The baseline holds the higher.
+
 The native counts hold only between binaries of one file name. The same bytes copied to another
 name count a hundred or more allocations a frame more on the overworld, well past the room, and
 not the same number twice: the program's name reaches something outside the engine's code that

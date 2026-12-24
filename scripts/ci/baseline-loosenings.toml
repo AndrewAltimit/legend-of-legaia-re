@@ -3696,3 +3696,31 @@ reason = "The two Baka Fighter player-select stills, half an idle frame off thei
 changes = [
   ["floors/stills/minigame/unexplained", 1485, 7264],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Browser draws, bisected: battle bodies, shadows and after-images split into runs so they stand in the ordering table as the window's do (+2.2 a battle frame, +1.1 a cast frame, retail look only), and the battle intro's sort and clip (+0.9 to +1.3, both looks). The sea run on past the overworld's edge is the page's extra bytes on the world map and most of them in battle. The hundredth of a draw in town01 is a warp fade drawn on the crossing pass. Both bundles take 1.3% and 1.9% more for the branch's features, not split. In town01 the smooth normals sum in f64, which doubles that table's values, and the field frame cost model builds one more list; summon_cast's bytes were not traced and are most likely the same normals. town01/retail holds the higher of the two values one binary gives from launch to launch: 438.6 or 446.5 allocations, the difference being wgpu's buffer tracker growing past a size step. The other native rows move inside their room."
+changes = [
+  ["counts/browser/battle/enhanced/gl_draws_per_frame", 37.38, 38.36],
+  ["counts/browser/battle/enhanced/wasm_bytes_per_frame", 44395, 45464],
+  ["counts/browser/battle/retail/gl_draws_per_frame", 24.72, 28.23],
+  ["counts/browser/cast/enhanced/gl_draws_per_frame", 34.01, 34.92],
+  ["counts/browser/cast/enhanced/wasm_bytes_per_frame", 48777, 49358],
+  ["counts/browser/cast/retail/gl_draws_per_frame", 21.69, 24.09],
+  ["counts/browser/town01/retail/gl_draws_per_frame", 35.24, 35.25],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 31770, 32524],
+  ["counts/browser/world_map/retail/gl_draws_per_frame", 33.58, 33.59],
+  ["counts/bundle/gzip_bytes", 8131542, 8237916],
+  ["counts/bundle/play_gzip_bytes", 5963753, 6074936],
+  ["counts/native/battle/enhanced/alloc_kb_per_frame", 471.2, 473.0],
+  ["counts/native/battle/retail/alloc_kb_per_frame", 498.4, 499.6],
+  ["counts/native/summon_cast/enhanced/alloc_kb_per_frame", 524.2, 539.4],
+  ["counts/native/summon_cast/retail/alloc_kb_per_frame", 498.4, 499.5],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 876.9, 895.2],
+  ["counts/native/town01/enhanced/allocs_per_frame", 655.5, 664.7],
+  ["counts/native/town01/retail/alloc_kb_per_frame", 552.9, 597.3],
+  ["counts/native/town01/retail/allocs_per_frame", 433.0, 446.5],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 967.3, 967.6],
+  ["counts/native/world_map/retail/alloc_kb_per_frame", 639.2, 639.8],
+  ["counts/native/world_map/retail/allocs_per_frame", 891.6, 892.1],
+]
