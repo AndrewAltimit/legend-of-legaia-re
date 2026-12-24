@@ -67,6 +67,7 @@ translation of any of these reaches retail and the port alike:
 | Image | Strings | Reader |
 |---|---|---|
 | menu overlay, PROT 0899 | the pause menu's rows and tab titles, the Items / Equip / Status / Magic labels, the Options rows and values, the shop strings, the Throw Out / Door of Light / Incense confirms, Yes / No, the two templates above | `legaia_game_tables::menu_pool`, `engine-menus::pause_screens`, `engine-menus::shop::ShopLabels` |
+| menu overlay, PROT 0899 | the save and load screens: the card check, the prompts and their answers, the results, the slot captions | `legaia_game_tables::save_text` |
 | battle overlay, PROT 0898 | `Spirit`, the commit chip's `Begin` / `Escape`, the formation banners, the victory report, the loss window's line | `legaia_ui_formats::battle_ui_strings`, `battle_party_panel::{VictoryText, DefeatText}` |
 | battle overlay, PROT 0898 | the Seru-absorb caption's three prefixes and its suffix | `legaia_game_tables::absorb_caption` |
 | `SCUS_942.54` | the command chips, `Reselect`, the steal captions, the sparring opener | `legaia_ui_formats::battle_ui_strings` |

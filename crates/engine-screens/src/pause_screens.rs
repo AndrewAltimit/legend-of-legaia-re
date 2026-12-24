@@ -1534,6 +1534,7 @@ pub fn arts_editor_draws(
 /// screen - retail draws it beside the header tab only off the title.
 /// `side` is the room the widescreen UI layout has past the stage
 /// (`SaveSelectOverlayView::side`), `0` where it does not place the screen.
+/// `text` is the disc's wording of the screen (`World::menu`'s `save_text`).
 #[allow(clippy::too_many_arguments)]
 pub fn save_select_overlay_draws(
     flow: &legaia_engine_menus::save_screen::SaveScreenFlow,
@@ -1544,7 +1545,9 @@ pub fn save_select_overlay_draws(
     scale: u32,
     location_tab: Option<&str>,
     side: i32,
+    text: &legaia_game_tables::save_text::SaveScreenText,
 ) -> Option<ui::SaveSelectOverlayDraws> {
+    let (old_filename, time) = (text.get("Old Filename"), text.get("Time "));
     let m = flow.overlay_model(s)?;
     let rows: Vec<ui::SaveSelectRow<'_>> = s
         .slots()
@@ -1594,6 +1597,7 @@ pub fn save_select_overlay_draws(
             old_filename: b.old_filename,
             play_time: b.play_time_hms(),
             members: &member_views,
+            labels: [&old_filename, &time],
         }),
         caption: p.caption,
         caption_icon: p.caption_icon,
@@ -1602,6 +1606,7 @@ pub fn save_select_overlay_draws(
         grid_t: p.grid_t,
     });
     let view = ui::SaveSelectOverlayView {
+        text: Some(text),
         side,
         title: m.title,
         rows: &rows,

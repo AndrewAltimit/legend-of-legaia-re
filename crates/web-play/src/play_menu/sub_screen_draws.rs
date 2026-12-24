@@ -32,6 +32,8 @@ impl LegaiaRuntime {
         // text half draws with or without the chrome atlas: this page used
         // to return before every phase overlay when the atlas was absent,
         // leaving the title and nothing else.
+        let usa = Default::default();
+        let text = self.world().map_or(&usa, |w| &w.menu.save_text);
         let out = legaia_engine_screens::pause_screens::save_select_overlay_draws(
             flow,
             s,
@@ -41,6 +43,7 @@ impl LegaiaRuntime {
             scale,
             place.as_deref(),
             side,
+            text,
         )?;
         let darken = out.darken.map(|d| (sprites.len() + d.sprite, d.level));
         sprites.extend(out.sprites);

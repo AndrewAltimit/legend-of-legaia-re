@@ -508,6 +508,167 @@ pub const POOL_REFS: &[(u32, PoolRef)] = &[
         },
     ),
     (
+        0x801C_EF0C,
+        PoolRef::Pair {
+            lui: 0x801E_1D48,
+            lo: 0x801E_1D50,
+        },
+    ),
+    (
+        0x801C_EF14,
+        PoolRef::Pair {
+            lui: 0x801E_1D54,
+            lo: 0x801E_1D58,
+        },
+    ),
+    (
+        0x801C_F080,
+        PoolRef::Pair {
+            lui: 0x801E_2870,
+            lo: 0x801E_2874,
+        },
+    ),
+    (
+        0x801C_F084,
+        PoolRef::Pair {
+            lui: 0x801E_288C,
+            lo: 0x801E_2890,
+        },
+    ),
+    (
+        0x801C_F0C0,
+        PoolRef::Pair {
+            lui: 0x801E_1CD4,
+            lo: 0x801E_1CD8,
+        },
+    ),
+    (
+        0x801C_F134,
+        PoolRef::Pair {
+            lui: 0x801D_F4A0,
+            lo: 0x801D_F4A4,
+        },
+    ),
+    (
+        0x801C_F14C,
+        PoolRef::Pair {
+            lui: 0x801D_F500,
+            lo: 0x801D_F504,
+        },
+    ),
+    (
+        0x801C_F15C,
+        PoolRef::Pair {
+            lui: 0x801D_F514,
+            lo: 0x801D_F518,
+        },
+    ),
+    (
+        0x801C_F1E0,
+        PoolRef::Pair {
+            lui: 0x801D_F7D8,
+            lo: 0x801D_F7DC,
+        },
+    ),
+    (
+        0x801C_F1F0,
+        PoolRef::Pair {
+            lui: 0x801D_F934,
+            lo: 0x801D_F938,
+        },
+    ),
+    (
+        0x801C_F204,
+        PoolRef::Pair {
+            lui: 0x801D_F97C,
+            lo: 0x801D_F980,
+        },
+    ),
+    (
+        0x801C_F330,
+        PoolRef::Pair {
+            lui: 0x801E_09F8,
+            lo: 0x801E_09FC,
+        },
+    ),
+    (
+        0x801C_F340,
+        PoolRef::Pair {
+            lui: 0x801E_0A94,
+            lo: 0x801E_0A98,
+        },
+    ),
+    (
+        0x801C_F34C,
+        PoolRef::Pair {
+            lui: 0x801E_0E78,
+            lo: 0x801E_0E7C,
+        },
+    ),
+    (
+        0x801C_F36C,
+        PoolRef::Pair {
+            lui: 0x801E_0F04,
+            lo: 0x801E_0F08,
+        },
+    ),
+    (
+        0x801C_F37C,
+        PoolRef::Pair {
+            lui: 0x801E_0F5C,
+            lo: 0x801E_0F60,
+        },
+    ),
+    (
+        0x801C_F384,
+        PoolRef::Pair {
+            lui: 0x801E_0F70,
+            lo: 0x801E_0F74,
+        },
+    ),
+    (
+        0x801C_F4E8,
+        PoolRef::Pair {
+            lui: 0x801E_1CC0,
+            lo: 0x801E_1CC4,
+        },
+    ),
+    (
+        0x801C_F500,
+        PoolRef::Pair {
+            lui: 0x801E_25C4,
+            lo: 0x801E_25CC,
+        },
+    ),
+    (
+        0x801C_F518,
+        PoolRef::Pair {
+            lui: 0x801E_25DC,
+            lo: 0x801E_25E4,
+        },
+    ),
+    (
+        0x801C_F534,
+        PoolRef::Pair {
+            lui: 0x801E_25F8,
+            lo: 0x801E_2600,
+        },
+    ),
+    (
+        0x801C_F550,
+        PoolRef::Pair {
+            lui: 0x801E_2B68,
+            lo: 0x801E_2B70,
+        },
+    ),
+    (
+        0x801C_F568,
+        PoolRef::Pair {
+            lui: 0x801E_2B78,
+            lo: 0x801E_2B7C,
+        },
+    ),
+    (
         0x801E_46E4,
         PoolRef::Pair {
             lui: 0x801D_CCC0,

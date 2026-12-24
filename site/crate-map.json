@@ -887,6 +887,7 @@
     "retail-exec",
     "texture-replace",
     "translate",
+    "web-party",
     "web-patcher"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/disc-patch/README.md"
@@ -3515,6 +3516,7 @@
     "move_power",
     "new_game",
     "ra_seru",
+    "save_text",
     "seru_side_effect",
     "seru_trade",
     "sfx_table",
@@ -4931,6 +4933,7 @@
     "engine-shell",
     "explorer",
     "patcher",
+    "web-party",
     "web-patcher"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/translate/README.md"
@@ -5143,13 +5146,17 @@
   "web-party": {
    "package": "legaia-web-party",
    "deps": [
+    "disc-patch",
     "engine-session",
-    "expansion-format"
+    "expansion-format",
+    "translate"
    ],
    "dev_deps": [],
    "bins": [],
    "lib": true,
-   "modules": [],
+   "modules": [
+    "disc_patch"
+   ],
    "band": "hosts",
    "track": "engine",
    "scope": "The play page's party module (<code>cdylib</code>, output <code>site/wasm/party/</code>): a pack's <code>party.toml</code> pass, loaded only when a pack names a party, so the play bundle does not carry the patcher's swap.",

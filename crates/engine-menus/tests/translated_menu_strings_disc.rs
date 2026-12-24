@@ -26,6 +26,7 @@ use legaia_engine_menus::pause_screens::{
 };
 use legaia_game_tables::menu_pool::{MenuLabel, MenuPoolLabels};
 use legaia_game_tables::menu_string_refs::{self, POOL_REFS, PoolRef};
+use legaia_game_tables::save_text::{SAVE_SCREEN_LINES, SaveScreenText};
 use legaia_translate::code_refs::{self, RefSite};
 use legaia_translate::markup::{self, Target};
 use legaia_translate::{export_pack, import_pack};
@@ -141,6 +142,17 @@ fn a_translated_menu_pool_reaches_the_port_readers() {
         );
     }
 
+    // The save screen's lines are optional in a pack: see below.
+    let mut vas = vas;
+    vas.extend(
+        SAVE_SCREEN_LINES
+            .iter()
+            .map(|&(_, va)| va)
+            .filter(|&va| pack.sections.ui_menu.iter().any(|e| e.key == key(va))),
+    );
+    vas.sort_unstable();
+    vas.dedup();
+
     // A longer, accented translation for each: `{82}` is a high glyph cell,
     // so the readers must carry a byte outside ASCII through. The two
     // templates keep the tokens their renderers patch.
@@ -202,6 +214,28 @@ fn a_translated_menu_pool_reaches_the_port_readers() {
             "{l:?} ({:#010x})",
             l.va()
         );
+    }
+    // The save and load screens. The pack leaves the shortest words out (the
+    // tab's `Save` / `Load`, `Yes`, `No`, `Time`); those stay as they were.
+    let save = SaveScreenText::from_menu_overlay(&img);
+    let mut translated = 0;
+    for &(usa, va) in SAVE_SCREEN_LINES {
+        let on_disc = if applied(va) {
+            translated += 1;
+            want_tr[&va].clone()
+        } else {
+            token_cstr(&retail, va)
+        };
+        assert_eq!(
+            save.get(usa),
+            latin1(&on_disc).trim_matches([' ', '@']),
+            "{usa}"
+        );
+    }
+    assert!(translated > 10, "{translated} save lines translated");
+    let on_retail = SaveScreenText::from_menu_overlay(&retail);
+    for &(usa, _) in SAVE_SCREEN_LINES {
+        assert_eq!(on_retail.get(usa), usa);
     }
     // The Throw Out confirm and the shared Yes / No.
     let throw = ThrowConfirmLabels::from_menu_overlay(&img);

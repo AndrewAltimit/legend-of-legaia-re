@@ -44,6 +44,9 @@ pub struct SaveSelectPreviewView<'a> {
 /// A save-select screen for [`save_select_overlay_draws`].
 #[derive(Clone, Copy)]
 pub struct SaveSelectOverlayView<'a> {
+    /// The disc's own wording of the screen's fixed lines; the strings of
+    /// this view are the USA disc's. `None` draws those.
+    pub text: Option<&'a legaia_game_tables::save_text::SaveScreenText>,
     /// The header tab's word (`Load` / `Save`).
     pub title: &'a str,
     pub rows: &'a [SaveSelectRow<'a>],
@@ -235,6 +238,18 @@ pub fn save_select_overlay_draws(
     stage_scale: u32,
 ) -> SaveSelectOverlayDraws {
     let chrome = rects.is_some();
+    let own = |usa: &str| view.text.map_or_else(|| usa.to_string(), |t| t.get(usa));
+    let banner = view.banner.as_ref().map(|b| {
+        (
+            [own(b.lines.0), own(b.lines.1), own(b.note)],
+            CardBannerView { ..*b },
+        )
+    });
+    let banner = banner.as_ref().map(|(own, b)| CardBannerView {
+        lines: (&own[0], &own[1]),
+        note: &own[2],
+        ..*b
+    });
     // Once the write / read panel has slid all the way in, retail stops
     // drawing everything under it: the dispatcher's shared tail emits the
     // header tab, the pill and the block grid only while the panel's slide
@@ -247,7 +262,7 @@ pub fn save_select_overlay_draws(
     // has parked - so the quad goes in under the panel here too: without it
     // whatever the host drew under the overlay (the field behind a pause-menu
     // save) stayed lit around the panel.
-    if let Some(banner) = view.banner.as_ref()
+    if let Some(banner) = banner.as_ref()
         && banner.slide_t >= 0x1000
     {
         let mut out = SaveSelectOverlayDraws::default();
@@ -271,7 +286,7 @@ pub fn save_select_overlay_draws(
     let mut out = SaveSelectOverlayDraws {
         texts: save_select_draws_for(
             font,
-            view.title,
+            &own(view.title),
             view.rows,
             view.cursor,
             None,
@@ -413,7 +428,7 @@ pub fn save_select_overlay_draws(
             }
             out.texts.extend(slot_info_caption_draws_for(
                 font,
-                caption,
+                &own(caption),
                 p.panel_y_offset,
                 stage_origin,
                 stage_scale,
@@ -421,7 +436,7 @@ pub fn save_select_overlay_draws(
         }
     }
     let draw_banner = |out: &mut SaveSelectOverlayDraws| {
-        let Some(banner) = view.banner.as_ref() else {
+        let Some(banner) = banner.as_ref() else {
             return;
         };
 
@@ -494,8 +509,9 @@ pub fn save_select_overlay_draws(
                 offset,
             ));
         }
-        out.texts.extend(now_checking_text_draws_for(
+        out.texts.extend(card_banner_text_draws_for(
             font,
+            (&own("Now checking."), &own("Do not remove MEMORY CARD")),
             stage_origin,
             stage_scale,
             offset,
@@ -558,7 +574,7 @@ pub fn save_select_overlay_draws(
         }
         out.texts.extend(confirm_dialog_text_draws_for(
             font,
-            prompt,
+            (&own(prompt), [&own("Yes"), &own("No")]),
             cursor,
             y,
             stage_origin,
@@ -608,6 +624,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let cells = [SlotGridCell::default(); 15];
         let base = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -627,6 +644,7 @@ mod tests {
         };
         let title_only = save_select_overlay_draws(&font, None, &base, (0, 0), 1);
         let view = SaveSelectOverlayView {
+            text: None,
             preview: Some(SaveSelectPreviewView {
                 cells: &cells,
                 cell: 0,
@@ -677,6 +695,7 @@ mod tests {
         };
         let cells = [SlotGridCell::default(); 15];
         let view = |cursor| SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -747,6 +766,7 @@ mod tests {
         };
         let cells = [SlotGridCell::default(); 15];
         let info = SlotInfoView {
+            labels: ["Old Filename", "Time "],
             slot_no: 5,
             location: "West Voz Forest",
             location_valid: true,
@@ -756,6 +776,7 @@ mod tests {
         };
         let prompt = "Do you wish to overwrite?";
         let view = |confirm| SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -798,7 +819,7 @@ mod tests {
         );
         let own: Vec<_> = confirm_dialog_text_draws_for(
             &font,
-            prompt,
+            (prompt, ["Yes", "No"]),
             1,
             CONFIRM_DIALOG_SLIDE_TARGET_Y,
             (0, 0),
@@ -833,6 +854,7 @@ mod tests {
             progress_t: 0,
         };
         let base = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -864,6 +886,7 @@ mod tests {
             &font,
             None,
             &SaveSelectOverlayView {
+                text: None,
                 banner: Some(banner(0x1000)),
                 ..base
             },
@@ -894,6 +917,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let cells = [SlotGridCell::default(); 15];
         let base = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -925,6 +949,7 @@ mod tests {
             &font,
             None,
             &SaveSelectOverlayView {
+                text: None,
                 confirm: Some(("Do you wish to save?", 1)),
                 ..base
             },

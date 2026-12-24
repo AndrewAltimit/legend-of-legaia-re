@@ -19,12 +19,12 @@ use legaia_engine_ui::SaveSelectRow;
 use legaia_engine_ui::SlotGridCell;
 use legaia_engine_ui::SlotInfoMember;
 use legaia_engine_ui::SlotInfoView;
+use legaia_engine_ui::card_banner_text_draws_for;
 use legaia_engine_ui::dialog_advance_hand_sprite;
 use legaia_engine_ui::dialog_option_hand_sprite;
 use legaia_engine_ui::dialog_window_chrome_draws_for;
 use legaia_engine_ui::menu_window_chrome_draws_for;
 use legaia_engine_ui::now_checking_panel_draws_for;
-use legaia_engine_ui::now_checking_text_draws_for;
 use legaia_engine_ui::save_select_chrome_draws_for;
 use legaia_engine_ui::save_select_cursor_draw_for;
 use legaia_engine_ui::save_select_draws_for;
@@ -590,7 +590,13 @@ fn now_checking_panel_draws_a_9_slice_frame_at_centered_pos() {
 #[test]
 fn now_checking_text_emits_two_lines_at_distinct_y() {
     let font = legaia_font::synthetic_for_tests();
-    let draws = now_checking_text_draws_for(&font, (0, 0), 1, (0, 0));
+    let draws = card_banner_text_draws_for(
+        &font,
+        ("Now checking.", "Do not remove MEMORY CARD"),
+        (0, 0),
+        1,
+        (0, 0),
+    );
     // Two text lines → expect glyphs at two distinct y positions.
     let ys: std::collections::HashSet<i32> = draws.iter().map(|d| d.dst.1).collect();
     assert!(
@@ -730,6 +736,7 @@ const VAHN: [SlotInfoMember<'static>; 1] = [SlotInfoMember {
 
 fn one_member_info() -> SlotInfoView<'static> {
     SlotInfoView {
+        labels: ["Old Filename", "Time "],
         slot_no: 1,
         location: "Drake Kingdom",
         location_valid: true,
@@ -813,6 +820,7 @@ fn slot_info_panel_columns_and_tiers_follow_the_summary() {
         },
     ];
     let info = SlotInfoView {
+        labels: ["Old Filename", "Time "],
         members: &members,
         ..one_member_info()
     };
@@ -856,6 +864,7 @@ fn slot_info_panel_with_an_invalid_location_draws_only_the_badge() {
     let rects = pinned_save_menu_rects();
     let font = legaia_font::synthetic_for_tests();
     let info = SlotInfoView {
+        labels: ["Old Filename", "Time "],
         location_valid: false,
         ..one_member_info()
     };

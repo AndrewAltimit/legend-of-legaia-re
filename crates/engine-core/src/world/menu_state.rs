@@ -33,6 +33,9 @@ pub struct MenuState {
     /// The Throw Out confirm's labels (window 9), out of the same image
     /// ([`legaia_engine_menus::pause_screens::ThrowConfirmLabels`]).
     pub throw_confirm_labels: legaia_engine_menus::pause_screens::ThrowConfirmLabels,
+    /// The save and load screens' lines, out of the same image; the USA
+    /// disc's wording without it.
+    pub save_text: legaia_game_tables::save_text::SaveScreenText,
     /// Window 7's raw sentence (the spell level-up notice), out of the same
     /// image at
     /// [`legaia_engine_menus::pause_screens::SPELL_LEVEL_NOTICE_TEMPLATE_VA`].
@@ -166,6 +169,7 @@ impl MenuState {
             context_labels: Default::default(),
             use_route_prompts: Default::default(),
             throw_confirm_labels: Default::default(),
+            save_text: Default::default(),
             spell_level_template: None,
             shop_labels: Default::default(),
             widget_scripts: None,

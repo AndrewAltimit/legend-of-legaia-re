@@ -158,6 +158,11 @@ impl World {
         if shop.is_installed() {
             self.menu.shop_labels = shop;
         }
+        // The save and load screens' lines, off the same pool.
+        let save = legaia_game_tables::save_text::SaveScreenText::from_menu_overlay(overlay);
+        if save.is_installed() {
+            self.menu.save_text = save;
+        }
         // The notify window's message template (`0x801E4700`) - window 8,
         // the art-learned notice a Hyper-Art book raises.
         if let Some(t) =

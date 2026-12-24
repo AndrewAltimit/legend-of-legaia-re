@@ -417,7 +417,8 @@ fn the_confirm_question_lands_where_the_port_draws_it() {
             class == 3,
         );
         let row = ((cursor + 1) & 1) as u8;
-        let port = confirm_dialog_text_draws_for(&font, question, row, y, (0, 0), 1);
+        let port =
+            confirm_dialog_text_draws_for(&font, (question, ["Yes", "No"]), row, y, (0, 0), 1);
         // The first visible glyph of each line, retail's (the emitter's pen
         // past the line's leading blanks) against the port's.
         let mut port_lines = Vec::new();
@@ -592,6 +593,7 @@ fn the_card_pills_slide_where_the_port_draws_them() {
         // finished (`SaveScreen::overlay_model`'s `faded_in`).
         let pill_cursor = (t == 0 && fade == 0x1000).then_some(row as usize);
         let view = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Load",
             rows: &[],
@@ -752,6 +754,7 @@ fn the_panel_darkening_is_the_port_level() {
             progress_t: 0,
         };
         let view = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Load",
             rows: &[],

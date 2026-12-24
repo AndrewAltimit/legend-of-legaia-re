@@ -129,6 +129,8 @@ pub struct SlotInfoView<'a> {
     /// Hours, minutes, seconds (already clamped at `99:59:59`).
     pub play_time: (u32, u32, u32),
     pub members: &'a [SlotInfoMember<'a>],
+    /// The words "Old Filename" and "Time" as the disc has them.
+    pub labels: [&'a str; 2],
 }
 
 /// The readout tier `FUN_801E08D8` picks into `_DAT_8007B454` for a stat
@@ -284,7 +286,7 @@ fn slot_info_body(
 
     if info.old_filename {
         pen.text(
-            "Old Filename",
+            info.labels[0],
             SLOT_INFO_OLD_FILENAME_OFFSET.0,
             panel_y + SLOT_INFO_OLD_FILENAME_OFFSET.1,
             text,
@@ -293,9 +295,8 @@ fn slot_info_body(
     if info.location_valid {
         let y = panel_y + SLOT_INFO_LOCATION_OFFSET.1;
         pen.text(info.location, SLOT_INFO_LOCATION_OFFSET.0, y, text);
-        // The literal at `0x801CF340` carries its trailing space, which the
-        // string writer draws as the blank cell it is.
-        pen.text("Time ", SLOT_INFO_TIME_LABEL_OFFSET.0, y, text);
+        // The literal at `0x801CF340` carries a trailing space, a blank cell.
+        pen.text(info.labels[1], SLOT_INFO_TIME_LABEL_OFFSET.0, y, text);
         let (h, m, s) = info.play_time;
         for (v, x) in [h, m, s].into_iter().zip(SLOT_INFO_TIME_FIELDS_X) {
             pen.numerals(digits, v as i32, 2, true, x, y, READOUT_NORMAL);

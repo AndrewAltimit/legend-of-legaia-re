@@ -228,6 +228,7 @@ impl PlayWindowApp {
             stage_scale,
             place.as_deref(),
             self.save_screen_side_room(surface_w, surface_h),
+            &self.session.host.world.menu.save_text,
         )
         .unwrap_or_default()
     }
