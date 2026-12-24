@@ -643,6 +643,41 @@ pub fn write_retail_options(sc_block: &mut [u8], options: RetailOptions) -> Resu
     Ok(())
 }
 
+/// Offset of the four pad-binding words (RAM `0x800846D0..0x800846DC`):
+/// confirm, cancel, menu and the field run button, each a mask over the
+/// packed pad word `FUN_8001822C` builds.
+pub const RETAIL_PAD_BINDINGS_OFFSET: usize = 0x590;
+
+/// What the new-game data init `FUN_80034A6C` seeds into the four words
+/// (`0x80034A9C..0x80034AB8`): Cross|L1, Circle|L2, Triangle, Cross|R1.
+/// Nothing else on the disc writes them, so every retail save holds these.
+pub const RETAIL_PAD_BINDINGS: [u32; 4] = [0x44, 0x21, 0x10, 0x48];
+
+/// Seed the pad-binding words of a block that holds none, restamping the
+/// checksum. Returns whether it wrote.
+///
+/// Retail's card load copies the words back over RAM, and its only other
+/// writer is the new-game init the load runs after, so a block with four
+/// zeros resumes to a game that answers no confirm, cancel or menu press.
+/// A block with any of them set is left as found.
+///
+/// REF: FUN_80034A6C
+pub fn seed_retail_pad_bindings(sc_block: &mut [u8]) -> Result<bool> {
+    let end = RETAIL_PAD_BINDINGS_OFFSET + 4 * RETAIL_PAD_BINDINGS.len();
+    let Some(words) = sc_block.get_mut(RETAIL_PAD_BINDINGS_OFFSET..end) else {
+        bail!("sc_block too small for the pad bindings (need >= {end})");
+    };
+    if words.iter().any(|&b| b != 0) {
+        return Ok(false);
+    }
+    let slots = words.as_chunks_mut::<4>().0;
+    for (dst, mask) in slots.iter_mut().zip(RETAIL_PAD_BINDINGS) {
+        *dst = mask.to_le_bytes();
+    }
+    restamp_sc_block_checksum(sc_block);
+    Ok(true)
+}
+
 /// The present-party member list (roster ids, count taken from
 /// [`RETAIL_PARTY_COUNT_OFFSET`]). `None` when the block is too small or the
 /// count is `0` or past [`RETAIL_PARTY_MEMBERS_MAX`] - a free block, not a

@@ -121,3 +121,58 @@ fn a_save_without_a_window_still_carries_the_load_screen_summary() {
         }
     }
 }
+
+/// A block composed with no window carries the four pad-binding words retail
+/// seeds at a New Game and restores from the card. A block that holds zeros
+/// there resumes on retail with no working confirm, cancel or menu button.
+/// Library cards pin the values; a block with bindings keeps its own.
+#[test]
+fn a_composed_block_carries_retails_pad_bindings() {
+    let bindings = |b: &[u8]| -> Vec<u32> {
+        b[card::RETAIL_PAD_BINDINGS_OFFSET..][..16]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|w| u32::from_le_bytes(*w))
+            .collect()
+    };
+    let mut block = vec![0u8; card::BLOCK_SIZE];
+    let empty = SaveFile::default();
+    empty.write_into_retail_sc_block(&mut block).unwrap();
+    assert_eq!(bindings(&block), card::RETAIL_PAD_BINDINGS);
+    assert!(card::sc_block_checksum_valid(&block));
+
+    // An existing binding is kept, whatever the rest hold.
+    block[card::RETAIL_PAD_BINDINGS_OFFSET] = 0x40;
+    empty.write_into_retail_sc_block(&mut block).unwrap();
+    assert_eq!(bindings(&block)[0], 0x40);
+
+    let mut checked = 0;
+    for path in library_cards() {
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let Ok(mounted) = MountedCard::from_bytes(bytes, "library") else {
+            continue;
+        };
+        for n in 1..=15u8 {
+            let Some(sc) = mounted.sc_block(n) else {
+                continue;
+            };
+            let Ok(sf) = SaveFile::from_retail_sc_block(sc, 4) else {
+                continue;
+            };
+            if sf.party.members.is_empty() {
+                continue;
+            }
+            assert_eq!(
+                bindings(sc),
+                card::RETAIL_PAD_BINDINGS,
+                "{} block {n}",
+                path.display()
+            );
+            checked += 1;
+        }
+    }
+    eprintln!("checked {checked} library saves");
+}

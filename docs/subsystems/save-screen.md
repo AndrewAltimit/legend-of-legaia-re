@@ -1330,11 +1330,23 @@ reads on retail's load screen and in the BIOS card browser:
 | `0x400` | `0x80084540` | the current scene's raw CDNAME define, a `u32` | rewritten by `FUN_8001D7F8` on a scene change; the library cards hold the define of the `0x408` label |
 | `0x418` | `0x80084558` | the scene's own label, lower-cased | the packet `FUN_8001FD44` copies `0x80084548` into it after its resolver has overwritten that buffer with the destination, so every retail block holds the active label here; the engine seats it on scene entry (`PartyState::previous_scene`, `LGXC`) |
 
-What such a block still leaves zero are the banner name's bytes after its NUL,
-the play clock's sub-second ticks (the engine keeps whole seconds; a window
-still in the same second keeps its ticks), and
-unnamed words at `0x300..0x308`, `0x480`, `0x4A4..0x4D1`, `0x4E4..0x4EC` and
-`0x590..0x59C`. Which of those a resumed retail game reads is open.
+The composer also seeds the four pad-binding words at `0x590..0x59C` (confirm `0x44`, cancel
+`0x21`, menu `0x10`, run `0x48`; `card::seed_retail_pad_bindings`) in any block that holds none.
+The New Game init `FUN_80034A6C` is their one writer on the disc, and the card load copies the
+window over it, so a block with zeros there resumes on retail with no working buttons: a cold-booted
+disc reaches field-run from such a card with all four masks at `0`, and Triangle does not open the
+menu, where the same card with its bindings does (`capture`).
+
+What such a block still leaves zero are the banner name's bytes after its NUL and the play clock's
+sub-second ticks (the engine keeps whole seconds; a window still in the same second keeps its ticks),
+and these words, none of which a resumed game needs from the card (`disassembly`):
+
+| SC span | RAM | Contents | Why a zero is safe |
+|---|---|---|---|
+| `0x300` | `0x80084440` | the minigames' and arena's running coin tally, added to the coin bank on a return | a tally of one visit; the arena init clears it (`0x801CEB94`) |
+| `0x304` | `0x80084444` | the last battle's round count, copied from `ctx[+0x28A]` (`0x8004EEF4`) | read by the arena's settlement only, after a battle has written it |
+| `0x4A4..0x4D3` | `0x800845E4` | the parked `x`, `y`, `z` and heading of the three members of a split party, rewritten every frame by the swap controller's state 0 (`0x801D2848..0x801D28A0`) | the controller's spawner reads it back only with system flag `0x0D` set (`0x801D2DCC..0x801D2E30`), which is a split in progress |
+| `0x4E4..0x4EC` | `0x80084624` | the Door of Light's return triple | the pause menu re-reads the region record that holds it when it opens (`0x801F12F8`) |
 
 Retail loads both kinds. A cold-booted retail disc in PCSX-Redux
 ([`autorun_boot_continue.lua`](../../scripts/pcsx-redux/autorun_boot_continue.lua),
