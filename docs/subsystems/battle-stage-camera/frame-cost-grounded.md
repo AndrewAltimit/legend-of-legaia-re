@@ -332,7 +332,7 @@ that work lands on the next priced one. Every figure is the interpreter's (`reta
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, no set scores lower with it, but [`21` of `850`
+Filmed plain, no set scores lower with it, but [`20` of `850`
 films](frame-cost-case-notes.md#films-that-fall-with-the-table) fall past `.01` and the battle-end
 gate reads [`25` rows under its baseline](frame-cost-case-notes.md#battle-end-films) and `8` over
 it, so the table stays opt-in. The scores and what parts each film are in the [case

@@ -5063,8 +5063,8 @@ td .tag, th .tag { white-space: nowrap; }
 }
 .status-list > li {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  gap: 0.2rem 0.9rem;
+  grid-template-columns: 5.9rem minmax(0, 1fr);
+  gap: 0.2rem 0.7rem;
   align-items: start;
   padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--line-soft);
@@ -5076,6 +5076,8 @@ td .tag, th .tag { white-space: nowrap; }
 .status-list.cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .status-list.cols-2 > li:nth-child(odd) { border-right: 1px solid var(--line-soft); }
 .status-list.cols-2 > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+/* An odd last row has the full width instead of an empty cell beside it. */
+.status-list.cols-2 > li:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
 @media (max-width: 900px) {
   .status-list.cols-2 { grid-template-columns: minmax(0, 1fr); }
   .status-list.cols-2 > li:nth-child(odd) { border-right: 0; }

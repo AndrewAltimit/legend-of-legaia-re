@@ -289,7 +289,7 @@ programs are in `target/release/` after `cargo build --release`, so replace
 
 - [extracting-assets.md](extracting-assets.md) - step-by-step asset scenarios.
 - [playing-and-viewing.md](playing-and-viewing.md) - the engine and viewers.
-- [installing-mods.md](installing-mods.md) - adding expansion packs and disc patches to the game.
+- [installing-mods.md](installing-mods.md) - adding expansion packs, translations and disc patches to the game.
 - [contributing-mods.md](contributing-mods.md) - sharing a mod you made.
 - [modding-and-translation.md](modding-and-translation.md) - randomizer, translation, saves.
 - [translating.md](translating.md) - translate the game into your language, step by step.

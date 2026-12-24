@@ -1544,11 +1544,13 @@ Filmed plain, every film of each set, one build on the same recordings (image me
 | Item uses | `25` | `.9611` | `.9688` | `1495` against `1183` | `6` up |
 | Seru casts | `29` | `.9931` | `.9931` | `13031` against `13013` | none |
 
+The table was filmed with the opening blank's score left out. With it charged, Tough Love reads `1.0000` for `.9598` and no other arts film moves, so four arts films fall and the arts mean is `.9930`.
+
 Of the films, `118` gain identical frames and `29` lose some. The films that fall are in [their own table](#films-that-fall-with-the-table).
 
 The battle-end films split. The two `garmel` ends read `.997` against `.986`, the three `gimard`
 ends `1.000` against `.992` and the ropeway kill `.995` for both, and `gaza2_s81_kill` falls to
-`.964` from `.975`. `battle-end-films.py --gate` reads `24` rows under its baseline and `8` over
+`.964` from `.975`. `battle-end-films.py --gate` reads `25` rows under its baseline and `8` over
 it, where the fitted line reads none under and `2` over ([what parts them](#battle-end-films)).
 
 ### Three strikes against the runner
