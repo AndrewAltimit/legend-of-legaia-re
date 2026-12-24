@@ -2300,7 +2300,11 @@ pub(super) fn center_on_box_tile(session: &mut NativeSession, t: (u8, u8)) -> Op
 /// Whether the player stands inside box-test tile `t` under both of the op's
 /// tile derivations.
 fn inside_box_tile(session: &NativeSession, t: (u8, u8)) -> bool {
-    let (x, z) = player_xz(session);
+    in_box_tile(player_xz(session), t)
+}
+
+/// [`inside_box_tile`] for the spot `(x, z)`.
+fn in_box_tile((x, z): (i16, i16), t: (u8, u8)) -> bool {
     let (tx, tz) = (i32::from(t.0), i32::from(t.1));
     ((i32::from(x) - 0x40) >> 7, (i32::from(z) - 0x40) >> 7) == (tx, tz)
         && (i32::from(x) >> 7, i32::from(z) >> 7) == (tx, tz)
@@ -2545,7 +2549,11 @@ fn talk_from_box_as(
                 }
             }
             s.host_pad(0);
-            if inside(s) || shortcuts_refused() {
+            // A lean that began outside the box has no spot in it to go back
+            // to: `jouinc` P1[9]'s second stand (14, 20) can be closed after a
+            // fight, and the lean from its edge put the player back on that
+            // edge, 4 units off, with the talk already played.
+            if inside(s) || !in_box_tile(back, t) || shortcuts_refused() {
                 return None;
             }
         }
