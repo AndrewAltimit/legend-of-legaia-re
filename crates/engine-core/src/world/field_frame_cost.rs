@@ -1166,6 +1166,7 @@ impl World {
     /// `son_arrival_from_doman`).
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
         self.field_cost_live_models.get_mut().clear();
+        self.field_cost_scratch.get_mut().sweep = None;
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
         // A re-price owed to the departing scene's last frame is not the
@@ -2532,10 +2533,28 @@ impl World {
         // by the curvature table its scene load (or the map display) built.
         let bend = (table.overworld && self.toggles.field_cost_overworld_paths)
             .then_some(self.world_map.curve_bias);
+        let sweep_view = outcome_gte.as_ref().map(|g| SweepView {
+            gte: *g,
+            cells,
+            bend,
+            exact_paths: self.toggles.field_cost_exact_paths,
+            lut: self.terrain.floor_height_lut,
+        });
+        let (mut ground_row, last_sweep) = {
+            let mut s = self.field_cost_scratch.borrow_mut();
+            (std::mem::take(&mut s.ground_row), s.sweep.take())
+        };
+        let held_sweep = last_sweep.filter(|s| Some(&s.view) == sweep_view.as_ref());
+        if let Some(s) = &held_sweep {
+            f.decoration_outcome_cycles_x10 = s.outcome_cycles_x10;
+            f.decoration_outcome_kinds = s.outcome_kinds;
+        }
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
-                    outcome_gte.as_ref().filter(|_| d.view_skip == 0),
+                    outcome_gte
+                        .as_ref()
+                        .filter(|_| d.view_skip == 0 && held_sweep.is_none()),
                     table.decoration_geoms.get(d.geom as usize),
                 ) {
                     let t = super::field_deco_outcomes::DecoTransform::new(g, d.pos, d.angles)
@@ -2625,7 +2644,9 @@ impl World {
             f.overworld_ground_rows = rows as u32;
             f.overworld_ground_cells = (cols * rows) as u32;
             f.overworld_paths = bend.is_some() && outcome_gte.is_some();
-            if let (Some(bias), Some(g)) = (bend, outcome_gte.as_ref()) {
+            if let Some(s) = &held_sweep {
+                f.overworld_ground_cycles = s.ground_cycles;
+            } else if let (Some(bias), Some(g)) = (bend, outcome_gte.as_ref()) {
                 let lut = &self.terrain.floor_height_lut;
                 let (c0, r0) = (cells.first[0], cells.first[1]);
                 let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
@@ -2637,11 +2658,16 @@ impl World {
                         + i32::from(bias);
                     (i32::from(p.sxy.0), i32::from(p.sxy.1) + bend, sz)
                 };
+                // A row's lower corners are the next row's upper ones.
+                ground_row.clear();
+                ground_row.extend((c0..=c0 + cols).map(|col| corner(col, r0)));
                 let mut cycles = 0i64;
-                for row in r0..r0 + rows {
-                    let mut prev = [corner(c0, row), corner(c0, row + 1)];
-                    for col in c0 + 1..=c0 + cols {
-                        let new = [corner(col, row), corner(col, row + 1)];
+                for row in r0 + 1..=r0 + rows {
+                    let low = corner(c0, row);
+                    let mut prev = [std::mem::replace(&mut ground_row[0], low), low];
+                    for (col, top) in (c0 + 1..).zip(&mut ground_row[1..]) {
+                        let low = corner(col, row);
+                        let new = [std::mem::replace(top, low), low];
                         cycles += super::field_frame_units::overworld_ground_cell_cycles(prev, new);
                         prev = new;
                     }
@@ -2649,6 +2675,14 @@ impl World {
                 f.overworld_ground_cycles = cycles as u32;
             }
         }
+        let sweep = held_sweep.or_else(|| {
+            sweep_view.map(|view| SweepCost {
+                view,
+                outcome_cycles_x10: f.decoration_outcome_cycles_x10,
+                outcome_kinds: f.decoration_outcome_kinds,
+                ground_cycles: f.overworld_ground_cycles,
+            })
+        });
         if !table.ground.is_empty() {
             let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
             let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
@@ -3682,6 +3716,8 @@ impl World {
             zero_scale,
             scaled,
             live_words,
+            ground_row,
+            sweep,
         };
         Some(f)
     }
@@ -3856,6 +3892,32 @@ pub struct FieldCostScratch {
     pub zero_scale: Vec<usize>,
     pub scaled: Vec<usize>,
     pub live_words: Vec<(usize, u16, u32)>,
+    /// A row of the overworld ground's transformed corners.
+    pub ground_row: Vec<(i32, i32, i32)>,
+    /// The last sweep's totals under the view they were taken in.
+    pub sweep: Option<SweepCost>,
+}
+
+/// The decorations' leaf outcomes and the overworld ground's cells, with
+/// everything they depend on beside the scene's table. A frame is priced as it
+/// opens and again behind its own tick, and a standing camera draws the same
+/// sweep frame after frame, so an equal view takes the totals as they are.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SweepCost {
+    view: SweepView,
+    outcome_cycles_x10: u64,
+    outcome_kinds: [u32; 12],
+    ground_cycles: u32,
+}
+
+/// What [`SweepCost`] is taken under.
+#[derive(Debug, Clone, PartialEq)]
+struct SweepView {
+    gte: legaia_render_kernels::gte::FieldGteView,
+    cells: legaia_engine_scene::field_view_window::ViewCells,
+    bend: Option<i16>,
+    exact_paths: bool,
+    lut: [i16; 16],
 }
 
 /// The interrupt time a field vsync takes on PCSX-Redux while a clip's
@@ -4364,6 +4426,47 @@ mod tests {
         w.mode = legaia_engine_mode::mode::SceneMode::Battle;
         w.release_field_frame_cost();
         assert!(!w.field_cost_hud_drawn, "leaving the priced modes drops it");
+    }
+
+    /// A frame priced again through the same view takes the last sweep's
+    /// totals; a moved camera, or another floor table, prices it afresh.
+    #[test]
+    fn an_equal_view_holds_the_sweeps_totals() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::WorldMap;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable {
+            overworld: true,
+            ground_tiers: (0..128 * 128).map(|i| (i % 7) as u8).collect(),
+            ..FieldCostTable::default()
+        }));
+        w.terrain.floor_height_lut = std::array::from_fn(|i| i as i16 * -24);
+        w.npcs.cull_view = Some(town01_view());
+        w.npcs.cull_camera = Some(vahn_camera());
+        let ground = |w: &World| w.field_frame_features().unwrap().overworld_ground_cycles;
+        let fresh = |w: &World| {
+            w.field_cost_scratch.borrow_mut().sweep = None;
+            ground(w)
+        };
+        let first = ground(&w);
+        assert!(first > 0);
+        assert_eq!(ground(&w), first);
+        // The hold is what answers: a doctored total comes back.
+        let doctor = |w: &World| {
+            let mut s = w.field_cost_scratch.borrow_mut();
+            s.sweep.as_mut().unwrap().ground_cycles = 1;
+        };
+        doctor(&w);
+        assert_eq!(ground(&w), 1);
+        w.terrain.floor_height_lut[3] = -400;
+        let raised = ground(&w);
+        assert_eq!(raised, fresh(&w));
+        assert_ne!(raised, 1);
+        doctor(&w);
+        w.npcs.cull_camera.as_mut().unwrap().0[9] += 40;
+        let zoomed = ground(&w);
+        assert_ne!(zoomed, 1);
+        assert_eq!(zoomed, fresh(&w));
     }
 
     /// A note burst in a vblank the frame spans goes into its price; one in
