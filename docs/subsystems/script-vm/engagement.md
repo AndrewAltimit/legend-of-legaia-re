@@ -132,13 +132,18 @@ past the spawn section's `0x21` (`+0x24` for `P1[32]`). Its whole interaction se
 of `P2[16]`, or with `0x63C` set of `P2[33]`, Eliza's Seru-bride scene (it
 raises `0x33C`, the flag that seats `jagaroom` P1[8] where the party can reach
 it). The port installs a text-free placement's interaction when that section
-(spawn terminator to the next raw `0x21`) decodes cleanly and holds either a
-scripted menu press (a save point's `49 01`) or an op-`0x44` spawn
-(`man_field_scripts::placement_scripted_menu_record`). Beyond the save points,
-the spawn arm reaches a handful of placements disc-wide - most seated on the
-parked sentinel `(127, 127)` - and none of the records they spawn changes
-scene; the set is printed by
-`crates/engine-scene/tests/field_text_free_spawn_touch_disc.rs`.
+(spawn terminator to the next raw `0x21`) decodes cleanly and holds any op but
+flow (`man_field_scripts::placement_scripted_menu_record`): a save point's
+`49 01`, an op-`0x44` spawn, or an actor's own motion. `tunnelc` `P1[6]` is of
+the last kind: it drops from its ledge in five steps of `4C 42` and `41 06`,
+shakes the camera and raises `0x3DF`. None of the records such a touch spawns
+changes scene; `crates/engine-scene/tests/field_text_free_spawn_touch_disc.rs`
+prints the set.
+
+A section that raises another actor's mark is a talk proxy
+(`placement_talk_proxy`), and the ops it aims at other actors ahead of the
+hand-off run first. `jiji`'s inn `P1[3]` calls its keeper to the mat and
+turns her (`A3 0D 3F 51`, `B8 0D 84 00`), then hands her the talk.
 
 The **scene system script** (ctx `0xFB`, MAN `P1[0]`) is an ordinary context
 too. `FUN_8003AB2C` binds it to an actor whose tick is the SYSTEM entity SM

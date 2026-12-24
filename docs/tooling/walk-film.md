@@ -1276,7 +1276,13 @@ controller `FUN_801D01B0`: the ground pass keeps the low corner in registers whi
 writes it back at its tail (`FUN_801F76F4`), so a write from inside the pass is undone and nobody
 answers.
 
-The listed talks without a recording are placements that stay silent from all four sides. The
+`kor3` hangs once every cell of its map is drawn, so its talks are recorded with
+`LEGAIA_TALK_REGION=6`, which opens that many tiles either side of the player. The poke in the
+recording names the four bytes, and the engine side opens the same region.
+
+Most listed talks without a recording are placements whose record is parked: the byte behind the
+spawn section's `21` jumps back to it (`21 26 FE FF`), and a touch says nothing. A few more have text
+but stay silent from all four sides, out of the probe's reach behind a counter or above the floor. The
 recorder logs each try in `talks.log` with the actor's flags and place, the player's, the camera focus
 and the region.
 

@@ -375,8 +375,8 @@ pub fn placement_interaction_record(
     Some(record)
 }
 
-/// The interaction record of a **text-free scripted menu press** - a save
-/// point - or `None` for any other placement.
+/// The interaction record of a **text-free** placement whose touch does
+/// something - a save point, a lever - or `None` for any other placement.
 ///
 /// A save point's record is `31 02 21` (its spawn section) then `49 01 00 21`:
 /// the interaction is a single op-`0x49` park on a `-1` table row, which
@@ -388,11 +388,15 @@ pub fn placement_interaction_record(
 /// ran nothing.
 ///
 /// The record qualifies when its interaction section - from the spawn
-/// terminator to the next raw `0x21` - decodes cleanly and holds an op `0x49`
-/// whose sub-op is a scripted press
-/// ([`OP49_PARK_PRESERVING_SUB_OPS`]), or an op
-/// `0x44` record spawn. The returned `first_segment` is the body length:
-/// there is no text to page.
+/// terminator to the next raw `0x21` - decodes cleanly and holds any op but
+/// flow (a jump, a flag or box test), and does not hand the touch on to
+/// another actor ([`placement_talk_proxy`]). The returned `first_segment` is
+/// the body length: there is no text to page.
+///
+/// Retail has no kind test at all: the touch post runs whatever record the
+/// probe hit. `tunnelc` `P1[6]` (flat `14`) drops from its ledge a step at a
+/// time, shakes the camera and raises `0x3DF`; `nilboa2` `P1[15]` /
+/// `P1[16]` raise `0x457` and move two other actors.
 ///
 /// The spawn arm is a touch that starts a cutscene. Retail's touch post
 /// (`FUN_801D5B5C`) engages whatever placement the probe hits and the dialog
@@ -409,7 +413,9 @@ pub fn placement_scripted_menu_record(
     man: &[u8],
     p: &ActorPlacement,
 ) -> Option<InlineDialogPrologue> {
-    if placement_inline_prologue(man_file, man, p).is_some() {
+    // `P1[0]` is the scene's system script: its actor ticks the system SM
+    // `FUN_801DA51C`, and no touch reaches it.
+    if p.index == 0 || placement_inline_prologue(man_file, man, p).is_some() {
         return None;
     }
     let start = p.record_offset;
@@ -423,7 +429,7 @@ pub fn placement_scripted_menu_record(
         // No spawn terminator: nothing marks where an interaction begins.
         return None;
     }
-    let mut presses = false;
+    let mut acts = false;
     for insn in LinearWalker::new(body, entry_pc) {
         let Ok(insn) = insn else {
             return None;
@@ -431,17 +437,20 @@ pub fn placement_scripted_menu_record(
         if body.get(insn.pc).copied() == Some(0x21) {
             break;
         }
-        match insn.info {
-            InsnInfo::StateResume { sub_op, .. }
-                if OP49_PARK_PRESERVING_SUB_OPS.contains(&sub_op) =>
-            {
-                presses = true;
-            }
-            InsnInfo::SpawnRecord { .. } => presses = true,
-            _ => {}
-        }
+        acts |= !matches!(
+            insn.info,
+            InsnInfo::Nop
+                | InsnInfo::JmpRel { .. }
+                | InsnInfo::BBoxTest { .. }
+                | InsnInfo::SystemFlag {
+                    kind: FlagKind::Test,
+                    ..
+                }
+        );
     }
-    presses.then(|| InlineDialogPrologue {
+    // A record that hands the touch to another actor is that actor's talk.
+    acts &= placement_talk_proxy(man_file, man, p).is_none();
+    acts.then(|| InlineDialogPrologue {
         body: body.to_vec(),
         entry_pc,
         first_segment: body.len(),
@@ -488,6 +497,11 @@ pub struct TalkProxy {
     /// The section's tests ahead of the hand-off, or `None` when it hands
     /// off on every press.
     pub gate: Option<TalkProxyGate>,
+    /// The ops the section aims at other actors ahead of the hand-off, each
+    /// as its own bytes. `jiji`'s inn (`P1[3]`, flat `14`) calls its
+    /// keeper to the mat and turns her (`A3 0D 3F 51`, `B8 0D 84 00`)
+    /// before it raises her mark.
+    pub actor_ops: Vec<Vec<u8>>,
 }
 
 /// The part of a talk proxy's record that decides whether a press hands the
@@ -582,6 +596,7 @@ pub fn placement_talk_proxy(
     let n1 = man_file.partitions.get(1).map_or(0, Vec::len);
     let mut player_faces = None;
     let mut gated = false;
+    let mut actor_ops = Vec::new();
     for insn in LinearWalker::new(body, entry_pc) {
         let Ok(insn) = insn else {
             return None;
@@ -616,7 +631,11 @@ pub fn placement_talk_proxy(
                     body: body.to_vec(),
                     entry_pc,
                 }),
+                actor_ops,
             });
+        }
+        if insn.extended.is_some_and(|id| id < 0xF8) {
+            actor_ops.extend(body.get(insn.pc..insn.pc + insn.size).map(<[u8]>::to_vec));
         }
     }
     None

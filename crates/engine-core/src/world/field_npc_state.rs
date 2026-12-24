@@ -85,6 +85,10 @@ pub struct FieldNpcState {
     /// Talk proxies whose section tests before it hands off, by proxy slot.
     pub talk_proxy_gates:
         std::collections::HashMap<u8, legaia_engine_field::man_field_scripts::TalkProxyGate>,
+    /// Talk proxies whose section seats or turns other actors ahead of the
+    /// hand-off: proxy slot -> those ops
+    /// ([`legaia_engine_field::man_field_scripts::TalkProxy::actor_ops`]).
+    pub talk_proxy_ops: std::collections::HashMap<u8, Vec<Vec<u8>>>,
     /// Per-talkable-NPC spawn world position `(world_x, world_z)`, keyed by the
     /// same `slot` as [`crate::world::FieldNpcState::dialog`]. Populated at field-scene entry
     /// from the MAN actor placements. The interaction probe
@@ -527,6 +531,7 @@ impl FieldNpcState {
             talk_proxies: std::collections::HashMap::new(),
             talk_proxy_faces: std::collections::HashMap::new(),
             talk_proxy_gates: std::collections::HashMap::new(),
+            talk_proxy_ops: std::collections::HashMap::new(),
             positions: std::collections::HashMap::new(),
             entry_positions: std::collections::HashMap::new(),
             headings: std::collections::HashMap::new(),

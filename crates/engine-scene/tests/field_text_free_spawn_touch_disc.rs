@@ -59,6 +59,7 @@ fn text_free_spawn_interactions_are_touchable() {
     names.dedup();
 
     let mut touchable: Vec<(String, usize)> = Vec::new();
+    let mut acting: Vec<(String, usize)> = Vec::new();
     for name in &names {
         let Ok(scene) = Scene::load(&index, name) else {
             continue;
@@ -90,6 +91,7 @@ fn text_free_spawn_interactions_are_touchable() {
                         _ => None,
                     })
                     .collect();
+                acting.push((name.clone(), p.index));
                 if spawned.is_empty() {
                     continue;
                 }
@@ -110,6 +112,20 @@ fn text_free_spawn_interactions_are_touchable() {
             }
         }
     }
+    // Every text-free record whose touch does something answers a press, not
+    // the menu and spawn classes alone: `tunnelc` `P1[6]` drops from its ledge
+    // and `nilboa2` `P1[15]` / `P1[16]` move two other actors.
+    for want in [("tunnelc", 6), ("nilboa2", 15), ("nilboa2", 16)] {
+        assert!(
+            acting.iter().any(|(s, i)| (s.as_str(), *i) == want),
+            "{want:?} must be touchable: {acting:?}"
+        );
+    }
+    // `P1[0]` is the scene's system script, whose actor no probe reaches.
+    let system: Vec<_> = acting.iter().filter(|(_, i)| *i == 0).collect();
+    assert!(system.is_empty(), "{system:?}");
+    // A record parked behind its spawn section answers nothing.
+    assert!(!acting.contains(&("jiji".to_string(), 3)), "a talk proxy");
     eprintln!("[ran] text-free spawn-touch placements: {touchable:?}");
     assert!(
         touchable.iter().any(|(s, i)| s == "retock" && *i == 32),

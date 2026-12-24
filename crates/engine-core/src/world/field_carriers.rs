@@ -185,6 +185,7 @@ impl World {
         self.npcs.talk_proxies.clear();
         self.npcs.talk_proxy_faces.clear();
         self.npcs.talk_proxy_gates.clear();
+        self.npcs.talk_proxy_ops.clear();
         self.npcs.positions.clear();
         self.npcs.glide_y.clear();
         self.npcs.entry_positions.clear();
@@ -248,9 +249,9 @@ impl World {
                     .entry(slot)
                     .or_insert((placement.world_x, placement.world_z));
             }
-            // A **save point** (and any other text-free record whose
-            // interaction is a scripted menu press): the same dialog SM runs
-            // its interaction section, which parks on `49 01` and opens the
+            // A **save point** (and any other text-free record whose touch
+            // does something): the same dialog SM runs its interaction
+            // section, which for a save point parks on `49 01` and opens the
             // pause menu on the save screen. With no text it is invisible to
             // the text-keyed arms here, so pressing the action button at one
             // ran nothing.
@@ -280,6 +281,9 @@ impl World {
                 }
                 if let Some(gate) = proxy.gate {
                     self.npcs.talk_proxy_gates.insert(slot, gate);
+                }
+                if !proxy.actor_ops.is_empty() {
+                    self.npcs.talk_proxy_ops.insert(slot, proxy.actor_ops);
                 }
                 self.npcs
                     .talk_proxies
@@ -726,6 +730,7 @@ impl World {
                     self.face_field_point(at);
                     return;
                 }
+                self.run_talk_proxy_ops(slot, at);
                 self.trigger_field_interact(0, slot);
                 self.note_talk_hand_off(slot, at);
                 // Toward the actor the probe landed in (the `+0x98`
@@ -834,6 +839,29 @@ impl World {
             .filter(|&proxy| self.actor_list_key(speaker) < self.actor_list_key(proxy))
             .filter(|_| self.clock.game_tick_live);
         self.npcs.talk_handed_at = proxy.map(|proxy| (self.frame, proxy));
+    }
+
+    /// The ops a touched talk proxy's section aims at other actors ahead of
+    /// its hand-off ([`FieldNpcState::talk_proxy_ops`]), each on its target's
+    /// own context. The speaker's record starts after them, so she talks from
+    /// where they left her.
+    ///
+    /// REF: FUN_80039B7C (`0x80039E04..0x80039E54`), FUN_8003C83C
+    fn run_talk_proxy_ops(&mut self, speaker: u8, at: (i16, i16)) {
+        let ops = self
+            .touched_talk_proxy(speaker, at)
+            .and_then(|proxy| self.npcs.talk_proxy_ops.get(&proxy))
+            .cloned();
+        for op in ops.into_iter().flatten() {
+            if self.run_placement_motion_op(&op, 0).is_some() {
+                continue;
+            }
+            if let Some(slot) = crate::world::prop_interact::npc_word_op_slot(self, &op, 0) {
+                let mut id = legaia_engine_field::inline_dialogue::InlineDialogue::from_inline(op);
+                let mut host = crate::world::vm_hosts::FieldHostImpl { world: self };
+                let _ = crate::world::prop_interact::step_npc_word_op(&mut host, &mut id, slot);
+            }
+        }
     }
 
     /// The player turn a touched talk proxy's section runs ahead of its

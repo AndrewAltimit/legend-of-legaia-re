@@ -99,10 +99,13 @@ local SIDES = { { 0, -104, 0x800 }, { 104, 0, 0x400 }, { 0, 104, 0x000 }, { -104
 
 local ti, side, v, pokes = 1, 0, nil, {}
 local press, ring
-local WHOLE_MAP = { 0, 0, 0x7F, 0x7F }
+-- The whole map, or `LEGAIA_TALK_REGION` tiles either side of the player: a
+-- few scenes (`kor3`) hang once every cell of the map is drawn.
+local REGION = tonumber(os.getenv("LEGAIA_TALK_REGION") or "")
+local box = { 0, 0, 0x7F, 0x7F }
 local box_due = false
 local function open_box()
-    for i, b in ipairs(WHOLE_MAP) do SCRATCH[0x384 + i - 1] = b end
+    for i, b in ipairs(box) do SCRATCH[0x384 + i - 1] = b end
     box_due = true
 end
 -- The ground pass keeps the box's low corner in registers while it draws and
@@ -110,7 +113,7 @@ end
 -- the pass is undone. The pad controller's entry is outside it.
 PROBE_BP = PCSX.addBreakpoint(0x801D01B0, "Exec", 4, "talk box", function()
     if not box_due then return end
-    for i, b in ipairs(WHOLE_MAP) do SCRATCH[0x384 + i - 1] = b end
+    for i, b in ipairs(box) do SCRATCH[0x384 + i - 1] = b end
     box_due = false
 end)
 local pf, af, last, opened, closed_at, page_state, stood, scene0
@@ -147,7 +150,13 @@ local function write_poke(pl, x, z, h)
     mem.write_u16(pl + 0x14, x % 0x10000); mem.write_u16(pl + 0x18, z % 0x10000)
     mem.write_u16(pl + 0x26, h)
     mem.write_u32(FOCUS_X, -x % 0x100000000); mem.write_u32(FOCUS_Z, -z % 0x100000000)
-    pokes[#pokes + 1] = string.format("%d:%d:%d:%d", v, x, z, h)
+    local at = string.format("%d:%d:%d:%d", v, x, z, h)
+    if REGION then
+        local tile = function(w, by) return math.max(0, math.min(0x7F, math.floor(w / 128) + by)) end
+        box = { tile(x, -REGION), tile(z, -REGION), tile(x, REGION), tile(z, REGION) }
+        at = at .. string.format(":%02x%02x%02x%02x", unpack(box))
+    end
+    pokes[#pokes + 1] = at
 end
 local function poke(pl, n)
     -- The side turns with the placement's index, so the set talks from all.
