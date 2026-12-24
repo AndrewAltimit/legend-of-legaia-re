@@ -37,7 +37,7 @@ Three tiers, per item:
 - **scored** - that state is in
   [`retail-compare-baseline.json`](../../scripts/ci/retail-compare-baseline.json)
   with an `image` channel, so the corpus median already measures it.
-- **filmed** - a film of the action sets (`seru`, `enemy`, `strike`, `arts`, `item`, `reaction` under
+- **filmed** - a film of the action sets (`ACTION_FILM_SETS` in the script, under
   [`scripts/ci/film-sets/`](../../scripts/ci/film-sets/)) plays the item, so its motion,
   pacing and sound are measured and not one instant of it. It applies to the attack, cast,
   art, item and module rows, and the report lists what has no film beside what has no
@@ -63,6 +63,8 @@ or its frame is a fade.
 | enemy clips | the same for the walk, cast, taunt, flinch, knockdown, get-up and block entries | as above |
 | party swings | every distinct direction swing of the three player battle files, by the item in its equipment section | a party seat wearing the item plays the direction |
 | battle items | every item the battle item window can use | a party seat acts with category `1` and that item id |
+| side effects | the nineteen Seru casts of `0x81..=0x95` less `0x85` and `0x8E`, each at the magic levels `3`, `5`, `7` and `9` its side effect steps at | films only: the film's `--learned` level reaches the step |
+| monster deaths | every monster a formation of the disc seats | films only: the monster's HP reaches `0` in the recording's `meta.csv` |
 | cast modules | the slot-B images PROT `0903..=0966` | an acting cast pages the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
 | cutscenes | every partition-2 record that stages the camera (op `0x45`) over a text or two or more other actors, less those system flag `7` blocks, which every played state holds raised | a field state has the record's context running (`+0x10 & 0x100`) with that flat index at `+0x50` |

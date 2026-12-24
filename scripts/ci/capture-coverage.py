@@ -20,6 +20,8 @@ retail-disc corpus state covers it:
                     the item worn in its equipment section
     party arts      every art of the executable's arts table, plus the Super Arts
     battle items    every item the battle window offers, attack items first
+    side effects    every Seru cast's side effect at each magic level it steps at
+    monster deaths  every monster a formation seats, its last HP lost on film
     cast modules    every slot-B cast / summon image (PROT 0903..0966)
     mode classes    every corpus class, and the pause-menu screens
     cutscenes       every partition-2 record that stages the camera over a text
@@ -70,7 +72,8 @@ SCENES = REPO / "data" / "gamedata" / "scenes.toml"
 FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
-ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction")
+ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction",
+                    "enemy-gaps", "seru-level", "monster-reaction", "monster-death")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -132,6 +135,11 @@ PLAYER_CASTS = range(0x81, 0xA1)
 FLUTE_CASTS = {0x96: 0x98, 0x97: 0x99}
 CAST_MODULES = range(903, 967)
 PHYSICAL = "physical"
+# The magic levels a Seru cast's side effect steps at, and the casts whose
+# module stages none (Nighto, Aluru): docs/subsystems/battle-formulas.md
+# "Seru-magic side effects".
+SIDE_EFFECT_LEVELS = (3, 5, 7, 9)
+SIDE_EFFECT_CASTS = [s for s in range(0x81, 0x96) if s not in (0x85, 0x8E)]
 # System flag 7 stands raised in every played state, so a record it blocks
 # never spawns.
 NEVER_CLEAR = 7
@@ -229,6 +237,7 @@ def read_films():
     ap.add_argument("--item", type=lambda v: int(v, 0))
     ap.add_argument("--spirit", action="store_true")
     ap.add_argument("--caster", type=int, default=255)
+    ap.add_argument("--learned", type=int, default=0)
     for stem in ACTION_FILM_SETS:
         path = FILM_SETS / f"{stem}.txt"
         if not path.exists():
@@ -258,6 +267,19 @@ def played_clips(rec: Path) -> set[tuple[int, int]]:
             for slot in range(8):
                 if row.get(f"s{slot}clip", "") != "":
                     out.add((slot, int(row[f"s{slot}clip"])))
+    return out
+
+
+def felled_slots(rec: Path) -> set[int]:
+    """The pool slots whose HP a recording takes from above zero to zero."""
+    out, last = set(), {}
+    with open(rec / "meta.csv", newline="") as f:
+        for row in csv.DictReader(f):
+            for slot in range(7):
+                hp = int(row.get(f"hp{slot}") or 0)
+                if hp == 0 and last.get(slot, 0) > 0:
+                    out.add(slot)
+                last[slot] = hp
     return out
 
 
@@ -401,6 +423,15 @@ def build(census: dict, baseline: dict) -> dict:
     for i in disc["items"]:
         it.add(i["id"], f'0x{i["id"]:02X} {i["name"]} (effect class {i["class"]})',
                rank=int(i["enemy_side"]))
+
+    sfx = dims["side_effects"] = Coverage("Seru side effects by level")
+    for q in SIDE_EFFECT_CASTS:
+        for level in SIDE_EFFECT_LEVELS:
+            sfx.add((q, level), f"0x{q:02X} {spell_name.get(q)} at level {level}")
+    dead = dims["monster_deaths"] = Coverage("monster deaths")
+    for m in disc["monsters"]:
+        if met[m["id"]]:
+            dead.add(m["id"], f'{m["id"]:3} {m["name"]}', rank=sum(met[m["id"]].values()), hint=where(m["id"]))
 
     cm = dims["cast_modules"] = Coverage("slot-B cast modules")
     module_spells = defaultdict(list)
@@ -555,6 +586,13 @@ def build(census: dict, baseline: dict) -> dict:
             continue
         if film.recording and "equipped" in b:
             cover_clips(b, played_clips(film.recording), film.state, False, film=name)
+        if film.recording:
+            for slot in felled_slots(film.recording):
+                if 0 <= slot - 3 < len(b["monster_ids"]):
+                    dead.cover(b["monster_ids"][slot - 3], film.state, False, film=name)
+        if film.spell is not None and film.learned:
+            step = max((v for v in SIDE_EFFECT_LEVELS if v <= film.learned), default=None)
+            sfx.cover((film.spell, step), film.state, False, film=name)
         if film.spell is not None:
             seat = film.caster - 3
             ids = b["monster_ids"]
@@ -566,7 +604,7 @@ def build(census: dict, baseline: dict) -> dict:
         elif film.spirit:
             continue
         cover_action(b, film.state, False, film=name)
-    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw):
+    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw, sfx, dead):
         d.has_films = True
 
     dims["cutscenes"], table = cutscenes(disc, retail, scored)
