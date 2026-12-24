@@ -841,7 +841,8 @@ impl PlayWindowApp {
                     );
                 }
                 if let Some(w) = sc.seat_view_window {
-                    self.session.camera.seat_unset_view_window(w);
+                    let view = self.session.host.world.npcs.cull_view.as_mut();
+                    self.session.camera.seat_unset_view_window(view, w);
                 }
                 if let Some(ladder) = sc.seat_floor_ladder {
                     self.session.host.world.seed_floor_rungs(ladder);

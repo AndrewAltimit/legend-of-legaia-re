@@ -1766,7 +1766,8 @@ fn replaced_ramp_word(ram: &[u8], s: u32, start: i32, before: i32) -> Option<i16
 /// `(flat, colour, blend)`. A ramp-pool slot tints the colour under kind `3`
 /// and the blend under kind `2`. A tint whose tween is over is the result of
 /// a script that ran once, so it is listed too: `conc3` `P2[10]` cues the
-/// Mist spring's flames (flat `18`) blue and ends.
+/// Mist spring's flames (flat `18`) blue and ends. The player is listed under
+/// its field-VM id `0xF8`: `tunnelc`'s snow door leaves it an eighth white.
 /// The tick subtracts the frame step from `remaining` (`+0x14`) and stores
 /// the lerp of `start` / `end` by it, so the displayed frame's word is the
 /// same lerp `lag * step` higher, the install's `start` at most
@@ -1805,9 +1806,13 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
-        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| Some(n) == player || game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
         .filter_map(|n| {
-            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let flat = if Some(n) == player {
+                0xF8
+            } else {
+                game_anchors::u16_at(ram, n + 0x50)
+            };
             let colour = slot(n + 0x74, 3);
             let blend = slot(n + 0x78, 2);
             if !seen.insert(flat) {

@@ -957,7 +957,8 @@ pub(super) fn sample_engine(
     menu_subscreen: Option<u8>,
 ) -> EngineObs {
     if let Some(w) = retail.view_window {
-        session.camera.seat_unset_view_window(w);
+        let view = session.host.world.npcs.cull_view.as_mut();
+        session.camera.seat_unset_view_window(view, w);
     }
     let world = &mut session.host.world;
     // The ladder a region's record left installed (`4C 9E`), which a seed that
