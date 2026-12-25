@@ -107,17 +107,7 @@ impl PlayWindowApp {
         // when the title is left. On the title it gives its row to a timed
         // line: a second row would sit on the copyright lines.
         let startup_line;
-        if !self.hotkey_help
-            && !self.multiplayer_screen_up()
-            && self.session.host.world.mode != SceneMode::Expansion
-            && self.boot_ui.logos_session().is_none()
-            && self.startup_hint.live()
-            && (self.boot_ui.title_session().is_none() || rows.is_empty())
-            && (self.boot_ui.title_session().is_some()
-                || self.startup_hint.visible(std::time::Instant::now()))
-            // Last, so its clock runs on behind the rules.
-            && self.session.host.world.run_rules.setup.is_none()
-        {
+        if self.startup_line_shows(!rows.is_empty()) {
             // The controller's buttons once one was pressed last.
             let key = |b| {
                 self.mapping
@@ -436,6 +426,31 @@ impl PlayWindowApp {
         };
         put(&footer, (l.x0, y + 2 + l.line_h), footer_ink);
         out
+    }
+
+    /// Whether the start-up key line draws this frame (`other_rows`: a timed
+    /// line stands over it), starting its clock on the first yes.
+    pub(in crate::window) fn startup_line_shows(&self, other_rows: bool) -> bool {
+        !self.hotkey_help
+            && !self.multiplayer_screen_up()
+            && self.session.host.world.mode != SceneMode::Expansion
+            && self.boot_ui.logos_session().is_none()
+            && !self.pause_menu_foot_taken()
+            && self.startup_hint.live()
+            && (self.boot_ui.title_session().is_none() || !other_rows)
+            && (self.boot_ui.title_session().is_some()
+                || self.startup_hint.visible(std::time::Instant::now()))
+            // Last, so its clock runs on behind the rules.
+            && self.session.host.world.run_rules.setup.is_none()
+    }
+
+    /// Whether the pause menu writes its own line in the rows under its
+    /// windows, where the start-up line stands: a pack's Journal key, or a
+    /// run's rules.
+    fn pause_menu_foot_taken(&self) -> bool {
+        let world = &self.session.host.world;
+        matches!(self.boot_ui, BootUiState::FieldMenu { .. })
+            && (world.expansion.is_active() || world.run_rules_summary().is_some())
     }
 
     /// The HUD text list for one frame. `screens` is this frame's

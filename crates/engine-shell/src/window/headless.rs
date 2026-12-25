@@ -620,6 +620,12 @@ impl HeadlessPlayWindow {
         self.app.netplay = Some(super::netplay::NetHost::joined(link, code));
     }
 
+    /// Whether the start-up key line of a started game draws this frame.
+    pub fn startup_line_shows(&mut self) -> bool {
+        self.app.startup_hint.arm();
+        self.app.startup_line_shows(false)
+    }
+
     /// Open or close the room screen, as `Tab` does.
     pub fn toggle_room_screen(&mut self) {
         if let Some(n) = self.app.netplay.as_mut() {
