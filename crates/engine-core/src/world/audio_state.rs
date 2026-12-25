@@ -227,7 +227,8 @@ pub struct AudioState {
     pub replay_xa_spent: bool,
     /// Vsyncs left before the seek the starter issued at stage `2` settles,
     /// under PCSX-Redux's CD timing
-    /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]): stage `3`'s
+    /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]) or on a drive that
+    /// takes time to seek: stage `3`'s
     /// `FUN_8003F2B8(1)` reads the seek still running until then.
     pub(crate) field_xa_seek_settle: u16,
     /// Hblanks left of the `CdlSeekL` a field one-shot issued with the head

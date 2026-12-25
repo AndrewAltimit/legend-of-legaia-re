@@ -57,6 +57,21 @@ impl World {
     /// port's commit ran a frame early.
     pub const BGM_SWAP_READ_VSYNCS: u16 = 56;
 
+    /// [`Self::BGM_SWAP_READ_VSYNCS`] on the drive the field runs on: the
+    /// read of the track's `104` sectors ([`Self::field_read_vsyncs`]) and
+    /// the two vsyncs its poll finds it done behind, on either drive (`54.0`
+    /// of the `56` on PCSX-Redux). A drive that seeks takes `66` to `70`.
+    pub(crate) fn bgm_swap_read_vsyncs(&mut self) -> u16 {
+        const TRACK_SECTORS: u16 = 104;
+        const POLL: u16 = 2;
+        let read = self.field_read_vsyncs(
+            crate::world::battle_prestage::MUSIC_BLOCK_LBA,
+            TRACK_SECTORS,
+            Self::BGM_SWAP_READ_VSYNCS - POLL,
+        );
+        read + POLL
+    }
+
     /// One vsync of the swap poller's clock (`FUN_800243F0`, see
     /// [`legaia_engine_system::sound_state::BgmSwapPoller`]): stages `4..=6`
     /// are three passes, one a game frame, from the frame the stage word

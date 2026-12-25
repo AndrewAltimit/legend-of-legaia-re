@@ -348,12 +348,18 @@ running on the visit two vsyncs on and settled on the one four on
 (`FIELD_XA_SEEK_SETTLE_VSYNCS`). A breakpoint film of `rugi`'s arrival record
 `P2[72]`, spawned from the first mode-`3` walk, issues its seek on the third
 walk, reads it running on the fourth and seats the party on the sixth; under
-a console's timing the port holds the four passes. It restarts on a clip start and at field entry but not on the
+a console's timing with the load pauses skipped the port holds the four passes. It restarts on a clip start and at field entry but not on the
 busy byte's other writers (the side-band loader and two field-VM arms clear it
 too). `retail-exec`'s `a_seek_ahead_holds_the_script_as_retail_holds_it` runs
 the op against the executable's starter, pass by pass. A cutscene timeline holds
 the op too, as it holds op `0x35`: its release is a clock, not a flag a
 sub-context raises, so it is not stepped past by width.
+
+On a drive whose head takes time to travel (a console's or Mednafen's timing, load pauses kept) stage
+`3` holds for the way from the head's place to the clip's file, and the drive word is held through the
+line's seek, its read and the `Pause` behind it (`World::field_xa_seeking_span`). Frame-stepped on
+Mednafen from `garmel_zeto_threshold`, Zeto's `534`-vsync line starts `22` vsyncs after its seek goes out
+from the music block, and the drive word clears `542` vsyncs after the op.
 
 Measured on PCSX-Redux (`autorun_seek_ahead_hold.lua` from
 `chapter2_garmel_pre_zeto`), `garmel` `P2[12]`'s seek at `+0x3EE` holds five

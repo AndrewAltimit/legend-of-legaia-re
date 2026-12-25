@@ -216,7 +216,7 @@ fn the_seek_ahead_holds_the_script_four_passes() {
     assert_eq!(pcs, [0, 0, 0, 0, 5, 10, 15, 15, 15, 15, 15, 20, 20]);
     w.reset_field_xa_seek();
     assert!(
-        w.field_xa_seek_ahead(),
+        w.field_xa_seek_ahead(7),
         "a field entry restarts the starter"
     );
 }

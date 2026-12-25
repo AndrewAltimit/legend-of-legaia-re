@@ -252,7 +252,9 @@ impl World {
             0
         };
         let seek_vsyncs = seek.div_ceil(263) as u16;
-        self.audio.field_xa_busy_frames = dur.saturating_add(tail).saturating_add(seek_vsyncs);
+        self.audio.field_xa_busy_frames = self
+            .field_xa_seeking_span(clip, dur)
+            .unwrap_or_else(|| dur.saturating_add(tail).saturating_add(seek_vsyncs));
         self.audio
             .field_xa_cues
             .push(legaia_engine_system::sound_state::XaVoiceClip {
@@ -260,6 +262,24 @@ impl World {
                 channel: u32::from(channel),
                 duration_sectors: u32::from(dur),
             });
+    }
+
+    /// Vsyncs the drive word holds for a one-shot of `dur` on a drive that
+    /// takes time to seek ([`World::field_drive_seeks`]): the seek from where
+    /// the head stands, the read, and the `Pause` the stop watch waits out
+    /// before `FUN_8003EE00` clears the word. `garmel`'s `534`-vsync line,
+    /// its head parked by a seek-ahead, holds it `542` on Mednafen.
+    ///
+    /// REF: FUN_8003D53C, FUN_8003D764, FUN_8003EE00
+    fn field_xa_seeking_span(&mut self, clip: u8, dur: u16) -> Option<u16> {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let to = cd::clip_lba(u32::from(clip)).filter(|_| self.field_drive_seeks())?;
+        let end = to + (u32::from(dur) * 5).div_ceil(2);
+        let from = self.field_move_head(end);
+        let cycles = cd::mednafen_clip_open_cycles(from, to)
+            + cd::mednafen_clip_load_cycles(u32::from(dur))
+            + cd::mednafen_pause_cycles(end);
+        u16::try_from(cycles.div_ceil(cd::CONSOLE_VSYNC_CYCLES)).ok()
     }
 
     /// One pass of the seek-ahead starter `FUN_80019794` as op `0x36` with
@@ -271,13 +291,16 @@ impl World {
     /// between runs straight through. Stage `1`
     /// waits on the reads the engine models (the battle pre-stage's, a track
     /// swap's), and under PCSX-Redux's CD timing stage `3`
-    /// holds until the seek settles ([`FIELD_XA_SEEK_SETTLE_VSYNCS`]); under
-    /// a console's the seek settles on arrival, and the hold is the
-    /// starter's own four passes.
+    /// holds until the seek settles ([`FIELD_XA_SEEK_SETTLE_VSYNCS`]). On a
+    /// drive that takes time to seek it holds for the head's way to `clip`'s
+    /// file, `22` vsyncs from the music block to `garmel`'s line; where the
+    /// port skips its load pauses the seek settles on arrival, and the hold
+    /// is the starter's own four passes.
     ///
     /// PORT: FUN_80019794
     /// PORT: FUN_801DE840 (`0x801E0430..0x801E0444`, the hold)
-    pub fn field_xa_seek_ahead(&mut self) -> bool {
+    pub fn field_xa_seek_ahead(&mut self, clip: u8) -> bool {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
         // A busy byte off `0x80` starts the walk over, and stage `0` writes it
         // (`0x800197A8..0x800197BC`, `0x800197F4`), parking the loader.
         if self.toggles.field_battle_prestage {
@@ -311,6 +334,11 @@ impl World {
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
             {
                 self.audio.field_xa_seek_settle = FIELD_XA_SEEK_SETTLE_VSYNCS;
+            } else if self.field_drive_seeks()
+                && let Some(to) = cd::clip_lba(u32::from(clip))
+            {
+                let cycles = cd::mednafen_clip_open_cycles(self.field_move_head(to), to);
+                self.audio.field_xa_seek_settle = cycles.div_ceil(cd::CONSOLE_VSYNC_CYCLES) as u16;
             }
         }
         true
@@ -461,24 +489,42 @@ mod tests {
     #[test]
     fn the_seek_ahead_waits_for_its_seek_to_settle() {
         let mut w = World::default();
-        assert!(w.field_xa_seek_ahead() && w.field_xa_seek_ahead() && w.field_xa_seek_ahead());
+        assert!(w.field_xa_seek_ahead(7) && w.field_xa_seek_ahead(7) && w.field_xa_seek_ahead(7));
         assert_eq!(w.field_xa_seek_stage(), 3, "the seek is issued");
         for _ in 0..FIELD_XA_SEEK_SETTLE_VSYNCS - 1 {
             w.tick_field_xa_busy();
-            assert!(w.field_xa_seek_ahead());
+            assert!(w.field_xa_seek_ahead(7));
             assert_eq!(w.field_xa_seek_stage(), 3, "the seek still runs");
         }
         w.tick_field_xa_busy();
-        assert!(w.field_xa_seek_ahead());
+        assert!(w.field_xa_seek_ahead(7));
         assert_eq!(w.field_xa_seek_stage(), 4);
-        assert!(!w.field_xa_seek_ahead(), "settled, the op runs on");
+        assert!(!w.field_xa_seek_ahead(7), "settled, the op runs on");
 
         let mut c = World::default();
         c.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Console;
         for _ in 0..4 {
-            assert!(c.field_xa_seek_ahead());
+            assert!(c.field_xa_seek_ahead(7));
         }
-        assert!(!c.field_xa_seek_ahead());
+        assert!(!c.field_xa_seek_ahead(7));
+    }
+
+    /// On a drive that takes time to seek, `garmel`'s voice line holds the
+    /// script as Mednafen's frame-stepped run does: `22` vsyncs from the
+    /// music block to the line's file, and `542` from the op to the cleared
+    /// drive word.
+    #[test]
+    fn a_seeking_drive_holds_a_line_through_its_seek_and_its_pause() {
+        let mut w = World::default();
+        w.toggles.skip_load_holds = false;
+        w.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Mednafen;
+        w.audio.battle_prestage.head_lba = 51_423;
+        for _ in 0..3 {
+            assert!(w.field_xa_seek_ahead(7));
+        }
+        assert_eq!(w.audio.field_xa_seek_settle, 22);
+        w.push_field_xa_cue(7, 1, 0x216);
+        assert!((541..=542).contains(&w.audio.field_xa_busy_frames));
     }
 
     /// A voice line parks the pre-stage's loader and its stop re-arms the
@@ -499,13 +545,13 @@ mod tests {
         assert_eq!(w.audio.battle_prestage.stage, 0);
         // A read issued since holds stage 1.
         w.audio.battle_prestage.read_left = 2;
-        assert!(w.field_xa_seek_ahead());
+        assert!(w.field_xa_seek_ahead(7));
         assert_eq!(w.field_xa_seek_stage(), 1);
         assert!(w.battle_prestage_parked(), "stage 0 parks the loader");
-        assert!(w.field_xa_seek_ahead());
+        assert!(w.field_xa_seek_ahead(7));
         assert_eq!(w.field_xa_seek_stage(), 1);
         w.audio.battle_prestage.read_left = 0;
-        assert!(w.field_xa_seek_ahead());
+        assert!(w.field_xa_seek_ahead(7));
         assert_eq!(w.field_xa_seek_stage(), 2);
         // Off target 0 the stop parks the loader instead.
         w.restart_battle_prestage_loader();
@@ -699,10 +745,10 @@ mod tests {
     fn a_seek_parks_the_drive_word_until_a_clip_starts() {
         let mut w = World::default();
         for _ in 0..2 {
-            assert!(w.field_xa_seek_ahead());
+            assert!(w.field_xa_seek_ahead(7));
         }
         assert!(!w.field_xa_busy(), "stages 0 and 1 issue nothing");
-        assert!(w.field_xa_seek_ahead());
+        assert!(w.field_xa_seek_ahead(7));
         assert!(w.field_xa_busy() && !w.field_xa_reading(), "the seek's 1");
         assert_eq!(
             w.field_xa_polled_cost(400),
@@ -713,7 +759,7 @@ mod tests {
         assert!(w.field_xa_reading());
         let mut w2 = World::default();
         for _ in 0..3 {
-            w2.field_xa_seek_ahead();
+            w2.field_xa_seek_ahead(7);
         }
         w2.reset_field_xa_seek();
         assert!(!w2.field_xa_busy(), "a field entry clears it");

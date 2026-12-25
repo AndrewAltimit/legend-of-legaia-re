@@ -71,8 +71,19 @@ pub struct BattlePrestage {
     pub section: u8,
     /// Vsyncs the pre-stage's read in flight still runs.
     pub read_left: u16,
+    /// Where the field's last read left the drive's head (`0`: the party's
+    /// battle files, where the machine ends). Read only on a drive that
+    /// takes time to seek ([`World::field_read_vsyncs`]).
+    pub head_lba: u32,
     pub plan: BattlePrestagePlan,
 }
+
+/// Where the field's reads lie, as sectors of the disc: the battle effect
+/// file, the party's battle files and the middle of the music block, whose
+/// tracks span `48 047` to `53 167` (under a vsync of travel either way).
+pub const EFFECT_FILE_LBA: u32 = 48_016;
+pub const PARTY_FILES_LBA: u32 = 28_352;
+pub const MUSIC_BLOCK_LBA: u32 = 51_000;
 
 impl BattlePrestage {
     /// A fresh machine with nothing armed: the loader parked.
@@ -111,11 +122,45 @@ pub fn prestage_read_vsyncs(sectors: u16) -> u16 {
     cycles.div_ceil(VSYNC_CYCLES).min(u64::from(u16::MAX)) as u16
 }
 
-fn read_vsyncs(sectors: u16) -> u16 {
-    prestage_read_vsyncs(sectors)
-}
-
 impl World {
+    /// Vsyncs a field read of `sectors` at `to` runs, the head moved behind
+    /// it: `pcsx` on PCSX-Redux, whose drive answers alike whatever the
+    /// distance, and [`legaia_engine_battle_vm::battle_cd_drive::seeking_read_cycles`]
+    /// on a console's or Mednafen's (`WorldToggles::field_cd_timing`). The
+    /// port's skipped load pauses keep the shorter figure.
+    ///
+    /// Frame-stepped on Mednafen through the opening's `opurud`
+    /// (`scripts/mednafen/drive-timeline.py`'s columns), the head goes from
+    /// sector `25 967` to the battle effect file's `48 016` and on to the
+    /// track at `52 131`, which takes `66` vsyncs from its read's issue to
+    /// stage `4`.
+    pub(crate) fn field_read_vsyncs(&mut self, to: u32, sectors: u16, pcsx: u16) -> u16 {
+        use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
+        if sectors == 0 {
+            return pcsx;
+        }
+        let from = self.field_move_head(to + u32::from(sectors));
+        if !self.field_drive_seeks() {
+            return pcsx;
+        }
+        seeking_read_vsyncs_milli(from, to, u32::from(sectors)).div_ceil(1000) as u16
+    }
+
+    /// Whether the field's drive takes the time its head travels: a console's
+    /// or Mednafen's, where the port keeps its load pauses.
+    pub(crate) fn field_drive_seeks(&self) -> bool {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        !self.toggles.skip_load_holds && self.toggles.field_cd_timing != CdTiming::PcsxRedux
+    }
+
+    /// Leave the drive's head at sector `to`; answers where it stood.
+    pub(crate) fn field_move_head(&mut self, to: u32) -> u32 {
+        match std::mem::replace(&mut self.audio.battle_prestage.head_lba, to) {
+            0 => PARTY_FILES_LBA,
+            from => from,
+        }
+    }
+
     /// Whether the pre-stage's reads hold the waits that poll the drive (the
     /// mode switch's stage `1`, a departure's state `1`): the model's toggle,
     /// and the retail-faithful load holds (a CD wait like the rest).
@@ -156,6 +201,8 @@ impl World {
         p.member = 0;
         p.section = 0;
         p.read_left = 0;
+        // The init's last read is the scene's own block.
+        p.head_lba = legaia_engine_battle_vm::battle_cd_drive::FIELD_HEAD_LBA;
     }
 
     /// The field init's poll loop made its one pass with nothing to read (the
@@ -261,8 +308,9 @@ impl World {
         (usize::from(from) < party.len().min(3)).then_some(from)
     }
 
-    fn battle_prestage_issue(&mut self, sectors: u16) {
-        self.audio.battle_prestage.read_left = read_vsyncs(sectors);
+    fn battle_prestage_issue(&mut self, to: u32, sectors: u16) {
+        let pcsx = prestage_read_vsyncs(sectors);
+        self.audio.battle_prestage.read_left = self.field_read_vsyncs(to, sectors, pcsx);
     }
 
     fn battle_prestage_section_sectors(&self, member: u8, section: u8) -> u16 {
@@ -306,7 +354,7 @@ impl World {
                 }
                 if let Some(m) = self.battle_prestage_next_member(from) {
                     self.audio.battle_prestage.member = m;
-                    self.battle_prestage_issue(PLAYER_HEAD_SECTORS);
+                    self.battle_prestage_issue(PARTY_FILES_LBA, PLAYER_HEAD_SECTORS);
                     self.audio.battle_prestage.loader = 2;
                 }
             }
@@ -322,7 +370,7 @@ impl World {
             6 => {
                 let m = self.audio.battle_prestage.member;
                 let n = self.battle_prestage_section_sectors(m, 0);
-                self.battle_prestage_issue(n);
+                self.battle_prestage_issue(PARTY_FILES_LBA, n);
                 self.audio.battle_prestage.section = 1;
                 self.audio.battle_prestage.loader = 7;
             }
@@ -331,7 +379,7 @@ impl World {
                 let p = &self.audio.battle_prestage;
                 let (m, k) = (p.member, p.section);
                 let n = self.battle_prestage_section_sectors(m, k);
-                self.battle_prestage_issue(n);
+                self.battle_prestage_issue(PARTY_FILES_LBA, n);
                 self.audio.battle_prestage.section = k + 1;
                 self.audio.battle_prestage.loader = 9;
             }
@@ -412,7 +460,7 @@ impl World {
         match p.stage {
             0 => {
                 let n = p.plan.efect_sectors;
-                self.battle_prestage_issue(n);
+                self.battle_prestage_issue(EFFECT_FILE_LBA, n);
                 self.audio.battle_prestage.stage = 1;
             }
             1 => {
@@ -441,6 +489,28 @@ mod tests {
             sections: [Some([3, 3, 7, 7, 7]), None, None, None],
         });
         w
+    }
+
+    /// The track behind the battle effect file reads in `66` vsyncs on a
+    /// drive that seeks (Mednafen's `opurud`), in `56` on PCSX-Redux and
+    /// where the port skips its load pauses.
+    #[test]
+    fn a_track_swap_waits_out_the_drives_seek() {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        let read = |timing, skip| {
+            let mut w = world();
+            w.toggles.field_cd_timing = timing;
+            w.toggles.skip_load_holds = skip;
+            w.audio.battle_prestage.head_lba = EFFECT_FILE_LBA + 8;
+            w.bgm_swap_read_vsyncs()
+        };
+        assert_eq!(read(CdTiming::Mednafen, false), 66);
+        assert_eq!(read(CdTiming::Console, false), 66);
+        assert_eq!(read(CdTiming::Console, true), World::BGM_SWAP_READ_VSYNCS);
+        assert_eq!(
+            read(CdTiming::PcsxRedux, false),
+            World::BGM_SWAP_READ_VSYNCS
+        );
     }
 
     /// The init's one idle poll counts a frame of the settle, so the effect

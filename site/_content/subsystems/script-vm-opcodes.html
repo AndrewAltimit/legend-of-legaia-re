@@ -555,6 +555,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
     </tbody>
   </table>
   </div>
+  <p>How long stage 3 holds depends on where the head stands. Frame-stepped on Mednafen, Zeto&rsquo;s entrance line in <code>garmel</code> waits 22 vsyncs for the way from the music to the line&rsquo;s file, and the drive word stays up for 542 vsyncs over the 534-vsync line: the read&rsquo;s start and the drive&rsquo;s pause behind it.</p>
   <p>On entry, a busy byte that is not <code>0x80</code> restarts the starter at stage <code>0</code> (<code>0x800197A8..0x800197BC</code>).</p>
   <p>So a seek holds its script at the op for at least four passes and runs on with the fifth, and a second seek with nothing between runs straight through. The one-shot clip starter zeroes the state word (<code>0x8003D5C0</code>), and a field entry clears the busy byte (<code>0x80025D18</code>, the mode-init core reset), so the next seek after a voice line or a scene change holds again.</p>
   <p>The shipped field scripts carry the seek at about forty sites, each ahead of the line it names.</p>

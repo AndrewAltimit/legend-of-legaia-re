@@ -96,10 +96,8 @@ impl FieldHostImpl<'_> {
                 // The read runs to the stage-3 pass that finds it done; the
                 // stage-4 pass, a game frame on, is the one that raises bit 3.
                 let step = u16::from(self.world.clock.frame_step.max(1));
-                self.world
-                    .audio
-                    .bgm_swap
-                    .start(crate::world::World::BGM_SWAP_READ_VSYNCS + step);
+                let read = self.world.bgm_swap_read_vsyncs();
+                self.world.audio.bgm_swap.start(read + step);
                 self.world.audio.bgm_install_price_owed = Some(text_id);
                 // Stage 2 tears the slot down (`FUN_800266E0` at
                 // `0x80024648`) unless a sub-op 9 holds it for the commit.
@@ -330,7 +328,7 @@ impl FieldHostImpl<'_> {
             // to the clip a later one-shot plays (`0x801E0430`): it queues
             // nothing, and its non-zero answer holds the op at its PC
             // (`bnez v0,0x801E3628` at `0x801E0438`) while the starter steps.
-            if self.world.field_xa_seek_ahead() {
+            if self.world.field_xa_seek_ahead((op1_word as i16 >> 3) as u8) {
                 return SceneFadeResult::Busy;
             }
         } else {

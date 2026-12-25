@@ -393,6 +393,15 @@ pub fn mednafen_clip_load_cycles(span: u32) -> u64 {
     MEDNAFEN_CLIP_READ_CYCLES + u64::from(span * 5).div_ceil(2) * SECTOR_CYCLES
 }
 
+/// Mednafen's cycles from a clip's `Pause` at `sector` to the drive's answer,
+/// which the stop watch waits for before `FUN_8003EE00` clears the drive word
+/// (`psx/cdc.cpp`, at double speed: a fixed part and one that grows along the
+/// disc). `garmel`'s `534`-vsync line, frame-stepped, sends the `Pause` `539`
+/// vsyncs past its op and clears the word `3` behind it.
+pub fn mednafen_pause_cycles(sector: u32) -> u64 {
+    1_124_584 + u64::from(sector) * 42_596 / (75 * 60)
+}
+
 /// Vsyncs from issuing a seek from `from` to `to` to the command's completion.
 pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
     let cycles = physical_seek_cycles(from, to);
