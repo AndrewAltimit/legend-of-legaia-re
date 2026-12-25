@@ -127,6 +127,7 @@ fn ssao_gbuffer_word(frag: vec4<f32>) -> vec4<f32> {
 const SSAO_PREPASS_VRAM_WGSL: &str = r#"
 @fragment
 fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32> {
+    // affine entry
     let front_facing = packet_facing(in, host_facing);
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);

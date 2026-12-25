@@ -1,0 +1,83 @@
+# Every picture enhancement at once, over plants, railings and trees: their
+# cards have clear texels, which the ambient-occlusion pre-pass, the opaque pass
+# and the edge smoothing must all leave out. For `phone.py compare`. A pre-pass
+# that samples them wrong shades the ground as whole cards, in 5 to 14% of the
+# pixels; a sound one stays under 0.3%.
+
+[options]
+"Automatic quality" = "Off"
+"Aspect" = "21:9"
+"Resolution" = "3x"
+"UI layout" = "Wide Large"
+"Anti-aliasing" = "SMAA"
+"Sharpening" = "40%"
+
+[toggles]
+enhanced_lighting = true
+ambient_occlusion = true
+occlusion_fade = true
+ground_fog = true
+bloom = true
+
+[[case]]
+name = "cliff-plants"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "rikuroa" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "cliff-plants", source = "offscreen" },
+]
+
+[[case]]
+name = "tower-railings"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "kor5" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "tower-railings", source = "offscreen" },
+]
+
+[[case]]
+name = "station-trees"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "station3" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "station-trees", source = "offscreen" },
+]
+
+[[case]]
+name = "mountain-plants"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "deene" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "mountain-plants", source = "offscreen" },
+]
+
+[[case]]
+name = "shadow-gate"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "stone" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "shadow-gate", source = "offscreen" },
+]
+
+[[case]]
+name = "forest"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "vozz" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "forest", source = "offscreen" },
+]
+
+[[case]]
+name = "islands"
+steps = [
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "map02" },
+  { cmd = "step", ticks = 90, per_frame = 10 },
+  { shot = "islands", source = "offscreen" },
+]

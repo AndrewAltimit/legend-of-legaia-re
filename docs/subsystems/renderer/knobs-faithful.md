@@ -105,7 +105,9 @@ rasteriser does not divide by `1/w`.
   interpolation, writes each times clip `w`, and multiplies the
   interpolated `1 / w` (`@builtin(position).w`) back in at the fragment
   entries (`shaders::with_affine_emulation`, applied where the module is
-  made). On the desktop the emulated build draws the same picture to within
+  made). Every entry that reads one of the three has to open on
+  `affine_inputs`, the ambient-occlusion pre-pass included: it cuts the same
+  clear texels out of plants and railings as the opaque pass. On the desktop the emulated build draws the same picture to within
   a handful of pixels a frame; the desktop and browser builds compile the
   source as written. A saturated colour per primitive with ground texels
   smeared along rows is the widened stage's, not the driver's

@@ -102,8 +102,12 @@ const AFFINE_VARYINGS: [&str; 3] = [
 /// The fragment entries the affine emulation opens on `affine_inputs`:
 /// each takes its input as `in_raw`, and its `// affine entry` line (the
 /// first of its body) rebinds `in`.
-const AFFINE_ENTRIES: [(&str, &str); 3] = [
+const AFFINE_ENTRIES: [(&str, &str); 4] = [
     ("fn fs_main(in: VsOut,", "fn fs_main(in_raw: VsOut,"),
+    (
+        "fn fs_ssao_prepass(in: VsOut,",
+        "fn fs_ssao_prepass(in_raw: VsOut,",
+    ),
     (
         "fn blend_pass_color(in: VsOut,",
         "fn blend_pass_color(in_raw: VsOut,",

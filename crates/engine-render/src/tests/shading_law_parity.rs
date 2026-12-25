@@ -93,6 +93,36 @@ fn affine_emulation_builds_validate() {
     }
 }
 
+/// Every fragment entry that reads a screen-linear varying opens on
+/// `affine_inputs` in the emulated build. One that does not reads each value
+/// times `1 / w`: the ambient-occlusion pre-pass sampled the wrong texels so
+/// on a phone, and a plant's clear corners shaded the ground as a solid card.
+#[test]
+fn every_entry_of_the_affine_emulation_is_opened() {
+    use crate::renderer::{ssao, stage_fx_source, stage_key_vram_source};
+    use crate::shaders::with_affine_emulation;
+    let mut opened = 0;
+    for (label, src) in [
+        ("scene", compose_scene_lit_shader(VRAM_MESH_SHADER_SRC)),
+        ("ssao prepass", ssao::prepass_vram_source()),
+        ("stage key", stage_key_vram_source()),
+        ("stage effect", stage_fx_source()),
+    ] {
+        let src = with_affine_emulation(src, 1);
+        parse_wgsl(&src);
+        for entry in src.split("@fragment").skip(1) {
+            let body = &entry[..entry.find("\n}").expect("an entry ends")];
+            let reads = ["in.uv_affine", "in.prim_bary", "in.prim_color."]
+                .iter()
+                .any(|v| body.contains(v));
+            let opens = body.contains("let in = affine_inputs(in_raw);");
+            assert!(opens || !reads, "{label}: {}", &body[..60.min(body.len())]);
+            opened += usize::from(opens);
+        }
+    }
+    assert!(opened >= 3, "{opened}");
+}
+
 /// The blend pass's foreground is the GPU's truncated 5-bit channel on both
 /// hosts: `floor(texel5 * colour / 128)`. A dim texel under a dim colour
 /// adds nothing, and an exact step keeps its value.
