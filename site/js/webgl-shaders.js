@@ -725,9 +725,11 @@ bool primNearRejected(mat4 m, bool clean) {
   vec2 s1 = primSxy(m, a_prim_c1);
   vec2 s2 = primSxy(m, a_prim_c2);
   if (clean) {
+    /* The sky copies behind the frame (render-kernels sky_fill) and the
+     * battle's ground grid (SZ scale 1), whose cell under the lens is cut at
+     * the near plane. */
+    if ((u_prim_near.w < 0.0 || u_prim_near.y < 1.5) && u_far_slice != 0) return false;
     if (u_prim_near.w < 0.0) {
-      /* The sky copies behind the frame (render-kernels sky_fill). */
-      if (u_far_slice != 0) return false;
       int far = max(primSz(m, a_prim_c0.xyz, u_prim_near.y),
         max(primSz(m, a_prim_c1, u_prim_near.y), primSz(m, a_prim_c2, u_prim_near.y)));
       if (a_prim_c0.w > 3.5) far = max(far, primSz(m, a_prim_c3, u_prim_near.y));

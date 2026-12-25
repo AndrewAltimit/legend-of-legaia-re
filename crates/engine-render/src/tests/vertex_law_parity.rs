@@ -1111,6 +1111,62 @@ fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
     }
 }
 
+/// A clean frame keeps the battle ground's tile under the lens, which the
+/// console's polygon-size limit skips and which would leave a black corner in a
+/// wide view. The same tile of a field sheet pinned behind the frame, and a
+/// PSX-mode frame's, still go.
+#[test]
+fn a_clean_frame_keeps_the_battle_ground_under_the_lens_on_both_hosts() {
+    use legaia_render_kernels::prim_near_reject as pnr;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    // From behind the eye to 850 ahead of it, 100 under it.
+    let tile = [
+        [-700.0, 100.0, -2600.0, 4.0],
+        [700.0, 100.0, -2600.0, 1.0],
+        [-700.0, 100.0, -1550.0, 1.0],
+        [700.0, 100.0, -1550.0, 1.0],
+    ];
+    let v = Vertex {
+        pos: [-700.0, 100.0, -1550.0],
+        colour: [0x80; 3],
+        fa: [0.0; 4],
+        fb: [0.0; 4],
+        corners: tile,
+    };
+    for (scale, pinned, snap, kept) in [
+        (1.0, true, false, true),
+        (1.0, false, false, false),
+        (6.0, true, false, false),
+        (1.0, true, true, false),
+    ] {
+        let mut mvp = camera(0.0, 2400.0);
+        if pinned {
+            // `pin_to_far_bucket`: the depth row a sliver of the `w` row.
+            for col in mvp.as_chunks_mut::<4>().0 {
+                col[2] = col[3] * 1.0e-6;
+            }
+        }
+        let f = Frame {
+            mvp,
+            curve: 0.0,
+            snap,
+            prim_near: pnr::shader_params(Some((scale, 3)), Some(256.0 * scale)),
+            ground_drop: 0.0,
+            order: None,
+            gte_sat: [0.0; 2],
+            link: None,
+            stage_w: 0.0,
+        };
+        mp.set_uniform("u_far_slice", Val::I(vec![i32::from(pinned)]));
+        let (native, page) = (run_native(&mut mn, &f, &v), run_page(&mut mp, &f, &v));
+        assert_eq!(native.1, page.1, "{scale} {pinned} {snap}");
+        assert_eq!(!native.1, kept, "{scale} {pinned} {snap}");
+    }
+}
+
 /// A flat textured quad drawn both sides drops when its first half has no
 /// area on the packet's whole corners
 /// (`prim_near_reject::masked_flat_quad_dropped`), on a PSX-mode frame of both

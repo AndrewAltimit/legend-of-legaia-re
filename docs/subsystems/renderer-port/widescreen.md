@@ -329,6 +329,11 @@ outside the 4:3 picture therefore come nearer (`effect_draws::bring_margin_faces
 each whole and along its own view rays, so they cover the same pixels. Sheets that
 share a plane, as Iota's do, keep it.
 
+**The battle ground under the lens.** The console's polygon-size limit skips a tile
+that spans the eye. On a low camera (Swordie's close shot) those tiles lie past the
+4:3 picture, and a wide view showed their place black in the lower corners. A clean
+battle frame keeps every tile of the ground grid; the near plane cuts it.
+
 **Swordie's split sheet.** The cast opens on two opaque grey panels that cut the
 320x224 picture along a slash and fall apart. A wide view showed the battlefield
 beside them, and any clean view showed it on the sixteen lines below them.

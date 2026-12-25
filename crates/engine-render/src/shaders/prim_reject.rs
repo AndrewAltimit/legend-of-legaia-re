@@ -360,12 +360,15 @@ fn prim_near_rejected(
     // Genesis Tree burst's in `vozz_tree_burst`) stays.
     // One that shows more than retail's picture also keeps a long panel that
     // runs far ahead (`prim_near_reject::keep_long`), and every panel of the
-    // sky copies it draws behind the frame (`render-kernels::sky_fill`).
+    // sky copies it draws behind the frame (`render-kernels::sky_fill`). The
+    // battle's ground grid (`SZ` scale 1) keeps every cell: one under the lens
+    // is cut at the near plane, and skipped it left a black corner in a wide
+    // view of a low camera.
     if (u.psx_params.z < 0.5) {
+        if ((p.w < 0.0 || p.y < 1.5) && draw_far_pinned(m)) {
+            return false;
+        }
         if (p.w < 0.0) {
-            if (draw_far_pinned(m)) {
-                return false;
-            }
             var far = max(prim_sz(m, c0.xyz, p.y), max(prim_sz(m, c1, p.y), prim_sz(m, c2, p.y)));
             if (c0.w > 3.5) {
                 far = max(far, prim_sz(m, c3, p.y));
