@@ -108,17 +108,18 @@ pub fn field_scene_lights(
 /// geometry on screen, and its sprite would float over the clear colour with
 /// nothing to depth-test against. Such a lamp keeps shading the cells that do
 /// draw - only its sprites go, and they return with the lamp's own geometry.
+///
+/// A lamp's place is a weighted mean, so one on a cell's line lands a hair to
+/// either side of it (`6143.9995`), and not to the same side in the browser's
+/// arithmetic as in the window's: the mean is rounded to its unit first.
 pub fn field_glow_lights(
     cells: Option<&ViewCells>,
     picked: &[ScenePointLight],
 ) -> Vec<ScenePointLight> {
+    let tile = |v: f32| (v.round() as i32) >> 7;
     picked
         .iter()
-        .filter(|l| {
-            cells.is_none_or(|c| {
-                c.decoration_visible((l.pos[0] as i32) >> 7, (l.pos[2] as i32) >> 7, 0)
-            })
-        })
+        .filter(|l| cells.is_none_or(|c| c.decoration_visible(tile(l.pos[0]), tile(l.pos[2]), 0)))
         .copied()
         .collect()
 }

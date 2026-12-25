@@ -28,17 +28,6 @@ function memoGteDrawMatrix(drawMatrix) {
   };
 }
 
-/* The eye of a view-projection (column-major): the one point its x, y and w
- * rows all send to zero. The origin where the rows do not settle one. */
-function eyeOfViewProj(m) {
-  const r = [0, 1, 3].map((k) => [m[k], m[4 + k], m[8 + k], -m[12 + k]]);
-  const det = (a, b, c) => r[0][a] * (r[1][b] * r[2][c] - r[1][c] * r[2][b])
-    - r[0][b] * (r[1][a] * r[2][c] - r[1][c] * r[2][a])
-    + r[0][c] * (r[1][a] * r[2][b] - r[1][b] * r[2][a]);
-  const d = det(0, 1, 2);
-  return Math.abs(d) > 1e-12 ? [det(3, 1, 2) / d, det(0, 3, 2) / d, det(0, 1, 3) / d] : [0, 0, 0];
-}
-
 window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* World-overview distance haze: retail's overworld walk-view depth cue
    * stood in from a virtual walk camera (see the u_haze_* uniforms in
@@ -389,7 +378,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locLightCount, f.count);
         if (f.count > 0) {
           gl.uniform4fv(this.locLightPr, f.pr);
-          if (this.locLightEye) gl.uniform3fv(this.locLightEye, f.eye);
           gl.uniform4fv(this.locLightCol, f.col);
         }
         const sh = this.shadowCount > 0 && this.shadowDim > 0;
@@ -438,7 +426,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     o = MOOD_WORDS + 2 + n * 7;
     const glow = nv > 0 ? Float32Array.from(pkt.slice(o, o + nv * 9)) : null;
-    this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv, eye: eyeOfViewProj(vp), vp };
+    this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv, vp };
   }
 
   /* Render one shadow-map layer per staged point light over this frame's
@@ -513,9 +501,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       /* Where the body stands, its coplanar lift out of it: the lift settles
        * which of two sheets on one plane is seen, and a decal cast from its
        * lifted place shaded the floor tile under it (a room's window light on
-       * the carpet, dark on some frames and lit on others). The lifted sheet
-       * itself is shaded off its surface (`u_light_eye`), so it stays clear of
-       * its own depth. */
+       * the carpet, dark on some frames and lit on others). The lamps see
+       * the sheet there too: its varying is the unlifted model's. */
       const pm = this._placementModel(p, mesh);
       const mm = p.lift && !p.psxPlaced ? new Float32Array(this._liftedModel(p, pm)) : pm;
       const b = mesh.aabb;

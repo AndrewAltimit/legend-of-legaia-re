@@ -194,12 +194,13 @@ impl Renderer {
         // Per-(light, draw) light-space MVPs. `model = view_proj^-1 * mvp`
         // (same recovery as the main pass), so
         // `light_mvp = light_vp * model`. The product keeps that order: the
-        // main pass shades `model * p` from `model_rows(inv_vp * mvp)`, and
+        // main pass shades `model * p` from the same `inv_vp * mvp`, and
         // regrouping it as `(light_vp * inv_vp) * mvp` rounds the recovered
         // model differently, by enough at field coordinates to sink a whole
         // draw under its own shadow depth on some frames (a ground tile
         // blinking dark under a lamp).
-        // A coplanar lift comes out first (`without_depth_lift`).
+        // A coplanar lift and the depth row's rounding come out first, in both
+        // (`without_depth_lift`).
         let Some(vp) = self.scene_view_proj.get() else {
             return;
         };
@@ -443,7 +444,7 @@ impl Renderer {
         // lights in mesh space, but with a zero light count it never reads
         // the matrix at all.
         let inv_vp = if self.scene_lights_active() {
-            self.scene_view_proj.get().map(|vp| vp.inverse())
+            self.scene_view_proj.get().map(|vp| (vp, vp.inverse()))
         } else {
             None
         };
@@ -528,7 +529,9 @@ impl Renderer {
                 }
             }
             let model = match inv_vp {
-                Some(inv) => model_rows(&(inv * mvp)),
+                Some((vp, inv)) => {
+                    model_rows(&(inv * crate::scene_lights::without_depth_lift(mvp, &vp)))
+                }
                 None => MODEL_ROWS_IDENTITY,
             };
             // A per-draw cue overrides both the far colour and the

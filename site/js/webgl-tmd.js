@@ -612,7 +612,6 @@ class TmdRenderer {
     this.locFarSlice = gl.getUniformLocation(this.program, 'u_far_slice');
     /* A coplanar-lifted draw's depth pull on a clean frame (`_stageDepthLift`). */
     this.locDepthLift = gl.getUniformLocation(this.program, 'u_depth_lift');
-    this.locLightEye = gl.getUniformLocation(this.program, 'u_light_eye');
     /* Opt-in log-depth write (setLogDepth); off on every page but play. */
     this.logDepth = false;
     this.lastLogDepth = false;
