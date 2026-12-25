@@ -396,6 +396,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
         prot(942, POWER_UP),
         prot(942, DARK_TYPHOON),
         prot(943, LAPIS_WAVE),
+        prot(943, CURSE),
         prot(944, GUILTY_CROSS),
         prot(944, CURSE_ALL),
         prot(945, WATER_COLUMN),
@@ -2738,6 +2739,7 @@ const POWER_UP: u32 = 0x801F_7D34;
 const DARK_TYPHOON: u32 = 0x801F_69F4;
 const LAPIS_WAVE: u32 = 0x801F_6A04;
 const GUILTY_CROSS: u32 = 0x801F_6A04;
+const CURSE: u32 = 0x801F_6EF4;
 const CURSE_ALL: u32 = 0x801F_7470;
 const WATER_COLUMN: u32 = 0x801F_6EDC;
 const JUGGER_POWER: u32 = 0x801F_69F8;

@@ -23,13 +23,14 @@ use super::*;
 /// * arm `3` - **`victim[+0x16E] |= 0x1000`** (`0x801F7408`), the curse mark;
 /// * arm `4` - terminal: `ctx[+0x0D] = 0`, re-show every seat, busy cleared.
 ///
-/// Not ported: the `FUN_80021B04` / `FUN_80024E80` spawns, the `FUN_801D829C`
-/// framings and the countdown at `0x801F7A04`.
+/// The `FUN_80021B04` records, the `FUN_801D829C` framings, the seat walks and
+/// the countdown at `0x801F7A04` are
+/// [`crate::cast_module_camera::curse_camera`]'s.
 ///
 /// Wired: `World::run_cast_module_code`.
 ///
 /// PORT: FUN_801F6EF4 (PROT 0943 action 0x40; phase machine + the 0x1000
-/// curse mark; packet / camera arms unported)
+/// curse mark)
 pub fn curse_single_tick(
     ctx: &mut CastModuleCtx,
     caster: &mut CastActorState,

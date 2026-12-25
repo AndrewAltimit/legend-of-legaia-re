@@ -1479,6 +1479,7 @@ mod chaos_flare;
 pub mod creature;
 mod creature_spawns;
 mod cross_beam;
+mod curse;
 mod curse_all;
 mod dark_typhoon;
 mod death_game;
@@ -1557,6 +1558,7 @@ pub use chaos_flare::{
 pub use creature::*;
 pub use creature_spawns::*;
 pub use cross_beam::{CROSS_BEAM_COUNTDOWN, cross_beam_camera};
+pub use curse::{CURSE_BODY, CURSE_RECORDS, curse_camera};
 pub use curse_all::{CURSE_ALL_BODY, CURSE_ALL_RECORDS, curse_all_camera};
 pub use dark_typhoon::{DARK_TYPHOON_BODY, dark_typhoon_camera, dark_typhoon_ring};
 pub use death_game::{
