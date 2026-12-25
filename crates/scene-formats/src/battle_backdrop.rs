@@ -437,7 +437,7 @@ pub const fn ground_page_rect() -> (u16, u16, u16, u16) {
 ///
 /// A backdrop entry that does not carry the tile must draw **no** floor at
 /// all: an untextured grid is a flat slab across the whole stage, which is
-/// far more wrong than an absent one. Of the retail backdrops, 141 carry the
+/// far more wrong than an absent one. Nearly every retail backdrop carries the
 /// page and its CLUT together and none carries the page under a different
 /// CLUT, so the predicate is a clean split rather than a guess.
 pub const GROUND_UV_PROBE: [(u8, u8); 4] = [

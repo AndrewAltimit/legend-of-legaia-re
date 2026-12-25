@@ -302,7 +302,9 @@ fn the_ground_tile_is_addressed_by_the_emitters_own_constants() {
     let mut lost_to_prim_heuristic = Vec::new();
     for b in corpus(&root) {
         let vram = b.vram();
-        let has_page = vram.region_has_data(
+        // Written, not non-zero: `noaru`'s two entries upload the tile as zeros,
+        // one flat patch of their palette's opaque entry 0.
+        let has_page = vram.region_written(
             win_x as usize,
             win_y as usize,
             win_w as usize,
