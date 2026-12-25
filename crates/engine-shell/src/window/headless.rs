@@ -620,6 +620,13 @@ impl HeadlessPlayWindow {
         self.app.netplay = Some(super::netplay::NetHost::joined(link, code));
     }
 
+    /// Open or close the room screen, as `Tab` does.
+    pub fn toggle_room_screen(&mut self) {
+        if let Some(n) = self.app.netplay.as_mut() {
+            n.net.toggle_screen();
+        }
+    }
+
     /// Room frames the window's room controller has stepped
     /// (`NetPlay::frames`), `None` out of a room.
     pub fn room_frames(&self) -> Option<u32> {

@@ -539,6 +539,7 @@ impl PlayWindowApp {
             overlay_open: self.menu_runtime.is_open(),
             overlay_suspends: self.menu_runtime.suspends_field(),
             pause_menu_ready: true,
+            pad_taken: self.multiplayer_pad_taken(),
             held: self.pad,
         };
         let owner = self.session.claim_tick(claims, pressed_edge);

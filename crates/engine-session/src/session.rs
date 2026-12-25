@@ -716,6 +716,13 @@ mod tests {
             s.claim_tick(TickClaims::default(), start),
             TickOwner::Field(false)
         );
+        // Nor does a press a screen over the field keeps for itself.
+        let room = TickClaims {
+            pad_taken: u16::MAX,
+            ..ready
+        };
+        assert_eq!(s.claim_tick(room, start), TickOwner::Field(false));
+        assert!(!s.field_menu_is_open());
         // No owner and no press: the field, on the player's pad.
         assert_eq!(s.claim_tick(ready, 0), TickOwner::Field(false));
         // The press opens the menu and takes the tick; while the wipe runs
