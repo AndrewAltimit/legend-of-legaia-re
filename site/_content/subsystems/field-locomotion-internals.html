@@ -40,7 +40,7 @@
     </svg>
     <figcaption>One call of the player's handler. The highlighted leg is the subject of this page; <code>FUN_800172C0</code>, the frame end, is the routine that turns the camera into the GTE's registers (<a href="renderer.html#view-matrix">renderer</a>).</figcaption>
   </figure>
-  <p>Between the HUD and the gate the tick drains the pad hold <code>_DAT_8007B6B4</code> by the frame step, clamped at zero. The walk-regen tick is inside the gate and ahead of the controller, so it does not run on any frame in which the player is held. The gates ahead of the controller are locks and timers; none of them sets a cadence.</p>
+  <p>Ahead of the HUD call the tick drains the pad hold <code>_DAT_8007B6B4</code> by the whole frame step, clamped at zero, so the readout and the gate both read it drained. The walk-regen tick is inside the gate and ahead of the controller, so it does not run on any frame in which the player is held. The gates ahead of the controller are locks and timers; none of them sets a cadence.</p>
   <h3 id="shake-step">Screen-shake step</h3>
   <p>Whichever camera leg runs, the frame takes one shake step (<code>FUN_801D9D30</code>, or its copy at the ease's tail). The step takes the last jitter pair back out of eye X and Y. With the amplitude <code>_DAT_8007B630</code> up, two <code>rand()</code> draws then add the next pair.</p>
   <p>The step also runs under a scripted shot. A shot snapped while the screen is shaking therefore loses the current pair on its next frame, and stays that far off the script's eye until the next shot (<code>conc3_ceremony_noa_box</code>: <code>(2, -4)</code>).</p>

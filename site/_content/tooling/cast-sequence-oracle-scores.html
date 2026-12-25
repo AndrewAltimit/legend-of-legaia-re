@@ -112,7 +112,7 @@
   <p>A loss reads the scene, then the menu overlay and the title, 442 vsyncs of black before the title washes in from white on its NEW GAME / CONTINUE rows.</p>
   <p>Its limits: the load hold follows the disc drive and the voice clip&rsquo;s length, which the engine prices off the clip&rsquo;s sector count, so on PCSX-Redux every film&rsquo;s load hold reads retail&rsquo;s length; the field rows compare a freshly loaded scene with the one the recording was saved in, with the clip, morph and player state the saved battle kept of its field seated on the first frame back.</p>
   <h3 id="battle-end-ratchet">The battle-end ratchet</h3>
-  <p>The set is held to <code>scripts/ci/battle-end-baseline.json</code>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>battle-end-films</code>:</p>
+  <p>The set is held to <code>scripts/ci/battle-end-baseline.json</code>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>battle-end-films</code>. It holds plain runs only: a run on retail&rsquo;s own frame steps has other lengths and is not checked against it.</p>
 <pre><code>scripts/ci/battle-end-films.py --gate --out target/battle-end   # engine side against the cached recordings, then the check
 scripts/ci/battle-end-films.py --out &lt;dir&gt; --check              # a filmed directory against the baseline
 scripts/ci/battle-end-films.py --out &lt;dir&gt; --propose /tmp/be.json</code></pre>

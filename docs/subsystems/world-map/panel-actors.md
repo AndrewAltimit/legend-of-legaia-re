@@ -149,7 +149,9 @@ both hosts and `FieldPartyHud::rearm_term` delays it the same frame.
 `_DAT_8007B6B4` at `0x801D1618` before it calls the HUD at `0x801D1660`. Every map install leaves
 that word at `0x28` (`FUN_8003ADAC`, the tail call of the MAN installer `FUN_8003AEB0` at
 `0x8003BAE0`), so the countdown starts only once the post-load hold has drained. On an ordinary
-scene entry the readout comes up `0x28` frames after the pad comes back.
+scene entry the readout comes up `0x28` frames after the pad comes back. The drain takes the whole
+frame step at once, where the port's world spends it a vsync at a time, so
+`world_map_panel_host::field_hud_warp_rearm` reads the hold less the rest of the step.
 
 **After a fight** the readout comes up on the first frame the pad does. The marker `_DAT_8007B5F4`
 has one non-zero writer, the encounter hand-off in `FUN_801DA51C` (`0x801DA704`, beside the

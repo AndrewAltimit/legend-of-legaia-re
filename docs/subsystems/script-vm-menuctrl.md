@@ -1045,7 +1045,11 @@ the encounter step counter `_DAT_8007B5FC`:
 
 The last row is why the counter is one global rather than per-scene state:
 `FUN_8003AB2C` runs once per field scene entry (from `FUN_8003AEB0`), and a
-counter at or above 487 crosses the door untouched.
+counter at or above 487 crosses the door untouched. The return from a battle or
+a minigame is such an entry too (`0x801D6DA8`, `0x8003BAD8`, no test of the
+back-from-battle word on the way), so a counter below 487 is topped up there as
+well and moves the `rand()` stream by two draws ahead of the first field frame.
+A roll leaves `488..=1460` behind it, so a random fight's own return never does.
 
 ### Two outer nibbles are the error printer
 

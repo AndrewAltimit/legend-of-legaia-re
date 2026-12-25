@@ -663,7 +663,8 @@ None of these produces a silent Fortress; they change how long the counter lasts
   normal file neither is set here; each lasts only until the next battle ends. They are traced in
   [their own section](#rogues-tower-water-changes-the-encounter-rate).
 - **A top-up on every scene entry.** `FUN_8003AB2C` at `0x8003AC7C..0x8003AC90` adds half of a
-  fresh counter roll whenever the counter is below 487 as a scene loads.
+  fresh counter roll whenever the counter is below 487 as a scene loads, a return from a battle or a
+  minigame included.
 - **Incense** suspends the roll outright while its window is open, for at most `0x100` ticks.
 
 The roll's remaining early exits cannot stick either. The formation-count exit (`0x801D9E68`) does
