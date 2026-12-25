@@ -53,23 +53,23 @@ fn a_floor_bob_rewinds_its_own_step() {
 fn morph_weights_rewind_their_own_ramp_by_the_display_lag() {
     // Rising lane (not peaked, not finishing): back by up * step * frames.
     let mut w = [0x0D26u16];
-    rewind_morph_weights(&mut w, &[51], &[51], 0, 0x4415, 3, 2);
+    rewind_morph_weights(&mut w, &[51], &[51], &mut 0, 0x4415, 3, 2);
     assert_eq!(w, [0x0D26 - 51 * 6]);
     // Clamped at zero.
     let mut w = [100u16];
-    rewind_morph_weights(&mut w, &[81], &[58], 0, 0x1015, 3, 2);
+    rewind_morph_weights(&mut w, &[81], &[58], &mut 0, 0x1015, 3, 2);
     assert_eq!(w, [0]);
     // Draining lane (peaked + finishing): back *up* by down * step * frames.
     let mut w = [0x0800u16];
-    rewind_morph_weights(&mut w, &[81], &[58], 0x8000_0001, 0x1000, 3, 2);
+    rewind_morph_weights(&mut w, &[81], &[58], &mut 0x8000_0001, 0x1000, 3, 2);
     assert_eq!(w, [0x0800 + 58 * 6]);
     // Peaked inside the lag: two drains under the peak is the climb's last
     // step two passes back, one drain the step before it.
     let mut w = [0x0CD0u16];
-    rewind_morph_weights(&mut w, &[204], &[204], 0x8000_0001, 0x1015, 2, 2);
+    rewind_morph_weights(&mut w, &[204], &[204], &mut 0x8000_0001, 0x1015, 2, 2);
     assert_eq!(w, [0x0FF0]);
     let mut w = [0x0E68u16];
-    rewind_morph_weights(&mut w, &[204], &[204], 0x8000_0001, 0x1015, 2, 2);
+    rewind_morph_weights(&mut w, &[204], &[204], &mut 0x8000_0001, 0x1015, 2, 2);
     assert_eq!(w, [0x0FF0 - 408]);
     // A one-shot envelope drains off the script's prime, not off a climb.
     let mut w = [0x1000, 0x1000, 0x1000, 0x0F9A];
@@ -77,7 +77,7 @@ fn morph_weights_rewind_their_own_ramp_by_the_display_lag() {
         &mut w,
         &[409; 4],
         &[11, 17, 34, 34],
-        0x8000_000F,
+        &mut 0x8000_000F,
         0x15,
         3,
         2,
@@ -85,15 +85,43 @@ fn morph_weights_rewind_their_own_ramp_by_the_display_lag() {
     assert_eq!(w, [0x1000; 4]);
     // HOLD keeps a peaked lane; FROZEN keeps everything.
     let mut w = [0x1000u16];
-    rewind_morph_weights(&mut w, &[81], &[58], 0x8000_0001, 0x0400, 3, 2);
+    rewind_morph_weights(&mut w, &[81], &[58], &mut 0x8000_0001, 0x0400, 3, 2);
     assert_eq!(w, [0x1000]);
     let mut w = [0x0400u16];
-    rewind_morph_weights(&mut w, &[81], &[58], 0, 0x8000, 3, 2);
+    rewind_morph_weights(&mut w, &[81], &[58], &mut 0, 0x8000, 3, 2);
     assert_eq!(w, [0x0400]);
     // A later lane waits for the one before it to peak.
     let mut w = [0x0400u16, 0x0200];
-    rewind_morph_weights(&mut w, &[10, 10], &[0, 0], 0, 0, 1, 2);
+    rewind_morph_weights(&mut w, &[10, 10], &[0, 0], &mut 0, 0, 1, 2);
     assert_eq!(w, [0x0400 - 20, 0x0200]);
+}
+
+/// The rewind of a climb is the envelope tick run backwards, through the pass
+/// where one lane peaks and the next takes its first step.
+#[test]
+fn a_climbing_morph_rewinds_across_a_lane_boundary() {
+    use legaia_engine_vm::move_buffer::{MoveBufferState, envelope_tick};
+    const LANES: usize = 3;
+    let up = [819i16, 409, 51];
+    let mut state = MoveBufferState {
+        bone_count: LANES as u8,
+        env_flags: 0x5015,
+        ..Default::default()
+    };
+    state.up_velocity[..LANES].copy_from_slice(&up);
+    let read =
+        |s: &MoveBufferState| -> (Vec<u16>, u32) { (s.lanes[..LANES].to_vec(), s.done_mask) };
+    let mut history = vec![read(&state)];
+    for _ in 0..30 {
+        envelope_tick(&mut state, 2);
+        history.push(read(&state));
+    }
+    assert!(history.iter().all(|h| h.1 & 0x8000_0000 == 0));
+    for pair in history.windows(3) {
+        let (mut w, mut mask) = pair[2].clone();
+        rewind_morph_weights(&mut w, &up, &[0; LANES], &mut mask, 0x5015, 2, 2);
+        assert_eq!((w, mask), pair[0], "back from {:x?}", pair[2]);
+    }
 }
 
 fn chans(kv: &[(&str, f64)]) -> BTreeMap<String, f64> {

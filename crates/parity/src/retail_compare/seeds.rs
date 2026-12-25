@@ -2403,9 +2403,17 @@ fn retail_morphs_lagged(ram: &[u8], lag_frames: u16) -> Vec<MorphSeed> {
                 let down: Vec<i16> = (0..lanes)
                     .map(|i| game_anchors::i16_at(ram, n + 0xC8 + i * 2))
                     .collect();
-                let done_mask = game_anchors::u32_at(ram, n + 0x7C);
+                let mut done_mask = game_anchors::u32_at(ram, n + 0x7C);
                 let env = game_anchors::u16_at(ram, n + 0x62);
-                rewind_morph_weights(&mut weights, &up, &down, done_mask, env, step, lag_frames);
+                rewind_morph_weights(
+                    &mut weights,
+                    &up,
+                    &down,
+                    &mut done_mask,
+                    env,
+                    step,
+                    lag_frames,
+                );
                 let lanes = (0..lanes)
                     .map(|i| {
                         (
@@ -2552,7 +2560,7 @@ pub fn rewind_morph_weights(
     weights: &mut [u16],
     up: &[i16],
     down: &[i16],
-    done_mask: u32,
+    done_mask: &mut u32,
     env: u16,
     step: u8,
     frames: u16,
@@ -2562,20 +2570,18 @@ pub fn rewind_morph_weights(
     if env & FROZEN != 0 || frames == 0 {
         return;
     }
-    let finishing = done_mask & 0x8000_0000 != 0;
+    let finishing = *done_mask & 0x8000_0000 != 0;
     let n = weights.len();
-    let per = i32::from(step) * i32::from(frames);
+    if !finishing {
+        rewind_morph_climb(weights, up, done_mask, step, frames);
+        return;
+    }
+    let done_mask = *done_mask;
     for (lane, slot) in weights.iter_mut().enumerate() {
         let bit = 1u32 << (lane & 0x1F);
         let peaked = done_mask & bit != 0;
         let w = i32::from(*slot as i16);
-        let rewound = if !peaked && !finishing {
-            let ramping = lane == 0 || done_mask & (1u32 << ((lane - 1) & 0x1F)) != 0;
-            if !ramping {
-                continue;
-            }
-            w - i32::from(up.get(lane).copied().unwrap_or(0)) * per
-        } else if finishing && peaked && env & HOLD == 0 {
+        let rewound = if peaked && env & HOLD == 0 {
             let next_drained = lane + 1 == n || done_mask & (1u32 << ((lane + 1) & 0x1F)) == 0;
             if !next_drained {
                 continue;
@@ -2602,6 +2608,38 @@ pub fn rewind_morph_weights(
             continue;
         };
         *slot = rewound.clamp(0, PEAK) as u16;
+    }
+}
+
+/// [`rewind_morph_weights`] while the envelope climbs, a pass at a time.
+///
+/// The lanes climb in turn, and the walk reads the done mask anew for each one
+/// (`lw v1,0x7c(s0)` at `0x8002089C`, the head of the lane loop), so the pass
+/// that clamps a lane at its peak also gives the next lane its first step. A
+/// lane one step up therefore stands a pass after its predecessor's peak: the
+/// pass before has it at `0` and the predecessor on its climb's last step. With
+/// the predecessor left at the peak, one corner of the flesh floor of
+/// `jou_room_32_102` stood `37` units too high.
+// REF: FUN_80020740
+fn rewind_morph_climb(weights: &mut [u16], up: &[i16], done_mask: &mut u32, step: u8, frames: u16) {
+    const PEAK: i32 = 0x1000;
+    let climb = |lane: usize| i32::from(up.get(lane).copied().unwrap_or(0)) * i32::from(step);
+    for _ in 0..frames {
+        let Some(k) = (0..weights.len()).find(|&l| *done_mask & (1u32 << (l & 0x1F)) == 0) else {
+            return;
+        };
+        let (w, c) = (i32::from(weights[k] as i16), climb(k));
+        if w > c {
+            weights[k] = (w - c) as u16;
+            continue;
+        }
+        weights[k] = 0;
+        if w <= 0 || k == 0 {
+            return;
+        }
+        let before = climb(k - 1).max(1);
+        weights[k - 1] = (PEAK / before * before) as u16;
+        *done_mask &= !(1u32 << ((k - 1) & 0x1F));
     }
 }
 
