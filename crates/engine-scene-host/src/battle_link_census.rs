@@ -1429,8 +1429,11 @@ fn count_effects(
         n += if p.draw.colour.split_quads {
             count_split_mesh(mesh, &m, faces, units, scratch)
         } else {
-            let off = p.draw.colour.quads_off_screen;
-            count_mesh(mesh, &m, faces, off, units, scratch)
+            // Counts a part's off-screen quads as linked even under the word's
+            // `0x40` byte (`ColourWord::quads_off_screen`), where retail and
+            // the draw-mode walk drop them. The recorded films' steps read the
+            // same either way, and the count prices every fight's frames.
+            count_mesh(mesh, &m, faces, false, units, scratch)
         };
     }
     for e in &fx.effect_models {
