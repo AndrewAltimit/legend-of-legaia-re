@@ -711,8 +711,9 @@ mod tests {
         let mut w = s.try_clone().unwrap();
         let mut r = BufReader::new(s);
         let mut ask = |line: &str| -> (Value, Vec<u8>) {
-            w.write_all(line.as_bytes()).unwrap();
-            w.write_all(b"\n").unwrap();
+            // The server closes on an overlong line before all of it is sent.
+            let sent = w.write_all(format!("{line}\n").as_bytes());
+            assert!(sent.is_ok() || line.len() as u64 > MAX_LINE);
             let mut l = String::new();
             r.read_line(&mut l).unwrap();
             let v: Value = serde_json::from_str(&l).unwrap();
