@@ -342,6 +342,13 @@ impl GamepadHost {
                 )
             }
         };
+        // The effects are built for the controllers connected at the time:
+        // one that comes later gets its own at the next rumble.
+        #[cfg(gilrs)]
+        if !raw.connected.is_empty() || !raw.disconnected.is_empty() {
+            self.rumble = None;
+            self.rumble_last = Default::default();
+        }
         self.phys_held = raw.phys;
         self.swallow &= raw.phys;
         GamepadPoll {
