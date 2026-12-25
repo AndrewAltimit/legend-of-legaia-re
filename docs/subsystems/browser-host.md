@@ -317,7 +317,8 @@ tick, the menus, the title card - with no call site of its own and no binding
 table: the control names pad buttons, and the engine's button bits answer them.
 The D-pad is one surface read by angle from its centre (a dead zone in the middle,
 about a 45-degree wedge per diagonal), so a thumb rolls between directions without
-lifting. A first touch focuses the canvas and unlocks audio, as a canvas click does.
+lifting. A button let go and pressed again between two display frames is a press of its
+own, so quick taps on a slow frame each count. A first touch focuses the canvas and unlocks audio, as a canvas click does.
 It shows by default where the only pointer is coarse (`(pointer: coarse)` without
 `(any-pointer: fine)`), and on the first touch of the picture anywhere else, so a
 phone that also reports a stylus gets one; the *Touch pad* button toggles it and the
@@ -348,7 +349,9 @@ runs: the title and its handoffs (the New Game rules, Continue, Options) draw ta
 along the top and a help line and key hint along the foot, so the wrap carries
 `pad-band` and the pad takes the band under the picture. A phone on its side fills
 its height with the picture and a band would be off the screen, so there the title's
-pad is cut to the side columns. In fullscreen it takes the letterbox on every
+pad is cut to the side columns. A tablet on its side has no columns, so there the
+title's picture gives up the band's height, and on a phone held upright with at most
+575px of height the band and its buttons are smaller, clear of the Back / Begin bar. In fullscreen it takes the letterbox on every
 screen that leaves one (the page measures it and sets `pad-room`): down both sides of
 a screen at least twice as wide as tall, the band under the picture on one at
 least five thirds as tall as wide. A wide picture that fills the screen, or a
