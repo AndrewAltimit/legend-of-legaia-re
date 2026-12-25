@@ -302,21 +302,32 @@ fn compare_score(
         offset,
         ..Default::default()
     };
-    for r in rk {
+    // Keys on their own tick pair first, so a key at the film's edge, whose
+    // partner the other film does not hold, takes no later key's partner.
+    let mut found: Vec<Option<usize>> = vec![None; rk.len()];
+    for reach in [0, reach] {
+        for (r, f) in rk.iter().zip(&mut found).filter(|(_, f)| f.is_none()) {
+            let t = at(r.t) + offset;
+            *f = engine_at
+                .range(t - reach..=t + reach)
+                .flat_map(|(_, l)| l)
+                .copied()
+                .filter(|&i| !taken[i] && name(&ek[i]) == name(r))
+                .min_by_key(|&i| {
+                    let e = &ek[i];
+                    (
+                        (at(e.t) - t).abs(),
+                        (i32::from(e.left) - i32::from(r.left)).abs()
+                            + (i32::from(e.right) - i32::from(r.right)).abs(),
+                    )
+                });
+            if let Some(i) = *f {
+                taken[i] = true;
+            }
+        }
+    }
+    for (r, found) in rk.iter().zip(found) {
         let t = at(r.t) + offset;
-        let found = engine_at
-            .range(t - reach..=t + reach)
-            .flat_map(|(_, l)| l)
-            .copied()
-            .filter(|&i| !taken[i] && name(&ek[i]) == name(r))
-            .min_by_key(|&i| {
-                let e = &ek[i];
-                (
-                    (at(e.t) - t).abs(),
-                    (i32::from(e.left) - i32::from(r.left)).abs()
-                        + (i32::from(e.right) - i32::from(r.right)).abs(),
-                )
-            });
         let Some(i) = found else {
             if held(t) {
                 out.retail += 1;
@@ -324,7 +335,6 @@ fn compare_score(
             }
             continue;
         };
-        taken[i] = true;
         let e = ek[i];
         out.retail += 1;
         out.engine += 1;
@@ -466,6 +476,23 @@ mod tests {
         assert_eq!((r.retail, r.paired, r.level.len()), (6, 5, 1));
         assert_eq!((r.missing.len(), r.extra.len()), (1, 0));
         assert_eq!(r.missing[0].t, 38);
+    }
+
+    /// A key on the first film's first vsync has no partner in the other film,
+    /// and it takes none from a repeat of its note three vsyncs on: Orb's
+    /// Hyper Heal opens on such a run, each note at another pan.
+    #[test]
+    fn a_key_at_the_films_edge_takes_no_later_keys_partner() {
+        let pans = [(1269, 881), (625, 977), (179, 1120)];
+        let row = |t: u64, (l, r): (i16, i16)| Key {
+            right: r,
+            ..key(t, 1112, l)
+        };
+        let retail: Vec<Key> = (0..3).map(|i| row(i as u64 * 3, pans[i])).collect();
+        let engine: Vec<Key> = (1..3).map(|i| row(100 + i as u64 * 3, pans[i])).collect();
+        let r = compare_score(&retail, &engine, ((0, 60), (100, 160)), 3);
+        assert_eq!((r.offset, r.paired, r.level.len()), (100, 2, 0));
+        assert_eq!((r.missing.len(), r.extra.len()), (0, 0));
     }
 
     /// A fade is its run of steps, and two fades one way apart by a rest are

@@ -367,6 +367,10 @@ Other pairing rules:
 - A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the
   last three rows counts as the same key.
 - A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id.
+- Retail's `cuekey` cannot show a cue that keys voices still ringing from the last one: their records
+  never drop, so there is no edge. The engine counts key-ons and reads extra there. In `uru_p2_31`
+  cue `0x205` on vsync `1678` finds voices `22` and `23` ringing from `1514`; an exec watch on
+  `FUN_80065034` and `FUN_8006B854` shows retail keying both.
 - The cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.
 
 Two stretches are left out of the pairing:

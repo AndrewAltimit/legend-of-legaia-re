@@ -175,6 +175,18 @@ cursor and battle cue ring cursor. The scorer
   live envelope, and on PCSX-Redux the voice a note takes varies from run to run of one state
   ([reading a capture beside a census](../../subsystems/audio/trace-oracle.md#key-on-census)).
 
+A film's engine opens with a silent SPU, and the recording opens on whatever its state was
+playing. Two differences at a film's start come from that and not from the port:
+
+- **A key on the first vsync.** The engine's film holds no partner for it. The scorer pairs keys on
+  their own vsync before it reaches for a neighbour, so such a key does not take a later repeat of
+  its note (Orb's Hyper Heal opens on three, three vsyncs apart, each at another pan).
+- **A chord with too few silent voices.** The allocator takes the first silent voice, then the one of
+  lowest priority, and a voice it has just handed out still reads as silent. In
+  `garmel_zenoir_fire_claw` the score keys thirteen notes on vsync `12` and ten voices are free: the
+  last three notes take voices `2`, `3` and `4` back from the first three, and the key-on write holds
+  ten. The engine has room for all thirteen, so it reads as three extra notes.
+
 A `--camera-only` run scores the voices and the cues too (`sound.json`), so a recording with few
 frames (`LEGAIA_DIAG_CAST_SEQ_EVERY`) is enough for the sound.
 
