@@ -971,8 +971,8 @@ pub(super) const TARGET_PLAQUE_SEATS_Y: (i32, i32) = (236, 194);
 pub fn battle_action_plaque_dy(world: &legaia_engine_core::world::World) -> i32 {
     // The plates' position glides draw on the smooth battle camera's phase
     // (`World::battle_draw_lag`, zero off): one battle frame behind, as the
-    // bodies they name. The command surfaces' glides answer the pad and keep
-    // drawing as stored.
+    // bodies they name. The command surfaces' glides are stored here and
+    // carried on the placed list (`crate::command_glide_frame`).
     let carry = world.battle_draw_lag();
     if let Some(c) = action_hud_closing(world) {
         let (a, b) = ACTION_PLAQUE_SEATS_Y;

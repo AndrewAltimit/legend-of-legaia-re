@@ -385,6 +385,15 @@ impl PlayWindowApp {
                 &mut [&mut battle.sprites, battle_text],
                 &battle.glides,
             );
+            // The glides retail steps once a battle pass, on the phase the
+            // smooth battle camera draws the fight at.
+            self.hud_present.borrow_mut().draw(
+                legaia_engine_battle_hud::command_glide_frame(&self.session.host.world),
+                self.session.host.world.battle_draw_lag(),
+                (w, h),
+                (&mut battle.sprites, &battle.runs),
+                (battle_text, &hud_groups.battle_runs),
+            );
             // Where two pieces cross, the lower key stands on top, words and
             // plate (`legaia_engine_ui::hud_stack`).
             legaia_engine_ui::hud_stack::stack(

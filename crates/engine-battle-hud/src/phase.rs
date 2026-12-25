@@ -59,6 +59,22 @@ pub fn battle_action_in_flight(state: u8) -> bool {
     matches!(state, 0x0C..=0x52 | 0x64..=0x6B | 0x6E..=0x71 | 0xFD)
 }
 
+/// The battle frame on screen while the round prompt or a command surface is
+/// up under the smooth battle camera, `None` otherwise: the key the hosts
+/// draw those surfaces' glides between two frames by
+/// (`legaia_engine_ui::hud_present`). An action's own plates carry the phase
+/// in their seats already (`battle_action_plaque_dy`,
+/// `battle_target_plaque_dy`, `battle_readout_bar_dy`), so carrying them on
+/// the placed list too would move them unevenly.
+pub fn command_glide_frame(world: &legaia_engine_core::world::World) -> Option<u64> {
+    matches!(
+        battle_hud_phase(world),
+        BattleHudPhase::RoundPrompt | BattleHudPhase::CommandEntry
+    )
+    .then(|| world.battle_draw_frame())
+    .flatten()
+}
+
 /// The Done band's closing glides while they are on screen
 /// ([`legaia_engine_battle_loop::battle_state::ActionHudClose`]): from the
 /// teardown that launched them, through the holds between actions, to the

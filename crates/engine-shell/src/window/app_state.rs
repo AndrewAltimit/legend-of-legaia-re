@@ -482,6 +482,8 @@ pub(super) struct PlayWindowApp {
     /// screen. `None` when the disc isn't loaded (pinned fallback rects
     /// in [`MENU_WINDOW_FALLBACK`] apply).
     pub(super) menu_window_table: Option<legaia_game_tables::menu_windows::MenuWindowTable>,
+    /// The battle HUD's last two passes (`legaia_engine_ui::hud_present`).
+    pub(super) hud_present: std::cell::RefCell<legaia_engine_ui::hud_present::HudPresent>,
     /// The pause menu's carry of the screen a press leaves, one per draw
     /// list (`legaia_engine_ui::pause_menu::PauseScreenCarry`).
     pub(super) pause_text_carry: std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,

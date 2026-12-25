@@ -75,7 +75,7 @@
 <section class="doc-section" id="side-effects">
   <h2>Side effects</h2>
   <p>The fight never reads the interpolated values. The rules, the frame cost and the <code>rand()</code> stream use the stored state, and with the option off the frame is identical to the original&rsquo;s. The frame cost counts after-images at their stored positions, because counting them where they are drawn changed the length of frames and therefore the fight.</p>
-  <p>The 3D picture is delayed by one battle frame. Menus, cursors and the controller are not delayed. The name plaques and the active-member bar that slide in and out around each action, and the results windows after a fight, are interpolated on the same phase as the bodies. A button press shows at once in the menus. The camera's response starts one vsync later than the original's and finishes one battle frame later. The see-through ghost a body becomes when the camera is close to it is decided from the live camera, so it can appear one frame early.</p>
+  <p>The 3D picture is delayed by one battle frame. Cursors, menu choices and the controller are not delayed. The command menus&rsquo; pieces that slide in and out, the name plaques and the active-member bar that slide in and out around each action, and the results windows after a fight, are interpolated on the same phase as the bodies. A button press shows at once in the menus. The camera's response starts one vsync later than the original's and finishes one battle frame later. The see-through ghost a body becomes when the camera is close to it is decided from the live camera, so it can appear one frame early.</p>
 </section>
 
 <section class="doc-section" id="see-also">

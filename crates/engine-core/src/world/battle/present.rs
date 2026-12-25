@@ -1027,6 +1027,13 @@ impl World {
         self.battle_present.lag().unwrap_or(0.0)
     }
 
+    /// The battle frame on screen under the smooth battle camera, `None`
+    /// while the draw is the live state throughout: what a draw-side pass
+    /// that keeps its own last frame (the HUD's glides) keys it by.
+    pub fn battle_draw_frame(&self) -> Option<u64> {
+        self.battle_present.frame
+    }
+
     /// Where battle body `slot`'s ground shadow sits off its drawn root this
     /// vsync: [`battle_shadow_offset`] over the pose and facing the body
     /// **draws** ([`Self::battle_draw_pose_frame`], [`Self::battle_draw_root`]),

@@ -93,6 +93,17 @@ lands, and a numeral reaching its resting row ends a climb), and an effect still
 vsync every body lands with a cut. The jitter that the live state causes is described in the [case
 notes](case-notes.md#art-end-jitter).
 
+### Command surfaces
+
+The round prompt and the command surfaces slide their pieces in and out by one step a battle pass
+(`FUN_801D9BBC`), up to forty pixels at a time. `engine-ui::hud_present::HudPresent` carries each
+piece of the placed HUD lists back toward the pass before by the same phase, plate and words
+together, so it moves every vsync. Pieces are matched by the key byte of their draw runs. One that
+opens, closes, changes its text length or jumps further than a glide steps draws where it is
+stored, so a menu opens and a cursor moves on the vsync the pad asks for it; the slide itself ends
+one battle frame later than stored. The action's own plates and the results windows carry the
+phase in their seats instead (`battle_action_plaque_dy`).
+
 ### Effects
 
 - An effect node is known by a handle the draw lists carry

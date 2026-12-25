@@ -132,6 +132,8 @@ pub struct LegaiaRuntime {
     pub(crate) table_clip: crate::play_battle_table_clip::ClipStreams,
     /// The overlay answer `play_overlay_draws_stamp` built this frame.
     pub(crate) overlay_draws_kept: String,
+    /// The battle HUD's last two passes (`legaia_engine_ui::hud_present`).
+    pub(crate) hud_present: legaia_engine_ui::hud_present::HudPresent,
     /// [`Self::field_morph_positions`]'s answers, per morph state.
     pub(crate) field_morph_memo: legaia_engine_scene::scene_assembly::HybridPositionsMemo,
     /// Each env-pack slot's last morph deltas (`field_morph_reach`), `(group,
@@ -578,6 +580,7 @@ impl LegaiaRuntime {
             exact_stamps: Default::default(),
             table_clip: Default::default(),
             overlay_draws_kept: String::new(),
+            hud_present: Default::default(),
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
             field_object_morph: Default::default(),

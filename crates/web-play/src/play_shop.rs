@@ -520,6 +520,21 @@ impl LegaiaRuntime {
                 &mut [&mut battle_layer.sprites, &mut battle.texts, &mut tutorial],
                 &battle_layer.glides,
             );
+            // The glides retail steps once a battle pass, on the phase the
+            // smooth battle camera draws the fight at.
+            let (pass, lag) = self.scene_host.host().map_or((None, 0.0), |h| {
+                (
+                    legaia_engine_battle_hud::command_glide_frame(&h.world),
+                    h.world.battle_draw_lag(),
+                )
+            });
+            self.hud_present.draw(
+                pass,
+                lag,
+                (surface_w, surface_h),
+                (&mut battle_layer.sprites, &battle_layer.runs),
+                (&mut battle.texts, &battle.runs),
+            );
             // Where two pieces cross, the lower key stands on top, words and
             // plate (`legaia_engine_ui::hud_stack`).
             ui::hud_stack::stack(
