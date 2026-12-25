@@ -46,6 +46,9 @@ pub const FIELD_CELL_NEAR_SZ: u32 = 0x40;
 /// covers a screen pixel.
 ///
 /// PORT: FUN_801F6D48, overlay_summon_render_0900_801f6d48 (near test and entry `0x801F6F60..0x801F6FE8`)
+///
+/// NOT WIRED: no host calls it. The shaders sort the cells themselves, and
+/// their near test reads the cell's mean depth in place of the one corner's.
 pub fn field_cell_ot_index(corner_sz: [u32; 4], depth_sorted: bool, ot_shift: u32) -> Option<u32> {
     let [_, x1z0, x0z1, x1z1] = corner_sz;
     if x0z1 < FIELD_CELL_NEAR_SZ {

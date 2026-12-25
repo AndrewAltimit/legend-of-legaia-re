@@ -47,6 +47,9 @@ pub const NEAR_OTZ: i32 = 0x10;
 /// Shader twins: `NEAR_BASE_OTZ`.
 ///
 /// PORT: FUN_8001ADA4 (`0x8001B204..0x8001B21C`, the primitives it loses)
+///
+/// REPLACED-BY: the mesh shaders' `NEAR_BASE_OTZ` floor, which both hosts run
+/// on every field primitive; this is the value the shaders are held to.
 pub const NEAR_BASE_OTZ: i32 = 0x28;
 
 /// The floor a field primitive is held to: [`NEAR_BASE_OTZ`] on an actor that
