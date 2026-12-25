@@ -198,6 +198,14 @@ impl<'a> HostView<'a> {
                 }) else {
                     continue;
                 };
+                // A sheet at the lens is past the GPU's polygon-size limit,
+                // and the console never draws it. PSX mode applies the limit
+                // to every packet (`gpu_wrap_packets`); a clean frame would
+                // draw the sheet's texels as blocks across the picture.
+                if !link_entries && !legaia_render_kernels::screen_prim::gpu_draws_quad(q.xy, false)
+                {
+                    continue;
+                }
                 let q = match &link_view {
                     Some(v) => q.linked_at_entry(v),
                     None => q,
