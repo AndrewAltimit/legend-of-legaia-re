@@ -60,6 +60,7 @@ import csv
 import importlib.util
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -136,6 +137,10 @@ PLAYER_CASTS = range(0x81, 0xA1)
 FLUTE_CASTS = {0x96: 0x98, 0x97: 0x99}
 CAST_MODULES = range(903, 967)
 PHYSICAL = "physical"
+# Pairs of the picker's per-monster switch that no fight takes: Iota's Paralyzing
+# Wave asks for 200 MP (`0x801EB6C4`) and his first record holds 160; Zora shares
+# Jette's arm, whose Clone tests for Jette's id (`0x801EB894..0x801EB90C`).
+SCRIPTED_UNREACHED = {(0x99, 0x75), (0xA9, 0xAE)}
 # The magic levels a Seru cast's side effect steps at, and the casts whose
 # module stages none (Nighto, Aluru): docs/subsystems/battle-formulas.md
 # "Seru-magic side effects".
@@ -380,6 +385,16 @@ def cutscenes(disc, retail, scored):
     return dim, table
 
 
+def scripted_casts() -> list[tuple[int, int]]:
+    """Every `(monster, spell)` the AI picker's per-monster switch can queue,
+    off the engine's transcription of it (the monster animation sweep's
+    table), less the arms no fight reaches."""
+    src = (REPO / "crates/engine-core/tests/monster_special_anim_sweep_disc.rs").read_text()
+    table = src.split("const SCRIPTED_AI_CASTS", 1)[1].split("];", 1)[0]
+    pairs = [(int(m, 16), int(q, 16)) for m, q in re.findall(r"\(0x([0-9A-F]+), 0x([0-9A-F]+)\)", table)]
+    return [p for p in pairs if p not in SCRIPTED_UNREACHED]
+
+
 def build(census: dict, baseline: dict) -> dict:
     scenes_toml = tomllib.loads(SCENES.read_text())["scene"]
     disc = census["disc"]
@@ -429,6 +444,13 @@ def build(census: dict, baseline: dict) -> dict:
             ea.add((m["id"], sid), f'{m["id"]:3} {m["name"]}: 0x{sid:02X} {spell_name.get(sid)}',
                    rank=rows, hint=where(m["id"]))
             users[sid].append(m["id"])
+    # The picker's per-monster switch queues casts no record carries.
+    names = {m["id"]: m["name"] for m in disc["monsters"]}
+    for mid, sid in scripted_casts():
+        if (mid, sid) not in ea.items:
+            ea.add((mid, sid), f"{mid:3} {names.get(mid, '?')}: 0x{sid:02X} {spell_name.get(sid)} (scripted)",
+                   rank=sum(met[mid].values()), hint=where(mid))
+            users[sid].append(mid)
     for sid in sorted(users):
         es.add(sid, f"0x{sid:02X} {spell_name.get(sid)}", rank=len(users[sid]),
                hint="cast by " + ", ".join(str(u) for u in users[sid][:6]))
@@ -556,9 +578,8 @@ def build(census: dict, baseline: dict) -> dict:
             if b["category"] == 3 and b["band"] == "attack":
                 ea.cover((m, PHYSICAL), lab, sco, film)
             elif b["category"] == 2:
-                # A boss's scripted cast (the picker's per-monster switch)
-                # names an id its record does not carry: the census is the
-                # only witness, so it joins the denominator when seen.
+                # A cast neither the record nor the scripted table names
+                # joins the denominator when a capture shows it.
                 if (m, q) not in ea.items:
                     name = next((x["name"] for x in disc["monsters"] if x["id"] == m), "?")
                     ea.add((m, q), f"{m:3} {name}: 0x{q:02X} {spell_name.get(q)} (scripted)")

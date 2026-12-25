@@ -341,7 +341,7 @@ They matter when comparing MES text across regions.
 
 Useful as fixtures for validating extractors:
 
-- **Unused enemies**: ids 78 ("Comm") and 176, 177 and 178 (three copies of "Evil Bat") in the monster table. The Evil Bat at id 140 is in use.
+- **Unused enemies**: ids 78 ("Comm") and 176, 177 and 178 (three copies of "Evil Bat") in the monster table. No formation row on the disc and no Muscle Dome round seats the Evil Bat at id 140 either.
 - **Unused items**: "Something Good" (sells for 50,000G) and an unnamed accessory (forces Seru-only encounters).
 - **Placeholder battle background**: a graphic containing `ぷろきおん` in hiragana - loaded when a real battle background is missing.
 - **Placeholder music**: tracks copied from Alundra (Zazan battle theme) and Wild ARMs (battle theme) sit in the SEQ/VAB data.

@@ -84,12 +84,15 @@ An action counts only while it is on screen: the action-state cursor
 A prompt, a commit screen or the clean-up band after the hit covers the
 monsters on the field but no attack.
 
-A boss's scripted cast - one of the picker's per-monster arms in
+A monster's scripted cast - one of the picker's per-monster arms in
 `FUN_801E9FD4`, or a duel's fixed script - names an id the monster's record
-does not carry. The census is the only witness to it, so a seen scripted cast
-joins the denominator as its own item (`(scripted)` in the report). The
-denominator therefore grows as such casts are captured; the record-carried
-items are fixed by the disc.
+does not carry. The report takes the switch's casts from the table the monster
+animation sweep holds (`SCRIPTED_AI_CASTS` in
+`crates/engine-core/tests/monster_special_anim_sweep_disc.rs`) and marks them
+`(scripted)`. A duel's own script is in no table, so its casts join the
+denominator when a capture shows one. Two pairs of the table are left out: Iota's
+Paralyzing Wave, whose arm asks for 200 MP where his record holds 160, and Zora's
+Clone, which only Jette's id passes the test for in the arm the two share.
 
 ### Cutscenes and scene parts
 
