@@ -61,6 +61,7 @@ mod pause_save_enter_wide_layout_native;
 mod pause_slide_wide_layout_native;
 mod precise_wall_slide_disc;
 mod preset_room_disc;
+mod rebound_controls_disc;
 mod retail_compare_corpus;
 mod rim_elm_opening_issues;
 mod ropeway_gondola_walk_off_disc;
