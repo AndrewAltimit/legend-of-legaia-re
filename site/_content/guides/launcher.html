@@ -120,7 +120,7 @@
       <tr><td>Discs</td><td>The last few discs, marked <em>In use</em>, <em>Ready</em> or <em>Not found</em>, and <em>Find a disc on this computer...</em></td><td>Switch to it</td><td>Forget it</td></tr>
       <tr><td>Continue your game / Continue from card 2</td><td>The quick save, then every save on the card, longest played first, with leader, level, place and play time</td><td>Start the game on it, without the title screen (<code>play-window --resume-save</code>)</td><td>-</td></tr>
       <tr><td>... <em>Where you quit</em></td><td>The game as you last quit it</td><td>Continue it</td><td>Delete it (press twice)</td></tr>
-      <tr><td>... <em>Kept game</em></td><td>A game you quit or that stopped, before you started another one</td><td>Continue it</td><td>Delete it (press twice)</td></tr>
+      <tr><td>... <em>Kept game</em></td><td>A game you quit or that stopped, before you played a different one. Up to 20</td><td>Continue it</td><td>Delete it (press twice)</td></tr>
       <tr><td>Memory cards</td><td>The last few cards, and <em>Mount a memory card...</em></td><td>Mount it as card 2, or take it out</td><td>Forget it</td></tr>
     </tbody>
   </table>
@@ -185,7 +185,8 @@
   </figure>
   <h3 id="resume-where-you-quit" data-search="resume game, quit without saving, lost progress, continue tomorrow">Going on where you quit</h3>
   <p>When you quit during a game, it is kept as it is. The next time, the launcher shows <em>Resume game</em> in place of <em>Play</em>, with the place and how long ago you quit, and starts there without the title screen. A quit during a fight or a cutscene goes on from shortly before it. The quit prompt says which: <em>The launcher's Resume game goes on from here</em>, or <em>What you have not saved will be lost</em> when nothing is kept.</p>
-  <p>This does not replace saving. There is one such copy, <code>left-off.lgsf</code> in the saves folder, and the next quit replaces it. If the game in it was played longer than the one you quit, it moves to the <em>Continue</em> page as a <em>Kept game</em> instead. <kbd>Delete</kbd> on <em>Resume game</em> also moves it there.</p>
+  <p>This does not replace saving. The copy is <code>left-off.lgsf</code> in the saves folder, and the next quit replaces it when that game went on from it. If it is a different game, for example another save you loaded, the one that was there moves to the <em>Continue</em> page as a <em>Kept game</em> instead. <kbd>Delete</kbd> on <em>Resume game</em> also moves it there. The saves folder holds up to 20 kept games. After that, the one kept longest ago is deleted for the next, and the launcher says so once there are 20.</p>
+  <p><em>Back to title</em> on the <kbd>F12</kbd> Tools page and leaving an online room by quitting keep the game in the same way.</p>
   <p>Nothing is kept with <em>No enhancements</em> on, on the game-over screen, before the first moment you could save, or in a game that was not started from the launcher (from Legaia Explorer or a terminal, for example).</p>
   <h3 id="first-start-wait">Loading bars</h3>
   <p>The first time on a computer, or after a graphics driver update, the graphics have to be prepared, which can take half a minute. The launcher does this while it is open and shows <em>Preparing graphics</em> with a percentage at the top right. You can press <em>Play</em> at any time: the game goes on from there behind the logos and the title, and shows a loading bar if you start a game or meet the first battle before it is done.</p>

@@ -164,7 +164,7 @@ DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
 | Discs | The last few discs, marked *In use*, *Ready* or *Not found*, and *Find a disc on this computer...* | Switch to it | Forget it |
 | Continue your game / Continue from card 2 | The quick save, then every save on the card, longest played first, with leader, level, place and play time | Start the game on it, without the title screen (`play-window --resume-save`) | - |
 | ... *Where you quit* | The game as you last quit it | Continue it | Delete it (press twice) |
-| ... *Kept game* | A game you quit or that stopped, before you started another one | Continue it | Delete it (press twice) |
+| ... *Kept game* | A game you quit or that stopped, before you played a different one. Up to 20 | Continue it | Delete it (press twice) |
 | Memory cards | The last few cards, and *Mount a memory card...* | Mount it as card 2, or take it out | Forget it |
 
 To switch discs without opening the page, right-click *Choose disc...* or
@@ -187,10 +187,16 @@ cutscene goes on from shortly before it. The quit prompt says which: *The
 launcher's Resume game goes on from here*, or *What you have not saved will be
 lost* when nothing is kept.
 
-This does not replace saving. There is one such copy, `left-off.lgsf` in the
-saves folder, and the next quit replaces it. If the game in it was played
-longer than the one you quit, it moves to the *Continue* page as a *Kept game*
-instead. `Delete` on *Resume game* also moves it there.
+This does not replace saving. The copy is `left-off.lgsf` in the saves folder,
+and the next quit replaces it when that game went on from it. If it is a
+different game, for example another save you loaded, the one that was there
+moves to the *Continue* page as a *Kept game* instead. `Delete` on *Resume
+game* also moves it there. The saves folder holds up to 20 kept games. After
+that, the one kept longest ago is deleted for the next, and the launcher says
+so once there are 20.
+
+*Back to title* on the `F12` Tools page and leaving an online room by quitting
+keep the game in the same way.
 
 Nothing is kept with *No enhancements* on, on the game-over screen, before the
 first moment you could save, or in a game that was not started from the
