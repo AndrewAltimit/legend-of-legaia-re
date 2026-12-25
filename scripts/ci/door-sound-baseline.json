@@ -89,7 +89,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 1,
+        "widest": 3,
         "engine_only": 0
       },
       "word": {
@@ -113,7 +113,7 @@
       "score": {
         "retail": 68,
         "paired": 68,
-        "widest": 2,
+        "widest": 4,
         "engine_only": 0
       }
     },
@@ -128,7 +128,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 4,
+        "widest": 3,
         "engine_only": 0
       },
       "word": {
@@ -152,7 +152,7 @@
       "score": {
         "retail": 166,
         "paired": 166,
-        "widest": 5,
+        "widest": 4,
         "engine_only": 0
       }
     },
@@ -167,7 +167,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 3,
+        "widest": 4,
         "engine_only": 0
       },
       "word": {
@@ -179,13 +179,13 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 5,
+        "widest": 6,
         "engine_only": 0
       },
       "cuekey": {
         "retail": 2,
         "paired": 2,
-        "widest": 3,
+        "widest": 4,
         "engine_only": 0
       },
       "level": {
@@ -197,7 +197,7 @@
       "score": {
         "retail": 63,
         "paired": 63,
-        "widest": 4,
+        "widest": 5,
         "engine_only": 0
       }
     },
@@ -290,7 +290,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 3,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -314,7 +314,7 @@
       "score": {
         "retail": 53,
         "paired": 53,
-        "widest": 2,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -329,7 +329,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 3,
+        "widest": 2,
         "engine_only": 0
       },
       "word": {
@@ -347,13 +347,13 @@
       "cuekey": {
         "retail": 1,
         "paired": 1,
-        "widest": 1,
+        "widest": 5,
         "engine_only": 0
       },
       "score": {
         "retail": 67,
         "paired": 67,
-        "widest": 2,
+        "widest": 3,
         "engine_only": 0
       }
     },
@@ -392,7 +392,7 @@
       "fight": {
         "retail": 7,
         "paired": 7,
-        "widest": 4,
+        "widest": 8,
         "engine_only": 0
       },
       "score": {
@@ -413,7 +413,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 5,
+        "widest": 8,
         "engine_only": 0
       },
       "word": {
@@ -437,7 +437,7 @@
       "score": {
         "retail": 76,
         "paired": 75,
-        "widest": 6,
+        "widest": 9,
         "engine_only": 0
       }
     },
@@ -725,7 +725,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 0,
+        "widest": 2,
         "engine_only": 0
       },
       "word": {
@@ -749,7 +749,7 @@
       "score": {
         "retail": 61,
         "paired": 61,
-        "widest": 1,
+        "widest": 3,
         "engine_only": 0
       }
     }

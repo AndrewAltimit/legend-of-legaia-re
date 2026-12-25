@@ -966,7 +966,9 @@ scripts/ci/cutscene-films.py --record --iso DISC              # record the retai
 The set is [`film-sets/cutscene.txt`](../../scripts/ci/film-sets/cutscene.txt), with the retail
 side in `captures/film-retail/cutscene/<film>/`. `--set FILE` scores another list, with its
 recordings under `--cache DIR`:
-[`cutscene-story.txt`](../../scripts/ci/film-sets/cutscene-story.txt) holds the long story scenes.
+[`cutscene-story.txt`](../../scripts/ci/film-sets/cutscene-story.txt) holds the long story scenes, and
+the full gate runs it as `cutscene-story-films` against
+[`cutscene-story-baseline.json`](../../scripts/ci/cutscene-story-baseline.json).
 A line of a list may end with a pad schedule, which both sides press. `--library` and `--manifest`
 name another save-state library and its manifest, for a state that is not catalogued yet. A list
 other than the set is held to a baseline of its own, named with `--baseline FILE`; without one it is

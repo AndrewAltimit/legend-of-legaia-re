@@ -22,6 +22,62 @@
       },
       "silent": 0
     },
+    "baka_lose": {
+      "recording": "4c528837a326",
+      "cues": {
+        "retail": 36,
+        "paired": 36,
+        "spread": 20,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 7,
+        "paired": 7,
+        "spread": 20,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 1,
+        "paired": 1,
+        "spread": 1,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
+    "baka_payout": {
+      "recording": "c4c1714c127c",
+      "cues": {
+        "retail": 28,
+        "paired": 28,
+        "spread": 23,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 6,
+        "paired": 6,
+        "spread": 20,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 1,
+        "paired": 1,
+        "spread": 24,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
     "dance": {
       "recording": "6909661342c5",
       "cues": {
@@ -71,7 +127,7 @@
       "cues": {
         "retail": 8,
         "paired": 8,
-        "spread": 9,
+        "spread": 11,
         "engine_only": 0
       },
       "voices": {
@@ -89,8 +145,8 @@
       "track": {
         "retail": 1,
         "paired": 1,
-        "spread": 3,
-        "engine_only": 2
+        "spread": 5,
+        "engine_only": 0
       },
       "silent": 0
     },
@@ -116,6 +172,34 @@
       },
       "silent": 0
     },
+    "fishing_buy": {
+      "recording": "63a4f9a23c6c",
+      "cues": {
+        "retail": 11,
+        "paired": 11,
+        "spread": 3,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 1,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
     "fishing_catch": {
       "recording": "4653d23d08bf",
       "cues": {
@@ -131,6 +215,34 @@
         "engine_only": 6
       },
       "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
+    "fishing_exchange": {
+      "recording": "ee8db6f55f4b",
+      "cues": {
+        "retail": 15,
+        "paired": 15,
+        "spread": 3,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
         "retail": 0,
         "paired": 0,
         "spread": 0,
@@ -171,7 +283,7 @@
       "cues": {
         "retail": 7,
         "paired": 7,
-        "spread": 1,
+        "spread": 0,
         "engine_only": 0
       },
       "voices": {
@@ -232,6 +344,62 @@
       },
       "silent": 0
     },
+    "hub_lost": {
+      "recording": "a3d840c6a911",
+      "cues": {
+        "retail": 10,
+        "paired": 10,
+        "spread": 4,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 2,
+        "paired": 2,
+        "spread": 59,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 2,
+        "paired": 2,
+        "spread": 151,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
+    "hub_won": {
+      "recording": "f794becc2e27",
+      "cues": {
+        "retail": 10,
+        "paired": 10,
+        "spread": 5,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 2,
+        "paired": 2,
+        "spread": 59,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 2,
+        "paired": 2,
+        "spread": 150,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
     "slots": {
       "recording": "2b46c773b019",
       "cues": {
@@ -254,6 +422,34 @@
       },
       "silent": 0
     },
+    "slots_kick": {
+      "recording": "e0646d77c113",
+      "cues": {
+        "retail": 67,
+        "paired": 67,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 22,
+        "paired": 21,
+        "spread": 0,
+        "engine_only": 1
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
     "slots_picker": {
       "recording": "b258f9159357",
       "cues": {
@@ -269,6 +465,34 @@
         "engine_only": 0
       },
       "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
+    "slots_punch": {
+      "recording": "9d36bea16b23",
+      "cues": {
+        "retail": 202,
+        "paired": 201,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 34,
+        "paired": 33,
+        "spread": 0,
+        "engine_only": 1
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
         "retail": 0,
         "paired": 0,
         "spread": 0,

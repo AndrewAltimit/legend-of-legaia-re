@@ -3724,3 +3724,86 @@ changes = [
   ["counts/native/world_map/retail/alloc_kb_per_frame", 639.2, 639.8],
   ["counts/native/world_map/retail/allocs_per_frame", 891.6, 892.1],
 ]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Pricing the decoration sweep once a view, as the disassembly does, moves these frames by a few hblanks, and a frame at a step boundary opens the box a vsync later. Two more retail recordings of each press place the port one vsync off in geremi:31 and kor4:16 every time, and 0 or 1 off in kor4:14. rayman2:28's box shuts 4, 3 or 0 vsyncs from the port's across the three recordings. The poses of geremi:31 and rayman2:28, which differed before, now agree, and three of the four talks shut or open closer at their other end."
+changes = [
+  ["talks/geremi_field_door_hop:31/open", 0, 1],
+  ["talks/kor4_field_route_walk:14/open", 0, 1],
+  ["talks/kor4_field_route_walk:16/open", 0, 1],
+  ["talks/rayman2_field_door_hop:28/close", 2, 4],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "The press goes down on vsync 50, which also opens a game frame, so the pad's place in that frame decides which frame reads it. The port's sample now follows the frame's price and lands behind the press, one frame (two vsyncs) late; retail reads it in time on three recordings. Pressed one vsync earlier the port's talk opens and shuts on retail's vsyncs. The same pricing brings three other talks of the scene (13, 19 and 29) from two vsyncs late to none."
+changes = [
+  ["talks/koin6_field_route_walk:11/open", 0, 2],
+  ["talks/koin6_field_route_walk:11/close", 0, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "The field's frame price moved a few hblanks towards the disassembly's, and beats whose frames stand at the 0x2D0 hblanks where the step changes went to the other side of it. The same change takes uru_p2_30 from 391 vsyncs off to 105, and uru_p2_34 now makes its last stop on retail's vsync. Over the set the camera is off on 1,185 vsyncs, from 1,411."
+changes = [
+  ["films/uru_p2_32/camera", 396, 500],
+  ["films/uru_p2_34/camera", 337, 355],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-sound-baseline.json"
+reason = "The two uru beats' frames that crossed the step boundary (see their row in cutscene-baseline.json) carry their sound edges one vsync further. In both films other groups move closer, and the set has 18 raised values."
+changes = [
+  ["films/uru_p2_32/cuekey/widest", 4, 5],
+  ["films/uru_p2_32/word/widest", 5, 6],
+  ["films/uru_p2_34/cuekey/widest", 2, 3],
+  ["films/uru_p2_34/heard/widest", 1, 2],
+  ["films/uru_p2_34/score/widest", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/field-sound-baseline.json"
+reason = "The overworld's frames are priced by their own drawing routines, and the port's frame now opens on retail's vsync 579 where it opened at 580. The port logs the emitter's key-off in the vsync the frame opens on, retail's register shows it in the next."
+changes = [
+  ["films/map01_tree/emitter/widest", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/door-sound-baseline.json"
+reason = "A scene's chunk read no longer pays for one sector too many. Breakpoint runs of these doors confirm the new length: 77.6 vsyncs for map01_bylon's 164 sectors and 80.8 for map03_nilboa's 172, each polled done where the port polls it. The film places the player on the door at vsync 20 on another phase of the frame than the recording, and the port takes the door up to a frame early; the overlong read had hidden that. map02_stone goes from 3 vsyncs to 0 by the same change."
+changes = [
+  ["films/map01_bylon/heard/widest", 1, 3],
+  ["films/map01_bylon/score/widest", 2, 4],
+  ["films/map03_concnow/score/widest", 2, 3],
+  ["films/map03_nilboa/heard/widest", 5, 8],
+  ["films/map03_nilboa/score/widest", 6, 9],
+  ["films/vozz_out/heard/widest", 0, 2],
+  ["films/vozz_out/score/widest", 1, 3],
+]
+
+[[loosening]]
+file = "scripts/ci/door-sound-baseline.json"
+reason = "The overworld's door settles the player and eases the camera on the pass that crosses it, as the disassembly has it, which moves the frames behind it: one vsync on map01_jiji, two on map03_concnow's cue. The other two vsyncs of map03_concnow's cue are the shorter chunk read (the row above)."
+changes = [
+  ["films/map01_jiji/cuekey/widest", 3, 4],
+  ["films/map01_jiji/emitter/widest", 5, 6],
+  ["films/map01_jiji/heard/widest", 3, 4],
+  ["films/map01_jiji/score/widest", 4, 5],
+  ["films/map03_concnow/cuekey/widest", 1, 5],
+]
+
+[[loosening]]
+file = "scripts/ci/door-sound-baseline.json"
+reason = "The return from a fight run from reads its files on the same drive, whose reads are one sector shorter, and the field comes back 6 vsyncs ahead of retail instead of 2. The reads' own length is measured; what the return does between them is still priced short. The fight's two cues, 1 and 2 vsyncs off before, now fall on retail's."
+changes = [
+  ["films/map03_flee/fight/widest", 4, 8],
+]
+
+[[loosening]]
+file = "scripts/ci/minigame-sound-baseline.json"
+reason = "The field behind a minigame takes the recorder's pad on its own vsync, where the film had pressed three vsyncs early. The first cue there goes from 3 vsyncs late to 0 and the next from 2 to 0, and the hall's judging and the track behind it, already early, stand two vsyncs further ahead."
+changes = [
+  ["films/dance_leave/cues/spread", 9, 11],
+  ["films/dance_leave/track/spread", 3, 5],
+]

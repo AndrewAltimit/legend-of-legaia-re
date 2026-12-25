@@ -197,6 +197,16 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/widest", "down"),
         ("films/*/camera", "down"),
     ],
+    # The long story scenes, the same rows.
+    "scripts/ci/cutscene-story-baseline.json": [
+        ("films/*/ops", "skip"),
+        ("films/*/vsyncs", "skip"),
+        ("films/*/made", "up"),
+        ("films/*/scenes", "up"),
+        ("films/*/last", "absdown"),
+        ("films/*/widest", "down"),
+        ("films/*/camera", "down"),
+    ],
     # The PCM channels: a correlation is better higher, the core residual
     # (dB below the recording) lower, and a level is the engine's dB off
     # retail's, signed, best at zero.

@@ -224,7 +224,7 @@ These values are exact, so each has a baseline:
 | NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is `scripts/ci/npc-talks-baseline.json`; until one is accepted, `--check` skips |
 | NPC casts | `npc-casts.py --check` ([NPC casts](npc-casts.md)) | Where every placement of a scene stands, its heading, animation, tint and flags, over the library's field states and over scenes entered on another state's story. The baseline is `scripts/ci/npc-casts-baseline.json` |
 | NPC blocks | `npc-blocks.py --check` ([walkers](walk-film.md#walkers-with-the-player-in-their-way)) | The path of every walking placement, and of the player, when he stands in a walker's way and pushes into it. The baseline is `scripts/ci/npc-blocks-baseline.json` |
-| Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
+| Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json`; the long story scenes (`--set film-sets/cutscene-story.txt`) with `scripts/ci/cutscene-story-baseline.json` |
 
 In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or
 that never reaches the scene or state in its baseline, fails.

@@ -1,11 +1,11 @@
 # The long story scenes for scripts/ci/cutscene-films.py: the opening, the attack on Rim Elm, the
 # Genesis Trees, Zeto, Songi, the epilogue and the credits. Most open in the middle of their scene,
-# so nothing is written to the player (`-` for the seat and the record). A measuring set: no
-# baseline, so never with --check.
+# so nothing is written to the player (`-` for the seat and the record). Held to
+# scripts/ci/cutscene-story-baseline.json:
 #   cutscene-films.py --set scripts/ci/film-sets/cutscene-story.txt \
-#     --cache captures/film-retail/cutscene-story --seat step,rand
-# op_opstati and zeto_post are not scored: their states stand in a load, with no settled frame to
-# land on. izumi_revisit and doman_korb2 are arrivals that play no cutscene, so their ops read 0.
+#     --cache captures/film-retail/cutscene-story --baseline scripts/ci/cutscene-story-baseline.json --check
+# Recorded and left out: op_opstati and zeto_post, whose states stand in a load, with no settled frame
+# to land on, and izumi_revisit and doman_korb2, arrivals that play no cutscene and so have no op to score.
 # The headless walk plays no music: the films say nothing about when a track changes.
 # Each line: the film's name, its state, its length in vsyncs, the seat's world X and Z, the
 # record's flat index (`Z:H` places with a heading, which opens the map window as well), and an optional pad schedule (`A-B:BTN`, comma-separated). Retail states only.
@@ -16,16 +16,16 @@ conc3_ceremony conc3_ceremony_plaza 8000 - - -
 credits_edbylon credits_edbylon_fullscreen_pcsx 8000 - - -
 credits_edson credits_edson_fullscreen_pcsx 9000 - - -
 credits_walkaway credits_rimelm_walkaway_pcsx 9000 - - -
-doman_korb2 doman_arrival_from_korb2 4000 - - -
+#   doman_korb2 doman_arrival_from_korb2 4000 - - -
 dream_noa dream_noa_small 5000 - - -
 genesis_map01 map01_tree_revival_cutscene 4000 - - -
 genesis_vozz_gala vozz_genesis_tree_gala_at_tree 5000 - - -
 genesis_vozz_touch vozz_tree_vahn_touch_box 5000 - - -
-izumi_revisit izumi_arrival_revisit 4000 - - -
+#   izumi_revisit izumi_arrival_revisit 4000 - - -
 juui1_vortex juui1_vortex_entry 6000 - - -
 kor5_raise kor5_p2_5_pre_raise 5000 - - -
 op_newgame s1_newgame_field 9000 - - -
-op_opstati opstati_field_cycler_long_frames 5000 - - -
+#   op_opstati opstati_field_cycler_long_frames 5000 - - -
 op_town01 s2_rimelm_town01 4000 - - -
 rugi_flyin rugi_p2_72_flyin_crossing 4000 - - -
 son_doman son_arrival_from_doman 4000 - - -
@@ -37,6 +37,6 @@ urudre2_jette urudre2_jette_dialog 7000 - - -
 urudre3_zopu urudre3_zopu_box_black 8000 - - -
 vozz_ozma vozz_ozma_hatching_crawl 4000 - - -
 zeto_defeat garmel_zeto_defeat_pre_line 5000 - - -
-zeto_post chapter2_garmel_post_zeto 4000 - - -
+#   zeto_post chapter2_garmel_post_zeto 4000 - - -
 zeto_pre chapter2_garmel_pre_zeto 5000 - - -
 zeto_rising garmel_zeto_appears_rising 4000 - - -

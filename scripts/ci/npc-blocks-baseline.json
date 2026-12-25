@@ -1,0 +1,272 @@
+{
+ "films": {
+  "balden2_field_door_hop:32": {
+   "off": 0,
+   "recording": "7f320ccfeeed"
+  },
+  "balden2_field_door_hop:35": {
+   "off": 0,
+   "recording": "0fdad0ade406"
+  },
+  "balden2_field_door_hop:72": {
+   "off": 0,
+   "recording": "04ee19831372"
+  },
+  "balden_field_route_walk:26": {
+   "off": 0,
+   "recording": "b4192120b738"
+  },
+  "balden_field_route_walk:32": {
+   "off": 0,
+   "recording": "696916377792"
+  },
+  "balden_field_route_walk:35": {
+   "off": 0,
+   "recording": "0e65f69fbd20"
+  },
+  "bubu1_field_door_hop:25": {
+   "off": 0,
+   "recording": "83ea33c6894c"
+  },
+  "bubu1_field_door_hop:37": {
+   "off": 0,
+   "recording": "4e50c97b01c4"
+  },
+  "bubu1_field_door_hop:44": {
+   "off": 0,
+   "recording": "99571f718082"
+  },
+  "bubu2_field_door_hop:17": {
+   "off": 0,
+   "recording": "7c8c1b2fa2c9"
+  },
+  "bylon_field_door_hop:38": {
+   "off": 0,
+   "recording": "34c62c60b972"
+  },
+  "bylon_field_door_hop:59": {
+   "off": 0,
+   "recording": "a12f04511f9e"
+  },
+  "cave01_attached_light:3": {
+   "off": 0,
+   "recording": "218f0156779a"
+  },
+  "chest_open_trace_pcsx:11": {
+   "off": 0,
+   "recording": "b700e8c6da07"
+  },
+  "chest_open_trace_pcsx:9": {
+   "off": 0,
+   "recording": "a156d62e852e"
+  },
+  "conc2_field_route_walk:50": {
+   "off": 0,
+   "recording": "8dc72037d3e1"
+  },
+  "conc2_field_route_walk:52": {
+   "off": 1,
+   "recording": "3b39953c03b8"
+  },
+  "conc2_field_route_walk:76": {
+   "off": 0,
+   "recording": "ea3718430e5f"
+  },
+  "conc3_mist_night_free_displayed:64": {
+   "off": 6,
+   "recording": "d95d0ed81724"
+  },
+  "conc3_mist_night_free_displayed:65": {
+   "off": 5,
+   "recording": "f9c0989ef4a9"
+  },
+  "conc3_mist_night_free_displayed:67": {
+   "off": 6,
+   "recording": "343b916676b4"
+  },
+  "conc_field_card_boot:40": {
+   "off": 0,
+   "recording": "a2e1e887eb32"
+  },
+  "conc_field_card_boot:50": {
+   "off": 0,
+   "recording": "fc697032656c"
+  },
+  "conc_field_card_boot:57": {
+   "off": 0,
+   "recording": "30d138b7ddc1"
+  },
+  "dolk2_field_door_hop:32": {
+   "off": 0,
+   "recording": "606615b7b57e"
+  },
+  "dolk2_field_door_hop:35": {
+   "off": 0,
+   "recording": "0694d08f3f2b"
+  },
+  "dolk2_field_door_hop:67": {
+   "off": 0,
+   "recording": "bb94dad65ad4"
+  },
+  "doman_field_card_boot:13": {
+   "off": 0,
+   "recording": "793f52d93924"
+  },
+  "doman_field_card_boot:21": {
+   "off": 0,
+   "recording": "c964768ed8a6"
+  },
+  "doman_field_card_boot:23": {
+   "off": 0,
+   "recording": "a9a90148efd8"
+  },
+  "geremi_field_door_hop:28": {
+   "off": 0,
+   "recording": "88282f756944"
+  },
+  "geremi_field_door_hop:49": {
+   "off": 0,
+   "recording": "7d3d60c7545c"
+  },
+  "geremi_field_door_hop:56": {
+   "off": 0,
+   "recording": "289a51a59e63"
+  },
+  "jiji_field_door_hop:12": {
+   "off": 0,
+   "recording": "c804bcb618e9"
+  },
+  "jiji_field_door_hop:15": {
+   "off": 0,
+   "recording": "e37901180055"
+  },
+  "jiji_field_door_hop:16": {
+   "off": 0,
+   "recording": "3b4e84f17bd9"
+  },
+  "koin1_field_route_walk:17": {
+   "off": 5,
+   "recording": "6b6f103ca97c"
+  },
+  "koin1_field_route_walk:55": {
+   "off": 0,
+   "recording": "71af24e2385b"
+  },
+  "koin1_field_route_walk:60": {
+   "off": 6,
+   "recording": "677ba1ccb8a9"
+  },
+  "koin2_field_door_hop:61": {
+   "off": 0,
+   "recording": "29c870d3119e"
+  },
+  "koin2_field_door_hop:71": {
+   "off": 0,
+   "recording": "68d0ecd967da"
+  },
+  "koin2_field_door_hop:77": {
+   "off": 0,
+   "recording": "e9dc703c1159"
+  },
+  "koin4_field_route_walk:10": {
+   "off": 0,
+   "recording": "6fc91236a9da"
+  },
+  "koin4_field_route_walk:11": {
+   "off": 0,
+   "recording": "119de7d7a5e9"
+  },
+  "koin4_field_route_walk:14": {
+   "off": 0,
+   "recording": "0b3e289e6911"
+  },
+  "koin6_field_route_walk:12": {
+   "off": 0,
+   "recording": "5b512e100e45"
+  },
+  "koin6_field_route_walk:13": {
+   "off": 0,
+   "recording": "64c3017ddb1b"
+  },
+  "koin6_field_route_walk:27": {
+   "off": 0,
+   "recording": "ba35d389b7ad"
+  },
+  "rayman2_field_door_hop:22": {
+   "off": 0,
+   "recording": "3a359fd3c55c"
+  },
+  "rayman2_field_door_hop:52": {
+   "off": 0,
+   "recording": "a967e2e273ed"
+  },
+  "rayman2_field_door_hop:66": {
+   "off": 0,
+   "recording": "90175e503e9c"
+  },
+  "rayman_field_door_hop:46": {
+   "off": 0,
+   "recording": "90aeefe65533"
+  },
+  "rayman_field_door_hop:61": {
+   "off": 0,
+   "recording": "86295b2f95ff"
+  },
+  "rayman_field_door_hop:72": {
+   "off": 0,
+   "recording": "9d1fdcb3f07e"
+  },
+  "retock_field_card_boot:44": {
+   "off": 0,
+   "recording": "85069db6dfd6"
+  },
+  "retock_field_card_boot:45": {
+   "off": 0,
+   "recording": "495551ca07a5"
+  },
+  "retock_field_card_boot:46": {
+   "off": 0,
+   "recording": "acffdf33374f"
+  },
+  "taiku_field_card_walk:38": {
+   "off": 0,
+   "recording": "abffefbd5117"
+  },
+  "town01_field_card_boot:49": {
+   "off": 0,
+   "recording": "5bd7f05afec8"
+  },
+  "town01_field_card_boot:52": {
+   "off": 0,
+   "recording": "c06190ef374d"
+  },
+  "town01_field_card_boot:79": {
+   "off": 0,
+   "recording": "d12990c599e5"
+  },
+  "town0b_field_door_hop:52": {
+   "off": 0,
+   "recording": "b45b195b704f"
+  },
+  "town0b_field_door_hop:53": {
+   "off": 0,
+   "recording": "c978188d0fe0"
+  },
+  "town0b_field_door_hop:84": {
+   "off": 0,
+   "recording": "d3f3ee2070e7"
+  },
+  "town0d_house_free:42": {
+   "off": 0,
+   "recording": "f8e818b2c2ff"
+  },
+  "town0d_house_free:43": {
+   "off": 0,
+   "recording": "d027c5adb446"
+  },
+  "town0d_house_free:46": {
+   "off": 0,
+   "recording": "4968bdeffee4"
+  }
+ }
+}
