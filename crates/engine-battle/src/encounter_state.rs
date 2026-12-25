@@ -61,6 +61,10 @@ pub struct EncounterState {
     /// the scene-entry top-up) set it through
     /// `World::set_encounter_step_counter`.
     pub step_counter: i32,
+    /// A battle's or a minigame's return owes the step counter its scene-entry
+    /// top-up: the install slice pays it, inside the load, just ahead of the
+    /// entry script (`FUN_8003AB2C`, `0x8003AC78..0x8003ACAC`).
+    pub return_top_up_owed: bool,
     /// `_DAT_8007B604` - the roll hold, in game ticks. The system entity's
     /// idle state (`FUN_801DA51C`, `0x801DA580..0x801DA598`) spends a tick
     /// of it instead of calling the region reader `FUN_801D9E1C`, so while
@@ -124,6 +128,7 @@ impl EncounterState {
             scene_hint_frames: 0,
             last_formation: crate::region_encounter::BOOT_LAST_FORMATION,
             step_counter: crate::region_encounter::ENCOUNTER_COUNTER_BASE,
+            return_top_up_owed: false,
             roll_hold: 0,
             region_setup: None,
             battle_map_define: None,

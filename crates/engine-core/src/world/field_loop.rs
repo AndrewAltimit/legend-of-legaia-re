@@ -1906,8 +1906,16 @@ impl World {
     /// pass is the second. Run as the tick's only pass, the engine stood one
     /// pass behind retail for the whole visit.
     ///
+    /// The same routine tops the encounter step counter up ahead of its tests
+    /// on the script (`0x8003AC78..0x8003ACAC`). A battle's or a minigame's
+    /// return leaves that to this call, so its two `rand()` draws fall inside
+    /// the load, as in retail, and not on the fight's last frame.
+    ///
     /// PORT: FUN_8003AB2C (the install slice, `0x8003AD0C..0x8003AD88`)
     pub fn run_entry_script_install_slice(&mut self) -> bool {
+        if std::mem::take(&mut self.encounters.return_top_up_owed) {
+            self.top_up_encounter_step_counter();
+        }
         if !self.field_vm.system_install_pass
             || !matches!(self.field_bytecode.get(self.field_pc), Some(&(0x24 | 0x25)))
         {

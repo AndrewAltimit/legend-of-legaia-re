@@ -438,7 +438,8 @@ impl World {
     /// - The encounter step counter's top-up
     ///   ([`Self::top_up_encounter_step_counter`]): the system-script
     ///   installer runs it on this entry as on a door's, so a counter below
-    ///   487 gains half a reroll and spends two `rand()` draws.
+    ///   487 gains half a reroll and spends two `rand()` draws. Owed here and
+    ///   paid at the head of the install slice, part-way into the load.
     /// - The globals every entry resets ([`Self::reset_field_init_globals`])
     ///   and the scene control block (`jal 0x8003A024` at `0x8003AFA0`).
     /// - The walls and the stair records of the shipped `.MAP`, which MAIN
@@ -471,8 +472,9 @@ impl World {
         self.recentre_field_window_on_player();
         self.battle.field_camera_reseat = true;
         // The system script's re-install (`jal 0x8003AB2C` at `0x8003BAD8`)
-        // comes just ahead of the installer's tail (`0x8003BAE0`).
-        self.top_up_encounter_step_counter();
+        // comes just ahead of the installer's tail (`0x8003BAE0`), its draws
+        // with the script's first slice (`World::run_entry_script_install_slice`).
+        self.encounters.return_top_up_owed = true;
         self.seat_map_install_tail();
         self.camera.offset_ease = legaia_engine_field::camera_ease::CAMERA_OFFSET_EASE_SEED;
         self.camera.ease_prev_yz = None;

@@ -426,6 +426,12 @@ fn a_battle_return_tops_up_a_low_encounter_counter() {
         world.mode = SceneMode::Battle;
         world.finish_battle();
         assert_eq!(world.mode, SceneMode::Field);
+        assert_eq!(
+            world.encounter_step_counter(),
+            counter,
+            "not before the install slice"
+        );
+        world.run_entry_script_install_slice();
         (world.encounter_step_counter(), world.next_rand())
     };
     let (kept, word) = back(487);

@@ -1118,7 +1118,8 @@ impl World {
     ) {
         // Every field scene entry (the world map enters through the same
         // path) runs retail's scene-entry top-up of the shared step counter
-        // before any tracker is seeded from it.
+        // before any tracker is seeded from it: the one a return still owes.
+        self.encounters.return_top_up_owed = false;
         self.top_up_encounter_step_counter();
         self.terrain.region_tracker = table.map(|t| {
             let mut tracker =
