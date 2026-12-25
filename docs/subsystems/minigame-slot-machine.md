@@ -955,6 +955,9 @@ The Circle at vsync 40 falls in the spin-up and stops nothing. Pinned disc-free 
 
 The [slot machine film](../tooling/minigame-film.md#the-slot-machine-film) holds a press train on both sides for `1600` vsyncs, paid lines included: every word of the machine and both generators agree on every vsync, and each reel-stop (`0x20A`) and tally (`0x209`) store lands on retail's vsync.
 
+A bonus round needs no RAM write to film. From the same state, Circle on vsync `19`, Square on `62`, Cross on `93` and Circle on `143` line up three "punch" symbols on the first spin, and `56` / `81` / `111` for the three stops line up three "kick" symbols.
+Over the rounds that follow, the port's picture is retail's to the pixel on every pass, and its cues and voices fall on retail's vsyncs. Pinned by `slot_spin_capture::a_timed_punch_line_earns_the_rounds_retail_pays`.
+
 ### Corner placement
 
 A floating-point projection, rounded, puts most reel-face corners one pixel away from retail's packets (`392.74` where the reels state's table holds `392`). Taking the floor instead still misses corners where the reciprocal is slightly below `H / SZ` (a red medallion's right edge, `104.997` against retail's `105`). The port uses the GTE's integer form ([projection](#the-projection)).
