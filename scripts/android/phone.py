@@ -214,6 +214,16 @@ class Phone:
     def pid(self):
         return self.adb("shell", f"pidof {PACKAGE}", check=False).strip()
 
+    def end(self):
+        """End the app. Cut off while it builds a graphics pipeline it leaves
+        the file that names it, which its next start takes for a crash of the
+        graphics driver and answers with other shaders, all built anew; an
+        end from here is no crash."""
+        alive = self.pid()
+        self.adb("shell", f"am force-stop {PACKAGE}")
+        if alive:
+            self.adb("shell", f"run-as {PACKAGE} sh -c 'rm -f files/pipeline-cache/building/*'", check=False)
+
     def connect(self, wait=60):
         self.port = int(self.adb("forward", f"tcp:{self.port}", f"localabstract:{SOCKET}")
                         .strip() or self.port)
@@ -238,7 +248,7 @@ class Phone:
         turns with counters that no scene change resets."""
         self.awake()
         if fresh:
-            self.adb("shell", f"am force-stop {PACKAGE}")
+            self.end()
         # Also brings a running one back to the front.
         self.adb("shell", f"am start -W -n {ACTIVITY}")
         c = self.connect()
@@ -256,7 +266,7 @@ class Phone:
     def stop(self):
         if self.client:
             self.client.close()
-        self.adb("shell", f"am force-stop {PACKAGE}")
+        self.end()
         if self.port:
             self.adb("forward", "--remove", f"tcp:{self.port}", check=False)
 

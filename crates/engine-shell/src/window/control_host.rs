@@ -957,6 +957,13 @@ impl PlayWindowApp {
         shops.pending_shop = None;
         shops.shop_armed = false;
         shops.shop_open = false;
+        let menu = &mut self.menu_runtime;
+        if let Some(open) = menu.shop_session.take() {
+            // Its curtain and hold first, then the screen itself.
+            menu.open_shop(open);
+            menu.shop_session = None;
+            menu.ctx.state = legaia_engine_menus::menu::MenuState::Closed.as_byte();
+        }
     }
 
     fn control_battle(&mut self, spec: &str, seed: Option<u32>) -> Result<Reply, String> {
