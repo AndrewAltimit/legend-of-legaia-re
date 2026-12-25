@@ -209,6 +209,10 @@ impl World {
                         a.battle.render_color = 0x0040_1004;
                         a.battle.render_flag = 0xC8;
                     }
+                    // Both arms join on the blend, `+0x0C = 0x1000`
+                    // (`0x801F825C..0x801F8260`), which the decay arm drains
+                    // once the word is back at neutral.
+                    a.battle.render_blend = 0x1000;
                     // Either arm stores the node's word beside it
                     // (`sw v1,0x74(v0)` at `0x801F8238` / `0x801F8250`), so a
                     // body arm 13 hid ticks on this pass.
@@ -243,11 +247,6 @@ impl World {
                         }
                     }
                 }
-                let mut view = self.cast_view(victim);
-                view.staged_anim = 0;
-                view.anim_rate = 8;
-                view.restage = view.restage.wrapping_add(1);
-                self.write_cast_view(victim, &view);
                 let saved = self
                     .casting
                     .module_saved_poses
@@ -287,6 +286,15 @@ impl World {
                         }
                     }
                 }
+                // Staged behind the restore: the victim's node tick cuts the
+                // flinch later in the pass, and the cut's step (its entry's
+                // `+0x0E`, `0x80047950..0x80047A28`) goes on from the pair
+                // and along the heading the restore just stored.
+                let mut view = self.cast_view(victim);
+                view.staged_anim = 0;
+                view.anim_rate = 8;
+                view.restage = view.restage.wrapping_add(1);
+                self.write_cast_view(victim, &view);
             }
             _ => {}
         }

@@ -257,6 +257,8 @@ The port follows that order in two places:
 
 With both, the victim's pairs and the camera match retail to the unit through the arm: arm 10 reads `.984` against `.911` and `s88` `.987` against `.975`. Grade `disassembly` + `capture`.
 
+**Timers.** Retail tests arm 9's exit and drains arm 10's countdown once a pass, by the pass's whole `rate * speed` (`0x801F7B60..0x801F7B78`). The port runs a pass as one-vsync ticks, so `SwordieClock::pass` carries how many have run and how many are left: the exit test waits for the last, and the pass the final slash lands on drains the ticks ahead of the landing too. Counted from the landing tick alone, the countdown drains less than retail's and the arm holds too long. Grade `disassembly` + `capture`.
+
 ### After-images
 
 The strike's after-images are switched on by the module, not by the disc's data. Arm 7's leaving pass writes the solo byte `1` into the creature record's third part entry (`lw v0,-0x6CA8(v0)` the record `0x801C9358`, `lw v0,0x54(v0)`, `sb s8,0x87(v0)` at `0x801F7708`), over the disc's `0`. The entry is clip `2`, the strike clip arm 5 staged. The anim tick keys the history ring on the playing entry's byte (`0x80048044..0x80048060`: id `0x11` for a byte of `1`), so from that pass the ghost walk draws the creature.

@@ -98,6 +98,7 @@ impl World {
                 let clock = seru::SwordieClock {
                     rate: 1,
                     speed: legaia_engine_battle_vm::battle_anim_rate::RATE_NORMAL,
+                    pass: None,
                 };
                 let mut victim = legaia_engine_cast::cast_module_ticks::CastActorState::default();
                 for slash in 0..seru::SWORDIE_SLASHES {

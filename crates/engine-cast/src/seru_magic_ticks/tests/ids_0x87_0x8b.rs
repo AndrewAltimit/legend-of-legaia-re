@@ -224,7 +224,11 @@ fn viguro_settles_only_when_the_row_is_idle() {
     assert_eq!(ctx.ctx_27a, 0);
 }
 
-const RETAIL_CLOCK: SwordieClock = SwordieClock { rate: 4, speed: 1 };
+const RETAIL_CLOCK: SwordieClock = SwordieClock {
+    rate: 4,
+    speed: 1,
+    pass: None,
+};
 
 /// PROT 0910's tick writes the summon seat and never HP.
 #[test]
@@ -247,7 +251,11 @@ fn swordie_arm_seven_holds_then_writes_the_speed_as_anim_rate() {
     let mut ctx = ctx_at(6);
     let mut s = seats(8);
     let mut st = SwordieSlashes::default();
-    let clock = SwordieClock { rate: 4, speed: 3 };
+    let clock = SwordieClock {
+        rate: 4,
+        speed: 3,
+        pass: None,
+    };
     swordie_tick(&mut ctx, &mut s, 7, 3, &mut st, clock, |_| 0);
     assert_eq!(ctx.phase, 7);
     assert_eq!(st.timer, 3 << 8);
@@ -321,7 +329,11 @@ fn swordie_settle_waits_for_a_dead_victims_fade() {
 /// of arm 3; arm 4 slides the panels off their rest tables.
 #[test]
 fn swordie_split_arms_reproduce_the_measured_dwell_and_draw_their_packets() {
-    let clock = SwordieClock { rate: 4, speed: 8 };
+    let clock = SwordieClock {
+        rate: 4,
+        speed: 8,
+        pass: None,
+    };
     let mut ctx = ctx_at(0);
     let mut s = seats(8);
     let mut st = SwordieSlashes::default();
@@ -993,7 +1005,11 @@ fn swordie_blades_fly_from_the_origin_and_bow_apart() {
 /// travelling, and none on the call that lands it.
 #[test]
 fn swordie_slash_draws_its_blade_until_it_lands() {
-    let clock = SwordieClock { rate: 4, speed: 1 };
+    let clock = SwordieClock {
+        rate: 4,
+        speed: 1,
+        pass: None,
+    };
     let mut slashes = SwordieSlashes::default();
     let mut v = seats(1).remove(0);
     let mut drawn = 0;
