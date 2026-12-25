@@ -2525,6 +2525,18 @@ impl RetailObs {
             .map(|b| [b[0], b[1], b[2], b[3]]);
     }
 
+    /// The idle countdown the displayed frame held where the readout came up
+    /// on the frame still being built ([`readout_rose_since_display`]): two
+    /// passes older, so two steps short of its end.
+    fn seat_readout_rise(&mut self, ram: &[u8], scratch: Option<&[u8]>) {
+        if self.hud_countdown == Some(0)
+            && scratch.is_some_and(|s| super::seeds::readout_rose_since_display(ram, s))
+        {
+            let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
+            self.hud_countdown = Some(2 * step);
+        }
+    }
+
     /// Read the field menu lock off a state's scratchpad story word
     /// (`0x1F800394`, index `0x394`). Field states only.
     pub fn seat_menu_lock(&mut self, scratchpad: Option<&[u8]>) {
@@ -2842,6 +2854,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratch_ram()
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
+            obs.seat_readout_rise(ram, st.scratch_ram().ok());
             if !obs.fog.is_empty() {
                 (obs.fog, obs.fog_dt) = retail_fog_displayed(ram, obs.frame_table, obs.step_bytes);
             }
@@ -2873,6 +2886,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             obs.frame_table = st
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
+            obs.seat_readout_rise(st.main_ram(), st.scratchpad());
             if !obs.fog.is_empty() {
                 (obs.fog, obs.fog_dt) =
                     retail_fog_displayed(st.main_ram(), obs.frame_table, obs.step_bytes);

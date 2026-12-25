@@ -3524,6 +3524,50 @@ pub fn retail_frame_table(ram: &[u8], scratch: &[u8]) -> Option<(usize, usize)> 
     Some((prims.len() + undecoded, fog))
 }
 
+/// The frame-buffer records' ordering-table pointers: buffer `b`'s stands at
+/// `0x8007BF30 + b * 0x74 + 0x70` (`0x80016AAC..0x80016AE8`).
+const BUFFER_TABLES: [u32; 2] = [0x8007_BFA0, 0x8007_C014];
+
+/// Whether the field readout `FUN_801D0D38` first drew on the frame the CPU
+/// is building: its table holds the readout's `LV` chip and the table of the
+/// frame before it does not. The frame on screen is older still, so it shows
+/// no readout, though the idle countdown already reads `0`.
+pub fn readout_rose_since_display(ram: &[u8], scratch: &[u8]) -> bool {
+    let word = |o: usize| {
+        scratch
+            .get(o..o + 4)
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_le_bytes)
+    };
+    let Some(now) = word(0x3F4) else {
+        return false;
+    };
+    let len = word(0x3A4).map_or(0, |w| w >> 16) as usize;
+    let tables = BUFFER_TABLES.map(|a| game_anchors::u32_at(ram, a));
+    let Some(before) = tables.iter().position(|&t| t == now).map(|i| tables[1 - i]) else {
+        return false;
+    };
+    if len == 0 || tables.iter().any(|t| (t & 0xFFE0_0000) != 0x8000_0000) {
+        return false;
+    }
+    let has_chip = |table: u32| {
+        let head = (table & 0x1F_FFFF) as usize + (len - 1) * 4;
+        psx_ram_image::prim_pool::chain_walk(ram, 0x8000_0000, head)
+            .iter()
+            .any(|c| {
+                matches!(
+                    c.prim,
+                    psx_ram_image::prim_pool::Prim::Sprt {
+                        uv: (0xC0, 0x56),
+                        clut: 0x7FC1,
+                        ..
+                    }
+                )
+            })
+    };
+    has_chip(now) && !has_chip(before)
+}
+
 /// The `4C E1` text balloon's handler word (`FUN_801DA7F0`, field overlay),
 /// which the place-name banner shares.
 const BALLOON_TICK: u32 = 0x801D_A7F0;
@@ -3611,10 +3655,15 @@ pub fn retail_balloon(
             _ => None,
         }
     };
-    let Some(live) = nodes.iter().find(|b| !b.killed && b.timer < b.total) else {
+    let drawn_at = |b: &RetailBalloonNode| undo(b.timer).and_then(undo).and_then(undo);
+    // A balloon that ran out inside the two passes since is still on screen
+    // (`kor3_room_107_9` holds `Elevator 4F` at `121` of `120`).
+    let on_screen =
+        |b: &RetailBalloonNode| b.timer < b.total || drawn_at(b).is_some_and(|t| t < b.total);
+    let Some(live) = nodes.iter().find(|b| !b.killed && on_screen(b)) else {
         return Some(None);
     };
-    let drawn = undo(live.timer).and_then(undo).and_then(undo);
+    let drawn = drawn_at(live);
     if let Some(t) = drawn.filter(|&t| t >= 1) {
         return Some(Some(live.at(t)));
     }
