@@ -150,6 +150,10 @@ jobs:
               "${{ steps.version.outputs.version }}" "$t" target/dist
           done
 
+      # The test control server is for `build-apk.sh --test` alone.
+      - name: No test control server
+        run: python3 scripts/ci/check-no-test-control.py target/dist/*.tar.gz target/dist/*.zip
+
       - name: Upload archives
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -204,6 +208,10 @@ jobs:
           rm -rf target/dist
           scripts/ci/release-build.sh \
             "${{ steps.version.outputs.version }}" universal-apple-darwin target/dist
+
+      # The test control server is for `build-apk.sh --test` alone.
+      - name: No test control server
+        run: python3 scripts/ci/check-no-test-control.py target/dist/*.tar.gz
 
       - name: Upload archive
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -270,6 +278,10 @@ jobs:
           rm -rf target/dist
           scripts/android/build-apk.sh "$version" "$mode" "$apk"
           (cd target/dist && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+
+      # The test control server is for `build-apk.sh --test` alone.
+      - name: No test control server
+        run: python3 scripts/ci/check-no-test-control.py target/dist/*.apk
 
       - name: Upload the APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
