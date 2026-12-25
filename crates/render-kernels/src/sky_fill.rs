@@ -133,7 +133,7 @@ pub fn sky_backing(skies: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<
 /// opaque faces end at, as in still water. `dohaty`'s dome ends there above the
 /// far edge of the sea, with one ring of the mirrored picture, fading out and
 /// blended, under it. Retail's view hides all that behind the tower; from the
-/// *Far* camera, or past the 4:3 picture, the ring blends over the clear
+/// *Far* camera the ring blends over the clear
 /// colour and reads as a black band. Nothing for a dome that ends above the
 /// eye, and none for a flat panel.
 pub fn sky_feet(domes: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<SkyCopy> {
@@ -166,11 +166,13 @@ pub fn sky_feet(domes: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<Sky
         .collect()
 }
 
-/// Whether a frame draws [`sky_feet`]: its view is `widened` past 4:3 or its
-/// camera stands `distance` (over `1`) times retail's from its focus, and the
-/// scene clears to a dark `clear_rgb`, not to the colour its picture ends in.
-pub fn sky_feet_due(widened: bool, distance: f32, clear_rgb: [u8; 3]) -> bool {
-    (widened || distance > 1.0) && clear_rgb.iter().all(|&c| c <= FOOT_CLEAR_MAX)
+/// Whether a frame draws [`sky_feet`]: its camera stands `distance` (over `1`)
+/// times retail's from its focus, and the scene clears to a dark `clear_rgb`,
+/// not to the colour its picture ends in. A shot at retail's distance keeps
+/// the ring as it is drawn there (`korout`'s dark water under the bridge),
+/// past the 4:3 picture too, so that the two views agree where they overlap.
+pub fn sky_feet_due(distance: f32, clear_rgb: [u8; 3]) -> bool {
+    distance > 1.0 && clear_rgb.iter().all(|&c| c <= FOOT_CLEAR_MAX)
 }
 
 /// The brightest channel of a clear colour that is a void, not a sky.
@@ -608,10 +610,9 @@ mod tests {
         );
         let above = clip(Vec3::new(0.0, -700.0, 4000.0), Vec3::ZERO, 1.3);
         assert!(sky_feet(&[(&flat, id)], &above, 2).is_empty());
-        assert!(sky_feet_due(false, 1.35, [10, 12, 18]));
-        assert!(sky_feet_due(true, 1.0, [0; 3]));
-        assert!(!sky_feet_due(false, 1.0, [0; 3]));
-        assert!(!sky_feet_due(true, 1.35, [60, 56, 120]));
+        assert!(sky_feet_due(1.35, [10, 12, 18]));
+        assert!(!sky_feet_due(1.0, [0; 3]));
+        assert!(!sky_feet_due(1.35, [60, 56, 120]));
     }
 
     /// Two shells, one inside the other, turn in one plane: the one the wider

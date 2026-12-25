@@ -97,7 +97,6 @@ impl<'m> DrawCtx<'_, 'm> {
     fn sky_feet_due(&self) -> bool {
         !self.in_world_map
             && legaia_render_kernels::sky_fill::sky_feet_due(
-                self.app.view_widen() > 1.0,
                 self.app.session.camera.blended_distance_scale(),
                 self.app.session.host.world.frame_clear_rgb(),
             )

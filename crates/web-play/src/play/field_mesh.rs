@@ -210,14 +210,13 @@ impl LegaiaRuntime {
     /// The feet of the frame's dome skies, in the layout and from the
     /// arguments of [`Self::field_sky_backing`]
     /// (`legaia_render_kernels::sky_fill::sky_feet`, which the native window
-    /// draws too). Empty at 4:3 from retail's camera distance.
+    /// draws too). Empty at retail's camera distance.
     pub fn field_sky_feet(&self, slots: &[u32], models: &[f32], vp: &[f32]) -> Vec<f32> {
         let Some(s) = self.scene_host.session() else {
             return Vec::new();
         };
         if s.frame_draw_mode() == legaia_engine_mode::mode::SceneMode::WorldMap
             || !legaia_render_kernels::sky_fill::sky_feet_due(
-                self.page_toggles.view_widen > 1.0,
                 s.camera.blended_distance_scale(),
                 s.host.world.frame_clear_rgb(),
             )

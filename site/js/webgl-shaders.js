@@ -692,7 +692,7 @@ bool primReachesFront(mat4 m) {
 }
 
 /* prim_near_reject::LONG_REACH_SZ. */
-const int PRIM_LONG_REACH = 1024;
+const int PRIM_LONG_REACH = 800;
 /* prim_near_reject::SKY_REACH_SZ. */
 const int PRIM_SKY_REACH = 8192;
 bool primNearRejected(mat4 m, bool clean) {

@@ -281,7 +281,7 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
 }
 
 // `prim_near_reject::LONG_REACH_SZ`.
-const PRIM_LONG_REACH: i32 = 1024;
+const PRIM_LONG_REACH: i32 = 800;
 // `prim_near_reject::SKY_REACH_SZ`.
 const PRIM_SKY_REACH: i32 = 8192;
 

@@ -157,9 +157,10 @@ pub fn shader_params_linked(
 /// Retail skips it, and the hole mostly falls outside the 4:3 picture; a
 /// wider or pulled-back view shows it as a black wedge that comes and goes
 /// with the camera. What the limit is there to keep off (a pillar at the
-/// lens) stands wholly near the eye. The panels measured reach past `1200`.
+/// lens) stands wholly near the eye. The shortest panel measured, at the end of
+/// that tunnel, reaches between `832` and `1024`.
 /// Shader twins: `PRIM_LONG_REACH`.
-pub const LONG_REACH_SZ: i32 = 1024;
+pub const LONG_REACH_SZ: i32 = 800;
 
 /// [`LONG_REACH_SZ`] for a wide view of a shot a script stages
 /// ([`LongReach::Sky`]). The script framed the shot against the limit, which
