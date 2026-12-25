@@ -2636,6 +2636,7 @@ void main() {
     /* No per-texel STP for untextured prims - the whole prim defers. */
     if (u_semi_pass == 0 && prim_semi) discard;
     if (u_semi_pass == 1 && !prim_semi) discard;
+    if (u_gbuf != 0) { emit(vec4(0.0)); return; }
     /* Untextured prims pull to the DPCS far colour directly (retail: the
      * cue runs on the packet colour and there is no texel multiply).
      *
@@ -2756,6 +2757,9 @@ void main() {
    * blend pass draws only them (u_semi_pass -1 = legacy single pass). */
   if (u_semi_pass == 0 && texel_blends) discard;
   if (u_semi_pass == 1 && !texel_blends) discard;
+  /* The G-buffer takes its word, not the colour: past the last discard, the
+   * light and the shadow taps are left out. */
+  if (u_gbuf != 0) { emit(vec4(0.0)); return; }
 
   /* THE FIELD LIGHTING MODEL. Retail issues no GTE light op at all on either
    * of its TMD render paths: a textured prim is blended by the PSX GPU as
