@@ -606,10 +606,16 @@ impl World {
     /// [`Self::seat_battle_body_pairs`] on an image taken ahead of its pass's
     /// draw, as one kept at a cast's begin is: the bodies that draw takes
     /// store their pairs again at once, and the rest hold the image's.
+    ///
+    /// A monster's seeded cast stands its row on the recording's ground first,
+    /// again: the passes since the seed ran the separation on the replay's own
+    /// clip phases, which pushed a member off that ground
+    /// (`battle_jou_slippery_forced_strike`'s Vahn, `7` units).
     pub fn seat_battle_body_pairs_ahead_of_draw(
         &mut self,
         pairs: &[(usize, i16, i16, Option<i16>)],
     ) {
+        self.stand_on_forced_ground();
         self.seat_battle_body_pairs(pairs);
         self.refresh_drawn_battle_body_pairs();
     }
