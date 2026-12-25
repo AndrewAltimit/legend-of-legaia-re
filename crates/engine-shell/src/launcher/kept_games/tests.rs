@@ -206,8 +206,10 @@ fn a_running_games_copy_is_left_alone() {
     f.start(None);
     assert_eq!(scene(&f.stopped()), "town01");
     assert!(kept(f.dir()).is_empty());
-    // The game ended without a word, and the lock with it.
-    drop(lock);
+    // The game ended without a word, and the lock with it. Unlocked and not
+    // only closed: a child another test is starting holds the open file from
+    // its fork to its exec, and the lock with it.
+    lock.unwrap().unlock().unwrap();
     assert!(!game_runs(f.dir()));
     f.start(None);
     assert_eq!(kept(f.dir()), ["town01"]);
