@@ -215,6 +215,11 @@ use separate shaders and are never graded.
   max_ir0`, blended in retail's order - the cue runs on the packet colour
   before the texel multiply. It is inert in palette-collapse mode and cleared
   (`clear_depth_cue_ramp`) on every other scene.
+  What palette-collapse mode does keep is the raised low bit: `FUN_80043390`
+  raises the weight of an object whose colour word has a bit in its top byte
+  to `1` (`0x800433C0..0x800433CC`), and that applies to the rewritten words
+  too. `opstati`'s light beams (`+0x74` = `0x10808080`) hold `0xDAD15F` in the
+  TMD and `0xD9D05F` in the packet. PSX mode cues them the same way.
 
 Drivers: [`World::scene_color_grade`](../../../crates/engine-core/src/world/narration.rs)
 and [`World::scene_depth_cue`](../../../crates/engine-core/src/world/narration.rs)

@@ -931,11 +931,28 @@ fn overworld_unbent_winding(c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec
 }
 
 // Whether the depth cue runs on the packet's corner colours, as retail's
-// `DPCS` does before the GPU interpolates them: every cued PSX-mode draw
-// but the palette-law ones, which cue the pixel.
+// `DPCS` does before the GPU interpolates them: every cued PSX-mode draw but
+// the palette-law ones. The prologue's nodes stage no weight of their own, so
+// those take the dispatcher's raised bit alone.
 fn cue_at_vertex() -> bool {
-    return u.psx_params.z >= 0.5 && u.palette.w <= 0.5
+    return u.psx_params.z >= 0.5 && (u.palette.w <= 0.5 || cue_weight_raised())
         && (u.depth_cue.a > 0.0 || u.cue_ramp.w > 0.0);
+}
+
+// Whether the draw's weight is the raised bit alone: `FUN_80043390` ORs `1`
+// into the weight of any object whose colour word has a bit in its top byte
+// (`0x800433C0..0x800433CC`), whatever has been done to the resident colours.
+fn cue_weight_raised() -> bool {
+    return u.cue_ramp.w <= 0.0 && u.depth_cue.a > 0.0 && u.depth_cue.a * 4096.0 < 1.5;
+}
+
+// The near colour a corner's cue starts from: the graded word, or under the
+// palette law the rewritten word, which carries the grade already.
+fn vertex_cue_near(word: vec3<f32>) -> vec3<f32> {
+    if u.palette.w > 0.5 {
+        return word;
+    }
+    return apply_grade(word, u.grade);
 }
 
 // The corner's `IR0`: the draw's one value, or its view-depth ramp at the

@@ -576,7 +576,12 @@ impl Renderer {
             // keeps it).
             let (depth_cue, cue_ramp) = match cue {
                 _ if !cue_raised => (depth_cue, cue_ramp),
-                None if depth_cue[3] <= 0.0 && cue_ramp[3] <= 0.0 => (RAISED_CUE, [0.0; 4]),
+                // The palette law holds the scene's own ramp inert: retail's
+                // prologue nodes carry a weight of `0`, so the raised bit is
+                // all there is.
+                None if palette[3] > 0.5 || (depth_cue[3] <= 0.0 && cue_ramp[3] <= 0.0) => {
+                    (RAISED_CUE, [0.0; 4])
+                }
                 Some(c) if c.max_ir0 <= 0.0 => (RAISED_CUE, [0.0; 4]),
                 // A constant weight (`near_z < 0 = far_z`).
                 Some(c) if c.near_z < 0.0 && c.far_z == 0.0 => {

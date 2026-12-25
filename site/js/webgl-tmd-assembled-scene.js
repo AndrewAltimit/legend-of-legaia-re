@@ -2050,7 +2050,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const raised = p.cueRaised && this.psxMode;
     if (!raised) return own || this.cueParams;
     const on = (c) => !!(c && c.far && c.maxIr0 > 0);
-    if (!own) return on(this.cueParams) ? this.cueParams : RAISED_CUE;
+    /* The prologue's palette law holds the frame's own ramp inert. */
+    const ramp = on(this.cueParams) && !(this.paletteParams && this.paletteParams.on);
+    if (!own) return ramp ? this.cueParams : RAISED_CUE;
     if (!on(own)) return RAISED_CUE;
     if (own.nearZ < 0 && own.farZ === 0) {
       const w = (Math.round(own.maxIr0 * 4096) | 1) / 4096;

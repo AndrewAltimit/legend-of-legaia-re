@@ -537,7 +537,7 @@ fn vs_main(
     }
     if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) && !cue_skip {
         out.prim_color = psx_cue_colour_gte(
-            apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
+            vertex_cue_near(out.prim_color), u.depth_cue.rgb * 255.0, vertex_ir0(position),
         );
     }
     out.prim_color_flat = out.prim_color;
@@ -728,7 +728,7 @@ const CUE_SKIP_TSB_BIT: u32 = 0x10000u;
 // alone (`IR0 = 1`, `DRAW_ORDER_CUE_RAISED`): its leaf writes the lit colour as
 // it is.
 fn raised_cue_skipped(tsb: u32) -> bool {
-    return (tsb & 0x0200u) != 0u && u.cue_ramp.w <= 0.0 && u.depth_cue.a * 4096.0 < 1.5;
+    return (tsb & 0x0200u) != 0u && cue_weight_raised();
 }
 
 // A mesh vertex's clip position ahead of the near reject.
@@ -1415,7 +1415,7 @@ fn split_quad_corner_colours(fb: vec4<f32>, at: array<vec3<f32>, 4>, tsb: u32) -
             c = palette_collapse_prim(c, tsb);
         }
         if cue_at_vertex() && !raised_cue_skipped(tsb) {
-            c = psx_cue_colour_gte(apply_grade(c, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(corners[k]));
+            c = psx_cue_colour_gte(vertex_cue_near(c), u.depth_cue.rgb * 255.0, vertex_ir0(corners[k]));
         }
         let b = vec3<u32>(clamp(round(c), vec3<f32>(0.0), vec3<f32>(255.0)));
         out[k] = ((b.x << 16u) | (b.y << 8u) | b.z) + 1u;
@@ -1830,7 +1830,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     // opening capture shows every render node holds `IR0 = 0` across the
     // prologue, so the far-field crush is entirely the palette law + the
     // amber packet words, not a depth cue.
-    var ir0 = u.depth_cue.a;
+    var ir0 = select(u.depth_cue.a, 0.0, palette_on && cue_at_vertex());
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
         if (tsb & CUE_SKIP_TSB_BIT) != 0u {
@@ -1984,7 +1984,7 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
         );
     }
     // Same cue-then-modulate order as the opaque pass (see fs_main).
-    var ir0 = u.depth_cue.a;
+    var ir0 = select(u.depth_cue.a, 0.0, palette_on && cue_at_vertex());
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
         if (tsb & CUE_SKIP_TSB_BIT) != 0u {

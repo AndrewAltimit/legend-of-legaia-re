@@ -223,7 +223,7 @@ fn vs_main(
         // and the GPU interpolates the results.
         out.color = vec4<f32>(
             psx_fill_cue_gte(
-                apply_grade(color.rgb, u.grade), u.depth_cue.rgb, vertex_ir0(position),
+                vertex_cue_near(out.color.rgb), u.depth_cue.rgb, vertex_ir0(position),
             ),
             color.a,
         );
@@ -338,7 +338,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     var ir0: f32;
     if palette_on {
         graded = enhanced * u.palette.rgb;
-        ir0 = u.depth_cue.a;
+        ir0 = select(u.depth_cue.a, 0.0, cue_at_vertex());
     } else if cue_at_vertex() {
         // The corners carry the cue already.
         graded = enhanced;
@@ -417,7 +417,7 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     var ir0: f32;
     if palette_on {
         graded = enhanced * u.palette.rgb;
-        ir0 = u.depth_cue.a;
+        ir0 = select(u.depth_cue.a, 0.0, cue_at_vertex());
     } else if cue_at_vertex() {
         // The corners carry the cue already.
         graded = enhanced;

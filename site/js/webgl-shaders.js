@@ -1413,13 +1413,17 @@ void main() {
   /* The depth cue on the packet's corner colour, as DPCS runs it before the
    * GPU interpolates: engine-render's cue_at_vertex / vertex_ir0. A ramp reads
    * the corner's own floored SZ (the battle grid's SZ >> 2). Every PSX-mode
-   * draw outside the palette law, textured or not; the fragment stage cues the
+   * draw, textured or not, bar what the palette law holds; the fragment stage cues the
    * rest. */
   v_cued = 0;
   /* A light-source row (TSB bit 0x200, field_lit_mesh::tag_lit_rows) under
    * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
    * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
-  bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_uv_cba_tsb.w & 0x0200u) != 0u;
+  bool cueRaised = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5;
+  bool raisedSkip = cueRaised && (a_uv_cba_tsb.w & 0x0200u) != 0u;
+  /* The palette law's draws take the raised weight alone (engine-render's
+   * cue_weight_raised): the prologue's nodes stage none of their own. */
+  bool cueAtVertex = u_psx.z >= 0.5 && v_cue.w >= 0.5 && (u_palette.w <= 0.5 || cueRaised);
   /* Palette mode: retail rewrote the resident colour words, so the gold law
    * runs on each corner's word and the GPU interpolates the results. An
    * untextured prim is its colour word, with no neutral exemption; a
@@ -1441,9 +1445,9 @@ void main() {
   bool cueSkip = a_flat_rgba.a > 0.125 && a_flat_rgba.a < 0.875;
   if (cueSkip && u_palette.w <= 0.5) {
     v_cued = 1;
-  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
+  } else if (cueAtVertex && raisedSkip) {
     v_cued = 1;
-  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
+  } else if (cueAtVertex) {
     mat4 m = drawMvp;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
@@ -1453,7 +1457,8 @@ void main() {
     float ir = clamp((z - v_cue.x) / max(v_cue.y - v_cue.x, 1.0), 0.0, 1.0) * v_cue.z;
     float w12 = floor(ir * 4096.0 + 0.02);
     if (w12 > 0.0) {
-      vec3 near = mix(flat_rgba.rgb, flat_rgba.rgb * u_grade.rgb, u_grade.a);
+      /* The palette law's word carries the grade already. */
+      vec3 near = u_palette.w > 0.5 ? flat_rgba.rgb : mix(flat_rgba.rgb, flat_rgba.rgb * u_grade.rgb, u_grade.a);
       vec3 c = floor(clamp(near, 0.0, 1.0) * 255.0 + 0.5);
       vec3 f = floor(clamp(u_cue_far, 0.0, 1.0) * 255.0 + 0.5);
       vec3 inner = floor((f - c) * 16.0 * w12 / 4096.0);
