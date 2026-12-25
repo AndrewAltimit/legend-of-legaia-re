@@ -37,6 +37,7 @@ steps = [
 name = "title"
 steps = [
   { cmd = "freeze" },
+  { cmd = "rng", seed = 1 },
   { cmd = "title" },
   { cmd = "step", ticks = 240, per_frame = 10, expect = { ran = 240 } },
   { cmd = "state", expect = { screen = "title" } },
@@ -48,6 +49,7 @@ steps = [
 name = "rules"
 steps = [
   { cmd = "freeze" },
+  { cmd = "rng", seed = 1 },
   { cmd = "title" },
   { cmd = "step", ticks = 240, per_frame = 10 },
   { cmd = "press", buttons = "Cross", ticks = 2, gap = 30 },

@@ -232,9 +232,13 @@ class Phone:
             time.sleep(1)
         raise Failed("the phone is locked: unlock it, then try again")
 
-    def start(self, wait=180):
-        """The app up, its disc taken, the game at its first screen."""
+    def start(self, wait=180, fresh=False):
+        """The app up, its disc taken, the game at its first screen. `fresh`
+        ends a running one first: some of what is drawn (a fight's backdrop)
+        turns with counters that no scene change resets."""
         self.awake()
+        if fresh:
+            self.adb("shell", f"am force-stop {PACKAGE}")
         # Also brings a running one back to the front.
         self.adb("shell", f"am start -W -n {ACTIVITY}")
         c = self.connect()
@@ -319,7 +323,9 @@ class Desktop:
         s.connect("\0" + self.socket)
         return s
 
-    def start(self, wait=180):
+    def start(self, wait=180, fresh=False):
+        if fresh and self.running:
+            print("a running game: its pictures may differ from a fresh one's")
         if not self.running:
             engine = pathlib.Path(self.engine)
             if not engine.is_file() or MARKER not in engine.read_bytes():
@@ -708,7 +714,7 @@ def main(argv=None):
         for t in (Desktop(args.engine, disc, out / "desktop", extra=args.engine_arg),
                   Phone(args.serial, args.port)):
             try:
-                t.start()
+                t.start(fresh=True)
                 ok &= Runner(t, out / t.name).run(suite, args.case)
             finally:
                 t.release()
@@ -765,7 +771,7 @@ def main(argv=None):
     elif args.what == "run":
         suite = load_suite(want(1, "run SUITE.toml")[0])
         try:
-            t.start()
+            t.start(fresh=True)
             return 0 if Runner(t, out).run(suite, args.case) else 1
         finally:
             t.release()

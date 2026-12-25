@@ -216,10 +216,16 @@ scripts/android/phone.py compare DIR DIR       # two results folders made earlie
 scripts/android/phone.py record 20 film.mp4    # Android's own screen recorder
 ```
 
+`run` and `compare` start the game afresh, because some of what is drawn (a
+fight's backdrop) turns with counters that no scene change resets.
+
 The results folder holds the pictures, the state at each of them, the game's
 log and `results.json`. `compare` adds a difference picture for each pair and
 fails when more than `--limit` of the pixels differ, or when the two were not
-at the same moment of the game. The pictures show game content: keep them out
+at the same moment of the game. Two graphics processors never draw quite the
+same picture: ambient occlusion around trees and fences moves a few percent of
+the pixels, and hint lines name each host's own keys. Read the difference
+picture before calling a pair wrong. The pictures show game content: keep them out
 of commits and uploads.
 
 ### On the desktop
