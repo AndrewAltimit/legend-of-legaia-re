@@ -18,7 +18,17 @@ scripts/ci/widescreen-sweep.py --out /scratch/ws --report           # rank what 
 
 `--shape` sets the window's width over its height (a 21:9 monitor is 2.389) and `--ui-layout`
 the HUD preset, so a sweep can run in the mode a player has. The default is a phone's shape
-with the original layout.
+with the original layout. The run draws with the options a new install has, so the enhanced
+lighting, the ambient occlusion, the occlusion fade and the *Far* camera are all on:
+
+```bash
+scripts/ci/widescreen-sweep.py --out /scratch/look --shape 2.389 --ui-layout wide-large \
+    --looks nolight,nossao,nofade,plain --keep
+```
+
+`--looks` draws each captured tick again without one of those enhancements, or without the
+three (`plain`), through `play-window --screenshot-looks`. A defect that is still there in
+`plain` lies in the scene or the view, not in an enhancement.
 
 The sweep draws on a magenta clear (`LEGAIA_DIAG_CLEAR_RGB`), a colour no scene holds. A pixel
 that shows it is one nothing drew to, which a black clear hides behind a dark room.
@@ -60,6 +70,9 @@ report names such a case.
 | `gap` | The marker clear colour in the column or either margin: nothing drew there |
 | `flat` | One flat colour over most of the frame, black apart: the camera inside geometry |
 | `dark` | A black frame |
+| `light` | `--looks`: a block the enhanced lighting lifts, drops or blows out to white by a lot |
+| `ssao` | `--looks`: a block the ambient occlusion darkens by a lot, or brightens at all |
+| `fade` | `--looks`: a large share of the frame dissolved by the occlusion fade |
 
 `gap`, `flat` and `dark` measure the wide frame alone. The first says nothing about the
 widening until the three shares are read together: a gap in the column is retail's too, and a

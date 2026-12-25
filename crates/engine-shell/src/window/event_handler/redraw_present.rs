@@ -224,11 +224,12 @@ pub(super) fn capture_sweep_frame<'a>(
     {
         // The redraw's further views ([`ScreenshotSweep::aspects`]) come after
         // it on the same tick; the last of them moves the cadence on.
-        let more = !sw.aspects.is_empty();
+        let more = sw.further_views();
         let again = view.is_some_and(|v| v.again);
         let suffix = match view {
             None => String::new(),
             Some(_) if again => "_again".to_string(),
+            Some(crate::window::SweepView { look: Some(l), .. }) => format!("_{}", l.label()),
             Some(v) => format!("_{}", v.aspect.label().replace(':', "x")),
         };
         let path = sw.dir.join(format!("tick_{tick_no:05}{suffix}.png"));

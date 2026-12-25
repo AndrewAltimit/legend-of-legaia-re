@@ -44,6 +44,9 @@ MARK = (255, 0, 255)
 # A pixel differs when a channel moves by more than this; the enhanced
 # lighting's own differences (a lamp past the 4:3 edge) stay mostly under it.
 STEP = 24
+# `play-window --screenshot-looks`: a tick drawn without enhanced lighting, ambient occlusion, the occlusion
+# fade, or any of the three.
+LOOKS = ("nolight", "nossao", "nofade", "plain")
 # Screen-space passes (ambient occlusion, halos) read neighbours the narrower
 # frame does not have; the band beside its edge is measured on its own.
 BAND = 24
@@ -224,6 +227,18 @@ def measure(frames: dict[str, Path]) -> dict:
                 gap=gap, flat=flat16, dark=dark, streak=round(streak, 4))
 
 
+def look_twin(frame: np.ndarray, without: np.ndarray, edge: int = 16) -> dict:
+    """What one enhancement does to a frame, over its `edge`-pixel blocks: the share it changes, the
+    most a block is lifted and dropped, and the share of the frame it blows out to white."""
+    h, w, _ = frame.shape
+    h, w = h // edge * edge, w // edge * edge
+    blocks = [f[:h, :w].reshape(h // edge, edge, w // edge, edge, 3).mean((1, 3, 4)) for f in (frame, without)]
+    d = blocks[0] - blocks[1]
+    blown = (frame[:h, :w].min(2) >= 250) & (without[:h, :w].min(2) < 200)
+    return dict(area=round(float((np.abs(d) > 4).mean()), 4), up=round(float(d.max()), 1),
+                down=round(float(-d.min()), 1), blown=round(float(blown.mean()), 4))
+
+
 def suspicion(m: dict) -> dict[str, float]:
     """Each test's reading of a frame, `1` and up a suspect."""
     left, mid, right = m["void"]
@@ -235,10 +250,24 @@ def suspicion(m: dict) -> dict[str, float]:
         "gap": max(m["gap"]) / 0.01,
         "flat": (m["flat"] - m["dark"]) / 0.6,
         "dark": m["dark"] / 0.98,
+        **look_suspicion(m.get("looks", {})),
     }
 
 
-def run_case(exe: Path, c: dict, out: Path, lines: int, shape: float, layout: str) -> tuple[object, float]:
+def look_suspicion(looks: dict) -> dict[str, float]:
+    """The enhancements' own readings (`--looks`)."""
+    out = {}
+    if light := looks.get("nolight"):
+        out["light"] = max(light["up"] / 90, light["down"] / 90, light["blown"] / 0.01)
+    if ssao := looks.get("nossao"):
+        out["ssao"] = max(ssao["down"] / 40, ssao["up"] / 4)
+    if fade := looks.get("nofade"):
+        out["fade"] = fade["area"] / 0.15
+    return out
+
+
+def run_case(exe: Path, c: dict, out: Path, lines: int, shape: float, layout: str,
+             looks: list[str]) -> tuple[object, float]:
     d = out / c["name"]
     d.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "XMODIFIERS": "@im=none", "LEGAIA_CAPTURE_NO_PRESENT": "1",
@@ -246,6 +275,7 @@ def run_case(exe: Path, c: dict, out: Path, lines: int, shape: float, layout: st
            "LEGAIA_SCREENSHOT_WINDOW": f"{round(lines * shape / 2) * 2}x{lines}", **c["env"]}
     cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=24G", str(exe), "play-window", "--no-audio",
            *c["args"], "--aspect", "window", "--ui-layout", layout, "--screenshot-aspects", "4:3,16:9",
+           *(["--screenshot-looks", ",".join(looks)] if looks else []),
            "--screenshot-dir", str(d), "--screenshot-every", str(c["every"]), "--screenshot-last-tick", str(c["last"])]
     if c["pad"]:
         cmd += ["--pad-script", c["pad"]]
@@ -267,6 +297,8 @@ def measure_case(name: str, d: Path, rc: object, secs: float, keep: bool) -> dic
         if not all(p.exists() for p in frames.values()):
             continue
         m = measure(frames)
+        without = {k: p for k in LOOKS if (p := wide.with_name(f"{wide.stem}_{k}.png")).exists()}
+        m["looks"] = {k: look_twin(load(wide), load(p)) for k, p in without.items()}
         m["tick"] = int(wide.stem[5:])
         rows.append(m)
         strip = Image.new("RGB", (530 + 240, 240))
@@ -275,7 +307,7 @@ def measure_case(name: str, d: Path, rc: object, secs: float, keep: bool) -> dic
         ImageDraw.Draw(strip).text((3, 3), f"{m['tick']}", fill=(255, 255, 0))
         thumbs.append(strip)
         if not keep:
-            for p in frames.values():
+            for p in (*frames.values(), *without.values()):
                 p.unlink()
     if thumbs:
         cols = 2
@@ -314,7 +346,7 @@ def report(out: Path, pattern: str) -> None:
             print(f"  no frames or failed: {r['name']} (exit {r['rc']}, {len(r['rows'])} ticks)")
         if any(m["again"] for m in r["rows"]):
             print(f"  control differs (a second draw of one tick is not the first): {r['name']}")
-    for test in ("column", "cull-edge", "void", "streak", "gap", "flat", "dark"):
+    for test in ("column", "cull-edge", "void", "streak", "gap", "flat", "dark", "light", "ssao", "fade"):
         hits = sorted(((worst(r).get(test, (0, 0)), r["name"]) for r in results), reverse=True)
         hits = [h for h in hits if h[0][0] >= 1]
         print(f"\n{test}: {len(hits)} suspects")
@@ -333,6 +365,8 @@ def main() -> int:
     ap.add_argument("--shape", type=float, default=SHAPE, help="the window's width over its height")
     ap.add_argument("--ui-layout", default="original",
                     help="the UI layout preset; a preset that spreads the HUD shows it in `column` too")
+    ap.add_argument("--looks", type=lambda v: v.split(","), default=[],
+                    help=f"also draw each tick without parts of the default look: {','.join(LOOKS)}")
     ap.add_argument("--jobs", type=int, default=3, help="measuring processes; the window runs one at a time")
     ap.add_argument("--keep", action="store_true", help="leave the full frames on disk")
     ap.add_argument("--again", action="store_true", help="run cases that already have a result")
@@ -367,7 +401,7 @@ def main() -> int:
         for i, c in enumerate(cases, 1):
             if (a.out / c["name"] / "result.json").exists() and not a.again:
                 continue
-            rc, secs = run_case(a.exe, c, a.out, a.lines, a.shape, a.ui_layout)
+            rc, secs = run_case(a.exe, c, a.out, a.lines, a.shape, a.ui_layout, a.looks)
             waiting[pool.submit(measure_case, c["name"], a.out / c["name"], rc, secs, a.keep)] = i
             # Frames wait on disk until measured: hold the next run while behind.
             while len(waiting) > 2 * a.jobs or any(f.done() for f in waiting):

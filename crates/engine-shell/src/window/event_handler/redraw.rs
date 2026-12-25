@@ -499,34 +499,72 @@ impl PlayWindowApp {
         if self.sweep_view.is_none() {
             for view in self.sweep_views_due() {
                 self.sweep_view = Some(view);
+                let kept = view.look.map(|look| self.set_sweep_look(look));
                 self.handle_redraw();
+                if let Some(kept) = kept {
+                    self.restore_sweep_look(kept);
+                }
             }
             self.sweep_view = None;
         }
     }
 
+    /// Turn off what `look` leaves out, for one draw. Returns the lighting,
+    /// ambient occlusion and occlusion fade the run has.
+    fn set_sweep_look(&mut self, look: crate::window::SweepLook) -> (bool, bool, bool) {
+        let kept = (
+            self.dynamic_lighting,
+            self.options_state.ssao,
+            self.options_state.occlusion_fade,
+        );
+        self.restore_sweep_look((
+            kept.0 && look.lighting(),
+            kept.1 && look.ssao(),
+            kept.2 && look.fade(),
+        ));
+        kept
+    }
+
+    fn restore_sweep_look(&mut self, (lighting, ssao, fade): (bool, bool, bool)) {
+        self.dynamic_lighting = lighting;
+        self.options_state.ssao = ssao;
+        self.options_state.occlusion_fade = fade;
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.set_dynamic_lighting(lighting);
+            r.set_ssao(self.ssao_wanted());
+            r.set_occlusion_fade(fade);
+        }
+    }
+
     /// The further views this redraw's tick is captured at
-    /// ([`crate::window::ScreenshotSweep::aspects`]), closing on the run's own
+    /// ([`crate::window::ScreenshotSweep::aspects`], `looks`), closing on the run's own
     /// aspect, which hands the next tick the view state it would have had.
     fn sweep_views_due(&self) -> Vec<crate::window::SweepView> {
         let Some(sw) = self
             .screenshot
             .as_ref()
             .and_then(|sc| sc.sweep.as_ref())
-            .filter(|sw| !sw.aspects.is_empty() && self.tick_no >= self.sweep_next_tick)
+            .filter(|sw| sw.further_views() && self.tick_no >= self.sweep_next_tick)
         else {
             return Vec::new();
         };
         let own = crate::window::SweepView {
             aspect: self.view_aspect(),
+            look: None,
             again: true,
         };
         sw.aspects
             .iter()
             .map(|&aspect| crate::window::SweepView {
                 aspect,
+                look: None,
                 again: false,
             })
+            .chain(sw.looks.iter().map(|&look| crate::window::SweepView {
+                look: Some(look),
+                again: false,
+                ..own
+            }))
             .chain([own])
             .collect()
     }

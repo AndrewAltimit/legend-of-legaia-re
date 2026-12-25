@@ -530,6 +530,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             screenshot_dir,
             screenshot_last_tick,
             screenshot_aspects,
+            screenshot_looks,
             pad_script,
             key_script,
             seed_party,
@@ -674,6 +675,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             .map(|s| {
                 s.with_chrome(screenshot_chrome)
                     .with_sweep_aspects(screenshot_aspects)
+                    .with_sweep_looks(screenshot_looks)
             }),
             seed_party,
             battle.as_deref(),

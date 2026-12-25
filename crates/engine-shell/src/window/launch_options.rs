@@ -1631,12 +1631,70 @@ pub struct ScreenshotSweep {
     /// widescreen sweep's twins and the control that says a second draw of
     /// one tick changes nothing by itself.
     pub aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
+    /// `--screenshot-looks`: each captured tick is drawn again without these
+    /// enhancements (`tick_%05d_<label>.png`), before the closing draw: what
+    /// each one adds to the picture, on one tick and one world.
+    pub looks: Vec<SweepLook>,
 }
 
-/// One further draw of a captured tick ([`ScreenshotSweep::aspects`]).
+impl ScreenshotSweep {
+    /// Whether a captured tick is drawn more than once.
+    pub(super) fn further_views(&self) -> bool {
+        !self.aspects.is_empty() || !self.looks.is_empty()
+    }
+}
+
+/// A draw of a captured tick with part of the default look off
+/// ([`ScreenshotSweep::looks`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SweepLook {
+    /// No enhanced lighting.
+    NoLighting,
+    /// No ambient occlusion.
+    NoSsao,
+    /// No occlusion fade.
+    NoFade,
+    /// None of the three.
+    Plain,
+}
+
+impl SweepLook {
+    /// The flag's spelling and the picture's suffix.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::NoLighting => "nolight",
+            Self::NoSsao => "nossao",
+            Self::NoFade => "nofade",
+            Self::Plain => "plain",
+        }
+    }
+
+    pub fn from_label(s: &str) -> Option<Self> {
+        [Self::NoLighting, Self::NoSsao, Self::NoFade, Self::Plain]
+            .into_iter()
+            .find(|l| l.label() == s)
+    }
+
+    pub(super) fn lighting(self) -> bool {
+        !matches!(self, Self::NoLighting | Self::Plain)
+    }
+
+    pub(super) fn ssao(self) -> bool {
+        !matches!(self, Self::NoSsao | Self::Plain)
+    }
+
+    pub(super) fn fade(self) -> bool {
+        !matches!(self, Self::NoFade | Self::Plain)
+    }
+}
+
+/// One further draw of a captured tick ([`ScreenshotSweep::aspects`],
+/// [`ScreenshotSweep::looks`]).
 #[derive(Debug, Clone, Copy)]
 pub struct SweepView {
     pub aspect: legaia_engine_camera::widescreen::ViewAspect,
+    /// What the draw leaves out; `None` for the run's own look.
+    pub look: Option<SweepLook>,
     /// The closing draw at the run's own aspect.
     pub again: bool,
 }
@@ -1664,6 +1722,14 @@ impl ScreenshotConfig {
     ) -> Self {
         if let Some(sweep) = self.sweep.as_mut() {
             sweep.aspects = aspects;
+        }
+        self
+    }
+
+    /// `--screenshot-looks` ([`ScreenshotSweep::looks`]).
+    pub fn with_sweep_looks(mut self, looks: Vec<SweepLook>) -> Self {
+        if let Some(sweep) = self.sweep.as_mut() {
+            sweep.looks = looks;
         }
         self
     }
@@ -1699,6 +1765,7 @@ impl ScreenshotConfig {
                     every,
                     last_tick,
                     aspects: Vec::new(),
+                    looks: Vec::new(),
                 })
             }
             (None, None) => None,

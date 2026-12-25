@@ -1136,6 +1136,12 @@ pub(crate) enum Cmd {
         /// (`scripts/ci/widescreen-sweep.py`).
         #[arg(long, value_name = "RATIOS", value_delimiter = ',', value_parser = parse_view_aspect, requires = "screenshot_every")]
         screenshot_aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
+        /// Draw each `--screenshot-every` tick again without part of the
+        /// default look (`tick_%05d_<look>.png`), comma-separated: `nolight`,
+        /// `nossao`, `nofade`, or `plain` for none of the three
+        /// (`scripts/ci/widescreen-sweep.py`).
+        #[arg(long, value_name = "LOOKS", value_delimiter = ',', value_parser = parse_sweep_look, requires = "screenshot_every")]
+        screenshot_looks: Vec<crate::window::SweepLook>,
         /// Scripted pad input for a screenshot run: `TICK:BUTTON` pairs,
         /// comma-separated, e.g. `--pad-script "30:Start,50:Down,50:Down,70:Cross"`.
         /// Each entry presses BUTTON for exactly the named tick (a one-tick
@@ -2249,6 +2255,11 @@ mod launch_switch_table_tests {
 fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAspect, String> {
     legaia_engine_camera::widescreen::ViewAspect::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected 4:3, 16:9, 16:10, 21:9 or window"))
+}
+
+fn parse_sweep_look(s: &str) -> Result<crate::window::SweepLook, String> {
+    crate::window::SweepLook::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected nolight, nossao, nofade or plain"))
 }
 
 fn parse_spatial_aa(s: &str) -> Result<legaia_engine_camera::post_fx::SpatialAa, String> {
