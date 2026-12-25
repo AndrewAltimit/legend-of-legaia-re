@@ -719,6 +719,13 @@ impl BattleIntro {
         self.update_curtain_display_trail();
     }
 
+    /// One drawn frame of `frame_step` that lands no strip: the wash alone.
+    #[doc(hidden)]
+    pub fn wash_display_trail_for_test(&mut self, frame_step: u8) {
+        self.pending_curtain_steps.push(frame_step);
+        self.update_curtain_display_trail();
+    }
+
     /// The CPU display model, for inspection.
     #[doc(hidden)]
     pub fn display_accum_for_test(&self) -> &[u16] {

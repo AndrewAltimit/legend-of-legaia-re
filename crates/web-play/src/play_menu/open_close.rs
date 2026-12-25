@@ -86,7 +86,8 @@ impl LegaiaRuntime {
     }
 
     /// Whether the pause menu reads the pad on its next frame: the slide
-    /// lock has seen the screen it stands on and no window is moving.
+    /// lock has seen the screen it stands on and no window is moving, the
+    /// save screen's Yes / No box included.
     pub(crate) fn play_menu_settled(&self) -> bool {
         let Some(session) = self.scene_host.session() else {
             return true;
@@ -96,6 +97,11 @@ impl LegaiaRuntime {
             .as_ref()
             .and_then(|m| m.sub.as_ref())
             .map(|PlaySub::Session(s)| s.as_ref());
+        if let Some(FieldMenuSubsession::Save(s)) = sub
+            && s.confirm_sliding()
+        {
+            return false;
+        }
         field_menu_dispatch::pause_slide_settled(
             &session.host.world,
             session.field_menu.as_ref(),

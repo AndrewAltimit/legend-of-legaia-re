@@ -521,7 +521,7 @@ fn rung3_curtain_two_pass(index: &ProtIndex) -> Result<(), String> {
     }
     // Wash-only frames: no tick, so no new strips land, only the decay.
     for _ in 0..4 {
-        intro.update_display_trail_for_test();
+        intro.wash_display_trail_for_test(1);
     }
     let after = brightness(intro.display_accum_for_test());
     if after >= before {
