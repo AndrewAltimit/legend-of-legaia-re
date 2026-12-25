@@ -75,6 +75,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: seats the player's clip words a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_STEP_COUNTER",
+        "additive": False,
+        "note": "battle films in the window: seats a battle state's encounter step counter, which the return to the field tops up with two rolls; draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_POKE",
         "additive": False,
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",

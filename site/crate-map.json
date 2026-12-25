@@ -2906,6 +2906,7 @@
    "lib": true,
    "modules": [
     "app",
+    "control",
     "cutscene_av",
     "host_setup",
     "launcher",
@@ -3114,6 +3115,7 @@
     "expansion_modes",
     "field_party_hud",
     "fishing",
+    "hud_present",
     "hud_stack",
     "menu",
     "muscle_dome_hud",
