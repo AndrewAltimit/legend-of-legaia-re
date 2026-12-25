@@ -267,6 +267,13 @@ Both are read from the disc's script. Without them the record is still at its
 head, and the player sits down and enters the cabinet again. The route a player
 takes, from the stool and back, is `casino_seat_round_trip.rs`.
 
+A Muscle Dome state saved as the contest settles (hub arm `0x32`) is seated from
+the contest's own words: the ladder cursor, the tally and the party-standing bit.
+The sign-up is seated as its record leaves it, the player facing the clerk under
+the record's wash, and the latch `0x509` goes up once the floor is gone. The hub
+draws nothing on that arm, so such a state is filmed and never scored as a still.
+The route a player takes is `dome_return_scene.rs`.
+
 <a id="the-sound-set"></a>
 
 ## The sound set

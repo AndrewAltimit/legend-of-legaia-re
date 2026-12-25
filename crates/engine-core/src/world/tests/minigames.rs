@@ -993,6 +993,31 @@ fn a_minigame_left_by_a_scene_load_leaves_nothing_behind() {
     assert_eq!(world.minigames.winnings, 40);
 }
 
+/// The exit latches MAIN INIT, so the script the floor was left on takes no
+/// further slice: the entry re-run installs it afresh. A slice on the old copy
+/// spends a return latch (`koin1`'s `0x509`) before the re-run can read it.
+#[test]
+fn the_departed_script_takes_no_slice_once_the_return_warp_has_run() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.active_scene_label = "koin1".to_string();
+    // `65 09` (clear 0x509), end of pass.
+    world.field_bytecode = [0x65, 0x09, 0x21].as_slice().into();
+    world.arm_minigame_warp();
+    world.mode = SceneMode::MuscleDome;
+    world.system_flag_set(0x509);
+    world.minigame_return_warp();
+    for _ in 0..6 {
+        world.step_field_frame_slice();
+    }
+    assert!(world.system_flag_test(0x509), "spent on the departed copy");
+    // The host has re-run the entry.
+    world.minigames.entry_rerun_pending = false;
+    world.field_vm.system_install_pass = true;
+    world.step_field_frame_slice();
+    assert!(!world.system_flag_test(0x509));
+}
+
 /// The exit stores the field-entry word `2` and raises the party-survived bit
 /// (`FUN_80026018`, `0x80026094` / `0x800260AC`), so the field init's warp
 /// arm runs a won fight's flag stores: the Rogue's Tower water flags 29 / 30

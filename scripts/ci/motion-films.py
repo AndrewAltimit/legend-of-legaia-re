@@ -47,6 +47,7 @@ ROWS = 224
 LEAD = 1
 # Game mode 2: the frame that left the scene, on screen while the next one loads.
 LOADING = 2
+FIELD_RUN = 3
 # A load is longer than this many vsyncs, and a frame shorter.
 LOAD = 16
 # A film's score may fall this far before the gate fails.
@@ -263,6 +264,19 @@ def word_pairs(film, retail, engine, r_rows, e_rows):
     return [p for p in both if p[1]], sum(p[1] is None for p in both), len(first)
 
 
+def field_pairs(retail, engine):
+    """A film that opens on a minigame's last frame and plays in the field (`pair=field`): each side is dated
+    from its own first field pass, and a retail pass takes the engine's tick of the same age, LEAD on (the engine
+    draws every tick, retail every third)."""
+    r = [p for p in retail if p["mode"] == FIELD_RUN]
+    if not r or not engine:
+        return [], len(r), len(engine)
+    shift = engine[0]["vsync"] - r[0]["vsync"] + LEAD
+    by_t = {e["vsync"]: e for e in engine}
+    both = [(p, by_t.get(p["vsync"] + shift)) for p in r]
+    return [p for p in both if p[1]], sum(p[1] is None for p in both), 0
+
+
 def picture(path, r, e):
     from PIL import Image
     d = np.abs(r - e).max(-1, keepdims=True).repeat(3, -1) if r.shape == e.shape else r
@@ -284,6 +298,8 @@ def measure(film, retail, out, worst=0):
     raw_e = np.memmap(out / "frames.raw", np.uint8, "r")
     if film["kind"] == "walk":
         both, r_only, e_only = pairs(film, rp, ep)
+    elif film.get("pair") == "field":
+        both, r_only, e_only = field_pairs(rp, ep)
     else:
         both, r_only, e_only = word_pairs(film, rp, ep, table(film_rows(retail)), table(out / "engine.csv"))
     rows, words = [], dict.fromkeys(WORDS, 0)
@@ -340,6 +356,10 @@ def selftest():
     n = ROWS * 320
     s = score(a, b)
     assert abs(s["exact"] - (n - 2) / n) < 1e-9 and abs(s["step"] - (n - 1) / n) < 1e-9
+    r = [dict(vsync=8, mode=LOADING), dict(vsync=10, mode=FIELD_RUN), dict(vsync=13, mode=FIELD_RUN)]
+    e = [dict(vsync=v) for v in range(20, 23)]
+    both, ra, ea = field_pairs(r, e)
+    assert [(p["vsync"], q["vsync"]) for p, q in both] == [(10, 20 + LEAD)] and (ra, ea) == (1, 0)
     film = dict(kind="walk")
     r = [dict(vsync=v, mode=3) for v in (1, 3, 5)]
     e = [dict(vsync=2), dict(vsync=6), dict(vsync=7)]

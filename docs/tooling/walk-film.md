@@ -1160,6 +1160,10 @@ the rest from an ordinary field state, on both sides:
   story flag a talk tests. The recorder takes them as `LEGAIA_RAM_POKE`, the engine as
   `LEGAIA_SEAT_WALK_RAM`, which are applied to the state's RAM ahead of the seat.
 
+A film can also open on a minigame's last frame and play on in the field, as a settled arena contest does.
+`pair=field` scores only its field passes, each side dated from its own first one, because the two loads
+between differ by a few vsyncs.
+
 A state on the save grid also needs its memory card: `card=FILE` copies a card image from
 `saves/library/cards/` into the film's own save directory, and the engine reads it before the film
 opens.

@@ -592,6 +592,15 @@ impl DomeContest {
         }
     }
 
+    /// Stand an open contest on the leg `word` names with `tally` behind it,
+    /// for an oracle whose capture opens past the legs that were fought.
+    #[doc(hidden)]
+    pub fn seat_leg(&mut self, word: u32, tally: i32) {
+        self.word = word;
+        self.tally = tally;
+        self.state = ContestState::Fight;
+    }
+
     /// Step the between-leg hub one state: rows in, rows drained, HP restored,
     /// next leg staged. A host that has no tally screen can call it three
     /// times in a row; one that does can call it as each screen finishes.

@@ -334,6 +334,10 @@ So a **leg** pays nothing and a **contest** pays coins: each score cell exactly 
 
 The settlement's last call is that exit (`jal 0x80026018` at `0x801D1160`), so however a contest ends - the course run out, a leg lost, a give-up - it restores the field in the same way as every minigame entered through a door: the departure scene name restored and MAIN INIT's warp arm. `World::settle_muscle_contest` closes the round trip there (`World::close_minigame_round_trip`); its coin credit is the exit's, so nothing is banked twice.
 
+The floor comes back black and stays so until the return record has it. The sign-up's own wash (`P1[9]` `+0xB30`) does not survive the trip: the MAN loader zeroes the live effect slot `_DAT_8007B62C` (`0x8003B45C`). What covers the floor is the map install's fade pair (`FUN_8003ADAC`), and the winner's record (`P2[9]`) washes out again on the script's second pass, the loser's (`P2[10]`) one pass later *(exec breakpoints on retail, both outcomes)*.
+
+The script the floor was left on takes no slice between the exit and that load, because `FUN_80026018` latches mode `2`. The port holds it too (`World::minigames.entry_rerun_pending`): one slice on the old copy spends `0x509` early and the loser's scene never plays.
+
 Port: `muscle_dome::{DomeContest, settle_contest}`, driven by `World::report_muscle_leg` / `World::settle_muscle_contest` on the play hosts and by the `muscle_contest_*` bindings on the minigames page - one model, no per-host ladder rule. `World::exit_muscle_dome` credits no capture. See `ghidra/scripts/funcs/overlay_0977_slotA_801d0f60.txt`.
 
 ## Hub screens

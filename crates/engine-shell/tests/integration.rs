@@ -77,6 +77,7 @@ mod window_integrity_disc;
 mod world_map_camera_remap;
 // --- lane K ---
 mod casino_seat_round_trip;
+mod dome_return_scene;
 // --- lane H ---
 mod baka_seat_duel_hud;
 mod battle_ui_sfx_disc;

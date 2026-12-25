@@ -181,7 +181,7 @@ pub enum StateClass {
     Menu,
     /// STR movie modes (`0x1A` / `0x1B`).
     Cutscene,
-    /// `OTHER MODE` (`0x19`): the minigames.
+    /// `OTHER MODE` (`0x19`) and its load (`0x18`): the minigames.
     Minigame,
     /// Anything else (boot / logo modes), or a state whose anchors do not
     /// read.
@@ -225,7 +225,9 @@ impl StateClass {
             // press that opens it.
             0x17 | 0x0D => StateClass::Menu,
             0x1A | 0x1B => StateClass::Cutscene,
-            0x19 => StateClass::Minigame,
+            // `0x18` is `0x19`'s load: the overlay's words are up, no frame of
+            // it has run.
+            0x18 | 0x19 => StateClass::Minigame,
             _ => StateClass::Other,
         }
     }

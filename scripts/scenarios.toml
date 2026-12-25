@@ -13401,3 +13401,30 @@ description = "town01 on the evening the Seru break the wall. RETAIL disc: field
 phase = "field"
 expected_active_scene = "town01"
 topics = ["cutscene", "town01", "attack on Rim Elm", "poked story flags"]
+
+[[scenarios]]
+label = "minigame_muscle_dome_retail_course_lost"
+backup_fingerprint = "9045182ffe0152d8d7faac6df1d5f375317b274e8f921004ad88ad4678db5c71"
+description = "Muscle Dome, Beginner course: the seventh leg lost (0x8007BD60 bit 0x80 clear, tally 68) and the arena re-entered, the hub's arm byte 0x801D1A78 at 0x32 (settle), three vsyncs before the settlement runs. RETAIL disc, pad only, no pokes: minigame_muscle_dome_retail_skeleton_hyper_arts under Cross every 20 vsyncs (autorun_walk_route.lua LEGAIA_PLAY_ONLY=1 LEGAIA_MASH=1), 21,820 vsyncs after that load"
+phase = "minigame"
+expected_game_mode = 0x18
+expected_active_scene = "koin1"
+topics = ["minigame", "muscle dome", "retail", "route walk"]
+
+[[scenarios]]
+label = "minigame_muscle_dome_poked_course_won"
+backup_fingerprint = "d4d2c11aa724d5330e1daf92dbcc3093e865d880b5c2658ab632747ed5108a91"
+description = "Muscle Dome, Beginner course cleared: the eighth leg won and the arena re-entered, the hub's arm byte 0x801D1A78 at 0x32 (settle), the continue latch 0x801D1ADC up, tally 118, three vsyncs before the settlement runs. RETAIL disc; the last opponent's HP poked from 9511 to 1 (actor +0x14C / +0x172) 400 vsyncs into the leg, everything else pad only: minigame_muscle_dome_retail_skeleton_hyper_arts under a Cross train"
+phase = "minigame"
+expected_game_mode = 0x18
+expected_active_scene = "koin1"
+topics = ["minigame", "muscle dome", "retail", "route walk"]
+
+[[scenarios]]
+label = "minigame_muscle_dome_poked_master_won"
+backup_fingerprint = "b78e7b71a2ef608011c353d6db11fe1b6e8540476abca946707099b2d8ed0c98"
+description = "Muscle Dome, Master course cleared for the first time: round word 0x801D1A94 = 13, course 2, latch 0x801D1ADC up, story flag 0x6CB clear, arm 0x32, three vsyncs before the settlement that hands over the War God Icon. RETAIL disc; the run of minigame_muscle_dome_poked_course_won with the ladder cursor 0x8007BAC0 poked from 0x108 to 0x12D in the same vsync as the opponent's HP, so the tally is the Beginner course's 118"
+phase = "minigame"
+expected_game_mode = 0x18
+expected_active_scene = "koin1"
+topics = ["minigame", "muscle dome", "retail", "route walk"]

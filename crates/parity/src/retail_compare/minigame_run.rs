@@ -92,6 +92,14 @@ const DANCE_PLAYING: u32 = 0xA;
 const DOME_LEG_TURNS: u32 = 0x8008_4444;
 const DOME_LEG_OUTCOME: u32 = 0x8008_4448;
 const DOME_ROUND: u32 = 0x801D_1A94;
+/// The hub arm that runs the settlement (`FUN_801D0F60`).
+const HUB_SETTLE: u32 = 0x32;
+/// The special-battle word: the contest's ladder cursor.
+const SPECIAL_WORD: u32 = 0x8007_BAC0;
+/// The minigame winnings word: the contest's running tally.
+const WINNINGS: u32 = 0x8008_4440;
+/// The battle flag word; bit `0x80` is a standing party.
+const FORMATION_FLAGS: u32 = 0x8007_BD60;
 /// The hub's arm-`5` hold (`0x801D1A70`).
 const HUB_CARD_HOLD: u32 = 0x801D_1A70;
 /// The Baka Fighter cabinet's state word (`DAT_801DBF44`, PROT 0976).
@@ -194,6 +202,21 @@ pub struct RetailMinigame {
     pub dome_leg: (u32, u32),
     /// The staged leg's 0-based round (`DAT_801D1A94`).
     pub dome_round: u32,
+    /// The hub re-entered to settle (arm `0x32`): the contest behind it.
+    pub dome_end: Option<DomeEnd>,
+}
+
+/// The contest a capture on the hub's settle arm (`0x801D1A78 = 0x32`) holds:
+/// what the arena's re-entry left and `FUN_801D0F60` reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DomeEnd {
+    /// The special-battle word `_DAT_8007BAC0`, already on the leg the
+    /// re-entry advanced to (`0x801CEC00`).
+    pub word: u32,
+    /// The running tally `_DAT_80084440`.
+    pub tally: i32,
+    /// `_DAT_8007BD60 & 0x80`: the party was standing (`0x801CEDD8`).
+    pub survived: bool,
 }
 
 /// Where the select's state spawns each lineup fighter: the position records
@@ -500,6 +523,13 @@ impl RetailMinigame {
             } else {
                 0
             },
+            dome_end: (minigame == Some(MinigameSubId::MuscleDome)
+                && phase.map(|p| p.0) == Some(HUB_SETTLE))
+            .then(|| DomeEnd {
+                word: game_anchors::u32_at(ram, SPECIAL_WORD),
+                tally: game_anchors::u32_at(ram, WINNINGS) as i32,
+                survived: game_anchors::u32_at(ram, FORMATION_FLAGS) & 0x80 != 0,
+            }),
             baka_lineup: (minigame == Some(MinigameSubId::BakaFighter)
                 && phase.map(|p| p.0) == Some(BAKA_SELECT))
             .then(|| baka_lineup(ram))
@@ -716,6 +746,11 @@ impl RetailMinigame {
             {
                 None
             }
+            // The hub re-entered to settle draws nothing and leaves on its
+            // first frame: a film seats it, a still has no picture to score.
+            (Some(MinigameSubId::MuscleDome), _) if self.dome_end.is_some() => {
+                Some("contest hub settling: no frame of its own, filmed only".to_string())
+            }
             // The first visit's arms, no pad in them.
             (Some(MinigameSubId::MuscleDome), _)
                 if matches!(self.phase, Some((0..=5 | 0x15, _))) =>
@@ -750,15 +785,21 @@ impl RetailMinigame {
 /// of it is the turn count and the outcome.
 fn seat_dome_leg(world: &mut legaia_engine_core::world::World, mg: &RetailMinigame) {
     if mg.minigame() != Some(MinigameSubId::MuscleDome)
-        || !matches!(mg.phase, Some((0xA, _)))
+        || !(matches!(mg.phase, Some((0xA, _))) || mg.dome_end.is_some())
         || world.minigames.muscle_dome.is_none()
         || world.minigames.muscle_hub.first_visit.is_none()
     {
         return;
     }
     let (turns_taken, outcome) = mg.dome_leg;
+    if let Some(end) = mg.dome_end
+        && let Some(contest) = world.minigames.muscle_contest.as_mut()
+    {
+        // The leg the re-entry is about to advance past.
+        contest.seat_leg(end.word.wrapping_sub(1), end.tally);
+    }
     world.seat_decided_muscle_leg(legaia_engine_minigames::muscle_dome::LegReport {
-        survived: true,
+        survived: mg.dome_end.is_none_or(|e| e.survived),
         outcome,
         turns_taken,
     });
@@ -837,6 +878,10 @@ fn at_captured_phase(world: &legaia_engine_core::world::World, mg: &RetailMiniga
                 - i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
                     * i32::from(HUB_FRAME_STEP)
                     * HUB_FADE_STEP_SLOW;
+            if mg.dome_end.is_some() {
+                // Settled: the shared exit has handed the field back.
+                return m.muscle_settlement.is_some() && world.mode == SceneMode::Field;
+            }
             if arm == 0xA {
                 return m.muscle_hub.reentry.as_ref().is_some_and(|h| {
                     h.arm() == ReentryArm::HeadingIn && h.words()[1] >= count as i32
@@ -963,6 +1008,14 @@ fn park_casino_seats(
     }
 }
 
+/// A contest has been entered (`koin1` P1[9] `+0x0B22`, ahead of its `0x3E`
+/// warp). The floor's entry script reads it and spawns the contest's return
+/// records, so an entry that finds it raised with no contest behind it plays
+/// the way back in.
+const DOME_CONTEST_LATCH: u16 = 0x509;
+/// The sign-up clerk, `koin1` P1[9].
+const DOME_CLERK: u8 = 9;
+
 /// The dance hall's sign-up latches (`koin3` P1[0] `+0x16D..0x185`, the
 /// `75 9B` / `75 9C` tests ahead of the `0x35` park and the `44 56` / `44 57`
 /// spawns): the sign-up raises one before the warp, and an entry that reads
@@ -1067,6 +1120,12 @@ fn run_engine_minigame(
     for (flag, _) in &seats {
         super::save_flags::clear_system_flags(&mut save, &[*flag]);
     }
+    // The contest's own latch is raised by the sign-up ahead of its warp.
+    let signed_up =
+        mg.dome_end.is_some() && super::save_flags::system_flag_held(&save, DOME_CONTEST_LATCH);
+    if signed_up {
+        super::save_flags::clear_system_flags(&mut save, &[DOME_CONTEST_LATCH]);
+    }
     // The state's own "first scene since boot" bit, not the seed's card load's.
     let first_scene = super::save_flags::system_flag_held(
         &save,
@@ -1074,6 +1133,9 @@ fn run_engine_minigame(
     );
     super::save_flags::resume_state(&mut session, save, departure, &FieldLiveOpts::default());
     session.host.world.man_load_first_scene = first_scene;
+    // As both play hosts run field talk (`engine_run`): a film that goes on
+    // into the field talks to people.
+    session.host.world.toggles.use_vm_dialogue = true;
     session.host.world.reapply_man_load_entry_flags();
     for _ in 0..WARP_TICK {
         tick(&mut session)?;
@@ -1081,14 +1143,36 @@ fn run_engine_minigame(
     for &f in &seat_latches {
         session.host.world.system_flag_set(f);
     }
+    if signed_up {
+        // What the sign-up record leaves standing (`koin1` P1[9]): its first
+        // op turns the player onto the clerk (`+0x18`, `CC F8 85 17 00 15`),
+        // and its last wash the screen out and wait the wash in ahead of the
+        // warp (`+0xB30`, `34 01 FF FF FF 1E 00`, `4A 1E 00`, `4A 08 00`).
+        // The floor comes back under that wash.
+        session.host.world.seat_player_facing_npc(DOME_CLERK);
+        session
+            .host
+            .world
+            .run_screen_effect_colour(1, [0xFF; 3], 0x1E);
+        for _ in 0..0x1E + 8 {
+            tick(&mut session)?;
+        }
+    }
     session.host.world.request_minigame_warp(sub.sub_id());
     let mut reached = None;
     let deadline = match mg.phase {
         Some((DANCE_PLAYING, _)) if sub == MinigameSubId::Dance => DANCE_SONG_DEADLINE,
         _ => ENTRY_DEADLINE,
     };
+    let mut latch_owed = signed_up;
     for t in 0..deadline {
         tick(&mut session)?;
+        // Raised once the floor is gone: its own script spends the latch while
+        // it runs, and here no engaged clerk holds that script off.
+        if latch_owed && session.host.world.mode != SceneMode::Field {
+            session.host.world.system_flag_set(DOME_CONTEST_LATCH);
+            latch_owed = false;
+        }
         seat_dome_leg(&mut session.host.world, &mg);
         if film.is_some() {
             // The film runs the venue step both play hosts run.
@@ -1283,12 +1367,14 @@ pub(super) fn run_minigame(
         report.unseeded = StateClass::Minigame.unseeded_reason().to_string();
         return;
     };
-    if let Some(why) = mg.unseeded_reason() {
+    let film = super::minigame_film::MinigameFilm::from_env();
+    if let Some(why) = mg.unseeded_reason()
+        && !(film.is_some() && mg.dome_end.is_some())
+    {
         report.unseeded = why;
         return;
     }
     let departure = departure_scene(retail, &mg, cdname);
-    let film = super::minigame_film::MinigameFilm::from_env();
     let mut listen = (film.is_some() && super::minigame_film::MinigameFilm::listens())
         .then(crate::audio_sweep::EngineAudio::default);
     let engine = match run_engine_minigame(
@@ -1560,6 +1646,7 @@ mod tests {
             baka_lineup: None,
             dome_leg: (0, 0),
             dome_round: 0,
+            dome_end: None,
         }
     }
 
@@ -1598,6 +1685,7 @@ mod tests {
             baka_lineup: None,
             dome_leg: (0, 0),
             dome_round: 0,
+            dome_end: None,
         };
         assert!(baka.unseeded_reason().unwrap().contains("Baka Fighter"));
     }
@@ -1627,6 +1715,7 @@ mod tests {
             baka_lineup: None,
             dome_leg: (0, 0),
             dome_round: 0,
+            dome_end: None,
         };
         assert_eq!(mg(6, 3).unseeded_reason(), None);
         // The play loop: seeded on a floor the pad never reached, not on one
@@ -1684,6 +1773,42 @@ mod tests {
     }
 
     #[test]
+    fn a_settling_hub_is_filmed_and_never_scored_as_a_still() {
+        let end = DomeEnd {
+            word: 0x108,
+            tally: 118,
+            survived: true,
+        };
+        let mg = RetailMinigame {
+            sub_id: 5,
+            slot: None,
+            coin_bank: 0,
+            door_entry: true,
+            phase: Some((HUB_SETTLE, 0)),
+            phase2: 0,
+            departure_define: 0,
+            dance_markers: Default::default(),
+            dance_props: [None; DANCE_PROP_CLIPS],
+            dance_song: None,
+            fishing_swell: None,
+            fishing_clock: None,
+            fishing_party: None,
+            fishing_exchange: None,
+            slot_cursor: 0,
+            slot_lcg: 0,
+            slot_anim: 0,
+            slot_legend: (0, 0),
+            baka_cursor: 0,
+            baka_lineup: None,
+            dome_leg: (0, 0),
+            dome_round: 7,
+            dome_end: Some(end),
+        };
+        assert_eq!(mg.minigame(), Some(MinigameSubId::MuscleDome));
+        assert!(mg.unseeded_reason().unwrap().contains("filmed only"));
+    }
+
+    #[test]
     fn an_exchange_screen_reached_through_the_hub_is_seeded_by_its_presses() {
         use legaia_engine_system::input::PadButton as B;
         let words = FishingExchangeWords {
@@ -1717,6 +1842,7 @@ mod tests {
             baka_lineup: None,
             dome_leg: (0, 0),
             dome_round: 0,
+            dome_end: None,
         };
         for state in [0x78, 0x79, 0x7A] {
             assert_eq!(fish(state).unseeded_reason(), None, "{state:#X}");

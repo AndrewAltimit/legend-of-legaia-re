@@ -6,6 +6,7 @@
 # `poke=V:X:Z:H:BOX` (stand the player there on vsync V, facing H; BOX is the walk-region box retail's RAM
 # holds behind it, four hex bytes from 0x1F800384), `ram=ADDR:WIDTH:VALUE,..` (words written into the state),
 # `shift=N` (a minigame's engine pad stands N vsyncs behind retail's, as `minigame-film.py --shift`).
+# `pair=field` (a film that opens on a minigame's last frame: only its field passes count, dated from the first).
 # `card=FILE` (a card of `saves/library/cards` in port 1 of the engine's side), `nocard=1` (retail's port 1 empty).
 # A pad is a comma list of `A-B:BTN` spans and `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for
 # three vsyncs, every EVERY from FROM. R1 is the run button.

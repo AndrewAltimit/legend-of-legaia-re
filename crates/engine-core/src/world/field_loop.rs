@@ -1755,6 +1755,15 @@ impl World {
         if self.field_bytecode.is_empty() {
             return None;
         }
+        // A minigame's way back latches MAIN INIT (`sh v0,-0x47C4(at)` at
+        // `0x80026038`), so the script the floor was left on takes no further
+        // slice: the entry re-run installs it afresh. A slice here spent the
+        // arena's return latch (`koin1`, `0x509`) on the old copy, and the
+        // loser's record never spawned.
+        // REF: FUN_80026018
+        if self.minigames.entry_rerun_pending {
+            return None;
+        }
         // Retail's pre-loop guard: a context whose PC sits on a text /
         // terminator byte executes nothing at all this frame.
         if self.field_bytecode.get(self.field_pc)? & 0x7F < 0x20 {
