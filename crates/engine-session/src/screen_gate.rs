@@ -51,9 +51,10 @@ pub enum GateRule {
     /// A screen whose confirm the player must not give by accident (the New
     /// Game rules): it takes one only after [`DECISION_QUIET_TICKS`] without
     /// any ([`MASHING_QUIET_TICKS`] once it was mashed at), so mashing never
-    /// gets through while it goes on. Moving about the
-    /// screen (a direction, L1, R1) shows the player has seen it and opens it
-    /// at once.
+    /// gets through while it goes on. A direction, L1 or R1 pressed with no
+    /// button down moves about the screen from [`SEEN_TICKS`] on, but it is a
+    /// press to the wait for a confirm: someone mashing presses the directions
+    /// too.
     Decision,
 }
 
@@ -83,6 +84,9 @@ struct Closed {
     dropped: u32,
     /// The last word: a button in it is not a fresh press.
     last: u16,
+    /// Directions and shoulders pressed since the screen was seen and still
+    /// down: the screen has them ([`GateRule::Decision`]).
+    moving: u16,
 }
 
 impl ScreenGate {
@@ -95,6 +99,7 @@ impl ScreenGate {
             quiet: 0,
             dropped: 0,
             last: !0,
+            moving: 0,
         });
     }
 
@@ -115,7 +120,7 @@ impl ScreenGate {
         let seen = c.up >= SEEN_TICKS;
         c.last = word;
         c.up = c.up.saturating_add(ticks);
-        c.quiet = if word & !NAVIGATION == 0 {
+        c.quiet = if (word & !NAVIGATION) | fresh == 0 {
             c.quiet.saturating_add(ticks)
         } else {
             0
@@ -126,13 +131,15 @@ impl ScreenGate {
         } else {
             DECISION_QUIET_TICKS
         };
-        let moved = fresh & NAVIGATION;
+        c.moving &= word;
+        if seen && word & !NAVIGATION == 0 {
+            c.moving |= fresh & NAVIGATION;
+        }
         let (open, takes) = match c.rule {
             GateRule::Scene => (c.up >= SEEN_TICKS, word & DPAD),
             GateRule::Seen => (c.up >= SEEN_TICKS, 0),
             GateRule::Loaded => (c.up >= LOADED_TICKS, 0),
-            GateRule::Decision if seen && moved != 0 && word & !NAVIGATION == 0 => (true, moved),
-            GateRule::Decision => (c.quiet >= quiet_for, 0),
+            GateRule::Decision => (c.quiet >= quiet_for, c.moving),
         };
         if open {
             self.closed = None;
@@ -239,15 +246,19 @@ mod tests {
     }
 
     #[test]
-    fn moving_opens_a_decision_but_a_held_direction_does_not() {
+    fn a_decision_is_moved_about_before_it_takes_a_confirm() {
         let mut g = closed(GateRule::Decision);
         for _ in 0..SEEN_TICKS {
-            assert_eq!(g.step(DOWN, 1), 0);
+            assert_eq!(g.step(DOWN, 1), 0, "held from before the screen");
         }
-        assert!(!g.is_open());
         assert_eq!(g.step(0, 1), 0);
         assert_eq!(g.step(DOWN, 1), DOWN);
-        assert_eq!(g.step(CROSS, 1), CROSS);
+        assert_eq!(g.step(DOWN, 1), DOWN, "and held on, for its repeat");
+        assert_eq!(g.step(CROSS, 1), 0, "a confirm still waits");
+        for _ in 0..=DECISION_QUIET_TICKS {
+            g.step(DOWN, 1);
+        }
+        assert_eq!(g.step(DOWN | CROSS, 1), DOWN | CROSS);
 
         // Not with a button down: that is mashing with both hands.
         let mut g = closed(GateRule::Decision);
@@ -256,6 +267,27 @@ mod tests {
         }
         assert_eq!(g.step(DOWN | START, 1), 0);
         assert!(!g.is_open());
+    }
+
+    /// Hands on the whole pad: a direction between two presses of Start used
+    /// to open the screen, and the next Start began the run.
+    #[test]
+    fn mashing_the_directions_too_never_confirms_a_decision() {
+        for nav in [DOWN, PadButton::Left.mask(), PadButton::R1.mask()] {
+            for (down, up) in [(1, 1), (3, 5), (4, 14)] {
+                let mut g = closed(GateRule::Decision);
+                for f in 0..3600 {
+                    let word = if f % (down + up) >= down {
+                        0
+                    } else if f / (down + up) % 2 == 0 {
+                        nav
+                    } else {
+                        START
+                    };
+                    assert_eq!(g.step(word, 1) & START, 0, "{down}/{up} at {f}");
+                }
+            }
+        }
     }
 
     #[test]

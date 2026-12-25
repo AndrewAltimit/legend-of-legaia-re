@@ -99,15 +99,19 @@ fn a_deliberate_press_begins_the_run_or_skip() {
     assert!(!w.run_rules_up(), "one press begins the run");
 }
 
+/// Both hands on the pad: directions between the presses of Start.
 #[test]
-fn moving_the_hand_answers_at_once_or_skip() {
+fn mashing_the_directions_too_does_not_begin_a_run_or_skip() {
     let Some(mut w) = player_window() else { return };
     mash_to_rules(&mut w, START);
-    idle(&mut w, SEEN_TICKS);
-    assert!(!w.takes_presses());
-    w.display_frame(DOWN, 1);
-    assert!(w.takes_presses());
-    assert!(w.run_rules_up());
+    for f in 0..1200 {
+        let button = if f / 10 % 2 == 0 { DOWN } else { START };
+        w.display_frame(if f % 10 < 3 { button } else { 0 }, 1);
+        assert!(w.run_rules_up(), "begun by mashing, frame {f}");
+    }
+    idle(&mut w, MASHING_QUIET_TICKS);
+    w.display_frame(START, 1);
+    assert!(!w.run_rules_up(), "one press begins the run");
 }
 
 /// The rules and the title's Options are 2D: on a first start they do not

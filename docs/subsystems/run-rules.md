@@ -167,7 +167,7 @@ A player pressing Start or Cross repeatedly through the title must not begin a r
 
 | Rule | Closed for | What it takes meanwhile |
 |---|---|---|
-| `Decision` | the rules screen | nothing until 24 ticks (0.4 s) pass without a press, 45 (0.75 s) after two dropped ones; a direction, L1 or R1 opens it at once |
+| `Decision` | the rules screen | directions, L1 and R1 after 6 ticks; a confirm only once 24 ticks (0.4 s) pass without a press of any kind, 45 (0.75 s) after two dropped ones |
 | `Loaded` | the first screen after a start's loading | nothing for 60 ticks |
 | `Seen` | the title, Continue, Options | nothing for 6 ticks |
 | `Scene` | a scene entered from the title | directions only, for 6 ticks |
