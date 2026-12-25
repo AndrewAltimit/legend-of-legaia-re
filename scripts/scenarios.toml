@@ -4781,6 +4781,17 @@ expected_active_scene = "map01"
 topics = ["battle", "enemy attack", "Gomboo", "map01", "harvest"]
 
 [[scenarios]]
+label = "battle_map01_gomboo_approach_m005_070907"
+film_only = "Saved a pass into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
+backup_fingerprint = "5823aa59c2cef3ec9645628a86b09bbdabe26990ddcc540dd67b7721fa2ac71a"
+description = "map01 battle, formation [0x3D, 0x05], the approach of Gomboo (seat 4, monster id 5, swings 070907) on seat 0, one vsync into it (action state 0x14). RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_TOUGH=2 (which raises each seat to 9999 HP, shown on the HUD), formation row picked by LEGAIA_WANT; the action is the AI's own. Saved 2792 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "approach", "Gomboo", "map01", "harvest"]
+
+[[scenarios]]
 label = "battle_map01_hornet_strike"
 backup_fingerprint = "c841d64408149516ed79488aa3a4d30a68046716997c75aeabc52ba14df3a02e"
 description = "map01 battle, formation [0x3D, 0x05]: Hornet (seat 3, monster id 61) mid physical attack: category 3, action state 0x1E. RETAIL disc: map01_field_door_hop played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT=61+5 (the MAN region rows point at it), party HP restored at round prompts (LEGAIA_TOUGH=2, which also raises each seat to 9999 HP, shown on the HUD); LEGAIA_HOLD=1, since the Hornet's one-swing queue leaves the strike loop on its first pass; the action is the AI's own. Saved 841 vsyncs in."
