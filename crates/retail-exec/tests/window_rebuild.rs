@@ -110,6 +110,15 @@ fn the_window_rebuild_spawns_what_retail_spawns() {
             cpu.mem.load(BOX, &[window.0, window.1, window.2, window.3]);
             cpu.mem.wr32(COUNT, 0);
             spawned.borrow_mut().clear();
+            // A field return (`_DAT_8007B8B8 != 0`) empties the count and
+            // sweeps nothing.
+            if pass == 5 {
+                cpu.mem.wr32(GATE_B, 2);
+                cpu.mem.wr32(COUNT, 7);
+                assert_eq!(cpu.call(REBUILD, &[]), Stop::Returned, "{name}");
+                assert_eq!((spawned.borrow().len(), cpu.mem.rd32(COUNT)), (0, 0));
+                cpu.mem.wr32(GATE_B, 0);
+            }
             assert_eq!(cpu.call(REBUILD, &[]), Stop::Returned, "{name}");
             let retail: Vec<Spawn> = spawned
                 .borrow()

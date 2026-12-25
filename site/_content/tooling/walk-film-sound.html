@@ -52,6 +52,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li>Retail's <code>attach</code> is the play flag and not the open word, because the poller opens the source on its install pass and plays it on the next (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio/bgm-swap.md#the-swap-takes-a-settle-and-a-read" target="_blank" rel="noopener">audio</a>). Pairing the open with the engine's attach would hide a frame.</li>
     <li>A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows counts as the same key.</li>
     <li>A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id.</li>
+    <li>Retail's <code>cuekey</code> cannot show a cue that keys voices still ringing from the last one: their records never drop, so there is no edge, and the engine's key-ons read as extra.</li>
     <li>The cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.</li>
   </ul>
   <p>Two stretches are left out of the pairing:</p>

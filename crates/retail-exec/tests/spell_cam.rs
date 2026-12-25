@@ -184,6 +184,13 @@ fn the_cast_camera_is_retails() {
         cpu.mem.wr16(a + 0x176, 0x55);
         cpu.mem.wr8(a + 0x1D9, current);
         cpu.mem.wr8(a + 0x1DF, case);
+        // Either side of `0xC0`, where an arm that waits on the caster's clip
+        // hands on (`0x801DCE34..0x801DCE4C`).
+        let cursor = [0u16, 0xBF, 0xC0, 0x100][rng.below(4) as usize];
+        cpu.mem.wr16(node(rc) + 0x68, cursor);
+        let mut clip = crate::capture_cameras::clip_past_every_mark();
+        clip.seek_sixteenths(cursor);
+        w.actors[usize::from(caster)].battle_animation = Some(clip);
         let b = &mut w.actors[usize::from(caster)].battle;
         b.facing_angle = facing;
         b.active_target = target;
