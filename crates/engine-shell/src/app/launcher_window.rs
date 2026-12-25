@@ -1749,13 +1749,7 @@ impl LauncherApp {
                     }
                 }
                 if info.warnings > 0 {
-                    msg.push((
-                        format!(
-                            "{} warning(s); `asset expansion validate` lists them.",
-                            info.warnings
-                        ),
-                        DIM,
-                    ));
+                    msg.push((launcher::pack_warnings_line(info.warnings), DIM));
                 }
                 // Into the set: in place of the same pack (a newer copy),
                 // else after the packs already on.

@@ -2508,9 +2508,10 @@ div.play-vis-head { cursor: default; }
     expansionBytes = bytes;
     const p = info.pack;
     const by = p.authors && p.authors.length ? ` by ${p.authors.join(', ')}` : '';
-    const warn = info.warnings && info.warnings.length ? ` (${info.warnings.length} warning(s))` : '';
+    const warn = info.warnings && info.warnings.length
+      ? ` It plays. For its author: \`asset expansion validate\` lists ${info.warnings.length} warning${info.warnings.length === 1 ? '' : 's'}.` : '';
     const restored = partyRestored && !info.party_needed ? ' The original party is back: enter the game again.' : '';
-    expansionMsg(`On: ${setLabel || `${p.name} ${p.version}`}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
+    expansionMsg(`On: ${setLabel || `${p.name} ${p.version}`}${by}. Experimental and incomplete, still changing.${restored} Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.${warn}`);
     expansionShow(info);
   }
 

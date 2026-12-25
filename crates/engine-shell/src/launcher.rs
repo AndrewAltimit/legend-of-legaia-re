@@ -627,6 +627,13 @@ impl fmt::Display for DiscProblem {
     }
 }
 
+/// The line under a pack that turned on with warnings: a player reads that it
+/// plays, its author where the warnings are.
+pub fn pack_warnings_line(warnings: usize) -> String {
+    let s = if warnings == 1 { "" } else { "s" };
+    format!("It plays. For its author: `asset expansion validate` lists {warnings} warning{s}.")
+}
+
 /// Check that `path` is a Legend of Legaia disc image the engine can boot:
 /// the USA disc, or a build [`legaia_prot::DiscVersion::plays`] names. Opens the image through the same reader the game uses, so a disc
 /// that passes here is one [`legaia_engine_session::native::NativeSession::open_disc`] accepts.
@@ -682,12 +689,17 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
         });
     }
     // The reader's own chain repeats the path the message already names;
-    // its root cause is the part a player can act on.
+    // its root cause is the part a player can act on when the system refused
+    // the read. Anything else is a CD image with no file system on it, which
+    // the reader words in sector terms.
     let vfs = legaia_engine_scene::vfs::DiscVfs::open(&bin).map_err(|e| {
-        unreadable(format!(
-            "it could not be read as a disc ({})",
-            e.root_cause()
-        ))
+        match e.root_cause().downcast_ref::<std::io::Error>() {
+            Some(io) => unreadable(format!("it could not be read as a disc ({io})")),
+            None => wrong(
+                "it is a CD image, but there are no game files on it".into(),
+                Some("Choose the image of your Legend of Legaia game disc."),
+            ),
+        }
     })?;
     let cnf = vfs.read("SYSTEM.CNF").map_err(|_| {
         wrong(
@@ -4347,6 +4359,34 @@ mod tests {
                 }
                 other => panic!("{len} bytes: {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_pack_with_warnings_says_it_plays_first() {
+        assert!(pack_warnings_line(6).starts_with("It plays."));
+        assert!(pack_warnings_line(6).ends_with("lists 6 warnings."));
+        assert!(pack_warnings_line(1).ends_with("lists 1 warning."));
+    }
+
+    /// A raw CD image with no file system on it (another track of a dump, say)
+    /// is refused in a player's words, not the reader's sector terms.
+    #[test]
+    fn an_image_with_no_files_is_refused_in_plain_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("Track 2.bin");
+        let mut sector = vec![0u8; 2352];
+        sector[1..11].fill(0xFF);
+        std::fs::write(&bin, sector.repeat(2000)).unwrap();
+        match validate_disc(&bin) {
+            Err(DiscProblem::WrongDisc { reason, fix, .. }) => {
+                assert_eq!(
+                    reason,
+                    "it is a CD image, but there are no game files on it"
+                );
+                assert!(fix.is_some_and(|f| f.contains("Legend of Legaia")));
+            }
+            other => panic!("{other:?}"),
         }
     }
 
