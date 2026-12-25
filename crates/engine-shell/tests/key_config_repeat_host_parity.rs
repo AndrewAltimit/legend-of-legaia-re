@@ -72,26 +72,26 @@ impl Hosts {
     }
 }
 
-#[test]
-fn a_held_direction_repeats_on_one_vsync_on_both_hosts() {
+/// Both hosts with the Key Config screen open, `None` without a disc.
+fn key_config_open() -> Option<Box<Hosts>> {
     let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
         .ok()
         .filter(|d| std::path::Path::new(d).is_file())
     else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
-        return;
+        return None;
     };
     let w = HeadlessPlayWindow::open(std::path::Path::new(&disc), "town01").expect("open");
     let mut rt = LegaiaRuntime::new();
     rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
         .expect("load_disc");
     rt.enter_field("town01").expect("enter_field");
-    let mut h = Hosts {
+    let mut h = Box::new(Hosts {
         w,
         rt,
         prev: 0,
         t: 0,
-    };
+    });
     // Stand both through the scene load's post-load pad hold.
     for _ in 0..0x80 {
         h.w.display_frame(0, 1);
@@ -136,6 +136,15 @@ fn a_held_direction_repeats_on_one_vsync_on_both_hosts() {
         Some((false, 0)),
         "page Key Config open"
     );
+    Some(h)
+}
+
+#[test]
+fn a_held_direction_repeats_on_one_vsync_on_both_hosts() {
+    let Some(mut h) = key_config_open() else {
+        return;
+    };
+    let down = PadButton::Down.mask();
 
     // Hold Down well past the repeat delay.
     let (mut native, mut page) = (Vec::new(), Vec::new());
@@ -150,5 +159,28 @@ fn a_held_direction_repeats_on_one_vsync_on_both_hosts() {
     assert!(
         steps > 2,
         "a held Down repeats on the Key Config list ({steps} steps over 90 vsyncs)"
+    );
+}
+
+/// The key that is L2 now can be given to another button: the press comes
+/// with its pad bit, which the menu takes for a cancel everywhere else.
+#[test]
+fn a_waiting_row_takes_the_key_bound_to_l2_on_both_hosts() {
+    let Some(mut h) = key_config_open() else {
+        return;
+    };
+    let waiting = |h: &Hosts| {
+        (
+            h.w.key_config_state().map(|s| s.0),
+            page_key_config(&h.rt).map(|s| s.0),
+        )
+    };
+    h.press(PadButton::Cross.mask(), 4, 30);
+    assert_eq!(waiting(&h), (Some(true), Some(true)), "the row waits");
+    h.press(PadButton::L2.mask(), 4, 30);
+    assert_eq!(
+        waiting(&h),
+        (Some(true), Some(true)),
+        "L2's bit is not a cancel here"
     );
 }

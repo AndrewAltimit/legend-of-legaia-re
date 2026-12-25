@@ -648,16 +648,21 @@ fn reset_pause_slide_lock(world: &mut legaia_engine_core::world::World) {
 }
 
 /// The edge word the root list or the sub-screen `sub` reads: the screen's
-/// own (`World::screen_edge_with`), where L1 confirms and L2 cancels. Two of the port's own screens keep L1 for
-/// themselves: the Journal's pages, and the Status screen's member step
-/// outside the retail-faithful mode.
+/// own (`World::screen_edge_with`), where L1 confirms and L2 cancels. Three
+/// of the port's own screens keep them: the Journal's pages, the Status
+/// screen's member step outside the retail-faithful mode, and the Key Config
+/// screen, where a key bound to L2 is one to bind and not a cancel.
 fn menu_edge(
     world: &mut legaia_engine_core::world::World,
     edge: u16,
     sub: Option<&FieldMenuSubsession>,
 ) -> u16 {
-    let l1 = legaia_engine_system::pad::PadButton::L1.mask();
+    use legaia_engine_system::pad::PadButton;
+    let l1 = PadButton::L1.mask();
     let own = match sub {
+        Some(FieldMenuSubsession::Config(s)) if s.key_rebind().is_some() => {
+            l1 | PadButton::L2.mask()
+        }
         Some(FieldMenuSubsession::Journal { .. }) => l1,
         Some(FieldMenuSubsession::Status(_)) if world.toggles.immediate_pad => l1,
         _ => 0,
