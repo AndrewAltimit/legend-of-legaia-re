@@ -42,6 +42,13 @@ device takes it unchanged. The windowed sinc is flat within `0.1` dB to 15 kHz w
 below `-60` dB at 48 kHz (its own tests). A linear interpolator loses `1.5` dB at 10 kHz and `3.5`
 dB at 15 kHz and folds the images of a 5 to 10 kHz tone back at `-36` to `-23` dB.
 
+### No output device
+
+A desktop session started with no output device plays silently and keeps asking for one
+(`AudioOut::new_or_wait`), as it does after a device is unplugged. The mix runs on unheard at the
+wall clock's pace meanwhile, so whatever waits for a clip to end still sees it end, and the sound
+comes in where the score stands when a device appears.
+
 <a id="the-browsers-output-path"></a>
 
 ## Browser output

@@ -43,6 +43,9 @@ impl Sample for i32 {
 /// How long [`AudioOut::recover_device`] leaves between two tries.
 const RECOVER_EVERY: Duration = Duration::from_secs(2);
 
+/// The most of one gap between two frames [`AudioOut::recover_device`] mixes.
+const UNHEARD_MAX: Duration = Duration::from_millis(100);
+
 /// Audio output handle. Owns the cpal stream + a thread-shared SPU model.
 pub struct AudioOut {
     /// `None` for a [`Self::detached`] output: the mix core with no device
@@ -53,6 +56,8 @@ pub struct AudioOut {
     lost: Arc<AtomicBool>,
     /// When [`Self::recover_device`] last tried to open a device.
     tried: Mutex<Option<Instant>>,
+    /// While there is no device: when the mix was last run on in its place.
+    idle: Mutex<Option<Instant>>,
     /// Shared SPU + resampler state. Locked once per cpal callback.
     pub(crate) state: Arc<Mutex<StreamResampler>>,
     pub device_rate: u32,
@@ -71,9 +76,22 @@ impl AudioOut {
             stream: Mutex::new(Some(stream)),
             lost,
             tried: Mutex::default(),
+            idle: Mutex::default(),
             state,
             device_rate,
             channels,
+        })
+    }
+
+    /// [`Self::new`], or with no device to open an output that waits for one:
+    /// [`Self::recover_device`] opens it once there is.
+    pub fn new_or_wait() -> Self {
+        Self::new().unwrap_or_else(|e| {
+            log::warn!("audio: {e:#}; the sound starts when an output is connected");
+            let out = Self::detached(SPU_INTERNAL_RATE);
+            out.lost.store(true, Ordering::Relaxed);
+            *out.tried.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+            out
         })
     }
 
@@ -156,8 +174,9 @@ impl AudioOut {
 
     /// Go on with the default device once the one in use has gone (headphones
     /// unplugged, a dock left), trying again every two seconds while there is
-    /// none. The mix stands still meanwhile. A host calls it once a frame;
-    /// `true` when sound is back.
+    /// none. Meanwhile the mix runs on unheard at the wall's pace, so the
+    /// score, a voice line and a movie's track stand where the game is when
+    /// sound comes back. A host calls it once a frame; `true` when it is.
     pub fn recover_device(&self) -> bool {
         self.recover_with(Instant::now(), || {
             Self::open_device(&self.state, &self.lost).map(|(s, _, _)| s)
@@ -168,6 +187,7 @@ impl AudioOut {
         if !self.device_lost() {
             return false;
         }
+        self.mix_unheard(now);
         let mut tried = self.tried.lock().unwrap_or_else(|e| e.into_inner());
         if tried.is_some_and(|t| now.duration_since(t) < RECOVER_EVERY) {
             return false;
@@ -179,6 +199,7 @@ impl AudioOut {
         match open() {
             Ok(s) => {
                 *stream = Some(s);
+                *self.idle.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 true
             }
             Err(e) => {
@@ -186,6 +207,19 @@ impl AudioOut {
                 self.lost.store(true, Ordering::Relaxed);
                 false
             }
+        }
+    }
+
+    /// Run the mix over the time since the last call, for nobody. A long gap
+    /// between two calls is a stalled host, whose sound would have waited too.
+    fn mix_unheard(&self, now: Instant) {
+        let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
+        let since = idle.map_or(Duration::ZERO, |t| now.duration_since(t));
+        *idle = Some(now);
+        let mut s = self.lock();
+        let samples = since.min(UNHEARD_MAX).as_secs_f64() / s.step * f64::from(SPU_INTERNAL_RATE);
+        for _ in 0..samples.round() as u32 {
+            s.next_frame();
         }
     }
 
@@ -198,6 +232,7 @@ impl AudioOut {
             stream: Mutex::new(None),
             lost: Arc::default(),
             tried: Mutex::default(),
+            idle: Mutex::default(),
             state: Arc::new(Mutex::new(StreamResampler::new(device_rate))),
             device_rate,
             channels: 2,
@@ -361,6 +396,32 @@ pub(crate) fn pcm_to_silence_padded_adpcm(pcm: &[i16]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A game started with nothing to play on finds a device plugged in later,
+    /// and its mix has kept time until then.
+    #[test]
+    fn an_output_with_no_device_keeps_time_and_goes_on_trying() {
+        let out = AudioOut::detached(44_100);
+        out.lost.store(true, Ordering::Relaxed);
+        out.play_xa(
+            vec![0; 37_800 * 4],
+            37_800,
+            psx_xa::Channels::Mono,
+            false,
+            0x4000,
+        );
+        let start = Instant::now();
+        let mut tries = 0;
+        for f in 0..180 {
+            out.recover_with(start + Duration::from_micros(f * 16_667), || {
+                tries += 1;
+                Err(anyhow!("none"))
+            });
+        }
+        assert_eq!(tries, 2);
+        let secs = out.xa_cursor_secs().expect("still playing");
+        assert!((secs - 179.0 / 60.0).abs() < 0.02, "{secs}");
+    }
 
     /// A device that went is looked for again until there is one: the first
     /// failure does not end it, and a frame loop does not try every frame.

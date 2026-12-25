@@ -60,14 +60,18 @@ impl BootSession<AudioOut> {
     /// the directory isn't an extracted PROT or the scene name isn't in
     /// CDNAME.TXT.
     pub fn open(extracted_root: &Path, cfg: &BootConfig) -> Result<Self> {
-        Self::open_with_source(SceneSource::Extracted(extracted_root), cfg, AudioOut::new)
+        Self::open_with_source(SceneSource::Extracted(extracted_root), cfg, || {
+            Ok(AudioOut::new_or_wait())
+        })
     }
 
     /// Open the engine straight from a `.bin` disc image. The disc is walked
     /// once to extract `PROT.DAT` and `CDNAME.TXT`; no on-disk extraction
     /// step is required.
     pub fn open_disc(disc_bin: &Path, cfg: &BootConfig) -> Result<Self> {
-        Self::open_with_source(SceneSource::Disc(disc_bin), cfg, AudioOut::new)
+        Self::open_with_source(SceneSource::Disc(disc_bin), cfg, || {
+            Ok(AudioOut::new_or_wait())
+        })
     }
 
     /// [`Self::open`] over a device-less output ([`AudioOut::detached`]) when
@@ -101,11 +105,11 @@ impl BootSession<AudioOut> {
         cache: Option<&Path>,
     ) -> Result<Self> {
         let open = move || {
-            if detached {
-                Ok(AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE))
+            Ok(if detached {
+                AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE)
             } else {
-                AudioOut::new()
-            }
+                AudioOut::new_or_wait()
+            })
         };
         if !party.is_active() {
             return Self::open_with_source(SceneSource::Disc(disc_bin), cfg, open);
