@@ -23,6 +23,9 @@ A film whose line ends in `follow` plays through scene loads: retail reads the d
 and the engine does not, so each second is searched about the lag of the last one that fitted. Its
 `within` says what plays after each load, and the lag column (`--verbose`) how long the load was.
 
+The recordings are Mednafen's, so the engine's field reads and voice lines run on its drive's timing
+(`LEGAIA_FIELD_CD_TIMING`, default `mednafen` here).
+
 Retail runs at 59.826 vsyncs a second and the engine's film at 60, so both are put on vsyncs first.
 A fight whose rolls or prompts part from retail's plays its cues at other times and lowers `within`
 without a fault in the sound: read `level`, `missing` and `extra` there.
@@ -244,6 +247,8 @@ def main():
         sys.exit(f"no engine binary at {exe}: build legaia-engine with --features oracles")
     # Both engine sides stand the sounding score on the state's own bar.
     os.environ.setdefault("LEGAIA_SEAT_SCORE_FILM", "1")
+    # The recordings are Mednafen's, so the field's reads and voice lines run on its drive.
+    os.environ.setdefault("LEGAIA_FIELD_CD_TIMING", "mednafen")
     pcm, rows, errors = audio_pcm(), {}, {}
     print(f"{'film':16} within  level  missing  extra  clipped")
     for film in todo:

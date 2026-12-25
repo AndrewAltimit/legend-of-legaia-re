@@ -32,3 +32,6 @@ menu_equip menu_equipment_town 40 film 60-64:CROSS,110-114:CROSS,160-164:DOWN,21
 levelup_banner noa_levelup_banner 60 child CROSS@200+60
 ending_banner ending_banner_mask_closed 180 film 1-2:L2
 credits_full ending_vignette_rimelm_walkaway 660 film 900-901:L2
+# A field cutscene's voice line: the event's track swap, a seek-ahead, the line over silence, the score
+# that comes back behind it, and the fade into the fight. It ends ahead of the fight's first draw.
+voiced_zeto garmel_zeto_threshold 41 film 40-80:DOWN,CROSS@120+20

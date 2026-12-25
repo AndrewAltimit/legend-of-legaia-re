@@ -2465,6 +2465,17 @@ description = "Second-kingdom run, immediately after the boss fight resolves. Sc
 topics = ["chapter-2", "garmel", "zeto", "boss", "capture-bracket", "pcsx-redux"]
 
 [[scenarios]]
+slot = 255
+label = "garmel_zeto_threshold"
+backup_fingerprint = "295a188fd09fbe66bae2e340cef2ce52977686020ba0143d419614949c42a293"
+description = "Sky Gardens (garmel) on mednafen, free field run a tile and a half north of the step that starts P2[12], Zeto's appearance and its 534-vsync voice line. RETAIL disc: cold boot + CONTINUE from the story-ladder card (playthrough-ladder-pro00-14.mcr block 2, isolate_card_save.py --keep 2 --restamp 0), the player moved from (1208, 12384) to (3008, 5632), run on about 3 s and saved. Holding DOWN for half a second starts the record. The camera still stands on the save point's room."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "garmel"
+topics = ["field", "garmel", "zeto", "voice line", "CD-XA", "card boot"]
+ram_poked = ["player +0x14 = 3008, +0x18 = 5632, +0x26 = 2048 (player position and heading: a tile and a half off the walk-on tile (23, 42); no landing, so the walk-region box and the camera zone are still the save point's)"]
+
+[[scenarios]]
 label = "garmel_zeto_defeat_pre_line"
 backup_fingerprint = "d72b632e28cb6b927d7885569452cf9aca03ad7055cd14b9914342732452bf4d"
 description = "garmel record 14, Zeto's defeat after the boss fight, 171 vsyncs before its first voice line (the one-shot of 0x16B vsyncs). RETAIL disc, pad only, no pokes: chapter2_garmel_post_zeto played forward 300 vsyncs on PCSX-Redux (recompiler) by autorun_field_walk_film.lua with Cross held two vsyncs every 20 from vsync 40 (LEGAIA_SAVE_AT=300). Played on with Cross every 20 vsyncs from vsync 20, the line runs at step 4 on frames of five to six vsyncs, at the frame time clamp, against two-vsync frames of about 350 hblanks before it."
