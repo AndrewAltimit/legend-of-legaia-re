@@ -565,6 +565,15 @@ impl LegaiaRuntime {
         // The shop-family frames and atlas sprites (the fallback panel's gold
         // frame first, under its own rows).
         sprites.extend(shop_sprites);
+        // The end-of-game records screen's icons, the native window's call.
+        if let Some(h) = self.scene_host.host() {
+            sprites.extend(legaia_engine_screens::field_screens::field_window_sprites(
+                &h.world,
+                chrome,
+                surface_w.max(1),
+                surface_h.max(1),
+            ));
+        }
         // The Boss Rush intermission and result's windows - the composition
         // the native window draws too (`run_rules_chrome_sprites`).
         if let (Some(rects), Some(h)) = (chrome, self.scene_host.host()) {

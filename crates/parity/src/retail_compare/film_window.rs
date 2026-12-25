@@ -290,13 +290,14 @@ impl FilmWindow {
                     let world = &mut session.host.world;
                     let step = u32::from(world.clock.frame_step.max(1));
                     world.seat_play_clock(f.1.play_word.wrapping_sub(step));
+                    world.clock.records_play_seconds = f.1.records_play_word / 60;
+                    // The credit lines' clocks are their spawns' history.
+                    world.presentation.fx.seat_sprites(&f.1.sprite_seats);
                     // An ending vignette's photo was grabbed by a record
                     // ahead of the one the state stands in. The panel shows
                     // the state's own texels, and a grab the seed's replay
                     // queued, which no host has drained, would write the
                     // window's first frame over them.
-                    // The credit lines' clocks are their spawns' history.
-                    world.presentation.fx.seat_sprites(&f.1.sprite_seats);
                     if f.1.panel.is_some() {
                         world.presentation.fx.panel = f.1.panel;
                         world.ambient.vram_rect_copies.clear();

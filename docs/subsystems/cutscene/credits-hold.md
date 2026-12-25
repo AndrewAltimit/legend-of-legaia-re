@@ -239,13 +239,15 @@ After the press the record dims the scene and issues `49 0C`, whose handler slot
 `FUN_801EDF00`, the return-to-title soft reset:
 
 1. the play records (`FUN_801ED710` at `(0x20, y)`) slide up from `y = 0xE6` to `0xE`, one step
-   per game tick;
+   per game tick, and every records draw is preceded by `_DAT_8007B792 += 1`, so the camera turns
+   one yaw unit a pass and the sky drifts behind the page;
 2. a face button (`_DAT_8007B850 & 0x9F0`) starts a `0x78`-frame white fade
    (`FUN_801D58F0(2, 0, 0xFFFFFF, 0, 0x78, -1)`);
 3. when its counter reaches `0x78` the executable is reloaded (`FUN_80017714`).
 
 The op stays parked until the reboot, because the screen never hands the frame back. Port: slot
 `0x33` in `World::tick_submode_screen` (`SoftResetScreen`); both hosts draw the records at
-`World::soft_reset_records_pen`, and the reload raises the same title hand-off field-VM op `4C EA`
+`World::soft_reset_records_pen` with its icons (the `TIME` tag and the framed portraits,
+`FUN_8002C488` ids `0x63`, `0x86..0x88` and `0x8A`) out of the menu atlas, and the reload raises the same title hand-off field-VM op `4C EA`
 does (`World::game_over`). Retail's reboot also replays the boot logos on the way; the port goes
 straight to the title.

@@ -86,6 +86,9 @@ pub enum FieldEvent {
     /// handler is `FUN_801DC0BC` (`0x801E2DB4..0x801E2DC4`). A glide in
     /// flight stops where it stands.
     CameraRetireMovers,
+    /// The end-of-game records screen turns the camera one yaw unit a pass
+    /// (`FUN_801EDF00`: `_DAT_8007B792 += 1` ahead of each records draw).
+    CameraYawStep,
     /// Field-VM op 0x4B (multi-keyframe animation setup).
     SetupAnimation {
         count: u8,
@@ -257,6 +260,7 @@ impl FieldEvent {
             FieldEvent::CameraSave => "CameraSave".into(),
             FieldEvent::CameraApply { .. } => "CameraApply".into(),
             FieldEvent::CameraRetireMovers => "CameraRetireMovers".into(),
+            FieldEvent::CameraYawStep => "CameraYawStep".into(),
             FieldEvent::CameraZoneArm => "CameraZoneArm".into(),
             FieldEvent::SetupAnimation {
                 count,
@@ -369,6 +373,7 @@ mod tests {
                 mode: 0,
             },
             FieldEvent::CameraRetireMovers,
+            FieldEvent::CameraYawStep,
             FieldEvent::SetupAnimation {
                 count: 0,
                 base_id: 0,

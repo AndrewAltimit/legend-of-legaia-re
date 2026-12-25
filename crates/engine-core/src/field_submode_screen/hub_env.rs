@@ -235,7 +235,8 @@ impl World {
     /// Apply what one tick of the soft reset (slot [`SOFT_RESET_SLOT`]) asked
     /// for.
     ///
-    /// - `DrawRecords` positions the records screen
+    /// - `DrawRecords` turns the camera a yaw unit and positions the records
+    ///   screen
     ///   ([`legaia_engine_scene_host::scene_host::SceneHost::soft_reset_records_pen`]).
     /// - `WhiteFade` is `FUN_801D58F0(2, 0, 0xFFFFFF, 0, 0x78, -1)`
     ///   (`0x801EDFC8..0x801EDFE8`): a kind-2 fade from black to white over
@@ -253,7 +254,9 @@ impl World {
         for e in fx {
             match *e {
                 Fx::DrawRecords { y } => {
-                    self.field_vm.submode_screen.soft_reset.records_y = Some(y)
+                    self.field_vm.submode_screen.soft_reset.records_y = Some(y);
+                    self.pending_field_events
+                        .push(legaia_engine_field::field_events::FieldEvent::CameraYawStep);
                 }
                 Fx::WhiteFade { frames } => {
                     let template = legaia_engine_system::fade::FadeTemplate {

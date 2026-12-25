@@ -181,6 +181,7 @@ fn first_town_drives_scene_to_field_event_emission() {
             FieldEvent::CameraApply { .. } => "CameraApply",
             FieldEvent::CameraZoneArm => "CameraZoneArm",
             FieldEvent::CameraRetireMovers => "CameraRetireMovers",
+            FieldEvent::CameraYawStep => "CameraYawStep",
             FieldEvent::SetupAnimation { .. } => "SetupAnimation",
             FieldEvent::ViewWindowLong { .. } => "ViewWindowLong",
             FieldEvent::ViewWindowShort { .. } => "ViewWindowShort",

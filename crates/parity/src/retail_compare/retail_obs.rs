@@ -615,6 +615,9 @@ pub struct RetailObs {
     /// The play counter's own word at the save, for a film's seat: it moves
     /// a frame step at the end of each game frame (`FUN_80016B6C`).
     pub play_word: u32,
+    /// The play time the records screen prints (`0x800845DC`), which op
+    /// `4C EE` copied from the play counter.
+    pub records_play_word: u32,
     /// The player's heading `+0x26` (retail space, `0` = -Z), when it still
     /// equals the arrival facing `_DAT_80073EFC` the entry script's `4C 3A`
     /// gave it; `None` once the pad has turned the player.
@@ -1200,6 +1203,7 @@ impl RetailObs {
             play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
                 .then(|| retail_play_counter(ram)),
             play_word: game_anchors::u32_at(ram, 0x8008_4570),
+            records_play_word: game_anchors::u32_at(ram, 0x8008_45DC),
             // Only while the player still faces the way the entry stood it:
             // after a pad turn the heading is walk history the seat does
             // not replay.

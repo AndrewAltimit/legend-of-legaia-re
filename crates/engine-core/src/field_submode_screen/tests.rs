@@ -238,6 +238,18 @@ fn the_soft_reset_slides_records_in_then_hands_off_to_the_title() {
     w.tick_submode_screen(1);
     w.tick_submode_screen(1);
     let (x, y0) = w.soft_reset_records_pen().expect("records drawn");
+    // One records draw, one unit of yaw; the entry tick draws nothing.
+    let turns = w
+        .pending_field_events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e,
+                legaia_engine_field::field_events::FieldEvent::CameraYawStep
+            )
+        })
+        .count();
+    assert_eq!(turns, 1);
     assert_eq!(x, SOFT_RESET_RECORDS_X);
     assert!(y0 < SOFT_RESET_SLIDE_START && y0 > SOFT_RESET_SLIDE_REST);
     // A press before the slide lands is ignored.

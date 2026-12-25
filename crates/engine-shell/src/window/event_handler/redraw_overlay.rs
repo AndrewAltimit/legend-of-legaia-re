@@ -535,6 +535,13 @@ impl PlayWindowApp {
             &screens.stacking,
         );
         save_chrome_draw_vec.extend(shop_sprites);
+        // The end-of-game records screen's icons, under its texts.
+        save_chrome_draw_vec.extend(legaia_engine_screens::field_screens::field_window_sprites(
+            &self.session.host.world,
+            self.save_menu.as_ref().map(|a| &a.rects),
+            w,
+            h,
+        ));
         save_chrome_draw_vec.extend(dialog_chrome);
         save_chrome_draw_vec.extend(venue_chrome);
         save_chrome_draw_vec.extend(name_entry_chrome);
