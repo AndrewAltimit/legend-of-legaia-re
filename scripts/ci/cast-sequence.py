@@ -2076,7 +2076,7 @@ def traced_hit_words(out: Path) -> list[str] | None:
     return words
 
 
-def retail_track_coins(out: Path) -> list[str]:
+def retail_track_coins(out: Path, cast: int | None = None) -> list[str]:
     """The attack camera's track coin `ctx[+0x26D]` through the recording, as
     `coin@vsync` change points (the first row's value first). Retail draws it
     `rand() % 2` at every commit of a clip whose `+0x87` byte is set
@@ -2091,17 +2091,24 @@ def retail_track_coins(out: Path) -> list[str]:
     Art's slow frames put the change tens of frames behind the engine's commit:
     `battle_jou_party_gala_super_ironhead_super_open` draws `1` at vsync `320`
     (game clock `264`), the engine's `+0x87` commit read the `0` before it, and
-    the finale filmed the other column."""
-    pts, prev = [], None
+    the finale filmed the other column.
+
+    `cast`: the vsync the cast begins on, for a film whose engine side opens
+    there and not on the recording's first row. The value standing then is the
+    first point and the later ones are counted from it."""
+    pts, prev, base = [], None, 0
     with open(out / "retail" / "meta.csv") as f:
         rows = list(csv.DictReader(f))
     for r, game in zip(rows, game_clock(rows)):
         c = r.get("coin")
         if c is None or c == "":
             return []
+        if cast is not None and int(r["vsync"]) < cast:
+            base = game
+            continue
         c = int(c) & 1
         if c != prev:
-            pts.append(f"{c}@{game}")
+            pts.append(f"{c}@{game - base}")
             prev = c
     return pts
 
@@ -3002,7 +3009,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         yaws = retail_yaw_coins(out)
         if yaws:
             env["LEGAIA_STRIKE_DEAL_YAW"] = ",".join(yaws)
-    elif coins := retail_track_coins(out):
+    elif coins := retail_track_coins(
+        out, None if "LEGAIA_DIAG_CAST_SEQ_BEGIN" in env else int(done.get("cast", "-1"))
+    ):
         # Without a deal the track coin is still a draw the replay's stream
         # makes on another word, and case 8's dead-target yaw reads it: Death
         # Game's Done band framed its victim half a turn from retail's. Dealt

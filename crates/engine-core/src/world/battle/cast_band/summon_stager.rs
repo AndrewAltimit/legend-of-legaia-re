@@ -157,7 +157,10 @@ impl World {
     /// PORT: FUN_801F1ED4 (the dispatch seam; the choreography is the
     /// engine's - see the module docs)
     pub fn summon_stager_tick(&mut self) -> bool {
-        let Some(mut st) = self.casting.summon_stager.take() else {
+        // The stager stays on the band while its own tick runs: the readers
+        // inside the pass (the range poll's creature size,
+        // `World::creature_size_class`) name the cast through it.
+        let Some(mut st) = self.casting.summon_stager.clone() else {
             return false;
         };
         // The pass that opens on `0xFF` runs the done arm alone, which returns
@@ -492,9 +495,7 @@ impl World {
             }
             SummonPhase::Done => false,
         };
-        if busy {
-            self.casting.summon_stager = Some(st);
-        }
+        self.casting.summon_stager = busy.then_some(st);
         busy
     }
 

@@ -71,13 +71,16 @@ impl PlayWindowApp {
     /// The still's seat (`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle
     /// tick and the replay drains it on its way to the cast:
     /// `taiku_topaz_pre_hyper_heal__2F` held `0x1700` on the party at the
-    /// begin where the replay drew `0`, its ghosted party a step dark. A
-    /// harness seat.
-    fn seat_spell_film_tint(&mut self) {
+    /// begin where the replay drew `0`, its ghosted party a step dark. The
+    /// attack camera's track coin (`LEGAIA_FILM_COIN`, its change points
+    /// counted from the begin) goes in beside it: a summon that kills frames
+    /// the corpse from the side the coin names (`dead_target_yaw`), and the
+    /// replay drew its own on the way. A harness seat.
+    fn seat_spell_film_begin(&mut self) {
         if self
             .screenshot
             .as_ref()
-            .is_none_or(|sc| sc.film_tint.is_empty())
+            .is_none_or(|sc| sc.film_tint.is_empty() && sc.film_coins.is_empty())
             || std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate")
             || std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_none()
             || !self.cast_film_begun()
@@ -88,10 +91,15 @@ impl PlayWindowApp {
             return;
         };
         let tint = std::mem::take(&mut sc.film_tint);
-        eprintln!("film tint at the cast begin: {tint:?}");
+        let coins = std::mem::take(&mut sc.film_coins);
+        eprintln!("film at the cast begin: tint {tint:?}, coins {coins:?}");
         let world = &mut self.session.host.world;
         for (slot, blend, lanes, state) in tint {
             world.seat_film_tint(slot, blend, lanes, state);
+        }
+        if let Some(&(coin, _)) = coins.first() {
+            legaia_engine_capture::strike_deal::deal_track_coins(world, &coins);
+            world.battle_ctx.track_coin = coin & 1;
         }
     }
 
@@ -319,7 +327,7 @@ impl PlayWindowApp {
     /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
     /// carry (`bar_seeds::reseat_bar_status`).
     fn seat_film_guard(&mut self) {
-        self.seat_spell_film_tint();
+        self.seat_spell_film_begin();
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
                 && sc.film_rand.is_none()
