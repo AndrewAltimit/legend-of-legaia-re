@@ -159,7 +159,18 @@ impl World {
         // clip advances into the player's `pose_frame`. Without these the
         // overworld figure held its rest pose while it slid across the map.
         // REF: FUN_801D1344, FUN_801D1BA0
-        self.field_settle_clip_tail();
+        //
+        // The settle itself runs every pass, engaged or not: it glides the
+        // player onto the floor under him (`0x801D1C30..0x801D1C68`), so on
+        // a door's tile he goes on rising or sinking under the exit fade. No
+        // ledge hop is posted off the overworld's walk, whose step pair the
+        // port does not keep.
+        self.locomotion.step_delta = (0, 0);
+        self.locomotion.action_drove = false;
+        match self.player_actor_slot {
+            Some(slot) => self.step_field_vertical(usize::from(slot)),
+            None => self.field_settle_clip_tail(),
+        }
         self.tick_field_system_channel_clip_reset();
         self.tick_player_scale_ramp();
         self.npcs.looks.tick(self.ramp_pool_step());
@@ -907,8 +918,10 @@ impl World {
         // the snap the overworld figure holds its entry-plane Y and sinks
         // under (or floats over) rising terrain. Same `.MAP` floor LUT the
         // drawn continent heightfield bakes (`FUN_80019278`), so the figure
-        // stands on the rendered surface.
-        if self.locomotion.follow_terrain_height {
+        // stands on the rendered surface. Under the retail glide
+        // ([`crate::world::FieldLocomotion::vertical_settle`]) the settle
+        // behind this step owns the footing.
+        if self.locomotion.follow_terrain_height && !self.locomotion.vertical_settle {
             let (x, z) = {
                 let ms = &self.actors[slot].move_state;
                 (ms.world_x as i32, ms.world_z as i32)
@@ -1224,7 +1237,14 @@ impl World {
     /// the party on Rim Elm's own overworld entrance tile and plays an aerial
     /// camera cutscene over it, so an ungated auto-engage warps to `town01` on
     /// the first tick and the fly-in never runs.
+    ///
+    /// The compare runs once a game pass, behind the player's tick, as the
+    /// system channel's does (`FUN_801DA51C`): a crossing seen between two
+    /// passes held the player before the pass that eases the camera onto him.
     fn auto_engage_world_map_portals(&mut self) {
+        if self.clock.game_tick_live && !self.clock.game_tick_fired {
+            return;
+        }
         if self.dialogue_owns_input()
             || self.encounter_owns_player()
             || self.cutscene_timeline_active()
