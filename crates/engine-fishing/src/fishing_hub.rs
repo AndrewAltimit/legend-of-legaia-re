@@ -561,6 +561,16 @@ impl crate::fishing::PondSession {
         self.hub.as_ref()
     }
 
+    /// The shore in retail's state `0x0C`: idle, its fade-in over, neither the
+    /// hub up nor the exit fade running. It is the one state the lead angler
+    /// turns in (`FUN_801D2278`, `0x801D2408..0x801D2410`).
+    pub fn aims_the_lead(&self) -> bool {
+        self.phase() == crate::fishing::PondPhase::Idle
+            && self.shore_fade_level().is_none()
+            && self.exit_fade_level().is_none()
+            && self.hub().is_none()
+    }
+
     /// Run the hub for one frame over the packed pad edge word
     /// (`_DAT_8007B874` layout).
     ///

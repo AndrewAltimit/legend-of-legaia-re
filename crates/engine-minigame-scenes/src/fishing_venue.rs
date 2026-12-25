@@ -989,6 +989,12 @@ pub fn tick_fishing_venue(
         mg.fishing_venue = FishingVenue::default();
         return VenueCameraWrites::default();
     }
+    // The point exchange takes the D-pad for its list and its quantity.
+    let held_packed = if mg.fishing_exchange.is_some() {
+        0
+    } else {
+        held_packed
+    };
     let Some(session) = mg.fishing.as_mut() else {
         return VenueCameraWrites::default();
     };
@@ -1052,7 +1058,13 @@ pub fn tick_venue_actors(
     // The wander runs while the cast is idle: the lead's tick `FUN_801D2050`
     // calls it only while his `+0x10` bit `0x80000` is clear
     // (`0x801D20DC..0x801D20F0`), and the cast press sets that bit until the
-    // next state `10`. The D-pad steers the lead.
+    // next state `10`. The D-pad steers the lead in state `0x0C` alone: under
+    // the hub, the exchange and the fades he stands and only the ripples roll.
+    let held_packed = if session.aims_the_lead() {
+        held_packed
+    } else {
+        0
+    };
     let mut ripple = None;
     if phase == PondPhase::Idle {
         let rolled = v.wander.as_mut().and_then(|w| {
@@ -1340,6 +1352,47 @@ mod tests {
         );
         let facing = mg.fishing_venue.wander.as_ref().unwrap().facing;
         assert_ne!(facing, 0, "the held D-pad did not steer the wander");
+    }
+
+    /// The tick turns the lead in state `0x0C` alone (`FUN_801D2278`,
+    /// `0x801D2408..0x801D2410`): a direction held in the hub menu or the point
+    /// exchange moves that screen's cursor, not the angler and his camera.
+    #[test]
+    fn the_lead_stands_while_a_menu_has_the_d_pad() {
+        let held = legaia_engine_system::pad::PACK_RIGHT;
+        let facing = |mg: &MinigameState| mg.fishing_venue.wander.as_ref().unwrap().facing;
+        let run = |mg: &mut MinigameState| {
+            for _ in 0..40 {
+                if let Some(s) = mg.fishing.as_mut() {
+                    s.hold_vsync();
+                }
+                tick_fishing_venue(mg, true, held, || None);
+            }
+        };
+        let mut mg = MinigameState::new();
+        mg.fishing = Some(session());
+        tick_fishing_venue(&mut mg, true, 0, || None);
+        let start = facing(&mg);
+
+        let hub = legaia_engine_fishing::fishing_hub::HUB_OPEN_MASK;
+        mg.fishing.as_mut().unwrap().hub_step(hub, |_| 1);
+        assert!(mg.fishing.as_ref().unwrap().hub().is_some());
+        run(&mut mg);
+        assert_eq!(facing(&mg), start, "turned under the hub");
+
+        let mut mg = MinigameState::new();
+        mg.fishing = Some(session());
+        mg.fishing_exchange = Some(legaia_engine_fishing::fishing::PrizeExchange::from_asset(
+            0,
+            &[],
+            None,
+        ));
+        run(&mut mg);
+        assert_eq!(facing(&mg), start, "turned under the exchange");
+
+        mg.fishing_exchange = None;
+        run(&mut mg);
+        assert_ne!(facing(&mg), start, "the shore did not give the D-pad back");
     }
 
     #[test]
