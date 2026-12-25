@@ -1054,6 +1054,40 @@ impl World {
         Some(tmd)
     }
 
+    /// The mesh a field stager part draws where it is not the pack's own
+    /// `rest`: the resident model as a `4C D8` morph actor last blended it,
+    /// then the part's own lanes ([`Self::part_morphed_tmd`]) over that.
+    ///
+    /// The actor's handler writes its blend into the vertices of the model
+    /// table's TMD (`+0x48`, `FUN_8005B038` over each record at
+    /// `0x80021824..0x8002187C`), and a part's `+0x44` list names the same
+    /// table entry (`0x80021BF4..0x80021C54`), so the part shows the blend
+    /// as every placed instance of the model does. `juui2`'s sea floor is
+    /// such a part: its bowl swells on the scene's one morph actor. `raw` is
+    /// the pack mesh's bytes, which name the model.
+    ///
+    /// REF: FUN_8002174C
+    pub fn field_part_tmd(
+        &self,
+        draw: &legaia_engine_effects::summon::SummonPartDraw,
+        rest: &legaia_tmd::Tmd,
+        raw: &[u8],
+    ) -> Option<legaia_tmd::Tmd> {
+        let blended = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| {
+                a.active
+                    && a.morph_weights.is_some()
+                    && a.tmd_ref.as_ref().is_some_and(|g| g.raw == raw)
+            })
+            .filter_map(|(slot, _)| Some(self.morph_weight_posed_tmd(slot)?.0))
+            .last();
+        self.part_morphed_tmd(draw, blended.as_ref().unwrap_or(rest))
+            .or(blended)
+    }
+
     /// What the model draw's morph stage runs over the live battle parts
     /// whose envelope gate is up, whatever their lanes weigh: per object of
     /// such a part's mesh one `FUN_8001C604` call copying the object's

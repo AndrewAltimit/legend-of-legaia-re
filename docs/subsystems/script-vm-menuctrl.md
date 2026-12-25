@@ -896,7 +896,10 @@ flesh corridor is six of these actors (rates 34 to 68), so the walls heave on
 their own ramps. The port's scene meshes are separate uploads of the same bytes,
 so each morph-weight frame re-uploads the posed mesh over the instances of that
 model (native `redraw_stage`, browser `play_morph_env_slots`), and
-`World::actor_slot_drawn` leaves the actor out.
+`World::actor_slot_drawn` leaves the actor out. An ambient part on
+such a model names the same table entry (`0x80021BF4..0x80021C54`) and shows the
+blend too: `juui2`'s sea floor is one, and it swells on the scene's one morph
+actor. Both hosts take that part's mesh from `World::field_part_tmd`.
 
 The blend reads `+0x6E` (`lh a3,0x6e(s4)` at `0x80021838`) before the handler's tail steps the
 ramp (`0x80021880..0x8002190C`), so the mesh a frame shows trails the live weight by one step. Both

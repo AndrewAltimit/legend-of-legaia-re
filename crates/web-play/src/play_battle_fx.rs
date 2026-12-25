@@ -1033,7 +1033,7 @@ impl LegaiaRuntime {
                 // A part with armed morph lanes bakes its own staged
                 // vertices (`FUN_8001ADA4` -> `FUN_8001C604`), as the native
                 // field-FX pass uploads them.
-                let morphed = world.part_morphed_tmd(&fp.draw, &rtmd.tmd);
+                let morphed = world.field_part_tmd(&fp.draw, &rtmd.tmd, &rtmd.raw);
                 let tmd = morphed.as_ref().unwrap_or(&rtmd.tmd);
                 let mut m = legaia_tmd::mesh::tmd_to_vram_mesh(tmd, &rtmd.raw);
                 if !fp.draw.draws_rest_mesh() {

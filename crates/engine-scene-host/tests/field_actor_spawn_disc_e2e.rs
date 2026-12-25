@@ -841,3 +841,50 @@ fn morph_weight_actor_seats_and_blends_on_a_shipped_carrier() {
     );
     eprintln!("[disc] {seated} shipped carriers seated + blended a morph-weight actor");
 }
+
+/// `juui2`'s sea floor is an ambient part on the model the scene's one `4C D8`
+/// actor blends, so the part draws the blended vertices: retail's handler
+/// writes them into the table entry the part names. The rest mesh shows only
+/// while the weight is zero.
+#[test]
+fn an_ambient_part_on_a_blended_model_draws_the_blend() {
+    let Some(extracted) = skip_if_no_disc() else {
+        eprintln!("[skip] extracted/ or LEGAIA_DISC_BIN missing");
+        return;
+    };
+    let mut host = legaia_engine_scene_host::scene_host::SceneHost::open_extracted(&extracted)
+        .expect("open SceneHost");
+    host.load_scene("juui2").expect("load juui2");
+    host.enter_field_scene("juui2", 0).expect("enter juui2");
+    host.world.mode = SceneMode::Field;
+    for _ in 0..40 {
+        let _ = host.world.tick();
+    }
+    let weight = host
+        .world
+        .morph_weight_actor_weights()
+        .first()
+        .expect("the entry script seats the morph actor")
+        .1;
+    assert!(weight > 0, "the ramp has risen");
+
+    let res = host.resources.as_ref().expect("scene resources");
+    let env = legaia_engine_scene::field_env::env_pack_tmd_indices(
+        host.scene.as_ref().expect("scene"),
+        res,
+    );
+    let floor = host
+        .world
+        .active_field_fx_part_draws()
+        .into_iter()
+        .find(|d| d.model_index == 1)
+        .expect("the sea-floor part on pack slot 1");
+    let rest = &res.tmds[env[floor.model_index]];
+    let drawn = host
+        .world
+        .field_part_tmd(&floor, &rest.tmd, &rest.raw)
+        .expect("the blended mesh stands in for the rest mesh");
+    let xs =
+        |t: &legaia_tmd::Tmd| -> Vec<i16> { t.objects[0].vertices.iter().map(|v| v.x).collect() };
+    assert_ne!(xs(&drawn), xs(&rest.tmd), "the floor swells");
+}
