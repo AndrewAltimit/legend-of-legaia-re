@@ -13,14 +13,14 @@
 //!
 //! A duel frame's own work is well under a vsync: the runner prices the
 //! rung-one duel at `162` hblanks with the vblank interrupt, the ring stores
-//! `165`. What lengthens the cabinet's frames is the announcer. Every line
+//! `166`. What lengthens the cabinet's frames is the announcer. Every line
 //! goes through the clip player `FUN_8003D53C`, whose CdSync callback
 //! `FUN_8003D764` polls the drive from interrupt context until the head
 //! passes the clip's end sector, and on PCSX-Redux those polls leave a frame
 //! about a third of the CPU. A PCSX-Redux film of the cabinet with the ring and
 //! the drive word `0x8007BC20` beside the cabinet state reads it frame by
-//! frame: a duel frame stores `165` with the drive idle and `526..546` while a
-//! line plays, the spin `146` and `435..500`, the NEXT GAME sheet `138` and
+//! frame: a duel frame stores `166` with the drive idle and `526..546` while a
+//! line plays, the spin `151` and `442..498`, the NEXT GAME sheet `138` and
 //! `437..456`. So the round's intro and the duel's first second run at step
 //! `3`, and the finishing special's line at `4`.
 //!
@@ -62,9 +62,9 @@ pub enum CdPollTiming {
 /// What a frame the announcer's polls load costs on PCSX-Redux, in thousandths
 /// of its own work: the ring entries a PCSX-Redux film of the cabinet stores
 /// with the drive word `0x8007BC20` at `2` over those it stores with it idle,
-/// on the same cabinet state (the duel `165` -> `526..546`, the round banner's
+/// on the same cabinet state (the duel `166` -> `526..546`, the round banner's
 /// last state `166` -> `526..540`, the NEXT GAME sheet `138` -> `437..456`,
-/// the spin `146` -> `435..500`). The battle's figure for the same stop watch
+/// the spin `151` -> `478..498` with three walls up). The battle's figure for the same stop watch
 /// is `3100`, read on dearer frames.
 pub const PCSX_POLL_COST_MILLI: u32 = 3220;
 
@@ -98,7 +98,59 @@ pub const XA_READ_TAIL_VSYNCS: u32 = 18;
 /// opaque bank's `184` / `151` (`docs/tooling/retail-frame-cost.md`):
 /// `44 * 612 / 335`, about `80` a pass. A film's frames after the KO cost `324..347`
 /// with the special's ghosts up, `234` as they run out and `155` once they have.
-pub const GHOST_PASS_WORK: u32 = 80;
+///
+/// The pass costs `1.2..1.4` times its owner's body draw, so it is priced by
+/// seat: the player's (`61.5` hblanks a body, `79..87` a pass) and the
+/// opponent's (`26` a body, `31..36` a pass), `retail-exec frame-cost --calls
+/// --funcs 8001B964` on states through a player's and an opponent's special
+/// on the first rung. Other rungs' opponents are not measured.
+pub const GHOST_PASS_WORK: [u32; 2] = [80, 33];
+
+/// Hblanks of one arena wall: a scene model of `97` primitives the epilogue
+/// hands the dispatcher when its origin stands past the depth test
+/// (`FUN_801D6D60`, [`DuelCamera::walls_drawn`]). `retail-exec frame-cost
+/// --calls --funcs 80043390` prices each at `24285..24940` cycles on six
+/// duel states, three of them under the settled camera and two once a
+/// special has turned it. The ring reads the wall that drops out: a duel
+/// frame stores `166` before the special and `155` after it, a spin frame
+/// `484` and `449` under the polls as walls come and go.
+///
+/// REF: FUN_801D6D60, FUN_80043390
+///
+/// [`DuelCamera::walls_drawn`]: crate::baka_duel::DuelCamera::walls_drawn
+pub const WALL_WORK: u32 = 11;
+
+/// The walls [`frame_work`]'s duel and spin prices hold.
+pub const PRICED_WALLS: u32 = 3;
+
+/// Hblanks of one live part of a hit's impact pair, its draw and its tick:
+/// the flash sprite draws in `2841` cycles and the burst model in `10828`,
+/// and the duel's ring reads `174..176` with the pair up against `166`
+/// without it.
+pub const IMPACT_PART_WORK: u32 = 4;
+
+/// What a cabinet frame draws past its state's own screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameExtras {
+    /// The afterimage passes drawn, by the seat they trail.
+    pub ghosts: [u32; 2],
+    /// The arena walls the camera draws
+    /// ([`crate::baka_duel::DuelCamera::walls_drawn`]).
+    pub walls: u32,
+    /// The impact pair's live parts.
+    pub impact_parts: u32,
+}
+
+impl Default for FrameExtras {
+    /// The settled duel: three walls and nothing else.
+    fn default() -> Self {
+        Self {
+            ghosts: [0; 2],
+            walls: PRICED_WALLS,
+            impact_parts: 0,
+        }
+    }
+}
 
 /// What one game frame's own work costs, in PCSX-Redux hblanks with the vblank
 /// interrupt: what the ring stores for the frame with the drive idle.
@@ -115,7 +167,12 @@ pub const GHOST_PASS_WORK: u32 = 80;
 /// cabinet with the drive idle: the attract card `7` (the runner's too), the
 /// lineup's setup and live select `280`, the select's close, wipe and pose
 /// `64`, the opponent install `301`, the round setup `150`, the tally
-/// `119..163`, the NEXT GAME sheet `138` and its hand-on `101`.
+/// `119..163`, the NEXT GAME sheet `138` and its hand-on `101`, the lost
+/// match `153`, and the black screens of GAME OVER and the exit `9..11`.
+///
+/// The duel's and the spin's prices stand at [`PRICED_WALLS`] arena walls;
+/// each wall the frame's camera draws ([`FrameExtras`]) is worth [`WALL_WORK`].
+/// The other screens hold a camera of their own, and their price its walls.
 ///
 /// `state` is the state the frame opened in. The ring entry a frame stores is
 /// its arm's work, and an arm that stores the next state on its way out has
@@ -123,22 +180,27 @@ pub const GHOST_PASS_WORK: u32 = 80;
 /// costs `441..493` under the line, state `0x35`'s price, not `0x36`'s
 /// `526..540`, and the frame that shows the round setup costs the install's
 /// `301` on a first round and the duel's `157` on a second.
-pub fn frame_work(state: u32, ghost_passes: u32) -> u32 {
+pub fn frame_work(state: u32, extras: FrameExtras) -> u32 {
+    let walls = extras.walls;
     let base = match state {
         cab::ST_SELECT_SETUP | cab::ST_SELECT => 280,
         cab::ST_SELECT_DONE | cab::ST_SELECT_WIPE | cab::ST_SELECT_POSE => 64,
         s if cab::front_end(s) => 7,
         cab::ST_OPPONENT_INSTALL => 301,
         cab::ST_ROUND_SETUP | cab::ST_ROUND_BANNER_A | cab::ST_ROUND_BANNER_B => 150,
-        cab::ST_ROUND_BANNER_C => 146,
         cab::ST_PERFECT => 163,
         cab::ST_TALLY => 119,
         cab::ST_TALLY_OUT => 136,
         cab::ST_CHOICE | cab::ST_CHOICE_SECRET => 138,
         cab::ST_NEXT_RUNG => 101,
-        _ => 165,
+        cab::ST_LOSE => 153,
+        cab::ST_GAME_OVER | cab::ST_EXIT => 8,
+        cab::ST_ROUND_BANNER_C => 151 - PRICED_WALLS * WALL_WORK + walls * WALL_WORK,
+        _ => 166 - PRICED_WALLS * WALL_WORK + walls * WALL_WORK,
     };
-    base + ghost_passes * GHOST_PASS_WORK
+    base + extras.ghosts[0] * GHOST_PASS_WORK[0]
+        + extras.ghosts[1] * GHOST_PASS_WORK[1]
+        + extras.impact_parts * IMPACT_PART_WORK
 }
 
 /// The vsyncs a frame spans when it costs `raw` hblanks and waits on `step`:
@@ -300,6 +362,20 @@ impl BakaPacer {
         span
     }
 
+    /// [`Self::end_frame`] of a frame a harness seated on retail's `step` and
+    /// `span`: the law's own reading, on retail's clock. What
+    /// [`Self::step`] then holds is the step the law gives the next frame.
+    #[doc(hidden)]
+    pub fn end_seated_frame(&mut self, raw: u32, floor: i32, step: u8, span: u32) {
+        let from = self.clock;
+        self.step = step;
+        self.end_frame(raw, floor);
+        self.clock = from + u64::from(span * HBLANKS_PER_VSYNC);
+        if self.xa_load.is_some_and(|(_, b)| b <= self.clock) {
+            self.xa_load = None;
+        }
+    }
+
     /// The clock moved on by `vsyncs` the cabinet spent outside its frames
     /// (the opponent install's synchronous load, whose waits reset the
     /// vsync count the ring measures from).
@@ -366,15 +442,49 @@ impl FramePad {
 mod tests {
     use super::*;
 
+    /// The wall a special's camera turns away is what lets the cabinet drop a
+    /// step: under the polls a two-wall frame reads step `2` where a
+    /// three-wall one reads `3`, and with one ghost still up it holds step `1`.
+    #[test]
+    fn a_wall_out_of_view_shortens_the_frame() {
+        let duel = |ghosts, walls| {
+            let extras = FrameExtras {
+                ghosts,
+                walls,
+                ..Default::default()
+            };
+            frame_work(cab::ST_DUEL, extras)
+        };
+        assert_eq!((duel([0, 0], 3), duel([0, 0], 2)), (166, 155));
+        let polled = |w: u32| step_of_cost(w * PCSX_POLL_COST_MILLI / 1000);
+        assert_eq!(polled(duel([0, 0], 3)), 3);
+        assert_eq!(polled(duel([0, 0], 2)), 2);
+        assert_eq!(step_of_cost(duel([1, 0], 2)), 1);
+        assert_eq!(step_of_cost(duel([1, 0], 3)), 2);
+        assert_eq!(polled(duel([1, 0], 2)), 4);
+        // An opponent's ghosts are cheaper than the player's: one keeps step
+        // `3`, and two read `4` with a third wall or the hit's parts up.
+        assert_eq!(polled(duel([0, 1], 3)), 3);
+        assert_eq!(polled(duel([0, 2], 3)), 4);
+        assert_eq!(polled(duel([0, 2], 2)), 3);
+        let hit = FrameExtras {
+            ghosts: [0, 2],
+            walls: 2,
+            impact_parts: 2,
+        };
+        assert_eq!(polled(frame_work(cab::ST_DUEL, hit)), 4);
+        assert_eq!(polled(frame_work(cab::ST_GAME_OVER, hit) - 66 - 8), 1);
+    }
+
     #[test]
     fn an_idle_duel_runs_at_step_one() {
         let mut p = BakaPacer::default();
         for _ in 0..20 {
-            let c = p.frame_cost(frame_work(cab::ST_DUEL, 0));
+            let c = p.frame_cost(frame_work(cab::ST_DUEL, FrameExtras::default()));
             assert_eq!(p.end_frame(c, 1), 1);
         }
         assert_eq!(p.step(), 1);
-        assert_eq!(p.newest(), 165);
+        assert_eq!(p.newest(), 166);
     }
 
     /// The FIGHT flash's line on PCSX-Redux: the frames under the polls store
@@ -383,7 +493,7 @@ mod tests {
     #[test]
     fn the_fight_flash_line_paces_the_duel_at_step_three() {
         let mut p = BakaPacer::default();
-        let w = frame_work(cab::ST_DUEL, 0);
+        let w = frame_work(cab::ST_DUEL, FrameExtras::default());
         p.cue_xa(0x36);
         let mut steps = Vec::new();
         let mut vsyncs = 0;
@@ -403,7 +513,7 @@ mod tests {
         p.set_timing(CdPollTiming::Console);
         p.cue_xa(0x36);
         for _ in 0..100 {
-            let c = p.frame_cost(frame_work(cab::ST_DUEL, 0));
+            let c = p.frame_cost(frame_work(cab::ST_DUEL, FrameExtras::default()));
             p.end_frame(c, 1);
             assert_eq!(p.step(), 1);
         }
@@ -412,7 +522,7 @@ mod tests {
     #[test]
     fn the_floor_raises_the_step() {
         let mut p = BakaPacer::default();
-        p.end_frame(frame_work(cab::ST_CHOICE_SECRET, 0), 4);
+        p.end_frame(frame_work(cab::ST_CHOICE_SECRET, FrameExtras::default()), 4);
         assert_eq!(p.step(), 4);
         assert_eq!(p.end_frame(138, 4), 4);
     }
@@ -428,15 +538,24 @@ mod tests {
         let mut p = BakaPacer::default();
         p.cue_xa(0x48);
         p.skip(4);
-        let c35 = p.frame_cost(frame_work(cab::ST_ROUND_BANNER_C, 0));
-        let c36 = p.frame_cost(frame_work(cab::ST_ROUND_BANNER_D, 0));
+        let c35 = p.frame_cost(frame_work(cab::ST_ROUND_BANNER_C, FrameExtras::default()));
+        let c36 = p.frame_cost(frame_work(cab::ST_ROUND_BANNER_D, FrameExtras::default()));
         assert!((441..=493).contains(&c35), "{c35}");
         assert!((526..=540).contains(&c36), "{c36}");
         assert_eq!(step_of_cost(c35), 2);
         assert_eq!(step_of_cost(c36), 3);
-        assert_eq!(frame_work(cab::ST_OPPONENT_INSTALL, 0), 301);
-        assert_eq!(step_of_cost(frame_work(cab::ST_ROUND_SETUP, 0)), 1);
-        assert_eq!(frame_work(cab::ST_SELECT_SETUP, 0), 280);
+        assert_eq!(
+            frame_work(cab::ST_OPPONENT_INSTALL, FrameExtras::default()),
+            301
+        );
+        assert_eq!(
+            step_of_cost(frame_work(cab::ST_ROUND_SETUP, FrameExtras::default())),
+            1
+        );
+        assert_eq!(
+            frame_work(cab::ST_SELECT_SETUP, FrameExtras::default()),
+            280
+        );
     }
 
     #[test]

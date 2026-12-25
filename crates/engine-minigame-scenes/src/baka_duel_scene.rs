@@ -352,23 +352,7 @@ fn stage_tmd(entry: &[u8], index: usize) -> Option<(legaia_tmd::Tmd, Vec<u8>)> {
 
 // ---------------------------------------------------------------- arena
 
-/// A stage model's placement: origin and yaw.
-pub type StagePlacement = ([i16; 3], i16);
-
-/// Where the epilogue places stage model `0`: four copies, the model origin
-/// and the yaw (`FUN_801D6D60` calls at `0x801D2108` / `0x801D2130` /
-/// `0x801D215C` / `0x801D2184`).
-pub const WALL_PLACEMENTS: [StagePlacement; 4] = [
-    ([0, 0x64, 0x640], 0),
-    ([0x640, 0x64, 0], 0x400),
-    ([-0x640, 0x64, 0], -0x400),
-    ([0, 0x64, -0x640], 0x800),
-];
-
-/// `FUN_801D6D60` draws a wall only when its origin's eye depth is past
-/// this (`slti v0,v0,0x2711` at `0x801D6D98`) - the camera-side wall drops
-/// out.
-pub const WALL_CULL_DEPTH: f32 = 10001.0;
+pub use legaia_engine_minigames::baka_duel::{StagePlacement, WALL_CULL_DEPTH, WALL_PLACEMENTS};
 
 // ---------------------------------------------------------------- scene
 

@@ -379,9 +379,26 @@ The cabinet writes the floor in two arms: the opponent install (`0x1E`) stores `
 Above the minimum of `1`, the step depends on what the frames cost. A duel frame's own work is well under a vsync: the [frame runner](../tooling/retail-frame-cost.md#baka-fighter-frames) prices the first rung's duel at `162` hblanks with the vblank interrupt (the arena inside the cabinet arm `55`, the two fighter draws `88`, the combat tick `13`) and the spin's at `135..147`, where the camera turns the arena away. The announcer makes the frames longer.
 Every line goes through the clip player `FUN_8003D53C`, whose CdSync callback polls the drive from interrupt context until the head passes the clip's end sector (the [CD stop watch](battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)), and on PCSX-Redux those polls leave a frame about a third of the CPU. On a console the polls take about a sixteenth of the CPU, and every frame but the select's would hold step `1` *(docs: the battle's stop-watch reading)*. The ring's held maximum extends a slow stretch sixteen frames past its end, which is why the duel opens at step `3`. The measurements are under [case notes](#frame-cost-recordings).
 
-The port applies the same rule (`baka_fighter::pacing::BakaPacer`): `BakaFight::frame` is called every vsync and runs a game tick once the frame before has spanned its vsyncs, on the step the frame before stored. Each tick's work is priced by `pacing::frame_work` off the cabinet state and the special's afterimage passes that draw (a ghost draws its owner's mesh on the depth-cued leaves, about `80` hblanks a pass, and nothing until its lagged cursor reaches the clip's first frame), a line the tick cues opens the polls' window (`BakaPacer::cue_xa`), and the frame costs its work at `3.22` times wherever the window covers it.
+The port applies the same rule (`baka_fighter::pacing::BakaPacer`): `BakaFight::frame` is called every vsync and runs a game tick once the frame before has spanned its vsyncs, on the step the frame before stored. Each tick's work is priced by `pacing::frame_work` off the cabinet state and what it draws besides ([below](#what-a-duel-frame-costs)), a line the tick cues opens the polls' window (`BakaPacer::cue_xa`), and the frame costs its work at `3.22` times wherever the window covers it.
 The polls follow the battle's CD timing (`WorldToggles::battle_cd_timing`): PCSX-Redux's in the films and harnesses, as the films are recorded on it, and a console's in play, where the cabinet holds step `1`. A press between two ticks is held for the next; with the retail pad pipeline (`WorldToggles::immediate_pad` down) the cabinet reads the pad as the frame driver builds it at the end of each frame body (`pacing::FramePad`), so a press lands on the frame after the one whose sample sees it. A held vsync starts no announcer line.
 The cost is that of the cabinet state the frame opened in. Pinned by `pacing::tests` and `baka_fighter::tests::the_secret_tally_runs_a_game_tick_every_fourth_vsync`.
+
+<a id="what-a-duel-frame-costs"></a>
+#### What a duel frame costs
+
+A duel frame costs `166` hblanks under the settled camera and `155` once a special has turned it. The difference is one arena wall. The epilogue draws a wall only when its origin stands past `0x2711` in eye depth (`FUN_801D6D60`, `0x801D6D98`): three of the four under the settled camera, two or three as the spin and a special's glide turn it.
+
+| Drawn on the frame | Hblanks |
+|---|---|
+| An arena wall (`97` primitives, `24285..24940` cycles) | `11` |
+| A ghost of the player's fighter (body `61.5`) | `79..87` |
+| A ghost of the first rung's opponent (body `26`) | `31..36` |
+| The hit's flash and burst, with their ticks | `8` the pair |
+
+A ghost draws nothing until its lagged cursor reaches the clip's first frame. These decide the step around a knockout: a three-wall frame under the polls costs about `535` and holds step `3`, a two-wall one `499` and drops to `2`; one player's ghost over two walls costs `235`, under the `0xF1` that step `1` needs.
+Run on retail's own frames and pad words, the law gives retail's next step on `1944` of `1954` frames of a lost match and `1429` of `1433` of a won one. The rest stand where a line's polls start or stop. *(disassembly + capture: `retail-exec frame-cost --calls` on cabinet states, the ring in the film)*
+
+Under the polls the pad itself is unreliable on PCSX-Redux: they delay the controller exchange, so a button let go can read held for ten vsyncs more and a short tap can be missed, on other vsyncs in each recording of one pad script. The port does not model that.
 
 The opponent install loads its fighter synchronously (`FUN_801D4C50`, PROT `char_index + 0x4B6`), so the state word stands at `0x1E` until the read is done: the Baka Fighter [minigame film](../tooling/minigame-film.md#the-baka-fighter-film) reads `0x1E` for `26` vsyncs on the first rung, where the port ran the arm on the next vsync and reached every later beat of the film that much early *(capture)*. The retail-faithful mode (`WorldToggles::skip_load_holds` off) holds the cabinet in `0x1E` for `OPPONENT_INSTALL_LOAD_VSYNCS` (`26`) through `BakaFight::set_install_load_hold`; the default and the minigames page load at once.
 The film's second and third rungs read `0x1E` for `30` vsyncs each, the head starting from the tally's line, not the attract card's (`NEXT_OPPONENT_INSTALL_LOAD_VSYNCS`) *(capture)*. Pinned by `baka_fighter::tests::the_opponent_install_holds_for_its_load_only_under_retail_holds`.

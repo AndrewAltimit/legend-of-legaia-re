@@ -119,8 +119,19 @@ impl BakaFight {
                 self.chrome_frame.xa = None;
                 return BakaFrameOutcome::default();
             };
+            // The pacer prices the frame all the same, so the film can set
+            // the law's step against retail's.
+            let ran = self.cabinet.state();
+            let out = self.frame_tick(f.edge, f.held, pot, f.step.max(1));
             self.frame_span = f.span;
-            return self.frame_tick(f.edge, f.held, pot, f.step.max(1));
+            let cost = self.price_frame(ran);
+            self.pacer.end_seated_frame(
+                cost,
+                self.step_floor,
+                f.step.clamp(1, 255) as u8,
+                f.span.max(1) as u32,
+            );
+            return out;
         }
         // The opponent install loads its fighter synchronously: under
         // retail's load holds the state word stands at `0x1E` for the read
@@ -209,17 +220,33 @@ impl BakaFight {
     /// cabinet state the frame opened in: the arm that did the frame's work,
     /// whatever state it stored on its way out.
     fn end_frame(&mut self, ran: u32) {
-        if let Some(xa) = self.chrome_frame.xa {
-            self.pacer.cue_xa(xa.dur);
-        }
-        let passes: usize = self.afterimage_frames.iter().map(|(_, f)| f.drawn()).sum();
-        let work = super::pacing::frame_work(ran, passes as u32);
-        let cost = self.pacer.frame_cost(work);
+        let cost = self.price_frame(ran);
         let span = self.pacer.end_frame(cost, self.step_floor);
         if let Some(p) = self.retail_pad.as_mut() {
             p.close(cost, span);
         }
         self.frame_span = span as i32;
+    }
+
+    /// What the frame just run costs, the polls of a line it cued included.
+    fn price_frame(&mut self, ran: u32) -> u32 {
+        if let Some(xa) = self.chrome_frame.xa {
+            self.pacer.cue_xa(xa.dur);
+        }
+        let mut ghosts = [0; 2];
+        for (seat, f) in &self.afterimage_frames {
+            ghosts[*seat & 1] += f.drawn() as u32;
+        }
+        let parts = self.impact.parts().iter();
+        let work = super::pacing::frame_work(
+            ran,
+            super::pacing::FrameExtras {
+                ghosts,
+                walls: self.camera.walls_drawn(),
+                impact_parts: parts.filter(|p| p.draw().is_some()).count() as u32,
+            },
+        );
+        self.pacer.frame_cost(work)
     }
 
     /// The game tick of [`Self::frame`] on the frame's step and its edge
