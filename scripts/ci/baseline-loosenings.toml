@@ -3807,3 +3807,11 @@ changes = [
   ["films/dance_leave/cues/spread", 9, 11],
   ["films/dance_leave/track/spread", 3, 5],
 ]
+
+[[loosening]]
+file = "scripts/ci/played-sound-baseline.json"
+reason = "Hundredths of a decibel on the mean of a whole film, which the set's own check allows 0.3 dB. credits measures 0.03 to 0.05 over nine builds of the engine, with every second inside its bound on all of them. levelup_field already measures 0.07 on the engine built before the first code change of this range, where 0.897 of its seconds fit against the 0.862 recorded, so the mean is taken over other matches."
+changes = [
+  ["films/credits/level", 0.03, 0.04],
+  ["films/levelup_field/level", 0.04, 0.06],
+]

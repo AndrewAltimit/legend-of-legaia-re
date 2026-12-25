@@ -470,6 +470,11 @@
       "differing": 0,
       "total": 132
     },
+    "battle_map01_gomboo_approach_m005_070907": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
+    },
     "battle_map01_gomboo_steal_mid_cast": {
       "alike": 135,
       "differing": 0,
@@ -965,6 +970,11 @@
       "differing": 0,
       "total": 138
     },
+    "battle_town0d_tetsu_approach_m175_070908070a0a090908": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
     "battle_tunnela_mad_bird_power_up_mid_cast": {
       "alike": 139,
       "differing": 0,
@@ -1227,6 +1237,11 @@
       "differing": 0,
       "total": 103
     },
+    "dolk_room_100_52": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
     "doman_arrival_from_korb2": {
       "alike": 100,
       "differing": 16,
@@ -1297,10 +1312,20 @@
       "differing": 0,
       "total": 124
     },
+    "jouine_room_49_64": {
+      "alike": 124,
+      "differing": 0,
+      "total": 124
+    },
     "juui1_vortex_entry": {
       "alike": 102,
       "differing": 0,
       "total": 102
+    },
+    "juui2_room_arrival": {
+      "alike": 100,
+      "differing": 0,
+      "total": 100
     },
     "keikoku_chest_open": {
       "alike": 100,
@@ -1391,6 +1416,11 @@
       "alike": 114,
       "differing": 0,
       "total": 114
+    },
+    "opstati_room_arrival": {
+      "alike": 100,
+      "differing": 0,
+      "total": 100
     },
     "rayman2_field_door_hop": {
       "alike": 109,

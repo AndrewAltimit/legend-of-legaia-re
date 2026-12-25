@@ -318,7 +318,14 @@ fn load_commit_session() -> Result<(legaia_engine_menus::save_select::SaveSelect
         left: true,
         ..Default::default()
     };
-    for input in [cross, SelectInput::default(), cross, left, cross] {
+    for input in [cross, SelectInput::default(), cross] {
+        select.tick(input);
+    }
+    // The Yes / No box reads no pad until its slide is over.
+    while select.confirm_sliding() {
+        select.tick(SelectInput::default());
+    }
+    for input in [left, cross] {
         select.tick(input);
     }
     anyhow::ensure!(
@@ -1139,5 +1146,19 @@ pub(super) fn sample_engine(
         npc_facings,
         npc_seated_facings,
         npc_rows,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Continue's presses take the Load to its read beat, the question's
+    /// slide waited out, and the result line comes up behind it.
+    #[test]
+    fn a_continue_reaches_the_loads_read_beat() {
+        let (select, to_result) = load_commit_session().expect("the Load commits");
+        assert_eq!(select.committing_work(), Some(true));
+        assert!(to_result > 0);
     }
 }

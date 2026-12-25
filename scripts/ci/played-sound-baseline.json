@@ -2,12 +2,12 @@
   "films": {
     "baka": {
       "within": 0.759,
-      "level": 0.04,
+      "level": 0.03,
       "missing": 0,
       "extra": 0,
       "clipped": [
         71,
-        852
+        815
       ],
       "recording": "dade7ee9b0a5"
     },
@@ -24,7 +24,7 @@
     },
     "credits": {
       "within": 1.0,
-      "level": 0.03,
+      "level": 0.04,
       "missing": 0,
       "extra": 0,
       "clipped": [
@@ -32,6 +32,17 @@
         0
       ],
       "recording": "e61d52783b21"
+    },
+    "credits_full": {
+      "within": 1.0,
+      "level": 0.04,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "3b4ccb6aaf84"
     },
     "dome": {
       "within": 0.58,
@@ -43,6 +54,17 @@
         1856
       ],
       "recording": "b002091d5e81"
+    },
+    "ending_banner": {
+      "within": 1.0,
+      "level": 0.04,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "a64f301dd518"
     },
     "fishing": {
       "within": 0.931,
@@ -99,9 +121,20 @@
       ],
       "recording": "76787390c7f8"
     },
+    "levelup_banner": {
+      "within": 1.0,
+      "level": 0.07,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "d462e653de03"
+    },
     "levelup_field": {
-      "within": 0.862,
-      "level": 0.04,
+      "within": 0.897,
+      "level": 0.06,
       "missing": 0,
       "extra": 0,
       "clipped": [
@@ -132,6 +165,39 @@
       ],
       "recording": "d01dd82244c9"
     },
+    "menu_equip": {
+      "within": 1.0,
+      "level": -0.06,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "8e5c403367bb"
+    },
+    "menu_options": {
+      "within": 1.0,
+      "level": -0.12,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "ff36d93bea79"
+    },
+    "opening": {
+      "within": 0.961,
+      "level": 0.06,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "e57df1616472"
+    },
     "party_fight": {
       "within": 0.636,
       "level": 0.35,
@@ -144,8 +210,8 @@
       "recording": "5f86e0a3a711"
     },
     "ravine_in": {
-      "within": 0.977,
-      "level": 0.1,
+      "within": 1.0,
+      "level": 0.09,
       "missing": 0,
       "extra": 0,
       "clipped": [
@@ -189,7 +255,7 @@
     },
     "town_to_map": {
       "within": 1.0,
-      "level": -0.02,
+      "level": 0.01,
       "missing": 0,
       "extra": 0,
       "clipped": [
@@ -197,6 +263,17 @@
         0
       ],
       "recording": "cf3ca3ec4420"
+    },
+    "voiced_zeto": {
+      "within": 1.0,
+      "level": -0.1,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        18,
+        28
+      ],
+      "recording": "c040b4220654"
     }
   }
 }
