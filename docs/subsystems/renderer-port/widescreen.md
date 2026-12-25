@@ -322,6 +322,13 @@ bands past a fifth of the way to the rim (`DISC_BAND`) are carried on instead, i
 rim's colour. A disc that falls off to black at the rim, or has no bands, ends where
 the game ends it. Both hosts take the copy from the same function.
 
+A plane square to the lens recedes toward the sides of a wide view, where the battle
+stage's shell curves in. At 21:9 the shell's foot stood in front of Swordie's wash as
+a dark wedge at the right edge. The faces of a frame's one carried sheet that lie
+outside the 4:3 picture therefore come nearer (`effect_draws::bring_margin_faces_nearer`),
+each whole and along its own view rays, so they cover the same pixels. Sheets that
+share a plane, as Iota's do, keep it.
+
 **Swordie's split sheet.** The cast opens on two opaque grey panels that cut the
 320x224 picture along a slash and fall apart. A wide view showed the battlefield
 beside them, and any clean view showed it on the sixteen lines below them.

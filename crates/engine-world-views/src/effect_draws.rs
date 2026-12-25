@@ -1177,16 +1177,22 @@ pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen
     if widen <= 1.0 {
         return;
     }
-    for n in draws.kind4.iter_mut().filter(|n| n.gte.is_none()) {
-        let model = n.model;
-        let eye = |p: [f32; 3]| {
+    let to_eye = |model: [f32; 16]| {
+        move |p: [f32; 3]| {
             cam.eye_point(
                 std::array::from_fn(|i| {
                     model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
                 }),
                 true,
             )
-        };
+        }
+    };
+    let mut carried = Vec::new();
+    for (i, n) in draws.kind4.iter_mut().enumerate() {
+        if n.gte.is_some() {
+            continue;
+        }
+        let eye = to_eye(n.model);
         if is_screen_wash(&n.mesh, eye) {
             let count = n.mesh.positions.len() as f32;
             let centre: [f32; 3] =
@@ -1196,8 +1202,77 @@ pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen
             for p in &mut n.mesh.positions {
                 *p = std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * grow);
             }
-        } else {
-            carry_ring_past_rim(&mut n.mesh, eye, widen);
+        } else if carry_ring_past_rim(&mut n.mesh, eye, widen) {
+            carried.push(i);
+        }
+    }
+    // Sheets that share a plane keep it: their faces would cross.
+    if let [i] = carried[..] {
+        let n = &mut draws.kind4[i];
+        let eye = to_eye(n.model);
+        bring_margin_faces_nearer(&mut n.mesh, eye);
+    }
+}
+
+/// Bring the faces of a flat sheet that lie outside the 4:3 picture as near as
+/// its corners are far from the eye.
+///
+/// A plane square to the lens recedes toward the sides of a wide view while the
+/// battle stage's shell curves in: at 21:9 the shell's foot stood in front of
+/// Swordie's wash as a dark wedge at the right edge. Each face moves whole,
+/// along its own view rays, so it covers the same pixels with the same texels.
+fn bring_margin_faces_nearer(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    eye: impl Fn([f32; 3]) -> [f32; 3],
+) {
+    use glam::{Mat3, Vec3};
+    let Some(at) = square_to_lens(mesh, &eye) else {
+        return;
+    };
+    let origin = Vec3::from(eye([0.0; 3]));
+    let axis = |k: usize| {
+        let mut p = [0.0; 3];
+        p[k] = 1.0;
+        Vec3::from(eye(p)) - origin
+    };
+    let m = Mat3::from_cols(axis(0), axis(1), axis(2));
+    if m.determinant() == 0.0 {
+        return;
+    }
+    // The lens in the mesh's own frame.
+    let lens = m.inverse() * -origin;
+    // A face is the triangles that share corners: `face[i]` is the lowest
+    // corner of `i`'s.
+    let mut face: Vec<usize> = (0..at.len()).collect();
+    loop {
+        let mut moved = false;
+        for t in mesh.indices.as_chunks::<3>().0 {
+            let t = t.map(|i| i as usize);
+            let low = t.map(|i| face[i]).into_iter().min().unwrap_or(0);
+            for i in t {
+                moved |= face[i] != low;
+                face[i] = low;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    let mut boxes = std::collections::HashMap::new();
+    for (p, f) in at.iter().zip(&face) {
+        let b = boxes.entry(*f).or_insert([*p, *p]);
+        for k in 0..2 {
+            (b[0][k], b[1][k]) = (b[0][k].min(p[k]), b[1][k].max(p[k]));
+        }
+    }
+    let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+    let corner = h.hypot(160.0f32.hypot(120.0));
+    for (p, f) in mesh.positions.iter_mut().zip(&face) {
+        let [min, max] = boxes[f];
+        if max[0] < -160.0 || min[0] > 160.0 || max[1] < -120.0 || min[1] > 120.0 {
+            let far = |k: usize| min[k].abs().max(max[k].abs());
+            let share = corner / h.hypot(far(0).hypot(far(1))).max(corner);
+            *p = lens.lerp(Vec3::from(*p), share).into();
         }
     }
 }
@@ -1267,19 +1342,19 @@ const DISC_BAND: f32 = 0.2;
 /// rim stand in for the wall.
 ///
 /// Only a rim that is lit and stands round the picture is taken. Anything
-/// smaller has an edge the game shows.
+/// smaller has an edge the game shows. Returns whether the mesh was taken.
 fn carry_ring_past_rim(
     mesh: &mut legaia_tmd::mesh::VramMesh,
     eye: impl Fn([f32; 3]) -> [f32; 3],
     widen: f32,
-) {
+) -> bool {
     let Some(at) = square_to_lens(mesh, eye) else {
-        return;
+        return false;
     };
     let lit = mesh.colors.iter().flatten().copied().max().unwrap_or(0);
     let spans = |k: usize, by: f32| at.iter().any(|p| p[k] < -by) && at.iter().any(|p| p[k] > by);
     if lit < 0x10 || !spans(0, 160.0) || !spans(1, 112.0) {
-        return;
+        return false;
     }
     let mut rim = lit_rim(mesh, lit - lit / 4);
     // A disc may fall off toward its rim, and still ends in a visible edge.
@@ -1288,7 +1363,7 @@ fn carry_ring_past_rim(
         rim = lit_rim(mesh, 0x10.max(lit / 3));
     }
     if rim.len() < 6 {
-        return;
+        return false;
     }
     // Every side counts each of its two corners, and so does its neighbour.
     let count = 2.0 * rim.len() as f32;
@@ -1313,7 +1388,7 @@ fn carry_ring_past_rim(
         })
         .sum();
     if (turned - std::f32::consts::TAU).abs() > 0.5 {
-        return;
+        return false;
     }
     // How far out a point stands, `1` on the rim: `p = u a + v b` on the side
     // `a..b` it lies toward, and that side's line is `u + v = 1`.
@@ -1338,7 +1413,7 @@ fn carry_ring_past_rim(
         .iter()
         .any(|c| outward([c[0] * 140.0, c[1] * 105.0]) > 1.0)
     {
-        return;
+        return false;
     }
     let out: Vec<f32> = at.iter().map(|&p| outward(p)).collect();
     let rim_colour = mesh.colors[rim[0][0]];
@@ -1349,7 +1424,7 @@ fn carry_ring_past_rim(
     // Gilium) `0.82..=0.94`.
     let disc = hole < 0.1;
     if hole >= 0.78 || (falls_off && !disc) {
-        return;
+        return false;
     }
     let (faces, _) = mesh.indices.as_chunks::<3>();
     let mut faces = faces.to_vec();
@@ -1362,7 +1437,7 @@ fn carry_ring_past_rim(
     };
     // A plain fan has only its hub inside the rim.
     if hole > 0.9 {
-        return;
+        return false;
     }
     // The copy ends just past the wide picture's corners. Carried further, a
     // side of a hexagon stands over 512 lines tall, and the renderer drops a
@@ -1390,6 +1465,7 @@ fn carry_ring_past_rim(
         let [a, b, c] = t.map(|i| i + base);
         mesh.indices.extend([a, c, b]);
     }
+    true
 }
 
 /// Whether `mesh` is one flat colour, square to the lens, over every corner of
@@ -2089,6 +2165,37 @@ mod tests {
         for w in depth.windows(2) {
             assert!(w[0] - w[1] > 6.0 / 16_777_216.0, "{depth:?}");
         }
+    }
+
+    /// A sheet's faces in the margins come nearer whole and keep their pixels;
+    /// one that reaches into the 4:3 picture stays.
+    #[test]
+    fn margin_faces_come_nearer_on_their_pixels() {
+        let was = [
+            [100.0, 0.0, 0.0],
+            [250.0, 90.0, 0.0],
+            [250.0, -90.0, 0.0],
+            [220.0, 0.0, 0.0],
+            [290.0, 90.0, 0.0],
+            [290.0, -90.0, 0.0],
+        ];
+        let mut mesh = legaia_tmd::mesh::VramMesh {
+            positions: was.to_vec(),
+            indices: (0..6).collect(),
+            ..Default::default()
+        };
+        // Drawn at 40 times the size, 40 times the plate distance off.
+        let eye = |p: [f32; 3]| [p[0] * 40.0, -p[1] * 40.0, (p[2] + 256.0) * 40.0];
+        bring_margin_faces_nearer(&mut mesh, eye);
+        for (n, w) in mesh.positions.iter().zip(&was) {
+            let (n, w) = (eye(*n), eye(*w));
+            assert!((n[0] / n[2] - w[0] / w[2]).abs() < 1e-5, "{n:?} {w:?}");
+            assert!((n[1] / n[2] - w[1] / w[2]).abs() < 1e-5, "{n:?} {w:?}");
+        }
+        assert_eq!(mesh.positions[..3], was[..3]);
+        let z: Vec<f32> = mesh.positions[3..].iter().map(|p| eye(*p)[2]).collect();
+        assert!(z.iter().all(|v| (v - z[0]).abs() < 0.1), "{z:?}");
+        assert!(z[0] < 256.0 * 40.0 * 0.9, "{z:?}");
     }
 
     /// The far quads go, the near quad and every triangle stay.
