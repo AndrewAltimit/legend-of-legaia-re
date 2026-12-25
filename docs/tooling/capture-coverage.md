@@ -294,6 +294,10 @@ door.
 - A door that does not carry a player standing on it is walked into from each
   side, with a press. What still refuses him tests a story flag or needs a real
   approach, and `rooms.log` names it `REFUSED`.
+- For a scene no save stands in, `LEGAIA_FOLLOW=1` follows a door out of another
+  scene and saves where it lands. That state then starts the sweep of the new
+  scene. It keeps the first save's story flags, so the arrival may be earlier or
+  later in the story than any real visit.
 - A capture whose screen is still black scores no picture. It covers nothing.
 - Runs may take `--turbo`. A still needs no frame timing.
 

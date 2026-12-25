@@ -18,6 +18,14 @@
 --      LEGAIA_DOORS   `name:src_x:src_z:land_x:land_z;...` in world units
 --      LEGAIA_SETTLE  vsyncs of free field after the landing (default 120)
 --      LEGAIA_BESIDE  vsyncs beside the door before it (default 60)
+--      LEGAIA_FOLLOW=1  a door that leaves the scene is followed, and the state
+--                     is saved where it lands in the other one (its landing in
+--                     LEGAIA_DOORS is then not read): a start state for a scene
+--                     no save stands in
+--      LEGAIA_INTO=name:index:x:z:dir  with LEGAIA_FOLLOW, the followed door's
+--                     op `0x3F` is given this destination before it runs. The
+--                     name must be as long as the door's own. Take the five
+--                     from a real door into that scene, flag-gated or not.
 --      LEGAIA_DISPLAYED_SIDECAR=1 for the sidecars, whose breakpoints need the
 --                     interpreter (no --fast)
 --
@@ -38,7 +46,8 @@ local OUT = env.getenv("LEGAIA_OUT_DIR", ".")
 local SETTLE = tonumber(env.getenv("LEGAIA_SETTLE", "120"))
 local BESIDE = tonumber(env.getenv("LEGAIA_BESIDE", "60"))
 local HOLD, WALK = 60, 24 -- vsyncs on the door, and per side and pad line
-local GIVE_UP = 1500 -- vsyncs an arrival may take to hand the field back
+local FOLLOW = env.getenv("LEGAIA_FOLLOW", "") == "1"
+local GIVE_UP = FOLLOW and 6000 or 1500 -- vsyncs an arrival may take to hand the field back
 
 local doors = {}
 for n, a, b, c, d in string.gmatch(env.getenv("LEGAIA_DOORS", ""), "([%w_]+):(%-?%d+):(%-?%d+):(%-?%d+):(%-?%d+)") do
@@ -91,6 +100,23 @@ local function beside(d)
     end
     return d.x + 128, d.z
 end
+-- The door op `0x3F [u16 index][u8 len][name][x][z][dir]`, in the live bytecode.
+-- REF: FUN_801DE840
+local into = { string.match(env.getenv("LEGAIA_INTO", ""), "^(%w+):(%d+):(%d+):(%d+):(%d+)$") }
+-- Held in a global: a breakpoint only a dead local names is collected.
+PROBE_LISTENER_ANCHORS = PROBE_LISTENER_ANCHORS or {}
+PROBE_LISTENER_ANCHORS[1] = into[1] and PCSX.addBreakpoint(0x801DE840, "Exec", 4, "room_sweep_into", function()
+    local r = PCSX.getRegisters().GPR.n
+    local at = (tonumber(r.a0) or 0) % 0x100000000 + (tonumber(r.a1) or 0) % 0x100000000
+    if not ok_ptr(at) then return end
+    local op = mem.read_u8(at) or 0
+    if op % 0x80 ~= 0x3F then return end
+    at = at + (op >= 0x80 and 2 or 1)
+    if mem.read_u8(at + 2) ~= #into[1] then return end
+    mem.write_u16(at, tonumber(into[2]))
+    for i = 1, #into[1] do mem.write_u8(at + 2 + i, string.byte(into[1], i)) end
+    for i = 1, 3 do mem.write_u8(at + 2 + #into[1] + i, tonumber(into[2 + i])) end
+end)
 local held = nil
 local function hold(b)
     if held and held ~= b then pad.release(held) end
@@ -123,11 +149,12 @@ local function on_vsync()
     home = home or scene()
     local d = doors[at]
     local p, x, z = player()
-    if scene() ~= home then log("LEFT " .. d.name .. " to " .. scene()); next_door(); return end
+    local left = scene() ~= home
+    if left and not FOLLOW then log("LEFT " .. d.name .. " to " .. scene()); next_door(); return end
     if v > GIVE_UP then log("STUCK " .. d.name); next_door(); return end
     if not p then return end
     if not landed then
-        if math.abs(x - d.lx) < 200 and math.abs(z - d.lz) < 200 and v > 6 then
+        if left or (not FOLLOW and math.abs(x - d.lx) < 200 and math.abs(z - d.lz) < 200 and v > 6) then
             landed = v
             hold(nil)
             pad.release(CROSS)
@@ -161,10 +188,9 @@ local function on_vsync()
     free = free + 1
     if free >= SETTLE then
         sstate.save(OUT .. "/" .. d.name .. ".rawsstate")
-        log(string.format("SAVED %s player=(%d,%d) after %d vsyncs", d.name, x, z, v))
+        log(string.format("SAVED %s in %s player=(%d,%d) after %d vsyncs", d.name, scene(), x, z, v))
         next_door()
     end
 end
 
-PROBE_LISTENER_ANCHORS = PROBE_LISTENER_ANCHORS or {}
 PROBE_LISTENER_ANCHORS[#PROBE_LISTENER_ANCHORS + 1] = PCSX.Events.createEventListener("GPU::Vsync", on_vsync)
