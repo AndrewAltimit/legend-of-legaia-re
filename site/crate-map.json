@@ -914,6 +914,7 @@
     "mix_pump",
     "note_trace",
     "pcm_bus",
+    "score_clock",
     "seq_calc",
     "seq_events",
     "seq_slots",

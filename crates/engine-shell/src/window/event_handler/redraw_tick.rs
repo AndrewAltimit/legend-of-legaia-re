@@ -12,12 +12,22 @@ use legaia_engine_session::TickOwner;
 /// short black does.
 const CAST_SKIP_FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
 
+/// The most wall time one redraw hands the stepper, which keeps less.
+pub(in crate::window) const FRAME_TIME_MAX_MS: u64 = 100;
+
 impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
     /// windowed movie first.
     pub(in crate::window) fn run_frame_ticks(&mut self) {
-        let dt = self.win.advance_tick(100);
+        let dt = self.win.advance_tick(FRAME_TIME_MAX_MS);
+        self.run_frame_after(dt);
+    }
+
+    /// [`Self::run_frame_ticks`] on a frame `dt` after the last one, which a
+    /// headless window hands in (`HeadlessPlayWindow::frame_after`). Returns
+    /// the ticks it ran.
+    pub(in crate::window) fn run_frame_after(&mut self, dt: std::time::Duration) -> u32 {
         // The shared frame-step rule (`frame_step::SimStepper`): whole 1/60 s
         // ticks, at most four a frame, and a backlog past four dropped rather
         // than carried - the browser page drains through the same kernel.
@@ -29,6 +39,13 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        // The score keeps step with the ticks, whatever they are spent on: a
+        // menu, a panel or a movie holds the world and not the music.
+        if self.screenshot.is_none()
+            && let Some(out) = self.session.audio.as_ref()
+        {
+            out.follow_game(ticks, true);
+        }
         if let Some(line) = self.pacing.frame(ticks, self.sim_stepper.locked_quantum()) {
             log::debug!("{line}");
         }
@@ -50,6 +67,50 @@ impl PlayWindowApp {
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
         if let Some(gp) = self.gamepad.as_mut() {
             gp.set_rumble(self.session.rumble_frame());
+        }
+        ticks
+    }
+
+    /// The window got (`true`) or lost the keyboard focus.
+    ///
+    /// Losing focus drops every held key, as the browser page's `blur`
+    /// handler does: the release of a key held while the window lost focus
+    /// never arrives here, so the player kept walking into a wall until the
+    /// key was pressed and released again. The controller is forgotten too
+    /// (`StandardGamepad::reset`, the page's `legaiaResetGamepad`): a button
+    /// still held re-enters on the next poll as a fresh press, not a stuck
+    /// one.
+    pub(in crate::window) fn focus_changed(&mut self, focused: bool) {
+        if focused {
+            if std::mem::take(&mut self.focus_paused) {
+                self.hold_audio_for_focus(false);
+                self.show_notice("Resumed".to_string());
+            }
+            return;
+        }
+        // *Pause when not focused*: hold the world until the player is back.
+        // Never under a scripted run (it counts ticks to its frame) or in a
+        // room (the peers wait on this machine).
+        if super::focus_loss_pauses(
+            self.options_state.pause_on_focus_loss,
+            self.scripted_run(),
+            self.netplay.is_some(),
+        ) {
+            self.focus_paused = true;
+            self.hold_audio_for_focus(true);
+        }
+        let prev = self.pad | self.gamepad_held;
+        self.pad = 0;
+        self.keys_down.clear();
+        self.gamepad_held = 0;
+        if let Some(gp) = self.gamepad.as_mut() {
+            gp.reset();
+        }
+        self.pad_taps.clear();
+        if prev != 0
+            && let Some(log) = self.record_log.as_mut()
+        {
+            log.record_transition(self.session.frames, 0);
         }
     }
 

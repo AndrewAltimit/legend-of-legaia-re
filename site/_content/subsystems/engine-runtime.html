@@ -89,7 +89,7 @@
     <figcaption>The host runs the top row. The engine supplies the rules in it and everything in the band. A display frame on which the drain returns no tick redraws the previous tick's state.</figcaption>
   </figure>
   <ol class="seq">
-    <li><p><strong>Drain wall time into ticks.</strong> The host hands <code>SimStepper::drain</code> the wall time since its previous display frame. The stepper returns the whole 1/60 s ticks that have elapsed and carries the remainder, so a 120 or 144 Hz display runs the world at retail speed and a 30 Hz one runs two ticks a frame.</p>
+    <li><p><strong>Drain wall time into ticks.</strong> The host hands <code>SimStepper::drain</code> the wall time since its previous display frame. The stepper returns the whole 1/60 s ticks that have elapsed and carries the remainder, so a 120 or 144 Hz display runs the world at retail speed and a 30 Hz one runs two ticks a frame. A display within 2 % of a whole multiple or divisor of 60 Hz runs a fixed count a frame, so motion stays even; the game then plays at the display's pace, and <a href="audio-internals.html#engine-score-clock">the score's tempo follows it</a>.</p>
     <p>It returns at most four ticks a frame (<code>MAX_BACKLOG_TICKS</code>), and a backlog past four is dropped. A stall (a hidden tab, a shader compile, a debugger break) therefore costs wall time and does not come back as a burst of catch-up ticks. This is the closest a host can come to retail's slowdown.</p></li>
     <li><p><strong>Before each tick, publish the camera.</strong> <code>camera_before_world_tick</code> publishes the compass azimuth that the d-pad remap reads, before the tick that reads it. A host whose heading the engine camera cannot know (VR first-person gaze, the page's debug orbit) passes its own.</p></li>
     <li><p><strong>Tick the world.</strong> <code>SceneHost::tick</code> calls <code>World::tick</code>, which runs <a href="#what-a-tick-does">the effect pool, the move-VM pass and the mode&rsquo;s top-level VM</a>.</p></li>
@@ -102,7 +102,7 @@
   <table class="stack">
     <thead><tr><th>Rule</th><th>Kernel</th><th>What it pins</th></tr></thead>
     <tbody>
-      <tr><td>Ticks per display frame</td><td><code>SimStepper::drain</code></td><td>Whole 1/60 s ticks with the remainder carried, at most four a frame; a backlog past four is dropped, not carried.</td></tr>
+      <tr><td>Ticks per display frame</td><td><code>SimStepper::drain</code></td><td>Whole 1/60 s ticks with the remainder carried, at most four a frame; a backlog past four is dropped, not carried. A display within 2 % of a whole divisor or multiple of 60 Hz runs a fixed count a frame.</td></tr>
       <tr><td>Camera around the world tick</td><td><code>camera_before_world_tick</code> / <code>camera_after_world_tick</code></td><td>The compass azimuth the d-pad remap reads is published before the tick that reads it; op-<code>0x45</code> routing, the globals advance and the scene-entry reset (<code>FUN_80025C24</code>) follow it.</td></tr>
       <tr><td>Move-VM strips on screen</td><td><code>MoveVmGlobals::strip_frame</code></td><td>The latest tick&rsquo;s <code>0x2C</code> strips, held across idle redraws and replaced when the next tick starts.</td></tr>
     </tbody>

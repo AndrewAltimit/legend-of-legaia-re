@@ -296,6 +296,9 @@
     <li>A track whose header tempo is its only tempo plays at the header's <em>rounded</em> BPM, where a tempo meta truncates.</li>
     <li>The SEQ header tempo is a 240 BPM placeholder overridden by the first body tempo event, which carries no MIDI length byte; mis-parsing it pins playback ~3x fast (<a href="../formats/seq.html">seq</a>).</li>
   </ul>
+  <h3 id="engine-score-clock">Keeping step with the game</h3>
+  <p>Retail clocks the score and the game off one vsync. On a modern machine the score runs on the sound device and the game on the display, and the two part on a display that is not quite 60 Hz or after a frame that blocks. Both hosts report each display frame's ticks (<code>AudioSink::follow_game</code>), and past 0.03 s of distance the score's tempo moves by at most 3 % until it is closed. Pitch, voices and CD clips do not change. At 59 and 61 Hz the score stays within 0.07 s of the game over ten minutes, where an uncorrected one ends 8 to 9 s away.</p>
+  <p>When the window's frames stop for half a second its sound waits for the next one. A session started with no sound device keeps trying to open one, and the sound comes in where the score stands.</p>
   <h3 id="engine-xa">CD audio</h3>
   <p>Voice lines, announcer lines and movie audio reach the mix through the SPU&rsquo;s CD input and use no voice. The game sets that input's volume: one step under full scale while a line plays, muted between lines.</p>
   <p>The CD input&rsquo;s own reverb send is off everywhere except the Baka Fighter duel and the Muscle Dome hub. Their overlays turn it on at entry and off as a dome fight starts or the minigame exits, so the announcer has reverb and the fight does not. The port follows the same switch.</p>
