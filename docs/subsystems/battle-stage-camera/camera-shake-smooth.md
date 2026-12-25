@@ -117,11 +117,19 @@ notes](case-notes.md#art-end-jitter).
 ### Cuts and placements
 
 - A cut draws its landing at once: a change of camera owner (the phase camera, a stage module's
-  camera), or a step of `480` angle units, `1800` TR units or `480` focus units in one frame
-  (`present::CUT_*`). A cut lands every body with the camera, pose and all, and every effect node:
+  camera), a formation recentre, or a change of shot. Retail moves the camera with one routine,
+  the walker `FUN_8002149C`, over the tween `FUN_801D829C` built: a cut is a tween that lands on
+  its first pass, a glide one that leaves the rest of its way to go. `present::is_shot_change`
+  therefore reads what the tween has left (`BattleCamera::tween_end`) beside the step's size. A cut
+  lands every body with the camera, pose and all, and every effect node:
   the new shot opens on the bodies where they stand, with what rides them.
-- A step under those sizes glides. The sizes come from retail's camera recordings ([case
-  notes](case-notes.md#cut-sizes)).
+- A step of `480` angle units, `1800` TR units or `480` focus units (`present::CUT_*`) is a cut
+  unless the tween still runs the same way for at least a quarter of the step: the camera's return
+  from a wide summon shot opens on steps of `3900` TR units and glides.
+- A step from half that size (`256`, `900`, `240`; `present::LANDED_CUT_*`) is a cut when it lands
+  its tween and does not carry on the step before it. Anything smaller glides. A stage module's
+  camera has no tween to read and goes by size alone. The sizes come from retail's camera
+  recordings ([case notes](case-notes.md#cut-sizes)).
 - A body moved `1024` units or turned `1024` in a frame was placed, not moved, and lands, pose and
   all; so does a body with any part that moved `512` units, root and pose together. The first
   frames of a battle draw live.

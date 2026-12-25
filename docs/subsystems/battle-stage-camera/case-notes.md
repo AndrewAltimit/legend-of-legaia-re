@@ -223,12 +223,15 @@ jittering.
 
 ### Cut sizes
 
-Across the film sets the ease-out's opening steps run under about `450` angle units, and the cast
-modules' cuts from `512` up. Of `133` retail steps between half and all of the cut size, `122`
-carry on as a glide on the next pass (same direction, at least a third the length); in arts fights
-the engine's own such steps are all ease-out openings or a linear walk's steps, none a jump to a
-camera at rest. The `11` retail steps that stop dead after them cannot be told from a glide's
-first step on the pass they are drawn, so they glide for a frame.
+Size alone does not tell a cut from a glide. The recordings carry the walker's increments and
+endpoints beside the pose, so each step can be read against its own tween. Over the `26000` pose
+changes of `233` recordings, `50` steps past the cut size are a tween's own (the increment times
+the frame step) with the rest of the way still to go, `87` land on their endpoint and the rest are
+stores no tween made. The first kind is the opening of a glide: the return from spell `0x82`'s wide
+shot opens on TR steps of `3910` and `3908`, and Lightning Storm's attack shot on one of `2552`.
+Under the size, four steps land at once and are cuts: Lightning Storm's turn of `460`, two of
+`256` in spell `0x82` and a pull-in of `1349` in spell `0x83`. The engine's tweens sort its own
+steps the same way on those films. Grade `disassembly` (the walker and the builder) + `capture`.
 
 Drawn on the line, the formation slid across the floor for a frame while the camera stepped on the
 line between two focuses `800` units apart; landing the bodies alone drew the new ground under the

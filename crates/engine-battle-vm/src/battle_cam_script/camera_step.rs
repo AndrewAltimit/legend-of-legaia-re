@@ -758,6 +758,23 @@ impl BattleCamera {
         self.glides.front().map_or(self.pose, |g| g.target)
     }
 
+    /// The endpoint of the tween still walking the camera (`FUN_801D829C`'s
+    /// table under the walker `FUN_8002149C`), a module's shot ahead of the
+    /// framing's own; `None` once it has landed. A yaw the tween does not
+    /// drive reads as the live one.
+    pub fn tween_end(&self) -> Option<BattleCamPose> {
+        let g = self
+            .module_glide
+            .as_ref()
+            .or_else(|| self.glides.front())
+            .filter(|g| !g.landed())?;
+        let mut end = g.target;
+        if !g.yaw_glides {
+            end.yaw = self.pose.yaw;
+        }
+        Some(end)
+    }
+
     /// Phase-align the idle orbit's clock: set the free-running azimuth to
     /// `yaw` (12-bit units). Applies only where the orbit owns yaw - the
     /// [`BattleCamPhase::Menu`] far framing with no yaw glide in flight - and
