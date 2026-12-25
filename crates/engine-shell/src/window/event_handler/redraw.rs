@@ -496,6 +496,10 @@ impl PlayWindowApp {
             self.run_film_hook();
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
+            if self.session.host.world.cutscene_narration_active() {
+                static TEXT: std::sync::Once = std::sync::Once::new();
+                TEXT.call_once(|| legaia_engine_render::profile::startup("opening: first text"));
+            }
             if matches!(self.boot_ui, BootUiState::RunRules) {
                 static RULES: std::sync::Once = std::sync::Once::new();
                 RULES.call_once(|| {

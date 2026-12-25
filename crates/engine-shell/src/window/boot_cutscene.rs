@@ -586,6 +586,12 @@ impl PlayWindowApp {
             }
             BootUiState::RunRules => {
                 use legaia_engine_session::run_rules::{RunRulesStep, step_run_rules_screen};
+                if raw_pressed != 0 {
+                    static TAKEN: std::sync::Once = std::sync::Once::new();
+                    TAKEN.call_once(|| {
+                        legaia_engine_render::profile::startup("rules screen: first press")
+                    });
+                }
                 match step_run_rules_screen(&mut self.session.host.world, raw_pressed, self.pad) {
                     RunRulesStep::Running => {}
                     RunRulesStep::Cancelled => self.reopen_title(),
