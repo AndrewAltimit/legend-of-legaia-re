@@ -117,6 +117,83 @@ mod tests {
         assert!(refused(&PACK.replace("Feuille", "")).contains("nothing in it"));
     }
 
+    /// A pack that nests or repeats itself without end is refused, soon.
+    #[test]
+    fn a_pack_made_to_run_away_is_refused() {
+        let deep = format!("format: {}", "[".repeat(200_000));
+        let mut bomb = String::from("a0: &a0 ['x','x','x','x','x','x','x','x','x']\n");
+        for i in 1..12 {
+            let refs = vec![format!("*a{}", i - 1); 9].join(",");
+            bomb.push_str(&format!("a{i}: &a{i} [{refs}]\n"));
+        }
+        for yaml in [deep, bomb.clone(), format!("{PACK}{bomb}")] {
+            assert!(translated_disc_core(Vec::new(), &yaml).is_err());
+        }
+    }
+
+    /// Disc-gated: a pack whose keys and budgets name places the disc does
+    /// not have leaves their lines out, and writes nothing.
+    #[test]
+    fn keys_that_name_no_place_are_left_out() {
+        let Some(p) = std::env::var_os("LEGAIA_DISC_BIN").filter(|v| !v.is_empty()) else {
+            eprintln!("[skip] LEGAIA_DISC_BIN not set");
+            return;
+        };
+        let own = std::fs::read(p).unwrap();
+        let mut keys = Vec::new();
+        for at in [
+            "0x0",
+            "0x1",
+            "0x80000000",
+            "0x8007fffe",
+            "0xffffffff",
+            "0xffffffffffffffff",
+            "-1",
+            "",
+        ] {
+            for of in [
+                "scus:str",
+                "scus:cell",
+                "scus:party",
+                "ui:899",
+                "ui:99999",
+                "ui:18446744073709551615",
+                "man:4",
+                "man:0",
+                "man:99999",
+                "raw:4",
+                "raw:99999",
+                "raw:18446744073709551615",
+                "mon",
+            ] {
+                keys.push(format!("{of}:{at}"));
+            }
+        }
+        for budget in ["0", "1", "15", "4294967295"] {
+            let mut yaml = String::from(
+                "format: 'legaia-text-pack-v1'\nlanguage: 'fr'\nsections:\n  items:\n",
+            );
+            for k in &keys {
+                yaml.push_str(&format!(
+                    "  - key: '{k}'\n    translation: 'Feuille {{'\n    budget: {budget}\n"
+                ));
+            }
+            match translated_disc_core(own.clone(), &yaml) {
+                Ok(d) => {
+                    let bytes = d.image.iter().zip(&own).filter(|(a, b)| a != b).count();
+                    assert_eq!(
+                        bytes,
+                        0,
+                        "budget {budget}: {} kept of {}",
+                        d.kept,
+                        keys.len()
+                    );
+                }
+                Err(e) => eprintln!("budget {budget}: {e}"),
+            }
+        }
+    }
+
     /// Disc-gated: only the parts a translation touches come back.
     #[test]
     fn a_translated_disc_gives_back_what_changed() {
