@@ -9,37 +9,17 @@
   <p>The film tests how the field behaves over time: the player&rsquo;s path under a held pad, the camera that follows him, the position and heading of every townsperson, and the random draws that the scene makes.</p>
   <p>It shows what a single frame cannot, and what the <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">retail comparison corpus</a> (one frame per save state) therefore does not test: how fast the follow camera closes, which way the pad turns the player, and how a script that moves the player affects the camera. The output reads retail RAM, so it stays under <code>captures/</code> and out of the repository.</p>
   <p>Both sides start from the same retail save state, take the same pad schedule, and write one row per vsync with the same columns.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A retail field state and a pad schedule such as hold Up for frames 0 to 180 feed two sides. Retail: a PCSX-Redux probe writes one row per vsync with the player, the camera, the staging descriptor and the camera ease, plus the actor placements. Engine: the retail comparison corpus seeds the same state and writes one row per tick. The film pairs each retail pass, a row where the player or camera changed, with the last engine row on the same spot, and reports the camera fields and placements that differ.">
-      <defs><marker id="wf-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="10" y="64" width="170" height="72" rx="4"/>
-      <text class="dg-label" x="95" y="88">Field state</text>
-      <text class="dg-sub" x="95" y="106">+ pad schedule</text>
-      <text class="dg-sub" x="95" y="122">--pad 0-180:UP</text>
-      <path class="dg-edge" d="M180 88 L236 52" marker-end="url(#wf-ah)"/>
-      <path class="dg-edge" d="M180 112 L236 148" marker-end="url(#wf-ah)"/>
-      <rect class="dg-node-accent" x="240" y="16" width="290" height="64" rx="4"/>
-      <text class="dg-label" x="385" y="38">Retail: PCSX-Redux probe</text>
-      <text class="dg-sub" x="385" y="55">player, camera, staging, ease</text>
-      <text class="dg-sub" x="385" y="70">one row a vsync</text>
-      <rect class="dg-node-accent" x="240" y="120" width="290" height="64" rx="4"/>
-      <text class="dg-label" x="385" y="144">Engine: corpus seed</text>
-      <text class="dg-sub" x="385" y="164">the same columns, a row a tick</text>
-      <path class="dg-edge" d="M530 48 L590 90" marker-end="url(#wf-ah)"/>
-      <path class="dg-edge" d="M530 152 L590 110" marker-end="url(#wf-ah)"/>
-      <rect class="dg-node-ok" x="594" y="64" width="270" height="72" rx="4"/>
-      <text class="dg-label" x="729" y="88">Pair by pass</text>
-      <text class="dg-sub" x="729" y="106">each retail pass with the last</text>
-      <text class="dg-sub" x="729" y="122">engine row on the same spot</text>
-    </svg>
-    <figcaption>Both sides start from one retail state under one pad schedule and write the same columns; the film pairs each retail pass with the last engine row on the same spot (<a href="#engine-side">engine settings</a>).</figcaption>
+  <figure class="diagram">
+    <ol class="fig-flow" style="--cols: 1fr 1.6fr 1fr">
+      <li><b>Field state</b><span>a save state and a pad schedule, such as <code>--pad 0-180:UP</code></span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="is-accent"><span class="fig-tag">Retail</span><b>PCSX-Redux probe</b><span>player, camera, staging descriptor and ease, one row for each vsync</span></li>
+        <li><span class="fig-tag">Engine</span><b>Corpus seed</b><span>the same columns, one row for each tick</span></li>
+      </ul></li>
+      <li class="is-ok"><b>Pair by pass</b><span>each retail pass with the engine's last row on the same spot</span></li>
+    </ol>
+    <figcaption>Both sides start from one retail state under one pad schedule. The film lists the fields that differ in each pair (<a href="#engine-side">engine settings</a>).</figcaption>
   </figure>
-  <ol class="steps dg-alt-narrow">
-    <li><b>Field state</b><span>a save state and a pad schedule, such as <code>--pad 0-180:UP</code></span></li>
-    <li><b>Retail</b><span>a PCSX-Redux probe writes the player, the camera, the staging descriptor and the ease, one row a vsync</span></li>
-    <li><b>Engine</b><span>the corpus seeds the same state and writes the same columns, one row a tick</span></li>
-    <li><b>Pair by pass</b><span>each retail pass is set against the engine's last row on the same spot, and the fields that differ are listed</span></li>
-  </ol>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Side</th><th>Piece</th><th>Writes</th></tr></thead>

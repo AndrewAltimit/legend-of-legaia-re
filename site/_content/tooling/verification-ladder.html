@@ -40,103 +40,20 @@
   </table>
   </div>
   <p>A <em>ratchet</em> is a check that compares a measurement with a baseline committed in the repository and fails when the measurement gets worse.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six rungs, from the bottom up. One: format docs, is the data read right, held to the disc's bytes traced to their reader, gated by disc coverage and byte accounting. Two: port provenance, does a PORT tag name the right routine, held to the bytes at the tagged address, gated by the provenance ratchet. Three, highlighted: the retail kernel differential, does the Rust compute what the bytes compute, held to the routine itself run off the disc in an R3000 and GTE interpreter, gated by the differential coverage ratchet; a run also settles the provenance of the tags it covers. Four: retail-compare stills, does the engine stand where retail stood at one instant, held to a save state's RAM and VRAM, gated by a per-state per-channel ratchet. Five: films, does it unfold the same over time, held to an emulator recording; the picture's block score is reported, and the discrete channels (identical pixels, sound cues, rand() words, the battle-end, field sound and cutscene sets) are ratcheted. Six: the full-game ladder, can the game be finished on pad input, seeded from retail saves at each milestone, gated by a tier ratchet.">
-      <defs>
-        <marker id="vl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
-        <marker id="vl-arrow-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--text-dim)"/></marker>
-      </defs>
-      <text class="dg-sub" x="175" y="18">level: the question it answers</text>
-      <text class="dg-sub" x="460" y="18">what retail is held to</text>
-      <text class="dg-sub" x="740" y="18">gate</text>
-
-      <!-- the climb -->
-      <path class="dg-edge-dim" d="M24 530 L24 40" marker-end="url(#vl-arrow-dim)"/>
-      <text class="dg-edge-label" transform="translate(16 290) rotate(-90)" text-anchor="middle">each level assumes the ones below</text>
-
-      <!-- 6 full-game ladder -->
-      <rect class="dg-node" x="50" y="32" width="250" height="62" rx="5"/>
-      <text class="dg-label" x="175" y="57">6 &#183; Full-game ladder</text>
-      <text class="dg-sub" x="175" y="77">can the whole game be finished?</text>
-      <rect class="dg-node" x="325" y="32" width="270" height="62" rx="5"/>
-      <text class="dg-label" x="460" y="57">Retail saves at each milestone</text>
-      <text class="dg-sub" x="460" y="77">pad input; one unbroken run too</text>
-      <rect class="dg-node-ok" x="620" y="32" width="240" height="62" rx="5"/>
-      <text class="dg-label" x="740" y="57">Tier ratchet</text>
-      <text class="dg-sub" x="740" y="77">per segment, over a seed set</text>
-
-      <!-- 5 films -->
-      <rect class="dg-node" x="50" y="118" width="250" height="62" rx="5"/>
-      <text class="dg-label" x="175" y="143">5 &#183; Films</text>
-      <text class="dg-sub" x="175" y="163">does it unfold the same over time?</text>
-      <rect class="dg-node" x="325" y="118" width="270" height="62" rx="5"/>
-      <text class="dg-label" x="460" y="143">An emulator recording</text>
-      <text class="dg-sub" x="460" y="163">a row a vsync, on the game's clock</text>
-      <rect class="dg-node-ok" x="620" y="118" width="240" height="62" rx="5"/>
-      <text class="dg-label" x="740" y="143">Channel ratchets</text>
-      <text class="dg-sub" x="740" y="163">pixels, cues, rand, clocks</text>
-
-      <!-- 4 stills -->
-      <rect class="dg-node" x="50" y="204" width="250" height="62" rx="5"/>
-      <text class="dg-label" x="175" y="229">4 &#183; Retail-compare stills</text>
-      <text class="dg-sub" x="175" y="249">same situation at one instant?</text>
-      <rect class="dg-node" x="325" y="204" width="270" height="62" rx="5"/>
-      <text class="dg-label" x="460" y="229">A save state's RAM and VRAM</text>
-      <text class="dg-sub" x="460" y="249">read offline, engine seeded from it</text>
-      <rect class="dg-node-ok" x="620" y="204" width="240" height="62" rx="5"/>
-      <text class="dg-label" x="740" y="229">Score ratchet</text>
-      <text class="dg-sub" x="740" y="249">per state, channel and pixel</text>
-
-      <!-- 3 differential -->
-      <rect class="dg-node-accent" x="50" y="290" width="250" height="62" rx="5"/>
-      <text class="dg-label" x="175" y="315">3 &#183; Retail kernel differential</text>
-      <text class="dg-sub" x="175" y="335">same arithmetic as the bytes?</text>
-      <rect class="dg-node-accent" x="325" y="290" width="270" height="62" rx="5"/>
-      <text class="dg-label" x="460" y="315">The routine itself, off the disc</text>
-      <text class="dg-sub" x="460" y="335">in an R3000 + GTE interpreter</text>
-      <rect class="dg-node-ok" x="620" y="290" width="240" height="62" rx="5"/>
-      <text class="dg-label" x="740" y="315">Coverage ratchet</text>
-      <text class="dg-sub" x="740" y="335">declared, proven, counted</text>
-
-      <!-- settles provenance -->
-      <path class="dg-edge" d="M150 352 L150 374" marker-end="url(#vl-arrow)"/>
-      <text class="dg-edge-label" x="160" y="368">a run settles the tags it covers</text>
-
-      <!-- 2 provenance -->
-      <rect class="dg-node" x="50" y="376" width="250" height="62" rx="5"/>
-      <text class="dg-label" x="175" y="401">2 &#183; Port provenance</text>
-      <text class="dg-sub" x="175" y="421">does a tag name the right routine?</text>
-      <rect class="dg-node" x="325" y="376" width="270" height="62" rx="5"/>
-      <text class="dg-label" x="460" y="401">The bytes at the tagged address</text>
-      <text class="dg-sub" x="460" y="421">disassembly, docs, the disc's images</text>
-      <rect class="dg-node-ok" x="620" y="376" width="240" height="62" rx="5"/>
-      <text class="dg-label" x="740" y="401">Finding ratchet</text>
-      <text class="dg-sub" x="740" y="421">no new unwaived finding</text>
-
-      <!-- 1 formats -->
-      <rect class="dg-node" x="50" y="462" width="250" height="62" rx="5"/>
-      <text class="dg-label" x="175" y="487">1 &#183; Format docs</text>
-      <text class="dg-sub" x="175" y="507">is the data read right?</text>
-      <rect class="dg-node" x="325" y="462" width="270" height="62" rx="5"/>
-      <text class="dg-label" x="460" y="487">The disc's bytes</text>
-      <text class="dg-sub" x="460" y="507">each layout traced to its reader</text>
-      <rect class="dg-node-ok" x="620" y="462" width="240" height="62" rx="5"/>
-      <text class="dg-label" x="740" y="487">Disc denominators</text>
-      <text class="dg-sub" x="740" y="507">disc coverage, byte accounting</text>
-    </svg>
-    <figcaption>Every check with a green box fails a commit on its own, and its baseline may only improve. A film's image score is only reported, because its recordings are not in the repository. The highlighted level is the first that runs the original's own code.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table" style="--first: 34%">
+      <thead><tr><th scope="col">Level</th><th scope="col">Compared with</th><th scope="col">Gate</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">6. Full-game ladder<small>Can the whole game be finished?</small></th><td data-label="Compared with">Retail saves at each milestone, on pad input, and one unbroken run</td><td class="is-ok" data-label="Gate"><b>Tier ratchet</b> per segment, over a seed set</td></tr>
+        <tr><th scope="row">5. Films<small>Does it unfold the same over time?</small></th><td data-label="Compared with">An emulator recording, one row for each vsync, on the game's clock</td><td class="is-ok" data-label="Gate"><b>Channel ratchets</b>: identical pixels, sound cues, <code>rand()</code> words, and the battle-end, field sound and cutscene sets</td></tr>
+        <tr><th scope="row">4. Retail-compare stills<small>Is it the same situation at one instant?</small></th><td data-label="Compared with">A save state's RAM and VRAM, read offline, with the engine seeded from it</td><td class="is-ok" data-label="Gate"><b>Score ratchet</b> per state and channel, and on each frame's identical pixels</td></tr>
+        <tr><th scope="row">3. Retail kernel differential<small>Is the arithmetic the same as in the bytes?</small></th><td class="is-accent" data-label="Compared with">The routine itself, off the disc, in an R3000 and GTE interpreter</td><td class="is-ok" data-label="Gate"><b>Coverage ratchet</b>: declared, proven, counted</td></tr>
+        <tr><th scope="row">2. Port provenance<small>Does a tag name the right routine?</small></th><td data-label="Compared with">The bytes at the tagged address: disassembly, docs, the disc's images</td><td class="is-ok" data-label="Gate"><b>Finding ratchet</b>: no new unwaived finding</td></tr>
+        <tr><th scope="row">1. Format docs<small>Is the data read right?</small></th><td data-label="Compared with">The disc's bytes, each layout traced to its reader</td><td class="is-ok" data-label="Gate"><b>Coverage ratchets</b>: disc coverage and byte accounting</td></tr>
+      </tbody>
+    </table>
+    <figcaption>Each level assumes the ones below it, so read from the bottom. Every gate fails a commit on its own, and its baseline may only improve. A film's image score is only reported, because its recordings are not in the repository. Level 3 is the first that runs the original's own code, and a run also confirms the tags it covers on level 2.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <dl class="kv terms">
-      <dt>6 &middot; Full-game ladder</dt><dd>Can the whole game be finished? Held to retail saves at each milestone, on pad input, and one unbroken run too. Gate: a tier ratchet per segment, over a seed set.</dd>
-      <dt>5 &middot; Films</dt><dd>Does it unfold the same over time? Held to an emulator recording, a row a vsync, on the game's clock. Gate: ratchets on the discrete channels (identical pixels, sound cues, <code>rand()</code> words, the battle-end, field sound and cutscene sets); the block score is reported.</dd>
-      <dt>4 &middot; Retail-compare stills</dt><dd>The same situation at one instant? Held to a save state's RAM and VRAM, read offline, with the engine seeded from it. Gate: a score ratchet per state and channel, and on each frame's identical pixels.</dd>
-      <dt>3 &middot; Retail kernel differential</dt><dd>The same arithmetic as the bytes? Held to the routine itself, off the disc, in an R3000 + GTE interpreter. Gate: a coverage ratchet (declared, proven, counted). A run confirms the tags it covers on level 2.</dd>
-      <dt>2 &middot; Port provenance</dt><dd>Does a tag name the right routine? Held to the bytes at the tagged address: disassembly, docs, the disc's images. Gate: a finding ratchet, no new unwaived finding.</dd>
-      <dt>1 &middot; Format docs</dt><dd>Is the data read right? Held to the disc's bytes, each layout traced to its reader. Gate: the disc denominators, disc coverage and byte accounting.</dd>
-    </dl>
-    <p class="caption">Every check with a green box fails a commit on its own, and its baseline may only improve. A film's image score is only reported, because its recordings are not in the repository. The highlighted level is the first that runs the original's own code.</p>
-  </div>
 
   <!--DIFFERENTIAL_COVERAGE-->
 
@@ -276,51 +193,17 @@
     </tbody>
   </table>
   </div>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three seats of one film. Plain: the engine paces itself and deals its own random numbers, so a low score can be pace, the deal or a routine. On retail's steps: the frame step comes from the recording, so a low score can be the deal or a routine. On retail's steps and random words: the frame step and the random stream come from the recording, so a low score is a routine the port has wrong.">
-      <text class="dg-sub" x="150" y="18">seat</text>
-      <text class="dg-sub" x="440" y="18">taken from the retail recording</text>
-      <text class="dg-sub" x="740" y="18">what a low score can still be</text>
-
-      <rect class="dg-node" x="30" y="32" width="240" height="68" rx="5"/>
-      <text class="dg-label" x="150" y="60">Plain</text>
-      <text class="dg-sub" x="150" y="80">the engine as a player runs it</text>
-      <rect class="dg-node" x="300" y="32" width="280" height="68" rx="5"/>
-      <text class="dg-label" x="440" y="60">Nothing</text>
-      <text class="dg-sub" x="440" y="80">its own frame cost, its own deal</text>
-      <rect class="dg-node-warn" x="610" y="32" width="260" height="68" rx="5"/>
-      <text class="dg-label" x="740" y="60">Pace, deal or routine</text>
-      <text class="dg-sub" x="740" y="80">the number a player's game earns</text>
-
-      <rect class="dg-node" x="30" y="116" width="240" height="68" rx="5"/>
-      <text class="dg-label" x="150" y="144">On retail's steps</text>
-      <text class="dg-sub" x="150" y="164">--retail-steps</text>
-      <rect class="dg-node-accent" x="300" y="116" width="280" height="68" rx="5"/>
-      <text class="dg-label" x="440" y="144">The frame step</text>
-      <text class="dg-sub" x="440" y="164">vsyncs each frame took, frame by frame</text>
-      <rect class="dg-node-warn" x="610" y="116" width="260" height="68" rx="5"/>
-      <text class="dg-label" x="740" y="144">Deal or routine</text>
-      <text class="dg-sub" x="740" y="164">the frame's cost is taken out</text>
-
-      <rect class="dg-node" x="30" y="200" width="240" height="68" rx="5"/>
-      <text class="dg-label" x="150" y="228">On retail's steps and words</text>
-      <text class="dg-sub" x="150" y="248">--retail-steps --rand-track</text>
-      <rect class="dg-node-accent" x="300" y="200" width="280" height="68" rx="5"/>
-      <text class="dg-label" x="440" y="228">The frame step and the rand() word</text>
-      <text class="dg-sub" x="440" y="248">the stream seated pass by pass</text>
-      <rect class="dg-node-ok" x="610" y="200" width="260" height="68" rx="5"/>
-      <text class="dg-label" x="740" y="228">A routine</text>
-      <text class="dg-sub" x="740" y="248">something the port has wrong</text>
-    </svg>
-    <figcaption>The three configurations. A part of a film that scores low only in the plain one has a timing difference. A part that scores low in all three has a wrong routine.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table" style="--first: 34%">
+      <thead><tr><th scope="col">Run</th><th scope="col">Taken from the recording</th><th scope="col">What a low score can mean</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Plain<small>the engine as a player runs it</small></th><td data-label="Taken from the recording">Nothing. The engine has its own frame cost and its own random numbers</td><td class="is-warn" data-label="What a low score can mean">Timing, the random numbers, or a wrong routine</td></tr>
+        <tr><th scope="row">On retail's steps<small><code>--retail-steps</code></small></th><td data-label="Taken from the recording">The length of every frame, in vsyncs</td><td class="is-warn" data-label="What a low score can mean">The random numbers, or a wrong routine</td></tr>
+        <tr><th scope="row">On retail's steps and words<small><code>--retail-steps --rand-track</code></small></th><td data-label="Taken from the recording">The length of every frame, and the <code>rand()</code> word at every pass</td><td class="is-warn" data-label="What a low score can mean">A wrong routine</td></tr>
+      </tbody>
+    </table>
+    <figcaption>The three ways to run a film. A part that scores low only in the plain run has a timing difference. A part that scores low in all three has a wrong routine.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <dl class="kv terms">
-      <dt>Plain</dt><dd>The engine as a player runs it: its own frame cost, its own deal of random numbers. A low score can be pace, the deal or a routine.</dd>
-      <dt>On retail's steps (<code>--retail-steps</code>)</dt><dd>Each engine frame runs on the recording's frame step. A low score can be the deal or a routine; the frame's cost is taken out.</dd>
-      <dt>On retail's steps and words (<code>--retail-steps --rand-track</code>)</dt><dd>The <code>rand()</code> stream is seated on retail's word as well, pass by pass. A low score is a routine the port has wrong.</dd>
-    </dl>
-  </div>
   <p>The last two are only for testing, and nothing in the game uses them. A film logs retail's <code>rand()</code> value on every vsync, and can also set the engine's to it at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>). Most of the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open battle questions</a> are films that match with <code>--retail-steps</code> and score low without it, which points to the frame-cost model and not to a spell.</p>
   <h3 id="rung-5-pace">Timing reports</h3>
   <p>Two tables report timing. They do not fail a commit.</p>

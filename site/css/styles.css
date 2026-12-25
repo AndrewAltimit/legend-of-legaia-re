@@ -2756,8 +2756,7 @@ details.series-box[open] > summary { display: none; }
 }
 .detail-fields tr:last-child td { border-bottom: 0; }
 
-/* ---- inline SVG figures (architecture / overlay diagrams) ---- */
-.vm-graph,
+/* ---- overlay strip (inline SVG) ---- */
 .overlay-strip {
   margin: 1.75rem 0;
   border: 1px solid var(--border);
@@ -2765,14 +2764,12 @@ details.series-box[open] > summary { display: none; }
   border-radius: 4px;
   padding: 1rem 1rem 0.75rem;
 }
-.vm-graph svg,
 .overlay-strip svg {
   display: block;
   width: 100%;
   height: auto;
   max-width: 100%;
 }
-.vm-graph figcaption,
 .overlay-strip figcaption {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
@@ -2781,16 +2778,13 @@ details.series-box[open] > summary { display: none; }
   font-size: 0.85rem;
   font-family: var(--font-body);
 }
-.vm-graph figcaption code,
 .overlay-strip figcaption code {
   font-size: 0.85em;
 }
 /* On narrow screens, scroll dense diagrams horizontally rather than shrinking
    their text to illegibility. */
 @media (max-width: 720px) {
-  .vm-graph,
   .overlay-strip { overflow-x: auto; }
-  .vm-graph svg,
   .overlay-strip svg { min-width: 580px; }
 }
 
@@ -4953,7 +4947,8 @@ figure.diagram:has(:is(.fig-flow, .fig-rows, .fig-table, .fig-levels)) { contain
 }
 .fig-flow > .fig-split:first-child > ul > li > b::before, .fig-flow > .fig-split:first-child .fig-flow > li:first-child > b::before { content: none; }
 .fig-split { position: relative; align-self: stretch; display: grid; }
-.fig-sides { --rowgap: 0.9rem; display: grid; grid-auto-rows: 1fr; gap: var(--rowgap); }
+.fig-sides { --rowgap: 0.9rem; display: grid; gap: var(--rowgap); }
+.fig-flow > .fig-split:first-child > ul.fig-sides > li::before { content: none; }
 :is(.doc-section, .content) .fig-sides > .fig-lane { position: relative; display: grid; align-items: stretch; padding: 0; }
 .fig-lane > .fig-flow { height: 100%; }
 .fig-flow > li + .fig-split::before { content: ""; left: calc(0px - var(--gap)); top: calc(50% - 0.75px); width: calc(var(--gap) / 2); border-top: 1.5px solid var(--dg-accent); }
@@ -4974,7 +4969,7 @@ figure.diagram:has(:is(.fig-flow, .fig-rows, .fig-table, .fig-levels)) { contain
   max-width: none;
   margin: 0.35rem 3.5rem 0;
   padding: 0.55rem 0.8rem 0.45rem;
-  border: 1.5px dashed var(--dg-accent-line);
+  border: 1.5px dashed var(--dg-accent);
   border-top: 0;
   border-radius: 0 0 6px 6px;
   color: var(--dg-ink-dim);
@@ -5001,6 +4996,15 @@ p.fig-back::before { content: ""; position: absolute; left: -5.75px; top: -7px; 
 .fig-ring > li:first-child > b::before { content: ""; left: calc(50% - 5px); top: auto; bottom: -9px; width: 10px; height: 8px; background: var(--dg-accent); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .fig-ring .fig-return { display: none; }
 
+/* Boxes side by side with nothing passed between them. */
+.fig-flow.fig-apart > li::before, .fig-flow.fig-apart > li > b::before { content: none !important; }
+.fig-flow.fig-apart { --gap: 1rem; }
+
+/* The numbered key under an SVG whose marks carry numbers, so the words keep their size. */
+.doc-section ol.fig-key { list-style: decimal; margin: 0.7rem 0 0; padding-left: 1.5rem; display: grid; gap: 0.25rem; color: var(--dg-ink-dim); font-size: 0.86rem; line-height: 1.45; }
+.doc-section ol.fig-key > li { display: list-item; margin: 0; padding: 0; }
+.fig-key b { color: var(--dg-ink); font-weight: 600; }
+
 .fig-rows { display: grid; gap: 0.9rem; }
 .fig-rows > li { display: grid; grid-template-columns: var(--name-col, 9.5rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
 .fig-rows .fig-name { color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; line-height: 1.35; }
@@ -5014,7 +5018,7 @@ figure.diagram .table-wrap:has(> .fig-table) { width: calc(100% + 0.8rem); max-w
 figure.diagram table.fig-table { width: 100%; margin: 0; border: 0; border-collapse: separate; border-spacing: 0.4rem; background: none; font-size: 0.86rem; line-height: 1.45; }
 figure.diagram .fig-table :is(th, td) { padding: 0.55rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink-dim); font-size: 0.86rem; vertical-align: middle; text-align: left; }
 figure.diagram .fig-table thead th { position: static; padding-block: 0.1rem; border: 0; box-shadow: none; white-space: nowrap; background: none; color: var(--dg-ink-dim); font-family: var(--font-body); font-weight: 600; letter-spacing: 0; text-transform: none; }
-figure.diagram .fig-table tbody th { color: var(--dg-ink); font-family: var(--font-body); font-weight: 600; letter-spacing: 0; text-transform: none; }
+figure.diagram .fig-table tbody th { width: var(--first, auto); color: var(--dg-ink); font-family: var(--font-body); font-weight: 600; letter-spacing: 0; text-transform: none; }
 figure.diagram .fig-table :is(th, td) b { color: var(--dg-ink); font-weight: 600; }
 figure.diagram .fig-table :is(th, td) small { display: block; color: var(--dg-ink-dim); font-size: 0.86rem; font-weight: 400; }
 figure.diagram .fig-table td.is-accent { background: var(--dg-accent-soft); border-color: var(--dg-accent-line); color: var(--dg-ink); }
@@ -5025,7 +5029,7 @@ figure.diagram .fig-table td.is-warn { background: var(--warn-soft); border-colo
 .fig-levels > li { display: grid; grid-template-columns: minmax(0, 14.5rem) minmax(0, 1fr); gap: 0.2rem 1rem; align-items: center; font-size: 0.86rem; line-height: 1.45; }
 .fig-levels > li > div > b { display: block; color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; }
 .fig-levels > li > div > span { color: var(--dg-ink-dim); }
-.fig-levels .fig-bar { box-sizing: border-box; margin-left: var(--from, 0%); width: calc(var(--to, 100%) - var(--from, 0%)); min-width: min(15rem, 100%); padding: 0.45rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink); }
+.fig-levels .fig-bar { box-sizing: border-box; margin-left: var(--from, 0%); width: calc(var(--to, 100%) - var(--from, 0%)); min-width: min-content; padding: 0.45rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink); }
 .fig-levels .is-accent .fig-bar { background: var(--dg-accent-soft); border-color: var(--dg-accent-line); }
 
 @container flowfig (max-width: 640px) {
@@ -5041,14 +5045,15 @@ figure.diagram .fig-table td.is-warn { background: var(--warn-soft); border-colo
     background: var(--dg-accent); clip-path: polygon(0 0, 100% 0, 50% 100%) !important;
   }
   .fig-split { padding: 0.6rem; border: 1px dashed var(--dg-line); border-radius: 6px; }
-  .fig-sides { --rowgap: 0.6rem; grid-auto-rows: auto; }
+  .fig-sides { --rowgap: 0.6rem; }
   .fig-flow .fig-sides > li::before, .fig-flow .fig-sides > li::after,
   .fig-flow .fig-sides > li:not(.fig-lane) > b::before, .fig-flow .fig-lane > .fig-flow > li:first-child > b::before,
   .fig-ring > li:first-child > b::before { content: none !important; }
   .fig-flow.fig-ring > li:nth-child(8)::after { content: none; }
   .fig-ring .fig-return { display: block; margin-top: 0.3rem; color: var(--dg-ink); }
-  .content p.fig-back { margin: 0.6rem 0 0; padding: 0.5rem 0.75rem; border: 1.5px dashed var(--dg-accent-line); border-radius: 6px; text-align: left; }
+  .content p.fig-back { margin: 0.6rem 0 0; padding: 0.5rem 0.75rem; border: 1.5px dashed var(--dg-accent); border-radius: 6px; text-align: left; }
   p.fig-back::before { position: static; display: inline-block; margin-right: 0.45rem; }
+  .fig-flow.fig-apart { --gap: 0.6rem; }
   .fig-rows { gap: 1.3rem; }
   .fig-rows > li { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .fig-rows > .fig-head { display: none; }
@@ -5058,7 +5063,7 @@ figure.diagram .fig-table td.is-warn { background: var(--warn-soft); border-colo
   .fig-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   figure.diagram .fig-table tr { display: block; margin: 0 0 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; overflow: hidden; background: var(--dg-surface); }
   figure.diagram .fig-table tr:last-child { margin-bottom: 0; }
-  figure.diagram .fig-table :is(th, td) { display: block; border: 0; border-radius: 0; }
+  figure.diagram .fig-table :is(th, td) { display: block; width: auto; border: 0; border-radius: 0; }
   figure.diagram .fig-table td { border-top: 1px solid var(--border); }
   .fig-table td[data-label]::before { content: attr(data-label); display: block; margin: 0; color: var(--dg-ink-dim); font-family: var(--font-body); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
   .fig-levels { gap: 0.9rem; }

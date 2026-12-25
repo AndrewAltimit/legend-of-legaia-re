@@ -28,62 +28,25 @@
 <section class="doc-section" id="what-runs" data-doc="what-runs-at-play-time">
   <h2>What runs at play time</h2>
   <p>The routes differ in whose code is executing while you play.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What executes at play time under each route. Decompilation runs the game's logic as rewritten C on a new platform layer. Static recompilation runs the game's machine code translated to C on a runtime that models the PlayStation hardware. Reimplementation runs new code that follows the original's rules, with any scripts the game ships running as data on new interpreters. Only the reimplementation has no original code executing.">
-      <g><text class="dg-label" x="170" y="28" style="font-size:18px;font-weight:700">Decompilation</text>
-      <rect class="dg-node-ok" x="30" y="46" width="280" height="62" rx="6"/><text class="dg-label" x="170" y="72">The game's assets</text><text class="dg-sub" x="170" y="92">often from the user's copy</text>
-      <rect class="dg-node-warn" x="30" y="116" width="280" height="102" rx="6"/><text class="dg-label" x="170" y="150">The game's logic, as C</text><text class="dg-sub" x="170" y="172">rewritten by hand, compiled for the host</text><text class="dg-sub" x="170" y="192">its structure is the original's</text>
-      <rect class="dg-node-accent" x="30" y="226" width="280" height="84" rx="6"/><text class="dg-label" x="170" y="260">Platform layer</text><text class="dg-sub" x="170" y="282">written new for each host</text>
-      <rect class="dg-node" x="30" y="318" width="280" height="50" rx="6"/><text class="dg-label" x="170" y="349">Host: GPU, audio, OS</text></g>
-
-      <g><text class="dg-label" x="500" y="28" style="font-size:18px;font-weight:700">Static recompilation</text>
-      <rect class="dg-node-ok" x="360" y="46" width="280" height="62" rx="6"/><text class="dg-label" x="500" y="72">The disc</text><text class="dg-sub" x="500" y="92">read through a modelled CD drive</text>
-      <rect class="dg-node-warn" x="360" y="116" width="280" height="102" rx="6"/><text class="dg-label" x="500" y="150">The game's machine code, as C</text><text class="dg-sub" x="500" y="172">generated; registers, addresses survive</text><text class="dg-sub" x="500" y="192">overlays compiled or interpreted</text>
-      <rect class="dg-node-accent" x="360" y="226" width="280" height="84" rx="6"/><text class="dg-label" x="500" y="252">PlayStation runtime</text><text class="dg-sub" x="500" y="274">R3000, GTE, GPU, SPU, CD</text><text class="dg-sub" x="500" y="292">PSXRecomp recompiles the BIOS too</text>
-      <rect class="dg-node" x="360" y="318" width="280" height="50" rx="6"/><text class="dg-label" x="500" y="349">Host: GPU, audio, OS</text></g>
-
-      <g><text class="dg-label" x="830" y="28" style="font-size:18px;font-weight:700">Reimplementation</text>
-      <rect class="dg-node-ok" x="690" y="46" width="280" height="102" rx="6"/><text class="dg-label" x="830" y="80">The game's data</text><text class="dg-sub" x="830" y="102">models, tables and any scripts,</text><text class="dg-sub" x="830" y="122">usually from the user's copy</text>
-      <rect class="dg-node-accent" x="690" y="156" width="280" height="154" rx="6"/><text class="dg-label" x="830" y="184">New engine</text><text class="dg-sub" x="830" y="206">interpreters for the game's scripts</text><text class="dg-sub" x="830" y="226">rules taken from the original</text><text class="dg-sub" x="830" y="246">renderer, audio, saves of its own</text><text class="dg-sub" x="830" y="266">a structure it chose for itself</text><text class="dg-sub" x="830" y="288">(this project uses Rust)</text>
-      <rect class="dg-node" x="690" y="318" width="280" height="50" rx="6"/><text class="dg-label" x="830" y="349">Host: GPU, audio, OS</text></g>
-
-      <rect class="dg-node-warn" x="232" y="392" width="16" height="16" rx="3"/><text class="dg-sub dg-start" x="254" y="405" style="font-size:13.3px">original code</text>
-      <rect class="dg-node-accent" x="400" y="392" width="16" height="16" rx="3"/><text class="dg-sub dg-start" x="422" y="405" style="font-size:13.3px">new code</text>
-      <rect class="dg-node-ok" x="530" y="392" width="16" height="16" rx="3"/><text class="dg-sub dg-start" x="552" y="405" style="font-size:13.3px">the game's data</text>
-    </svg>
-    <figcaption>The original's code is drawn in amber. Decompilation and recompilation both keep it in the running program, in different forms. A reimplementation has none of it, so everything that code does has to be found and rebuilt.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col"></th><th scope="col">Decompilation</th><th scope="col">Static recompilation</th><th scope="col">Reimplementation</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">The game's data</th><td data-label="Decompilation">The game's assets, often from the user's copy</td><td data-label="Static recompilation">The disc, read through a modelled CD drive</td><td data-label="Reimplementation">Models, tables and any scripts, usually from the user's copy</td></tr>
+        <tr><th scope="row">The game's logic</th><td class="is-warn" data-label="Decompilation"><b>Original code, as C.</b> Rewritten by hand and compiled for the host. Its structure is the original's.</td><td class="is-warn" data-label="Static recompilation"><b>Original code, as C.</b> Generated from the machine code, so registers and addresses survive. Overlays are compiled or interpreted.</td><td class="is-accent" data-label="Reimplementation"><b>New code.</b> Interpreters for the game's scripts and rules taken from the original, in a structure it chose for itself. This project uses Rust.</td></tr>
+        <tr><th scope="row">What it runs on</th><td class="is-accent" data-label="Decompilation"><b>New code.</b> A platform layer, written for each host.</td><td class="is-accent" data-label="Static recompilation"><b>New code.</b> A PlayStation runtime: R3000, GTE, GPU, SPU, CD. PSXRecomp recompiles the BIOS too.</td><td class="is-accent" data-label="Reimplementation"><b>New code.</b> A renderer, audio and saves of its own.</td></tr>
+      </tbody>
+    </table>
+    <figcaption>What executes at play time, above the host's own graphics, audio and operating system. Decompilation and recompilation both keep the original's code in the running program, in different forms. A reimplementation has none of it, so everything that code does has to be found and rebuilt.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <p>What executes at play time, from the game's own material down to the host (GPU, audio, OS):</p>
-    <dl class="kv terms stack">
-      <dt>Decompilation</dt>
-      <dd><ol>
-        <li><strong>The game's assets</strong>, often from the user's copy.</li>
-        <li><strong>The game's logic, as C</strong> (original code): rewritten by hand and compiled for the host. Its structure is the original's.</li>
-        <li><strong>A platform layer</strong> (new code), written new for each host.</li>
-      </ol></dd>
-      <dt>Static recompilation</dt>
-      <dd><ol>
-        <li><strong>The disc</strong>, read through a modelled CD drive.</li>
-        <li><strong>The game's machine code, as C</strong> (original code): generated, so registers and addresses survive. Overlays are compiled or interpreted.</li>
-        <li><strong>A PlayStation runtime</strong> (new code): R3000, GTE, GPU, SPU, CD. In PSXRecomp, the BIOS is recompiled too.</li>
-      </ol></dd>
-      <dt>Reimplementation</dt>
-      <dd><ol>
-        <li><strong>The game's data</strong>: models, tables and any scripts, usually from the user's copy.</li>
-        <li><strong>A new engine</strong> (new code): interpreters for the game's scripts, rules taken from the original, a renderer, audio and saves of its own, and a structure it chose for itself. This project uses Rust.</li>
-      </ol></dd>
-    </dl>
-    <p class="caption">The original's code is marked above. Decompilation and recompilation both keep it in the running program, in different forms. A reimplementation has none of it, so everything that code does has to be found and rebuilt.</p>
-  </div>
   <p>Reimplementation suits Legaia because much of the game is data. Field scripts, effects and moves are bytecode on the disc, so once the engine has an interpreter for one of those <a href="../subsystems/vm-inventory.html">virtual machines</a>, it can run every script written for it.</p>
 </section>
 
 <section class="doc-section" id="timeline" data-doc="timeline-of-the-two-ports">
   <h2>Timeline of the two ports</h2>
   <p>PSXRecomp and this project both started in spring 2026, and the Legaia recomp builds on PSXRecomp. All three are still active. The dates come from each project's commit log.</p>
-  <p>The figure follows three areas of work: getting the game playable from start to finish, matching the original, and letting people change it. The numbered list under it says what each point is.</p>
-  <figure class="diagram">
+  <p>Three areas of work run through all three: getting the game playable from start to finish, matching the original, and letting people change it. Dates are approximate. PSXRecomp's prototype dates from March. The Legaia recomp's line starts at its first published commits. This repository's first commit was already a working release, so its work began somewhat before May.</p>
+  <figure class="diagram cs-timeline">
     <svg viewBox="0 0 1000 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline from April to November 2026 with three shared threads: playing the game, fidelity and modding. The PSXRecomp framework starts in April, the Legaia engine in May and the Legaia recomp, which builds on PSXRecomp, in July. Each has a line through all three threads. Numbered points are listed below the figure.">
       <path d="M150 15 H178" style="stroke:var(--prov);stroke-width:6;stroke-linecap:round"/><text class="dg-sub dg-start" x="188" y="19" style="font-size:13.3px">PSXRecomp (framework)</text>
       <path d="M390 15 H418" style="stroke:var(--warn);stroke-width:6;stroke-linecap:round"/><text class="dg-sub dg-start" x="428" y="19" style="font-size:13.3px">Legaia recomp (built on PSXRecomp)</text>
@@ -96,7 +59,7 @@
       <g class="cs-dot cs-dot-r"><g class="cs-pt" data-n="2" data-url="https://github.com/SamSteProjects/legend-of-legaia-recomp/releases" data-who="Legaia recomp" data-date="Jul 17" data-title="Legaia runs field, battles and summons" data-detail="The overlay cache fix landed on Jul 16, and battle items, Spirit actions, Hyper Arts and summons were verified in-game on Jul 17. Public playtest builds followed, from v0.1.0 on Jul 18 to v0.1.7 on Aug 27." data-src="Fork commits bb2ec29, c4b5bd3; playtest releases" tabindex="0" role="link" aria-label="Legaia recomp, Jul 17: Legaia runs field, battles and summons"><circle cx="540" cy="108" r="11"/><text x="540" y="112">2</text></g><g class="cs-pt" data-n="6" data-url="https://github.com/SamSteProjects/psxrecomp/commit/c4b5bd3fa54938c15a5df98ef974287e534845cc" data-who="Legaia recomp" data-date="Jul 17" data-title="Legaia&#x27;s CD and XA sequencing in battle" data-detail="Interrupt timing during CD callbacks, XA audio in step with animation, and seeks for back-to-back clips." data-src="Fork commit c4b5bd3" tabindex="0" role="link" aria-label="Legaia recomp, Jul 17: Legaia&#x27;s CD and XA sequencing in battle"><circle cx="540" cy="212" r="11"/><text x="540" y="216">6</text></g><g class="cs-pt" data-n="10" data-url="https://github.com/SamSteProjects/psxrecomp/tree/legaia-sdk-integration" data-who="Legaia recomp" data-date="Oct 2" data-title="A modding SDK" data-detail="In active development on a public branch, not yet merged or released." data-src="Branch legaia-sdk-integration" tabindex="0" role="link" aria-label="Legaia recomp, Oct 2: A modding SDK"><circle cx="820" cy="316" r="11"/><text x="820" y="320">10</text></g></g>
       <g class="cs-dot"><g class="cs-pt" data-n="3" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/142" data-who="Legaia engine" data-date="May 23" data-title="A walkable overworld" data-detail="Walking, collision, encounters and portals." data-src="PR #142" tabindex="0" role="link" aria-label="Legaia engine, May 23: A walkable overworld"><circle cx="339" cy="136" r="11"/><text x="339" y="140">3</text></g><g class="cs-pt" data-n="4" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/529" data-who="Legaia engine" data-date="Oct 17" data-title="A pad-only run reaches the credits" data-detail="One New Game played to the credits on pad input alone, never re-seeded from a retail save." data-src="PR #529" tabindex="0" role="link" aria-label="Legaia engine, Oct 17: A pad-only run reaches the credits"><circle cx="874" cy="136" r="11"/><text x="874" y="140">4</text></g><g class="cs-pt" data-n="7" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/107" data-who="Legaia engine" data-date="May 19-25" data-title="Audio oracles" data-detail="PCM-window parity on May 19, then bit-exact XA across the whole corpus on May 25." data-src="PRs #107, #151" tabindex="0" role="link" aria-label="Legaia engine, May 19-25: Audio oracles"><circle cx="325" cy="240" r="11"/><text x="325" y="244">7</text></g><g class="cs-pt" data-n="8" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/486" data-who="Legaia engine" data-date="Sep 29" data-title="Full-game ladder, retail corpus, soak harness" data-detail="Instruments that measure New Game to credits, retail save states and seeded random play." data-src="PR #486" tabindex="0" role="link" aria-label="Legaia engine, Sep 29: Full-game ladder, retail corpus, soak harness"><circle cx="809" cy="240" r="11"/><text x="809" y="244">8</text></g><g class="cs-pt" data-n="11" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/188" data-who="Legaia engine" data-date="May 31" data-title="Disc patcher and randomizer" data-detail="Patches the retail disc, starting with monster drops. More randomizers followed through June." data-src="PR #188" tabindex="0" role="link" aria-label="Legaia engine, May 31: Disc patcher and randomizer"><circle cx="368" cy="344" r="11"/><text x="368" y="348">11</text></g><g class="cs-pt" data-n="12" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/331" data-who="Legaia engine" data-date="Jul 15" data-title="Language packs" data-detail="Translation tooling on the same patcher, including German dialog fitting and the PAL localization toolchain." data-src="PRs #331, #333" tabindex="0" role="link" aria-label="Legaia engine, Jul 15: Language packs"><circle cx="532" cy="344" r="11"/><text x="532" y="348">12</text></g><g class="cs-pt" data-n="13" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/544" data-who="Legaia engine" data-date="Oct 30" data-title="Expansion packs, game modes and netplay" data-detail="Packs that name monsters, maps and quests, with their own game modes and multiplayer." data-src="PR #544" tabindex="0" role="link" aria-label="Legaia engine, Oct 30: Expansion packs, game modes and netplay"><circle cx="922" cy="344" r="11"/><text x="922" y="348">13</text></g></g>
     </svg>
-    <figcaption>Hover over or tap a point for details, and click it to open its commit or pull request. Dates are approximate. PSXRecomp's prototype dates from March. The Legaia recomp's line starts at its first published commits. This repository's first commit was already a working release, so its work began somewhat before May.</figcaption>
+    <figcaption>Three areas of work over time. Hover over a point for details, and select it to open its commit or pull request. The list below says what each one is.</figcaption>
   </figure>
   <div class="cs-legend">
     <div><h3>Playing the game</h3><ol start="1">
@@ -307,38 +270,22 @@
   <h2>Why reimplementation is more viable now</h2>
   <p>Reimplementation has had two main problems: years of work before the game is playable, and differences from the original that nobody notices. By hand the work takes many years: OpenLoco finished reimplementing its game in C++ only in December 2025.</p>
   <p>Coding agents help with both. The work consists of reading a routine, writing the equivalent, connecting it and repeating, and an agent can do that at volume if each result is checked against something outside the agent. The checking tools (state readers, scoring channels, ratchets, replay) are software that an agent can also write. Scriptable emulators, readable save states and headless Ghidra existed already. The checks are necessary because an agent works fast and can be confidently wrong. People still capture the original running, decide what counts as right, and judge whether a passing test measures anything.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 1000 256" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The working loop. An agent reads the original's code and writes an equivalent routine. Build, test and layering gates check it. Retail oracles score it against the original. A ratchet accepts a rise or requires a recorded reason for a fall. Divergences go back to the agent as the next job. Beneath the loop, a human sets goals, captures retail states, plays the game and reviews, and disproved readings go into a register that every later run reads.">
-      <defs><marker id="cs-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="10" y="52" width="170" height="82" rx="6"/><text class="dg-label" x="95" y="84">Read</text><text class="dg-sub" x="95" y="106">the original's code</text><text class="dg-sub" x="95" y="122">at its most exact</text>
-      <rect class="dg-node" x="210" y="52" width="170" height="82" rx="6"/><text class="dg-label" x="295" y="84">Write</text><text class="dg-sub" x="295" y="106">an equivalent routine,</text><text class="dg-sub" x="295" y="122">traceable to its source</text>
-      <rect class="dg-node" x="410" y="52" width="170" height="82" rx="6"/><text class="dg-label" x="495" y="84">Gate</text><text class="dg-sub" x="495" y="106">build, tests, layering,</text><text class="dg-sub" x="495" y="122">reached by a live caller</text>
-      <rect class="dg-node-accent" x="610" y="52" width="170" height="82" rx="6"/><text class="dg-label" x="695" y="84">Measure</text><text class="dg-sub" x="695" y="106">against the original,</text><text class="dg-sub" x="695" y="122">by scripted comparison</text>
-      <rect class="dg-node-ok" x="810" y="52" width="180" height="82" rx="6"/><text class="dg-label" x="900" y="84">Ratchet</text><text class="dg-sub" x="900" y="106">a rise is kept; a fall</text><text class="dg-sub" x="900" y="122">needs a recorded reason</text>
-      <path class="dg-edge" d="M180 93 H208" marker-end="url(#cs-a)"/><path class="dg-edge" d="M380 93 H408" marker-end="url(#cs-a)"/><path class="dg-edge" d="M580 93 H608" marker-end="url(#cs-a)"/><path class="dg-edge" d="M780 93 H808" marker-end="url(#cs-a)"/>
-      <path class="dg-edge" d="M695 52 V24 H95 V50" marker-end="url(#cs-a)"/>
-      <text class="dg-edge-label" x="395" y="17" text-anchor="middle">a divergence names the next job, worst first</text>
-      <rect class="dg-group" x="10" y="160" width="980" height="38" rx="5"/><text class="dg-sub" x="500" y="184" style="font-size:13.3px">a register of disproved readings and an evidence grade on every claim, read by each later run</text>
-      <rect class="dg-node-warn" x="10" y="206" width="980" height="40" rx="5"/><text class="dg-label" x="500" y="232" style="font-size:14px">A person: sets the goal, captures the original running, plays the game, decides what counts</text>
-    </svg>
+  <figure class="diagram">
+    <ol class="fig-flow">
+      <li><b>Read</b><span>the original's code at its most exact</span></li>
+      <li><b>Write</b><span>an equivalent routine, traceable to its source</span></li>
+      <li><b>Gate</b><span>build, tests, layering, and a live caller</span></li>
+      <li class="is-accent"><b>Measure</b><span>against the original, by scripted comparison</span></li>
+      <li class="is-ok"><b>Ratchet</b><span>a rise is kept; a fall needs a recorded reason</span></li>
+    </ol>
+    <p class="fig-back">A difference names the next job, worst first.</p>
     <figcaption>The agent works inside the loop, and the original it is compared with stays outside. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <p>The loop the agent runs:</p>
-    <ol class="seq">
-      <li><strong>Read</strong> the original's code at its most exact.</li>
-      <li><strong>Write</strong> an equivalent routine, traceable to its source.</li>
-      <li><strong>Gate</strong>: build, tests, layering, and reached by a live caller.</li>
-      <li><strong>Measure</strong> against the original, by scripted comparison.</li>
-      <li><strong>Ratchet</strong>: a rise is kept; a fall needs a recorded reason.</li>
-    </ol>
-    <p>A divergence names the next job, worst first, and the loop starts again. Two things sit under it:</p>
-    <ul class="bullets">
-      <li>a register of disproved readings and an evidence grade on every claim, read by each later run;</li>
-      <li>a person, who sets the goal, captures the original running, plays the game and decides what counts.</li>
-    </ul>
-    <p class="caption">The agent works inside the loop, and the original it is compared with stays outside. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</p>
-  </div>
+  <p>Two things apply at every step:</p>
+  <ul class="bullets">
+    <li>a register of disproved readings and an evidence grade on every claim, read by each later run;</li>
+    <li>a person, who sets the goal, captures the original running, plays the game and decides what counts.</li>
+  </ul>
   <div class="cs-two">
     <div>
       <h3>What got cheaper</h3>
@@ -471,6 +418,7 @@
   @media (max-width: 760px) {
     .cs-spectrum, .cs-legend, .cs-two, .cs-choose, .cs-exhibits article { grid-template-columns: minmax(0, 1fr); }
     .cs-legend { gap: 0.5rem; }
+    figure.cs-timeline { display: none; } /* the list below it holds every point */
     .cs-errs > div { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
     .cs-ledger table, .cs-ledger tbody, .cs-ledger tr, .cs-ledger td, .cs-ledger tbody th { display: block; width: 100%; }
     .cs-ledger thead { display: none; }

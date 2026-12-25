@@ -294,66 +294,7 @@
 <section class="doc-section" id="beyond">
   <h2>Other projects</h2>
   <p>These pages are for people porting another game. Legend of Legaia has been ported twice over the same months: once as a static recompilation, which translates the executable and models the hardware, and once as this project, a new engine in Rust written from the format docs and the traced disassembly. <a href="decomp-recomp-reimplementation.html">The case study</a> compares the two, with decompilation as a third route.</p>
-  <figure class="diagram" data-fold="335 665">
-      <svg viewBox="0 0 1000 466" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--font-body)" role="img" aria-label="Decompilation starts from the executable rewritten as source and produces source that rebuilds the game, with fidelity proved by the byte match. Static recompilation translates the machine code and produces the original game running over a hardware model, with fidelity inherited. Reimplementation, this repository&#x27;s route, starts from format docs and traced behaviour and produces a new engine that loads the game data, with fidelity measured against retail states. A recomp gets you the game. A reimplementation, plus the oracles that measure it, gets you an engine for the game.">
-        <defs><marker id="bt-routes-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-        <rect class="dg-group" x="20" y="20" width="300" height="390" rx="10"/>
-        <text class="dg-label" x="170.0" y="52" style="font-size:19px;font-weight:700">Decompilation</text>
-        <text class="dg-sub dg-start" x="36" y="104" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">STARTS FROM</text>
-        <rect class="dg-node" x="34" y="112" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="170.0" y="137" style="font-size:14.5px;font-weight:600">The executable</text>
-        <text class="dg-sub" x="170.0" y="157" style="font-size:13.3px">rewritten as source, function by function</text>
-        <text class="dg-sub dg-start" x="36" y="206" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">PRODUCES</text>
-        <rect class="dg-node" x="34" y="214" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="170.0" y="239" style="font-size:14.5px;font-weight:600">Source that rebuilds the game</text>
-        <text class="dg-sub" x="170.0" y="259" style="font-size:13.3px">matching: compiles to the retail bytes</text>
-        <path class="dg-edge" d="M170.0 172 L170.0 194" marker-end="url(#bt-routes-arrow)"/>
-        <text class="dg-sub dg-start" x="36" y="296" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">FIDELITY</text>
-        <text class="dg-label dg-start" x="36" y="316" style="font-size:14.5px;font-weight:600">Fidelity is proved</text>
-        <text class="dg-sub dg-start" x="36" y="333" style="font-size:13.3px">by the byte match, per function</text>
-        <text class="dg-sub dg-start" x="36" y="358" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">GOOD AT</text>
-        <text class="dg-label dg-start" x="36" y="377" style="font-size:13.3px">Exact source-level truth;</text>
-        <text class="dg-label dg-start" x="36" y="394" style="font-size:13.3px">source mods; retarget it later</text>
-        <rect class="dg-group" x="350" y="20" width="300" height="390" rx="10"/>
-        <text class="dg-label" x="500.0" y="52" style="font-size:19px;font-weight:700">Static recompilation</text>
-        <text class="dg-sub dg-start" x="366" y="104" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">STARTS FROM</text>
-        <rect class="dg-node" x="364" y="112" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="500.0" y="137" style="font-size:14.5px;font-weight:600">The executable&#x27;s machine code</text>
-        <text class="dg-sub" x="500.0" y="157" style="font-size:13.3px">translated whole into host code</text>
-        <text class="dg-sub dg-start" x="366" y="206" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">PRODUCES</text>
-        <rect class="dg-node" x="364" y="214" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="500.0" y="239" style="font-size:14.5px;font-weight:600">The original game, running</text>
-        <text class="dg-sub" x="500.0" y="259" style="font-size:13.3px">over a model of the PS1 hardware</text>
-        <path class="dg-edge" d="M500.0 172 L500.0 194" marker-end="url(#bt-routes-arrow)"/>
-        <text class="dg-sub dg-start" x="366" y="296" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">FIDELITY</text>
-        <text class="dg-label dg-start" x="366" y="316" style="font-size:14.5px;font-weight:600">Fidelity is inherited</text>
-        <text class="dg-sub dg-start" x="366" y="333" style="font-size:13.3px">as far as its hardware model holds</text>
-        <text class="dg-sub dg-start" x="366" y="358" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">GOOD AT</text>
-        <text class="dg-label dg-start" x="366" y="377" style="font-size:13.3px">Retail behaviour early, with</text>
-        <text class="dg-label dg-start" x="366" y="394" style="font-size:13.3px">its quirks and timing included</text>
-        <rect class="dg-node-accent" x="680" y="20" width="300" height="390" rx="10" style="stroke-width:2"/>
-        <text class="dg-label" x="830.0" y="52" style="font-size:19px;font-weight:700">Reimplementation</text>
-        <rect x="768.0" y="62" width="124" height="22" rx="11" style="fill:var(--dg-accent)"/>
-        <text class="dg-label" x="830.0" y="78" style="font-size:13.3px;font-weight:700;fill:var(--bg)">this repository</text>
-        <text class="dg-sub dg-start" x="696" y="104" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">STARTS FROM</text>
-        <rect class="dg-node-accent" x="694" y="112" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="830.0" y="137" style="font-size:14.5px;font-weight:600">Format docs + traced behaviour</text>
-        <text class="dg-sub" x="830.0" y="157" style="font-size:13.3px">the disassembly read, never translated</text>
-        <text class="dg-sub dg-start" x="696" y="206" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">PRODUCES</text>
-        <rect class="dg-node-accent" x="694" y="214" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="830.0" y="239" style="font-size:14.5px;font-weight:600">A new engine for the game</text>
-        <text class="dg-sub" x="830.0" y="259" style="font-size:13.3px">loads the game data off your disc</text>
-        <path class="dg-edge" d="M830.0 172 L830.0 194" marker-end="url(#bt-routes-arrow)"/>
-        <text class="dg-sub dg-start" x="696" y="296" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">FIDELITY</text>
-        <text class="dg-label dg-start" x="696" y="316" style="font-size:14.5px;font-weight:600">Fidelity is measured</text>
-        <text class="dg-sub dg-start" x="696" y="333" style="font-size:13.3px">against retail states, ratcheted</text>
-        <text class="dg-sub dg-start" x="696" y="358" style="font-size:13.3px;font-weight:700;letter-spacing:.08em">GOOD AT</text>
-        <text class="dg-label dg-start" x="696" y="377" style="font-size:13.3px">New renderers, hosts, mechanics;</text>
-        <text class="dg-label dg-start" x="696" y="394" style="font-size:13.3px">modding by game concept</text>
-        <text class="dg-label" x="500.0" y="442" style="font-size:15px;font-style:italic">A recomp gets you the game. A reimplementation, plus the oracles that measure it, gets you an engine for the game.</text>
-      </svg>
-    <figcaption>Three routes to a port: what each starts from, what it produces, and where its fidelity comes from.</figcaption>
-  </figure>
+<!--SHARED:three-routes:index-->
   <h3 id="beyond-gets">Advantages of a reimplementation</h3>
   <ul class="bullets">
     <li>There is no PlayStation hardware model underneath, so the game can draw through a <a href="../subsystems/renderer-port.html">wgpu renderer</a>, run in <a href="../subsystems/browser-host.html">the browser</a> and in <a href="../subsystems/vr-mode.html">VR</a>, and add lighting, fog and ambient occlusion. The original look stays available as an option (<a href="../subsystems/engine.html#fidelity">settings and enhancements</a>).</li>

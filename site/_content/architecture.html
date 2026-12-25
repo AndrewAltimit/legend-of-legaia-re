@@ -226,75 +226,21 @@
   </ul>
   <p>Driver addresses and traces are on the linked subsystem pages.</p>
 
-  <figure class="vm-graph">
-    <svg viewBox="0 0 880 500" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Runtime VM call graph: the field VM stages move records into actors, the per-actor tick steps the move VM, which can escape into an overlay extension; the actor, motion and effect VMs run independently on the same actor records">
-      <title>Runtime VM call graph</title>
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/>
-        </marker>
-      </defs>
-      <style>
-        .vm-box { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.5; rx: 4; ry: 4; }
-        .vm-box-soft { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; rx: 4; ry: 4; }
-        .vm-title { font: 600 13px var(--font-mono), monospace; fill: currentColor; }
-        .vm-sub   { font: 11px var(--font-mono), monospace; fill: var(--text-muted); }
-        .vm-edge  { stroke: var(--accent); stroke-width: 1.5; fill: none; }
-        .vm-label { font: 11px var(--font-body), sans-serif; fill: currentColor; }
-        .vm-band  { font: 10px var(--font-body), sans-serif; fill: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; }
-      </style>
-
-      <text x="20" y="22" class="vm-band">Per-frame scene tick</text>
-      <rect x="280" y="36" width="320" height="58" class="vm-box"/>
-      <text x="296" y="58" class="vm-title">Field VM</text>
-      <text x="296" y="76" class="vm-sub">43 opcodes - town / field overlay</text>
-      <text x="296" y="89" class="vm-sub">NPC movement, dialog, story flags</text>
-
-      <path class="vm-edge" d="M440 94 L440 156" marker-end="url(#arrow)"/>
-      <text x="452" y="120" class="vm-label">op 0x34 sub-op 3</text>
-      <text x="452" y="135" class="vm-label">spawns an effect part with its move program</text>
-
-      <text x="20" y="180" class="vm-band">Per-actor frame tick</text>
-      <rect x="280" y="156" width="320" height="58" class="vm-box"/>
-      <text x="296" y="178" class="vm-title">Actor tick</text>
-      <text x="296" y="196" class="vm-sub">physics + animation, once per actor</text>
-      <text x="296" y="209" class="vm-sub">steps the move VM each frame</text>
-
-      <path class="vm-edge" d="M440 214 L440 274" marker-end="url(#arrow)"/>
-      <text x="452" y="248" class="vm-label">step the active actor's move VM</text>
-
-      <text x="20" y="298" class="vm-band">Per-actor opcode dispatch</text>
-      <rect x="200" y="274" width="280" height="58" class="vm-box"/>
-      <text x="216" y="296" class="vm-title">Move-table VM</text>
-      <text x="216" y="314" class="vm-sub">71 opcodes - executable</text>
-      <text x="216" y="327" class="vm-sub">scene effects, spells, summons</text>
-
-      <path class="vm-edge" d="M480 303 L520 303" marker-end="url(#arrow)"/>
-      <rect x="520" y="274" width="280" height="58" class="vm-box"/>
-      <text x="536" y="296" class="vm-title">Move VM extension</text>
-      <text x="536" y="314" class="vm-sub">61 sub-ops - town overlay only</text>
-      <text x="536" y="327" class="vm-sub">reached via the escape opcode</text>
-
-      <text x="20" y="374" class="vm-band">Independent drivers</text>
-      <rect x="40" y="388" width="250" height="58" class="vm-box-soft"/>
-      <text x="56" y="410" class="vm-title">Window-widget VM</text>
-      <text x="56" y="428" class="vm-sub">13 opcodes - menu overlay</text>
-      <text x="56" y="441" class="vm-sub">window widgets: shop, pause</text>
-
-      <rect x="315" y="388" width="250" height="58" class="vm-box-soft"/>
-      <text x="331" y="410" class="vm-title">Motion VMs</text>
-      <text x="331" y="428" class="vm-sub">6 + 26 opcodes - executable</text>
-      <text x="331" y="441" class="vm-sub">NPC pathing, camera, cutscenes</text>
-
-      <rect x="590" y="388" width="250" height="58" class="vm-box-soft"/>
-      <text x="606" y="410" class="vm-title">Effect VM</text>
-      <text x="606" y="428" class="vm-sub">per-slot walker - battle overlay</text>
-      <text x="606" y="441" class="vm-sub">32 master + 128 child slots</text>
-
-      <line x1="40" y1="468" x2="840" y2="468" stroke="var(--border)" stroke-width="1" stroke-dasharray="4 3"/>
-      <text x="440" y="486" class="vm-label" text-anchor="middle">each has its own records: windows, field actors, sprite slots</text>
-    </svg>
-    <figcaption>The field VM runs the scene, the per-actor update steps the move VM, and the move VM can call an extension in the town overlay. The window-widget, motion and effect VMs run separately, on windows, field actors and sprite slots.</figcaption>
+  <figure class="diagram">
+    <ul class="fig-rows" style="--name-col: 8rem">
+      <li><span class="fig-name">Field scripts<small>each hands work to the next</small></span><ol class="fig-flow">
+        <li><b>Field VM</b><span>43 opcodes: NPC movement, dialog, story flags</span></li>
+        <li><b>Actor tick</b><span>physics and animation, once per actor and frame</span></li>
+        <li class="is-accent"><b>Move-table VM</b><span>71 opcodes: scene effects, spells, summons</span></li>
+        <li><b>Move VM extension</b><span>61 sub-operations, in the town overlay</span></li>
+      </ol></li>
+      <li><span class="fig-name">Separate drivers<small>each with its own records</small></span><ol class="fig-flow fig-apart">
+        <li><b>Window-widget VM</b><span>13 opcodes, on the menu's windows: shop, pause</span></li>
+        <li><b>Motion VMs</b><span>6 + 26 opcodes, on field actors: NPC paths, camera, cutscenes</span></li>
+        <li><b>Effect VM</b><span>a walker in battle, on 32 master and 128 child sprite slots</span></li>
+      </ol></li>
+    </ul>
+    <figcaption>The field VM starts an effect part and its move program with sub-operation 3 of opcode <code>0x34</code>. Each actor's update then steps the move VM once per frame, and an escape opcode takes it to the extension. The move and motion VMs are in the executable; the others are in overlays.</figcaption>
   </figure>
 
   <div class="see-also">

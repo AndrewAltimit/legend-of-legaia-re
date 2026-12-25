@@ -9,42 +9,18 @@
   <p>The <a href="retail-compare.html">retail comparison corpus</a> scores only one frame per save state, while a cast runs for hundreds of vsyncs. On most summons the saved frame is the white flash, which hides everything under it.</p>
   <p>The check shows whether a cast in the port has the same pictures in the same order, takes the same length of game time, and plays the same sounds. Each side makes a recording of the same cast (a <em>film</em>). The two recordings are aligned on the game's own clock, and every pair of frames is scored.</p>
   <p>The recordings contain retail pixels and RAM, so they stay out of the repository. The work has three stages.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A library battle state feeds two recorders. The retail side is a PCSX-Redux probe that injects the cast into the caster's queue and grabs the displayed frame and per-vsync metadata. The engine side is the retail comparison corpus's image child for the same state, re-run with the cast seeded and the play-window recorder on. Both recordings go to the scorer, which pairs frames on the action state machine's clock and the module phase, scores each pair with the corpus metric and writes a report and a strip.">
-      <defs><marker id="cso-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="10" y="85" width="150" height="60" rx="4"/>
-      <text class="dg-label" x="85" y="110">Battle state</text><text class="dg-sub" x="85" y="128">from the library</text>
-      <path class="dg-edge" d="M160 105 L218 60" marker-end="url(#cso-ah)"/>
-      <path class="dg-edge" d="M160 125 L218 170" marker-end="url(#cso-ah)"/>
-      <rect class="dg-node-accent" x="222" y="22" width="270" height="72" rx="4"/>
-      <text class="dg-label" x="357" y="44">Retail: PCSX-Redux probe</text>
-      <text class="dg-sub" x="357" y="62">inject the cast at action state 0x0A,</text>
-      <text class="dg-sub" x="357" y="78">grab frames + per-vsync metadata</text>
-      <rect class="dg-node-accent" x="222" y="136" width="270" height="72" rx="4"/>
-      <text class="dg-label" x="357" y="158">Engine: corpus image child</text>
-      <text class="dg-sub" x="357" y="176">the state's fight, cast seeded,</text>
-      <text class="dg-sub" x="357" y="192">play-window recorder per tick</text>
-      <path class="dg-edge" d="M492 58 L560 100" marker-end="url(#cso-ah)"/>
-      <path class="dg-edge" d="M492 172 L560 130" marker-end="url(#cso-ah)"/>
-      <rect class="dg-node" x="564" y="78" width="160" height="74" rx="4"/>
-      <text class="dg-label" x="644" y="100">Pair + score</text>
-      <text class="dg-sub" x="644" y="118">on the action clock</text>
-      <text class="dg-sub" x="644" y="134">and the module phase</text>
-      <path class="dg-edge" d="M724 115 L756 115" marker-end="url(#cso-ah)"/>
-      <rect class="dg-node-ok" x="760" y="78" width="110" height="74" rx="4"/>
-      <text class="dg-label" x="815" y="104">report</text>
-      <text class="dg-sub" x="815" y="122">segments,</text>
-      <text class="dg-sub" x="815" y="138">strip, cues</text>
-    </svg>
+  <figure class="diagram">
+    <ol class="fig-flow" style="--cols: 1fr 1.7fr 1fr 0.8fr">
+      <li><b>Battle state</b><span>one from the library, for both sides</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="is-accent"><span class="fig-tag">Retail</span><b>PCSX-Redux probe</b><span>injects the cast at action state <code>0x0A</code>, grabs frames and per-vsync data</span></li>
+        <li><span class="fig-tag">Engine</span><b>Corpus image child</b><span>the state's fight with the cast seeded, recorded every tick</span></li>
+      </ul></li>
+      <li class="is-ok"><b>Pair and score</b><span>on the action clock and the module phase</span></li>
+      <li><b>Report</b><span>segments, strip and cues</span></li>
+    </ol>
     <figcaption>The driver <code>scripts/ci/cast-sequence.py</code> runs the three stages and caches each one until something it depends on changes. The scorer is <code>legaia-engine cast-sequence-score</code> (<code>crates/parity</code>); a disc-free test pins the pairing rule on synthetic recordings.</figcaption>
   </figure>
-  <ol class="steps dg-alt-narrow">
-    <li><b>Battle state</b><span>one state from the library, for both sides</span></li>
-    <li><b>Retail</b><span>a PCSX-Redux probe injects the cast at action state <code>0x0A</code> and grabs frames and per-vsync data</span></li>
-    <li><b>Engine</b><span>the corpus image child takes the state's fight with the cast seeded, and records every tick</span></li>
-    <li><b>Pair and score</b><span>on the action clock and the module phase</span></li>
-    <li><b>Report</b><span>segments, strip and cues</span></li>
-  </ol>
   <details class="disclosure" id="terms">
     <summary>Terms: action state, band, cast module, arm, pass, seat and others</summary>
   <p>The terms below come from the battle code. The <a href="../reference/glossary.html">glossary</a> has the full list; these are the ones used on this page.</p>

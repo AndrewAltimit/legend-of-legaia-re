@@ -7,45 +7,16 @@
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>How a ratchet can fail</h2>
   <p>The figure shows a ratchet, the two cases it cannot detect, and the check for each.</p>
-  <figure class="diagram dg-has-alt">
-    <svg class="dg-fit" viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A ratchet compares a measurement with a committed baseline. Two things defeat it. First, the baseline is edited: the gate check-baseline-loosening.py reads the baseline at a base revision and in the working tree and fails on a value that moved the wrong way unless a ledger entry records that exact step with a reason. Second, the measurement never runs: a disc-gated test with a missing input prints a skip and reports ok, so the tally script reads the test log and fails on a disc skip when the disc is present and counts every other skip.">
-      <defs>
-        <marker id="ri-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
-      </defs>
-      <rect class="dg-node" x="20" y="92" width="150" height="62" rx="5"/>
-      <text class="dg-label" x="95" y="118">measurement</text><text class="dg-sub" x="95" y="137">disc, dumps, states</text>
-      <path class="dg-edge" d="M170 123 L206 123" marker-end="url(#ri-ah)"/>
-      <rect class="dg-node-accent" x="208" y="92" width="130" height="62" rx="5"/>
-      <text class="dg-label" x="273" y="118">ratchet</text><text class="dg-sub" x="273" y="137">worse = fail</text>
-      <path class="dg-edge" d="M273 60 L273 90" marker-end="url(#ri-ah)"/>
-      <rect class="dg-node" x="198" y="14" width="150" height="46" rx="5"/>
-      <text class="dg-label" x="273" y="34">baseline</text><text class="dg-sub" x="273" y="51">committed, plain text</text>
-
-      <rect class="dg-node-warn" x="400" y="14" width="200" height="62" rx="5"/>
-      <text class="dg-label" x="500" y="40">the baseline is edited</text><text class="dg-sub" x="500" y="59">a score lowered, a list grown</text>
-      <path class="dg-edge" d="M600 45 L636 45" marker-end="url(#ri-ah)"/>
-      <rect class="dg-node-ok" x="638" y="14" width="226" height="62" rx="5"/>
-      <text class="dg-label" x="751" y="40">loosening gate</text><text class="dg-sub" x="751" y="59">needs a ledger entry and a reason</text>
-
-      <rect class="dg-node-warn" x="400" y="170" width="200" height="62" rx="5"/>
-      <text class="dg-label" x="500" y="196">the measurement never runs</text><text class="dg-sub" x="500" y="215">a skip that reports "ok"</text>
-      <path class="dg-edge" d="M600 201 L636 201" marker-end="url(#ri-ah)"/>
-      <rect class="dg-node-ok" x="638" y="170" width="226" height="62" rx="5"/>
-      <text class="dg-label" x="751" y="196">skip tally</text><text class="dg-sub" x="751" y="215">disc skip fails, others counted</text>
-
-      <path class="dg-edge-dim" d="M348 37 L398 42"/>
-      <path class="dg-edge-dim" d="M95 154 L95 201 L398 201"/>
-    </svg>
-    <figcaption>The two cases that a ratchet cannot detect, and the check for each.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Input</th><th scope="col">How it can fail unseen</th><th scope="col">Caught by</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Baseline<small>committed, plain text</small></th><td class="is-warn" data-label="How it can fail unseen">It is edited: a score lowered, a list grown</td><td class="is-ok" data-label="Caught by"><b>The loosening gate.</b> The step needs a ledger entry and a reason.</td></tr>
+        <tr><th scope="row">Measurement<small>of the disc, the dumps or the save states</small></th><td class="is-warn" data-label="How it can fail unseen">It never runs: a skip that reports "ok"</td><td class="is-ok" data-label="Caught by"><b>The skip tally.</b> A disc skip fails when the disc is there, and the others are counted.</td></tr>
+      </tbody>
+    </table>
+    <figcaption>A ratchet compares a measurement with a baseline and fails when the measurement is worse. Each of its two inputs has a check of its own.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <p>A ratchet takes a <strong>measurement</strong> (of the disc, the dumps, the save states) and a <strong>baseline</strong> (committed, plain text), and fails when the measurement is worse. Each of the two inputs can fail:</p>
-    <dl class="kv terms stack">
-      <dt>The baseline is edited</dt><dd>A score lowered, a list grown. The loosening gate catches it: the step needs a ledger entry and a reason.</dd>
-      <dt>The measurement never runs</dt><dd>A skip that reports "ok". The skip tally catches it: a disc skip fails, and the others are counted.</dd>
-    </dl>
-    <p class="caption">The two cases that a ratchet cannot detect, and the check for each.</p>
-  </div>
 </section>
 
 <section class="doc-section" id="loosening" data-doc="edited-baselines">

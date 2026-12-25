@@ -11,31 +11,15 @@
   <p>The recomp path reads a dozen retail globals (fixed memory addresses the game keeps its state in) every frame at full speed, so hundreds of aligned frames from both sides cost seconds.</p>
   <p>Reach for it when a scene <em>plays</em> differently in the engine and you need the first diverging quantity and frame.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 760 230" role="img" aria-label="Two lanes: the retail recomp read by trace_capture.py and the from-scratch engine run by legaia-engine sim-trace each emit a JSONL trace in retail units; trace_diff.py aligns the two on the first camera cut and reports the first divergent frame per channel">
-      <defs><marker id="rd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub" x="100" y="16">retail</text>
-      <rect class="dg-node" x="10" y="26" width="180" height="56" rx="5"/>
-      <text class="dg-label" x="100" y="50">static recomp</text><text class="dg-sub" x="100" y="68">TCP debug server</text>
-      <rect class="dg-node" x="240" y="26" width="200" height="56" rx="5"/>
-      <text class="dg-label" x="340" y="50">trace_capture.py</text><text class="dg-sub" x="340" y="68">reads pinned globals</text>
-      <text class="dg-sub" x="100" y="216">port</text>
-      <rect class="dg-node" x="10" y="146" width="180" height="56" rx="5"/>
-      <text class="dg-label" x="100" y="170">engine BootSession</text><text class="dg-sub" x="100" y="188">cold-booted scene</text>
-      <rect class="dg-node" x="240" y="146" width="200" height="56" rx="5"/>
-      <text class="dg-label" x="340" y="170">sim-trace</text><text class="dg-sub" x="340" y="188">reads Camera::globals</text>
-      <rect class="dg-group" x="470" y="20" width="110" height="190" rx="6"/>
-      <text class="dg-label" x="525" y="58">JSONL</text><text class="dg-sub" x="525" y="76">retail units</text>
-      <text class="dg-label" x="525" y="178">JSONL</text><text class="dg-sub" x="525" y="196">retail units</text>
-      <rect class="dg-node-accent" x="610" y="86" width="140" height="56" rx="5"/>
-      <text class="dg-label" x="680" y="110">trace_diff.py</text><text class="dg-sub" x="680" y="128">first divergence</text>
-      <path class="dg-edge" d="M190 54 L238 54" marker-end="url(#rd-arrow)"/>
-      <path class="dg-edge" d="M190 174 L238 174" marker-end="url(#rd-arrow)"/>
-      <path class="dg-edge" d="M440 54 L478 54" marker-end="url(#rd-arrow)"/>
-      <path class="dg-edge" d="M440 174 L478 174" marker-end="url(#rd-arrow)"/>
-      <path class="dg-edge" d="M572 64 L608 104" marker-end="url(#rd-arrow)"/>
-      <path class="dg-edge" d="M572 170 L608 126" marker-end="url(#rd-arrow)"/>
-    </svg>
-    <figcaption>Both sides emit the same trace shape in retail units; the diff aligns them on the first camera cut and reports, per channel, the first frame they disagree.</figcaption>
+    <ol class="fig-flow" style="--cols: 1.8fr 1fr 1fr">
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="is-accent"><span class="fig-tag">Retail</span><b>Static recompilation</b><span><code>trace_capture.py</code> reads pinned globals over the TCP debug server</span></li>
+        <li><span class="fig-tag">Port</span><b>Engine</b><span><code>sim-trace</code> cold-boots the scene and reads <code>Camera::globals</code></span></li>
+      </ul></li>
+      <li><b>Two JSONL traces</b><span>the same shape, in retail units</span></li>
+      <li class="is-ok"><b><code>trace_diff.py</code></b><span>the first divergence</span></li>
+    </ol>
+    <figcaption>The diff aligns the two traces on the first camera cut and reports, for each channel, the first frame on which they disagree.</figcaption>
   </figure>
 </section>
 

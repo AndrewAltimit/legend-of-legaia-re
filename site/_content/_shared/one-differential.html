@@ -5,7 +5,7 @@
         <li class="is-accent"><span class="fig-tag">Retail</span><b>The original routine</b><span>its own instructions, loaded from the user's disc and run in an interpreter for the console's processor<!--[differential]--> (<code>Cpu::call</code>)<!--[/]--></span></li>
         <li><span class="fig-tag">Port</span><b>The Rust function</b><span>the one whose <code>// PORT:</code> comment names that address</span></li>
       </ul></li>
-      <li class="is-ok"><b>Compare</b><span>every byte of the memory each side wrote</span></li>
+      <li class="is-ok"><b>Compare</b><span>whole regions of memory, not chosen fields</span></li>
     </ol>
 <!--[method]-->    <figcaption>One test. Both sides also draw the same scripted random numbers.</figcaption>
 <!--[/]--><!--[differential]-->    <figcaption>One differential test. Only the retail side runs in the interpreter; the Rust side is ordinary compiled Rust called by the test. Both draw one scripted stream of random numbers, through a <code>Cpu::hook</code> on <code>rand()</code>. The test passes when the bytes the routine left in memory are the bytes the kernel produced.</figcaption>

@@ -13,57 +13,7 @@
     <li>The <a href="retail-compare.html">retail comparison corpus</a> compares results with the game's, but only in the situations that a save state shows.</li>
   </ul>
   <p>The differential checks the arithmetic itself, on inputs that no capture reached. Its tests are disc-gated: they load <code>SCUS_942.54</code> (the game's executable) and any overlay off the user's disc, seed RAM with generated inputs, call the routine, and compare what it wrote with what the Rust kernel produces.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One differential test. Generated inputs go to two sides. On the retail side, inside the psx-retail-exec interpreter, the bytes of SCUS_942.54 and an overlay are loaded off the user's disc into the interpreter's memory, the inputs are written over them, and Cpu::call runs the routine's own instructions from its entry to its return. On the port side the Rust kernel whose PORT tag names that address is called natively on the same inputs. The test then compares whole regions of the interpreter's memory with the kernel's output. A Cpu::hook on rand() gives both sides one scripted stream.">
-      <defs><marker id="rkd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="6" y="112" width="170" height="76" rx="4"/>
-      <text class="dg-label" x="91" y="138">Generated inputs</text>
-      <text class="dg-sub" x="91" y="156">shapes a game reaches,</text>
-      <text class="dg-sub" x="91" y="172">caps and empty cases</text>
-
-      <rect class="dg-group" x="212" y="10" width="450" height="132" rx="6"/>
-      <text class="dg-sub dg-start" x="224" y="30">Retail side: the psx-retail-exec interpreter (R3000 + GTE)</text>
-      <rect class="dg-node" x="224" y="42" width="200" height="88" rx="4"/>
-      <text class="dg-label" x="324" y="64">Interpreter memory</text>
-      <text class="dg-sub" x="324" y="82">SCUS_942.54 + an overlay,</text>
-      <text class="dg-sub" x="324" y="98">read off the user's disc,</text>
-      <text class="dg-sub" x="324" y="114">inputs written into RAM</text>
-      <rect class="dg-node-accent" x="456" y="42" width="194" height="88" rx="4"/>
-      <text class="dg-label" x="553" y="64">Cpu::call(entry, args)</text>
-      <text class="dg-sub" x="553" y="82">the routine's own</text>
-      <text class="dg-sub" x="553" y="98">instructions, from its</text>
-      <text class="dg-sub" x="553" y="114">entry to its return</text>
-      <path class="dg-edge" d="M424 86 L454 86" marker-end="url(#rkd-arrow)"/>
-
-      <text class="dg-edge-label" x="437" y="162" text-anchor="middle">Cpu::hook on rand(): both sides draw one scripted stream</text>
-
-      <rect class="dg-group" x="212" y="176" width="450" height="114" rx="6"/>
-      <text class="dg-sub dg-start" x="224" y="196">Port side: native Rust</text>
-      <rect class="dg-node-accent" x="224" y="208" width="426" height="70" rx="4"/>
-      <text class="dg-label" x="437" y="236">Rust kernel</text>
-      <text class="dg-sub" x="437" y="256">the function whose // PORT: tag names that address</text>
-
-      <rect class="dg-node-ok" x="700" y="106" width="174" height="88" rx="4"/>
-      <text class="dg-label" x="787" y="134">Compare</text>
-      <text class="dg-sub" x="787" y="154">whole regions of memory,</text>
-      <text class="dg-sub" x="787" y="170">not chosen fields</text>
-
-      <path class="dg-edge" d="M176 132 L222 96" marker-end="url(#rkd-arrow)"/>
-      <path class="dg-edge" d="M176 168 L222 230" marker-end="url(#rkd-arrow)"/>
-      <path class="dg-edge" d="M650 96 L698 130" marker-end="url(#rkd-arrow)"/>
-      <path class="dg-edge" d="M650 240 L698 172" marker-end="url(#rkd-arrow)"/>
-    </svg>
-    <figcaption>One differential test. Only the retail side runs in the interpreter; the Rust side is ordinary compiled Rust called by the test. The test passes when the bytes the routine left in memory are the bytes the kernel produced.</figcaption>
-  </figure>
-  <div class="dg-alt-narrow">
-    <ol class="bullets">
-      <li><strong>Generated inputs</strong> are made in the shapes a game reaches, with the caps and the empty cases.</li>
-      <li><strong>Retail side.</strong> The bytes of <code>SCUS_942.54</code> and an overlay are read off the user's disc into the interpreter's memory, the inputs are written into its RAM, and <code>Cpu::call(entry, args)</code> runs the routine's own instructions from its entry to its return.</li>
-      <li><strong>Port side.</strong> The Rust kernel whose <code>// PORT:</code> tag names that address is called natively on the same inputs.</li>
-      <li><strong>Compare.</strong> Whole regions of the interpreter's memory are held against the kernel's output, not chosen fields.</li>
-      <li>A <code>Cpu::hook</code> on <code>rand()</code> gives both sides one scripted stream.</li>
-    </ol>
-  </div>
+<!--SHARED:one-differential:differential-->
   <p>The whole suite runs with one command:</p>
   <div class="cli"><code>cargo test -p psx-retail-exec --profile dev-fast --test integration</code></div>
   <!--DIFFERENTIAL_COVERAGE-->

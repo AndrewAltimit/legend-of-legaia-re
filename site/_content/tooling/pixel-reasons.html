@@ -33,28 +33,21 @@
   <p>A pixel has one reason. A claim takes only the pixels no other cause holds, so two causes on one still add up and never overlap.</p>
   <p>Films keep counts per frame pair and no pictures. A film claim covers a range of vsyncs: what it lost, what it loses corrected (or outside its mask), and a hash of the per-pair counts. A change to any frame of the stretch moves a count and makes the claim stale.</p>
   <figure class="diagram">
-  <svg viewBox="0 0 880 224" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a still's loss gets reasons. The retail still and the engine still give the differing pixels. Each row of pixel-reasons.toml, through a corrected run or a mask, files a claim for the pixels it accounts for that no other cause holds; the claims add up to the explained share. Separately the loss is split into colour, moved and rest, which sorts it without giving a reason. The check compares each claim's hash with the fresh frame: held, resolved or stale.">
-    <defs><marker id="pr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-    <rect class="dg-node" x="10" y="20" width="170" height="52" rx="4"/><text class="dg-label" x="95.0" y="42">Retail still</text><text class="dg-sub" x="95.0" y="60">the capture's frame</text>
-    <rect class="dg-node" x="10" y="96" width="170" height="52" rx="4"/><text class="dg-label" x="95.0" y="118">Engine still</text><text class="dg-sub" x="95.0" y="136">the run's frame</text>
-    <rect class="dg-node-accent" x="222" y="58" width="180" height="52" rx="4"/><text class="dg-label" x="312.0" y="80">Differing pixels</text><text class="dg-sub" x="312.0" y="98">15-bit colour not equal</text>
-    <path class="dg-edge" d="M180 46 L210 46 L210 76 L220 76" marker-end="url(#pr-arrow)"/>
-    <path class="dg-edge" d="M180 122 L210 122 L210 92 L220 92" marker-end="url(#pr-arrow)"/>
-    <rect class="dg-node-accent" x="444" y="20" width="200" height="52" rx="4"/><text class="dg-label" x="544.0" y="42">Claims</text><text class="dg-sub" x="544.0" y="60">one per row and still</text>
-    <path class="dg-edge" d="M402 76 L424 76 L424 46 L442 46" marker-end="url(#pr-arrow)"/>
-    <rect class="dg-node" x="222" y="160" width="180" height="52" rx="4"/><text class="dg-label" x="312.0" y="182">Split</text><text class="dg-sub" x="312.0" y="200">colour / moved / rest</text>
-    <path class="dg-edge" d="M312 110 L312 158" marker-end="url(#pr-arrow)"/>
-    <text class="dg-edge-label" x="320" y="140" text-anchor="start">sorts the loss; gives no reason</text>
-    <rect class="dg-node-ok" x="686" y="20" width="184" height="52" rx="4"/><text class="dg-label" x="778.0" y="42">Explained share</text><text class="dg-sub" x="778.0" y="60">per still and set</text>
-    <path class="dg-edge" d="M644 46 L684 46" marker-end="url(#pr-arrow)"/>
-    <rect class="dg-node" x="444" y="160" width="200" height="52" rx="4"/><text class="dg-label" x="544.0" y="182">pixel-reasons.toml</text><text class="dg-sub" x="544.0" y="200">a row per cause</text>
-    <path class="dg-edge" d="M544 160 L544 74" marker-end="url(#pr-arrow)"/>
-    <text class="dg-edge-label" x="552" y="120" text-anchor="start">correction run</text>
-    <text class="dg-edge-label" x="552" y="134" text-anchor="start">or mask</text>
-    <rect class="dg-node-warn" x="686" y="160" width="184" height="52" rx="4"/><text class="dg-label" x="778.0" y="182">Hash check</text><text class="dg-sub" x="778.0" y="200">held / resolved / stale</text>
-    <path class="dg-edge-dim" d="M778 72 L778 158" marker-end="url(#pr-arrow)"/>
-  </svg>
-  <figcaption>The register&rsquo;s data flow for one still. A row becomes a reason only through its claims; a film is read the same way with per-pair counts in place of pixels.</figcaption>
+    <ol class="fig-flow" style="--cols: 0.8fr 0.9fr 2.2fr">
+      <li class="fig-split"><ul class="fig-sides">
+        <li><b>Retail still</b><span>the capture's frame</span></li>
+        <li><b>Engine still</b><span>the run's frame</span></li>
+      </ul></li>
+      <li><b>Differing pixels</b><span>15-bit colour not equal</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="fig-lane"><ol class="fig-flow">
+          <li class="is-accent"><b>Claims</b><span>the pixels that one row of <code>pixel-reasons.toml</code> accounts for</span></li>
+          <li class="is-ok"><b>Explained share</b><span>the claims added up; each hash held, resolved or stale</span></li>
+        </ol></li>
+        <li><b>Split</b><span>colour, moved, rest: sorts the loss, gives no reason</span></li>
+      </ul></li>
+    </ol>
+    <figcaption>How the pixels of one still are explained. A row files a claim through a corrected run or a mask, for pixels that no other row holds. A film is read the same way, with counts per frame pair in place of pixels.</figcaption>
   </figure>
 </section>
 

@@ -142,87 +142,18 @@
 <section class="doc-section" id="the-picture">
   <h2>Sources of retail's side</h2>
   <p>Each comparison reads something from the original, puts the engine in the same situation, and scores the two. They differ in where retail's side comes from.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four instruments and their sources. The user's disc feeds the retail kernel differential: a routine's bytes run in an R3000 interpreter beside the Rust kernel, and the regions each wrote are compared. A library save state feeds the other three. The comparison corpus reads its RAM and VRAM offline, seeds the engine into the same situation and scores one frame. The film oracles resume the state in PCSX-Redux, record every vsync, run the seeded engine on the same input and pair frames on the action state and module phase. The PCM oracle resumes the state in mednafen, records its audio, stands the engine's SPU where the state's stands, and compares waveforms.">
-      <defs><marker id="mp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub" x="95" y="18">source</text>
-      <text class="dg-sub" x="330" y="18">retail's side</text>
-      <text class="dg-sub" x="560" y="18">engine's side</text>
-      <text class="dg-sub" x="770" y="18">scored</text>
-
-      <rect class="dg-node-accent" x="20" y="30" width="150" height="70" rx="4"/>
-      <text class="dg-label" x="95" y="60">The user's disc</text><text class="dg-sub" x="95" y="78">SCUS + overlays</text>
-      <rect class="dg-node" x="230" y="30" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="330" y="56">Routine in R3000</text><text class="dg-sub" x="330" y="74">interpreter, seeded</text><text class="dg-sub" x="330" y="90">inputs, rand() hooked</text>
-      <rect class="dg-node" x="460" y="30" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="560" y="60">Rust kernel</text><text class="dg-sub" x="560" y="78">same inputs</text>
-      <rect class="dg-node-ok" x="690" y="30" width="170" height="70" rx="4"/>
-      <text class="dg-label" x="775" y="60">Written regions</text><text class="dg-sub" x="775" y="78">byte for byte</text>
-      <path class="dg-edge" d="M170 65 L228 65" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M430 65 L458 65" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M660 65 L688 65" marker-end="url(#mp-arrow)"/>
-
-      <rect class="dg-node-accent" x="20" y="200" width="150" height="90" rx="4"/>
-      <text class="dg-label" x="95" y="232">Library save state</text><text class="dg-sub" x="95" y="250">retail disc only</text><text class="dg-sub" x="95" y="266">RAM · VRAM · SPU</text>
-
-      <rect class="dg-node" x="230" y="130" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="330" y="156">Read offline</text><text class="dg-sub" x="330" y="174">RAM observables,</text><text class="dg-sub" x="330" y="190">displayed VRAM crop</text>
-      <rect class="dg-node" x="460" y="130" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="560" y="156">Seed + settle</text><text class="dg-sub" x="560" y="174">PSX mode, native</text><text class="dg-sub" x="560" y="190">320 x 240, --retail</text>
-      <rect class="dg-node-ok" x="690" y="130" width="170" height="70" rx="4"/>
-      <text class="dg-label" x="775" y="160">Corpus channels</text><text class="dg-sub" x="775" y="178">one instant</text>
-
-      <rect class="dg-node" x="230" y="230" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="330" y="256">PCSX-Redux run</text><text class="dg-sub" x="330" y="274">cast injected or pad</text><text class="dg-sub" x="330" y="290">schedule, every vsync</text>
-      <rect class="dg-node" x="460" y="230" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="560" y="256">Seeded play-window</text><text class="dg-sub" x="560" y="274">same input,</text><text class="dg-sub" x="560" y="290">every tick</text>
-      <rect class="dg-node-ok" x="690" y="230" width="170" height="70" rx="4"/>
-      <text class="dg-label" x="775" y="256">Film pairs</text><text class="dg-sub" x="775" y="274">action state /</text><text class="dg-sub" x="775" y="290">module phase</text>
-
-      <rect class="dg-node" x="230" y="330" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="330" y="356">Mednafen run</text><text class="dg-sub" x="330" y="374">its own audio output</text><text class="dg-sub" x="330" y="390">recorded as WAV</text>
-      <rect class="dg-node" x="460" y="330" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="560" y="356">SPU stood where</text><text class="dg-sub" x="560" y="374">the state's stands;</text><text class="dg-sub" x="560" y="390">track, cues, cast</text>
-      <rect class="dg-node-ok" x="690" y="330" width="170" height="70" rx="4"/>
-      <text class="dg-label" x="775" y="356">Waveforms</text><text class="dg-sub" x="775" y="374">correlation, level,</text><text class="dg-sub" x="775" y="390">residual</text>
-
-      <path class="dg-edge" d="M170 225 L228 168" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M170 250 L228 262" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M170 275 L228 360" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M430 165 L458 165" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M430 265 L458 265" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M430 365 L458 365" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M660 165 L688 165" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M660 265 L688 265" marker-end="url(#mp-arrow)"/>
-      <path class="dg-edge" d="M660 365 L688 365" marker-end="url(#mp-arrow)"/>
-    </svg>
-    <figcaption>The kernel differential does not need a save state. The corpus does not run an emulator, because a save state's memory already holds everything it scores. The film and PCM comparisons resume a state in an emulator, because they need what happens afterwards. Recordings contain game data and stay in the gitignored <code>captures/</code> folder. Only scores are committed.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Comparison</th><th scope="col">Retail's side</th><th scope="col">Engine's side</th><th scope="col">Scored</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Kernel differential<small>from the disc</small></th><td data-label="Retail's side">The routine in an R3000 interpreter, with <code>rand()</code> hooked</td><td data-label="Engine's side">The Rust kernel on the same inputs</td><td class="is-ok" data-label="Scored">The written regions, byte for byte</td></tr>
+        <tr><th scope="row">Comparison corpus<small>from a save state</small></th><td data-label="Retail's side">The state read offline: values from its RAM and the picture in its VRAM</td><td data-label="Engine's side">Seeded and settled, in PSX mode at <code>320 x 240</code> with <code>--retail</code></td><td class="is-ok" data-label="Scored">The corpus channels, at one instant</td></tr>
+        <tr><th scope="row">Films<small>from a save state</small></th><td data-label="Retail's side">A PCSX-Redux run with a cast injected or a pad schedule, recorded every vsync</td><td data-label="Engine's side">The seeded <code>play-window</code> on the same input, every tick</td><td class="is-ok" data-label="Scored">Pairs of frames, on the action state or the module phase</td></tr>
+        <tr><th scope="row">Recorded audio<small>from a save state</small></th><td data-label="Retail's side">A mednafen run, its own output recorded as WAV</td><td data-label="Engine's side">The SPU set to the state's; the track, the cues, the cast</td><td class="is-ok" data-label="Scored">Waveforms: correlation, level, residual</td></tr>
+      </tbody>
+    </table>
+    <figcaption>The kernel differential does not need a save state. The corpus does not run an emulator, because a save state's memory already holds everything it scores. The film and audio comparisons resume a state in an emulator, because they need what happens afterwards. Recordings contain game data and stay in the gitignored <code>captures/</code> folder. Only scores are committed.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <p>One instrument starts from <strong>the user's disc</strong> (the executable and the overlays):</p>
-    <dl class="kv terms stack">
-      <dt>Kernel differential</dt>
-      <dd><p><em>Retail's side:</em> The routine in the R3000 interpreter, with seeded inputs and <code>rand()</code> hooked.</p>
-        <p><em>Engine's side:</em> The Rust kernel on the same inputs.</p>
-        <p><em>Scored:</em> The written regions, byte for byte.</p></dd>
-    </dl>
-    <p>The other three start from <strong>a library save state</strong> (retail disc only; its RAM, VRAM and SPU):</p>
-    <dl class="kv terms stack">
-      <dt>Comparison corpus</dt>
-      <dd><p><em>Retail's side:</em> The state read offline: its RAM observables and the displayed VRAM crop.</p>
-        <p><em>Engine's side:</em> Seed and settle, then PSX mode on the native <code>320 x 240</code> target with <code>--retail</code>.</p>
-        <p><em>Scored:</em> The corpus channels, at one instant.</p></dd>
-      <dt>Films</dt>
-      <dd><p><em>Retail's side:</em> A PCSX-Redux run with the cast injected or a pad schedule, recorded every vsync.</p>
-        <p><em>Engine's side:</em> The seeded <code>play-window</code> on the same input, every tick.</p>
-        <p><em>Scored:</em> Film pairs, on the action state or the module phase.</p></dd>
-      <dt>Real PCM</dt>
-      <dd><p><em>Retail's side:</em> A mednafen run, its own audio output recorded as WAV.</p>
-        <p><em>Engine's side:</em> The SPU stood where the state's stands; the track, the cues, the cast.</p>
-        <p><em>Scored:</em> Waveforms: correlation, level, residual.</p></dd>
-    </dl>
-    <p class="caption">The kernel differential does not need a save state. The corpus does not run an emulator, because a save state's memory already holds everything it scores. The film and PCM comparisons resume a state in an emulator, because they need what happens afterwards. Recordings contain game data and stay in the gitignored <code>captures/</code> folder. Only scores are committed.</p>
-  </div>
 </section>
 
 <section class="doc-section" id="routine">
