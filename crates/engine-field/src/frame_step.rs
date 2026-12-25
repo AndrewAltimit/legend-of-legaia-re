@@ -547,8 +547,6 @@ mod tests {
         assert!((59..=61).contains(&total), "{total}");
     }
 
-    /// A dropped frame at 60 Hz (a 33 ms delta) runs two ticks and the
-    /// lock holds; a stall does not move the period average.
     /// The window dragged from a 144 Hz monitor to a 60 Hz one, or a laptop
     /// that drops its panel's rate on battery: every frame is then over twice
     /// the period measured before, and the lock follows it all the same.
@@ -571,6 +569,8 @@ mod tests {
         }
     }
 
+    /// A dropped frame at 60 Hz (a 33 ms delta) runs two ticks and the
+    /// lock holds; a stall does not move the period average.
     #[test]
     fn a_dropped_frame_runs_two_ticks_under_the_lock() {
         let mut s = SimStepper::new();
