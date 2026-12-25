@@ -2428,6 +2428,88 @@ fn a_folded_ground_cells_stand_in_covers_the_walk() {
     assert!(filled > 100 && bare > 0, "filled {filled}, bare {bare}");
 }
 
+/// On frames held to PCSX-Redux's own spans a ground cell's stand-in corners
+/// are drawn past themselves (`ground_cell_margin`), so the host offers every
+/// pixel the walk fills. On the corners themselves it misses some: a chain's
+/// truncated slope opens the span on a pixel the exact edge passes through.
+#[test]
+fn a_ground_cells_margin_offers_every_pixel_of_the_walk() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let mut m = Machine::new(&native, Box::new(|_, _, _| [0, 0, 0, 1]));
+    let slots_of = m.function("ground_cell_walk_corners");
+    let bent = m.function("ground_cell_bent");
+    let margin = m.function("pcsx_edge_margin");
+    let covers = m.function("quad_walk_covers");
+    let mut s = 0x6A09_u32;
+    let mut r = |n: u32| {
+        s = s.wrapping_mul(0x41C6_4E6D).wrapping_add(12345);
+        ((s >> 16) % n) as f32
+    };
+    let mut cells = vec![([51.0f32, 76.0, 58.0, 78.0], [7.0f32, 16.0, 11.0, -7.0])];
+    while cells.len() < 30 {
+        cells.push((
+            [r(8), 20.0 + r(8), r(8), 20.0 + r(8)],
+            [r(8), r(8), 16.0 + r(8), 16.0 + r(8)],
+        ));
+    }
+    let mut missed = 0;
+    for (qx, qy) in cells {
+        let corners = || vec![Val::f(&qx), Val::f(&qy)];
+        if matches!(m.call(bent, corners()).ok().flatten(), Some(Val::B(b)) if b[0]) {
+            continue;
+        }
+        let slots = match m.call(slots_of, corners()).ok().flatten() {
+            Some(Val::I(v)) => [0, 1, 2, 3].map(|k| v[k] as usize),
+            other => panic!("{other:?}"),
+        };
+        let (sx, sy) = (slots.map(|k| qx[k]), slots.map(|k| qy[k]));
+        let out = [0, 1, 2, 3].map(|k| {
+            let o = m
+                .call(
+                    margin,
+                    vec![Val::f(&sx), Val::f(&sy), Val::u(&[4]), Val::I(vec![k])],
+                )
+                .ok()
+                .flatten()
+                .expect("margin");
+            let o = o.floats();
+            (f64::from(o[0]), f64::from(o[1]))
+        });
+        for y in -8..32 {
+            for x in -2..82 {
+                let at = Val::f(&[x as f32, y as f32]);
+                let hit = m
+                    .call(covers, vec![at, Val::f(&qx), Val::f(&qy)])
+                    .ok()
+                    .flatten();
+                if !matches!(hit, Some(Val::B(b)) if b[0]) {
+                    continue;
+                }
+                // The instrument's span point (`PCSX_SPAN_EPS`).
+                let p = (f64::from(x) + 1.0 - 1.0 / 256.0, f64::from(y));
+                let offered = |by: f64| {
+                    let c = [0usize, 1, 2, 3].map(|k| {
+                        (
+                            f64::from(sx[k]) + by * out[k].0,
+                            f64::from(sy[k]) + by * out[k].1,
+                        )
+                    });
+                    [[0, 1, 2], [1, 3, 2]].iter().any(|t: &[usize; 3]| {
+                        let e = [0, 1, 2].map(|i| {
+                            let (a, b) = (c[t[i]], c[t[(i + 1) % 3]]);
+                            (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0)
+                        });
+                        e.iter().all(|&v| v >= 0.0) || e.iter().all(|&v| v <= 0.0)
+                    })
+                };
+                missed += usize::from(!offered(0.0));
+                assert!(offered(1.0), "{qx:?} {qy:?}: ({x}, {y}) is not offered");
+            }
+        }
+    }
+    assert!(missed > 0, "the bare corners miss nothing");
+}
+
 /// A bent ground cell (one corner inside the triangle of the other three) is
 /// walked as that triangle: the first half's slots take it, wound as the two
 /// halves are, and the second half collapses. A convex cell keeps its corners.

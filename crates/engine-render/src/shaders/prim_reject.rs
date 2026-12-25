@@ -37,11 +37,18 @@ fn pcsx_exact_spans() -> bool {
     return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
 }
 
-// Whether that instrument draws a primitive's halves apart (`pcsx_half_corner`):
-// on a battle frame, where a primitive has one depth. A draw under an
-// object-effect clip keeps its corners, whose positions the clip reads.
+// Whether a primitive of such a frame has one depth, so a vertex may stand away
+// from its corner: every frame that links its primitives. The near shift
+// (`-32`, `prim_mean_depth`) keeps each vertex's own.
+fn pcsx_one_depth() -> bool {
+    return pcsx_exact_spans() && !(u.flags.w < -31.5 && u.flags.w > -32.5);
+}
+
+// Whether that instrument draws a primitive's halves apart (`pcsx_half_corner`).
+// A draw under an object-effect clip keeps its corners, whose positions the
+// clip reads.
 fn pcsx_drawn_apart() -> bool {
-    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && unpack2x16float(u.tex_window.z).y < 0.5;
+    return pcsx_one_depth() && unpack2x16float(u.tex_window.z).y < 0.5;
 }
 "#;
 

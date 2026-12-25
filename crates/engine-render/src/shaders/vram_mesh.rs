@@ -396,11 +396,19 @@ fn vs_main(
         let d = quad_corner_stage(v[3] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
         let k = select(0, 1, position.x == v[1].x) + select(0, 2, position.z == v[2].z);
         if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
-            let j = ground_cell_walk_corners(
-                vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y),
-            )[k];
-            if j != k {
-                clip = mesh_vertex_clip(v[j], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            let qx = vec4<f32>(a.x, b.x, c.x, d.x);
+            let qy = vec4<f32>(a.y, b.y, c.y, d.y);
+            let slots = ground_cell_walk_corners(qx, qy);
+            if slots[k] != k {
+                clip = mesh_vertex_clip(v[slots[k]], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            }
+            if clip.w > 0.0 {
+                let m = ground_cell_margin(slots, qx, qy, k);
+                clip = vec4<f32>(
+                    clip.x + m.x / psx_stage_w() * 2.0 * clip.w,
+                    clip.y - m.y / PSX_STAGE_H * 2.0 * clip.w,
+                    clip.zw,
+                );
             }
         }
     }
@@ -608,10 +616,10 @@ fn vs_main(
 }
 
 // Whether a quad's vertices cover its packet's box under the PCSX-Redux walk
-// (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a battle frame. A field
-// frame's culled passes keep the triangles.
+// (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a frame that links its
+// primitives.
 fn pcsx_quad_boxed(tsb: u32) -> bool {
-    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && (tsb & 0x0400u) != 0u;
+    return pcsx_one_depth() && (tsb & 0x0400u) != 0u;
 }
 
 // Whether a textured primitive is drawn with each half's host triangle over the
@@ -810,11 +818,28 @@ fn ground_cell_host_at(second: bool, qx: vec4<f32>, qy: vec4<f32>) -> PrimAt {
     var at = PrimAt(vec3<f32>(0.0), vec3<f32>(0.0));
     let slots = ground_cell_walk_corners(qx, qy);
     for (var i = 0; i < 3; i = i + 1) {
-        let j = slots[i + select(0, 1, second)];
-        at.x[i] = qx[j];
-        at.y[i] = qy[j];
+        let k = i + select(0, 1, second);
+        let m = ground_cell_margin(slots, qx, qy, k);
+        at.x[i] = qx[slots[k]] + m.x;
+        at.y[i] = qy[slots[k]] + m.y;
     }
     return at;
+}
+
+// How far slot `k` of a cell's stand-in corners is drawn past them, so the
+// host offers every pixel the walk fills (`folded_cell_covered` keeps those):
+// a chain's truncated 16.16 slope can stand a hair left of a whole pixel the
+// exact edge passes through, and the span opens there. Frames held to the
+// walk's own spans only.
+fn ground_cell_margin(slots: vec4<i32>, qx: vec4<f32>, qy: vec4<f32>, k: i32) -> vec2<f32> {
+    if !pcsx_exact_spans() {
+        return vec2<f32>(0.0);
+    }
+    return pcsx_edge_margin(
+        vec4<f32>(qx[slots.x], qx[slots.y], qx[slots.z], qx[slots.w]),
+        vec4<f32>(qy[slots.x], qy[slots.y], qy[slots.z], qy[slots.w]),
+        4u, k,
+    );
 }
 
 // Hands the fragment stage its primitive's corners in whole stage pixels
@@ -1440,10 +1465,11 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
 // second half's own edges, which the host's fill rule decides. A cell's texels
 // are opaque, so nothing of the first shows through; another mesh's folded quad
 // can hold clear ones and keeps the depth test's order. PCSX-Redux walks the
-// cell whole, and its walk leaves pixels of a folded one the halves cover.
+// cell whole, and its walk leaves pixels of a folded one the halves cover. A
+// frame held to that walk's spans holds every cell to them.
 fn folded_cell_covered(in: VsOut) -> bool {
     if u.psx_params.z < 1.5 || in.prim_n != PRIM_GROUND_CELL
-        || !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        || !(quad_folded(in.quad_x, in.quad_y, in.prim_n) || pcsx_exact_spans()) {
         return false;
     }
     if u.psx_params.z > 2.5 {
@@ -1525,6 +1551,20 @@ fn quad_split_known(in: VsOut) -> bool {
         && (in.cba_tsb.y & 0x0400u) == 0u;
 }
 
+// Whether a ground cell's fragment is off its second half. On corners drawn
+// past the packet's (`ground_cell_margin`) a pixel of the walk can lie outside
+// both halves, where the side test `t` comes from names either: the corner
+// weights name the host's own triangle, whose UV plane the fragment carries.
+fn ground_cell_second(in: VsOut, t: PrimTri) -> bool {
+    if ground_cell_bent(in.quad_x, in.quad_y) {
+        return false;
+    }
+    if pcsx_exact_spans() {
+        return in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
+    }
+    return all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw));
+}
+
 // The fragment's sample UV: the quad walk on such a primitive, else the texel
 // rule of its triangle.
 fn fragment_sample_uv(
@@ -1554,8 +1594,7 @@ fn fragment_sample_uv(
         let t = fragment_tri(in, host, own);
         var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, prim_drawn(in));
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
-            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
-                && !ground_cell_bent(in.quad_x, in.quad_y);
+            let second = ground_cell_second(in, t);
             at = ground_cell_host_at(second, in.quad_x, in.quad_y);
         }
         var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
@@ -1598,8 +1637,7 @@ fn fragment_sample_uv(
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
             // The emitter's `FT4`, which the walk takes whole. A cell's UVs
             // are a rectangle's corners, so the three here give the fourth.
-            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
-                && !ground_cell_bent(in.quad_x, in.quad_y);
+            let second = ground_cell_second(in, t);
             var qu = vec4<i32>(cu, cu.y + cu.z - cu.x);
             var qv = vec4<i32>(cv, cv.y + cv.z - cv.x);
             if second {
