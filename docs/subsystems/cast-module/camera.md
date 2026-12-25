@@ -167,7 +167,9 @@ Grade `disassembly` + `capture`.
 
 ### Shots built over the drift
 
-A shot that reads a global back after the drift has to be armed over the whole pass's drift. The director raises `ArmDirection::drift_first` there, and the band drifts the rest of the pass and arms the shot again over it.
+A shot that reads a global back after the drift has to be armed over the whole pass's drift. The band drifts the rest of the pass and arms the shot again over it. A director raises `ArmDirection::drift_first` to ask for the same on a one-frame shot.
+
+The same holds for any leaving pass that arms a shot of more than one frame, because the shot starts from the globals the drift left. Freed's arm 15 takes TR z down by the whole pass's `P / 2` (`0x801F7DC4`), ahead of its gate (`0x801F7DD4`) and its `0x40`-frame shot (`0x801F7E00`), and the `0x8A` film holds retail's TR z through arm 16. A one-frame shot lands on its own endpoint, so the drift ahead of it is not seen.
 
 Gola Gola's hit arm `0xD` drifts yaw, pitch and TR z by the whole pass (`0x801F74F0..0x801F74FC`) and then reads the yaw global back for its `0x40`-frame framing of the target (`0x801F7630`). The shot's yaw therefore has no gap: its increment is `0`, and the walker leaves the lane to arm `0xE`'s drift. With the rest of the pass dropped, a pass that leaves on its first tick would open the lane `64` units short, walk them as a tween and store its endpoint over arm `0xE`'s drift. The `0x8C` film's yaw would fall back `252` units forty vsyncs into the arm. The film's arm `0xE` reads `.996` against `.956`, and its camera holds retail's yaw to the unit.
 

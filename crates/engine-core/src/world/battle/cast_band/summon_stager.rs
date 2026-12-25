@@ -286,12 +286,16 @@ impl World {
         // it stood Terra's arm 9 `12` yaw units off the cut it opened on.
         // A director in retail's drift-first order (PROT 0914's hit arm)
         // keeps the rest: `World::module_pass` drifts it and arms the shot
-        // again over the whole pass's drift.
+        // again over the whole pass's drift. So does any shot of more than
+        // one frame, which starts from the globals the drift left: PROT
+        // 0912's arm 15 takes TR z down by the whole pass's `P / 2`
+        // (`0x801F7DC4`), ahead of its gate (`0x801F7DD4`) and its
+        // `0x40`-frame shot (`0x801F7E00`).
         if let Some(r) = run.as_ref()
             && r.camera_shot.is_some()
             && !r.capture_drift_after_shot
         {
-            if r.capture_drift_first {
+            if r.capture_drift_first || r.camera_shot.is_some_and(|s| s.frames > 1) {
                 self.casting.module_tick_after_drift = Some((None, r.camera_shot));
             } else {
                 self.casting.module_tick_drift = None;

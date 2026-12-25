@@ -231,7 +231,9 @@ stores no tween made. The first kind is the opening of a glide: the return from 
 shot opens on TR steps of `3910` and `3908`, and Lightning Storm's attack shot on one of `2552`.
 Under the size, four steps land at once and are cuts: Lightning Storm's turn of `460`, two of
 `256` in spell `0x82` and a pull-in of `1349` in spell `0x83`. The engine's tweens sort its own
-steps the same way on those films. Grade `disassembly` (the walker and the builder) + `capture`.
+steps the same way on those films but for the first step of spell `0x82`'s return: state `0x37`
+places the camera there with no tween, so it is drawn as a cut, on the frame the caster is shown
+again. Grade `disassembly` (the walker and the builder) + `capture`.
 
 Drawn on the line, the formation slid across the floor for a frame while the camera stepped on the
 line between two focuses `800` units apart; landing the bodies alone drew the new ground under the
