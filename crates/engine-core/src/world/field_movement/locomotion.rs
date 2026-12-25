@@ -3,13 +3,27 @@
 use super::*;
 
 impl World {
-    /// Take one frame's delta off the touch hold
-    /// ([`legaia_engine_field::dialog_state::DialogState::touch_hold`]),
-    /// floored at `0`: `lbu a0,0x7f(s0)` (the frame step) and the
-    /// `sltu` / `subu` / `sb zero` arms at `0x801D1670..0x801D1690`.
+    /// The player tick's two hold drains, ahead of its readout call and every
+    /// gate: the post-warp / post-load pad hold `_DAT_8007B6B4`
+    /// (`0x801D1618..0x801D1630`) and the touch hold a talk's shown text left,
+    /// `*(DAT_801C6EA4) + 0x62` (`0x801D1668..0x801D1690`), each floored at
+    /// `0`, engaged or not.
     ///
-    /// PORT: FUN_801D1344 (`0x801D1668..0x801D1690`)
-    pub(crate) fn drain_touch_hold(&mut self, delta: u8) {
+    /// The tick runs once a game frame and takes the whole frame step
+    /// `DAT_1F800393`, so the vsync that opens the frame pays all of it and the
+    /// ones between pay nothing ([`legaia_engine_vm::frame_clock::FrameClock::script_frame_delta`]).
+    /// Paid a vsync at a time, a hold armed inside a frame lost the rest of
+    /// that frame and ended a frame early, and one armed ahead of a frame
+    /// ended after the readout had looked at it, a frame late.
+    ///
+    /// PORT: FUN_801D1344 (`0x801D1618..0x801D1690`)
+    pub(crate) fn drain_player_holds(&mut self) {
+        let delta = u8::try_from(self.clock.script_frame_delta()).unwrap_or(u8::MAX);
+        let delta = delta.saturating_mul(self.move_vm.ramp_ratio.max(1));
+        legaia_engine_field::field_warp_tile::drain_post_warp_hold(
+            &mut self.locomotion.warp,
+            delta,
+        );
         self.dialog.touch_hold = self.dialog.touch_hold.saturating_sub(delta);
     }
 
@@ -197,17 +211,7 @@ impl World {
         if self.pad_controller_runs() {
             self.locomotion.cost_walk = Default::default();
         }
-        // The player tick drains the post-warp hold before any of its gates
-        // (`FUN_801D1344` at `0x801D1618..0x801D1630`).
-        let ratio = self.move_vm.ramp_ratio.max(1);
-        legaia_engine_field::field_warp_tile::drain_post_warp_hold(
-            &mut self.locomotion.warp,
-            ratio,
-        );
-        // Then the touch hold a talk's shown text left (`*(DAT_801C6EA4) +
-        // 0x62`, `0x801D1668..0x801D1690`), by the same delta and on the
-        // same frames, engaged or not.
-        self.drain_touch_hold(ratio);
+        self.drain_player_holds();
         // BOTH dialogue channels, through the shared predicate. The ordinary
         // NPC talk runs the field-VM inline runner, which holds a box open
         // without a `current_dialog` whenever the record selects its segment
@@ -359,7 +363,7 @@ impl World {
         let ratio = if frame_walk {
             i32::from(self.clock.frame_step.max(1))
         } else {
-            i32::from(ratio)
+            i32::from(self.move_vm.ramp_ratio.max(1))
         };
         let mut speed = ((self.field_base_step() * mult) >> 12) * ratio;
         // Terrain slow (`0x801D05B8..0x801D05E8`): the object-grid word of the

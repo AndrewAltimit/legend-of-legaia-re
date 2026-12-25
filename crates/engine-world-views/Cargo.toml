@@ -34,7 +34,6 @@ legaia-tmd.workspace = true
 glam.workspace = true
 
 [dev-dependencies]
-legaia-engine-core = { workspace = true, features = ["test-drivers"] }
 legaia-actor-formats.workspace = true
 legaia-engine-dev-menu.workspace = true
 legaia-engine-vm.workspace = true

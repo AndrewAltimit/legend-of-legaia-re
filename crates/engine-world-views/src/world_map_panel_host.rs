@@ -119,27 +119,13 @@ pub fn field_hud_resident(world: &legaia_engine_core::world::World) -> bool {
 /// comes up `0x28` frames after the pad comes back, and after a fight - with
 /// the short-idle marker up - on the frame it does.
 ///
-/// Retail's drain takes the whole frame step at once, where the world has
-/// spent one vsync of it when the hosts ask (the vsync a game frame opens on),
-/// so the hold is read less the rest of the step. An even step otherwise ran
-/// the last of it out on the frame's second vsync and brought the readout up a
-/// game frame late after a fight.
+/// The world drains the hold as retail does, the whole step on the vsync that
+/// opens a game frame and ahead of this read (`World::drain_player_holds`).
 ///
 /// PORT: FUN_801d0d38 (`0x801D0DEC..0x801D0E0C`, the warp-word rearm terms)
 pub fn field_hud_warp_rearm(world: &legaia_engine_core::world::World) -> bool {
     let (timer, hold) = world.field_warp_words();
-    let unspent = if world.clock.game_tick_live && world.clock.game_tick_fired {
-        i32::from(world.clock.frame_step.max(1)) - 1
-    } else {
-        0
-    };
-    warp_words_hold(timer, hold, unspent)
-}
-
-/// Whether the warp words hold the readout with `unspent` vsyncs of this game
-/// frame's step still to come off the hold.
-fn warp_words_hold(timer: i32, hold: i32, unspent: i32) -> bool {
-    timer != 0 || hold > unspent
+    timer != 0 || hold != 0
 }
 
 /// `true` while the encounter session sits in its field-to-battle
@@ -448,41 +434,6 @@ mod tests {
             w.system_flag_test(picked as u16),
             "the confirm set flag {picked} in the world bank"
         );
-    }
-
-    /// The post-warp hold drains by the whole frame step ahead of the readout
-    /// (`0x801D1618..0x801D1630`, the call at `0x801D1660`), so the game frame
-    /// whose step runs it out already draws, though the world has spent only
-    /// that frame's first vsync of it. Between game frames nothing is owed.
-    #[test]
-    fn the_readout_comes_back_on_the_frame_that_drains_the_hold() {
-        use legaia_engine_core::world::test_drivers::BattleTestDrivers;
-        assert!(!warp_words_hold(0, 0, 0));
-        // Between game frames, or at step 1, nothing is owed.
-        assert!(warp_words_hold(0, 1, 0));
-        // Step 2 owes one more vsync, step 3 two.
-        assert!(!warp_words_hold(0, 1, 1) && warp_words_hold(0, 2, 1));
-        assert!(!warp_words_hold(0, 2, 2) && warp_words_hold(0, 3, 2));
-        assert!(warp_words_hold(1, 0, 2), "the countdown holds it alone");
-
-        // Through the world: a fight's return holds the pad for `0x28`.
-        let mut w = legaia_engine_core::world::World::new();
-        w.install_field_player(0);
-        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
-        w.finish_battle();
-        assert_eq!(w.field_warp_words(), (0, 0x28));
-        assert!(field_hud_warp_rearm(&w));
-        w.clock.game_tick_live = true;
-        w.clock.game_tick_fired = true;
-        while w.field_warp_words().1 > 1 {
-            w.step_field_locomotion();
-        }
-        w.clock.frame_step = 1;
-        assert!(field_hud_warp_rearm(&w));
-        w.clock.frame_step = 2;
-        assert!(!field_hud_warp_rearm(&w));
-        w.clock.game_tick_fired = false;
-        assert!(field_hud_warp_rearm(&w));
     }
 
     /// The field-to-battle transition suppresses the readout on every host:

@@ -38,19 +38,12 @@ fn drawn(w: &HeadlessPlayWindow) -> bool {
 /// Ticks from the game frame that drains the hold to the first drawn readout,
 /// with the pad neutral. Retail takes the whole frame step off the hold at the
 /// head of the player's tick (`0x801D1618..0x801D1630`), ahead of the readout's
-/// call (`0x801D1660`); the world spends it a vsync at a time, so that game
-/// frame is the one whose step covers what is left.
+/// call (`0x801D1660`), so that game frame already draws.
 fn ticks_from_hold_to_draw(w: &mut HeadlessPlayWindow, label: &str) -> u32 {
     let mut released = None;
     for t in 0..400u32 {
         w.ticks(0, 1);
-        let clock = &w.session().host.world.clock;
-        let owed = if clock.game_tick_fired {
-            i32::from(clock.frame_step.max(1)) - 1
-        } else {
-            0
-        };
-        if released.is_none() && hold(w) <= owed {
+        if released.is_none() && hold(w) == 0 {
             released = Some(t);
         }
         if let Some(r) = released
