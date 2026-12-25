@@ -28,7 +28,7 @@ hub minigame_muscle_dome_retail_welcome hub 700 -
 fishing_catch minigame_fishing_retail_shore fishing 1800 - --policy
 fishing_reel minigame_fishing_retail_shore fishing 1240 - --policy --replay
 fishing_break minigame_fishing_retail_shore fishing 1080 - --policy fishing_snap --replay
-fishing_menu minigame_fishing_retail_shore fishing 500 30-33:TRIANGLE,60-63:DOWN,80-83:DOWN,100-103:DOWN,130-133:CROSS,200-203:DOWN,230-233:CIRCLE --shift 2
-fishing_leave minigame_fishing_retail_shore fishing 1300 30-33:TRIANGLE,60-63:DOWN,81-84:DOWN,99-102:DOWN,120-123:DOWN,159-162:CROSS --shift 2
+fishing_menu minigame_fishing_retail_shore fishing 500 30-33:TRIANGLE,60-63:DOWN,80-83:DOWN,100-103:DOWN,130-133:CROSS,200-203:DOWN,230-233:CIRCLE --shift 1
+fishing_leave minigame_fishing_retail_shore fishing 1300 30-33:TRIANGLE,60-63:DOWN,81-84:DOWN,99-102:DOWN,120-123:DOWN,159-162:CROSS --shift 1
 slots_quit minigame_slot_machine_retail_reels slots 1000 30-33:TRIANGLE,60-63:DOWN,90-93:CROSS --shift 2
 dance_leave minigame_dance_retail_ready dance 4800 CROSS@3540+40 --shift 3

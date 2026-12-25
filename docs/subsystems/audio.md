@@ -169,8 +169,8 @@ when they get worse. "Report" sets are scored on demand.
 | Leaving a minigame | the same set's `track` channel | gated once its baseline is committed |
 | The browser page | `host-pair.mjs --audio`, the page's mix against the desktop's | report |
 
-Three sounds have no recording to compare with: the save point's menu, the casino's coin counter and
-a purchase from the pond's prize list. Their cues are ported from the disassembly and checked by unit tests.
+Two sounds have no recording to compare with: the save point's menu and a purchase from the pond's
+prize list. Their cues are ported from the disassembly and checked by unit tests.
 
 ## Open items
 
