@@ -74,6 +74,24 @@ steps = [
 ]
 
 [[case]]
+name = "kept-game"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "scene", label = "town01" },
+  { cmd = "step", ticks = 10 },
+  { cmd = "cheat", key = "gold", n = 777 },
+  { cmd = "flag", flag = 700, set = true, expect = { set = true } },
+  { cmd = "save", name = "starter" },
+  { cmd = "flag", flag = 700, set = false, expect = { set = false } },
+  { cmd = "cheat", key = "gold", n = 1 },
+  { cmd = "scene", label = "map01" },
+  { cmd = "step", ticks = 10, expect = { ran = 10 } },
+  { cmd = "load", name = "starter" },
+  { cmd = "wait", scene = "town01", ticks = 300, expect = { gold = 777 } },
+  { cmd = "flag", flag = 700, expect = { set = true } },
+]
+
+[[case]]
 name = "world-map"
 steps = [
   { cmd = "freeze" },

@@ -550,7 +550,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
         "key=level|restore|max-ap|seru|arts|gold|coins|item|.. n=N text=TEXT",
         "one row of the Cheats page",
     ),
-    ("flag", "id=N set=true|false", "read or set a story flag"),
+    ("flag", "flag=N set=true|false", "read or set a story flag"),
     ("rng", "seed=N", "start the random stream here"),
     (
         "press",
@@ -644,6 +644,15 @@ mod tests {
 
     /// The server end to end, over its own socket: one client's good and bad
     /// lines, a picture's bytes, and a line over the limit.
+    #[test]
+    fn no_command_takes_an_argument_the_request_takes() {
+        for (cmd, args, _) in COMMANDS {
+            for taken in ["id=", "cmd=", "timeout_ms="] {
+                assert!(!args.split(' ').any(|a| a.starts_with(taken)), "{cmd}");
+            }
+        }
+    }
+
     #[test]
     fn only_the_app_root_and_the_debugging_shell_are_served() {
         let own = 10_124;

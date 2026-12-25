@@ -597,7 +597,7 @@ impl PlayWindowApp {
                 now(json!({"said": line}))
             }
             "flag" => {
-                let id = a.int("id", 0..=0x1FFF)? as u16;
+                let id = a.int("flag", 0..=0x1FFF)? as u16;
                 let set = a.opt_bool("set")?;
                 done(a)?;
                 let world = &mut self.session.host.world;
@@ -606,7 +606,7 @@ impl PlayWindowApp {
                     Some(false) => world.system_flag_clear(id),
                     None => {}
                 }
-                now(json!({"id": id, "set": world.system_flag_test(id)}))
+                now(json!({"flag": id, "set": world.system_flag_test(id)}))
             }
             "rng" => {
                 let seed = a.opt_int("seed", 0..=i64::from(u32::MAX))?;
@@ -747,7 +747,7 @@ impl PlayWindowApp {
     /// tear down half-way.
     fn control_ready(&self) -> Result<(), String> {
         if self.load.window.visible() {
-            return Err("a load is running".into());
+            return Err("a load is running: `step`, or `wait scene=..`, until it is over".into());
         }
         if self.cutscene.is_some() {
             return Err("a movie is playing".into());
