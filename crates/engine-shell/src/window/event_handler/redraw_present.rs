@@ -2084,7 +2084,7 @@ impl PlayWindowApp {
                                 // slot timed, `0` on its issuing pass, else
                                 // the first sector's place in the frame in
                                 // thousandths of a vsync, `1` at the least.
-                                gw.side_band_slot.map_or(-1, |s| match (s.issues, s.first_sector) {
+                                gw.side_band_slot.map_or(-1, |s| match (s.issues, s.second_sector) {
                                     (true, _) => 0,
                                     (_, Some(c)) => (c * 1000 / 564_480).max(1),
                                     (_, None) => -2,

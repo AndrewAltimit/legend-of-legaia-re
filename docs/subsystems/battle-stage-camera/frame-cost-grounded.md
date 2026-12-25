@@ -122,8 +122,8 @@ prices each where it lands. Only the grounded pricing reads them.
 
 The turn pick's side-band read is two slots of `33` sectors ([the side-band
 stage](../battle-action-exit-gates.md#the-side-band-stage-sets-the-bands-length)). On PCSX-Redux a
-slot's first sector lands `7_229_850` cycles after its `CdlReadN`, `12.8` vsyncs, and the rest one
-every `0.4`, so a slot's stage is half quiet and half a sector every other hundred hblanks. Each
+slot's first sector lands `0.8` vsyncs after its `CdlReadN`, inside the pass that sent it, the
+second at `7_229_850` cycles (`12.8` vsyncs) and the rest one every `0.4`, so a slot's stage is half quiet and half a sector every other hundred hblanks. Each
 sector's data-ready interrupt runs the response dispatcher `FUN_8005DAB0` into the read poller
 `FUN_8003EF14`: `3498` cycles from the exception to the dispatcher's exit on every one of `2311`
 such interrupts of two `--cd-trace` recordings, `3771` with its return on the interpreter.

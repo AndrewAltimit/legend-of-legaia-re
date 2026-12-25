@@ -623,6 +623,7 @@
   <h4>What was captured</h4>
   <p>The <a href="../../reference/glossary.html#t-probe">probe</a> (an emulator script) <code>scripts/pcsx-redux/autorun_enemy_item_ally_target.lua</code> runs on a catalogued <a href="../../reference/glossary.html#t-save-state">save state</a> with three members on the first command screen of a battle. The cursor path is the real one: it presses Begin, opens the Item window, picks the item, presses Left and confirms.</p>
   <p><strong>Written by hand</strong> once beforehand: the item into the first bag slot, the Point Card's points, the user's stored target (the stale ally a healing item leaves), and 0 HP plus a staged knockdown on the two members who are not the user, so that they are lying dead when the walk starts. For the flute rows the kill flag is forced, since the roll is 1 in 128.</p>
+  <p><strong>With the pad alone</strong> (<code>scripts/pcsx-redux/autorun_point_card_ally_pad.lua</code>, which writes nothing to memory) the same thing happens on an unpatched disc: a save holding a Point Card and 1,307,371 points, the card used on an ally from the Item window. On the user, Vahn, and on Noa the fight waits in state <code>0x51</code> to the end of the run, about 3,500 vsyncs; the same card on the enemy leaves it after 81.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Run</th><th>Logged</th></tr></thead>
     <tbody>

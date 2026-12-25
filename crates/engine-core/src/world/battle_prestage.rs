@@ -87,7 +87,7 @@ impl BattlePrestage {
 }
 
 /// CPU cycles a pre-stage read runs before its second sector's time, the
-/// first sector's latency and the closing pause together, from the queue's
+/// drive's wait and the closing pause together, from the queue's
 /// issue (`gp+0x988 = 1` at `0x8003F158`) to the driver's idle state `6`
 /// (`gp+0x980` at `0x8003DC7C`). A breakpoint film of `uru`'s pre-stage
 /// under `uru_field_run` (`autorun_field_walk_film.lua`, `LEGAIA_STORES` on
@@ -95,13 +95,9 @@ impl BattlePrestage {
 /// `16` sectors at `7_029_100 + (n - 1) * 225_800` cycles within `600`:
 /// `7_706_5xx` for the four-sector sections, `13.65` vsyncs, which the loader
 /// polls done `14` vsyncs after the issue. The scene-load law
-/// ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`],
-/// fitted on door hops from the frame the departure issues its chunk) reads
-/// the same reads `216_750` cycles longer, `14.04` vsyncs for four sectors,
-/// and held each section a frame past retail's poll: `uru` `P2[34]`'s
-/// thirteenth read had not started when its script stored the side-band
-/// request, so the request ran at once where retail's stood behind that read
-/// for eight vsyncs.
+/// ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`])
+/// starts at the read command instead, `9_000` cycles behind the queue's
+/// issue, and is otherwise the same drive.
 pub const PRESTAGE_READ_FIRST_CYCLES: u64 = 7_029_100;
 
 /// Vsyncs a pre-stage read of `sectors` runs from the frame that issues it

@@ -75,7 +75,7 @@ order:
   descriptor (`FUN_8002541C`, `0x801D6C18`);
 - loader B's field-menu overlay, through `FUN_80025BA0` at `0x801D70D8`: `6` where the scene's
   world-map byte `_DAT_8007B6A8` is set, `5` where it is clear, read (PROT 0900 / 0901, five
-  sectors, `14` vsyncs of first-sector latency) only when the resident one is the other. Only a
+  sectors, `14` vsyncs) only when the resident one is the other. Only a
   door across a kingdom map's edge pays for it.
 
 The flag descriptors decode nothing (the dispatcher's arms at `0x8001F60C` / `0x8001F658` only
@@ -109,12 +109,17 @@ countdown holds the departure to the frame after the first poll past the read's 
 The read takes the drive's time. The chunk stream (`FUN_8001EEF0` -> `FUN_8003EB98` ->
 `FUN_8003E800`) queues the sector count and the driver `FUN_8003DAA8` issues `CdlSetloc`,
 `CdlSetmode` (`0xA0`, double speed) and `CdlReadN` from its callbacks within a fiftieth of a
-vsync. The first sector arrives `7_229_850` cycles (`12.8` vsyncs) after `CdlReadN` on every read,
-whatever its distance from the head, then one every `0.4` vsyncs; the last sector's interrupt
+vsync. The first sector arrives two sector times (`0.8` vsyncs) after `CdlReadN` and the second
+`7_229_850` cycles (`12.8` vsyncs) after it on every read, whatever its distance from the head:
+PCSX-Redux serves one sector, then waits thirty sector times for the changed location. The rest
+arrive one every `0.4` vsyncs, so `n` sectors are in `12.8 + 0.4 * (n - 2)` vsyncs after the
+command; the last sector's interrupt
 issues the `CdlPause`, whose completion sets the driver state `6` the poll reads as idle
 (`chunk_stream_vsyncs`). These figures come from PCSX-Redux
 ([`autorun_field_cd_trace.lua`](../../../scripts/pcsx-redux/autorun_field_cd_trace.lua) over the
-`map03` -> `son`, `map03` -> `doman` and `map01` -> `town01` departures). A chunk of `82..106`
+`map03` -> `son`, `map03` -> `doman` and `map01` -> `town01` departures, and
+[`autorun_departure_read_phase.lua`](../../../scripts/pcsx-redux/autorun_departure_read_phase.lua),
+which logs the driver's count at every sector, over `opurud` -> `map01`). A chunk of `82..106`
 sectors ends inside the countdown (`72` vsyncs), and longer ones are in the [case
 notes](case-notes.md#departure-chunk-reads).
 

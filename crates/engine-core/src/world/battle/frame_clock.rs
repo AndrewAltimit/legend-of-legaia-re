@@ -1209,8 +1209,8 @@ impl World {
 
     /// Where the side-band slot the stage walk is timing stands against the
     /// pass being priced (`grounded_cost::SideBandSlot`): on PCSX-Redux's
-    /// drive the slot's first sector lands
-    /// [`PCSX_READ_FIRST_SECTOR_CYCLES`](legaia_engine_battle_vm::battle_cd_drive::PCSX_READ_FIRST_SECTOR_CYCLES)
+    /// drive the slot's second sector lands
+    /// [`PCSX_READ_SECOND_SECTOR_CYCLES`](legaia_engine_battle_vm::battle_cd_drive::PCSX_READ_SECOND_SECTOR_CYCLES)
     /// after the pass that issued its read opened, the rest at double speed.
     /// `None` with no stage walk on passes, behind a sounding clip (the read
     /// restarts), and on a drive that takes time to seek, whose frames keep
@@ -1231,13 +1231,13 @@ impl World {
         // The stage walk steps at a pass's head for the applier that closed
         // the pass before it, so the pass it names the issue's is one ahead
         // of the frame the commands go out in.
-        let first_sector = st.read_at.map(|read| {
+        let second_sector = st.read_at.map(|read| {
             (read as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
                 + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64
-                + cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
+                + cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
-            first_sector,
+            second_sector,
             issues: st.read_at == Some(start),
         })
     }
@@ -5407,7 +5407,7 @@ mod tests {
 
     /// A turn pick's slot read stands against the pass being priced by the
     /// pass that issued it: nothing while the read is not issued, the issue
-    /// on its own pass, and the first sector a first-sector latency past it.
+    /// on its own pass, and the second sector the drive's wait past it.
     #[test]
     fn a_slot_read_stands_against_the_pass_by_its_issue() {
         use legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses;
@@ -5423,24 +5423,24 @@ mod tests {
             ..Default::default()
         });
         let slot = w.side_band_slot_in_frame().expect("a stage walk on passes");
-        assert_eq!((slot.first_sector, slot.issues), (None, false));
+        assert_eq!((slot.second_sector, slot.issues), (None, false));
         // The walk names the issue a pass ahead of the frame that sends it.
         w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(100);
         let slot = w.side_band_slot_in_frame().unwrap();
-        assert_eq!((slot.first_sector, slot.issues), (None, false));
+        assert_eq!((slot.second_sector, slot.issues), (None, false));
         w.casting.sideband_turn_passes.as_mut().unwrap().read_at = Some(103);
         w.battle.frame_start_ticks[0] = Some(103);
         let slot = w.side_band_slot_in_frame().unwrap();
-        let first = cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
+        let first = cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
             + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64;
         assert!(slot.issues);
-        assert_eq!(slot.first_sector, Some(first));
-        // Six vsyncs on, the first sector is that much nearer.
+        assert_eq!(slot.second_sector, Some(first));
+        // Six vsyncs on, the second sector is that much nearer.
         w.battle.frame_start_ticks[0] = Some(109);
         let slot = w.side_band_slot_in_frame().unwrap();
         assert!(!slot.issues);
         assert_eq!(
-            slot.first_sector,
+            slot.second_sector,
             Some(first - 6 * cd::PCSX_VSYNC_CYCLES as i64)
         );
         // A drive that seeks keeps the stage's mean, and so does a read a

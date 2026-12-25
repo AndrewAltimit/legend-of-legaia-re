@@ -521,8 +521,9 @@ pub const CLIP_SEEK_ISSUE_CYCLES: u64 = 13_930;
 /// `field_frame_units::cd_sector_irq_x100`). The mean
 /// [`SIDE_BAND_READ_IRQ_CYCLES`] spreads a slot's `33` sectors over its whole
 /// stage; they land in the read's second half, one every `0.4` vsyncs, after
-/// the first sector's latency
-/// (`battle_cd_drive::PCSX_READ_FIRST_SECTOR_CYCLES`). Over the Done bands of
+/// the second sector's wait
+/// (`battle_cd_drive::PCSX_READ_SECOND_SECTOR_CYCLES`); the first is in two
+/// sector times after the command, inside the pass that sent it. Over the Done bands of
 /// the party-arts recordings a frame no sector lands in reads its film's
 /// level (`398` frames, median `0`) and one that takes four, five or six
 /// reads `7`, `9` and `12` hblanks over it (`141` frames), the second
@@ -550,20 +551,21 @@ pub const SIDE_BAND_SLOT_SECTORS: u64 = 33;
 /// Where a side-band slot's read stands against the frame being priced.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SideBandSlot {
-    /// Cycles from the frame's opening to the slot's first sector (negative
-    /// once the sectors are landing); `None` while no read is issued.
-    pub first_sector: Option<i64>,
+    /// Cycles from the frame's opening to the slot's second sector, the
+    /// first behind the drive's wait (negative once the sectors are
+    /// landing); `None` while no read is issued.
+    pub second_sector: Option<i64>,
     /// The frame's own transfer SM issues the read
     /// ([`SIDE_BAND_ISSUE_CYCLES`]).
     pub issues: bool,
 }
 
-/// The sectors of a slot whose first lands `first` cycles into the frame
-/// that land inside its first `len` cycles.
-pub fn side_band_sectors_in(first: i64, len: u64) -> u64 {
+/// Of `sectors` in a row whose first lands `first` cycles into the frame,
+/// those that land inside its first `len` cycles.
+pub fn side_band_sectors_in(first: i64, len: u64, sectors: u64) -> u64 {
     let period = SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
     let len = len.min(i64::MAX as u64) as i64;
-    (0..SIDE_BAND_SLOT_SECTORS as i64)
+    (0..sectors as i64)
         .filter(|k| (0..len).contains(&(first + k * period)))
         .count() as u64
 }
@@ -1194,9 +1196,9 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
                     w.open_score,
                     &w.blank_score,
                 );
-                let landed = slot
-                    .first_sector
-                    .map_or(0, |first| side_band_sectors_in(first, total));
+                let landed = slot.second_sector.map_or(0, |second| {
+                    side_band_sectors_in(second, total, SIDE_BAND_SLOT_SECTORS - 1)
+                });
                 if landed <= sectors {
                     break total - work;
                 }
@@ -1471,25 +1473,26 @@ mod tests {
     }
 
     /// A side-band slot's sectors are paid by the frames they land in: none
-    /// on the issuing pass (the first sector is `12.8` vsyncs out), the
+    /// on the issuing pass (the second sector is `12.8` vsyncs out), the
     /// issue's own work there, and each sector's interrupt once they land.
     #[test]
     fn a_slot_read_is_paid_where_its_sectors_land() {
         let period = SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
         // Three sectors inside a window of three periods, the first two
         // behind it and the rest ahead.
-        assert_eq!(side_band_sectors_in(-2 * period, 3 * period as u64), 3);
-        assert_eq!(side_band_sectors_in(7_229_850, 1_200_000), 0);
+        assert_eq!(side_band_sectors_in(-2 * period, 3 * period as u64, 32), 3);
+        assert_eq!(side_band_sectors_in(7_229_850, 1_200_000, 32), 0);
         // The slot's last sector long gone.
-        assert_eq!(side_band_sectors_in(-40 * period, 1_200_000), 0);
+        assert_eq!(side_band_sectors_in(-32 * period, 1_200_000, 32), 0);
+        assert_eq!(side_band_sectors_in(-31 * period, 1_200_000, 32), 1);
         let quiet = frame_terms(&DerivedUnits::default(), &GroundedWorld::default());
-        let slot = |first_sector, issues| {
+        let slot = |second_sector, issues| {
             frame_terms(
                 &DerivedUnits::default(),
                 &GroundedWorld {
                     side_band_read: true,
                     side_band_slot: Some(SideBandSlot {
-                        first_sector,
+                        second_sector,
                         issues,
                     }),
                     ..Default::default()
