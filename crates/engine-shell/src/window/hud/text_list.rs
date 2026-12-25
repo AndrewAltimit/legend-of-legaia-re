@@ -124,6 +124,9 @@ impl PlayWindowApp {
                     crate::window::app_state::title_hint_line(&key("Start"), &key("Cross"))
                 }
                 None => crate::window::app_state::startup_hint_line(&key("Cross"), &key("Circle")),
+                Some(crate::window::mobile::TOUCH_STYLE) => {
+                    crate::window::app_state::startup_hint_line_touch(&key("Cross"), &key("Circle"))
+                }
                 Some(_) => crate::window::app_state::startup_hint_line_pad(
                     &key("Cross"),
                     &key("Circle"),
@@ -188,6 +191,13 @@ impl PlayWindowApp {
         if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) {
             let (origin, scale) = self.save_select_stage(w, h);
             y += origin.1.max(0) / scale.max(1) as i32;
+        }
+        // On-screen buttons at the window's foot take those rows as well.
+        if let Some(foot) = self.mobile.touch.foot() {
+            let (origin, scale) = self.save_select_stage(w, h);
+            let presented = (self.win.renderer.as_ref()).map_or(h, |r| r.presented_size().1);
+            let foot = foot * h as f32 / presented.max(1) as f32;
+            y = y.min((foot as i32 - origin.1) / scale.max(1) as i32);
         }
         for (text, color) in rows.into_iter().rev() {
             let layout = self.font.layout_ascii(text);
@@ -442,6 +452,9 @@ impl PlayWindowApp {
                 || self.startup_hint.visible(std::time::Instant::now()))
             // Last, so its clock runs on behind the rules.
             && self.session.host.world.run_rules.setup.is_none()
+            // Lifted over on-screen buttons it would stand on the title's
+            // copyright lines.
+            && (self.boot_ui.title_session().is_none() || self.mobile.touch.foot().is_none())
     }
 
     /// Whether the pause menu writes its own line in the rows under its

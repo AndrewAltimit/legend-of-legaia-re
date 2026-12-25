@@ -352,6 +352,12 @@ pub(in crate::window) fn opening_skip_hint_line(select: &str) -> String {
     format!("Hold {select} to skip the opening")
 }
 
+/// [`startup_hint_line`] for the on-screen controls, whose menu button opens
+/// the settings.
+pub(in crate::window) fn startup_hint_line_touch(cross: &str, circle: &str) -> String {
+    format!("{cross}: confirm  {circle}: back  Menu button: settings")
+}
+
 pub(in crate::window) fn startup_hint_line_pad(
     cross: &str,
     circle: &str,
