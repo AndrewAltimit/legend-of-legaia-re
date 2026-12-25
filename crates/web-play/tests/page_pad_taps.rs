@@ -48,12 +48,12 @@ view.held.add('KeyZ'); view.pulse.add('KeyZ'); view._repack(); frame();
 view.pulse.add('KeyZ'); view._repack(); frame(); frame(); say('key');
 "#;
 
-#[test]
-fn a_press_between_two_frames_is_a_press_of_its_own() {
+/// `script`'s output lines, `None` without a `node`.
+fn node(script: &str) -> Option<Vec<String>> {
     let js = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/js/");
-    let Ok(run) = Command::new("node").args(["-e", SCRIPT, js]).output() else {
+    let Ok(run) = Command::new("node").args(["-e", script, js]).output() else {
         eprintln!("[skip] no node");
-        return;
+        return None;
     };
     let out = String::from_utf8_lossy(&run.stdout).into_owned();
     assert!(
@@ -61,9 +61,67 @@ fn a_press_between_two_frames_is_a_press_of_its_own() {
         "{out}{}",
         String::from_utf8_lossy(&run.stderr)
     );
+    Some(out.lines().map(str::to_string).collect())
+}
+
+/// Controllers coming, going and being rebound beside each other. The fold
+/// names its bits by standard index.
+const PADS: &str = r#"
+const fs = require('fs'), vm = require('vm');
+const win = { addEventListener() {}, dispatchEvent() {} };
+let pads = [];
+const navigator = { getGamepads: () => pads };
+const ctx = vm.createContext({ window: win, document: { readyState: 'loading', addEventListener() {} }, navigator, console, performance, CustomEvent: class {} });
+vm.runInContext(fs.readFileSync(process.argv[1] + 'pad-bindings.js', 'utf8'), ctx);
+const names = ['Cross', 'Circle', 'Square', 'Triangle'];
+win.legaiaAdoptPadBindings({
+  pad_bindings_json: () => '{"KeyZ":16384}',
+  pad_buttons_json: () => JSON.stringify({ Cross: 1, Circle: 2, Square: 4, Triangle: 8 }),
+  gamepad_layout_json: () => JSON.stringify({ buttons: names, stick_dead_zone: 0.5, press_threshold: 0.5 }),
+  gamepad_fold: (std, vals) => vals.reduce((m, v, i) => (v > 0.5 ? m | (1 << i) : m), 0),
+  stick_dead_zone: () => 50,
+});
+const pad = (index, ...down) => ({ index, id: 'pad', connected: true, mapping: 'standard', axes: [0, 0],
+  buttons: names.map((_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })) });
+const held = new Set();
+const poll = () => { const pulse = new Set(); win.legaiaPollGamepad(held, pulse);
+  const s = (x) => [...x].map((k) => k.slice(8)).sort().join('+') || '-'; return s(pulse) + '/' + s(held); };
+const say = (name, ...steps) => console.log(name + ': ' + steps.map((p) => { pads = p; return poll(); }).join(' '));
+say('hot plug', [], [pad(0)], [pad(0, 0)], [pad(0, 0)], [], [], [pad(0)], [pad(0, 0)]);
+say('two pads', [pad(0), pad(1)], [pad(0, 0), pad(1, 1)], [pad(0), pad(1, 1)], [null, pad(1, 1)], [null, pad(1)]);
+for (const order of [[0, 1], [1, 0]]) {
+  const both = (...down) => { const p = [pad(0), pad(1)]; p[order[0]] = pad(order[0], ...down); return p; };
+  pads = both(); win.legaiaPadCaptureStart();
+  pads = both(3); console.log('bind by pad ' + order[0] + ': ' + win.legaiaPadCapturePoll());
+  say('the bind stays out', both(3), both(3), both(), both(3), both());
+}
+"#;
+
+/// A controller that leaves lets its buttons go, two play side by side, and
+/// the button that made a bind stays out of the game until it is let go,
+/// whichever controller it is on.
+#[test]
+fn controllers_come_go_and_rebind_beside_each_other() {
+    let Some(out) = node(PADS) else { return };
+    assert_eq!(
+        out,
+        [
+            "hot plug: -/- -/- Cross/Cross -/Cross -/- -/- -/- Cross/Cross",
+            "two pads: -/- Circle+Cross/Circle+Cross -/Circle -/Circle -/-",
+            "bind by pad 0: Pad3",
+            "the bind stays out: -/- -/- -/- Triangle/Triangle -/-",
+            "bind by pad 1: Pad3",
+            "the bind stays out: -/- -/- -/- Triangle/Triangle -/-",
+        ]
+    );
+}
+
+#[test]
+fn a_press_between_two_frames_is_a_press_of_its_own() {
+    let Some(out) = node(SCRIPT) else { return };
     // Each call's `edge/pad`; the idle one ran no tick, so its press is offered again.
     assert_eq!(
-        out.lines().collect::<Vec<_>>(),
+        out,
         [
             "held: 4000/4000 0/4000",
             "again: 0/0 4000/4000 0/4000",
