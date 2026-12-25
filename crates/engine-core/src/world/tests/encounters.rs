@@ -1420,6 +1420,54 @@ fn the_intro_init_keys_the_field_off_inside_the_load_window() {
     );
 }
 
+/// Under a sound set above `0` (a boss with a theme of its own) the field
+/// score plays into the transition, fades over `100` vsyncs from the entity's
+/// first tick and is keyed off once, six vsyncs ahead of the end; under `-1`
+/// it plays through.
+#[test]
+fn a_set_above_zero_fades_the_field_score_under_the_spin() {
+    use legaia_engine_battle::encounter::{EncounterRoll, EncounterSession, EncounterTracker};
+
+    let run = |set: i32| {
+        let mut world = World::new();
+        let mut session = EncounterSession::new(EncounterTracker::new(
+            legaia_engine_battle::encounter::EncounterTable::default(),
+        ));
+        session.trigger_with(EncounterRoll {
+            formation_id: 3,
+            row_index: 0,
+            roll_q8: 0,
+        });
+        world.set_encounter_session(Some(session));
+        world.set_battle_bgm(Some(2001));
+        world.audio.battle_sound_set = set;
+        let mut heard = Vec::new();
+        for t in 0..300u32 {
+            world.tick_encounter();
+            for e in world.drain_field_events() {
+                if let FieldEvent::Bgm { text_id, sub_op } = e
+                    && matches!(sub_op, 3 | crate::world::BGM_SUB_OP_ENGINE_DECRESCENDO)
+                {
+                    heard.push((t, text_id, sub_op));
+                }
+            }
+            if world.battle.intro_mode_handoff {
+                break;
+            }
+        }
+        heard
+    };
+    let heard = run(4);
+    let first = u32::from(crate::world::encounters::ENCOUNTER_JOLT_VSYNCS);
+    assert_eq!(
+        heard.iter().map(|h| (h.1, h.2)).collect::<Vec<_>>(),
+        [(100, crate::world::BGM_SUB_OP_ENGINE_DECRESCENDO), (0, 3)]
+    );
+    assert!(heard[0].0.abs_diff(first) <= 1, "{heard:?}");
+    assert!(heard[1].0 > heard[0].0 + 100, "{heard:?}");
+    assert!(run(-1).is_empty(), "the event's own theme plays through");
+}
+
 /// A walked roll leads its load window by two frames: the roll's, and the
 /// mode-`8` store's a frame later. The jolt starts on the store, the init's
 /// key-off three ticks after it (retail's `T + 3`) and the entity's first

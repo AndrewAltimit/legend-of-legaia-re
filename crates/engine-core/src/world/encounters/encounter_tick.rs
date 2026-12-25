@@ -393,10 +393,13 @@ impl World {
     /// [`World::enter_battle_from_formation`]. The entity is armed on the frame
     /// the session enters `Transition` and dropped when it leaves.
     ///
-    /// The music moves twice, and neither is phase 2. The init `FUN_801CE8CC`
-    /// keys off the field-BGM source for sound set `0` (`0x801CEB58..0x801CEB70`)
+    /// The music moves at the init, at phase 0 and at the end, and phase 2
+    /// moves nothing. The init `FUN_801CE8CC` keys off the field-BGM source for
+    /// sound set `0` (`0x801CEB58..0x801CEB70`)
     /// and every cue voice (`0x801CE990..0x801CE9A8`), so the spin plays under
-    /// the battle-start cue alone. Phase 2 only reads the bundle (its
+    /// the battle-start cue alone. For a set above `0` phase 0 fades the source
+    /// over `100` vsyncs (`0x801CF678..0x801CF6A0`), and it is keyed off six
+    /// vsyncs ahead of the end (`0x801CF8AC`). Phase 2 only reads the bundle (its
     /// `FUN_800567A8` is a debug print). The completion arm installs and attaches
     /// the battle track (`0x801CF91C..0x801CF930`), beside its mode-`0x14` store,
     /// and [`World::enter_battle_from_formation`] is that moment here. A capture
@@ -422,7 +425,8 @@ impl World {
     fn tick_battle_intro(&mut self) {
         use legaia_engine_battle::encounter::EncounterPhase;
         use legaia_render_kernels::battle_intro_transition::{
-            TransitionEffect, TransitionGlobals, TransitionResponses, tick_transition,
+            BGM_LEVEL_RAMP_TICKS, TransitionEffect, TransitionGlobals, TransitionResponses,
+            tick_transition,
         };
 
         let phase = self.encounters.session.as_ref().map(|s| s.phase());
@@ -573,8 +577,8 @@ impl World {
             // `DAT_80070536` - the field-BGM sound-source actor's bound voice
             // id (`0x8007052C + 0xA`), runtime-written when the field track
             // attaches. The engine's BGM director owns a single sequencer
-            // slot, so its id is 0. The only reader is the `ReapplyBgmLevel`
-            // effect, which the consumer below leaves a no-op.
+            // slot, so its id is 0. The only reader is the `FadeFieldBgm`
+            // effect, whose consumer addresses that slot.
             bgm_voice_id: 0,
             // `_DAT_8007B910` - the live audio level. The engine models no
             // field-mode duck, so the level sits where the MAN loader rests
@@ -599,14 +603,21 @@ impl World {
                 // Retail's slot-0 overwrite: the last cue written this tick
                 // is the one the ring drainer plays.
                 TransitionEffect::SetAudioCue { cue } => battle_start_cue = Some(*cue),
-                // `SsSeqSetVol(field_bgm_voice, level, 100)` - re-applies the
-                // live audio level to the field track as the spin starts.
-                // The engine's BGM director already plays at its configured
-                // level and the world models no live duck in field mode, so
-                // there is nothing to re-apply - a no-op here, disclosed
-                // rather than faked. Only a script's `-1` sound set (op
-                // `0x35` sub-op `7`) skips it, as retail's `blez` arm does.
-                TransitionEffect::ReapplyBgmLevel { .. } => {}
+                // The field score's fade under the spin, which only a set
+                // above `0` hears: the init keyed the score off for set `0`.
+                // The amount is the halved audio level the sequence plays at,
+                // so the slide's clamp makes it the whole volume.
+                TransitionEffect::FadeFieldBgm { .. } => {
+                    if self.audio.battle_sound_set > 0 && self.audio.battle_bgm.is_some() {
+                        self.pending_field_events.push(FieldEvent::Bgm {
+                            text_id: BGM_LEVEL_RAMP_TICKS as u16,
+                            sub_op: crate::world::BGM_SUB_OP_ENGINE_DECRESCENDO,
+                        });
+                    }
+                }
+                // Ahead of the hand-off the source's key-off
+                // (`FUN_80026740(0x8007052C)`, `0x801CF8AC`).
+                TransitionEffect::StopFieldBgmVoice => self.key_field_bgm_off_for_intro(),
                 _ => {}
             }
         }
@@ -665,7 +676,7 @@ impl World {
     /// PORT: FUN_801DA51C (`0x801DA6F0..0x801DA718`, the encounter rumble)
     /// The intro init's audio half: every cue voice off, and the field track
     /// keyed off when the sound set is `0`. A set above `0` leaves the track to
-    /// the completion arm's attach, and `-1` plays it through the fight.
+    /// phase 0's fade, and `-1` plays it through the fight.
     ///
     /// The init's mode-init call `FUN_8001DCF8(0xA)` (`jal` at `0x801CE974`)
     /// comes first, and its unconditional `jal 0x80017910` (`0x8001DDA8`)
@@ -681,7 +692,18 @@ impl World {
         // A looping emitter's voices just went off under it: its latch drops,
         // so the first field tick after the fight keys it again.
         self.rekey_sound_emitters();
-        if self.audio.battle_sound_set == 0 && self.audio.battle_bgm.is_some() {
+        if self.audio.battle_sound_set == 0 {
+            self.key_field_bgm_off_for_intro();
+        }
+    }
+
+    /// Key the field score off, once a transition, where the battle's own is
+    /// to replace it (a host with no battle track configured plays the field
+    /// score through).
+    ///
+    /// REF: FUN_80026740
+    fn key_field_bgm_off_for_intro(&mut self) {
+        if self.audio.battle_bgm.is_some() && !self.audio.bgm_keyed_off_for_intro {
             self.audio.bgm_keyed_off_for_intro = true;
             self.pending_field_events.push(FieldEvent::Bgm {
                 text_id: 0,

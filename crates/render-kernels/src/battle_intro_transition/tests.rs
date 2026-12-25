@@ -24,7 +24,7 @@ fn phase_zero_fires_the_cue_and_advances() {
             TransitionEffect::SetAudioCue {
                 cue: AUDIO_CUE_FLAGGED
             },
-            TransitionEffect::ReapplyBgmLevel {
+            TransitionEffect::FadeFieldBgm {
                 voice_id: 0x12,
                 // 4 << 15 == 0x20000; >> 16 == 2 - the retail halve into
                 // libsnd's 0..0x7F volume range.
