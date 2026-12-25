@@ -1818,15 +1818,26 @@ with or without the pause menu, outside a script, a movie or a room. It
 answers empty otherwise. The rule is the one the native window applies.
 
 The page asks every twenty seconds, when the tab is hidden and on `pagehide`,
-and stores the bytes under `legaia.saves.v1.interrupted`. Only a game that was
-started or loaded is kept, not a scene opened from the picker. The title card
-offers a stored copy; *Back to title* and a party wipe forget it; another game
-started over an unanswered copy moves it to the saves list first. A copy that
-is continued counts as unanswered until its game runs.
+and stores the bytes under `legaia.saves.v1.interrupted.<id>`, one entry to a
+running game. Only a game that was started or loaded is kept, not a scene
+opened from the picker. The title card offers the stored copies; *Back to
+title* and a party wipe forget the running game's; another game started over
+an unanswered copy moves it to the saves list. A copy that is continued counts
+as unanswered until its game runs.
+
+The page can be open in two tabs, each with a game. A tab holds a Web Lock
+(`legaia-kept-game.<id>`) on its game's copy, which the browser releases when
+the tab ends for any reason, so a title offers only the copies that no tab is
+playing, and a copy goes on in one tab only. A page served over plain `http`
+from another machine has no Web Locks: its title offers a running tab's copy
+too. Each copy names the tab that wrote it, and a tab that finds its own taken
+over stores its game under a new id, so both games stay.
 
 When an ironman run's party falls, the engine names the run
-(`play_fallen_run`) and the page deletes the stored copy and the set-aside
-copies of that run, as the card saves of the run are erased.
+(`play_fallen_run`) and the page deletes every stored copy and the set-aside
+copies of that run, as the card saves of the run are erased. The name goes on
+a list (`legaia.saves.v1.fallen`). A second tab that plays the same run reads
+it, stores nothing more and returns to its title.
 
 The recovery from an engine trap uses the same copy. The rebuilt engine loads
 it, so the game goes back a few seconds instead of losing its party. After a

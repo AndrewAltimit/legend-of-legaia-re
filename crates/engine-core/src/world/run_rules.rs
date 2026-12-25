@@ -79,6 +79,10 @@ pub struct RunRulesState {
     pub setup: Option<Box<RulesSetupSeat>>,
     /// The ironman run's id (`0` outside ironman).
     pub run_id: u64,
+    /// The host's clock word as the rules screen opened, for the next run's
+    /// id. The random stream cannot make the id alone: every cold start's
+    /// New Game begins on the same word of it.
+    pub run_entropy: u64,
     /// The Boss Rush in progress.
     pub boss_rush: Option<BossRushRun>,
     /// The Boss Rush intermission screen, while it is open.
@@ -415,6 +419,7 @@ impl World {
         let staged = self.run_rules.staged.take().unwrap_or_default();
         let record = std::mem::take(&mut self.run_rules.record);
         let pools = self.run_rules.pools.take();
+        let entropy = self.run_rules.run_entropy;
         self.run_rules = RunRulesState {
             rules: staged.rules,
             record,
@@ -422,9 +427,12 @@ impl World {
             ..Default::default()
         };
         if self.run_rules.rules.ironman.is_some() {
-            // Any non-zero id unique to this New Game will do.
+            // Any non-zero id unique to this New Game will do. The odd
+            // multiplier keeps two clock words apart and spreads them over
+            // the word; the shift keeps them apart under the forced low bit.
             let r = (self.next_rand() as u64) << 32 | self.next_rand() as u64;
-            self.run_rules.run_id = r | 1;
+            let e = (entropy << 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            self.run_rules.run_id = (r ^ e) | 1;
         }
         self.run_rules.pending_carry = staged.carry;
         self.run_tables_apply();

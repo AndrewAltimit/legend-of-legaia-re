@@ -408,12 +408,13 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
 /* The game a closed or dropped tab ended (js/play-kept-game.js), offered over
    the top of the title card, which is black there. */
 .play-kept-game {
-  position: absolute; z-index: 5; left: 3%; right: 3%; top: 3%;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.6rem;
+  position: absolute; z-index: 5; left: 3%; right: 3%; top: 3%; max-height: 60%; overflow-y: auto;
+  display: grid; gap: 0.5rem;
   padding: 0.45rem 0.7rem; border: 1px solid var(--accent); background: rgba(8, 12, 30, 0.92); color: #e8ecf8;
   font-size: 0.85rem;
 }
 .play-kept-game[hidden] { display: none; }
+.play-kept-game > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.6rem; }
 .play-kept-game button { font: inherit; padding: 0.3rem 0.8rem; border: 1px solid #c8a040; border-radius: 4px;
   background: rgba(8, 12, 30, 0.88); color: #f0d070; cursor: pointer; }
 @media (pointer: coarse) { .play-kept-game button { min-height: 44px; } }
@@ -2044,8 +2045,8 @@ div.play-vis-head { cursor: default; }
   });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
-  /* The running game, kept against a closed or dropped tab
-   * (js/play-kept-game.js). A page embedded in another keeps none. */
+  /* The running game, kept against a closed or dropped tab, a copy to each
+   * tab's game (js/play-kept-game.js). A page embedded in another keeps none. */
   const ownPage = new URLSearchParams(location.search);
   const keptGame = ownPage.get('embed') === '1' || ownPage.get('xwpreview') === '1' ? null
     : window.LegaiaKeptGame.install({
@@ -2058,9 +2059,14 @@ div.play-vis-head { cursor: default; }
       resume: (bytes, landed) => {
         try { runtime.import_save(bytes); } catch (err) {
           saveMsg(`The kept game did not load: ${err.message || err}`, true);
-          return;
+          return false;
         }
         resumeLoadedSave(landed);
+        return true;
+      },
+      fell: () => {
+        saveMsg('This ironman run is over: its party has fallen.', true);
+        bootNewGameTitle();
       },
     });
 

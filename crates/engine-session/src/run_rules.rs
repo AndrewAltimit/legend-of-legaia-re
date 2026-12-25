@@ -107,6 +107,7 @@ pub fn open_run_rules_screen(
             sources.push(sf);
         }
     }
+    world.run_rules.run_entropy = entropy;
     let mut setup = RulesSetup::new(found, entropy);
     setup.boss_rush_stages = boss_rush_preview(world);
     setup.boss_rush_record = record;

@@ -106,6 +106,29 @@ fn difficulty_presets_apply_and_clear() {
     assert_eq!(w.run_scale_price(1000), 1000);
 }
 
+/// A cold start's random stream is the same every time, so the clock keeps two
+/// ironman runs apart: one id for both would erase the first run's saves when
+/// the second one's party fell.
+#[test]
+fn two_cold_ironman_runs_have_ids_of_their_own() {
+    let id = |clock: u64| {
+        let mut w = one_member_world();
+        w.run_rules.run_entropy = clock;
+        w.stage_run(Some(crate::world::run_rules::StagedRun {
+            rules: RunRules {
+                ironman: Some(Ironman { hardcore: false }),
+                ..Default::default()
+            },
+            carry: None,
+        }));
+        w.begin_new_game_seeded(None, None);
+        w.ironman_run_id()
+    };
+    let ids = [1_766_640_000_000, 1_766_640_000_001, 1_766_640_000_002].map(id);
+    assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
+    assert!(ids.iter().all(|&i| i != 0));
+}
+
 #[test]
 fn staged_rules_take_over_at_new_game_and_round_trip_the_save_block() {
     let mut w = one_member_world();
