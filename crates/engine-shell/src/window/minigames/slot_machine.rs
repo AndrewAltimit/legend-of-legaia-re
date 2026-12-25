@@ -162,8 +162,8 @@ impl PlayWindowApp {
         let mut d = legaia_engine_ui::slot_cabinet::slot_rules_text_draws_for(
             &self.font,
             rules,
-            m.screen(),
-            m.fade_level(),
+            m.frame_screen(),
+            m.frame_fade_level(),
         );
         let (stage_origin, stage_scale) = self.save_select_stage(w, h);
         legaia_engine_ui::scale_stage_text_draws(&mut d, stage_origin, stage_scale);

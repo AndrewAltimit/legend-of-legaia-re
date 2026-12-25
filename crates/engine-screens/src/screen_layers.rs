@@ -201,7 +201,7 @@ pub fn screen_fx_prims(world: &World) -> Vec<ScreenPrim> {
 fn slot_rules_page(world: &World) -> bool {
     world.minigames.slot_machine.as_ref().is_some_and(|m| {
         matches!(
-            m.screen(),
+            m.frame_screen(),
             legaia_minigame_formats::minigame_slot_scene::SlotScreen::Instructions { .. }
         )
     })

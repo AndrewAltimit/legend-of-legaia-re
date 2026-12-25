@@ -804,7 +804,7 @@ pub fn slot_payline_prims(
 ) -> Vec<ScreenPrim> {
     use legaia_engine_ui::slot_paylines as usp;
     if matches!(
-        m.screen(),
+        m.frame_screen(),
         legaia_minigame_formats::minigame_slot_scene::SlotScreen::Instructions { .. }
     ) {
         return Vec::new();
@@ -836,9 +836,9 @@ pub fn slot_cabinet_prims(
     display_w: u32,
 ) -> Vec<ScreenPrim> {
     use legaia_engine_ui::slot_cabinet as usc;
-    let menu = usc::slot_menu_prims_at(assets, m.screen(), m.fade_level(), display_w);
+    let menu = usc::slot_menu_prims_at(assets, m.frame_screen(), m.frame_fade_level(), display_w);
     if matches!(
-        m.screen(),
+        m.frame_screen(),
         legaia_minigame_formats::minigame_slot_scene::SlotScreen::Instructions { .. }
     ) {
         return menu;

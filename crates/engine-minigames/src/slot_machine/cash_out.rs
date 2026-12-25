@@ -78,6 +78,47 @@ impl SlotMachine {
         }
     }
 
+    /// What the frame just run drew. Each state arm draws and then reads the
+    /// pad (`0x801CF9C8..0x801CFA2C`), so the arm that ran decides, not the
+    /// state it left: the frame that opens the picker still draws the bare
+    /// machine, and the frame that takes a row still draws the picker. A
+    /// machine no frame has run on answers [`Self::screen`].
+    pub fn frame_screen(&self) -> SlotScreen {
+        self.frame_drawn.map_or_else(|| self.screen(), |(s, _)| s)
+    }
+
+    /// The fade level the frame just run drew at. The entry fade draws its
+    /// level and then steps it (`0x801CF3B0..0x801CF3FC`); the others step
+    /// first.
+    pub fn frame_fade_level(&self) -> i32 {
+        self.frame_drawn
+            .map_or_else(|| self.fade_level(), |(_, f)| f)
+    }
+
+    /// The screen and fade the arm of state `phase` drew, `opened` being the
+    /// menu state and the entry fade the frame opened on.
+    pub(super) fn drawn_by_arm(&self, phase: SlotPhase, opened: (u8, i32)) -> (SlotScreen, i32) {
+        let (menu_state, entry_fade) = opened;
+        let fade = self.fade.clamp(0, 0xFF);
+        match (phase, menu_state) {
+            (SlotPhase::Idle, _) => (SlotScreen::Machine, entry_fade),
+            (SlotPhase::Menu, 0x32) => (
+                SlotScreen::Picker {
+                    row: self.menu_cursor,
+                },
+                0,
+            ),
+            (SlotPhase::Menu, 0x35) => (SlotScreen::Instructions { page: 0 }, fade),
+            (SlotPhase::Menu, 0x36) => (SlotScreen::Instructions { page: 1 }, 0),
+            (SlotPhase::Menu, 0x38) => (SlotScreen::Instructions { page: 1 }, fade),
+            (SlotPhase::Menu | SlotPhase::Leaving | SlotPhase::CashedOut, _) => {
+                (SlotScreen::Machine, fade)
+            }
+            (SlotPhase::NoCoins, _) => (SlotScreen::NoCoins, 0),
+            _ => (SlotScreen::Machine, 0),
+        }
+    }
+
     /// The display width the machine runs this frame (`FUN_8001DAF8`'s
     /// argument): `640` from the init (`0x801CED10`) on, `320` from the frame
     /// the rules row's fade to black ends (`0x801CFAD8`, state `0x34` into
@@ -87,7 +128,7 @@ impl SlotMachine {
     /// new mode: the 320-wide frames are exactly [`SlotScreen::Instructions`].
     // PORT: FUN_801cf0d8 0x801CFAF0 / 0x801CFC20, FUN_801cec94 0x801CED1C
     pub fn display_width(&self) -> u32 {
-        if matches!(self.screen(), SlotScreen::Instructions { .. }) {
+        if matches!(self.frame_screen(), SlotScreen::Instructions { .. }) {
             320
         } else {
             640

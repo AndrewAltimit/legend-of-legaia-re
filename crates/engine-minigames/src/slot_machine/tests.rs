@@ -1252,3 +1252,40 @@ fn any_stop_button_bets() {
     m.frame(0x10);
     assert_eq!(m.screen(), SlotScreen::Picker { row: 0 });
 }
+
+/// Retail's state arms draw before they read the pad, so a press changes the
+/// picture from the next frame on, and the second rules page stays up through
+/// its own fade.
+#[test]
+fn a_frame_draws_the_state_it_opened_in() {
+    use legaia_engine_system::pad::{PACK_CROSS, PACK_DOWN, PACK_TRIANGLE};
+    let mut m = SlotMachine::new(payouts(), 1, 50);
+    while m.fade_level() > 0 {
+        let before = m.fade_level();
+        m.frame(0);
+        assert_eq!(m.frame_fade_level(), before, "drawn, then stepped");
+    }
+    m.frame(PACK_TRIANGLE.into());
+    assert_eq!(m.screen(), SlotScreen::Picker { row: 0 });
+    assert_eq!(m.frame_screen(), SlotScreen::Machine);
+    m.frame(PACK_DOWN.into());
+    assert_eq!(m.frame_screen(), SlotScreen::Picker { row: 1 });
+    m.frame(PACK_DOWN.into());
+    m.frame(PACK_CROSS.into());
+    assert_eq!(m.retail_state(), 0x33);
+    assert_eq!(m.frame_screen(), SlotScreen::Picker { row: 2 });
+    while m.retail_state() != 0x35 || m.fade_level() > 0 {
+        m.frame(0);
+    }
+    m.frame(PACK_CROSS.into());
+    assert_eq!(m.frame_screen(), SlotScreen::Instructions { page: 0 });
+    m.frame(PACK_CROSS.into());
+    assert_eq!(m.retail_state(), 0x38);
+    let mut fades = vec![];
+    while m.retail_state() == 0x38 {
+        m.frame(0);
+        assert_eq!(m.frame_screen(), SlotScreen::Instructions { page: 1 });
+        fades.push(m.frame_fade_level());
+    }
+    assert_eq!((fades[0], fades.len()), (0x10, 16));
+}

@@ -188,9 +188,11 @@ The rules row (states `0x33..0x39`) fades to black `0x10` a frame (`FUN_80024EE4
 
 `0x38` fades back to black on the chart and restores the 640 mode; `0x39` fades in on the machine before state `1`. State `0x37` is never entered (`0x36` adds 2). The rules text's button glyphs are `0xCE` escapes, drawn as sprites by the line renderer ([`dialog-font.md`](../formats/dialog-font.md#escape-table-0x80074050)).
 
+Each arm draws the state its frame opened in and reads the buttons afterwards, so a press shows on the next frame. The rules text is drawn ahead of the fade quad and darkens with it, footer included.
+
 The not-enough-coins prompt (`0x5a`) is one 256x48 `SPRT` at `(192, 100)` off page `(768, 0)`, `uv (0, 208)`, CLUT `0x7A8D`. It takes no other input: an empty machine can only leave.
 
-Port: `SlotMachine::cash_out_input` (states, cursor arithmetic, cues, fades), `SlotMachine::screen` / `fade_level` (what a host draws), and `engine-ui::slot_cabinet::slot_menu_prims` / `slot_rules_text_draws_for` (the draws). The rules text and chart order are read by `legaia_minigame_formats::minigame_slot_scene::parse_rules`.
+Port: `SlotMachine::cash_out_input` (states, cursor arithmetic, cues, fades), `SlotMachine::frame_screen` / `frame_fade_level` (what a host draws: the state the frame opened in), and `engine-ui::slot_cabinet::slot_menu_prims` / `slot_rules_text_draws_for` (the draws). The rules text and chart order are read by `legaia_minigame_formats::minigame_slot_scene::parse_rules`.
 
 ## RNG
 
