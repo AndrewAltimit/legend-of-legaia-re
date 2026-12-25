@@ -144,7 +144,7 @@
       <tr><td>Shared blocks first</td><td>Upload the boot-resident UI pack and the character pack (PROT 0874) so scene-local TIMs win any collision</td><td><code>FIELD_SHARED_BLOCKS</code></td></tr>
       <tr><td>Image pass</td><td>Write each TIM image that overlaps a sampled page and no sampled palette row</td><td><code>build_vram_targeted</code></td></tr>
       <tr><td>Palette pass</td><td>Write each TIM palette block that overlaps a sampled row, unconditionally</td><td>same</td></tr>
-      <tr><td>Verdict per primitive</td><td><code>Ok</code> / <code>MissingClut</code> / <code>ClutDepthMismatch</code> / <code>MissingTexturePage</code>; bad ones are dropped at mesh build</td><td><code>Vram::prim_texture_status</code></td></tr>
+      <tr><td>Verdict per primitive</td><td><code>Ok</code> / <code>MissingClut</code> / <code>ClutDepthMismatch</code> / <code>MissingTexturePage</code>; bad ones are dropped at mesh build. A page counts as missing when no upload wrote it, not when it reads zero: a zero word is four index-0 texels</td><td><code>Vram::prim_texture_status</code></td></tr>
     </tbody>
   </table>
   </div>

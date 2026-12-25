@@ -64,8 +64,9 @@ pub enum PrimTextureStatus {
         populated_width: u16,
         expected_width: u16,
     },
-    /// Texture page region (UV bbox) is empty - the TIM that should
-    /// supply the texels for this prim wasn't uploaded.
+    /// No upload wrote the texture page region (UV bbox) - the TIM that
+    /// should supply the texels for this prim is missing. A region an upload
+    /// filled with zeros is not empty: it is index-0 texels.
     MissingTexturePage { tpage: u16 },
 }
 
@@ -448,9 +449,15 @@ impl Vram {
         false
     }
 
+    /// True if an upload wrote any cell of the rectangle
+    /// `[x..x+w) × [y..y+h)`, whatever it wrote ([`Self::is_written`]).
+    pub fn region_written(&self, x: usize, y: usize, w: usize, h: usize) -> bool {
+        (y..y + h).any(|row| (x..x + w).any(|col| self.is_written(col, row)))
+    }
+
     /// Predicate suitable for [`legaia_tmd::mesh::tmd_to_vram_mesh_filtered`]:
-    /// returns `true` when both the prim's CLUT row and the UV bbox inside
-    /// its texture page have non-zero VRAM data, AND the CLUT row's
+    /// returns `true` when the prim's CLUT row has non-zero VRAM data and an
+    /// upload supplied the UV bbox inside its texture page, AND the CLUT row's
     /// occupied width is plausibly the right depth (a 4bpp prim sampling
     /// a CLUT scanline that's clearly a 256-entry 8bpp palette is a
     /// strong signal that the wrong TIM is supplying this row).
@@ -496,7 +503,10 @@ impl Vram {
         // entries the GPU would.
 
         // Texture page region: hash the UV bbox into VRAM coords and check
-        // that some words are non-zero. UV byte layout matches the shader:
+        // that something was uploaded there. A written zero counts: a 4bpp
+        // word of index-0 texels is a plain patch in palette entry 0, which
+        // is opaque unless that entry is `0x0000` (`nilboa`'s sky dome draws
+        // two of its panels from one). UV byte layout matches the shader:
         // 4bpp packs 4 pixels per word (u >> 2), 8bpp packs 2 (u >> 1),
         // 15bpp uses one word per texel.
         let tpage_x = ((tsb & 0xF) * 64) as usize;
@@ -526,7 +536,9 @@ impl Vram {
         };
         let page_w = vram_u_hi.saturating_sub(vram_u_lo) + 1;
         let page_h = (vmax as usize).saturating_sub(vmin as usize) + 1;
-        if !self.region_has_data(tpage_x + vram_u_lo, tpage_y + vmin as usize, page_w, page_h) {
+        let (x, y) = (tpage_x + vram_u_lo, tpage_y + vmin as usize);
+        if !self.region_has_data(x, y, page_w, page_h) && !self.region_written(x, y, page_w, page_h)
+        {
             return PrimTextureStatus::MissingTexturePage { tpage: tsb & 0x1F };
         }
         PrimTextureStatus::Ok

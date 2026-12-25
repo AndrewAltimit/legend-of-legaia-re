@@ -459,8 +459,13 @@ pub const GROUND_UV_PROBE: [(u8, u8); 4] = [
 /// resident. Note the window: the tile occupies only the last quarter of
 /// its page in each axis, and asking about the whole page instead answers
 /// yes for entries whose page holds something else entirely.
+///
+/// A tile that is resident but see-through throughout is no floor either: the
+/// Cort arena's hand-back copies zeros over it, and its CLUT entry 0 is the
+/// transparent word.
 pub fn ground_grid_drawable(vram: &psx_tim::Vram) -> bool {
     vram.prim_has_texture_data(GROUND_CBA, GROUND_TSB, &GROUND_UV_PROBE)
+        && vram.prim_opaque_fraction(GROUND_CBA, GROUND_TSB, &GROUND_UV_PROBE) > 0.0
 }
 
 /// One sub-tile's UV window as `(u_lo, v_lo, u_hi, v_hi)`, inclusive.
