@@ -55,6 +55,7 @@ fn kor_seat_spawns_a_sheet_of_a_record_with_none_live() {
         pose: Vec::new(),
         shape: None,
         columns: None,
+        cell: None,
     }]);
     let seated: Vec<_> = host
         .world

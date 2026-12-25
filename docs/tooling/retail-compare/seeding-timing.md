@@ -483,6 +483,17 @@ rect is passed in the same file (`retail_flipbook_rects`). The displayed frame s
 copy that its own pass made, two ticks before the RAM's, and that copy's source is still in VRAM.
 `koin3` turns six frames onto `(704, 256)`, one a pass.
 
+### Flipbook sheets
+
+A torch or a brazier is a sprite-arm sheet whose record turns its texture cell (`+0xA8..+0xAE`)
+by op `0x24` between waits, in a loop that never retires. `dolk2`'s torches step a cell a pass
+along two rows of eight. The sprite-arm seat (`LEGAIA_SEAT_SPRITE_ARMS`) carries the cell the
+displayed pass drew: `sheet_cell` replays the record on the engine's move VM until it stands
+where the RAM's program does (the PC `+0x70`, the loop registers `+0x88..+0x8E` and the cell),
+then takes the two displayed passes off it. `dolk2_room_93_81`, with five torches in view, reads
+`.9999` from `.9883`. A record that draws a random number is not replayed, and keeps the engine's
+cell.
+
 ### The CLUT walk
 
 The water and shimmer palettes are copied 16x1 by the CLUT-walk actors (`FUN_8001ADA4` case
@@ -576,6 +587,12 @@ stream walks takes the state's clip before the cursor is placed
 `LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
 from `.9893`, `izumi_hunters_field` `.9944` from `.9891` and `doman_field_card_boot` `.9998`
 from `.9954`.
+
+A placement that a script holds facing a walker is seated with it (`walker_watchers`), because
+its heading is the walker's `rand()` history too. `geremi` runs `CC 35 85 00 00 37` on every pass,
+which turns the woman with the plant pot (flat `53`) toward the neighbour who wanders beside her
+(flat `55`). Her node keeps the op's pointer at `+0x94`. The seat is taken only while the RAM's
+`+0x26` stands on that bearing.
 
 The headless half places the same walkers, including ones with the player engaged, at the resume
 tick before a talk starts, because the talk turns a placement to the bearing from its own

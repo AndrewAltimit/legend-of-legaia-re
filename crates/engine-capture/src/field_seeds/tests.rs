@@ -84,6 +84,7 @@ fn sprite_arm_seeds_round_trip_through_their_env_form() {
         ],
         shape: None,
         columns: None,
+        cell: Some([0x60, 0, 0x7F, 0x1F]),
     }];
     assert_eq!(sprite_arms_from_env(&sprite_arms_env(&s)), s);
     let ring = vec![legaia_engine_core::world::ambient::SpriteArmSeed {
@@ -96,6 +97,7 @@ fn sprite_arm_seeds_round_trip_through_their_env_form() {
         pose: Vec::new(),
         shape: Some([1508, 1508, -240, -40, 80]),
         columns: Some(94),
+        cell: None,
     }];
     assert_eq!(sprite_arms_from_env(&sprite_arms_env(&ring)), ring);
     assert_eq!(sprite_arms_from_env(&sprite_arms_env(&s)), s);

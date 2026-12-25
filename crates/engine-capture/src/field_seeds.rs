@@ -647,8 +647,11 @@ pub fn sprite_arms_env(s: &[legaia_engine_core::world::ambient::SpriteArmSeed]) 
                 let columns = a.columns.map_or(String::new(), |c| format!(":{c}"));
                 format!(",{}:{}:{}:{}:{}{columns}", v[0], v[1], v[2], v[3], v[4])
             });
+            let cell = a.cell.map_or(String::new(), |c| {
+                format!(",cell:{}:{}:{}:{}", c[0], c[1], c[2], c[3])
+            });
             format!(
-                "{},{},{},{},{},{},{},{},{},{},{pose}{shape}",
+                "{},{},{},{},{},{},{},{},{},{},{pose}{shape}{cell}",
                 a.record_off,
                 a.pos[0],
                 a.pos[1],
@@ -670,6 +673,14 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
     s.split(';')
         .filter_map(|e| {
             let mut fields: Vec<&str> = e.split(',').collect();
+            let cell = match fields.last()?.strip_prefix("cell:") {
+                Some(c) => {
+                    fields.pop();
+                    let v: Vec<i16> = c.split(':').filter_map(|x| x.parse().ok()).collect();
+                    Some(<[i16; 4]>::try_from(v).ok()?)
+                }
+                None => None,
+            };
             let (shape, columns) = if fields.len() == 12 {
                 let mut v: Vec<i16> = fields
                     .pop()?
@@ -707,6 +718,7 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
                 pose: bytes.as_chunks::<8>().0.to_vec(),
                 shape,
                 columns,
+                cell,
             })
         })
         .collect()

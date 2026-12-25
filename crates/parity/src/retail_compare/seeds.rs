@@ -1986,6 +1986,76 @@ pub fn rewind_clip_cursor(cursor: i16, flags: u16, frames: u16, back: u16) -> i1
 /// The RAM's `+0x14` / `+0x18` is the newest tick's; the frame on the TV is
 /// [`DISPLAY_LAG_FRAMES`] older ([`walker_displayed_seat`]).
 pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
+    let mut walkers = ambient_walkers(ram);
+    let watchers = walker_watchers(ram, &walkers);
+    walkers.extend(watchers);
+    walkers
+}
+
+/// The placements a script holds facing an ambient walker, on the bearing of
+/// that walker's **displayed** seat.
+///
+/// `geremi`'s record at `0x800E7E79` runs `CC 35 85 00 00 37` on every pass:
+/// the woman with the plant pot (flat `53`) turns with no budget toward the
+/// neighbour (flat `55`) who wanders beside her, so her heading is his
+/// `rand()` history too. The op's payload pointer stays on her node at
+/// `+0x94` once the turn has landed.
+///
+/// REF: FUN_801DE840 (`0x4C` nibble 8 sub `5` / `E` / `F`), FUN_8003774C
+fn walker_watchers(ram: &[u8], walkers: &[WalkerSeed]) -> Vec<WalkerSeed> {
+    let player = game_anchors::player_ptr(ram);
+    let mut seen: std::collections::BTreeSet<u16> = walkers.iter().map(|w| w.flat).collect();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let op = game_anchors::u32_at(ram, n + 0x94);
+            (0x8000_0000..0x8020_0000).contains(&op).then_some(())?;
+            let b = |i: u32| game_anchors::u8_at(ram, op + i);
+            // The target byte, the zero budget and the bind.
+            (b(0) == 0xCC
+                && u16::from(b(1)) == flat
+                && matches!(b(2), 0x85 | 0x8E | 0x8F)
+                && [b(3), b(4)] == [0, 0])
+            .then_some(())?;
+            let bind = walkers.iter().find(|w| w.flat == u16::from(b(5)))?;
+            let at = |o: u32| game_anchors::i16_at(ram, n + o);
+            let (x, z) = (at(0x14), at(0x18));
+            // The op named above is the last one to turn her only while she
+            // still stands on its bearing.
+            let live =
+                super::scripted_seats::face_at_heading((x, z), walker_ram_seat(ram, bind.flat)?)?;
+            (live & 0x0FFF == at(0x26) as u16 & 0x0FFF).then_some(())?;
+            let heading = super::scripted_seats::face_at_heading((x, z), (bind.x, bind.z))?;
+            seen.insert(flat).then_some(WalkerSeed {
+                flat,
+                x,
+                z,
+                heading: heading & 0x0FFF,
+            })
+        })
+        .collect()
+}
+
+/// Where the RAM holds the field actor on flat index `flat`.
+fn walker_ram_seat(ram: &[u8], flat: u16) -> Option<(i16, i16)> {
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .find(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08
+                && game_anchors::u16_at(ram, n + 0x50) == flat
+        })
+        .map(|n| {
+            (
+                game_anchors::i16_at(ram, n + 0x14),
+                game_anchors::i16_at(ram, n + 0x18),
+            )
+        })
+}
+
+/// [`retail_walkers`] less the placements that watch one.
+fn ambient_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
     let player = game_anchors::player_ptr(ram);
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
@@ -2903,6 +2973,7 @@ pub fn retail_sprite_arms_displayed(
                 .then(|| sprite_arm_seed(ram, p.node, lag))
                 .flatten();
             let columns = from_ram.as_ref().and_then(|s| s.columns);
+            let cell = from_ram.as_ref().and_then(|s| s.cell);
             Some(legaia_engine_core::world::ambient::SpriteArmSeed {
                 record_off,
                 pos: p.pos,
@@ -2928,6 +2999,7 @@ pub fn retail_sprite_arms_displayed(
                     from_ram.and_then(|s| s.shape)
                 },
                 columns,
+                cell,
             })
         })
         .collect()
@@ -2976,7 +3048,36 @@ fn sprite_arm_seed(
         // Set once by the part's program, so the newest pass's is the
         // displayed one's.
         columns: (!sheet).then(|| game_anchors::u16_at(ram, n + 0x9C)),
+        cell: (sheet && game_anchors::i16_at(ram, n + 0x5A) == 2)
+            .then(|| displayed_sheet_cell(ram, n))
+            .flatten(),
     })
+}
+
+/// The texture cell a flipbook sheet showed on the displayed frame, the two
+/// passes before the RAM's undone ([`super::sheet_cell`]).
+fn displayed_sheet_cell(ram: &[u8], n: u32) -> Option<[i16; 4]> {
+    use super::sheet_cell::{PREDICATE, ProgramStand, displayed_cell};
+    let start = (game_anchors::u32_at(ram, n + 0x48) & 0x1F_FFFF) as usize;
+    let record: Vec<u16> = ram
+        .get(start..(start + 0x200).min(ram.len()))?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| u16::from_le_bytes(*b))
+        .collect();
+    let now = ProgramStand {
+        pc: game_anchors::i16_at(ram, n + 0x70),
+        loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
+        cell: [0xA8u32, 0xAA, 0xAC, 0xAE].map(|o| game_anchors::i16_at(ram, n + o)),
+    };
+    displayed_cell(
+        &record,
+        now,
+        game_anchors::i16_at(ram, n + 0x54),
+        &crate::retail_compare_battle::display_pass_steps(ram),
+        game_anchors::u32_at(ram, PREDICATE),
+    )
 }
 
 /// A field part's render scale `+0x72` as the displayed frame held it, `lag`
@@ -3037,6 +3138,7 @@ pub fn retail_mesh_parts(
                 pose: Vec::new(),
                 shape: None,
                 columns: None,
+                cell: None,
             })
         })
         .collect()
@@ -3070,6 +3172,7 @@ pub fn retail_mesh_parts_displayed(
                 pose: Vec::new(),
                 shape: None,
                 columns: None,
+                cell: None,
             })
         })
         .collect()

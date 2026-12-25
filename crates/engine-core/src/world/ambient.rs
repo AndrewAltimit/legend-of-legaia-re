@@ -206,6 +206,10 @@ pub struct SpriteArmSeed {
     /// draw at random: `garmel`'s arcs hold `64..95`. `None` keeps the
     /// engine's own draw.
     pub columns: Option<u16>,
+    /// For a flipbook sheet (`+0x5A == 2`), the texture cell `+0xA8..+0xAE`
+    /// its program had turned to on the displayed frame: a torch's page is
+    /// time since the entry. `None` keeps the engine's own.
+    pub cell: Option<[i16; 4]>,
 }
 
 /// A turning ambient part's render banks `+0x24..+0x28` as a capture's
@@ -509,6 +513,11 @@ impl World {
                 // displayed pass drew.
                 if let Some(shape) = seed.shape {
                     for (off, v) in [0xB4, 0xB6, 0xB8, 0xBA, 0xC8].into_iter().zip(shape) {
+                        st.set_actor_u16(off, v as u16);
+                    }
+                }
+                if let Some(cell) = seed.cell {
+                    for (off, v) in [0xA8, 0xAA, 0xAC, 0xAE].into_iter().zip(cell) {
                         st.set_actor_u16(off, v as u16);
                     }
                 }

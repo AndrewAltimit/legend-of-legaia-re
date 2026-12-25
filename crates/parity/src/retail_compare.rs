@@ -76,6 +76,7 @@ mod score_seat;
 pub use score_seat::{score_blank_cycles_after, score_blank_cycles_after_state};
 mod cycler_trace;
 mod scripted_seats;
+mod sheet_cell;
 mod walk_film;
 mod walk_rewind;
 pub use cycler_trace::cycler_traced_adds;
