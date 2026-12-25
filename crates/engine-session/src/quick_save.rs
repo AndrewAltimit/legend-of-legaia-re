@@ -88,15 +88,15 @@ impl QuickSaveSituation {
     /// Whether the running game can be written down for the copy a host keeps
     /// against an interruption (the native window's `interrupted.lgsf`, the
     /// play page's kept game): wherever a save would load back where it was
-    /// taken, the pause menu included. Not a quick save, so an ironman run
-    /// and the original-game mode keep one too.
+    /// taken, the pause menu included. Not a quick save, so an ironman run,
+    /// the original-game mode and a multiplayer room (where each player walks
+    /// their own game) keep one too.
     pub fn can_keep_copy(&self) -> bool {
         matches!(self.screen, HostScreen::Playing | HostScreen::PauseMenu)
             && matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
             && self.save_allowed
             && !self.mid_script
             && !self.movie
-            && !self.multiplayer
     }
 }
 
@@ -233,6 +233,11 @@ mod tests {
             ..field()
         };
         assert!(menu.can_keep_copy());
+        let room = QuickSaveSituation {
+            multiplayer: true,
+            ..field()
+        };
+        assert!(room.can_keep_copy());
         for s in [
             QuickSaveSituation {
                 mode: SceneMode::Battle,
@@ -240,10 +245,6 @@ mod tests {
             },
             QuickSaveSituation {
                 mid_script: true,
-                ..field()
-            },
-            QuickSaveSituation {
-                multiplayer: true,
                 ..field()
             },
             QuickSaveSituation {

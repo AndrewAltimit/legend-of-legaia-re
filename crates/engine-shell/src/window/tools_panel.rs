@@ -545,11 +545,13 @@ const NO_PACK: &str = "None";
 /// What a refused minigame press says.
 const REFUSED: &str = "Not from here: stand in a town, a field or on the world map.";
 /// The note the first *Back to title* press leaves; a second press with it
-/// still up leaves the game.
-const TITLE_ARMED: &str = "Cross again to leave for the title. Unsaved progress is lost.";
+/// still up leaves the game. What becomes of the game in progress follows it
+/// (`quit_note`).
+const TITLE_ARMED: &str = "Cross again to leave for the title.";
 /// The same for *Back to launcher*.
-/// What becomes of the game in progress follows it (`quit_note`).
 const LAUNCHER_ARMED: &str = "Cross again to leave for the launcher.";
+/// *Back to title* where the saves folder refuses the copy of the game.
+const NOT_KEPT: &str = "The game could not be kept: the saves folder refused it. Save first.";
 /// *Back to launcher* in a game started from a terminal or another program.
 const NO_LAUNCHER: &str = "This game was not started from the launcher.";
 
@@ -718,12 +720,11 @@ impl PlayWindowApp {
     /// Cross / Enter on the focused row.
     pub(super) fn tools_apply(&mut self) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
-        let title_armed = self.tools_page.note.as_deref() == Some(TITLE_ARMED);
-        let launcher_armed = self
-            .tools_page
-            .note
-            .as_deref()
-            .is_some_and(|n| n.starts_with(LAUNCHER_ARMED));
+        let armed = |line: &str| {
+            let note = self.tools_page.note.as_deref();
+            note.is_some_and(|n| n.starts_with(line))
+        };
+        let (title_armed, launcher_armed) = (armed(TITLE_ARMED), armed(LAUNCHER_ARMED));
         self.tools_page.note = None;
         match row {
             ToolRow::DevMenu => self.set_dev_menu(!self.dev_menu_on),
@@ -932,7 +933,9 @@ impl PlayWindowApp {
                 } else if !matches!(self.boot_ui, BootUiState::Inactive) {
                     self.tools_page.note = Some("The title is already up.".into());
                 } else if !title_armed {
-                    self.tools_page.note = Some(TITLE_ARMED.into());
+                    self.tools_page.note = Some(self.leaving_note(TITLE_ARMED));
+                } else if !self.leave_game() {
+                    self.tools_page.note = Some(NOT_KEPT.into());
                 } else {
                     self.hotkey_help = false;
                     self.reopen_title();
@@ -944,10 +947,7 @@ impl PlayWindowApp {
                 } else if launcher_armed {
                     self.to_launcher = true;
                 } else {
-                    self.tools_page.note = Some(match self.quit_note() {
-                        Some(note) => format!("{LAUNCHER_ARMED} {note}."),
-                        None => LAUNCHER_ARMED.into(),
-                    });
+                    self.tools_page.note = Some(self.leaving_note(LAUNCHER_ARMED));
                 }
             }
             ToolRow::Enter(key) => {
@@ -961,6 +961,14 @@ impl PlayWindowApp {
                     self.tools_page.note = Some(REFUSED.into());
                 }
             }
+        }
+    }
+
+    /// `armed`, and what becomes of the game in progress.
+    fn leaving_note(&self, armed: &str) -> String {
+        match self.quit_note() {
+            Some(note) => format!("{armed} {note}."),
+            None => armed.into(),
         }
     }
 

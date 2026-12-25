@@ -273,6 +273,7 @@ impl PlayWindowApp {
         } else {
             resume.scene.clone()
         };
+        let mark = crate::launcher::SaveMark::of(&sf, &resume.scene);
         let landing = self.session.resume_save(sf, &scene, &self.field_live_opts);
         log::info!(
             "play-window: save {name} landed {} ({:?})",
@@ -282,6 +283,7 @@ impl PlayWindowApp {
         if !landing.entered_scene() {
             return Err(format!("{name} did not load"));
         }
+        self.begin_play(Some(&mark));
         self.rebuild_scene_render_state();
         self.hand_score_to_landing();
         self.boot_ui = BootUiState::Inactive;
@@ -312,12 +314,8 @@ impl PlayWindowApp {
             return Err(refused_notice(QuickOp::Save, why));
         }
         let resume = self.session.current_resume();
-        let bytes = self
-            .session
-            .host
-            .world
-            .save_full()
-            .write_with_resume(&resume);
+        let sf = self.session.host.world.save_full();
+        let bytes = sf.write_with_resume(&resume);
         let path = self.quick_save_path();
         // Written beside the slot, then renamed over it: a crash mid-write
         // keeps the last good quick save.
@@ -329,6 +327,7 @@ impl PlayWindowApp {
             log::warn!("play-window: quick save to {} failed: {e}", path.display());
             return Err(refused_notice(QuickOp::Save, "the saves folder refused it"));
         }
+        self.note_save_written(&sf, &resume.scene);
         let place = if resume.location.is_empty() {
             resume.scene.clone()
         } else {

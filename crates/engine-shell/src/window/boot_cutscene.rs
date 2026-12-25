@@ -199,6 +199,7 @@ impl PlayWindowApp {
                         ", engine ext withheld"
                     }
                 );
+                self.note_save_written(&sf, &resume.scene);
                 true
             }
             Err(e) => {
@@ -284,6 +285,7 @@ impl PlayWindowApp {
             self.save_flow.refuse(SaveRefusal::CardReadFailed);
             return false;
         };
+        let mark = crate::launcher::SaveMark::of(&sf, &resume.scene);
         let landing = self
             .session
             .resume_save(sf, &resume.scene, &self.field_live_opts);
@@ -295,6 +297,7 @@ impl PlayWindowApp {
             landing.scene()
         );
         if landing.entered_scene() {
+            self.begin_play(Some(&mark));
             self.rebuild_scene_render_state();
             self.hand_score_to_landing();
             return true;

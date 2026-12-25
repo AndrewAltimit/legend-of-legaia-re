@@ -445,6 +445,7 @@ pub(super) fn cmd_play_window_with_record(
         screenshot.is_some(),
     )?;
 
+    let resumed_file = debug_seeds.resume_save.clone();
     let mut app = assemble_play_window(PlayWindowLaunch {
         scene,
         extracted_root,
@@ -481,6 +482,10 @@ pub(super) fn cmd_play_window_with_record(
         record_to,
     })?;
 
+    if let Some(copy) = resumed_file.and_then(|p| std::fs::read(p).ok()) {
+        app.resumes_copy(&copy);
+    }
+
     // A player's window reads controllers; a scripted capture's pad word
     // belongs to its script.
     // Its window chrome too: the start-up key hint is for a player, and a
@@ -515,7 +520,7 @@ pub(super) fn cmd_play_window_with_record(
     }
     if crate::platform::get().is_some() {
         // The launcher is this process's other window; it opens next.
-        app.forget_interrupted_save();
+        app.leave_platform_game();
         return Ok(());
     }
     if app.from_launcher {

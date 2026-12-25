@@ -805,8 +805,18 @@ const TITLE_HELP: &str = "Start at the title screen, for a new game or a save on
 const TITLE_HELP_LEFT_OFF: &str = "Start at the title screen, for a new game or a save on your \
                                    card. The game you quit stays on the Continue page.";
 /// Delete on *Play* put the game the player quit away.
-const PUT_AWAY: &str = "Play starts at the title screen again. The game you quit is on the \
-                        Continue page.";
+const PUT_AWAY: &str = "Play starts at the title screen again. The game is on the Continue \
+                        page.";
+/// The next game to be put away takes the place of the oldest.
+fn kept_full() -> String {
+    format!(
+        "The Continue page holds {} kept games. The next one replaces the oldest: delete those \
+         you do not need.",
+        launcher::KEPT_MAX
+    )
+}
+/// The game to resume was taken away meanwhile (a second launcher).
+const KEPT_GONE: &str = "That kept game is not there any more, so nothing was started.";
 /// The quit game's help on the Recent page.
 const LEFT_OFF_HELP: &str = "The game as it was when you last quit. Enter continues it. Delete, \
                              twice, deletes it.";
@@ -1869,6 +1879,17 @@ impl LauncherApp {
             return;
         }
         self.unsaved_ok = false;
+        if let Some(Err(why)) = resume.map(launcher::inspect_session) {
+            log::warn!("launcher: nothing to resume: {why}");
+            self.pending_session = None;
+            self.offer_kept_game();
+            self.status = Some(vec![(KEPT_GONE.into(), WARN)]);
+            self.refresh_saves();
+            if self.panel != Panel::Options {
+                self.build_recent();
+            }
+            return;
+        }
         // An interrupted game that is not the one started stays: the new
         // game's own copy would be written over it.
         let resume = match launcher::set_aside_interrupted(resume) {
@@ -2791,17 +2812,13 @@ impl LauncherApp {
     /// ([`launcher::write_crash_copy`]), if it left one, becomes what *Play*
     /// continues, with a line under the crash's headline saying so.
     fn offer_crash_copy(&mut self) {
-        let saved = Path::new(launcher::INTERRUPTED_SAVE);
-        if self.disc.is_none() || !saved.is_file() {
+        let Some(saved) = launcher::stopped_game().filter(|_| self.disc.is_some()) else {
+            // It kept none, or (with a second game running) among the kept
+            // games.
+            self.refresh_saves();
             return;
-        }
-        if let Err(why) = launcher::inspect_session(saved) {
-            log::warn!("launcher: the crashed game's copy cannot be continued: {why}");
-            let _ = std::fs::remove_file(saved);
-            return;
-        }
-        self.pending_session =
-            Some(std::path::absolute(saved).unwrap_or_else(|_| saved.to_path_buf()));
+        };
+        self.pending_session = Some(saved);
         self.focus = Item::Play;
         let line = "Resume game continues from just before it stopped.";
         match &mut self.status {
@@ -2820,12 +2837,10 @@ impl LauncherApp {
         if self.pending_session.is_some() || crate::platform::get().is_some() {
             return;
         }
-        let stopped = Path::new(launcher::INTERRUPTED_SAVE);
-        self.pending_session = if launcher::inspect_session(stopped).is_ok() {
-            Some(std::path::absolute(stopped).unwrap_or_else(|_| stopped.to_path_buf()))
-        } else {
-            launcher::left_off_game()
-        };
+        self.pending_session = launcher::stopped_game().or_else(launcher::left_off_game);
+        if self.status.is_none() && launcher::kept_games_full() {
+            self.status = Some(vec![(kept_full(), WARN)]);
+        }
         if self.resumes() {
             self.focus = Item::Play;
             self.left_at = (Item::Play, None);
@@ -4321,9 +4336,11 @@ impl LauncherApp {
         if self.focus == Item::Play
             && let Some(pending) = self.pending_session.take()
         {
-            // The game the player quit is put away, not deleted: this is
-            // one press, and it may be hours of play.
-            if Self::is_left_off(&pending) {
+            // The game the player quit, or that stopped, is put away, not
+            // deleted: this is one press, and it may be hours of play.
+            if Self::is_left_off(&pending)
+                || (Self::is_crash_copy(&pending) && crate::platform::get().is_none())
+            {
                 self.status = Some(vec![match launcher::set_aside_kept(&pending) {
                     Ok(()) => (PUT_AWAY.into(), DIM),
                     Err(e) => (format!("The game could not be put away: {e}"), WARN),
@@ -4332,11 +4349,7 @@ impl LauncherApp {
                 self.win.request_redraw();
                 return;
             }
-            // The crashed game's copy goes with the offer; a dropped file is
-            // the player's own and stays.
-            if Self::is_crash_copy(&pending) && crate::platform::get().is_none() {
-                let _ = std::fs::remove_file(&pending);
-            }
+            // A dropped file is the player's own and stays.
             self.status = Some(vec![(
                 "Session forgotten: Play starts at the title screen.".into(),
                 DIM,
@@ -5470,7 +5483,7 @@ impl LauncherApp {
                     && Self::is_crash_copy(session)
                 {
                     "Continue the game that stopped, from a copy taken shortly before. A fight \
-                     or a scene in progress starts again from before it. Delete forgets it."
+                     or a scene in progress starts again from before it. Delete puts it away."
                         .into()
                 } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session)
                     && Self::is_left_off(session)

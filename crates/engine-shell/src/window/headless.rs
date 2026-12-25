@@ -67,6 +67,34 @@ impl HeadlessPlayWindow {
         Self::open_with(disc, scene, false, None, save_dir)
     }
 
+    /// Run as a game the launcher started, on the kept or saved game
+    /// `resume` when it was given one (`--resume-save`, landed as a dropped
+    /// file is): the copies it keeps go to the working directory.
+    pub fn start_from_launcher(&mut self, resume: Option<&Path>) {
+        if let Some(path) = resume {
+            self.app.insert_dropped_card(path);
+        }
+        self.app.from_launcher = true;
+        if let Some(bytes) = resume.and_then(|p| std::fs::read(p).ok()) {
+            self.app.resumes_copy(&bytes);
+        }
+    }
+
+    /// The frame's share of the crash copy (`window::mobile`).
+    pub fn keep_crash_copy(&mut self) {
+        self.app.desktop_frame();
+    }
+
+    /// The confirmed quit (`window::run`'s last step).
+    pub fn quit_game(&mut self) {
+        self.app.leave_game();
+    }
+
+    /// What the quit prompt says of the game in progress.
+    pub fn quit_note(&self) -> Option<&'static str> {
+        self.app.quit_note()
+    }
+
     /// The Tools page's *Export session* row: the running game as an
     /// `.lgsf` file in the save directory; the path, or the refusal.
     pub fn export_session(&mut self) -> std::result::Result<std::path::PathBuf, String> {

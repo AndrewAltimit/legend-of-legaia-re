@@ -123,6 +123,7 @@ impl PlayWindowApp {
             Option<Box<legaia_save::SaveFile>>,
         )>,
     ) -> bool {
+        self.begin_play(None);
         let cold = !self.session.host.world.game_behind_title;
         let entered = match rules {
             Some((rules, source)) => {
@@ -153,6 +154,10 @@ impl PlayWindowApp {
     /// own scene; the pre-booted `--scene` is only the fallback for a file
     /// with no resume point.
     fn land_continue(&mut self, load: legaia_engine_session::title_continue::ContinueLoad) -> bool {
+        self.begin_play(Some(&crate::launcher::SaveMark::of(
+            &load.save,
+            &load.scene,
+        )));
         let landing = self
             .session
             .resume_save(load.save, &load.scene, &self.field_live_opts);

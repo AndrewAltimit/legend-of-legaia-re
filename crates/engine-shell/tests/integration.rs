@@ -35,6 +35,7 @@ mod gte_sin_lut_real;
 mod host_frame_parity;
 mod host_screen_sfx_host_parity;
 mod host_vram_parity;
+mod kept_games_disc;
 mod key_config_repeat_host_parity;
 mod load_window_input_disc;
 mod map_display_wide_layout_native;
