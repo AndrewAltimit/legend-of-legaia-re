@@ -3370,11 +3370,11 @@ div.play-vis-head { cursor: default; }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       e.preventDefault();
       titleHeld.add(e.code);
-      /* The rules screen repeats a held direction itself, on the values a
-       * hold may walk; the browser's own repeat would flip its switches. On
-       * the other screens it steps the lists, but a held confirm is one
-       * press, as in the native window. */
-      if (e.repeat && (handoff === 'rules' || !(padMaskOf([e.code]) & 0xF0))) return;
+      /* The title, Continue and the rules screen repeat a held direction
+       * themselves; the browser's own repeat on top would step them twice as
+       * often. It steps the options list only, and a held confirm is one
+       * press everywhere, as in the native window. */
+      if (e.repeat && (handoff !== 'options' || !(padMaskOf([e.code]) & 0xF0))) return;
       pulse.add(e.code);
     };
     const titleHeld = new Set();
