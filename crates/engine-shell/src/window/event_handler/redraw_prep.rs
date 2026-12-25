@@ -275,7 +275,7 @@ impl PlayWindowApp {
             // (`LEGAIA_SEAT_ARRIVAL_GONE`): a replay reaches its first strike
             // inside their life, a fight rounds further on does not.
             if due && sc.seat_arrival_gone.take() {
-                self.session.host.world.retire_arrival_spawns();
+                self.session.host.world.retire_stage_spawns();
             }
             // ... and the effect pool's billboards where retail's walker had
             // put them (`LEGAIA_SEAT_EFFECT_CHILDREN`).

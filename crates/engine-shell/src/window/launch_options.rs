@@ -1224,7 +1224,7 @@ pub struct ScreenshotConfig {
         std::cell::Cell<Option<Vec<legaia_engine_effects::summon::CastPartSeed>>>,
     /// `LEGAIA_SEAT_ARRIVAL_GONE`: the capture's RAM holds no PROT 0968 column,
     /// so the replay's are retired on the capture frame
-    /// (`World::retire_arrival_spawns`); taken once.
+    /// (`World::retire_stage_spawns`); taken once.
     pub seat_arrival_gone: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_EFFECT_CHILDREN`: a captured state's live effect-pool
     /// children as the displayed frame held them, stood in the engine's

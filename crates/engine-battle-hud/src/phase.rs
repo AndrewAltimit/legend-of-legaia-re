@@ -51,8 +51,12 @@ pub enum BattleHudPhase {
 /// pre-action holds (`0x00` / `0x0A` / `0x0B`) and the end-of-action gate
 /// (`0x5A`) are outside: retail's `rage` capture, taken in `0x0A`, carries no
 /// live widget handle.
+///
+/// `0xFD` is inside. The boss-transition arm parks the machine there from
+/// `0x50`, ahead of the `0x51` teardown, so the last blow's damage total and
+/// the target's plaque stand until the defeat module resets the list.
 pub fn battle_action_in_flight(state: u8) -> bool {
-    matches!(state, 0x0C..=0x52 | 0x64..=0x6B | 0x6E..=0x71)
+    matches!(state, 0x0C..=0x52 | 0x64..=0x6B | 0x6E..=0x71 | 0xFD)
 }
 
 /// The Done band's closing glides while they are on screen
