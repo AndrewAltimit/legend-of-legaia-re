@@ -365,6 +365,24 @@ pub fn mednafen_clip_open_cycles(from: u32, to: u32) -> u64 {
     MEDNAFEN_CLIP_SEEK_CYCLES + physical_seek_cycles(from, to)
 }
 
+/// Where a field scene leaves the drive's head: the end of its last read out
+/// of `PROT.DAT`. Read back off seven one-shots started without a seek-ahead
+/// from a `town01` state standing in play, whose files lie `59449` to `128649`
+/// sectors in: with this head [`field_clip_start_cycles`] gives each start
+/// within `0.1` ms of the others. `PROT.DAT` ends at sector `59449`, so another
+/// scene's head moves a start by `90` ms at most.
+pub const FIELD_HEAD_LBA: u32 = 23_500;
+
+/// Mednafen's cycles from a field one-shot's start (`FUN_8003D53C`) to its
+/// file's first sector at the CD input, when no seek-ahead (`FUN_80019794`)
+/// parked the head on the file. `None` for a clip outside the table.
+///
+/// REF: FUN_8003D53C, FUN_8003D764
+pub fn field_clip_start_cycles(clip: u32) -> Option<u64> {
+    let to = clip_lba(clip)?;
+    Some(mednafen_clip_open_cycles(FIELD_HEAD_LBA, to) + MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES)
+}
+
 /// Mednafen's cycles from that point to the `Pause` on a clip of `span`
 /// vsyncs, whose end sector the player puts `ceil(span * 2.5)` past its first
 /// (`0x8003D698..0x8003D6D8`).
@@ -528,6 +546,25 @@ mod tests {
         assert!((open - 200.5).abs() < 3.0, "{open}");
         let load = mednafen_clip_load_cycles(75) as f64 / VSYNC_CYCLES;
         assert!((load - 79.5).abs() < 0.2, "{load}");
+    }
+
+    /// Seven field one-shots recorded from the starter's call, no seek ahead
+    /// of them: milliseconds to the file's first sector.
+    #[test]
+    fn a_field_one_shot_seeks_from_the_scene_to_its_file() {
+        for (file, ms) in [
+            (1u32, 462.0),
+            (4, 469.9),
+            (8, 485.9),
+            (12, 507.8),
+            (17, 572.9),
+            (21, 612.6),
+            (26, 675.5),
+        ] {
+            let cycles = field_clip_start_cycles(file - 1).unwrap() as f64;
+            let got = cycles * 1000.0 / CPU_HZ as f64;
+            assert!((got - ms).abs() < 1.0, "XA{file}: {got} against {ms}");
+        }
     }
 
     /// The same shouts sound where their channels' first sectors reach the

@@ -233,6 +233,7 @@ impl World {
         // The starter zeroes the seek-ahead's state word (`0x8003D5C0`) and
         // the drive word before it raises it to `2` (`0x8003D5D8`).
         self.audio.field_xa_seek_stage = 0;
+        self.audio.field_xa_cue_seeks = !self.audio.field_xa_seek_parked;
         self.audio.field_xa_seek_parked = false;
         // Under the frame-span law the drive word holds past the span by the
         // read tail, which grows with the clip
@@ -354,6 +355,13 @@ impl World {
     /// their `play_xa_clip`.
     pub fn drain_field_xa_cues(&mut self) -> Vec<legaia_engine_system::sound_state::XaVoiceClip> {
         std::mem::take(&mut self.audio.field_xa_cues)
+    }
+
+    /// Whether the last clip start has to seek to its file first: no op `0x36`
+    /// seek-ahead parked the head on it. Every inn's jingle starts so, and
+    /// sounds some half a second behind its op.
+    pub fn field_xa_cue_seeks(&self) -> bool {
+        self.audio.field_xa_cue_seeks
     }
 
     /// `_DAT_8007BC20 != 0` as the field reads it: a one-shot is still
@@ -637,6 +645,7 @@ mod tests {
         // A head the seek-ahead parked on the file: the polls run at once.
         w.audio.field_xa_seek_parked = true;
         w.push_field_xa_cue(0x07, 1, 0x216);
+        assert!(!w.field_xa_cue_seeks(), "the head stands on the file");
         // The field's own law (`field_xa_loaded_frame_cost`): the CD and the
         // other interrupts take `184` hblanks of every vsync, so the frame's
         // own work stretches by `263 / 79`; `garmel` `P2[12]`'s `440`-hblank
@@ -670,6 +679,7 @@ mod tests {
     fn an_unparked_one_shot_loads_its_frames_once_its_seek_completes() {
         let mut w = World::default();
         w.push_field_xa_cue(0x10, 7, 0x78);
+        assert!(w.field_xa_cue_seeks());
         // The op's own tick counts its vsync down; the next frame opens two
         // vsyncs into the seek.
         w.tick();

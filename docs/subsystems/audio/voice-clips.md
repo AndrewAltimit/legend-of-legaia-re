@@ -210,3 +210,17 @@ their field SFX routing (`World::push_field_xa_cue`, `engine-core::world::field_
 scripted-scene programs' voice state also feeds. The seek reads nothing in the engine, but its
 starter's stepping still holds the script
 ([script-vm](../script-vm/opcodes-effects-music.md#the-seek-ahead-holds-the-script)).
+
+### When a field clip starts to sound
+
+A script that seeks first has the head on the file when it plays: the line sounds about `77` ms after
+the op, plus its channel's place in the interleave. A script that plays without a seek waits for the
+drive to travel from the scene's data to the file, `460` to `680` ms by the file's place on the disc.
+Every inn's jingle (`XA17` channel `2`) starts this way and sounds `586` ms after its op.
+
+[`field-xa-start.py`](../../tooling/mednafen-automation.md#timing-a-field-clips-start) measures both
+from the starter's call. Seven files played without a seek fit the drive law of the battle's shouts,
+`mednafen_clip_open_cycles` plus `MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES`, to `0.1` ms of each other with
+the head at sector `23 500`. The port plays them through
+`battle_cd_drive::field_clip_start_cycles`, with that head for every scene; the true one moves with
+the scene's data, by `90` ms at most. The timing is mednafen's drive model, not a console's.
