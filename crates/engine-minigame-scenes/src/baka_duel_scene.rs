@@ -914,23 +914,7 @@ impl BakaDuelScene {
             self.collapse(r);
         }
         let camera = fight.duel_camera().clone();
-        for i in 0..self.walls.len() {
-            let (range, (pos, yaw)) = self.walls[i].clone();
-            if arena {
-                let (base, out) = (
-                    &self.base[range.clone()],
-                    &mut self.positions[range.clone()],
-                );
-                if place_stage_model(&camera, pos, yaw, base, out)
-                    && let Some(g) = &self.gte
-                {
-                    g.place_model(pos, yaw, base, out);
-                }
-                self.raise_wall_cue(range);
-            } else {
-                self.collapse(range);
-            }
-        }
+        self.pose_walls(&camera, arena);
         let lineup = fight.select_lineup();
         let cursors = fight.lineup_cursors_after(0, 0);
         let mut changed = false;
@@ -1252,24 +1236,36 @@ impl BakaDuelScene {
         }
         self.pose_cameo(assets, fight, &view);
         self.pose_clear_fighter(assets, fight);
+        self.pose_walls(camera, arena);
+        self.pose_impact(assets, fight);
+    }
+
+    /// The epilogue's four wall draws, or none outside the arena pass.
+    ///
+    /// The wall's face stops short of the next wall's, which leaves the room
+    /// open in a slot at each corner. The settled shot has the slots just past
+    /// the 4:3 picture, so a wider clean view showed a black strip at either
+    /// edge: there the end bay runs on to the corner.
+    fn pose_walls(&mut self, camera: &DuelCamera, arena: bool) {
         for i in 0..self.walls.len() {
             let (range, (pos, yaw)) = self.walls[i].clone();
-            if arena {
-                let (base, out) = (
-                    &self.base[range.clone()],
-                    &mut self.positions[range.clone()],
-                );
-                if place_stage_model(camera, pos, yaw, base, out)
-                    && let Some(g) = &self.gte
-                {
-                    g.place_model(pos, yaw, base, out);
-                }
-                self.raise_wall_cue(range);
-            } else {
+            if !arena {
                 self.collapse(range);
+                continue;
             }
+            let (base, out) = (
+                &self.base[range.clone()],
+                &mut self.positions[range.clone()],
+            );
+            if place_stage_model(camera, pos, yaw, base, out) {
+                if let Some(g) = &self.gte {
+                    g.place_model(pos, yaw, base, out);
+                } else if self.view_extra > 0 {
+                    close_wall_ends(yaw, base, out);
+                }
+            }
+            self.raise_wall_cue(range);
         }
-        self.pose_impact(assets, fight);
     }
 
     /// PSX mode: a wall's colour word has a bit in its top byte, so
@@ -1783,6 +1779,24 @@ pub fn place_stage_model(
         ];
     }
     true
+}
+
+/// Carry a placed wall's end columns on to the faces of the walls beside it.
+/// The columns are the outermost vertices of the wall's own face, which lies on
+/// the model's outer side (`z > 0`); the fence and the lamps stand inside it.
+fn close_wall_ends(yaw: i16, model: &[[f32; 3]], out: &mut [[f32; 3]]) {
+    let face = |v: &[f32; 3]| v[2] > 0.0;
+    let half = model.iter().filter(|v| face(v)).map(|v| v[0].abs());
+    let half = half.fold(0.0f32, f32::max);
+    let (sy, cy) = angle(i32::from(yaw)).sin_cos();
+    for (o, v) in out.iter_mut().zip(model) {
+        if face(v) && v[0].abs() > half - 2.0 {
+            let reach = f32::from(WALL_PLACEMENTS[0].0[2]) + v[2];
+            let run = (reach - v[0].abs()).max(0.0) * v[0].signum();
+            o[0] += run * cy;
+            o[2] -= run * sy;
+        }
+    }
 }
 
 /// Store `v` into `dst`, reporting whether it changed.

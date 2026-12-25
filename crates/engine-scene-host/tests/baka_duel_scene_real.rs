@@ -164,6 +164,20 @@ fn the_duel_surface_poses_the_real_fighters_under_the_arena_camera() {
         assert!(cam.eye_depth([0.0, 100.0, 1600.0]) >= ds::WALL_CULL_DEPTH);
         assert!(cam.eye_depth([0.0, 100.0, -1600.0]) < ds::WALL_CULL_DEPTH);
     }
+    // A widened view runs the walls on to the room's corners; the 4:3 one keeps
+    // them as authored, with the slot between them.
+    let f = world.minigames.baka_fighter.as_ref();
+    let back_wall = |p: &&[f32; 3]| (p[2] - 1644.0).abs() < 2.0;
+    let mut half = |extra: i16| {
+        surface.set_view_extra(extra);
+        let scene = surface.frame(read, f).unwrap();
+        let xs = scene.positions.iter().filter(back_wall).map(|p| p[0].abs());
+        xs.fold(0.0f32, f32::max)
+    };
+    let narrow = half(0);
+    let wide = half(53);
+    assert!((wide - 1644.0).abs() < 2.0, "{wide}");
+    assert_eq!(half(0), narrow);
     eprintln!("[ok] {frames} duel frames posed");
 }
 
