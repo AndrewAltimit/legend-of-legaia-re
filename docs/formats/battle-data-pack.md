@@ -1038,9 +1038,10 @@ Both play hosts (the native play-window and the browser play page) register each
 member's tracks and re-stamp the current eye/mouth frame per tick through
 `psx_tim::Vram::move_image` (the `MoveImage` port), keyed by the playing clip's `action_id` and
 keyframe cursor. A staged id `>= 0x10` selects the art-bank record's embedded tracks, every other
-id its action slot's. The override window opens on gate 1 (the world's `battle_end` latch mirrors
-the `0xFE` signal) while a member still plays a dynamic-art-slot clip, and clocks a per-member
-`gp+0x9EA` mirror from 0; gates 2 and 3 are not consulted by the stamp tick, and the port uses the condition that the won battle is still on screen instead.
+id its action slot's. The override window is the battle-end sequence's
+(`VictorySequence::face_window`): open on a win from the results frame on, for a member whose
+clip sits in the dynamic-art band. Its counter is zeroed on that frame and takes the frame step a
+battle pass, as `gp+0x9EA` does.
 
 Disc-gated validation: `crates/actor-formats/tests/face_anim_real.rs` (table anchors; track census over
 `record[0]`, swing and art-bank entries; override-table census - 40 live records, in-range

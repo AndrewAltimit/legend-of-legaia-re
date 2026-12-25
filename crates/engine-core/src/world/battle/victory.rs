@@ -150,6 +150,7 @@ impl World {
             teardown_load: (cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds)
                 .then(|| TeardownLoad::new(seeking)),
             head_request_up: None,
+            face_counter: 0,
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
         // `0x801E66EC..0x801E6760`), so the acting slot names the pose seat
@@ -399,6 +400,11 @@ impl World {
         if self.battle.pass_step() != 0 {
             seq.head_request_up = Some(seq.side_band_request_up());
         }
+        // The battle tick's head adds the step ahead of the sequencer
+        // (`0x80046A58..0x80046A7C`), whose results frame zeroes the sum.
+        seq.face_counter = seq
+            .face_counter
+            .wrapping_add(u16::from(self.battle.pass_step()));
         match seq.phase {
             VictoryPhase::Loading { frames_left } => {
                 let pass = self.battle.pass_step() != 0;
@@ -617,6 +623,8 @@ impl World {
                         .flag_bits
                         .set(legaia_engine_battle_vm::battle_action::ActorFlags::ADVANCE_DONE);
                 }
+                // `sh zero,0x9ea(gp)` at `0x8004EF18`.
+                seq.face_counter = 0;
                 // The results camera: the yaw counter and the framing
                 // depth (`0x8004EF1C..0x8004EF4C`).
                 let (yaw, depth) = victory_results_camera(self.victory_seat_char(seq.pose_actor));

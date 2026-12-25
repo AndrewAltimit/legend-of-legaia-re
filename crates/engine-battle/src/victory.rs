@@ -301,6 +301,10 @@ pub struct VictorySequence {
     /// archive lands in, since the loader drops the request behind it
     /// (`0x8004E5C8`, then `FUN_800520F0`).
     pub head_request_up: Option<bool>,
+    /// The victory counter `gp+0x9EA` the pose actor's face runs on: zeroed
+    /// by the win arm's results frame (`0x8004EF18`), the frame step added at
+    /// the head of every battle pass (`0x80046A58..0x80046A7C`).
+    pub face_counter: u16,
 }
 
 impl VictorySequence {
@@ -327,6 +331,21 @@ impl VictorySequence {
 }
 
 impl VictorySequence {
+    /// The victory counter while the facial animator reads it in place of a
+    /// clip's cursor (`0x8004C808..0x8004C840`): the end signal up,
+    /// `ctx[+0x6CE]` past `0` and the celebration bit `0x80` of the module
+    /// flags up, which a wipe clears and an escape never raises.
+    ///
+    /// REF: FUN_8004C7B4
+    pub fn face_window(&self) -> Option<u16> {
+        (self.cause == BattleEndCause::MonsterWipe
+            && matches!(
+                self.phase,
+                VictoryPhase::Results { .. } | VictoryPhase::Exit { .. }
+            ))
+        .then_some(self.face_counter)
+    }
+
     /// `true` while the result windows are on screen (results frame through
     /// the exit).
     pub fn results_shown(&self) -> bool {
@@ -567,6 +586,7 @@ mod tests {
             reward_wait: 0,
             teardown_load: None,
             head_request_up: None,
+            face_counter: 0,
         };
         // The request drops on the first pass that leaves the hold
         // VICTORY_STREAM_FRAMES vsyncs or more in, whatever the pass's step:

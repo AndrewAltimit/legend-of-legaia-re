@@ -386,6 +386,7 @@ mod tests {
             reward_wait: 0,
             teardown_load: None,
             head_request_up: None,
+            face_counter: 0,
         };
         w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 2));
         assert_eq!(battle_spoils_leader(&w), "Gala");

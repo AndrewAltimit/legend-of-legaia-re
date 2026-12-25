@@ -299,3 +299,40 @@ fn the_voice_banks_install_is_charged_to_the_pass_that_makes_it() {
     assert_eq!(work, VICTORY_BANK_PASS_WORK);
     assert_eq!(phase, VictoryPhase::Loading { frames_left: 33 });
 }
+
+/// The faces' victory counter `gp+0x9EA`: closed while the sequence loads,
+/// `0` on the results frame (`0x8004EF18`), then the frame step a pass
+/// (`0x80046A58..0x80046A7C`) through the hold and the exit fade.
+#[test]
+fn the_win_poses_face_clocks_from_the_results_frame() {
+    use legaia_engine_battle::victory::VictoryPhase;
+    let mut w = world_won_by(0);
+    pose_picked(&mut w);
+    for _ in 0..600 {
+        let v = w.battle.victory.expect("the sequence runs");
+        if !matches!(v.phase, VictoryPhase::Loading { .. }) {
+            break;
+        }
+        assert_eq!(v.face_window(), None, "no window under the load");
+        w.live_battle_tick();
+    }
+    let window = |w: &World| w.battle.victory.and_then(|v| v.face_window());
+    assert_eq!(window(&w), Some(0));
+    let (mut last, mut steps) = (0, 0);
+    while let Some(v) = w.battle.victory {
+        let hold = |p| match p {
+            VictoryPhase::Results { hold } => hold,
+            _ => 0,
+        };
+        let before = hold(v.phase);
+        w.live_battle_tick();
+        let Some(now) = window(&w) else { break };
+        let after = hold(w.battle.victory.unwrap().phase);
+        if after > before {
+            assert_eq!(now - last, after - before, "one step a pass");
+            steps += 1;
+        }
+        last = now;
+    }
+    assert!(steps > 50 && last >= 0x100, "{steps} passes to {last}");
+}
