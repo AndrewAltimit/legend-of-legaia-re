@@ -145,10 +145,10 @@ fn a_conversations_release_leaves_the_runner_pad_hold() {
     };
     let start = at(&host);
     // The player tick drains before it tests (`0x801D1618` ahead of
-    // `0x801D16C8`), so the tick that takes the hold to `0` walks: fifteen
-    // held ticks, then the pad.
+    // `0x801D16C8`), so the game frame whose step takes the hold to `0`
+    // walks: every tick short of that one is held, then the pad.
     let mut held_ticks = 0;
-    while host.world.field_warp_words().1 > 1 {
+    while host.world.field_warp_words().1 > i32::from(host.world.clock.frame_step.max(1)) {
         host.world
             .set_pad(legaia_engine_system::input::PadButton::Up.mask());
         let _ = host.world.tick();
