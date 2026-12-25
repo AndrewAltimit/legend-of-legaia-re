@@ -249,7 +249,7 @@ class Phone:
                 raise Failed("no disc in the app: `phone.py disc` copies LEGAIA_DISC_BIN")
             if st["disc"] not in discs:
                 c.ask("disc", path=f"disc/{sorted(discs)[0]}", timeout=wait)
-            c.ask("play", timeout=wait)
+            c.ask("play", timeout=wait, **({"frozen": True} if fresh else {}))
         wait_drawn(c, wait)
         return c
 
@@ -337,7 +337,7 @@ class Desktop:
             self.home = tempfile.TemporaryDirectory(prefix="legaia-test-")
             self.out.mkdir(parents=True, exist_ok=True)
             env = {**os.environ, "LEGAIA_DIAG_CONTROL_SOCKET": self.socket,
-                   "XMODIFIERS": "@im=none"}
+                   "LEGAIA_DIAG_CONTROL_FROZEN": str(int(fresh)), "XMODIFIERS": "@im=none"}
             with open(self.out / "desktop.log", "wb") as log:
                 self.proc = subprocess.Popen(
                     [str(self.engine), "play-window", "--disc", str(self.disc), "--boot-ui",
@@ -574,8 +574,10 @@ class Runner:
                 continue
             print(case["name"], flush=True)
             try:
-                # A case that failed half-way must not reach the next.
-                self.c.ask("resume")
+                # Also ends what a case that failed half-way left running.
+                # The clock stays stopped from the first case to the last, so
+                # what turns with the ticks stands alike on every machine.
+                self.c.ask("freeze")
                 for name, value in suite.get("options", {}).items():
                     self.c.ask("option", name=name, value=str(value))
                 for name, on in suite.get("toggles", {}).items():

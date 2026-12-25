@@ -2,8 +2,8 @@
 # mist, on open ground, in the dark and through an attack. For `phone.py
 # compare`: a driver that loses a mesh's colours draws every picture here the
 # same wrong way twice, so only the desktop's picture shows it. It then differs
-# in 9% of the pixels and more. A sound one stays near 1%, all of it in the
-# mist, whose drift goes on from however long the title ran before the freeze.
+# in 9% of the pixels and more. A sound one stays under
+# 0.2%.
 #
 # Every case freezes the clock and seeds the random stream before it moves.
 

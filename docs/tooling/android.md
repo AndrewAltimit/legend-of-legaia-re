@@ -185,6 +185,7 @@ test APK, where the marker must be present.
 | `battle`, `cast`, `monster_cast`, `auto_battle` | start a fight by formation row or monster ids; play a spell |
 | `save`, `load`, `saves` | named copies of the game, kept apart from the player's saves |
 | `party`, `member`, `cheat`, `flag`, `rng` | who is in the party, their HP, MP and spells, the cheat menu's rows, a story flag, the random stream |
+| `shop`, `movie`, `tool`, `panel` | open a scene's shop; play a movie, held on one picture if asked; press a row of the `F12` Tools page (the minigames are there); open a page of that panel |
 | `press`, `wait` | hold pad buttons for a number of ticks; run until a screen, scene, mode or command prompt is up |
 | `freeze`, `step`, `resume` | stop the clock, run a number of ticks, let it go |
 | `options`, `option` | the settings panel's rows; a change lasts until the game ends |
@@ -211,6 +212,9 @@ town, the world map, three fights and a summon.
 `scripts/android/suites/battle-shadows.toml` is for the ground shadows of a
 fight, still and through an attack; use it with `compare`, because a driver
 that loses colours draws them wrong the same way every time.
+`scripts/android/suites/enhancements.toml` has every picture enhancement on over
+plants, railings and trees, whose clear texels each pass has to leave out; use it
+with `compare` too.
 
 ```bash
 scripts/android/phone.py run scripts/android/suites/starter.toml
@@ -220,17 +224,20 @@ scripts/android/phone.py compare DIR DIR       # two results folders made earlie
 scripts/android/phone.py record 20 film.mp4    # Android's own screen recorder
 ```
 
-`run` and `compare` start the game afresh, because some of what is drawn (a
-fight's backdrop) turns with counters that no scene change resets.
+`run` and `compare` start the game afresh with its clock stopped from the
+first tick, and only a suite's own steps move it. Some of what is drawn (mist, a
+fight's backdrop, a cutscene's place in its script) turns with counters that no
+scene change resets, so two machines have to count the same ticks from the
+start.
 
 The results folder holds the pictures, the state at each of them, the game's
 log and `results.json`. `compare` adds a difference picture for each pair and
 fails when more than `--limit` of the pixels differ, or when the two were not
-at the same moment of the game. Two graphics processors never draw quite the
-same picture: ambient occlusion around trees and fences moves a few percent of
-the pixels, and hint lines name each host's own keys. Read the difference
-picture before calling a pair wrong. The pictures show game content: keep them out
-of commits and uploads.
+at the same moment of the game. A field scene differs in under 0.2% of the
+pixels, all of them on edges and texel borders, with every enhancement on or
+off; PSX mode's dither moves up to 2%. Hint lines name each host's own keys.
+Read the difference picture before calling a pair right or wrong. The pictures
+show game content: keep them out of commits and uploads.
 
 ### On the desktop
 

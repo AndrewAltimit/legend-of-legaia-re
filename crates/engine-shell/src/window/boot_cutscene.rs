@@ -1357,6 +1357,11 @@ impl PlayWindowApp {
             let due = c
                 .movie_clock
                 .due_frame(audio_secs, elapsed, c.frame_period.as_secs_f64());
+            #[cfg(feature = "test-control")]
+            let due = self
+                .control
+                .movie_frame
+                .map_or(due, |f| f.min(c.frames.len().saturating_sub(1)));
             c.idx = due;
             let show = due.min(c.frames.len().saturating_sub(1));
             // A frame is up for several redraws: decoded and uploaded once.
@@ -1371,10 +1376,15 @@ impl PlayWindowApp {
             // The bars beside and above the picture are black, as a movie's
             // are, not the viewers' backdrop.
             renderer.set_black_backdrop(true);
-            let _ = renderer.render(match c.uploaded.as_ref() {
+            let target = || match c.uploaded.as_ref() {
                 Some(tex) => RenderTarget::Texture(tex),
                 None => RenderTarget::Clear,
-            });
+            };
+            #[cfg(feature = "test-control")]
+            if std::mem::take(&mut self.control.shot_asked) {
+                *self.control.shot.borrow_mut() = Some(renderer.capture_rgba_settled(&target));
+            }
+            let _ = renderer.render(target());
             renderer.set_black_backdrop(false);
         }
     }

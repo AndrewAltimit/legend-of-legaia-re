@@ -130,7 +130,6 @@ enum Waiting {
     },
 }
 
-#[derive(Default)]
 pub(super) struct ControlHost {
     pub(super) looks: Looks,
     frozen: bool,
@@ -147,9 +146,32 @@ pub(super) struct ControlHost {
     pub(super) unsaved: bool,
     /// A client has been here: a window without the focus keeps running.
     driven: bool,
+    /// The picture a movie is held on.
+    pub(super) movie_frame: Option<usize>,
     last_redraw: Option<Instant>,
     intervals: Vec<f32>,
     costs: Vec<f32>,
+}
+
+impl Default for ControlHost {
+    fn default() -> Self {
+        Self {
+            looks: Looks::default(),
+            frozen: crate::control::start_frozen(),
+            ticks_left: 0,
+            per_frame: 1,
+            press: None,
+            waiting: None,
+            shot_asked: false,
+            shot: Default::default(),
+            unsaved: false,
+            driven: false,
+            movie_frame: None,
+            last_redraw: None,
+            intervals: Vec::new(),
+            costs: Vec::new(),
+        }
+    }
 }
 
 fn ms(d: Duration) -> f32 {
@@ -170,6 +192,15 @@ fn spread(v: &[f32]) -> Value {
         "p95": at(0.95),
         "max": at(1.0),
     })
+}
+
+/// The frames that held the picture for longer than a 60 Hz display's one
+/// refresh, as `[index, milliseconds]`.
+fn slow(v: &[f32]) -> Vec<(usize, f32)> {
+    (v.iter().copied().enumerate())
+        .filter(|(_, t)| *t > 25.0)
+        .take(200)
+        .collect()
 }
 
 fn pad_word(names: &str) -> Result<u16, String> {
@@ -429,6 +460,7 @@ impl PlayWindowApp {
                     "frames": c.intervals.len(),
                     "fps": 1e3 / mean,
                     "frame_ms": spread(&c.intervals),
+                    "slow": slow(&c.intervals),
                     "cpu_ms": spread(&c.costs),
                     "gpu": passes,
                     "state": self.control_state(),
@@ -560,6 +592,78 @@ impl PlayWindowApp {
                 self.session.host.world.battle.player_driven = !on;
                 self.field_live_opts.player_battle = !on;
                 now(json!({"on": on}))
+            }
+            "shop" => {
+                let i = a.opt_int("index", 0..=63)?.unwrap_or(0) as usize;
+                done(a)?;
+                self.control_in_field()?;
+                self.control_disarm_shop();
+                if !self.session.host.world.debug_arm_scene_shop(i) {
+                    return Err(format!("this scene has no shop {i}"));
+                }
+                now(json!({"armed": true}))
+            }
+            "movie" => {
+                let id = a.int("number", 0..=63)? as i16;
+                let frame = a.opt_int("frame", 0..=100_000)?;
+                done(a)?;
+                self.control_skip_movie();
+                self.control_in_field()?;
+                if self.session.host.world.mode != SceneMode::Field {
+                    return Err("a movie starts from a field scene".into());
+                }
+                if legaia_engine_system::movie::cutscene::fmv_index_to_str_filename(id).is_none() {
+                    return Err(format!("the disc has no movie {id}"));
+                }
+                self.session.host.world.cutscene.pending_fmv_trigger = Some(id);
+                self.control.movie_frame = frame.map(|f| f as usize);
+                self.control.run_ticks(1, 1);
+                Ok(Reply::Later(Waiting::Ticks { from: self.tick_no }))
+            }
+            "tool" => {
+                let name = a.str("name")?;
+                let step = a.opt_int("step", -100..=100)?;
+                done(a)?;
+                self.control_ready()?;
+                let row = (super::tools_panel::TOOL_ROWS.iter())
+                    .position(|(_, l, _)| l.eq_ignore_ascii_case(&name))
+                    .ok_or_else(|| {
+                        let rows = super::tools_panel::TOOL_ROWS.map(|(_, l, _)| l);
+                        format!("no tool `{name}`; there are {rows:?}")
+                    })?;
+                let from = self.tools_page.cursor as i32;
+                self.tools_page.move_cursor(row as i32 - from);
+                match step {
+                    Some(n) => (0..n.abs()).for_each(|_| self.tools_change(n.signum() as i8)),
+                    None => self.tools_apply(),
+                }
+                now(json!({"said": self.tools_page.note()}))
+            }
+            "panel" => {
+                use super::settings_panel::PanelPage as P;
+                let page = a.opt_str("page")?;
+                let down = a.opt_int("down", 0..=200)?.unwrap_or(0) as i32;
+                done(a)?;
+                let Some(page) = page else {
+                    self.hotkey_help = false;
+                    return now(json!({"open": false}));
+                };
+                let want = match page.as_str() {
+                    "settings" => P::Settings,
+                    "cheats" => P::Cheats,
+                    "scenes" => P::Scenes,
+                    "tools" => P::Tools,
+                    "keys" => P::Keys,
+                    p => return Err(format!("no page `{p}`")),
+                };
+                self.open_panel();
+                for _ in 0..5 {
+                    if self.panel_page() != want {
+                        self.flip_panel(1);
+                    }
+                }
+                self.panel_move(down);
+                now(json!({"open": self.hotkey_help}))
             }
             "save" => {
                 let name = a.str("name")?;
@@ -753,6 +857,7 @@ impl PlayWindowApp {
     /// End a movie, whether or not the original lets a player skip it: a
     /// script must always get out of one. Answers whether one was playing.
     fn control_skip_movie(&mut self) -> bool {
+        self.control.movie_frame = None;
         let playing = self.cutscene.is_some();
         if playing {
             self.end_windowed_movie();
@@ -816,6 +921,10 @@ impl PlayWindowApp {
         let fresh =
             self.boot_ui.is_active() || self.session.host.world.party.roster.members.is_empty();
         self.control_leave_battle();
+        if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) {
+            self.session.close_field_menu();
+        }
+        self.control_disarm_shop();
         self.session.host.world.stage_picker_entry(label, false);
         self.session.host.arm_picker_story_entry(label);
         let opts = self.field_live_opts.clone();
@@ -840,6 +949,14 @@ impl PlayWindowApp {
             return Err(format!("`{label}` did not load (see `log`)"));
         }
         Ok(())
+    }
+
+    /// Forget the shop opened last: no merchant's script waits to do it.
+    fn control_disarm_shop(&mut self) {
+        let shops = &mut self.session.host.world.shops;
+        shops.pending_shop = None;
+        shops.shop_armed = false;
+        shops.shop_open = false;
     }
 
     fn control_battle(&mut self, spec: &str, seed: Option<u32>) -> Result<Reply, String> {
@@ -1228,5 +1345,6 @@ mod tests {
         assert_eq!(s["p50"], 2.0);
         assert_eq!(s["max"], 3.0);
         assert_eq!(spread(&[]), Value::Null);
+        assert_eq!(slow(&[16.7, 40.0, 16.6]), [(1, 40.0)]);
     }
 }

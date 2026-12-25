@@ -41,6 +41,8 @@ pub const MARKER: &str = "legaia-test-control-server";
 
 /// Names the abstract socket a desktop game listens on; unset, it does not.
 pub const SOCKET_ENV: &str = "LEGAIA_DIAG_CONTROL_SOCKET";
+/// Set to `1`, a desktop game that listens starts with its clock stopped.
+pub const FROZEN_ENV: &str = "LEGAIA_DIAG_CONTROL_FROZEN";
 
 /// The socket's name in a test build of the app.
 pub const APP_SOCKET: &str = "org.legaiaengine.app.test.control";
@@ -220,6 +222,19 @@ pub fn poll() -> Option<Request> {
         }
     }
     None
+}
+
+/// Whether the next game starts with its clock stopped, so that two machines
+/// count their ticks from the same one: `play frozen=true`, or
+/// [`FROZEN_ENV`] for a desktop game.
+static START_FROZEN: AtomicBool = AtomicBool::new(false);
+
+pub fn set_start_frozen(on: bool) {
+    START_FROZEN.store(on, Ordering::Relaxed);
+}
+
+pub fn start_frozen() -> bool {
+    START_FROZEN.load(Ordering::Relaxed) || std::env::var_os(FROZEN_ENV).is_some_and(|v| v != "0")
 }
 
 // --- The log -----------------------------------------------------------------
@@ -511,7 +526,11 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
         "screen, scene, tick, party, battle, adapter, surface",
     ),
     ("disc", "path=FILE", "launcher: take this disc image"),
-    ("play", "", "launcher: start the game"),
+    (
+        "play",
+        "frozen=true|false",
+        "launcher: start the game, its clock stopped from the first tick if asked",
+    ),
     ("launcher", "", "leave the game for the launcher (app only)"),
     ("title", "", "back to the title screen"),
     (
@@ -541,6 +560,26 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
         "the monster in this battle seat casts this on its next turn",
     ),
     ("auto_battle", "on=true|false", "the party fights by itself"),
+    (
+        "shop",
+        "index=0",
+        "open the scene's shop of this number, as its merchant would",
+    ),
+    (
+        "movie",
+        "number=N frame=K",
+        "play this movie from the field; `frame` holds it on one picture",
+    ),
+    (
+        "tool",
+        "name=Fishing step=N",
+        "the F12 panel's Tools row of this name: pressed, or stepped left or right first",
+    ),
+    (
+        "panel",
+        "page=settings|cheats|scenes|tools|keys down=N",
+        "open the F12 panel on a page; no page closes it",
+    ),
     ("save", "name=NAME", "keep the running game under a name"),
     ("load", "name=NAME", "load a kept game"),
     ("saves", "", "the kept games"),

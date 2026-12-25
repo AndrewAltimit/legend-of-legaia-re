@@ -151,7 +151,9 @@ impl LauncherApp {
                         "platform": std::env::consts::OS,
                     })
                 }),
-                "play" => args.finish().and_then(|()| {
+                "play" => args.opt_bool("frozen").and_then(|frozen| {
+                    args.finish()?;
+                    crate::control::set_start_frozen(frozen.unwrap_or(false));
                     self.play(evl, false, None);
                     if self.mobile.launch.is_some() {
                         Ok(json!({"starting": true}))

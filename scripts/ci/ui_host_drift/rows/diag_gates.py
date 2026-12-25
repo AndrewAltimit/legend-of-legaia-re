@@ -261,6 +261,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_COST", "additive": False, "note": "audio-pcm cast_steps: key a held ring cue floor(cost / 263) vsyncs into its frame off the step track's frame time; sound timing of a harness channel, draws nothing"},
     {"env": "LEGAIA_DIAG_RING_DRAIN_ROUND_UP", "additive": False, "note": "audio-pcm cast channels: key a drained battle ring cue on the first vblank after the drain (the CPU price over 263 rounded up, retail's sound-tick flush) instead of rounded down; sound timing, draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_FROM_TICK", "additive": False, "note": "start the engine's audio recording on a chosen tick for a field state with no capture gate; records sound, draws nothing"},
+    {"env": "LEGAIA_DIAG_CONTROL_FROZEN", "additive": False, "note": "a desktop build with the test-control feature starts with its clock stopped, so two machines count ticks alike; draws nothing"},
     {"env": "LEGAIA_DIAG_CONTROL_SOCKET", "additive": False, "note": "names the local socket a desktop build with the test-control feature listens on for scripts/android/phone.py; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_BEGIN", "additive": False, "note": "start the LEGAIA_DIAG_CAST_SEQ recording on the capture's own gate instead of on cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_POSE", "additive": False, "note": "the LEGAIA_DIAG_CAST_SEQ child stands on retail's pose at cast begin; capture seating, draws nothing of its own"},
