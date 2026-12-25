@@ -1906,6 +1906,19 @@ def state_ambient_base(out: Path) -> int | None:
     return word if 0x0802_0080 <= word <= 0x2008_0200 else None
 
 
+def state_step_counter(out: Path) -> int | None:
+    """The encounter step counter `_DAT_8007B5FC` in the state's RAM, for a
+    film's `LEGAIA_DIAG_RETURN_STEP_COUNTER`: the return to the field tops up a counter
+    below 487 with two `rand()` draws (`FUN_8003AB2C`, `0x8003AC78..0x8003ACAC`),
+    ahead of the fog emitter's first. A state whose fight a capture script
+    forced holds `1`. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if not ram:
+        return None
+    word = ram_u32(ram, 0x8007B5FC)
+    return word - (1 << 32) if word >> 31 else word
+
+
 def state_key(ram: bytes) -> tuple[int, int] | None:
     """The action SM's `(state, module phase)` in a state's RAM: the battle
     context's `ctx[+0x07]` and `ctx[+0x279]`. `None` without a context."""
@@ -2777,6 +2790,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
     if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
         env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
+    if (steps := state_step_counter(out)) is not None:
+        env["LEGAIA_DIAG_RETURN_STEP_COUNTER"] = str(steps)
     if (opening := recording_voice_opening(out)) is not None:
         env.setdefault("LEGAIA_DIAG_CAST_SEQ_VOICES", opening)
     if ring and "LEGAIA_BATTLE_COST_RING" not in env:

@@ -435,6 +435,10 @@ impl World {
     ///   block is parked in VRAM on the way out (`FUN_80016230`,
     ///   `0x800163E0..0x80016430`) and copied back at `0x801D69FC..0x801D6A48`,
     ///   and the warp arm jumps over the player's spawn (`0x801D6D00`).
+    /// - The encounter step counter's top-up
+    ///   ([`Self::top_up_encounter_step_counter`]): the system-script
+    ///   installer runs it on this entry as on a door's, so a counter below
+    ///   487 gains half a reroll and spends two `rand()` draws.
     /// - The globals every entry resets ([`Self::reset_field_init_globals`])
     ///   and the scene control block (`jal 0x8003A024` at `0x8003AFA0`).
     /// - The walls and the stair records of the shipped `.MAP`, which MAIN
@@ -442,7 +446,7 @@ impl World {
     ///   what a script painted (`4C 7x`, `4C 83`) stands only where the
     ///   entry script paints it again.
     ///
-    /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
+    /// REF: FUN_801D6704, FUN_801D7518, FUN_8003AB2C, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
         self.reset_field_init_globals();
         self.reset_scene_control_block();
@@ -466,6 +470,9 @@ impl World {
         self.presentation.effect_tween_slot = None;
         self.recentre_field_window_on_player();
         self.battle.field_camera_reseat = true;
+        // The system script's re-install (`jal 0x8003AB2C` at `0x8003BAD8`)
+        // comes just ahead of the installer's tail (`0x8003BAE0`).
+        self.top_up_encounter_step_counter();
         self.seat_map_install_tail();
         self.camera.offset_ease = legaia_engine_field::camera_ease::CAMERA_OFFSET_EASE_SEED;
         self.camera.ease_prev_yz = None;

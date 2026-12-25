@@ -986,6 +986,10 @@ pub struct ScreenshotConfig {
     /// recording's first run-band row holds them, stood on the replay's grant
     /// beside the party's bars. Seats are retail's.
     pub flee_seats: Vec<FleeSeat>,
+    /// `LEGAIA_DIAG_RETURN_STEP_COUNTER=n`: a battle state's encounter step
+    /// counter `_DAT_8007B5FC` out of its RAM, seated on the replay's first
+    /// battle frame. A harness seat.
+    pub seat_return_step_counter: std::cell::Cell<Option<i32>>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -2330,6 +2334,11 @@ impl ScreenshotConfig {
                 })
                 .unwrap_or_default(),
             seat_return_part_vm_armed: std::cell::Cell::new(false),
+            seat_return_step_counter: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_STEP_COUNTER")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
+            ),
             seat_clear: std::env::var("LEGAIA_SEAT_CLEAR").ok().and_then(|v| {
                 let c: Vec<u8> = v.split(',').filter_map(|e| e.trim().parse().ok()).collect();
                 <[u8; 3]>::try_from(c).ok()

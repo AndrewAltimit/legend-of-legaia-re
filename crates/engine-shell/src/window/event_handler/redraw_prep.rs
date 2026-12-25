@@ -88,6 +88,13 @@ impl PlayWindowApp {
             let mode = self.session.host.world.mode;
             if mode == legaia_engine_mode::mode::SceneMode::Battle {
                 sc.seat_return_part_vm_armed.set(true);
+                // A film's encounter step counter, the RAM's
+                // (`LEGAIA_DIAG_RETURN_STEP_COUNTER`): no fight writes it, and
+                // the return tops up one below 487 with two `rand()` draws.
+                if let Some(n) = sc.seat_return_step_counter.take() {
+                    self.session.host.world.set_encounter_step_counter(n);
+                    log::info!("capture: seated the encounter step counter {n}");
+                }
             } else if sc.seat_return_part_vm_armed.get()
                 && mode == legaia_engine_mode::mode::SceneMode::Field
                 && let Some(mut parts) = sc.seat_return_part_vm.take()

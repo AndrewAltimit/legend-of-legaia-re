@@ -414,6 +414,28 @@ fn a_battle_return_re_seats_the_shipped_ladder_not_the_install() {
     );
 }
 
+/// The return re-installs the scene's system script, whose installer tops up
+/// an encounter step counter below 487 (`FUN_8003AB2C`,
+/// `0x8003AC78..0x8003ACAC`) with half a reroll, two `rand()` draws. One at or
+/// above it crosses the fight and leaves the stream alone.
+#[test]
+fn a_battle_return_tops_up_a_low_encounter_counter() {
+    let back = |counter: i32| {
+        let mut world = field_world();
+        world.set_encounter_step_counter(counter);
+        world.mode = SceneMode::Battle;
+        world.finish_battle();
+        assert_eq!(world.mode, SceneMode::Field);
+        (world.encounter_step_counter(), world.next_rand())
+    };
+    let (kept, word) = back(487);
+    assert_eq!(kept, 487);
+    let (raised, later) = back(1);
+    // Half of `488..=1460`.
+    assert!((245..=731).contains(&raised), "{raised}");
+    assert_ne!(word, later, "the top-up's draws are on the shared stream");
+}
+
 /// A field clone (`4C 14`) remembers the actor it copied: the draw walk
 /// draws the source's body for it (`FUN_801D835C` copies `src[+0x4C]`), and
 /// the frame-cost model prices that draw off it.
