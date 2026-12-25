@@ -820,6 +820,20 @@ fn hub_values(w: &legaia_engine_core::world::World) -> Vec<i64> {
     // The engine's own scene mode, for the hand-over to the fight (no
     // retail column: retail's mode word is `0x19` / `0x14` / `0x15`).
     let emode = w.mode as i64;
+    if let Some(h) = w.minigames.muscle_hub.reentry.as_ref() {
+        use legaia_engine_minigames::muscle_ringside::ReentryArm as R;
+        let arm = match h.arm() {
+            R::HeadingIn => 0xA,
+            R::Roll => 0xB,
+            R::HeadingOut => 0xC,
+            R::Return => 0x14,
+            R::RoundIn => 0x15,
+            R::RoundOut => 0x16,
+            R::Done => 0x17,
+        };
+        let [backdrop, card, card_hold] = h.words().map(i64::from);
+        return vec![arm, backdrop, 0, card, 0, 0, card_hold, emode];
+    }
     let Some(h) = w.minigames.muscle_hub.first_visit.as_ref() else {
         let mut v = vec![-1; columns(MinigameSubId::MuscleDome).len() - 1];
         v.push(emode);

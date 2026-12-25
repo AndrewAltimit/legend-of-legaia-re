@@ -173,6 +173,9 @@ impl PlayWindowApp {
         if self.session.host.world.minigames.muscle_dome.is_some() {
             self.open_muscle_contest();
             self.load_muscle_hub_assets();
+        } else if self.session.host.world.muscle_hub_between_legs() {
+            // A session handed over between two legs draws the hub at once.
+            self.load_muscle_hub_assets();
         }
         // The screen timers are the world's own (`World::tick_muscle_hub`,
         // run by the shared scene host every tick, which also hands the next
