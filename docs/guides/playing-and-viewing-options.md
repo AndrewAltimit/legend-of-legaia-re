@@ -415,8 +415,10 @@ minigame.
   the saves folder.
 - *Back to title* returns to the title screen when you press it twice. It does
   not work during a fight, a movie, an open menu or an online room. *Back to
-  launcher* leaves the game for the launcher, also on the second press.
-  Progress since your last save is lost either way.
+  launcher* leaves the game for the launcher, also on the second press. The
+  first press says whether the game is [kept for the
+  launcher](launcher.md#going-on-where-you-quit); if it is not, progress since
+  your last save is lost.
 - *Expansion pack* switches to another installed pack, or turns the pack off
   (*None*). It does not work before you start or continue a game, during a
   fight, a movie, an open menu or an online room, or while a scene is loading.

@@ -93,7 +93,7 @@ Environment traps (properties of the emulator and display, not of the harness):
 
 ### Driving from boot (segment S1)
 
-[`autorun_play_from_boot.lua`](../../scripts/pcsx-redux/autorun_play_from_boot.lua) is the boot-onward driver that builds the checkpoint corpus. It polls `game_mode` every frame, mashes START+CROSS to skip logos, the "PRESS START" gate and the intro FMV, confirms NEW GAME (row 0), advances the opening dialogue, logs the `game_mode` timeline, and writes a checkpoint at a target mode. It also **resumes** from a save (`LEGAIA_SSTATE`) to drive the next segment forward, which is how the corpus grows.
+[`autorun_play_from_boot.lua`](../../scripts/pcsx-redux/autorun_play_from_boot.lua) is the boot-onward driver that builds the checkpoint corpus. It polls `game_mode` every frame, mashes START+CROSS to skip the logos and the intro FMV, confirms NEW GAME (row 0), advances the opening dialogue, logs the `game_mode` timeline, and writes a checkpoint at a target mode. It also **resumes** from a save (`LEGAIA_SSTATE`) to drive the next segment forward, which is how the corpus grows.
 
 **Launch** with `-interpreter -debugger -fastboot`. `-fastboot` is required: the default boot path stalls on an early CD read (`loc 30 52 28`) in headless `-run`, under both the interpreter and `--fast`.
 
@@ -101,7 +101,7 @@ Environment traps (properties of the emulator and display, not of the harness):
 
 | Breakpoint | Fires | Drives |
 |---|---|---|
-| `FUN_801DD35C` (the per-frame title tick) | On the title, and through field init; stops once field run begins. | The START+CROSS mash (PRESS-START gate + NEW GAME confirm). |
+| `FUN_801DD35C` (the per-frame title tick) | On the title, and through field init; stops once field run begins. | The START+CROSS mash (the NEW GAME confirm; the title has no PRESS START prompt). |
 | `FUN_8001698C` (the default mode handler's vsync-sync, `FUN_80025EEC`) | Every frame at field run, and in 12-13 of 14 modes. | The in-game advance (CROSS only), target detection and the checkpoint. |
 
 - Pressing START+CROSS *together* navigates the title; single-button variants stall at the menu mode `0x17`.

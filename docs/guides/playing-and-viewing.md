@@ -426,7 +426,8 @@ starts on *Begin*, so press confirm to play the original rules.
 - Up / Down choose a rule and Left / Right change it. Hold to go faster.
 - Square resets the tab to the original game.
 - Start begins the game. If you changed any rule, the game lists the changes
-  and asks first.
+  and asks first. If you were pressing a button quickly on the title, pause
+  for a moment first: such presses do not begin the game.
 - Circle returns to the title.
 
 The screen shows these on your own keys or controller, and describes the
