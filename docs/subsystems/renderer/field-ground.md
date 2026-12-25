@@ -197,6 +197,12 @@ frame included. Under a drop:
   paints over it;
 - a **sloped** sorted cell keeps its own per-pixel depth.
 
+The near and the far side of a rise often share their lowest level, so one ray
+through both meets one plane and their depths would tie. Each dropped cell
+therefore keeps `1/512` of its inverse depth as its own
+(`FREE_VANTAGE_FLOOR_OWN`): the nearer side wins, and the plane moves by a small
+fraction of the `8` units.
+
 No far-bucket cell keeps the far slice under a drop. A sloped one left there
 while the flat cells around it take real depth loses to every flat cell and
 mesh behind it: `town01`'s plateau cell `(32, 23)`, a 32-unit ramp, showed

@@ -1008,7 +1008,9 @@ vec3 eyeOfMatrix(mat4 m) {
  * dropped_floor_w / dropped_floor_ref, engine-render's
  * field_dropped_floor_depth); -1 on any other vertex. Every far-bucket cell
  * takes it, a sorted cell only when flat (a sloped one keeps its own
- * depth). py is the vertex's own height. */
+ * depth). py is the vertex's own height. A share of the inverse depth stays
+ * the vertex's own (FREE_VANTAGE_FLOOR_OWN), which stands the near side of a
+ * rise in front of the far one: they have one plane between them. */
 float fieldDroppedFloorScale(mat4 m, vec4 fa, vec4 fb, float py) {
   if (u_ground_drop <= 0.0 || u_curve > 0.0) return -1.0;
   bool isFar = fa.y > fa.w || fa.x > fa.z;
@@ -1020,7 +1022,8 @@ float fieldDroppedFloorScale(mat4 m, vec4 fa, vec4 fb, float py) {
   float lo = min(min(fb.x, fb.y), min(fb.z, fb.w));
   float hi = max(max(fb.x, fb.y), max(fb.z, fb.w));
   float floorY = abs(hi - e) > abs(lo - e) ? hi : lo;
-  return (abs(floorY - e) + u_ground_drop) / max(sign(floorY - e) * (py - e), 1.0);
+  float near = max(sign(floorY - e) * (py - e), 1.0) / (abs(floorY - e) + u_ground_drop);
+  return 1.0 / mix(near, 1.0, 0.001953125);
 }
 float fieldSortedCellW(mat4 m, vec4 fa, vec4 fb) {
   if (u_curve > 0.0 || u_ground_drop > 0.0 || fa.z <= fa.x || fa.w <= fa.y) return -1.0;
@@ -1125,7 +1128,7 @@ centroid out vec4 v_prim_bary_pw;
 flat out uvec2 v_cba_tsb;
 out float v_fog_t;     /* distance-haze IR0 / 0x1000 (0..1) */
 out float v_view_z;    /* perspective view depth (clip w) for the depth cue */
-out float v_depth_w;   /* the w the log-depth write keys on */
+out float v_depth_w;   /* the w the log-depth write keys on (depth_w() reads it) */
 /* 1 on a sloped far-bucket field ground cell (fieldFarBucket), 2 on a flat
  * one (fieldFlatFarBucket), 3 on either in a frame drawn by entry, else 0. */
 flat out float v_far_bucket;
@@ -1510,21 +1513,23 @@ void main() {
   if (flatW > 0.0 && u_psx.z >= 0.5 && gl_Position.w > 0.0)
     gl_Position.z = max(gl_Position.z, -gl_Position.w);
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
-   * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
-   * screen, so the per-corner depth interpolates it exactly. */
+   * few units beyond it (fieldDroppedFloorScale). A plane is affine in 1/w on
+   * screen, not in w, once its scale differs from corner to corner, so the
+   * varying carries the inverse scale, negated to say so: over the fragment's
+   * own 1/w it is the plane's inverse depth (depth_w). */
   float dropS = fieldDroppedFloorScale(drawMvp, a_ground_ref_xz, a_ground_ref_y, a_position.y);
   if (dropS > 0.0 && gl_Position.w > 0.0) {
     vec2 dab = depthAffine(drawMvp);
-    v_depth_w = gl_Position.w * dropS;
-    gl_Position.z = (dab.x + dab.y / v_depth_w) * gl_Position.w;
+    gl_Position.z = (dab.x + dab.y / (gl_Position.w * dropS)) * gl_Position.w;
   }
+  if (dropS > 0.0) v_depth_w = gl_Position.w > 0.0 ? -1.0 / dropS : -1.0;
   float liftOriginW = (drawMvp)[3].w;
   float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
   if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
     vec2 lab = depthAffine(drawMvp);
     float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
-    v_depth_w *= 1.0 - liftE;
+    v_depth_w *= dropS > 0.0 ? 1.0 / (1.0 - liftE) : 1.0 - liftE;
     /* The lamps and their shadows take the draw where its lift put it, as the
      * native window does: it recovers a draw's world rows from the lifted
      * product, so a decal on a carpet stands over it and takes no shadow off
@@ -1733,6 +1738,9 @@ vec4 v_prim_bary;
 vec4 v_flat_rgba;
 in float v_view_z;
 in float v_depth_w;
+/* The view depth this fragment is depth-tested at: the varying itself, or a
+ * dropped floor cell's plane (the vertex stage's negated inverse scale). */
+float depth_w() { return v_depth_w < 0.0 ? -1.0 / (v_depth_w * gl_FragCoord.w) : v_depth_w; }
 flat in float v_far_bucket;
 in vec3 v_normal;
 in vec3 v_obj_pos;
@@ -1824,7 +1832,7 @@ vec4 stage_key_word() {
   float w = 1.0 / max(gl_FragCoord.w, 1e-8);
   vec3 p = vec3(stage_ndc() * w, w);
   return stage_key(p, dFdx(p), dFdy(p), dFdx(v_obj_pos), dFdy(v_obj_pos), u_stage_down,
-    v_depth_w, v_stage_link_w);
+    depth_w(), v_stage_link_w);
 }
 
 /* The depth w an effect fragment tests at: its own, or just in front of the
@@ -1859,7 +1867,7 @@ uniform highp int u_far_slice;
  * undithered: its draw links at its primitive (v_depth_w) nearer than the
  * cut. The far-bucket draw (the battle ground grid) links in the farthest
  * entry and keeps the frame's dither, as on the native window. */
-bool dither_cut() { return u_dither_cut_w > 0.0 && u_far_slice == 0 && v_depth_w < u_dither_cut_w; }
+bool dither_cut() { return u_dither_cut_w > 0.0 && u_far_slice == 0 && depth_w() < u_dither_cut_w; }
 
 /* The fragment's pixel in the native renderer's frame (origin top-left):
  * gl_FragCoord counts from the bottom, wgpu's position builtin from the
@@ -2531,8 +2539,8 @@ void main() {
     float ey = dot(u_eclip_m.xyz, v_obj_pos);
     if (ey < u_eclip_b.x || ey > u_eclip_b.y) discard;
   }
-  float far_bucket_depth = u_log_depth_on != 0 ? logDepthOfW(v_depth_w) : gl_FragCoord.z;
-  if (u_stage_link > 1 && u_log_depth_on != 0) far_bucket_depth = logDepthOfW(stage_fx_w(v_depth_w));
+  float far_bucket_depth = u_log_depth_on != 0 ? logDepthOfW(depth_w()) : gl_FragCoord.z;
+  if (u_stage_link > 1 && u_log_depth_on != 0) far_bucket_depth = logDepthOfW(stage_fx_w(depth_w()));
   /* A sloped far-bucket field ground cell draws under everything, as
    * retail's far bucket does: its depth goes into the thin slice in front of
    * the clear value, keeping its own per-pixel order inside the slice
@@ -2560,7 +2568,7 @@ void main() {
    * front). */
   else if (u_far_slice > 1) {
     float layer = u_far_slice == 2 ? 8.0e-5 : u_far_slice == 3 ? 5.0e-5 : 2.0e-5;
-    far_bucket_depth = 1.0 - layer - 2.0e-2 / max(v_depth_w, 2.0e-2);
+    far_bucket_depth = 1.0 - layer - 2.0e-2 / max(depth_w(), 2.0e-2);
   }
   gl_FragDepth = far_bucket_depth;
   /* Facet normal for the dynamic light, taken before any discard so the

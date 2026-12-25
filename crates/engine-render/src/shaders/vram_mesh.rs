@@ -241,7 +241,10 @@ fn eye_of_matrix(m: mat4x4<f32>) -> vec3<f32> {
 // `(h + drop) / d` times as deep, `h` the eye's distance from the reference
 // corner and `d` the vertex's from the eye's height (`d = h` on a flat cell);
 // a plane is affine in `1 / w` on screen, so the corners' depths
-// interpolate it exactly.
+// interpolate it exactly. A share of the inverse depth stays the vertex's own
+// (`FREE_VANTAGE_FLOOR_OWN`): the two sides of a rise have one plane between
+// them, and the nearer one stands in front.
+const FIELD_DROPPED_FLOOR_OWN: f32 = 0.001953125;
 fn field_dropped_floor_depth(clip: vec4<f32>, fb: vec4<f32>, py: f32) -> vec4<f32> {
     let drop = ground_drop_param();
     if (drop <= 0.0 || clip.w <= 0.0) {
@@ -255,9 +258,10 @@ fn field_dropped_floor_depth(clip: vec4<f32>, fb: vec4<f32>, py: f32) -> vec4<f3
         floor_y = hi;
     }
     let toward = sign(floor_y - e);
-    let w = clip.w * (abs(floor_y - e) + drop) / max(toward * (py - e), 1.0);
+    let near = max(toward * (py - e), 1.0) / (abs(floor_y - e) + drop);
     let ab = depth_affine(u.mvp);
-    return vec4<f32>(clip.x, clip.y, (ab.x + ab.y / w) * clip.w, clip.w);
+    let inv = mix(near, 1.0, FIELD_DROPPED_FLOOR_OWN);
+    return vec4<f32>(clip.x, clip.y, ab.x * clip.w + ab.y * inv, clip.w);
 }
 
 // The field ground pass's sorted cells (`legaia_engine_scene::field_ground::

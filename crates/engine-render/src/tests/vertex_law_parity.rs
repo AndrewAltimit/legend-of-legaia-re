@@ -266,11 +266,19 @@ fn run_page_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool, tsb: u3
     let clip = m.global("gl_Position").floats().to_vec();
     let w = m.global("v_affine_w").floats()[0];
     let col = m.global("v_flat_rgba_pw").floats().to_vec();
+    // The fragment stage's `depth_w`: a dropped floor cell stages its plane's
+    // inverse scale, negated, over the fragment's own `1 / w`.
+    let staged = m.global("v_depth_w").floats()[0];
+    let depth_w = if staged < 0.0 && clip[3] > 0.0 {
+        -clip[3] / staged
+    } else {
+        staged
+    };
     (
         [clip[0], clip[1], clip[3]],
         rejected(&clip),
         [col[0] / w * 255.0, col[1] / w * 255.0, col[2] / w * 255.0],
-        m.global("v_depth_w").floats()[0],
+        depth_w,
     )
 }
 
@@ -386,7 +394,7 @@ fn vertices() -> Vec<Vertex> {
 /// Compares clip `x`, `y`, `w`, the packet colour, the reject decision and
 /// the depth each host's depth test keys on: native, the view depth its
 /// clip `z` decodes to through the matrix's depth row; the page, the
-/// `v_depth_w` its log-depth write takes and its `v_far_bucket` slice.
+/// `depth_w` its log-depth write takes and its `v_far_bucket` slice.
 /// Returns `(far-slice vertices, vertices whose depth a key moved)`.
 fn compare(native_src: &str, verts: &[Vertex]) -> (usize, usize) {
     let (far, keyed, diffs) = compare_against(native_src, &page_vertex_glsl(), verts);
@@ -702,7 +710,7 @@ fn the_psx_snap_reads_one_tie_bias_on_both_hosts() {
 /// pair swapped) or sloped (its `x` pair swapped) - and a flat sorted cell
 /// are depth-tested on both hosts as the level plane `drop` units beyond the
 /// cell's corner farthest from the eye, along each vertex's ray:
-/// `w * (h + drop) / d` for an eye `h` from that corner and the vertex `d`
+/// `w * (h + drop) / d` (less a small share of the vertex's own) for an eye `h` from that corner and the vertex `d`
 /// from the eye's height (`legaia_engine_scene::field_ground::dropped_floor_w`
 /// / `dropped_floor_ref`; `d = h` on a flat cell), with `x`, `y` and `w`
 /// untouched. A sloped sorted cell and an unmarked mesh keep their depth; at
@@ -778,13 +786,15 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
                 } else {
                     n += 1;
                 }
-                plain.0[2] * (h + drop) / d.max(1.0)
+                legaia_engine_scene::field_ground::dropped_floor_w(
+                    plain.0[2], eye_y, y, floor_y, drop,
+                )
             } else {
                 plain.0[2]
             };
             for (host, got) in [("native", a.3), ("page", b.3)] {
                 assert!(
-                    (got - want).abs() <= 1e-3 * want,
+                    (got - want).abs() <= 3e-4 * want,
                     "{host}: cell {k} depth {got}, want {want}"
                 );
             }
