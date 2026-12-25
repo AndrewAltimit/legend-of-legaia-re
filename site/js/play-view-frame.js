@@ -1143,7 +1143,7 @@
         else if (d.terrainIdx !== undefined) order = terrain[d.terrainIdx] | 0;
         else if (d.npcSlot !== undefined) order = npcs.includes(d.npcSlot) ? 6 : 0;
         else if (d.effectPlayer) order = playerNear;
-        else if (d.fxFarCorner) order = 1;
+        else if (d.fxOrder) order = d.fxOrder;
         d.meanDepth = 1 + order;
       }
       /* The field and the overworld draw each ordering-table entry in link
@@ -2066,10 +2066,10 @@
           rt.play_field_fx_part_cba_tsb(i), rt.play_field_fx_part_indices(i),
           rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
       }
-      const far = rt.play_field_fx_part_far_corner(i);
+      const order = rt.play_field_fx_part_order(i);
       const clip = typeof rt.play_field_fx_part_clip === 'function' ? rt.play_field_fx_part_clip(i) : null;
       draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
-        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {},
+        noOccl: true, nclip: 0 }, order ? { meanDepth: 1 + order, fxOrder: order } : {},
         clip && clip.length === 16 ? { clip } : {}));
     }
 
@@ -2099,13 +2099,13 @@
           cache.set(i, c);
         }
         const verts = (c.pos.length / 3) | 0;
-        const far = !!rt.play_field_fx_part_far_corner(i);
+        const order = rt.play_field_fx_part_order(i);
         /* Streams a run can lay back to back: one uv pair, one CBA/TSB pair
          * and no colour or one colour a vertex. */
         const whole = verts > 0 && c.uv.length === verts * 2 && c.ct.length === verts * 2
           && (c.flat.length === 0 || c.flat.length === verts * 4);
-        const shape = whole ? verts + ',' + (far ? 1 : 0) + ',' + (c.flat.length ? 1 : 0) : null;
-        parts.push({ i, c, verts, far, shape, model: rt.play_field_fx_part_model(i) });
+        const shape = whole ? verts + ',' + order + ',' + (c.flat.length ? 1 : 0) : null;
+        parts.push({ i, c, verts, order, shape, model: rt.play_field_fx_part_model(i) });
       }
       let runIdx = 0;
       for (let a = 0; a < parts.length;) {
@@ -2158,7 +2158,7 @@
       }
       if (!r.setFxPartRunWorld(meshId, world)) return false;
       draws.push(Object.assign({ meshId, model: IDENTITY_MODEL, partModels: models, partVerts: verts,
-        noOccl: true, nclip: 0 }, run[0].far ? { meanDepth: 2, fxFarCorner: true } : {}));
+        noOccl: true, nclip: 0 }, run[0].order ? { meanDepth: 1 + run[0].order, fxOrder: run[0].order } : {}));
       return true;
     }
 
@@ -2219,7 +2219,7 @@
           if (!cache.fxMeshes.get(tmd)) continue;
         }
         draws.push({ meshId, model: mats.subarray(i * 16, i * 16 + 16), noOccl: true,
-          fxFarCorner: this._fxModelFar(rt, i) });
+          fxOrder: rt.play_battle_fx_model_order(i) });
       }
     }
   });

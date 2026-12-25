@@ -1417,7 +1417,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let stageKeys = false;
     let stageLink = 0;
     const stageFxLink = (p) => {
-      const want = stageKeys && p && p.stageFx ? (p.meanDepth === 2 ? 3 : 2) : 0;
+      const want = stageKeys && p && p.stageFx ? (((Number(p.meanDepth) || 1) - 1) & 1 ? 3 : 2) : 0;
       if (want !== stageLink) { gl.uniform1i(this.locStageLink, want); stageLink = want; }
     };
     /* The opaque draws - the ground, then every placement - as one

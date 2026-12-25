@@ -97,6 +97,15 @@ The cave wall of `rikuroa_field_cave_exit_arrival`, seated at `(8768, 4800)` wit
 `+0x10 = 0x08828881`, links every primitive at its farthest corner less the ten buckets, and the
 mist sheets pass behind parts of it.
 
+A move-VM part takes it from its own program: op `2F 15` raises `0x800000` in the part's
+`+0x10`, and the render dispatcher tests the word on the path every drawing kind reaches,
+the draw-kind-4 emitters' included (`effect_ribbon::links_near_buckets`, `FUN_8001ADA4`
+`0x8001B204..0x8001B21C`). The steam of `korb2` and the smoke of `garmel` that carry
+`+0x10 = 0x00844880` link ten entries in front of their corners' mean, over the grating and
+the pillars they stand behind, and `garmel`'s other sheets, at `0x00044880`, link on it. The
+page carries the same order word (`play_field_fx_part_order`). Grade `disassembly` + `capture`
+(both rooms' ordering tables).
+
 The dance hall is drawn by the same path (the decoration pass under game mode
 `0x19`, its props through `FUN_80043390`), so PSX mode links it per primitive
 too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight

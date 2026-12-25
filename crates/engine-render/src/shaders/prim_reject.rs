@@ -195,10 +195,15 @@ fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>,
     }
     if ((order & 2u) != 0u) {
         // Ten buckets are `320` `SZ` units: `320 / 6` port units on the field's
-        // 6x scale, `320 / flags.w` on the overworld's frame scale.
+        // 6x scale, `320 / flags.w` on the overworld's frame scale. A frame
+        // drawn by entry takes ten of its own table's entries, which are half
+        // as deep in a battle.
         var near = 320.0 / 6.0;
         if (u.flags.w > 0.0) {
             near = 320.0 / u.flags.w;
+        } else if (linked > 0u) {
+            let p = prim_near_params();
+            near = 10.0 * f32(4u << u32(p.z)) / p.y;
         }
         mean_w = max(mean_w - near, 1.0);
     }

@@ -303,9 +303,9 @@ pub fn sprite_arm_draw_row(
         tessellated: sprite_arm_tessellated(s)
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
+        near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
         // A split quad's sixteen pieces link on their own means; an unsplit
         // one reaches a leaf that tests the word's `0x10000000`.
-        near_buckets: false,
         far_corner: legaia_render_kernels::sprite_arm::ColourWord::of(s).far_corner
             && !sprite_arm_tessellated(s)
             && crate::effect_ribbon::node_reaches_dispatcher(s),
@@ -423,6 +423,17 @@ mod tests {
         s.set_actor_u16(0xB2, 0x7DC0); // clut
         s.set_actor_u32(0xA0, 0x0080_8080);
         s
+    }
+
+    /// Op `2F 15` raises `0x00800000` on the node, which the render dispatcher
+    /// reads as ten entries nearer whatever the node draws.
+    #[test]
+    fn a_node_with_the_near_bit_links_ten_buckets_nearer() {
+        let mut s = node();
+        s.flags = 0x0004_4880;
+        assert!(!sprite_arm_draw(&s).unwrap().near_buckets);
+        s.flags |= 0x0080_0000;
+        assert!(sprite_arm_draw(&s).unwrap().near_buckets);
     }
 
     #[test]

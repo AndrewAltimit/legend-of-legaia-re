@@ -9,6 +9,13 @@ use legaia_engine_render::{DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS, DRAW_
 use legaia_engine_world_views::battle_draws::TableClipPlace;
 use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
+/// A move-VM part's `DRAW_ORDER_*` word: its colour word's far-corner link
+/// and its `+0x10`'s ten nearer buckets, which PSX mode reads.
+fn fx_part_order(p: &legaia_engine_world_views::effect_draws::FxPartModel) -> u8 {
+    (u8::from(p.far_corner) * DRAW_ORDER_FAR_CORNER)
+        | (u8::from(p.draw.near_buckets) * DRAW_ORDER_NEAR_BUCKETS)
+}
+
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
 /// `(focus, pitch_radians, yaw_radians, roll_radians, h, tr_eye)`. See
 /// [`PlayWindowApp::cutscene_view`].
@@ -1513,8 +1520,8 @@ impl PlayWindowApp {
     ) -> (
         Vec<(UploadedVramMesh, Mat4)>,
         Vec<(UploadedVramMesh, Mat4, u8)>,
-        Vec<(UploadedVramMesh, Mat4, bool, bool)>,
-        Vec<(UploadedColorMesh, Mat4, bool, bool)>,
+        Vec<(UploadedVramMesh, Mat4, bool, u8)>,
+        Vec<(UploadedColorMesh, Mat4, bool, u8)>,
         SeatSet,
     ) {
         use legaia_engine_world_views::effect_draws::FxWalkDraw;
@@ -1630,7 +1637,7 @@ impl PlayWindowApp {
             Some((
                 upload(&vmesh, "summon/move-FX part")?,
                 mvp,
-                u8::from(p.far_corner) * DRAW_ORDER_FAR_CORNER,
+                fx_part_order(p),
             ))
         };
         let mut part_draws = Vec::new();
@@ -1768,7 +1775,7 @@ impl PlayWindowApp {
                     )?,
                     Mat4::from_cols_array(&model),
                     fp.draw.colour.double_sided,
-                    fp.far_corner,
+                    fx_part_order(fp),
                 ))
             })
             .collect();
@@ -1804,7 +1811,7 @@ impl PlayWindowApp {
                         m,
                         Mat4::from_cols_array(&model),
                         fp.draw.colour.double_sided,
-                        fp.far_corner,
+                        fx_part_order(fp),
                     )),
                     Err(e) => {
                         log::warn!("field-FX part colour mesh upload: {e:#}");

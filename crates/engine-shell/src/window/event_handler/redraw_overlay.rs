@@ -45,17 +45,17 @@ pub(super) struct FxFrame {
     /// dropped, `effect_draws::retail_front_faces`), drawn both-sided.
     /// Each with its clip matrix (`fx_cam` times its model, or under the
     /// eye-space probe the projection alone over eye-space corners) and its
-    /// far-corner link (`FxPartModel::far_corner`).
+    /// `DRAW_ORDER_*` word.
     pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, u8)>,
     /// The casters of the battle ground shadows, which are
     /// [`Self::summon_part_draws`]' last entries, one a seat in slot order.
     pub shadow_seats: SeatSet,
     /// The field move-VM parts, each with its colour word's double-sided bit
-    /// (`ColourWord::double_sided`) and far-corner link.
-    pub field_fx_draws: Vec<(UploadedVramMesh, Mat4, bool, bool)>,
+    /// (`ColourWord::double_sided`) and `DRAW_ORDER_*` word.
+    pub field_fx_draws: Vec<(UploadedVramMesh, Mat4, bool, u8)>,
     /// The field move-VM parts' untextured prims, each with the same two
     /// bits.
-    pub field_fx_color_draws: Vec<(UploadedColorMesh, Mat4, bool, bool)>,
+    pub field_fx_color_draws: Vec<(UploadedColorMesh, Mat4, bool, u8)>,
 }
 
 impl FxFrame {
@@ -78,7 +78,6 @@ impl FxFrame {
         order_marks: &mut Vec<(usize, u8)>,
         color_order_marks: &mut Vec<(usize, u8)>,
     ) -> std::ops::Range<usize> {
-        use legaia_engine_render::DRAW_ORDER_FAR_CORNER;
         let fx_cam = self.fx_cam;
         let effect_billboard = &self.effect_billboard;
         let effect_model_draws = &self.effect_model_draws;
@@ -106,8 +105,8 @@ impl FxFrame {
         // field pass's winding cull, which would judge a double-sided node
         // by its winding.
         // A part whose colour word links its primitives at their farthest
-        // corner takes that order word (`FxPartModel::far_corner`); it reads
-        // only in PSX mode, where the battle and field draws sort by link.
+        // corner, or whose `+0x10` links it ten buckets nearer, takes that
+        // order word (`fx_part_order`); it reads only in PSX mode, where the battle and field draws sort by link.
         for (mesh, mvp, order) in summon_part_draws {
             nclip_marks.push((draws.len(), 0));
             if *order != 0 {
@@ -120,12 +119,12 @@ impl FxFrame {
             });
         }
         let shadows = draws.len() - self.shadow_seats.len()..draws.len();
-        for (mesh, model, double_sided, far_corner) in field_fx_draws {
+        for (mesh, model, double_sided, order) in field_fx_draws {
             if *double_sided {
                 nclip_marks.push((draws.len(), 0));
             }
-            if *far_corner {
-                order_marks.push((draws.len(), DRAW_ORDER_FAR_CORNER));
+            if *order != 0 {
+                order_marks.push((draws.len(), *order));
             }
             draws.push(SceneDraw {
                 mesh,
@@ -133,12 +132,12 @@ impl FxFrame {
                 cue: None,
             });
         }
-        for (mesh, model, double_sided, far_corner) in &self.field_fx_color_draws {
+        for (mesh, model, double_sided, order) in &self.field_fx_color_draws {
             if *double_sided {
                 color_nclip_marks.push((color_draws.len(), 0));
             }
-            if *far_corner {
-                color_order_marks.push((color_draws.len(), DRAW_ORDER_FAR_CORNER));
+            if *order != 0 {
+                color_order_marks.push((color_draws.len(), *order));
             }
             color_draws.push(ColorSceneDraw {
                 mesh,

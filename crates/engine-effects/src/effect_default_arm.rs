@@ -1536,7 +1536,7 @@ pub fn default_arm_draw_row_in(
         tessellated: ColourWord::of(s).split_quads
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
-        near_buckets: false,
+        near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
         far_corner: ColourWord::of(s).links_at_far_corner()
             && crate::effect_ribbon::node_reaches_dispatcher(s),
         object_effect_kind: s.field_42,

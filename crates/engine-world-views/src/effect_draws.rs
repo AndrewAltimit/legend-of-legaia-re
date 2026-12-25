@@ -1817,6 +1817,7 @@ mod tests {
                 shatter_row: Default::default(),
                 shatter_sweep: None,
                 object_effect_kind: 0,
+                near_buckets: false,
             },
             model: [0.0; 16],
             single_sided: false,

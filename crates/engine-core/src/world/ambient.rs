@@ -1700,6 +1700,7 @@ impl World {
                     shatter_row: self.shatter_row(s.face_rotation),
                     shatter_sweep: None,
                     object_effect_kind: s.field_42,
+                    near_buckets: legaia_engine_effects::effect_ribbon::links_near_buckets(s.flags),
                 })
             })
             .collect()

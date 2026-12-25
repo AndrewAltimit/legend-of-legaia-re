@@ -110,6 +110,16 @@ fn outline_thickness(size: [f32; 2]) -> f32 {
     (size[0].max(size[1]) * OUTLINE_FRAC).max(OUTLINE_MIN)
 }
 
+/// An effect draw's `DRAW_ORDER_*` word, one under the page's `meanDepth`:
+/// `1` links each primitive at its farthest corner, `2` links it ten
+/// ordering-table buckets nearer.
+fn link_order(far_corner: bool, near_buckets: bool) -> u8 {
+    u8::from(far_corner) | (u8::from(near_buckets) << 1)
+}
+
+/// The far-corner bit of a [`link_order`] word.
+const ORDER_FAR_CORNER: u8 = 1;
+
 /// Which mesh pool an [`FxModelDraw::tmd_index`] indexes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum FxModelSource {
@@ -134,9 +144,8 @@ pub(crate) struct FxModelDraw {
     /// page multiplies its battle VP by this, which reproduces the native
     /// `fx_cam * model` exactly.
     pub model: [f32; 16],
-    /// The draw's primitives link at their farthest corner
-    /// (`FxPartModel::far_corner`): the page's `meanDepth` `2`.
-    pub far_corner: bool,
+    /// How the draw's primitives link ([`link_order`]).
+    pub order: u8,
 }
 
 /// One frame's worth of built FX geometry, rebuilt by
@@ -219,8 +228,8 @@ pub(crate) struct FxPartStream {
     pub stream: BattleFxFrame,
     /// The page's model for it (`WORLD_FLIP * model`), column-major.
     pub model: [f32; 16],
-    /// Its primitives link at their farthest corner.
-    pub far_corner: bool,
+    /// How its primitives link ([`link_order`]).
+    pub order: u8,
     /// The draw's whole clip matrix, over corners in eye space
     /// ([`FxEye::clip`]). `model` still takes the corners to page space, for
     /// what reads a draw's place in the world.
@@ -238,6 +247,52 @@ struct FxEye {
     clip: [f32; 16],
     /// Eye space to page space.
     model: [f32; 16],
+}
+
+/// Eye depth under which the clean frame bakes an effect in eye space
+/// ([`FxEye::close`]).
+const FX_CLOSE_W: f32 = 1024.0;
+
+impl FxEye {
+    /// The eye space of the clean frame: `cam` as a projection over corners
+    /// whose `z` is their eye depth. `None` for a camera with no eye point.
+    fn close(cam: &[f32; 16]) -> Option<Self> {
+        use glam::{DMat3, DMat4, DVec3};
+        let c = DMat4::from_cols_array(&cam.map(f64::from));
+        let (up, ahead) = (c.row(1).truncate(), c.row(3).truncate());
+        let s = ahead.length();
+        let eye = c.inverse() * glam::DVec4::Z;
+        if !(eye.is_finite() && s > 1e-9 && eye.w.abs() > 1e-12) {
+            return None;
+        }
+        let z = ahead / s;
+        let y = (up - z * up.dot(z)).try_normalize()?;
+        let x = c.row(0).truncate().dot(y.cross(z)).signum() * y.cross(z);
+        let model = DMat4::from_translation(eye.truncate() / eye.w)
+            * DMat4::from_mat3(DMat3::from_cols(x, y, z))
+            * DMat4::from_scale(DVec3::splat(1.0 / s));
+        let mut clip = (c * model).to_cols_array().map(|v| v as f32);
+        // The depth row is the corner's own z: whole, so nothing is floored off it.
+        for (col, w) in [0.0, 0.0, 1.0, 0.0].into_iter().enumerate() {
+            clip[col * 4 + 3] = w;
+        }
+        Some(Self {
+            clip,
+            model: model.to_cols_array().map(|v| v as f32),
+        })
+    }
+
+    /// The matrix that bakes a draw into this eye space, for one that stands
+    /// close to the eye. The near test floors each entry of the depth row, as
+    /// the GTE's registers do: over a mesh's own corners that costs it
+    /// nothing, over page-space ones up to two units of depth. Gilium's
+    /// shockwave ring rides the camera at depth 64, the nearest that links,
+    /// and the test dropped it from the page alone.
+    fn bakes_close(&self, model: &[f32; 16]) -> Option<[f32; 16]> {
+        let to_page = glam::DMat4::from_cols_array(&self.model.map(f64::from));
+        let m = to_page.inverse() * glam::DMat4::from_cols_array(&model.map(f64::from));
+        (m.w_axis.z < f64::from(FX_CLOSE_W)).then(|| m.to_cols_array().map(|v| v as f32))
+    }
 }
 
 static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
@@ -258,8 +313,8 @@ static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
 
 impl BattleFxFrame {
     /// Where a baked draw goes: the far-corner stream or the main one.
-    fn bake_target(&mut self, far_corner: bool) -> &mut BattleFxFrame {
-        if far_corner {
+    fn bake_target(&mut self, order: u8) -> &mut BattleFxFrame {
+        if order & ORDER_FAR_CORNER != 0 {
             self.far.get_or_insert_with(Default::default)
         } else {
             self
@@ -268,16 +323,16 @@ impl BattleFxFrame {
 
     /// The baked run a battle draw joins ([`Self::walk`]): the last one when
     /// the last draw baked under the same link rule, else a new one.
-    fn run_target(&mut self, far_corner: bool, eye: Option<&FxEye>) -> &mut BattleFxFrame {
+    fn run_target(&mut self, order: u8, eye: Option<&FxEye>) -> &mut BattleFxFrame {
         let last = match self.walk.last() {
             Some(&FxWalkStep::Run(i))
-                if self.parts[i as usize].far_corner == far_corner
+                if self.parts[i as usize].order == order
                     && self.parts[i as usize].clip.is_some() == eye.is_some() =>
             {
                 i
             }
             _ => {
-                let i = self.push_part(far_corner, eye);
+                let i = self.push_part(order, eye);
                 self.walk.push(FxWalkStep::Run(i));
                 i
             }
@@ -286,11 +341,11 @@ impl BattleFxFrame {
     }
 
     /// A new baked stream, in eye space under `eye`, else in page space.
-    fn push_part(&mut self, far_corner: bool, eye: Option<&FxEye>) -> u32 {
+    fn push_part(&mut self, order: u8, eye: Option<&FxEye>) -> u32 {
         self.parts.push(FxPartStream {
             stream: BattleFxFrame::default(),
             model: eye.map_or(IDENTITY_MODEL, |e| e.model),
-            far_corner,
+            order,
             clip: eye.map(|e| e.clip),
         });
         self.parts.len() as u32 - 1
@@ -298,7 +353,7 @@ impl BattleFxFrame {
 
     /// The stream of the ground shadow `seat` casts ([`Self::shadows`]).
     fn shadow_target(&mut self, seat: usize, eye: Option<&FxEye>) -> &mut BattleFxFrame {
-        let i = self.push_part(false, eye);
+        let i = self.push_part(0, eye);
         self.shadows.push((seat, i));
         &mut self.parts[i as usize].stream
     }
@@ -307,7 +362,7 @@ impl BattleFxFrame {
     fn pool_target(&mut self, eye: Option<&FxEye>) -> &mut BattleFxFrame {
         let i = match self.pool {
             Some(i) => i,
-            None => self.push_part(false, eye),
+            None => self.push_part(0, eye),
         };
         self.pool = Some(i);
         &mut self.parts[i as usize].stream
@@ -328,20 +383,20 @@ impl BattleFxFrame {
     fn part_target(
         &mut self,
         own: bool,
-        far_corner: bool,
+        order: u8,
         model: [f32; 16],
     ) -> (&mut BattleFxFrame, [f32; 16]) {
         if own {
             self.parts.push(FxPartStream {
                 stream: BattleFxFrame::default(),
                 model,
-                far_corner,
+                order,
                 clip: None,
             });
             let last = self.parts.len() - 1;
             (&mut self.parts[last].stream, IDENTITY_MODEL)
         } else {
-            (self.bake_target(far_corner), model)
+            (self.bake_target(order), model)
         }
     }
 
@@ -620,7 +675,7 @@ fn push_effect_models(
             tmd_index: em.index,
             source: FxModelSource::GlobalPool,
             model: mat4_mul(outer, &em.model),
-            far_corner: false,
+            order: 0,
         };
         frame.push_model(m, walked);
     }
@@ -662,12 +717,13 @@ fn push_fx_part(
     let eye = eye.filter(|_| {
         p.gte.is_some() && legaia_engine_world_views::effect_draws::eye_placed(p.eye_kind())
     });
+    let order = link_order(p.far_corner, p.draw.near_buckets);
     let target =
         |frame: &mut BattleFxFrame, m: &legaia_tmd::mesh::VramMesh, model, normals: &[_]| {
             let to = if walked {
-                frame.run_target(p.far_corner, eye)
+                frame.run_target(order, eye)
             } else {
-                frame.bake_target(p.far_corner)
+                frame.bake_target(order)
             };
             bake_mesh_lit(to, &model, m, normals);
         };
@@ -699,7 +755,7 @@ fn push_fx_part(
         tmd_index: p.draw.model_index,
         source: FxModelSource::GlobalPool,
         model,
-        far_corner: p.far_corner,
+        order,
     };
     frame.push_model(m, walked);
 }
@@ -792,6 +848,11 @@ impl LegaiaRuntime {
                 clip,
                 model: mat4_mul(&outer, &mat4_mul(&inv, &clip)),
             });
+        let close = if self.page_toggles.psx_render {
+            None
+        } else {
+            FxEye::close(&cam)
+        };
         let sprites = effect_billboards(world, s, place.as_ref());
         let pool_eye = eye.as_ref().filter(|_| {
             by_link && eye_placed(EyeKind::Billboard) && sprites.iter().all(|b| b.eye.is_some())
@@ -836,12 +897,18 @@ impl LegaiaRuntime {
                 FxWalkDraw::Node(n) => (n, false),
                 FxWalkDraw::Shadow(n) => (n, by_link),
             };
-            let eye = eye.filter(|_| n.gte.is_some() && eye_placed(n.eye_kind()));
+            let mut model = mat4_mul(&outer, &n.model);
+            let mut eye = eye.filter(|_| n.gte.is_some() && eye_placed(n.eye_kind()));
+            if let Some((c, m)) = close
+                .filter(|_| n.gte.is_none() && n.seat.is_none())
+                .and_then(|c| Some((c, c.bakes_close(&model)?)))
+            {
+                (eye, model) = (Some(c), m);
+            }
             let target = match n.seat.filter(|_| shadow) {
                 Some(seat) => frame.shadow_target(seat, eye.as_ref()),
-                None => frame.run_target(n.far_corner, eye.as_ref()),
+                None => frame.run_target(link_order(n.far_corner, n.near_buckets), eye.as_ref()),
             };
-            let mut model = mat4_mul(&outer, &n.model);
             // A single-sided node keeps retail's front faces only, as the
             // native pass uploads it (`effect_draws::retail_front_faces`).
             if n.single_sided || n.gte.is_some() {
@@ -952,6 +1019,7 @@ impl LegaiaRuntime {
         // ([`BattleFxFrame::parts`]), as the native pass draws it.
         let own_parts = self.frame_gte_camera.is_some();
         for fp in &lists.field_parts {
+            let order = link_order(fp.far_corner, fp.draw.near_buckets);
             let model = mat4_mul(&outer, &fp.model);
             if (!fp.draw.draws_rest_mesh() || fp.gte.is_some())
                 && let Some(rtmd) = self
@@ -982,7 +1050,7 @@ impl LegaiaRuntime {
                     Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
                     None => model,
                 };
-                let (target, bake) = frame.part_target(own_parts, fp.far_corner, model);
+                let (target, bake) = frame.part_target(own_parts, order, model);
                 bake_mesh_lit(target, &bake, &m, &normals);
                 // The untextured prims take the same state - the native
                 // field-FX pass's colour half. The map display's pointer is
@@ -1001,10 +1069,11 @@ impl LegaiaRuntime {
                 tmd_index: fp.draw.model_index,
                 source: FxModelSource::ScenePack,
                 model,
-                far_corner: fp.far_corner,
+                order,
             });
         }
         for n in &lists.kind4 {
+            let order = link_order(n.far_corner, n.near_buckets);
             if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
                 legaia_engine_world_views::effect_draws::leaf_faces(
@@ -1020,11 +1089,11 @@ impl LegaiaRuntime {
                     Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
                     None => mat4_mul(&outer, &n.model),
                 };
-                let (target, bake) = frame.part_target(own_parts, n.far_corner, model);
+                let (target, bake) = frame.part_target(own_parts, order, model);
                 bake_mesh_lit(target, &bake, &m, &normals);
             } else {
                 let (target, bake) =
-                    frame.part_target(own_parts, n.far_corner, mat4_mul(&outer, &n.model));
+                    frame.part_target(own_parts, order, mat4_mul(&outer, &n.model));
                 bake_mesh(target, &bake, &n.mesh);
             }
         }
@@ -1337,9 +1406,10 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// Whether part `i`'s primitives link at their farthest corner.
-    pub fn play_field_fx_part_far_corner(&self, i: u32) -> bool {
-        self.fx_part(i).is_some_and(|p| p.far_corner)
+    /// How part `i`'s primitives link: its `DRAW_ORDER_*` word, one under the
+    /// page's `meanDepth`.
+    pub fn play_field_fx_part_order(&self, i: u32) -> u8 {
+        self.fx_part(i).map_or(0, |p| p.order)
     }
 
     /// [`Self::play_battle_fx_stamp`] for part `i`'s stream.
@@ -1389,13 +1459,9 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// Whether FX model draw `i` links its primitives at their farthest
-    /// corner (`FxPartModel::far_corner`): the page's `meanDepth` `2`.
-    pub fn play_battle_fx_model_far_corner(&self, i: u32) -> bool {
-        self.battle_fx
-            .models
-            .get(i as usize)
-            .is_some_and(|m| m.far_corner)
+    /// [`Self::play_field_fx_part_order`] for FX model draw `i`.
+    pub fn play_battle_fx_model_order(&self, i: u32) -> u8 {
+        self.battle_fx.models.get(i as usize).map_or(0, |m| m.order)
     }
 
     /// Number of 3D FX model draws this frame (`etmd` effect meshes + summon
@@ -1631,30 +1697,25 @@ mod tests {
             tmd_index: 0,
             source: FxModelSource::GlobalPool,
             model: IDENTITY_MODEL,
-            far_corner: false,
+            order: 0,
         };
         let mut f = BattleFxFrame::default();
-        for (far, tag) in [(false, 1), (false, 2), (true, 3)] {
-            f.run_target(far, None).indices.push(tag);
+        for (order, tag) in [(0, 1), (0, 2), (1, 3)] {
+            f.run_target(order, None).indices.push(tag);
         }
         f.push_model(model(), true);
-        for (far, tag) in [(true, 4), (false, 5)] {
-            f.run_target(far, None).indices.push(tag);
+        for (order, tag) in [(1, 4), (0, 5)] {
+            f.run_target(order, None).indices.push(tag);
         }
         assert_eq!(f.walk, [Run(0), Run(1), Model(0), Run(2), Run(3)]);
         let runs: Vec<_> = f
             .parts
             .iter()
-            .map(|p| (p.far_corner, p.stream.indices.clone()))
+            .map(|p| (p.order, p.stream.indices.clone()))
             .collect();
         assert_eq!(
             runs,
-            [
-                (false, vec![1, 2]),
-                (true, vec![3]),
-                (true, vec![4]),
-                (false, vec![5])
-            ]
+            [(0, vec![1, 2]), (1, vec![3]), (1, vec![4]), (0, vec![5])]
         );
         f.push_model(model(), false);
         assert_eq!(f.walk.len(), 5, "a field frame keeps no walk");
@@ -1780,5 +1841,35 @@ mod tests {
     fn outline_thickness_has_a_floor() {
         assert_eq!(outline_thickness([4.0, 4.0]), OUTLINE_MIN);
         assert_eq!(outline_thickness([100.0, 200.0]), 200.0 * OUTLINE_FRAC);
+    }
+}
+
+#[cfg(test)]
+mod close_eye_tests {
+    use super::*;
+
+    /// A ring that rides a turned camera at eye depth 64 keeps that depth to
+    /// the near test's slack, and lands where the page's own camera puts it.
+    #[test]
+    fn a_ring_at_the_near_limit_keeps_its_depth() {
+        let rot = glam::Mat4::from_euler(glam::EulerRot::YXZ, 1.1, 0.23, 0.0);
+        let cam = glam::Mat4::perspective_rh_gl(0.9, 4.0 / 3.0, 4.0, 60000.0)
+            * rot
+            * glam::Mat4::from_translation(glam::vec3(6410.7, 377.3, -5120.9));
+        let page = cam.inverse() * glam::Mat4::perspective_rh_gl(0.9, 4.0 / 3.0, 4.0, 60000.0);
+        let node = page * glam::Mat4::from_translation(glam::vec3(0.0, 0.0, -64.0));
+        let cam = cam.to_cols_array();
+        let eye = FxEye::close(&cam).unwrap();
+        let model = eye.bakes_close(&node.to_cols_array()).unwrap();
+        for p in [[1.0, -6.0, 0.0], [-7.0, 3.0, 0.0], [0.0, 90.0, 0.0]] {
+            let e = glam::Mat4::from_cols_array(&model).transform_point3(p.into());
+            assert!((e.z - 64.0).abs() < 1.0 / 64.0, "depth {}", e.z);
+            let at = glam::Mat4::from_cols_array(&eye.clip) * e.extend(1.0);
+            let want = glam::Mat4::from_cols_array(&cam) * (node * glam::Vec3::from(p).extend(1.0));
+            assert_eq!(at.w, e.z);
+            assert!((at.x - want.x).abs() < 0.05 && (at.y - want.y).abs() < 0.05);
+        }
+        let far = page * glam::Mat4::from_translation(glam::vec3(0.0, 0.0, -3000.0));
+        assert!(eye.bakes_close(&far.to_cols_array()).is_none());
     }
 }

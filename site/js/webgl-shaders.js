@@ -363,9 +363,6 @@ in vec4 a_inst_m3;
  * stands. 0 (every other draw) leaves the depth alone. Twin of
  * engine-scene's coplanar_draws::depth_lifted_camera. */
 uniform float u_depth_lift;
-/* The frame's eye, page frame, for where the lamps see a lifted draw (below);
- * staged with the lights. */
-uniform vec3 u_light_eye;
 
 /* World-overview distance haze: the kingdom overworld's walk-view depth cue
  * (PROT 0901, docs/subsystems/world-map/ground-texturing.md#ground-texturing) measured from a
@@ -921,7 +918,11 @@ float primMeanW(mat4 m, float vw) {
   bool atFar = (order & 1) != 0 && !prim_links_at_mean;
   float w = atFar ? far : sum / n;
   if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, atFar, linked - 1);
-  if (order >= 2) w = max(w - 320.0 / (u_curve > 0.0 ? u_curve : 6.0), 1.0);
+  if (order >= 2) {
+    float near = 320.0 / (u_curve > 0.0 ? u_curve : 6.0);
+    if (u_curve <= 0.0 && linked > 0) near = 10.0 * float(4 << int(u_prim_near.z)) / u_prim_near.y;
+    w = max(w - near, 1.0);
+  }
   /* Bit 3, twenty buckets deeper (DRAW_ORDER_FAR_BUCKETS): a battle ghost's
    * table offset, twenty 16-SZ battle slots; staged on battle ghosts only. */
   if ((word & 8) != 0) w += 320.0;
@@ -1530,12 +1531,6 @@ void main() {
     float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
     v_depth_w *= dropS > 0.0 ? 1.0 / (1.0 - liftE) : 1.0 - liftE;
-    /* The lamps and their shadows take the draw where its lift put it, as the
-     * native window does: it recovers a draw's world rows from the lifted
-     * product, so a decal on a carpet stands over it and takes no shadow off
-     * the carpet's own depth. The recovery leaves the rows undivided, which
-     * moves every point by the eye times e / (1 - e). */
-    v_world += u_light_eye * (liftE / (1.0 - liftE));
   }
   /* A sky copy takes its layer's depth in the fragment stage; the camera's own
    * near and far planes do not cut it, only the eye does (its pinned matrix in

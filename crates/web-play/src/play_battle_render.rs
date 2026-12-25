@@ -133,8 +133,17 @@ fn stage_shell_mesh(
     objects: &[usize],
 ) -> Option<BattleMesh> {
     let tmd0 = legaia_scene_formats::battle_backdrop::objects_tmd(tmd, objects);
-    let (first, _oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd0, raw);
+    let (mut first, _oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd0, raw);
     let one = crate::packet_color::hybrid(&first, &shading);
+    // The enhanced light's normals are one copy's, over its textured prims, as
+    // the native window's textured half has them: taken over the whole shell,
+    // a mirrored copy B's two windings cancel and it lights by facets.
+    let textured: Vec<u32> = (first.indices.as_chunks::<3>().0.iter())
+        .filter(|t| one[t[0] as usize * 4 + 3] != 0)
+        .flatten()
+        .copied()
+        .collect();
+    first.normals = legaia_tmd::mesh::compute_smooth_normals(&first.positions, &textured);
     // Copy A, copy B, and a both-sided copy B's reversed twin
     // (`backdrop_shell_mesh`): one packet-colour run per appended copy.
     let vmesh = legaia_engine_scene_host::scene_host::backdrop_shell_mesh(&first, second);

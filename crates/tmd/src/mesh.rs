@@ -277,7 +277,7 @@ impl ColorMesh {
     }
 }
 
-pub(crate) fn compute_smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
+pub fn compute_smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
     let mut out = Vec::new();
     smooth_normals_into(positions, indices, &mut NormalBins::default(), &mut out);
     out
