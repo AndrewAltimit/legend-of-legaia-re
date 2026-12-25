@@ -1370,7 +1370,8 @@ impl World {
             == Some(929);
         if mule && matches!(self.casting.module_phase, 1 | 2) && self.battle_sm_pass_due_next_tick()
         {
-            self.casting.module_cam.land_mule_cut();
+            let step = self.battle_frame_step();
+            self.casting.module_cam.land_mule_cut(step);
         }
     }
 

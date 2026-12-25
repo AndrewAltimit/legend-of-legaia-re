@@ -2049,19 +2049,25 @@ fn rolling_flare_seats_none_of_its_cells_records() {
     assert!(!capture_arm_spawns_for(950, 0, 0xAB).is_empty());
 }
 
-/// Arm 0's cut lands over the push of Mule's first arm-1 pass and no other.
+/// Arm 0's cut lands over the push of Mule's first arm-1 pass at step `1`, and
+/// over none at a longer one, where it dies on arm 0's own pass.
 #[test]
-fn mule_first_anchor_push_is_lost_to_the_cut() {
-    let mut st = ModuleCamState::default();
-    // Arm 0's own pass closes, which pushed nothing.
-    st.land_mule_cut();
-    let mut seen = Vec::new();
-    for _ in 0..4 {
-        st.ramp += 4;
-        st.land_mule_cut();
-        seen.push(st.ramp);
-    }
-    assert_eq!(seen, [0, 4, 8, 12]);
+fn mule_first_anchor_push_is_lost_to_the_cut_at_step_one() {
+    let anchors = |step: u8| {
+        let mut st = ModuleCamState::default();
+        // Arm 0's own pass closes, which pushed nothing.
+        st.land_mule_cut(step);
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            st.ramp += 4 * i32::from(step);
+            st.land_mule_cut(step);
+            seen.push(st.ramp);
+        }
+        seen
+    };
+    assert_eq!(anchors(1), [0, 4, 8, 12]);
+    assert_eq!(anchors(2), [8, 16, 24, 32]);
+    assert_eq!(anchors(3), [12, 24, 36, 48]);
 }
 
 #[test]
