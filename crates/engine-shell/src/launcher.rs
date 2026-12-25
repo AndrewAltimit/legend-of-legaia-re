@@ -2076,17 +2076,29 @@ pub fn set_aside_games() -> Vec<(PathBuf, String, String)> {
         .collect()
 }
 
-/// An ironman run's party fell: its set-aside copies, and the one a quit
-/// kept, go with its saves.
+/// An ironman run's party fell: every copy of the run in the working
+/// directory goes with its saves, the running game's own included, on disk
+/// and as the panic hook holds it. From then on a game that is killed
+/// before the title comes back leaves nothing to resume.
 pub fn erase_set_aside_run(run_id: u64) {
+    // A save outside an ironman run reads as run 0.
+    if run_id == 0 {
+        return;
+    }
+    let of_the_run = |bytes: &[u8]| {
+        legaia_save::SaveFile::parse_with_resume(bytes).is_ok_and(|(sf, _)| {
+            legaia_engine_menu_runtime::card_write::ironman_run_id(&sf) == run_id
+        })
+    };
+    if let Ok(mut held) = CRASH_COPY.lock()
+        && held.as_deref().is_some_and(of_the_run)
+    {
+        *held = None;
+    }
     let mut files = set_aside_files(Path::new(""));
-    files.push(PathBuf::from(LEFT_OFF_SAVE));
+    files.extend([INTERRUPTED_SAVE, LEFT_OFF_SAVE].map(PathBuf::from));
     for p in files {
-        let run = std::fs::read(&p)
-            .ok()
-            .and_then(|b| legaia_save::SaveFile::parse_with_resume(&b).ok())
-            .map(|(sf, _)| legaia_engine_menu_runtime::card_write::ironman_run_id(&sf));
-        if run == Some(run_id) {
+        if std::fs::read(&p).is_ok_and(|b| of_the_run(&b)) {
             let _ = std::fs::remove_file(&p);
         }
     }
@@ -4143,6 +4155,84 @@ mod tests {
         let kept = set_aside_files(dir.path());
         assert_eq!(kept.len(), 1);
         assert_eq!(inspect_session(&kept[0]).as_deref(), Ok("map01"));
+    }
+
+    /// The child half of the test below, in a folder of its own: the crash
+    /// copy is one per process and goes to the working directory.
+    #[test]
+    fn fallen_run_child() {
+        use super::*;
+        if std::env::var_os(FALLEN_RUN_CHILD).is_none() {
+            return;
+        }
+        let game = |run_id: u64| {
+            let mut sf = legaia_save::SaveFile::default();
+            if run_id != 0 {
+                let run = legaia_engine_run_rules::save::RunSave {
+                    run_id,
+                    ..Default::default()
+                };
+                sf.ext_v2.run_rules = run.encode();
+            }
+            let bytes = sf.write_with_resume(&legaia_save::SaveResume {
+                scene: "town01".into(),
+                ..Default::default()
+            });
+            let (back, _) = legaia_save::SaveFile::parse_with_resume(&bytes).unwrap();
+            assert_eq!(
+                legaia_engine_menu_runtime::card_write::ironman_run_id(&back),
+                run_id
+            );
+            bytes
+        };
+        let there = |name: &str| Path::new(name).exists();
+        // The party of run 7 falls while the launcher's folder also holds
+        // another run and a game without the rule.
+        std::fs::write("interrupted-1.lgsf", game(7)).unwrap();
+        std::fs::write("interrupted-2.lgsf", game(8)).unwrap();
+        std::fs::write("interrupted-3.lgsf", game(0)).unwrap();
+        std::fs::write(LEFT_OFF_SAVE, game(7)).unwrap();
+        publish_crash_copy(Some(game(7)));
+        assert!(there(INTERRUPTED_SAVE));
+        erase_set_aside_run(7);
+        // The process may be killed from here on, or panic.
+        assert!(!there(INTERRUPTED_SAVE), "the fallen run is offered again");
+        write_crash_copy();
+        assert!(!there(INTERRUPTED_SAVE), "a panic wrote the fallen run");
+        assert!(!there("interrupted-1.lgsf") && !there(LEFT_OFF_SAVE));
+        assert!(there("interrupted-2.lgsf") && there("interrupted-3.lgsf"));
+        // Another run's copies stay, held and on disk; so do those of a
+        // game without the rule, whatever is asked.
+        for (kept, fell) in [(8, 7), (0, 7), (0, 0)] {
+            std::fs::write(LEFT_OFF_SAVE, game(kept)).unwrap();
+            publish_crash_copy(Some(game(kept)));
+            erase_set_aside_run(fell);
+            assert!(there(INTERRUPTED_SAVE) && there(LEFT_OFF_SAVE));
+            std::fs::remove_file(INTERRUPTED_SAVE).unwrap();
+            write_crash_copy();
+            assert_eq!(std::fs::read(INTERRUPTED_SAVE).unwrap(), game(kept));
+        }
+        std::fs::write("done", "").unwrap();
+    }
+
+    const FALLEN_RUN_CHILD: &str = "LEGAIA_FALLEN_RUN_CHILD";
+
+    /// Once an ironman run's party fell nothing of it is left to resume,
+    /// even if the game is killed before the title comes back.
+    #[test]
+    fn a_fallen_run_leaves_no_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "launcher::tests::fallen_run_child"])
+            .env(FALLEN_RUN_CHILD, "1")
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success() && dir.path().join("done").exists(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
     }
 
     /// Every file the game keeps on its own account, written the way it
