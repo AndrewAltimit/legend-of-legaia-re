@@ -16,6 +16,10 @@ impl LegaiaRuntime {
     /// Returns the same JSON as [`Self::state_json`]. Throws when the disc isn't
     /// loaded or the label is unknown.
     pub fn enter_field(&mut self, name: &str) -> Result<String, JsValue> {
+        // The scene list is up beside an open pause menu, which would stay on
+        // over the picked scene and hold its music. (The native Scenes page
+        // opens over the field alone.)
+        self.play_menu_close();
         self.enter_field_core(name, false)
             .map_err(|e| JsValue::from_str(&e))
     }

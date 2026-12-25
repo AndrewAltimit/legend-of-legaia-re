@@ -1,4 +1,4 @@
-//! The scene list over a live minigame, and where a pick seats the party.
+//! The scene list over a live minigame or the pause menu, and where a pick seats the party.
 //! Disc-gated: skipped when `LEGAIA_DISC_BIN` is unset.
 
 #![cfg(not(target_arch = "wasm32"))]
@@ -59,6 +59,28 @@ fn a_scene_picked_in_a_minigame_leaves_it() {
             "minigame {sub}: caption"
         );
     }
+}
+
+/// A scene picked over the open pause menu comes up without it, and runs.
+#[test]
+fn a_scene_picked_over_the_pause_menu_closes_it() {
+    let Some(mut rt) = loaded_runtime() else {
+        eprintln!("LEGAIA_DISC_BIN unset - skipping");
+        return;
+    };
+    rt.enter_field("town01").expect("town01");
+    for _ in 0..120 {
+        rt.tick_frame().expect("tick");
+    }
+    rt.play_menu_open();
+    assert!(rt.play_menu_is_open(), "the menu opens in town01");
+    rt.enter_field("map01").expect("map01");
+    assert!(!rt.play_menu_is_open(), "the menu is still up");
+    rt.tick_frame().expect("tick");
+    assert_eq!(
+        rt.debug_session().unwrap().host.world.mode,
+        legaia_engine_mode::mode::SceneMode::WorldMap
+    );
 }
 
 /// A scene no door seats the party in takes the engine's own seat, cold or
