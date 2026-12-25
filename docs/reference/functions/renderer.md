@@ -87,7 +87,7 @@ Functions that build and submit GPU primitives, play ANM animation and draw dial
 | `80049348` | Battle **arts after-image (motion-trail) renderer**. `(node)`. Walks the actor's 31-deep history rings (positions `+0x4C`, anim cursors `+0x17A`, staged anim ids `+0x1FB`, anim contexts `+0x234` - shifted per frame by `FUN_80047430`) at a stride derived from the anim-rate byte `actor+0x21D`; for each history entry whose staged id byte is `> 0x10` (party: the dynamic-art slot-`0x11` clips; enemies: `0x10 + attach_key` specials) it draws a darkened translucent ghost via `FUN_80048A08` (prim word `\| 0x85000000`, RGB `− 0x101010`), re-running the equipment-variant swap `FUN_8004CCD4` with the ghost's historical cursor + entry first. Per-character trail tint from `DAT_80076908` (party) / `DAT_80076914`. `80049348.txt`. |
 | `8004A908` | NTSC/PAL-adaptive color dithering + brightness mixer for OT primitives. Reads `_DAT_80078D4C` mode flag. |
 | `80046978` | Palette fade / tint engine. Reads RGB components, applies global brightness from `_DAT_1F800393`. |
-| `8004695C` | Initiates a color-fade operation: writes RGBA into `gp[+0x9D0]`, sets active-flag at `gp[+0x9D4]`. Mode byte at `_DAT_8007B6CC`. |
+| `8004695C` | Initiates a color-fade operation: writes RGBA into `gp[+0x9D0]`, sets active-flag at `gp[+0x9D4]`, zeroes the background-clear gate `_DAT_8007B6CC`. |
 | `8005724C` | OT primitive initializer for sprite rectangle - pos / size / color / clip. Calls `FUN_800608E0` for display config and `FUN_80057FEC` for palette query. |
 | `80059568` / `80059634` / `80059700` | OT coordinate packer trio for textured / textured-variant / opaque sprite primitives. Display-mode-aware mask + shift, COP2 tag bytes `0xE3` / `0xE4` / `0xE5`. |
 | `800198E0` | **TIM-upload helper.** Consumes either a custom Legaia sprite descriptor (magic `0x11`, single LoadImage call) OR a real PSX TIM (flags bit 3 = "has CLUT", two LoadImage calls - one for CLUT, one for pixels). Dispatches to `FUN_800583C8` for each block. Optional alpha-bit ORing (`*entry \|= 0x8000`) per CLUT entry when `_DAT_8007B998 != 0`. Confirmed in `ghidra/scripts/funcs/800198e0.txt`. |
@@ -202,7 +202,8 @@ packets are linked into the same layer via `FUN_8003D2C4`; the draw-mode one
 is added second and so is walked first.
 
 The armed-wash pair reaches the same emitter: `FUN_8004695C(rgb)` only sets
-`gp+0x9D4 = 1` / `gp+0x9D0 = rgb` (and clears `_DAT_8007B6CC`), and the drain
+`gp+0x9D4 = 1` / `gp+0x9D0 = rgb` (and clears `_DAT_8007B6CC`, `gp+0x3B4`, which
+the frame flip tests at `0x80016F9C` before it clears the background), and the drain
 `FUN_80046978` scales each channel by the scratchpad brightness byte at
 `0x1F800393`, clamps to `0xFF`, clears the armed flag - one-shot per arm - and
 calls `FUN_80024EE4(otlen - 1, 2, rgb)`: farthest bucket, subtractive.

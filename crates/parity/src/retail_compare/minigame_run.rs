@@ -898,6 +898,71 @@ fn departure_scene(
 /// re-engage of P1[51..=56]): a raised one parks the floor's track.
 const CASINO_SEAT_LATCHES: [u16; 3] = [0x4B6, 0x4B7, 0x4B8];
 
+/// The six casino cabinets' seat flags with the partition-1 record each one's
+/// seat pass belongs to (`koin1` P1[0] `+0x12D..+0x175`, docs/subsystems/
+/// minigame-baka-fighter.md "The seat and the return pass").
+const CASINO_SEATS: [(u16, usize); 6] = [
+    (0x433, 51),
+    (0x434, 52),
+    (0x435, 53),
+    (0x4B6, 54),
+    (0x4B7, 55),
+    (0x4B8, 56),
+];
+
+/// Harness seat: the cabinet's record stands where its own pass left it.
+///
+/// A film enters the minigame by the warp and not through the seat, so nothing
+/// has run the record up to its door warp. On retail the pass ended on the
+/// `21` behind that warp, and the system script's engagement at the return
+/// resumes there: the wash clears and the player stands up. A record still at
+/// its head sits down, pays and enters the cabinet a second time.
+/// The offset is the disc's own script, not a word fitted to the film.
+fn park_casino_seats(
+    world: &mut legaia_engine_core::world::World,
+    seats: &[(u16, usize)],
+    sub_id: u8,
+) {
+    let Some(man) = world.field_vm.channels_man.clone() else {
+        return;
+    };
+    let Ok(man_file) = legaia_scene_formats::man_section::parse(&man) else {
+        return;
+    };
+    for &(flag, record) in seats {
+        world.system_flag_set(flag);
+        let Some((start, _, len)) = legaia_engine_field::man_field_scripts::partition_record_span(
+            &man_file, &man, 1, record,
+        ) else {
+            continue;
+        };
+        let body = &man[start..start + len];
+        let warp = [0x3E, 100 + sub_id];
+        let Some(at) =
+            (0..len.saturating_sub(6)).find(|&p| body[p..p + 2] == warp && body[p + 6] == 0x21)
+        else {
+            continue;
+        };
+        if let Some(c) = world
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| !c.object_bind && c.placement_index == record)
+        {
+            c.pc = at + 7;
+        }
+        // The seat pass turned the player to the cabinet (`B8 F8 8<d> <n>`,
+        // a compass sector), and the return hands that heading on.
+        if let Some(turn) = body[..at]
+            .windows(3)
+            .rfind(|w| w[..2] == [0xB8, 0xF8])
+            .map(|w| w[2])
+        {
+            world.seed_player_heading(i16::from(turn & 7) * 0x200);
+        }
+    }
+}
+
 /// The dance hall's sign-up latches (`koin3` P1[0] `+0x16D..0x185`, the
 /// `75 9B` / `75 9C` tests ahead of the `0x35` park and the `44 56` / `44 57`
 /// spawns): the sign-up raises one before the warp, and an entry that reads
@@ -991,6 +1056,17 @@ fn run_engine_minigame(
         Vec::new()
     };
     super::save_flags::clear_system_flags(&mut save, &seat_latches);
+    let seats: Vec<(u16, usize)> = if film.is_some() && departure == "koin1" {
+        CASINO_SEATS
+            .into_iter()
+            .filter(|&(f, _)| super::save_flags::system_flag_held(&save, f))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    for (flag, _) in &seats {
+        super::save_flags::clear_system_flags(&mut save, &[*flag]);
+    }
     // The state's own "first scene since boot" bit, not the seed's card load's.
     let first_scene = super::save_flags::system_flag_held(
         &save,
@@ -1132,6 +1208,7 @@ fn run_engine_minigame(
             }
         }
     }
+    park_casino_seats(&mut session.host.world, &seats, sub.sub_id());
     if let Some(film) = film
         && !super::film_window::hand_over_minigame(&mut session, film, &mg, retail)
     {

@@ -69,6 +69,9 @@ impl BakaFight {
         let chosen = [self.f[0].chosen, self.f[1].chosen];
         let mut out = Vec::new();
         self.afterimages.retain_mut(|a| {
+            if std::mem::take(&mut a.waits) {
+                return true;
+            }
             let clip = strike
                 .and_then(|st| st[a.owner].clips[ACTION_SPECIAL])
                 .map(|c| (c.n, c.frames));

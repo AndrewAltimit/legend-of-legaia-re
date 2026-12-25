@@ -118,6 +118,10 @@ pub struct BakaFight {
     pub(super) cabinet: crate::baka_cabinet::BakaCabinet,
     /// The cabinet frame the last tick produced.
     pub(super) cabinet_frame: crate::baka_cabinet::CabinetFrame,
+    /// The picture the exit state fades: the cabinet's cells as the last frame
+    /// ahead of it drew them, and the subtraction each of retail's two display
+    /// buffers has taken so far (`hold_exit_picture`).
+    pub(super) exit_hold: Option<(Vec<crate::baka_cabinet::SheetCell>, [u32; 2])>,
     /// The cabinet's live fade actors.
     pub(super) fades: Vec<legaia_engine_system::fade::FadeState>,
     /// The roster + action tables the fight was built from, kept so the
@@ -321,6 +325,7 @@ impl BakaFight {
                 c
             },
             // Born in the duel state, whose frames draw the arena.
+            exit_hold: None,
             cabinet_frame: crate::baka_cabinet::CabinetFrame {
                 draw_arena: true,
                 ..Default::default()

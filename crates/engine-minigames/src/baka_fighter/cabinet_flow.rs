@@ -122,8 +122,10 @@ impl BakaFight {
             xa_in_flight: self.pacer.xa_in_flight(),
         };
         let ran = self.cabinet.state();
-        self.cabinet_frame = self.cabinet.tick(&input);
+        let shown_cells = self.cabinet_cells();
+        let shown = std::mem::replace(&mut self.cabinet_frame, self.cabinet.tick(&input));
         self.cabinet_frame.widgets.extend(tally_cells);
+        self.hold_exit_picture(shown, shown_cells);
         // The two arms that store the frame-step floor `_DAT_8007B9D8`: the
         // secret tally `0x6D` stores `4` on every frame it runs
         // (`0x801D0FA0..0x801D0FAC`), the opponent install `0x1E` stores `1`
@@ -279,11 +281,49 @@ impl BakaFight {
             .and_then(|h| h[0])
     }
 
+    /// Keep the last picture on screen through the exit state.
+    ///
+    /// From the frame an arm stores `0x1F4` the epilogue draws nothing and
+    /// zeroes `_DAT_8007B6CC` (`0x801D1F80..0x801D1F94`), the word that has the
+    /// frame flip put its background clear at the head of the draw list
+    /// (`0x80016F9C..0x80016FA8`). Neither display buffer is cleared or redrawn
+    /// again, so the picture stands and the exit's subtractive quad darkens it
+    /// a little more every frame: each buffer takes every other frame's level,
+    /// in the GPU's five bits, on top of what it already lost.
+    ///
+    /// PORT: FUN_801cf388 (`0x801D1F80..0x801D1F94`)
+    fn hold_exit_picture(
+        &mut self,
+        shown: crate::baka_cabinet::CabinetFrame,
+        shown_cells: Vec<crate::baka_cabinet::SheetCell>,
+    ) {
+        if self.cabinet.state() != crate::baka_cabinet::ST_EXIT {
+            self.exit_hold = None;
+            return;
+        }
+        let (_, taken) = self.exit_hold.get_or_insert((shown_cells, [0; 2]));
+        let frame = &mut self.cabinet_frame;
+        frame.draw_arena = shown.draw_arena;
+        frame.hud = shown.hud;
+        frame.blackouts = shown.blackouts;
+        frame.wipe = shown.wipe;
+        frame.clear_fade = shown.clear_fade;
+        frame.wash = shown.wash;
+        if let Some(level) = frame.exit_fade {
+            taken.swap(0, 1);
+            taken[0] = (taken[0] + u32::from(level & 0xF8)).min(0xFF);
+            frame.exit_fade = Some(taken[0] as u8);
+        }
+    }
+
     /// The cabinet's own widget draws this frame - the attract prompt, the
     /// "PLAYER SELECT" banner, the "NEXT GAME / PAY OUT" sheet and the
     /// all-clear captions - as one
     /// list every host draws the same way.
     pub fn cabinet_cells(&self) -> Vec<crate::baka_cabinet::SheetCell> {
+        if let Some((cells, _)) = &self.exit_hold {
+            return cells.clone();
+        }
         let mut out = self.cabinet_frame.widgets.clone();
         if let Some(sheet) = self.cabinet.choice_sheet() {
             out.extend_from_slice(&sheet);

@@ -423,6 +423,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   <p>Before every round, state <code>0x38</code> flashes the &ldquo;FIGHT!&rdquo; card at the screen centre with its announcer line, fading in over 32 steps and out over the next 16. The ROUND banner and the round-result banners are under <a href="minigame-baka-fighter-presentation.html#duel-hud">HUD and banners</a>.</p>
   <h3>NEXT GAME / PAY OUT</h3>
   <p>After a won match and its tally, a two-way menu offers NEXT GAME (fight the next rung, with the pot at stake) or PAY OUT (bank the pot and leave). The pot shows under it as a GET COIN readout. The menu&rsquo;s cursor wraps both ways, and the menu disappears one frame after NEXT GAME is chosen.</p>
+  <p>On the way out the last picture stays up while it fades to black. The game stops clearing the screen for this one state, so each frame darkens what is already there and the fade speeds up as it goes.</p>
   <h3>Pause menu</h3>
   <p>Select or Triangle in the duel opens a three-row menu (Continue, Quit, How to Play), with a help panel behind its last row. While it is open the round state machine does nothing, so no attack is started or resolved and the duel HUD is hidden. Animation clips keep playing.</p>
   <p>All three hosts (the two play hosts and the site&rsquo;s minigames page) draw the same menu, and only if the disc&rsquo;s text is loaded.</p>

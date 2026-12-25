@@ -261,6 +261,10 @@ State `0x38` draws the "FIGHT!" card (widget `4` at `(0xA0, 0x78)`) twice each f
 The "NEXT GAME / PAY OUT" sheet is drawn inside state `0x68`'s arm after the cursor step and before the confirm, so it is absent on the frame the state is entered and present on the confirm frame (`BakaCabinet::choice_sheet`).
 The exit state `0x1F4` fades to black on its way out: a full-screen subtractive quad on layer `0` at the exit clock times six, held to `0xFF` (`0x801D1F38..0x801D1F70`, `CabinetFrame::exit_fade`, drawn by both play hosts through `minigame_hud`).
 
+The exit draws nothing else, and the picture it left stays up under the fade. The arm's epilogue zeroes `_DAT_8007B6CC` (`0x801D1F80..0x801D1F94`), the frame flip's background-clear gate (`gp+0x3B4`, tested at `0x80016F9C..0x80016FA8`),
+so neither display buffer is cleared or redrawn. Each frame's quad is subtracted from what its own buffer already holds: the levels add up per buffer, over every other frame, and the picture is black in about a dozen vsyncs rather than the 43 frames the level takes to reach `0xFF`.
+Port: `BakaFight` holds the last frame's draws through the state and sums the level per buffer (`cabinet_flow::hold_exit_picture`).
+
 `BakaFight` runs no rule while `baka_cabinet::front_end` holds; it steps the select camera (`baka_duel::SELECT_CAMERA`) and the lineup clock, and `BakaDuelScene` poses the lineup (`SELECT_LINEUP`, the half depth cue as `SELECT_DIM_KEEP`). Every host enters here: the scene host's mode-24 arm boots the fight with `BakaFight::with_attract`, and the minigames page opens the same cabinet (`baka_start_cabinet`). The port keeps Start as its minigame escape everywhere except the attract card, whose own edge reads it.
 
 The three idle clips tick on the frame that spawns them, still on the attract card's step of `1`, so a poll of retail's cursors `+0x68` reads `8`, then `24`, `40` and on by `16` a frame of step `2`. The clip selector zeroes the cursor at the clip's end (`0x800206E4..0x8002071C`), which drops the half frame at each clip's first wrap. The port steps the lineup through the same selector (`BakaFight::step_lineup`). Grade `disassembly` + `capture`.
@@ -407,6 +411,8 @@ State `0x68` draws five widgets (`FUN_801D5ED0(x, y, widget, brightness, 0x1000)
 | `0x30` lit arrow | `(0x94, 0x20)` on NEXT GAME, `(0xAC, 0x20)` on PAY OUT | `0x80`, `0xA0` while blink bit 4 is clear |
 | `0x31` unlit arrow | the other arrow slot | `0x40` |
 | `0x2E` GET COIN | `(0x70, 0xCC)` | `0xA0` |
+
+The arrow at x `0xAC` is mirrored whichever widget it is, so the pair points outward: the arm sets the emitter's one-shot flip flag `DAT_801DBE98` ahead of it (`0x801D0C68`, `0x801D0CD0`), and `FUN_801D5ED0` reads the flag (`0x801D6178`) and clears it (`0x801D62AC`).
 
 The pot draws through the `0x10` px coin strip `FUN_801D6F44` at `(0x78, 0xCC)` off `_DAT_80084440`. The sheet is drawn only while the latch `DAT_801DBF88` is zero (`bne v1,zero` at `0x801D0BB4`), so it vanishes the frame NEXT GAME is taken. **Confirmed** (disassembly).
 
@@ -596,6 +602,9 @@ The step `actor +0x6A` is recomputed every tick as record `+0x04` times the rate
 The round SM reads the state before every damage call: a fighter-0 win needs block 0's `+0x0C == 1` (`0x801D36DC`), a fighter-1 win block 1's (`0x801D3730`), a draw either (`0x801D378C..0x801D37A4`). The damage kernel's `2` re-arms the lookup, so the special's second strike lands the same way.
 
 A **special** commit also lowers `DAT_1F80037D` to `4` (`0x801D4568`), which halves both fighters' steps for the rest of the round - the special plays in slow motion. The next round's setup restores `8`; after a match's last round the NEXT GAME / PAY OUT arm does (`0x68`, `0x801D0B94`) or the secret opponent's tally (`0x6D`, `0x801D0FB8`), so the tally runs at half rate and NEXT STAGE at full.
+
+What the opponent's special starts ticks one frame later than what the player's does. The camera glide (`FUN_80021248`) and the afterimage (`0x801D457C`) join the tail of the same pool list the fighters are on (`0x8007C34C`, appended by `FUN_80020454`), and the list walk `FUN_8002519C` reads the next node before it ticks the current one (`0x800251D8`).
+The opponent is the last node, so the walk has already read an end of list when its tick appends. Port: `exchange_rules::spawns_behind_the_walk`.
 
 Port: `engine-minigames::baka_fighter::{StrikeClock, StrikeTable, ClipHeader}`, running inside `BakaFight::tick_with_input` for every duel built from the disc tables on all three hosts. `roster_clip_headers` stages each fighter's ANM record headers off PROT 1203 and the ladder packs.
 

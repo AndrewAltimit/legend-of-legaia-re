@@ -27,6 +27,7 @@ impl BakaFight {
         if attack == BakaAttack::Special {
             self.special_latch = true;
         }
+        let waits = self.spawns_behind_the_walk(slot);
         if attack == BakaAttack::Special && self.strike.is_some() {
             // The special's camera glide (`0x801D4644..0x801D4740`): the
             // player's row of the per-fighter table, the opponent's fixed
@@ -38,6 +39,9 @@ impl BakaFight {
             };
             if let Some(r) = record {
                 self.camera.arm_glide(&r);
+                if waits {
+                    self.camera.hold_glide_a_frame();
+                }
             }
         }
         if attack == BakaAttack::Special
@@ -45,11 +49,25 @@ impl BakaFight {
         {
             self.rate_divisor = crate::baka_fighter_chrome::SPECIAL_RATE_DIVISOR;
             let speed = st[slot].speed[legaia_minigame_formats::baka_opponents::ACTION_SPECIAL];
-            self.afterimages
-                .push(crate::baka_fighter_chrome::AfterimageActor::spawn(
-                    slot, speed,
-                ));
+            let mut ghosts = crate::baka_fighter_chrome::AfterimageActor::spawn(slot, speed);
+            ghosts.waits = waits;
+            self.afterimages.push(ghosts);
         }
+    }
+
+    /// Whether an actor `slot`'s combat tick spawns misses this frame's walk.
+    ///
+    /// The fighters, the camera glide and the afterimage share the pool list
+    /// `0x8007C34C`. The allocator `FUN_80020454` links a new actor at the
+    /// tail, and the walk `FUN_8002519C` reads an actor's `next` (`lw s1,0(s1)`
+    /// at `0x800251D8`) before it runs the actor's tick. What the player spawns
+    /// is reached the same frame, past the opponent; the opponent stands last
+    /// in the list, so its own spawns run from the next frame, unless an
+    /// earlier glide or afterimage still stands behind it.
+    ///
+    /// REF: FUN_8002519C, FUN_80020454
+    fn spawns_behind_the_walk(&self, slot: usize) -> bool {
+        slot == 1 && !self.camera.moving() && self.afterimages.is_empty() && self.cameo.is_none()
     }
 
     /// Commit an attack for `slot` this exchange. Returns `false` (ignored)

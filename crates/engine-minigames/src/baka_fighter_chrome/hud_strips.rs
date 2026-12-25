@@ -94,7 +94,7 @@ pub fn hud_widget_quads(
                 c.y as i16,
                 c.brightness,
                 CELL_SIZE,
-                false,
+                c.mirror,
             ));
         }
     }
@@ -172,6 +172,7 @@ mod hud_strip_tests {
             y: 0xCC,
             brightness: 0x80,
             glyph: None,
+            mirror: false,
         }];
         let draws = [
             ChromeDraw {

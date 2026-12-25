@@ -188,6 +188,8 @@ pub struct DuelCamera {
     /// ([`Self::latch`]).
     drawn: RetailCamGlobals,
     glide: Option<CameraRelGlide>,
+    /// The live glide sits its first tick out ([`Self::hold_glide_a_frame`]).
+    glide_waits: bool,
     /// The round setup armed the spin and cabinet state `0x35` has not yet
     /// turned it past a full turn.
     sweeping: bool,
@@ -199,6 +201,7 @@ impl Default for DuelCamera {
             globals: ROUND_SETUP_CAMERA,
             drawn: ROUND_SETUP_CAMERA,
             glide: None,
+            glide_waits: false,
             sweeping: false,
         };
         c.round_setup();
@@ -284,6 +287,7 @@ impl DuelCamera {
             globals: DUEL_CAMERA,
             drawn: DUEL_CAMERA,
             glide: None,
+            glide_waits: false,
             sweeping: false,
         }
     }
@@ -317,6 +321,14 @@ impl DuelCamera {
     pub fn arm_glide(&mut self, record: &[i16; 20]) {
         let n = normalize_camera_relative_params(record, &self.globals.camera_snapshot());
         self.glide = Some(CameraRelGlide::from_normalized(&n));
+        self.glide_waits = false;
+    }
+
+    /// The glide just armed first moves on the next frame: its actor joined
+    /// the pool behind the walk that spawned it
+    /// (`BakaFight::spawns_behind_the_walk`).
+    pub fn hold_glide_a_frame(&mut self) {
+        self.glide_waits = self.glide.is_some();
     }
 
     /// One frame of the live glide. The spin is not here: it is state
@@ -324,6 +336,9 @@ impl DuelCamera {
     /// holds that state.
     pub fn tick(&mut self, frame_step: i32) {
         let dt = frame_step.max(0);
+        if std::mem::take(&mut self.glide_waits) {
+            return;
+        }
         if let Some(glide) = self.glide.as_mut() {
             let done = glide.tick(&mut self.globals, dt.min(255) as u8).finished;
             if done {

@@ -102,10 +102,41 @@ fn static_layer_light_samples(
 }
 
 impl PlayWindowApp {
-    /// Upload the pending scene's assets and bind them to the world. The
-    /// stages run in this order; each later one reads what the earlier ones
-    /// uploaded or resolved.
+    /// Upload the pending scene's assets and bind them to the world.
     pub(super) fn upload_assets(&mut self) {
+        // A film that opens inside a minigame trades its session in with the
+        // minigame already up. A play session walks to the door, so its
+        // scene's player and placements were bound in the field and stand
+        // there again at the return: the film binds them as from there.
+        #[cfg(feature = "oracles")]
+        if self.film_window.is_some()
+            && matches!(
+                self.session.host.world.mode,
+                SceneMode::Dance
+                    | SceneMode::Fishing
+                    | SceneMode::SlotMachine
+                    | SceneMode::BakaFighter
+                    | SceneMode::MuscleDome
+            )
+        {
+            let world = &mut self.session.host.world;
+            let field = if legaia_engine_scene::scene::is_world_map_scene(&world.active_scene_label)
+            {
+                SceneMode::WorldMap
+            } else {
+                SceneMode::Field
+            };
+            let up = std::mem::replace(&mut world.mode, field);
+            self.upload_scene_assets();
+            self.session.host.world.mode = up;
+            return;
+        }
+        self.upload_scene_assets();
+    }
+
+    /// [`Self::upload_assets`]'s body. The stages run in this order; each
+    /// later one reads what the earlier ones uploaded or resolved.
+    fn upload_scene_assets(&mut self) {
         let Some(res) = self.scene_res.take() else {
             return;
         };

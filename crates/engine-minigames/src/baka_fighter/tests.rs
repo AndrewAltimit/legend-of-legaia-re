@@ -677,6 +677,50 @@ fn quit_on_the_pause_menu_ends_the_visit_through_the_exit_state() {
     assert!(exited, "the exit state's fade ends the visit");
 }
 
+/// The exit draws nothing and clears nothing: the picture it left stands, and
+/// each display buffer darkens by its own frames' levels.
+#[test]
+fn the_exit_fades_the_picture_it_left() {
+    use legaia_engine_system::pad::{PACK_CROSS, PACK_DOWN, PACK_TRIANGLE};
+    let mut f = paused_ready_fight();
+    f.frame(PACK_TRIANGLE, 0x10, 0);
+    f.frame(PACK_DOWN, 0, 0);
+    f.frame(PACK_CROSS, 0, 0);
+    assert!(f.cabinet_frame().draw_arena, "the frame that leaves");
+    assert_eq!(f.cabinet_frame().exit_fade, None);
+    let mut levels = Vec::new();
+    for _ in 0..12 {
+        f.tick(1);
+        assert!(f.cabinet_frame().draw_arena);
+        levels.push(f.cabinet_frame().exit_fade.expect("fading"));
+    }
+    // The clock times six, in five bits: 0, 8, 16, 24, 24, 32, 40, 48, ...
+    assert_eq!(levels[..8], [0, 8, 16, 32, 40, 64, 80, 112]);
+    assert_eq!(levels[11], 0xF0);
+}
+
+/// The walk has read `next` before the opponent's tick spawns anything, and
+/// the opponent stands last: its special's glide and ghosts start a frame
+/// later than the player's do.
+#[test]
+fn the_opponents_special_starts_its_actors_a_frame_late() {
+    for (slot, waits) in [(0, false), (1, true)] {
+        let mut f = striking_fight(16, &[2], &[1, 3]);
+        for _ in 0..400 {
+            f.camera.tick(1);
+        }
+        f.special_cameras = vec![crate::baka_duel::OPPONENT_SPECIAL_GLIDE; 3];
+        let still = f.camera.globals();
+        f.f[slot].chosen = Some(BakaAttack::Special);
+        f.commit(slot, BakaAttack::Special);
+        assert_eq!(f.afterimages[0].waits, waits, "slot {slot}");
+        f.camera.tick(1);
+        assert_eq!(f.camera.globals() == still, waits, "slot {slot}");
+        f.camera.tick(1);
+        assert_ne!(f.camera.globals(), still, "slot {slot}");
+    }
+}
+
 #[test]
 fn without_the_disc_text_the_pause_edge_stays_shut() {
     const PACK_SELECT: u16 = 0x100;

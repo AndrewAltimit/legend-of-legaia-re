@@ -259,6 +259,14 @@ paced at step `3`: the press-to-commit edge there is marginal on retail's side,
 so a residual of one press cycle at such an exchange is not by itself a port
 defect.
 
+A film that names `koin1` runs past the cabinet into the casino. It enters the
+minigame by the warp and not from the stool, so two seats stand the casino where
+the stool's own script leaves it (`minigame_run::park_casino_seats`): the
+cabinet's record waits behind its door warp, and the player faces the cabinet.
+Both are read from the disc's script. Without them the record is still at its
+head, and the player sits down and enters the cabinet again. The route a player
+takes, from the stool and back, is `casino_seat_round_trip.rs`.
+
 <a id="the-sound-set"></a>
 
 ## The sound set
