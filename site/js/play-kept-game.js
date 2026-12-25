@@ -13,6 +13,8 @@
  * Only a game the player started or loaded is kept: a scene from the picker
  * is not one. Leaving for the title by choice forgets the copy. Another game
  * started over an unanswered one moves that one to the saves list first.
+ * When an ironman run's party falls, the copies of that run go, here and in
+ * the saves list, as its card saves do.
  *
  * Global API (`window.LegaiaKeptGame`):
  *   install({ el, runtime, describe, resume }) -> {
@@ -25,7 +27,8 @@
  *                  what a rebuilt engine goes on from
  *   }
  *   `runtime()` answers the engine or null, `describe(bytes)` the copy's
- *   `{ place, scene, party, money }`, `resume(bytes)` lands it.
+ *   `{ place, scene, party, money, run }`, `resume(bytes, landed)` lands it
+ *   and calls `landed()` once its game runs.
  *
  * Classic script. Requires legaia-saves.js first. */
 (function () {
@@ -35,6 +38,7 @@
    * re-draw the saves bar. */
   const KEY = 'legaia.saves.v1.interrupted';
   const EVERY_MS = 20000;
+  const ASIDE = 'Interrupted game';
 
   function read() {
     try {
@@ -61,14 +65,35 @@
       const kept = read();
       if (!kept) return true;
       const id = LegaiaSaves.putSession({
-        kind: 'lgsf', name: 'Interrupted game', scene: kept.scene, location: kept.place,
+        kind: 'lgsf', name: ASIDE, scene: kept.scene, location: kept.place,
         party: kept.party, money: kept.money,
       }, LegaiaSaves.b64decode(kept.data));
       return !!id;
     };
 
+    /* The ironman run whose party fell last: gone from here too, before the
+     * title comes up, so that closing the tab does not bring it back. */
+    let erased = '';
+    const eraseFallen = (rt) => {
+      let run = '';
+      try { run = rt.play_fallen_run(); } catch (e) { return; }
+      if (!run || run === erased) return;
+      const isOfRun = (bytes) => {
+        try { return describe(bytes).run === run; } catch (e) { return false; }
+      };
+      const kept = read();
+      if (kept && isOfRun(LegaiaSaves.b64decode(kept.data))) clear();
+      for (const s of LegaiaSaves.listSessions()) {
+        if (s.kind !== 'lgsf' || s.name !== ASIDE) continue;
+        const stored = LegaiaSaves.getSession(s.id);
+        if (stored && isOfRun(stored.bytes)) LegaiaSaves.deleteSession(s.id);
+      }
+      erased = run;
+    };
+
     const take = () => {
       const rt = runtime();
+      if (rt) eraseFallen(rt);
       if (!keeping || !rt || typeof rt.play_interrupted_copy !== 'function') return;
       let bytes;
       /* A trapped engine keeps the last copy. */
@@ -106,8 +131,8 @@
         el.append(text,
           button('Continue it', 'Go on from the last copy this browser kept of it', () => {
             hide();
-            ours = true;
-            resume(LegaiaSaves.b64decode(kept.data));
+            /* Still the only copy of that game until it runs again. */
+            resume(LegaiaSaves.b64decode(kept.data), () => { ours = true; });
           }),
           button('Discard', 'Delete the kept copy. Saves on the memory card are not touched.', () => {
             clear();
@@ -119,6 +144,8 @@
       pause() { keeping = false; },
       forget() {
         keeping = false;
+        const rt = runtime();
+        if (rt) eraseFallen(rt);
         if (ours) clear();
         ours = false;
       },

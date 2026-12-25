@@ -1822,7 +1822,12 @@ The page asks every twenty seconds, when the tab is hidden and on `pagehide`,
 and stores the bytes under `legaia.saves.v1.interrupted`. Only a game that was
 started or loaded is kept, not a scene opened from the picker. The title card
 offers a stored copy; *Back to title* and a party wipe forget it; another game
-started over an unanswered copy moves it to the saves list first.
+started over an unanswered copy moves it to the saves list first. A copy that
+is continued counts as unanswered until its game runs.
+
+When an ironman run's party falls, the engine names the run
+(`play_fallen_run`) and the page deletes the stored copy and the set-aside
+copies of that run, as the card saves of the run are erased.
 
 The recovery from an engine trap uses the same copy. The rebuilt engine loads
 it, so the game goes back a few seconds instead of losing its party. After a

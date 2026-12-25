@@ -288,7 +288,8 @@
   <p>A phone&rsquo;s browser drops a tab in the background without asking, so the page keeps a copy of the running game (<code>play-kept-game.js</code>), as the desktop keeps <code>interrupted.lgsf</code>. The engine takes the copy (<code>play_interrupted_copy</code>) on the field or the world map, outside a fight, a script, a movie or an online room. The page asks for one every twenty seconds, when the tab is hidden and on <code>pagehide</code>, and stores it in the browser beside the saves.</p>
   <ul class="bullets">
     <li>Only a game that was started or loaded is kept, not a scene opened from the picker.</li>
-    <li>The title screen offers the copy. <em>Back to title</em> and a party wipe forget it, and starting another game over an unanswered copy moves it to the saves list first.</li>
+    <li>The title screen offers the copy. <em>Back to title</em> and a party wipe forget it, and starting another game over an unanswered copy moves it to the saves list first. A copy that is continued counts as unanswered until its game runs.</li>
+    <li>When an ironman run&rsquo;s party falls, the page deletes its copies of that run (<code>play_fallen_run</code>), as the run&rsquo;s card saves are erased.</li>
     <li>After an engine trap (a crash inside the WebAssembly module) the page rebuilds the engine and loads the same copy, so the game goes back a few seconds. After a third trap in a row only the scene comes back.</li>
   </ul>
   <p id="lost-graphics-context">A browser can also take the WebGL context away, from a background tab or after a graphics driver reset. The page stops the view on <code>webglcontextlost</code>. On <code>webglcontextrestored</code> it builds a new view on the same canvas and uploads the scene again from the engine, which lost nothing (<code>PlayView::continueFrom</code>). A fight comes back in the turn it was in.</p>

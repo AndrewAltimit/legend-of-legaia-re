@@ -2015,14 +2015,14 @@ div.play-vis-head { cursor: default; }
       runtime: () => runtime,
       describe: (bytes) => {
         const sum = JSON.parse(wasm.save_summary_json(bytes));
-        return { place: sum.location || '', scene: sum.scene || '', party: sum.party || [], money: sum.money };
+        return { place: sum.location || '', scene: sum.scene || '', party: sum.party || [], money: sum.money, run: sum.run || '' };
       },
-      resume: (bytes) => {
+      resume: (bytes, landed) => {
         try { runtime.import_save(bytes); } catch (err) {
           saveMsg(`The kept game did not load: ${err.message || err}`, true);
           return;
         }
-        resumeLoadedSave();
+        resumeLoadedSave(landed);
       },
     });
 
@@ -2869,8 +2869,9 @@ div.play-vis-head { cursor: default; }
     return enterWith(label, (v) => v.enter(label), { place: (row && row.display) || '' });
   }
 
-  /* Land the save a Load / import parked in the engine. */
-  function resumeLoadedSave() {
+  /* Land the save a Load / import parked in the engine; `landed` runs once
+   * its game does. */
+  function resumeLoadedSave(landed) {
     if (!runtime) return;
     /* A save imported from the bar while the boot title is still up replaces
      * that New Game. (The title's own Continue finishes the title first, so
@@ -2883,6 +2884,7 @@ div.play-vis-head { cursor: default; }
       if (r.landing === 'nowhere') throw new Error('no scene could be entered for this save');
       return r.state;
     }, { place, steps: (v) => v.resumeSteps(), reason: 'The scene of this save did not load.' }), () => {
+      if (landed) landed();
       if (keptGame) keptGame.begin();
       expansionRefresh();
     });

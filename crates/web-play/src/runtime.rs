@@ -340,6 +340,9 @@ pub struct LegaiaRuntime {
     /// ([`Self::card_take_written`]). Distinct from the card's own `dirty`
     /// bit, which means "not exported to the emulator yet".
     pub(crate) cards_written: [bool; crate::cards::CARD_SLOTS],
+    /// The ironman run whose party fell last (`0` for none): the page erases
+    /// the copies it kept of it ([`Self::play_fallen_run`]).
+    pub(crate) fallen_run: u64,
     /// The page stores each written card and answers with
     /// [`Self::card_store_result`] before the save screen reports the Save
     /// ([`Self::card_store_handshake`]). Off for a host that never answers -
@@ -633,6 +636,7 @@ impl LegaiaRuntime {
             menu_glyph_atlas: None,
             cards: [const { None }; crate::cards::CARD_SLOTS],
             cards_written: [false; crate::cards::CARD_SLOTS],
+            fallen_run: 0,
             card_store_handshake: false,
             fishing_banners: Default::default(),
             fishing_banner_draws: Vec::new(),
