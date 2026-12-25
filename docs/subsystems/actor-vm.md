@@ -315,6 +315,14 @@ Diffing the actor pool (`0x801C9594..0x801C9F7F`, 0x60-byte stride per anim slot
 1. **The actor VM is not a consumer of `actor[+0x4C]`.** `FUN_801D6628` walks an *external* 4-byte-stride program passed in as its argument and addresses windows by the instruction's id byte. VDF-spawned actors are driven by the vertex-pool render pipeline (`actor[+0x90]`); nothing ticks their `+0x4C` body bytes as opcodes, so no PC-bootstrap entry exists or is needed.
 2. **`Actor::spawn_record` in `legaia_engine_core` is a retention slot.** It mirrors the retail `actor[+0x4C] = VDF_body_ptr` write and keeps the bytes available for inspection. The consumer that matters is the per-actor vertex-pool allocator (the mirror of `FUN_801D77F4`'s second pass), which the host hook implements. One detail of that allocator is open: the first pass advances a 12-byte cursor while the second advances `vertex_count * 8`.
 
+### The pool covers both halves of a mesh
+
+The per-frame morph `FUN_8001C604` writes one vertex pool, and the mesh's
+textured and untextured primitives both index it. A host that splits a mesh by
+primitive kind re-packs both halves under the morph; the native window does so
+in `prop_animation::build_morphed_slot_mesh`. `urudre2`'s flower pot is a mixed
+mesh of this kind: its untextured bowl folds away while the pot opens.
+
 ### VDF body layout
 
 `FUN_801D77F4`'s walker reads `*body = record_count`, then steps 12-byte records starting 4 bytes in, each beginning `[u32 group_idx]`. A live body at `0x8011A2FC` reads:

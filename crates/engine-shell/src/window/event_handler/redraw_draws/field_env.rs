@@ -285,7 +285,9 @@ impl<'m> DrawCtx<'_, 'm> {
                 ) {
                     continue;
                 }
-                if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
+                let mesh = (store.field_morph_color_live.get(mesh_idx))
+                    .or_else(|| store.color_meshes.get(*mesh_idx));
+                if let Some(mesh) = mesh {
                     color_order_marks.push((
                         color_draws.len(),
                         record_order(app.field_terrain_color_cell_keys.get(di)) + DRAW_ORDER_CELL,
@@ -762,7 +764,17 @@ impl<'m> DrawCtx<'_, 'm> {
                     },
                     None => *mesh_idx,
                 };
-                if let Some(mesh) = store.color_meshes.get(color_idx) {
+                // The morph of the textured half's draw, on this half.
+                let own_morph = (app.field_placement_color_records.get(di))
+                    .copied()
+                    .flatten()
+                    .and_then(|r| u16::try_from(r).ok())
+                    .and_then(|r| store.field_morph_color_obj.get(&(r, color_idx)))
+                    .and_then(|sig| store.field_morph_color_sig.get(&(color_idx, *sig)));
+                let mesh = own_morph
+                    .or_else(|| store.field_morph_color_live.get(&color_idx))
+                    .or_else(|| store.color_meshes.get(color_idx));
+                if let Some(mesh) = mesh {
                     if let Some(c) = object_key(record).and_then(|k| effect_clip(k, model)) {
                         color_clip_marks.push((color_draws.len(), c));
                     }

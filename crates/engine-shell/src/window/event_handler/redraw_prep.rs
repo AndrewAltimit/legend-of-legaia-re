@@ -11,7 +11,7 @@ use super::redraw_passes::CutsceneCam;
 /// them.
 pub(super) struct FramePrep {
     /// VDF vertex-morph pack meshes to re-upload this frame.
-    pub field_morph_rebuilds: Vec<(usize, legaia_tmd::mesh::VramMesh)>,
+    pub field_morph_rebuilds: Vec<field_render::prop_animation::MorphedSlotMesh>,
     /// Op-`0x4B` morphs on clip-less placed NPCs.
     pub npc_morph_rebuilds: Vec<(
         u8,

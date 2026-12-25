@@ -9,7 +9,7 @@ mod floor_wave;
 #[path = "field_render/placements.rs"]
 mod placements;
 #[path = "field_render/prop_animation.rs"]
-mod prop_animation;
+pub(in crate::window) mod prop_animation;
 #[path = "field_render/terrain.rs"]
 mod terrain;
 pub(in crate::window) use terrain::PosedLandmarkCells;

@@ -531,6 +531,9 @@ pub(super) struct PlayWindowApp {
     /// mesh substitutes this upload - the native side of the
     /// `FUN_8001C604` render substitution.
     pub(super) field_morph_live: std::collections::HashMap<usize, UploadedVramMesh>,
+    /// The untextured halves of the same morphs, keyed by `color_meshes`
+    /// index.
+    pub(super) field_morph_color_live: std::collections::HashMap<usize, UploadedColorMesh>,
     /// The scene's meshes were uploaded at rest since the last morph pass:
     /// it stages every pack slot with a live lane, not the dirty ones alone,
     /// since a held morph never marks its slot dirty again.
@@ -543,13 +546,17 @@ pub(super) struct PlayWindowApp {
     /// onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`). Rebuilt each
     /// frame (the map keeps its allocation).
     pub(super) field_morph_obj: std::collections::HashMap<(u16, usize), u64>,
+    /// `field_morph_obj` for the untextured halves (`color_meshes` index).
+    pub(super) field_morph_color_obj: std::collections::HashMap<(u16, usize), u64>,
     /// The per-object morph meshes, one per `(uploaded-mesh index, lane-set
     /// key)`: objects on equal lanes share one. Dropped once no object
     /// draws it.
     pub(super) field_morph_sig: std::collections::HashMap<(usize, u64), UploadedVramMesh>,
+    /// `field_morph_sig` for the untextured halves (`color_meshes` index).
+    pub(super) field_morph_color_sig: std::collections::HashMap<(usize, u64), UploadedColorMesh>,
     /// This frame's new per-object morph meshes, waiting for the renderer.
     /// Cleared and refilled each frame (the buffer is kept).
-    pub(super) pending_object_morphs: Vec<((usize, u64), legaia_tmd::mesh::VramMesh)>,
+    pub(super) pending_object_morphs: Vec<(u64, field_render::prop_animation::MorphedSlotMesh)>,
     /// Untextured (`F*`/`G*`) vertex-colour meshes for field props whose prims
     /// carry per-vertex colours instead of UVs (the textured VRAM-mesh path
     /// drops them). Parallel render list to `meshes`.
