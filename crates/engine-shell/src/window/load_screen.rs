@@ -216,6 +216,7 @@ impl PlayWindowApp {
         if self.load.window.holds_game() {
             // The wait is not play time.
             let _ = self.win.advance_tick(100);
+            self.score_runs_alone();
             self.session.step_carried_load();
             if self.load.painted >= PAINT_FRAMES
                 && let Some(work) = self.load.work.take()

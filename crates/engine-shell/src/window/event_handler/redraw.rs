@@ -667,6 +667,7 @@ impl PlayWindowApp {
         }
         // The time spent here is not play time.
         let _ = self.win.advance_tick(100);
+        self.score_runs_alone();
         let Some(r) = self.win.renderer.as_ref() else {
             return false;
         };

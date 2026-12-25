@@ -77,6 +77,16 @@ impl PlayWindowApp {
         ticks
     }
 
+    /// A frame of a loading screen, which runs no tick: the music on under it
+    /// neither waits for the game nor counts its distance to it. Left
+    /// following, it fell silent half a second in and what was left of the
+    /// title's track came back as the game opened.
+    pub(in crate::window) fn score_runs_alone(&self) {
+        if let Some(out) = self.session.audio.as_ref() {
+            out.let_go_of_game();
+        }
+    }
+
     /// The window got (`true`) or lost the keyboard focus.
     ///
     /// Losing focus drops every held key, as the browser page's `blur`
