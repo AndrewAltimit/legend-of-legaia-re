@@ -138,6 +138,74 @@ pub fn submode_panel_draws(
     out
 }
 
+/// The Baka Fighter pause menu and its "How to Play" panel: the rows, the
+/// pointing hand and the class-0 frame in the dialog style, as the cabinet's
+/// arms `0xBF` / `0xC0` emit them. Texts in stage pixels, sprites in surface
+/// pixels.
+///
+/// REF: FUN_801CF388 (`0x801D145C..0x801D1574`), FUN_801D6CBC, FUN_8002C69C
+pub fn baka_pause_draws(
+    inputs: &ScreenInputs<'_>,
+    surface_w: u32,
+    surface_h: u32,
+) -> ss::ShopScreenDraws {
+    let mut out = ss::ShopScreenDraws::default();
+    let Some((frame, lines)) = baka_pause_panel(inputs.world) else {
+        return out;
+    };
+    let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
+    if let Some(rects) = inputs.chrome {
+        let rect = (frame.x, frame.y, frame.w, frame.h);
+        out.sprites
+            .extend(ui::fishing::exchange::venue_panel_draws_for(
+                rects, rect, origin, scale,
+            ));
+    }
+    for l in &lines {
+        match inputs.chrome {
+            Some(rects) if l.hand => {
+                // The widget emitter `FUN_8002C488` draws the hand's cell
+                // whole, unlike the bobbing cursor primitive.
+                out.sprites.push(ui::fishing::exchange::venue_hand_draw_for(
+                    rects,
+                    (l.x, l.y),
+                    origin,
+                    scale,
+                ));
+            }
+            _ => out.texts.extend(ui::text_draws_for(
+                &inputs.font.layout(&l.text),
+                (l.x, l.y),
+                ui::MENU_TEXT_WHITE,
+            )),
+        }
+    }
+    out
+}
+
+fn baka_pause_panel(
+    world: &World,
+) -> Option<(
+    legaia_engine_minigames::baka_cabinet::PauseFrame,
+    Vec<legaia_engine_minigames::baka_cabinet::PauseLine>,
+)> {
+    world.minigames.baka_fighter.as_ref()?.pause_panel()
+}
+
+/// [`baka_pause_draws`]' window for the UI layout: a modal box about the
+/// stage's centre, as the submode panels' are.
+pub fn baka_pause_element(world: &World) -> Option<ui::ui_layout::WindowElement> {
+    let (f, _) = baka_pause_panel(world)?;
+    let home = [f.x - 8, f.y - 8, f.w + 16, f.h + 16];
+    Some(ui::ui_layout::WindowElement {
+        drawn: home,
+        home,
+        role: ui::ui_layout::WindowRole::Modal,
+        reach: None,
+        side: None,
+    })
+}
+
 /// The submode panels' windows as UI layout elements. Each stands over the
 /// field about the stage's centre and belongs to no column, which is the
 /// layout's modal window; one sliding in from the side comes from past the

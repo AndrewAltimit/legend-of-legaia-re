@@ -262,6 +262,9 @@ pub fn choice_pot_placements(pot: u32) -> Vec<(i32, i32, u8)> {
 pub struct PauseLine {
     /// Dialog-font bytes off the disc, or `>` for the cursor icon.
     pub text: Vec<u8>,
+    /// The cursor icon `FUN_8002C488(x, y, 0x4E)`, the pointing hand; its
+    /// text is what a host without the menu art shows.
+    pub hand: bool,
     pub x: i32,
     pub y: i32,
 }
@@ -320,11 +323,13 @@ pub fn pause_panel(
 ) -> Option<(PauseFrame, Vec<PauseLine>)> {
     let row = |t: &[u8], x: i32, i: i32| PauseLine {
         text: t.to_vec(),
+        hand: false,
         x,
         y: PAUSE_ROW_Y0 + PAUSE_ROW_PITCH * i,
     };
     let icon = |x: i32| PauseLine {
         text: b">".to_vec(),
+        hand: true,
         x,
         y: PAUSE_ROW_Y0 + PAUSE_ROW_PITCH * cursor,
     };
@@ -354,6 +359,7 @@ pub fn pause_panel(
                 .enumerate()
                 .map(|(i, t)| PauseLine {
                     text: t.clone(),
+                    hand: false,
                     x: HELP_PEN.0,
                     y: HELP_PEN.1 + HELP_PITCH * i as i32,
                 })

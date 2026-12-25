@@ -595,7 +595,7 @@ The step `actor +0x6A` is recomputed every tick as record `+0x04` times the rate
 
 The round SM reads the state before every damage call: a fighter-0 win needs block 0's `+0x0C == 1` (`0x801D36DC`), a fighter-1 win block 1's (`0x801D3730`), a draw either (`0x801D378C..0x801D37A4`). The damage kernel's `2` re-arms the lookup, so the special's second strike lands the same way.
 
-A **special** commit also lowers `DAT_1F80037D` to `4` (`0x801D4568`), which halves both fighters' steps for the rest of the round - the special plays in slow motion.
+A **special** commit also lowers `DAT_1F80037D` to `4` (`0x801D4568`), which halves both fighters' steps for the rest of the round - the special plays in slow motion. The next round's setup restores `8`; after a match's last round the NEXT GAME / PAY OUT arm does (`0x68`, `0x801D0B94`) or the secret opponent's tally (`0x6D`, `0x801D0FB8`), so the tally runs at half rate and NEXT STAGE at full.
 
 Port: `engine-minigames::baka_fighter::{StrikeClock, StrikeTable, ClipHeader}`, running inside `BakaFight::tick_with_input` for every duel built from the disc tables on all three hosts. `roster_clip_headers` stages each fighter's ANM record headers off PROT 1203 and the ladder packs.
 
@@ -1079,9 +1079,9 @@ Port: `engine-minigames::baka_fighter::{BakaTally, tally_drain_step}`; `BakaTall
 
 Both tables are overlay rodata. Their index spaces are what the consumers can produce: 20 `i32` combo rows and 11 `i16` health rows (`0xC80 / 0x140 = 10` is the last reachable). Neither table has a terminator.
 
-The combo input is the running maximum `DAT_801DBEC8`, which the HUD renderer latches once per frame (`if (DAT_801DBEC8 <= DAT_801DC094) DAT_801DBEC8 = DAT_801DC094;`). `DAT_801DC094` is the hits-taken array `&DAT_801DBFEC[slot * 0x2A]` at slot 1 (`0x801DBFEC + 0xA8`), so the score's combo term tracks how long a streak the player is landing. `DAT_801DBF58` is a second running-max latch fed from the same word.
+The combo input is the running maximum `DAT_801DBEC8`, which the HUD renderer latches once per frame (`if (DAT_801DBEC8 <= DAT_801DC094) DAT_801DBEC8 = DAT_801DC094;`). `DAT_801DC094` is the hits-taken array `&DAT_801DBFEC[slot * 0x2A]` at slot 1 (`0x801DBFEC + 0xA8`), so the score's combo term tracks how long a streak the player is landing. The banner state `0x36` zeroes the maximum on every frame it runs (`0x801D05C0`), so each round is paid on its own best streak. `DAT_801DBF58` is a second running-max latch fed from the same word.
 
-Port: `BakaScoreTables::from_overlay` reads both tables out of a loaded PROT 0976 image; `BakaFight::max_combo` feeds `baka_round_score` at every round end. With no tables supplied the port runs no score channel and the tally opens on the coin prize alone - a host model, since retail always has the tables resident. The full-HP bonus is an immediate in the kernel, not a table cell. See `overlay_baka_fighter_801d2a28.txt`. **Confirmed.**
+Port: `BakaScoreTables::from_overlay` reads both tables out of a loaded PROT 0976 image; `BakaFight::max_combo` feeds `baka_round_score` when a won round's hold runs out (`0x801D0678`), after the deciding special's last hits have raised the streak. With no tables supplied the port runs no score channel and the tally opens on the coin prize alone - a host model, since retail always has the tables resident. The full-HP bonus is an immediate in the kernel, not a table cell. See `overlay_baka_fighter_801d2a28.txt`. **Confirmed.**
 
 ### The pause menu (`0xBF`, `0xC0`)
 
@@ -1097,7 +1097,7 @@ No writer of `0xBE` exists, so the two-row menu is unreached. The fight is pause
 
 The help lines hold button icons as `CE nn` escapes, one of them `CE 00`, so a plain C-string read of the pool stops mid-line. Parser `baka_opponents::parse_pause_text`.
 
-Port: `baka_cabinet::pause_panel` lays both menus out and `BakaFight::pause_panel` gates them on the disc text, the edge staying shut without it. All three hosts draw that one model. The window frame is a half-black shade (`baka_strips::baka_pause_shade`, and the minigames page's canvas fill), not retail's frame sprites. The minigames page's browser font marks an icon `*`.
+Port: `baka_cabinet::pause_panel` lays both menus out and `BakaFight::pause_panel` gates them on the disc text, the edge staying shut without it. The arm that ran draws them, so the frame that opens the menu still shows the duel and the frame that closes it still shows the menu. Both play hosts draw the rows, the hand and the frame through `engine-screens::baka_pause_draws`. The minigames page has no menu art: a half-black shade (`baka_strips::baka_pause_shade`) stands in for the frame, and its browser font marks an icon `*`.
 
 ### Help panel pointer table
 

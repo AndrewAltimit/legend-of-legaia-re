@@ -371,7 +371,8 @@ impl BakaFight {
     /// REF: FUN_801CF388 (`0x801D1F78..0x801D2074`)
     fn cabinet_epilogue(&mut self, frame_step: i32) {
         use crate::baka_cabinet::{
-            ST_CHOICE, ST_CHOICE_SECRET, ST_ROUND_SETUP, ST_SELECT_SETUP, ST_TALLY_OUT,
+            ST_CHOICE, ST_CHOICE_SECRET, ST_DEV_MENU, ST_DUEL, ST_PAUSE_3, ST_ROUND_BANNER_D,
+            ST_ROUND_SETUP, ST_SELECT_SETUP, ST_TALLY_OUT,
         };
         use crate::baka_duel::MOTION_WIN;
         let (ran, st) = (self.cabinet.ran(), self.cabinet.state());
@@ -379,6 +380,19 @@ impl BakaFight {
             // State `0x0A` writes the select camera (`0x801CF8F4..0x801CF924`)
             // as it spawns the lineup; the attract arms draw no 3D at all.
             self.camera.select_screen();
+        }
+        if ran == ST_DUEL && !matches!(st, ST_DUEL | ST_PAUSE_3 | ST_DEV_MENU) {
+            self.pay_round();
+        }
+        if ran == ST_ROUND_BANNER_D {
+            // `0x801D05C0`: the round's best streak starts over ahead of the
+            // epilogue's HUD, so a round's combo bonus is its own.
+            self.max_combo = 0;
+        }
+        if ran == ST_CHOICE || ran == ST_CHOICE_SECRET {
+            // Both sheets put the rate a special lowered back
+            // (`0x801D0B94`, `0x801D0FB8`): NEXT STAGE runs at full speed.
+            self.rate_divisor = STRIKE_RATE_DIVISOR;
         }
         if ran == ST_ROUND_SETUP {
             self.round_setup();

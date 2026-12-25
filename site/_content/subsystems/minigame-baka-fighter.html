@@ -313,7 +313,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   </table>
   </div>
   <p>The rows are counted one after another, with a tick sound for every step. A row fades in once the row above it is empty, so a row of zero lets the next one appear early. A row moves a fifth of what is left per frame while more than 5 remain, half while 3 to 5 remain, and one below that. Pressing any face button moves the whole remainder at once.</p>
-  <p>The combo row reads the running maximum of the opponent&rsquo;s hits-taken counter, which the HUD stores once a frame. It is the longest streak you have landed.</p>
+  <p>The combo row reads the running maximum of the opponent&rsquo;s hits-taken counter, which the HUD stores once a frame. It is the longest streak you have landed in the round: the round banner clears it.</p>
   <p class="provenance">Tally <code>FUN_801D239C</code>, drain step <code>FUN_801D6710</code>, per-exchange accumulator <code>FUN_801D2A28</code>, combo / HP tables <code>DAT_801D70C4</code> / <code>DAT_801D711C</code> (overlay rodata, no terminators). The same drain step is linked into the <a href="minigame-muscle-dome.html">Muscle Dome</a> hub.</p>
 </section>
 

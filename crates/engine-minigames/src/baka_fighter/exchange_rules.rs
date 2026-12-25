@@ -549,34 +549,54 @@ impl BakaFight {
         if !already_credited {
             self.f[winner].round_wins += 1;
         }
-        self.accumulate_round_score(winner);
+        // The score reads the round as it stands when its hold runs out
+        // ([`Self::pay_round`]): the deciding special's later hits still
+        // raise the streak.
+        self.round_unpaid = winner == 0;
         // The result banners rise here (retail's banner tail); the next
         // round's banner is the cabinet's, from its round setup on.
         self.tick_result_banner();
         if self.f[winner].round_wins >= ROUND_WIN_TARGET {
             self.phase = MatchPhase::MatchOver(winner);
             if winner == 0 {
-                // The retail end-of-match tally screen comes up on a player
-                // win and drains the prize into gold.
-                // The first row is the match bonus the cabinet's win arm seeds
-                // (`0x801D0844..0x801D085C`), a score-channel row like the
-                // other two. The total runs on across a visit's matches.
-                if self.score_tables.is_some() {
-                    self.score_rows[0] = crate::baka_cabinet::match_bonus(self.f[1].round_wins);
-                }
-                self.tally = Some(
-                    BakaTally::new([
-                        self.score_rows[0],
-                        self.score_rows[1],
-                        self.score_rows[2],
-                        self.cfg[1].gold_reward as i32,
-                    ])
-                    .with_total(self.cabinet.high_score()),
-                );
+                self.install_tally();
             }
         } else {
             self.phase = MatchPhase::RoundOver(winner);
         }
+    }
+
+    /// The duel state's round-over arm: the round's score, once, from the
+    /// streak and HP standing on the frame the hold runs out
+    /// (`0x801D0664..0x801D0678`).
+    pub(super) fn pay_round(&mut self) {
+        if !std::mem::take(&mut self.round_unpaid) {
+            return;
+        }
+        self.accumulate_round_score();
+        if self.phase == MatchPhase::MatchOver(0) {
+            self.install_tally();
+        }
+    }
+
+    /// The retail end-of-match tally screen, which comes up on a player win
+    /// and drains the prize into gold.
+    fn install_tally(&mut self) {
+        // The first row is the match bonus the cabinet's win arm seeds
+        // (`0x801D0844..0x801D085C`), a score-channel row like the
+        // other two. The total runs on across a visit's matches.
+        if self.score_tables.is_some() {
+            self.score_rows[0] = crate::baka_cabinet::match_bonus(self.f[1].round_wins);
+        }
+        self.tally = Some(
+            BakaTally::new([
+                self.score_rows[0],
+                self.score_rows[1],
+                self.score_rows[2],
+                self.cfg[1].gold_reward as i32,
+            ])
+            .with_total(self.cabinet.high_score()),
+        );
     }
 
     /// Fold this round's two bonus increments into the score rows, exactly
@@ -590,19 +610,16 @@ impl BakaFight {
     /// tables, so supplying them is what turns the retail channel on.
     ///
     /// REF: FUN_801d2a28
-    fn accumulate_round_score(&mut self, winner: usize) {
+    fn accumulate_round_score(&mut self) {
         // Only the player's round win reaches the routine (result word `3`,
         // `0x801D0670`, set at `0x801D39F0`), and it reads the player's HP.
-        if winner != 0 {
-            return;
-        }
         let Some(tables) = self.score_tables.clone() else {
             return;
         };
         let gain = baka_round_score(
             self.max_combo,
             &tables.combo_bonus,
-            self.f[winner].hp,
+            self.f[0].hp,
             &tables.health_bonus,
         );
         self.score_rows[1] += gain.combo_gain;

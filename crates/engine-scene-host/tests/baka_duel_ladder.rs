@@ -216,6 +216,14 @@ fn rung2_the_disc_bonus_tables_reach_the_per_round_score_rows() {
     // And through a live duel: the rows only move when the tables are there.
     let mut with_tables = world_with(fight().with_score_tables(tables));
     play_to_player_win(&mut with_tables);
+    // The last round is paid when its hold runs out.
+    let in_duel = |w: &World| {
+        let f = w.minigames.baka_fighter.as_ref().unwrap();
+        f.cabinet().state() == legaia_engine_minigames::baka_cabinet::ST_DUEL
+    };
+    while in_duel(&with_tables) {
+        step(&mut with_tables, 0);
+    }
     let scored = with_tables
         .minigames
         .baka_fighter

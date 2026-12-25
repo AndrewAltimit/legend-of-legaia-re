@@ -223,12 +223,6 @@ pub fn baka_screen_prims(
     if let Some(tint) = fight.chrome_frame().tint {
         out.push(legaia_engine_ui::baka_strips::baka_screen_tint(tint.rgb()));
     }
-    if let Some((frame, _)) = fight.pause_panel() {
-        out.push(legaia_engine_ui::baka_strips::baka_pause_shade(
-            (frame.x, frame.y, frame.w, frame.h),
-            legaia_engine_minigames::baka_cabinet::DUEL_HUD_OT,
-        ));
-    }
     out
 }
 

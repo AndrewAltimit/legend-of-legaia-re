@@ -204,12 +204,6 @@ fn select_in_a_seated_duel_opens_the_pause_menu() {
     assert!(surface.frame(read, Some(fight)).is_some(), "duel surface");
     let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight, 0);
     assert!(
-        prims
-            .iter()
-            .any(|p| matches!(p, ScreenPrim::Flat(q) if q.semi_transparent)),
-        "the shade behind the menu"
-    );
-    assert!(
         !prims
             .iter()
             .any(|p| matches!(p, ScreenPrim::Flat(q) if q.gouraud.is_some())),

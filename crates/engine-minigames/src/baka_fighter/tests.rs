@@ -622,6 +622,9 @@ fn select_pauses_the_duel_and_nothing_lands_until_it_resumes() {
     let hp = [f.f[0].hp, f.f[1].hp];
     f.frame(PACK_SELECT, 0, 0);
     assert_eq!(f.cabinet().state(), ST_PAUSE_3);
+    // The arm that ran draws: the opening frame is still the duel's.
+    assert!(f.pause_panel().is_none());
+    f.frame(0, 0, 0);
     let (frame, lines) = f.pause_panel().expect("the panel draws");
     assert_eq!(frame, crate::baka_cabinet::PAUSE_FRAME);
     assert_eq!(lines.last().map(|l| l.y), Some(0x68), "cursor on Continue");
@@ -640,6 +643,9 @@ fn select_pauses_the_duel_and_nothing_lands_until_it_resumes() {
     f.frame(PACK_DOWN, 0, 0);
     f.frame(PACK_CROSS, 0, 0);
     assert_eq!(f.cabinet().state(), ST_HOWTO);
+    // The menu shows through the frame that leaves it.
+    assert_eq!(f.pause_panel().map(|(_, l)| l.len()), Some(4));
+    f.frame(0, 0, 0);
     assert_eq!(f.pause_panel().map(|(_, l)| l.len()), Some(2));
     f.frame(PACK_CROSS, 0, 0);
     assert_eq!(f.cabinet().state(), ST_PAUSE_3);
@@ -649,6 +655,7 @@ fn select_pauses_the_duel_and_nothing_lands_until_it_resumes() {
     f.frame(PACK_UP, 0, 0);
     f.frame(PACK_CIRCLE, 0, 0);
     assert_eq!(f.cabinet().state(), ST_DUEL);
+    assert!(f.pause_panel().is_some());
     assert!(f.f[0].chosen.is_none());
 }
 
@@ -748,6 +755,7 @@ fn without_tables_there_is_no_score_channel_at_all() {
     f.f[1].combo = 6;
     f.tick(1);
     f.end_round(0, false);
+    f.pay_round();
     assert_eq!(f.score_rows(), [0, 0, 0]);
     // ...and the tally therefore opens on the coin row alone.
     let mut f = fight();
@@ -765,12 +773,14 @@ fn the_perfect_bonus_is_a_literal_not_a_table_read() {
     f.f[1].combo = 6;
     f.tick(1);
     f.end_round(0, false);
+    f.pay_round();
     assert_eq!(f.score_rows(), [0, 0, BAKA_PERFECT_BONUS]);
 
     // A winner below full HP falls back to the (empty) health table.
     let mut f = fight().with_score_tables(BakaScoreTables::default());
     f.f[0].hp = HP_START - 1;
     f.end_round(0, false);
+    f.pay_round();
     assert_eq!(f.score_rows(), [0, 0, 0]);
 }
 
@@ -783,9 +793,19 @@ fn score_rows_accumulate_once_the_tables_are_supplied() {
     f.f[1].combo = 6;
     f.tick(1);
     f.end_round(0, false);
-    // Combo row takes combo_bonus[6]; the winner is at full HP, so the
-    // bonus row takes the flat perfect bonus.
-    assert_eq!(f.score_rows(), [0, 60, BAKA_PERFECT_BONUS]);
+    // The special's last hits land after the round is credited and count.
+    f.f[1].combo = 7;
+    let mut frames = 0;
+    while f.cabinet().state() == crate::baka_cabinet::ST_DUEL {
+        assert_eq!(f.score_rows(), [0, 0, 0], "nothing before the hold ends");
+        f.tick(1);
+        frames += 1;
+        assert!(frames < 0x100, "the hold ends");
+    }
+    // Combo row takes combo_bonus[7]; the winner is at full HP, so the
+    // bonus row takes the flat perfect bonus. Once.
+    f.tick(1);
+    assert_eq!(f.score_rows(), [0, 70, BAKA_PERFECT_BONUS]);
 }
 
 #[test]
@@ -1747,4 +1767,23 @@ fn the_lineup_idle_clips_drop_their_half_frame_at_the_first_wrap() {
     assert_eq!(at[..3], [[8; 3], [24; 3], [40; 3]]);
     assert_eq!(at[67], [256, 112, 256]);
     assert_eq!(at[132], [208, 192, 208]);
+}
+
+#[test]
+fn the_round_banner_clears_the_best_streak_and_the_choice_sheet_ends_slow_motion() {
+    use crate::baka_cabinet::{ST_CHOICE, ST_ROUND_BANNER_D};
+    let mut f = fight();
+    f.f[1].combo = 5;
+    f.frame(0, 0, 0);
+    assert_eq!(f.max_combo(), 5);
+    // The next round's bonus counts from nothing.
+    f.f[1].combo = 0;
+    f.cabinet.seat_state(ST_ROUND_BANNER_D);
+    f.frame(0, 0, 0);
+    assert_eq!(f.max_combo(), 0);
+
+    f.rate_divisor = crate::baka_fighter_chrome::SPECIAL_RATE_DIVISOR;
+    f.cabinet.seat_state(ST_CHOICE);
+    f.frame(0, 0, 0);
+    assert_eq!(f.rate_divisor(), STRIKE_RATE_DIVISOR);
 }

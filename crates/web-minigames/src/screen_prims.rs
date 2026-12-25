@@ -30,7 +30,20 @@ impl LegaiaMinigames {
             .as_ref()
             .filter(|_| self.baka_surface.hud_art_resident())
             .map(|f| {
-                legaia_engine_screens::minigame_hud::baka_screen_prims(&self.baka_surface, f, 0)
+                let mut prims = legaia_engine_screens::minigame_hud::baka_screen_prims(
+                    &self.baka_surface,
+                    f,
+                    0,
+                );
+                // This page has no menu window art: a shade stands in for the
+                // pause menu's frame, under the page's own lettering.
+                if let Some((frame, _)) = f.pause_panel() {
+                    prims.push(legaia_engine_ui::baka_strips::baka_pause_shade(
+                        (frame.x, frame.y, frame.w, frame.h),
+                        legaia_engine_minigames::baka_cabinet::DUEL_HUD_OT,
+                    ));
+                }
+                prims
             })
             .unwrap_or_default();
         self.stage_prims(&prims)

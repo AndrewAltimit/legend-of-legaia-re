@@ -61,7 +61,10 @@ pub use fishing::{
 };
 pub use inventory_use::inventory_use_session_draws;
 pub use panel::{FallbackPanel, fallback_panel_draws, panel_frame_rect};
-pub use prize::{prize_window_draws, submode_panel_draws, submode_panel_elements};
+pub use prize::{
+    baka_pause_draws, baka_pause_element, prize_window_draws, submode_panel_draws,
+    submode_panel_elements,
+};
 pub use shop::{
     ShopWindowDraws, gold_shop_screen, recipient_window_draws, sell_detail_window_draws,
     shop_staged_item, shop_vendor_name, shop_window_draws,
@@ -202,6 +205,10 @@ pub fn shop_overlay_frame(
     frame.stage_texts.extend(panel.texts);
     frame.sprites.extend(panel.sprites);
     frame.windows.extend(submode_panel_elements(inputs.world));
+    let baka = baka_pause_draws(inputs, surface_w, surface_h);
+    frame.stage_texts.extend(baka.texts);
+    frame.sprites.extend(baka.sprites);
+    frame.windows.extend(baka_pause_element(inputs.world));
     frame.banner_texts = banner_stage_draws(inputs);
     // Nothing past the game area: a parked or sliding shop window would show
     // in a wide surface's margins (the pause menu clips the same). Where the
