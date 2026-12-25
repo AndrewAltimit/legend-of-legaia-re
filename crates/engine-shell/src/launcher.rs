@@ -5685,9 +5685,7 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
-            // The page's own step-down is always armed, and is undone with
-            // the button on its note.
-            AutoQuality => return None,
+            AutoQuality => "play-auto-quality",
             // The page's on-screen pad has its own switch beside the canvas,
             // shown by the pointer the browser reports.
             TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize

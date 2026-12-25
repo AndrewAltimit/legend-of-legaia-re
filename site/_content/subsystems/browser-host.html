@@ -174,10 +174,11 @@
     <li><strong>Down only, and session only.</strong> Nothing steps back up on its own, and the state ends with the page.</li>
     <li><strong>It never writes an option.</strong> A rung is view-side state over the player&rsquo;s option, and the boxes keep reading what the player chose.</li>
     <li><strong>A player&rsquo;s choice wins.</strong> Touching a rung&rsquo;s box or key takes that rung out of the ladder. &ldquo;Put it back&rdquo; on the note, or Reset to defaults, restores everything and disarms it for the session.</li>
+    <li><strong>It is a setting.</strong> <em>Automatic quality</em> is the window&rsquo;s row, on by default and remembered. Off puts back whatever is off and takes no more steps.</li>
     <li><strong>Retail is exempt.</strong> While <em>No enhancements</em> or PSX rasterisation holds, no rung steps and one already stepped stops counting.</li>
     <li><strong>It says so.</strong> A note under the picture names what is off for as long as it is off.</li>
   </ul>
-  <p>MSAA is not a rung: it is fixed when a context is created, and it is the smallest of the measured costs, so the context keeps it. <code>?autoquality=0</code> leaves the ladder unarmed. The native window has no ladder.</p>
+  <p>MSAA is not a rung: it is fixed when a context is created, and it is the smallest of the measured costs, so the context keeps it. <code>?autoquality=0</code> leaves the ladder unarmed. The native window has the same rules, judged by the graphics card&rsquo;s own time.</p>
   <p>A capped page does not stall on a slow GPU the way an uncapped bench run does: the browser holds back <code>requestAnimationFrame</code> while frames are pending, so cost spreads evenly and the main thread stays free for the audio pump. Below 15 fps the world itself runs slow, since a display frame runs at most four ticks and drops the rest.</p>
 </section>
 
@@ -186,7 +187,7 @@
   <p>The play page and the native window are two programs over one engine. A screen can be added to one and forgotten in the other, and nothing in a code change says so.</p>
   <p>Every screen&rsquo;s geometry is a draw-list builder in <code>engine-ui</code>, and a host <em>has</em> that screen exactly when it calls the builder. So the feature surface can be derived from source, and a gate fails when a builder reaches the native window but not this crate. One-host cases live in a waiver file, each with a reason, validated in both directions so it cannot decay into a stale list.</p>
   <p><strong>A screen can be fully wired and connected to nothing.</strong> The gate answers &ldquo;does this host call the builder&rdquo;; it cannot answer &ldquo;does this host feed it the same model&rdquo;. The options screen was drawn on <a href="../reference/glossary.html#t-host">both hosts</a> with the gate green while one of them rebuilt its session from defaults on every open and dropped the result on close.</p>
-  <p>Every difference found so far between the two is closed, except that DLSS is native-only and the native window has no <a href="#quality-step-down">quality step-down</a>. The table lists each area that once differed and how it was settled.</p>
+  <p>Every difference found so far between the two is closed, except that DLSS is native-only. The table lists each area that once differed and how it was settled.</p>
   <details class="disclosure">
     <summary>Areas that differed, and how each was closed</summary>
     <div class="disclosure-body">

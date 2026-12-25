@@ -852,11 +852,11 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-quality-step-down">Quality step-down on the play page</h4><p class="knob-what">On missed cadence, sheds enhancements and scales the canvas</p><ul class="knob-facts"><li><b>Default</b> armed, provisional</li><li><b>Set by</b> Browser only; <code>?autoquality=0</code> unarms it</li></ul></summary>
+    <summary><h4 id="knob-quality-step-down">Quality step-down on the play page</h4><p class="knob-what">On missed cadence, sheds enhancements and scales the canvas</p><ul class="knob-facts"><li><b>Default</b> armed</li><li><b>Set by</b> The <em>Automatic quality</em> box; <code>?autoquality=0</code> unarms it</li></ul></summary>
     <div class="knob-body">
-  <p>When frames are missed for a sustained time, the page turns enhancements off and scales the 3D canvas, for the session only. It does not write any option, and it does not act under retail or PSX rasterisation. Browser only (<a href="browser-host.html#quality-step-down">browser host: the quality step-down, <code>play-quality-ladder.js</code></a>).</p>
+  <p>When frames are missed for a sustained time, the page turns enhancements off and scales the 3D canvas, for the session only. It does not write any option, and it does not act under retail or PSX rasterisation (<a href="browser-host.html#quality-step-down">browser host: the quality step-down, <code>play-quality-ladder.js</code></a>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance">Armed, provisional. <code>?autoquality=0</code> unarms it.</p>
+  <p class="provenance">Armed (<code>OptionsState::auto_quality</code>). <code>?autoquality=0</code> unarms it.</p>
 
   
     </div>

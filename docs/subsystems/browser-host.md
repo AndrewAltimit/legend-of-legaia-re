@@ -441,11 +441,10 @@ Two things the browser host has to do that the native one gets for free:
   no door, so `enter_field` arms the engine's picker seat
   (`SceneHost::arm_picker_entry_seat`, shared with the native `--scene` entry):
   the party lands where another scene's door or the overworld entrance would
-  put it ([picker door arrivals](engine/picker-arrivals.md#picker-door-arrivals)). Only when no
-  arrival qualifies does `LegaiaRuntime::seat_player` relocate the cold spawn:
-  it keeps it when it has floor under it and otherwise seats the player on the
-  walk-ground heightfield, never on a walk-on trigger tile (which would fire on
-  the first tick and warp the scene out from under them).
+  put it ([picker door arrivals](engine/picker-arrivals.md#picker-door-arrivals)). When no
+  arrival qualifies the engine's cold resolver seats the party
+  (`World::resolve_cold_field_spawn`), as it does on the native window: the
+  page has no seat rule of its own.
 - **Framing.** The page frames every field / overworld / cutscene shot with the
   ENGINE camera (`play_camera`, below), so the vantage is retail's rather than
   the page's own. The camera-occlusion fade dissolves whatever geometry sits
@@ -924,6 +923,9 @@ and applies what it names.
 - **A player's choice wins.** Touching a rung's box or key takes that rung out of the ladder
   for the session and puts it where the player set it. "Put it back" on the note, or Reset to
   defaults, restores everything and disarms the ladder for the session.
+- **It is a setting.** *Automatic quality* in the page's list is the window's row
+  (`OptionsState::auto_quality`, on by default, remembered). Off puts back whatever is off
+  and takes no more steps; on starts watching again.
 - **Retail is exempt.** While *No enhancements* or PSX rasterisation holds, no rung steps and
   one already stepped stops counting.
 - **It says so.** A note under the picture names what is off for as long as it is off, so a

@@ -2024,6 +2024,13 @@ void main() {
       return this._quality ? this._quality.stepped.filter((id) => this._qualityOff(id)) : [];
     }
 
+    /* The *Automatic quality* box: off puts everything back, on watches anew. */
+    setAutoQuality(on) {
+      if (!this._quality) return;
+      this.restoreQuality();
+      if (on) this._quality.arm();
+    }
+
     /* The note's undo: everything back, and no more steps this session. */
     restoreQuality() {
       if (!this._quality) return;

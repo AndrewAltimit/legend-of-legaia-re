@@ -1239,6 +1239,11 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws at the page's own size. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-auto-quality" checked> <span class="play-vis-name">Automatic quality</span>
+                <span class="play-vis-tag is-enh">Display</span></label>
+              <p class="play-vis-desc">Where the picture runs slow for a while, turns the heaviest effects off until you close the page. Your settings stay as they are.</p>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-pillarbox-cutscenes"> <span class="play-vis-name">Pillarbox cutscenes</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Plays scripted scenes at 4:3 with black bars while the rest of the game stays widened. Off by default.</p>
@@ -5260,6 +5265,7 @@ div.play-vis-head { cursor: default; }
   }
   const textureFilterEl = document.getElementById('play-texture-filter');
   const integerScaleEl = document.getElementById('play-integer-scale');
+  const autoQualityEl = document.getElementById('play-auto-quality');
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
   const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
@@ -5439,6 +5445,7 @@ div.play-vis-head { cursor: default; }
         }
         if (typeof rt.set_texture_filter === 'function') rt.set_texture_filter(textureFilterEl.value);
         if (typeof rt.set_integer_scale === 'function') rt.set_integer_scale(!!integerScaleEl.checked);
+        if (typeof rt.set_auto_quality === 'function') rt.set_auto_quality(!!autoQualityEl.checked);
       } catch (e) {}
     }
     /* PlayStation pixel look is a remembered launch switch (the launcher's PSX
@@ -5541,7 +5548,7 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   window.__playArmQualityLadder = () => {
-    view.armQualityLadder(() => retailModeEl.checked || psxRenderEl.checked, (steps, stepped) => {
+    view.armQualityLadder(() => retailModeEl.checked || psxRenderEl.checked || !autoQualityEl.checked, (steps, stepped) => {
       showQualitySteps(steps);
       if (stepped && window.__playShowNotice) window.__playShowNotice('Quality lowered to hold the frame rate');
     });
@@ -5571,6 +5578,7 @@ div.play-vis-head { cursor: default; }
         }
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
+        if (typeof rt.auto_quality === 'function') autoQualityEl.checked = !!rt.auto_quality();
         if (typeof rt.view_aspect === 'function') {
           viewAspectEl.value = rt.view_aspect();
           renderScaleEl.value = rt.render_scale();
@@ -5596,6 +5604,12 @@ div.play-vis-head { cursor: default; }
   }
   psxRenderEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   integerScaleEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  /* Off puts back what was turned off; on starts watching again. */
+  autoQualityEl.addEventListener('change', () => {
+    applyRenderToggles();
+    if (view) view.setAutoQuality(!!autoQualityEl.checked);
+    canvas.focus();
+  });
   viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
