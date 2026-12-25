@@ -1,0 +1,97 @@
+# Shadows in a fight: the discs on the ground, the fighters' own faces and the
+# mist, on open ground, in the dark and through an attack. For `phone.py
+# compare`: a driver that loses a mesh's colours draws every picture here the
+# same wrong way twice, so only the desktop's picture shows it. It then differs
+# in 9% of the pixels and more. A sound one stays near 1%, all of it in the
+# mist, whose drift goes on from however long the title ran before the freeze.
+#
+# Every case freezes the clock and seeds the random stream before it moves.
+
+[options]
+"Automatic quality" = "Off"
+"Aspect" = "4:3 (original)"
+"UI layout" = "Original"
+"Resolution" = "2x"
+
+# A phone's own defaults.
+[toggles]
+enhanced_lighting = true
+ambient_occlusion = false
+occlusion_fade = true
+ground_fog = false
+bloom = false
+
+[[case]]
+name = "shadows-open-ground"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 12 },
+  { cmd = "scene", label = "map01" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "vahn,noa" },
+  { cmd = "battle", formation = "first", seed = 12 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10, expect = { mode = "Battle" } },
+  { cmd = "step", ticks = 20, per_frame = 10 },
+  { shot = "shadows-open-ground", source = "offscreen" },
+  { cmd = "step", ticks = 1 },
+  { shot = "shadows-open-ground-next-tick", source = "offscreen" },
+  { cmd = "toggle", name = "battle_blobs", on = false },
+  { shot = "shadows-open-ground-no-blobs", source = "offscreen", differs_from = "shadows-open-ground-next-tick" },
+  { cmd = "toggle", name = "battle_blobs", on = true },
+]
+
+[[case]]
+name = "shadows-dark"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 13 },
+  { cmd = "scene", label = "rikuroa" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "vahn,noa,gala" },
+  { cmd = "battle", formation = "first", seed = 13 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10, expect = { mode = "Battle" } },
+  { cmd = "step", ticks = 20, per_frame = 10 },
+  { shot = "shadows-dark", source = "offscreen" },
+  { cmd = "step", ticks = 1 },
+  { shot = "shadows-dark-next-tick", source = "offscreen" },
+  { cmd = "toggle", name = "battle_blobs", on = false },
+  { shot = "shadows-dark-no-blobs", source = "offscreen", differs_from = "shadows-dark-next-tick" },
+  { cmd = "toggle", name = "battle_blobs", on = true },
+]
+
+[[case]]
+name = "shadows-large"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 116 },
+  { cmd = "scene", label = "map03" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "noa" },
+  { cmd = "battle", formation = "cell:52,54", seed = 116 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10, expect = { mode = "Battle" } },
+  { cmd = "step", ticks = 20, per_frame = 10 },
+  { shot = "shadows-large", source = "offscreen" },
+  { cmd = "step", ticks = 1 },
+  { shot = "shadows-large-next-tick", source = "offscreen" },
+  { cmd = "toggle", name = "battle_blobs", on = false },
+  { shot = "shadows-large-no-blobs", source = "offscreen", differs_from = "shadows-large-next-tick" },
+  { cmd = "toggle", name = "battle_blobs", on = true },
+]
+
+[[case]]
+name = "shadows-attack"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 55 },
+  { cmd = "scene", label = "dolk" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "noa" },
+  { cmd = "cheat", key = "level", n = 20 },
+  { cmd = "auto_battle", on = true },
+  { cmd = "battle", formation = "cell:6a", seed = 55 },
+  { cmd = "step", ticks = 440, per_frame = 10 },
+  { shot = "shadows-attack-near", source = "offscreen" },
+  { cmd = "step", ticks = 70 },
+  { shot = "shadows-attack-hit", source = "offscreen", differs_from = "shadows-attack-near" },
+  { cmd = "auto_battle", on = false },
+]

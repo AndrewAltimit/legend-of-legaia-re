@@ -21,7 +21,7 @@ pub(super) use native::{start, stop};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use std::sync::{Mutex, OnceLock};
+    use std::sync::{Mutex, RwLock};
 
     /// Stamps a frame can hold: two a pass.
     const STAMPS: u32 = 128;
@@ -45,7 +45,9 @@ mod native {
         frames: u64,
     }
 
-    static TIMES: OnceLock<Option<Times>> = OnceLock::new();
+    /// The newest renderer's queries. The launcher and the game it starts each
+    /// open a device in one process, and a query set is its own device's alone.
+    static TIMES: RwLock<Option<&'static Times>> = RwLock::new(None);
 
     /// Whether passes are stamped now: always on a benchmark run, and on a
     /// `test-control` build while its `perf` command measures.
@@ -92,9 +94,11 @@ mod native {
         }
     }
 
-    /// Make the queries on the first renderer's device.
+    /// Make the queries on this renderer's device, for the passes from here on.
+    /// Leaked, one set a renderer: only a benchmark run and a `test-control`
+    /// build make any.
     pub(in crate::renderer) fn init(device: &wgpu::Device, queue: &wgpu::Queue) {
-        TIMES.get_or_init(|| {
+        let made = || {
             if !wanted() || !device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
                 return None;
             }
@@ -107,7 +111,7 @@ mod native {
                     mapped_at_creation: false,
                 })
             };
-            Some(Times {
+            Some(&*Box::leak(Box::new(Times {
                 set: device.create_query_set(&wgpu::QuerySetDescriptor {
                     label: Some("pass times"),
                     ty: wgpu::QueryType::Timestamp,
@@ -123,12 +127,14 @@ mod native {
                 ),
                 period_ns: f64::from(queue.get_timestamp_period()),
                 state: Mutex::default(),
-            })
-        });
+            })))
+        };
+        let made = made();
+        *TIMES.write().unwrap_or_else(|e| e.into_inner()) = made;
     }
 
     fn times() -> Option<&'static Times> {
-        TIMES.get()?.as_ref()
+        *TIMES.read().unwrap_or_else(|e| e.into_inner())
     }
 
     /// The stamps of the pass about to begin, or none.

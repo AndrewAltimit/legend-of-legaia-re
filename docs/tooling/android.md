@@ -208,6 +208,9 @@ their answers must have, and pictures that must show something, equal an
 earlier one or differ from it. The format is described in `phone.py`.
 `scripts/android/suites/starter.toml` covers the title, the New Game rules, a
 town, the world map, three fights and a summon.
+`scripts/android/suites/battle-shadows.toml` is for the ground shadows of a
+fight, still and through an attack; use it with `compare`, because a driver
+that loses colours draws them wrong the same way every time.
 
 ```bash
 scripts/android/phone.py run scripts/android/suites/starter.toml

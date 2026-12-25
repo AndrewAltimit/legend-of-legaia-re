@@ -45,6 +45,22 @@ steps = [
   { shot = "title-again", source = "offscreen", same_as = "title" },
 ]
 
+# The title left alone plays its movie; a script must always get out of it.
+[[case]]
+name = "movie"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "title" },
+  { cmd = "step", ticks = 6000, per_frame = 10, fails = "a movie is playing" },
+  { cmd = "state", expect = { movie = true } },
+  { cmd = "skip_movie", expect = { skipped = true, screen = "title" } },
+  { cmd = "step", ticks = 30, expect = { ran = 30 } },
+  { cmd = "step", ticks = 6000, per_frame = 10, fails = "a movie is playing" },
+  { cmd = "scene", label = "town01" },
+  { cmd = "step", ticks = 30, expect = { ran = 30 } },
+  { cmd = "state", expect = { screen = "game", scene = "town01", movie = false } },
+]
+
 [[case]]
 name = "rules"
 steps = [
