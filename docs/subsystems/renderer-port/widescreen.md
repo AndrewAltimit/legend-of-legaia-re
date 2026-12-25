@@ -300,7 +300,9 @@ flash spans columns `-21..341`, and a wide view showed its edges as a bar on eac
 side. On a clean wide view `effect_draws::widen_screen_washes` grows such a ring
 about its own centre on both hosts. It takes only a ring of a single colour that
 covers every corner of the 4:3 picture: anything smaller, tilted or shaded is a
-thing in the scene. Zora's tunnel (Dark Typhoon) is one, and its rim shows at 21:9.
+thing in the scene. Zora's tunnel (Dark Typhoon) is one. It fills the 4:3 picture
+and no more, so on a 16:9 or 21:9 view its rim shows on both sides, against black
+through the cast and against the red wash at its end.
 
 **A tunnel's mouth.** Gimard's fire tunnel and the disc behind Horn are flat rings
 square to the lens, lit at the outer rim, whose rim stands just past the corners of

@@ -634,6 +634,24 @@ pixel alone; a box with a corner at or behind the eye takes the whole view. `LEG
 `LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
 The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
+<a id="sheets-on-one-plane-in-a-clean-battle"></a>
+
+### Sheets on one plane in clean battles
+
+Many cast nodes are flat sprites that face the camera, and several can stand on
+one plane. In retail they share an ordering-table entry, where the node the
+dispatcher walks first paints last. On a depth buffer the rounding of their
+matrices decides instead. Ozma's cast (`0xA0`) throws its stones and its smoke on
+one plane, `4838` deep, and a stone is black on half its frames: a stone retail
+draws under the smoke showed as a black disc in it.
+
+`effect_draws::order_tied_sheets` gives a clean battle retail's order. Among the
+flat nodes of one entry, each moves toward the eye past every sheet it overlaps
+that is walked behind it, `1/1024` of its depth a step. It moves along its own view
+rays, so it covers the same pixels. A stone walked ahead of the smoke still paints
+over it, as in retail. Both hosts draw from this list, and PSX mode, which sorts by
+link, skips the step.
+
 <a id="the-far-bucket-under-the-cast-wash"></a>
 
 <a id="the-entry-sz-saturates-at"></a>

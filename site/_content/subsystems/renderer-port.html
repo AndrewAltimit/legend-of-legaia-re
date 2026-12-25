@@ -195,7 +195,7 @@
     </tbody>
   </table>
   </div>
-  <p>Clean rendering keeps per-pixel depth. Sorting by mean depth makes surfaces change order suddenly as the camera turns, which is visible on retail.</p>
+  <p>Clean rendering keeps per-pixel depth. Sorting by mean depth makes surfaces change order suddenly as the camera turns, which is visible on retail. One tie is still settled by retail&rsquo;s order: flat cast sprites on one plane, such as the stones and the smoke of Ozma&rsquo;s cast, stand in the order the dispatcher walks them (<code>effect_draws::order_tied_sheets</code>). Rounding decided it otherwise, and a dark stone showed as a black disc in the smoke.</p>
 </section>
 
 <section class="doc-section" id="capture">

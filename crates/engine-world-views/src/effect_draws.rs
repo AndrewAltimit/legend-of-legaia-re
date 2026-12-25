@@ -1340,6 +1340,80 @@ fn is_screen_wash(mesh: &legaia_tmd::mesh::VramMesh, eye: impl Fn([f32; 3]) -> [
     })
 }
 
+/// The share of its depth one step of [`order_tied_sheets`] brings a sheet
+/// nearer by: past the rounding of two model matrices on one plane, and under
+/// a third of a table entry at the depths a cast plays at.
+const TIED_SHEET_SHARE: f32 = 1.0 / 1024.0;
+
+/// The most steps [`order_tied_sheets`] gives one sheet.
+const TIED_SHEET_STEPS: u32 = 16;
+
+/// Order a clean battle's flat, camera-facing nodes that stand on one plane as
+/// retail's table does.
+///
+/// Two primitives in one ordering-table entry paint the one the dispatcher
+/// walked first last ([`FxModelDraws::walked`]). A depth buffer has no such
+/// rule: on one plane the rounding of the two model matrices decides, pixel for
+/// pixel. Ozma's cast (`0xA0`) throws its stones and its smoke as flat sprites
+/// on one plane `4838` deep, the stones opaque and black on half their frames.
+/// Rounded nearer than the smoke walked ahead of it, a stone showed as a black
+/// disc in it.
+///
+/// Each sheet moves toward the eye along its own view rays, a step past every
+/// sheet of its entry that it overlaps on screen and that is walked behind it.
+/// It lands on the pixels it had. A sheet that overlaps none stays put.
+fn order_tied_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
+    struct Sheet {
+        node: usize,
+        entry: i32,
+        min: [f32; 2],
+        max: [f32; 2],
+        steps: u32,
+    }
+    let mut sheets: Vec<Sheet> = Vec::new();
+    for (node, n) in nodes.iter().enumerate() {
+        let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
+        for p in &n.mesh.positions {
+            let m = &n.model;
+            let d = std::array::from_fn(|i| {
+                m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]
+            });
+            for (k, c) in cam.eye_point(d, true).into_iter().enumerate() {
+                (min[k], max[k]) = (min[k].min(c), max[k].max(c));
+            }
+        }
+        if max[2] - min[2] < 1.0 && min[2] > 0.0 {
+            sheets.push(Sheet {
+                node,
+                entry: (min[2].round() as i32) >> 4,
+                min: [min[0], min[1]],
+                max: [max[0], max[1]],
+                steps: 0,
+            });
+        }
+    }
+    // Walked last first: a sheet's step count is final before the ones walked
+    // ahead of it read it.
+    sheets.sort_by_key(|s| std::cmp::Reverse((nodes[s.node].walk, s.node)));
+    for i in 1..sheets.len() {
+        let (behind, rest) = sheets.split_at_mut(i);
+        let s = &mut rest[0];
+        let over = behind.iter().filter(|b| {
+            b.entry == s.entry && (0..2).all(|k| b.min[k] < s.max[k] && s.min[k] < b.max[k])
+        });
+        s.steps = over
+            .map(|b| b.steps + 1)
+            .max()
+            .unwrap_or(0)
+            .min(TIED_SHEET_STEPS);
+        if s.steps > 0 {
+            let share = s.steps as f32 * TIED_SHEET_SHARE;
+            let n = &mut nodes[s.node];
+            n.model = mat4_mul(&cam.nearer_by(share, true), &n.model);
+        }
+    }
+}
+
 /// Compose this frame's effect model draws. `part_cam` is the retail camera
 /// a part's `+0x52 & 0x780` camera-relative bits resolve against
 /// (`FUN_8001CF50`), `None` under a host vantage; `plan_of` is the battle
@@ -1556,6 +1630,9 @@ fn effect_model_draws_at(
             }
         })
         .collect();
+    if let Some(cam) = part_cam.filter(|_| battle && place.is_none()) {
+        order_tied_sheets(&mut out.kind4, cam);
+    }
     out.shadows = crate::battle_draws::battle_ground_shadows_at(world, plan_of, place)
         .into_iter()
         .map(|(seat, rb, node)| FxMeshModel {
@@ -1776,6 +1853,58 @@ mod tests {
             if drops { went += 1 } else { stayed += 1 }
         }
         assert!(went > 0 && stayed > 0, "{went} went, {stayed} stayed");
+    }
+
+    /// Three sheets on one plane: the two that overlap stand in walk order,
+    /// the one walked first nearest, on the pixels they had. The third
+    /// overlaps neither and stays, and so does a sheet of another entry.
+    #[test]
+    fn sheets_on_one_plane_stand_in_walk_order() {
+        let cam = PartCameraPose::from_battle(&legaia_engine_camera::projection::BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            tr: [0.0, 0.0, 4838.0],
+            focus: [0.0; 3],
+        });
+        let sheet = |x: f32, z: f32, walk: u64| FxMeshModel {
+            mesh: legaia_tmd::mesh::VramMesh {
+                positions: vec![
+                    [-9.0, -9.0, 0.0],
+                    [9.0, -9.0, 0.0],
+                    [-9.0, 9.0, 0.0],
+                    [9.0, 9.0, 0.0],
+                ],
+                ..Default::default()
+            },
+            model: mat4_translation([x, 0.0, z]),
+            single_sided: false,
+            far_corner: false,
+            near_buckets: false,
+            gte: None,
+            builder: None,
+            tessellated: false,
+            seat: None,
+            walk,
+        };
+        let eye = |n: &FxMeshModel| cam.eye_point(std::array::from_fn(|i| n.model[12 + i]), true);
+        let mut nodes = [
+            sheet(4.0, 0.0, 7),
+            sheet(0.0, 0.0, 3),
+            sheet(60.0, 0.0, 1),
+            sheet(2.0, 400.0, 0),
+        ];
+        let was = nodes.clone();
+        order_tied_sheets(&mut nodes, &cam);
+        let (first, last) = (eye(&nodes[1]), eye(&nodes[0]));
+        assert!(first[2] < last[2] - 1.0, "{first:?} {last:?}");
+        for (n, w) in nodes.iter().zip(&was) {
+            let (n, w) = (eye(n), eye(w));
+            assert!((n[0] / n[2] - w[0] / w[2]).abs() < 1e-5, "{n:?} {w:?}");
+        }
+        for i in [0, 2, 3] {
+            assert_eq!(nodes[i].model, was[i].model, "sheet {i}");
+        }
     }
 
     /// The far quads go, the near quad and every triangle stay.
