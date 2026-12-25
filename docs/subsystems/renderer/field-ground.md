@@ -42,7 +42,9 @@ The window bytes are relative tile offsets, so the double loop runs
 - **gates on `cell & 0x1000`** (`0x801F6E10`). A cell without that bit
   branches straight to the loop increment; there is no second arm;
 - takes the four corner tiers from the collision grid at `+0x4000` (`& 0xf`,
-  through the height ladder), `RTPT`s them, and near-clips on `OTZ < 0x40`;
+  through the height ladder), projects them, and drops the cell when its
+  `(x0, z1)` corner sits nearer than `SZ = 0x40` (`SZ3` of the `RTPT`,
+  `0x801F6F60..0x801F6F6C`);
 - runs no `NCLIP`: past the near clip every cell links, whichever way it faces
   (`0x801F6F6C..0x801F7020`), where the mesh handlers drop back faces. The port's
   ground draw states both sides (`field_ground::GROUND_NCLIP`) under the field's

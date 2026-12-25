@@ -146,8 +146,8 @@ pub const CELL_VISIBLE: u16 = 0x2000;
 pub const CELL_WALK_VISIBLE: u16 = 0x1000;
 /// Object-index-grid cell bit `0x8000`: the field ground pass's **depth-sort**
 /// flag. PROT 0900's ground emitter (`FUN_801F6D48`, and its depth-cued twin
-/// `FUN_801F69EC`) links a cell carrying it into the ordering-table bucket its
-/// own minimum projected `Z` picks; a cell without it goes into the fixed far
+/// `FUN_801F69EC`) links a cell carrying it into the ordering-table bucket the
+/// farthest of its last three corners picks; a cell without it goes into the fixed far
 /// bucket `(0x3FF6 >> ot_shift) * 4` (`andi s0,s5,0x8000` / `beqz` at
 /// `0x801F6F94`, the far-bucket pointer `s6` formed at `0x801F6D68`). The far
 /// bucket is the last the GPU walks first, so such a cell draws **under

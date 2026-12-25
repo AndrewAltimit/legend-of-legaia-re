@@ -1031,10 +1031,11 @@ fn the_overworld_ground_cells_link_as_the_emitter_decides() {
         let tr = [
             rng.below(0x400) as i32 - 0x200,
             rng.below(0x400) as i32 - 0x200,
-            if rng.below(6) == 0 {
-                rng.below(0x200) as i32
-            } else {
-                0x200 + rng.below(0x3000) as i32
+            match rng.below(6) {
+                0 => rng.below(0x200) as i32,
+                // Past `SZ = 0x5000`, where the depth cue sets in.
+                1 => 0x4800 + rng.below(0x2000) as i32,
+                _ => 0x200 + rng.below(0x3000) as i32,
             },
         ];
         seat_gte(
@@ -1044,6 +1045,10 @@ fn the_overworld_ground_cells_link_as_the_emitter_decides() {
             tr,
             0x100 + rng.below(0x200),
         );
+        // The caller's literal far colour, `SetFarColor(0x100, 0x100, 0x100)`.
+        for far in 21..24 {
+            g.write_ctrl(far, 0x1000);
+        }
         cpu.gte = g.clone();
         let window: [i8; 4] = {
             let (c0, r0) = (-(rng.below(6) as i8), -(rng.below(6) as i8));
@@ -1149,4 +1154,182 @@ fn the_overworld_ground_cells_link_as_the_emitter_decides() {
     }
     eprintln!("verdicts (linked, off-screen, near, wound) {verdicts:?}");
     assert!(verdicts.iter().all(|&n| n > 100), "verdicts {verdicts:?}");
+}
+
+/// The field ground emitter `FUN_801F6D48` (PROT 0900) run whole under a
+/// seated GTE, every linked `POLY_FT4` held to the port: which cells link and
+/// at which entry (`field_ground::field_cell_ot_index`: the near corner, the
+/// sorted cell's three corners, the far bucket), each corner's height, texel,
+/// page and CLUT as `build_walk_heightfield` bakes them, and the
+/// semi-transparent bit.
+#[test]
+fn the_field_ground_cells_link_as_the_emitter_decides() {
+    use crate::world_map_prim_leaves::{project, seat_gte};
+    use legaia_engine_scene::field_ground::field_cell_ot_index;
+    use legaia_scene_formats::field_objects::build_walk_heightfield;
+    use psx_retail_exec::gte::Gte;
+    use std::collections::HashMap;
+    differential!(prot(900, GROUND));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        return;
+    };
+    cpu.mem
+        .load(SLOT_B_BASE, &disc.read_entry(900).expect("PROT 0900"));
+    cpu.mem.wr32(MAP_PTR, MAP);
+    const BASE_COLOUR: u32 = 0x1F80_0398;
+    const LINK_MASK: u32 = 0x1F80_03FC;
+    const OT_SHIFT: u32 = 0x1F80_03A4;
+    const OT_WORDS: u32 = 0x900;
+    let mut rng = Rng(0x4752_4F55);
+    // Cells dropped near, linked far, linked sorted, sorted cells whose
+    // farthest corner is each of the three.
+    let mut seen = [0usize; 3];
+    let mut farthest = [0usize; 3];
+    let mut semi = 0usize;
+    for round in 0..800 {
+        let mut map = vec![0u8; 0x12000];
+        for b in map.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        // Records as a disc map carries them: a terrain page, a blend of at
+        // most four modes, a tile whose span stays on the page.
+        for rec in map[..0x4000].as_chunks_mut::<0x20>().0 {
+            let tile = rng.below(64) as u8;
+            rec[0x14] = tile;
+            rec[0x15] = 1 + rng.below(31) as u8;
+            rec[0x1A] = rng.below(8).saturating_sub(3) as u8;
+            let room = |axis: u8| u32::from(7 - axis) * 32;
+            rec[0x1C] = rng.below(room(tile / 8) + 1) as u8 & 0x7F;
+            rec[0x1D] = rng.below(room(tile % 8) + 1) as u8 & 0x7F;
+        }
+        cpu.mem.load(MAP, &map);
+        let ladder: [i16; 16] = std::array::from_fn(|_| rng.below(0x400) as i16 - 0x200);
+        for (k, h) in ladder.iter().enumerate() {
+            cpu.mem.wr16(HEIGHTS + 2 * k as u32, *h as u16);
+        }
+        let hf = build_walk_heightfield(&map, &ladder.map(|h| -h));
+        let base = 0x2C80_8080u32;
+        cpu.mem.wr32(BASE_COLOUR, base);
+        cpu.mem.wr32(PACKET_CURSOR, PACKETS);
+        cpu.mem.wr32(OT_PTR, OT);
+        cpu.mem.wr32(LINK_MASK, 0x00FF_FFFF);
+        let shift = 3 + rng.below(2);
+        cpu.mem.wr8(OT_SHIFT, shift as u8);
+        for w in 0..OT_WORDS {
+            cpu.mem.wr32(OT + 4 * w, 0x00FF_FFFF);
+        }
+        let mut g = Gte::default();
+        let tr = [
+            rng.below(0x400) as i32 - 0x200,
+            rng.below(0x400) as i32 - 0x200,
+            if rng.below(3) == 0 {
+                rng.below(0x300) as i32
+            } else {
+                0x200 + rng.below(0x3000) as i32
+            },
+        ];
+        let (a, b) = (rng.below(0x1000), 0x100 + rng.below(0x300));
+        seat_gte(&mut g, a, b, tr, 0x100 + rng.below(0x200));
+        cpu.gte = g.clone();
+        let (c0, r0) = (-(rng.below(6) as i8), -(rng.below(6) as i8));
+        let window = [
+            c0,
+            r0,
+            c0 + 1 + rng.below(8) as i8,
+            r0 + 1 + rng.below(8) as i8,
+        ];
+        for (k, &w) in window.iter().enumerate() {
+            cpu.mem.wr8(WINDOW + k as u32, w as u8);
+        }
+        // Clear of the grid's last column and row, whose far corners the
+        // emitter reads past the row and the port holds at the edge.
+        let first = [rng.below(0x70) as i32, 1 + rng.below(0x70) as i32];
+        let sub = [rng.below(0x80) as i32 - 0x40, rng.below(0x80) as i32 - 0x40];
+        let args = [first[0], first[1] - 1, sub[0], sub[1]].map(|v| v as u32);
+        let stop = cpu.call(GROUND, &args);
+        assert_eq!(stop, Stop::Returned, "round {round}");
+
+        // Retail's packets by address: the entry and the nine words.
+        let mut got = Vec::new();
+        for k in 0..OT_WORDS {
+            let mut p = cpu.mem.rd32(OT + 4 * k) & 0x00FF_FFFF;
+            while p != 0x00FF_FFFF {
+                let at = 0x8000_0000 | p;
+                let w: [u32; 9] = std::array::from_fn(|i| cpu.mem.rd32(at + 4 + 4 * i as u32));
+                got.push((at, k, w));
+                p = cpu.mem.rd32(at) & 0x00FF_FFFF;
+            }
+        }
+        got.sort_by_key(|g| g.0);
+
+        // The port: its baked cells, by grid position, in the emitter's walk.
+        let cells: HashMap<(i32, i32), usize> = hf
+            .positions
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .map(|(i, c)| ((c[0][0] as i32 / 128, c[0][2] as i32 / 128), 4 * i))
+            .collect();
+        let mut want = Vec::new();
+        for j in 0..i32::from(window[3] - window[1]) {
+            let row = first[1] - 1 + j;
+            let z = (i32::from(window[1]) << 7) + sub[1] + 0x80 * (j - 1);
+            for i in 0..i32::from(window[2] - window[0]) {
+                let Some(&v) = cells.get(&(first[0] + i, row)) else {
+                    continue;
+                };
+                let x = (i32::from(window[0]) << 7) + sub[0] + 0x80 * i;
+                let corner: [([i32; 2], i32); 4] = std::array::from_fn(|k| {
+                    let y = hf.positions[v + k][1] as i16;
+                    let (dx, dz) = (0x80 * (k as i32 & 1), 0x80 * (k as i32 >> 1));
+                    project(&g, [(x + dx) as i16, y, (z + dz) as i16])
+                });
+                let sz = corner.map(|c| c.1 as u32);
+                let sorted = !hf.far_bucket[v];
+                let Some(entry) = field_cell_ot_index(sz, sorted, shift) else {
+                    seen[0] += 1;
+                    continue;
+                };
+                seen[1 + usize::from(sorted)] += 1;
+                if sorted {
+                    let last = [sz[1], sz[2], sz[3]];
+                    let far = (0..3).max_by_key(|&k| last[k]).expect("three");
+                    farthest[far] += 1;
+                }
+                let [clut, tsb] = hf.cba_tsb[v];
+                let blends = tsb & 0x8000 != 0;
+                semi += usize::from(blends);
+                let xy = |k: usize| {
+                    let [sx, sy] = corner[k].0;
+                    (sx as u32 & 0xFFFF) | (sy as u32) << 16
+                };
+                let uv = |k: usize| u32::from(hf.uvs[v + k][0]) | u32::from(hf.uvs[v + k][1]) << 8;
+                want.push((
+                    entry,
+                    [
+                        base | u32::from(blends) << 25,
+                        xy(0),
+                        uv(0) | u32::from(clut) << 16,
+                        xy(1),
+                        uv(1) | u32::from(tsb & 0x7F) << 16,
+                        xy(2),
+                        uv(2),
+                        xy(3),
+                        uv(3),
+                    ],
+                ));
+            }
+        }
+        let got: Vec<_> = got.into_iter().map(|(_, k, w)| (k, w)).collect();
+        assert_eq!(
+            got, want,
+            "round {round} first {first:?} window {window:?} sub {sub:?} tr {tr:?}"
+        );
+    }
+    eprintln!("near, far bucket, sorted {seen:?}; farthest {farthest:?}; semi {semi}");
+    assert!(
+        seen.iter().chain(&farthest).all(|&n| n > 100) && semi > 100,
+        "near, far bucket, sorted {seen:?}; farthest {farthest:?}; semi {semi}"
+    );
 }

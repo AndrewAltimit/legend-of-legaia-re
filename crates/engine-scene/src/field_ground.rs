@@ -25,11 +25,44 @@
 
 use legaia_scene_formats::field_objects::WalkHeightfield;
 
+/// The nearest `SZ` a field ground cell's `(x0, z1)` corner may sit at and
+/// still link (`addi s2,t9,-0x40` / `bltz` at `0x801F6F68..0x801F6F6C`).
+pub const FIELD_CELL_NEAR_SZ: u32 = 0x40;
+
+/// The ordering-table entry `FUN_801F6D48` links a cell at, or `None` for a
+/// cell it drops. `corner_sz` is the corners' `SZ` in packet order
+/// (`(x0, z0)`, `(x1, z0)`, `(x0, z1)`, `(x1, z1)`), `depth_sorted` the cell's
+/// `0x8000` bit and `ot_shift` the byte at `0x1F8003A4`.
+///
+/// The near test reads `SZ3` after the `RTPT` of the first three corners
+/// (`mfc2 t9,SZ3` at `0x801F6F60`), so it is one corner's depth and not a
+/// mean. A sorted cell takes the farthest of the last three corners: the
+/// fourth corner's `RTPS` has shifted `(x0, z0)` out of the registers the
+/// emitter compares (`0x801F6FA0..0x801F6FD8`).
+///
+/// The hosts' mesh stage drops a cell on the mean instead
+/// (`legaia_render_kernels::prim_near_reject`). The two disagree only on cells
+/// that straddle the eye, and in the catalogued field states no such cell
+/// covers a screen pixel.
+///
+/// PORT: FUN_801F6D48, overlay_summon_render_0900_801f6d48 (near test and entry `0x801F6F60..0x801F6FE8`)
+pub fn field_cell_ot_index(corner_sz: [u32; 4], depth_sorted: bool, ot_shift: u32) -> Option<u32> {
+    let [_, x1z0, x0z1, x1z1] = corner_sz;
+    if x0z1 < FIELD_CELL_NEAR_SZ {
+        return None;
+    }
+    Some(if depth_sorted {
+        (x1z0.max(x0z1).max(x1z1) >> 5) + 2
+    } else {
+        0x3FF6 >> ot_shift
+    })
+}
+
 /// The NCLIP word of the walk-ground draw: both sides, under the field's
 /// facing cull (`camera_frame::nclip_cull_mode`) or not.
 ///
-/// `FUN_801F6D48` projects a cell's four corners, near-clips on the average
-/// depth and links the packet (`0x801F6E94..0x801F7020`); no `NCLIP` runs, so
+/// `FUN_801F6D48` projects a cell's four corners, drops it on the `(x0, z1)`
+/// corner's depth ([`field_cell_ot_index`]) and links the packet (`0x801F6E94..0x801F7020`); no `NCLIP` runs, so
 /// a slope that falls away from the camera draws like any other. Culled, a
 /// raised cell behind a ridge left a hole (`rikuroa2`'s cliff top at
 /// `(96..104, 46..48)`).
