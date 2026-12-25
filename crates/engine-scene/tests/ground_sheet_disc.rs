@@ -74,7 +74,7 @@ fn only_open_ground_past_the_map_is_repeated() {
         };
         // The window's heightfield also carries the open-ground apron.
         let mut laid = hf.clone();
-        legaia_engine_scene::ground_apron::extend(&mut laid);
+        legaia_engine_scene::ground_apron::extend(&mut laid, &name);
         let build = |hf| {
             GroundSheets::build(
                 (draws.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d))),

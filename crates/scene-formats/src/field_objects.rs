@@ -830,6 +830,8 @@ pub struct GroundApron {
     pub indices: Vec<u32>,
     /// The first vertices of quads laid over other pieces' cells.
     pub over: Vec<u32>,
+    /// The piece is open ground though its scene clears to black.
+    pub under_black: bool,
 }
 
 /// The GP0 modulation colour every retail ground primitive carries: neutral

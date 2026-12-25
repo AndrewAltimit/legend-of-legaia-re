@@ -563,7 +563,7 @@ impl PlayWindowApp {
                 if legaia_engine_scene::scene::is_world_map_scene(&scene.name) {
                     legaia_engine_scene::sea_apron::extend(&mut hf);
                 } else {
-                    legaia_engine_scene::ground_apron::extend(&mut hf);
+                    legaia_engine_scene::ground_apron::extend(&mut hf, &scene.name);
                 }
             }
             let vmesh = heightfield_to_vram_mesh(&hf);

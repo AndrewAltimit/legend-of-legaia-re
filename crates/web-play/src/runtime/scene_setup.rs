@@ -286,7 +286,7 @@ impl LegaiaRuntime {
             if is_world_map {
                 legaia_engine_scene::sea_apron::extend(hf);
             } else {
-                legaia_engine_scene::ground_apron::extend(hf);
+                legaia_engine_scene::ground_apron::extend(hf, &scene.name);
             }
         }
         // Volumetric fog: where the ground is, so the bank lies on it and

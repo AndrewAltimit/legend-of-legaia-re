@@ -55,6 +55,10 @@ pub const OPEN_FILL: usize = 60;
 /// `bubu2`'s river has `20`, `suimon`'s `8`.
 pub const SKY_BLUE: u8 = 24;
 
+/// Scenes of open ground that clear to black all the same. `opdeene`, the
+/// opening's first shot, stands on `deene`'s map and sets no clear colour.
+const FORESTS_UNDER_BLACK: [&str; 1] = ["opdeene"];
+
 const CELL: f32 = 128.0;
 
 type Cell = (i32, i32);
@@ -64,7 +68,7 @@ type Cell = (i32, i32);
 /// indexed by [`WalkHeightfield::aprons`] alone, so a host that never asks
 /// for them ([`under`]) draws the map as it was. Two aprons a piece: the
 /// sides alone, then the sides with the ends and gaps.
-pub fn extend(hf: &mut WalkHeightfield) {
+pub fn extend(hf: &mut WalkHeightfield, scene: &str) {
     // Each quad's first vertex, by cell (the builder's lowest corner first).
     let quads: HashMap<Cell, usize> = (hf.positions.as_chunks::<4>().0.iter().enumerate())
         .map(|(q, p)| (((p[0][0] / CELL) as i32, (p[0][2] / CELL) as i32), q * 4))
@@ -75,6 +79,7 @@ pub fn extend(hf: &mut WalkHeightfield) {
         let mut sides = GroundApron {
             bounds: laid.bounds,
             cells: piece.iter().map(|c| quads[c] as u32).collect(),
+            under_black: FORESTS_UNDER_BLACK.contains(&scene),
             ..Default::default()
         };
         let mut all = sides.clone();
@@ -341,7 +346,7 @@ pub fn under(
     clear_rgb: [u8; 3],
 ) -> Option<usize> {
     let [red, _, blue] = clear_rgb;
-    if !widened || clear_rgb == [0; 3] || blue.saturating_sub(red) >= SKY_BLUE {
+    if !widened || blue.saturating_sub(red) >= SKY_BLUE {
         return None;
     }
     let [col, _, row] = camera.focus_world().map(|v| v.div_euclid(CELL as i32));
@@ -349,6 +354,9 @@ pub fn under(
         let [x0, z0, x1, z1] = a.bounds;
         (x0..=x1).contains(&col) && (z0..=z1).contains(&row)
     })?;
+    if clear_rgb == [0; 3] && !hf.aprons[2 * sides].under_black {
+        return None;
+    }
     let dark = clear_rgb.iter().all(|&c| c <= DARK_CLEAR);
     // The projection's centre line stands 112 lines under the top of the frame.
     let pitch = camera.0[0] as f32 * std::f32::consts::TAU / 4096.0;
@@ -411,7 +419,7 @@ mod tests {
         cells.extend(block(45..55, 0..10));
         let map = grid(cells, |_, z| (z % 16) as u8);
         let mut hf = map.clone();
-        extend(&mut hf);
+        extend(&mut hf, "");
         assert_eq!(hf.positions[..map.positions.len()], map.positions[..]);
         assert_eq!(hf.indices, map.indices, "the map's own list is untouched");
         assert_eq!(hf.aprons.len(), 2);
@@ -440,7 +448,7 @@ mod tests {
     #[test]
     fn a_region_narrower_than_its_piece_leaves_no_gap_before_the_apron() {
         let mut hf = grid(block(4..34, 0..20), |_, _| 0);
-        extend(&mut hf);
+        extend(&mut hf, "");
         let cells =
             crate::field_view_window::view_cells(&legaia_engine_field::camera::FieldCullView {
                 focus_stored: [-13 * 128, -10 * 128],
@@ -464,7 +472,7 @@ mod tests {
         cells.extend(block(64..70, 20..30));
         let map = grid(cells, |x, z| ((x * 3 + z * 5) % 16) as u8);
         let mut hf = map.clone();
-        extend(&mut hf);
+        extend(&mut hf, "");
         let all = &hf.aprons[1];
         let at = |b: u32| {
             let p = hf.positions[b as usize];
@@ -503,7 +511,7 @@ mod tests {
             .into_iter()
             .filter(|&(x, z)| !(5..55).contains(&x) || !(5..55).contains(&z));
         let mut hf = grid(ring, |_, _| 0);
-        extend(&mut hf);
+        extend(&mut hf, "");
         assert!(hf.aprons.is_empty());
     }
 
@@ -512,7 +520,8 @@ mod tests {
         let mut cells = block(0..30, 0..20);
         cells.extend(block(40..70, 0..20));
         let mut hf = grid(cells, |_, _| 0);
-        extend(&mut hf);
+        let mut opening = hf.clone();
+        extend(&mut hf, "");
         let forest = [8, 8, 8];
         let at = &looking(0x180, 45, 3);
         assert_eq!(under(&hf, true, at, forest), Some(3));
@@ -521,6 +530,9 @@ mod tests {
         assert_eq!(under(&hf, true, shallow, forest), Some(2), "a horizon");
         assert_eq!(under(&hf, false, at, forest), None);
         assert_eq!(under(&hf, true, at, [0; 3]), None);
+        extend(&mut opening, "opdeene");
+        assert_eq!(under(&opening, true, at, [0; 3]), Some(3));
+        assert_eq!(under(&opening, false, at, [0; 3]), None);
         // The credits' garden (`edteien`).
         assert_eq!(under(&hf, true, at, [128, 128, 255]), None);
         assert_eq!(under(&hf, true, &looking(0x180, 35, 0), forest), None);

@@ -274,9 +274,6 @@ past the outline mirrors the part before it and the two meet without a step.
   the polygon-size limit skips past the 4:3 picture.
 - A 4:3 view, the PSX mode and the overworld draw none of it.
 
-Left black are the corners of
-`opdeene`'s forest shot at 21:9, where the authored floor ends in a stepped edge.
-
 **The foot of a dome sky.** `dohaty`'s opaque sky ends level with the sea, and the
 sea ends short of it. Between them the disc draws one more ring: the sky mirrored,
 fading to black, blended over what lies behind. Retail's view hides it behind the
@@ -382,7 +379,9 @@ piece on for up to 24 cells, mirrored about its last cell and level with it:
   cave's passages leave most of their rectangle empty.
 - The scene must clear to a colour. Maps shown to their edge have one near their
   ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
-  halls clear to black and keep their black surround.
+  halls clear to black and keep their black surround. `opdeene`, the opening's
+  forest, is `deene`'s map and sets no colour; it is named as open ground
+  (`FORESTS_UNDER_BLACK`).
 - Where that colour is near black (no channel over `16`), the piece also runs on
   for 12 rows past its near and far ends, and the corners and notches of its
   outline are filled, with the one-cell gaps the map leaves under its trees. A
