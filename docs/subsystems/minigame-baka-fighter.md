@@ -745,6 +745,8 @@ Callers are the round SM's booking arms: `0x801D36F0` (fighter 0 wins, `(0, 0)`)
 The four templates are move-VM records in the overlay's rodata.
 
 - **Template A** (`0x801DB8FC` / `0x801DB960`) is a transform node (`model_sel = -1`). Op `0x0C` sets the colour word `+0x74` to mode byte `0xC9` (ABE on, ABR 1 - additive). Op `0x23` makes it a draw-kind-4 node on the render dispatcher's `0x4000` **sprite arm** `FUN_8002A5A4` - one textured quad `0xA0` units square in the XY plane. Two loop pairs step its UV rect `0x20` texels at a time with op `0x24`, eight cells along one row and seven along the next, then halt. A flip-book flash.
+
+  Op `0x15` sets the node's word `+0x52` to `0x0380`, so the dispatcher leaves pitch, yaw and roll out of its matrix (`0x8001B374..0x8001B3A4`, `FUN_8001CF50`) and the quad faces the camera from every angle. A quad left in the world plane reads narrow while the camera circles, and cuts into the bodies it should cover.
 - **Template B** (`0x801DBBA4` / `0x801DBBD4`) is a mesh node, `model_sel` `1` / `2`. `FUN_80021B04` adds `gp[+0x754]` (`0x8007BA6C`), which the init zeroes at `0x801CF1B0` next to the scene-bank base (`0x801CF1C0`), so the meshes are the stage pack's TMDs `1` and `2`.
 
   Its colour word starts at depth-cue level `+0x78 = 0x1000`, fully toward the word's black far colour (the prim dispatcher `FUN_80043390` loads the word's RGB into the GTE far colour and `+0x78` into `IR0`), so under additive blending the mesh starts invisible. Op `0x0D` sets `+0x90`, which is `+0x78`'s **rate** in the part tick's motion block (`FUN_80021DF4` `0x80022B4C..0x80022B7C`): the level falls to zero and the mesh flashes on, then a second `0x0D` fades it back out before the halt. The yawed second spawn is this mesh.

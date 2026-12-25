@@ -638,6 +638,10 @@ impl BakaDuelScene {
     /// the unused ones; bumps [`Self::attr_generation`] when an attribute
     /// changed.
     ///
+    /// The flash's word `+0x52` is `0x0380` (op `0x15`): every view axis is
+    /// left out of its matrix, so its quad faces the camera
+    /// (`0x8001B374..0x8001B3A4`). The spike meshes carry no such word.
+    ///
     /// Each draw sits at the part's position turned by its yaw bank and
     /// scaled by `+0x72 / 0x1000` - the kind-4 / mesh arm of the render
     /// dispatcher (`FUN_8001ADA4` `0x8001B240..0x8001B2C4`). The X and Z
@@ -656,6 +660,7 @@ impl BakaDuelScene {
             match d {
                 ImpactDraw::Sprite {
                     quad,
+                    flags_52,
                     pos,
                     rot,
                     scale,
@@ -666,7 +671,13 @@ impl BakaDuelScene {
                     };
                     sprite_used += 1;
                     let verts = quad.verts.map(|v| v.map(f32::from));
-                    self.place_part(range.clone(), verts.into_iter(), pos, rot, scale);
+                    let at = PartSeat {
+                        flags: flags_52,
+                        pos,
+                        rot,
+                        scale,
+                    };
+                    self.place_part(range.clone(), verts.into_iter(), at);
                     let rgb = colour.cue(quad.rgb);
                     let tsb = impact_tsb(quad.tpage, colour);
                     for (j, i) in range.enumerate() {
@@ -701,7 +712,13 @@ impl BakaDuelScene {
                     let verts = assets
                         .morphed_impact(model, morph.lanes())
                         .unwrap_or_else(|| self.base[range.clone()].to_vec());
-                    self.place_part(range.clone(), verts.into_iter(), pos, rot, scale);
+                    let at = PartSeat {
+                        flags: 0,
+                        pos,
+                        rot,
+                        scale,
+                    };
+                    self.place_part(range.clone(), verts.into_iter(), at);
                     for i in range {
                         let [cba, tsb] = self.base_cba_tsb[i];
                         changed |= set(&mut self.cba_tsb[i], [cba, impact_tsb(tsb, colour)]);
@@ -1519,20 +1536,39 @@ impl BakaDuelScene {
         &mut self,
         range: Range<usize>,
         verts: impl Iterator<Item = [f32; 3]>,
-        pos: [i16; 3],
-        rot: [i16; 3],
-        scale: u16,
+        at: PartSeat,
     ) {
+        use legaia_render_kernels::gte::{PartCameraPose, camera_relative_part};
+        let PartSeat {
+            flags,
+            pos,
+            rot,
+            scale,
+        } = at;
         let k = f32::from(scale) / 4096.0;
         let origin = pos.map(f32::from);
         if let Some(g) = &self.actor_stage.gte {
-            let bone = g.bones_at(origin, [0, rot[1] as u16, 0], k, &[([0; 3], [0; 3])]);
+            let yaw = angle(i32::from(rot[1]));
+            let bone = g.node(flags, origin, [0.0, yaw, 0.0], scale);
             for (p, v) in self.positions[range].iter_mut().zip(verts) {
-                *p = g.world(bone.first(), v.map(|c| c.round() as i16));
+                *p = g.world(Some(&bone), v.map(|c| c.round() as i16));
             }
             return;
         }
         let (sy, cy) = angle(i32::from(rot[1])).sin_cos();
+        if let Some(part) = self.actor_stage.own.as_ref().and_then(|own| {
+            camera_relative_part(flags, origin, &PartCameraPose::from_field_view(own))
+        }) {
+            for (p, v) in self.positions[range.clone()].iter_mut().zip(verts) {
+                let v = v.map(|c| c * k);
+                let n = [v[0] * cy + v[2] * sy, v[1], -v[0] * sy + v[2] * cy];
+                *p = std::array::from_fn(|i| {
+                    part.pos[i] + (0..3).map(|j| part.basis[i][j] * n[j]).sum::<f32>()
+                });
+            }
+            self.actor_stage.carry(&mut self.positions[range]);
+            return;
+        }
         for (p, v) in self.positions[range.clone()].iter_mut().zip(verts) {
             let v = v.map(|c| c * k);
             *p = [
@@ -1543,6 +1579,17 @@ impl BakaDuelScene {
         }
         self.actor_stage.carry(&mut self.positions[range]);
     }
+}
+
+/// Where an impact part's node stands.
+#[derive(Debug, Clone, Copy)]
+struct PartSeat {
+    /// The node's `+0x52` word: a bit of `0x780` leaves view axes out of its
+    /// matrix (`FUN_8001CF50`).
+    flags: u16,
+    pos: [i16; 3],
+    rot: [i16; 3],
+    scale: u16,
 }
 
 /// Where a posed body is drawn from.
@@ -1569,6 +1616,8 @@ struct ActorStage {
     apart: Option<(FieldCameraView, FieldCameraView)>,
     /// The frame's view.
     frame: Option<FieldCameraView>,
+    /// The actors' view.
+    own: Option<FieldCameraView>,
 }
 
 impl ActorStage {
@@ -1579,6 +1628,7 @@ impl ActorStage {
                 .map(|g| legaia_render_kernels::gte::ActorGtePlace::new(&own).shown_through(g)),
             apart: (own != frame).then_some((own, frame)),
             frame: Some(frame),
+            own: Some(own),
         }
     }
 
