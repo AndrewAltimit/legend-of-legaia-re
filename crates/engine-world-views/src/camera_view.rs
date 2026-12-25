@@ -113,9 +113,11 @@ pub fn camera_present_lead(world: &World, cam: &Camera) -> DrawLead {
         };
     }
     let lag = cam.present_lag(world.clock.display_frames);
+    let settle = cam.present_overshot();
     if cam.mover.is_none() {
         return DrawLead {
             lag,
+            settle,
             actors,
             ..DrawLead::NONE
         };
@@ -134,6 +136,7 @@ pub fn camera_present_lead(world: &World, cam: &Camera) -> DrawLead {
         phase: f32::from(vsync) / f32::from(wait),
         dt: i32::from(dt),
         lag,
+        settle,
         actors,
     }
 }

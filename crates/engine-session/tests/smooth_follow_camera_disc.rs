@@ -75,6 +75,22 @@ fn open(extracted: &std::path::Path, scene: &str, smooth: bool) -> Option<Native
     Some(s)
 }
 
+/// What this vsync stored and what its frame draws.
+fn sample(s: &NativeSession) -> Sample {
+    let w = &s.host.world;
+    let g = s.camera.globals.0;
+    let d = s.camera.led_delta(camera_present_lead(w, &s.camera));
+    let slot = w.player_actor_slot.unwrap_or(0) as usize;
+    let m = &w.actors[slot].move_state;
+    Sample {
+        stored: g,
+        drawn: std::array::from_fn(|k| g[k] as f32 + d[k]),
+        player: [m.world_x, m.world_y, m.world_z],
+        rng: w.rng_state,
+        scripted: s.camera.mover.is_some() || s.camera.script_owns_focus(),
+    }
+}
+
 /// Walk `scene` on a fixed pad schedule, `ticks` vsyncs, calling `each`
 /// after every tick.
 fn walk(
@@ -98,18 +114,7 @@ fn walk(
         s.host.world.set_pad(dirs[(t / 75) as usize % dirs.len()]);
         s.tick().ok()?;
         each(s);
-        let w = &s.host.world;
-        let g = s.camera.globals.0;
-        let d = s.camera.led_delta(camera_present_lead(w, &s.camera));
-        let slot = w.player_actor_slot.unwrap_or(0) as usize;
-        let m = &w.actors[slot].move_state;
-        out.push(Sample {
-            stored: g,
-            drawn: std::array::from_fn(|k| g[k] as f32 + d[k]),
-            player: [m.world_x, m.world_y, m.world_z],
-            rng: w.rng_state,
-            scripted: s.camera.mover.is_some() || s.camera.script_owns_focus(),
-        });
+        out.push(sample(s));
     }
     Some(out)
 }
@@ -146,6 +151,65 @@ fn holds(samples: &[Sample], drawn: bool) -> (usize, usize, f32) {
         max_yaw = max_yaw.max((pose(c)[1] - pose(p)[1]).abs());
     }
     (run, held, max_yaw)
+}
+
+/// Vsyncs the yaw turned back on within `12` vsyncs of its last move: the
+/// ease's single-unit overshoots rock the stored yaw under a steady walk.
+fn turns_back(yaw: &[f32]) -> usize {
+    let mut back = 0;
+    let mut last = (0.0f32, 0usize);
+    for t in 1..yaw.len() {
+        let step = yaw[t] - yaw[t - 1];
+        if step != 0.0 {
+            back += usize::from(step * last.0 < 0.0 && t - last.1 <= 12);
+            last = (step, t);
+        }
+    }
+    back
+}
+
+/// `town01` under precise movement: holding Down walks a few degrees off the
+/// axis, the shot's yaw drifts a unit every few frames and the ease steps
+/// past it and back. The draw follows the shot. The walk ends sliding along
+/// a fence at less than one step a vsync, and the player still draws where
+/// he stands, whichever vsync of the game frame the walk opened on.
+#[test]
+fn a_precise_walk_neither_rocks_the_yaw_nor_holds_the_player_back() {
+    let Some(extracted) = gated() else { return };
+    for lead_in in 60..66 {
+        let mut s = open(&extracted, "town01", true).expect("town01 opens");
+        s.host.world.locomotion.precise_movement = true;
+        for _ in 0..lead_in {
+            s.host.world.set_pad(0);
+            s.tick().expect("tick");
+        }
+        let mut out: Vec<Sample> = Vec::new();
+        let (mut skipped, mut held_back) = (0, 0);
+        for t in 0..80 {
+            // The heading is read off the view, as a play host publishes it.
+            s.camera_azimuth_override = Some((-s.camera.globals.0[1] & 0xFFF) as u16);
+            s.host.world.set_pad(PadButton::Down.mask());
+            s.tick().expect("tick");
+            let now = sample(&s);
+            let w = &s.host.world;
+            let slot = w.player_actor_slot.expect("a player") as usize;
+            skipped += u32::from(out.last().is_some_and(|p| p.player == now.player));
+            let shift = w.field_draw_shift(slot).unwrap_or_default();
+            held_back += u32::from(t > 1 && (shift[0], shift[2]) != (0.0, 0.0));
+            out.push(now);
+        }
+        let stored: Vec<f32> = out.iter().map(|s| s.stored[1] as f32).collect();
+        let drawn: Vec<f32> = out.iter().map(|s| s.drawn[1]).collect();
+        let (a, b) = (turns_back(&stored), turns_back(&drawn));
+        eprintln!(
+            "[smooth follow] lead-in {lead_in}: the stored yaw turns back {a} times, the drawn \
+             one {b}; {skipped} vsyncs without a step, {held_back} drawn a frame behind"
+        );
+        assert!(a >= 10, "the stored ease overshoots its shot ({a})");
+        assert_eq!(b, 0, "the drawn yaw rocks: {drawn:?}");
+        assert!(skipped > 0, "the slide moves on every vsync");
+        assert_eq!(held_back, 0, "the player draws a frame behind");
+    }
 }
 
 /// `town01`: the follow ease's pan draws every vsync under the smooth

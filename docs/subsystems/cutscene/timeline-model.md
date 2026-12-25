@@ -248,6 +248,13 @@ the draw stood to the new stored pose, over the frame step after the move landed
 draw does. A new move picks up the share of the last one not yet shown, so the drawn pose never
 jumps.
 
+- The follow ease's step is `(gap >> s) + sign(gap)`, and the shift rounds down: a gap of `-1`
+  steps `-2`, and the next pass steps back `+1`. While a steady walk drifts the shot down by a unit
+  every few frames, the stored yaw reads `115, 113, 114, 112, 113`. One unit is about half a pixel
+  on retail's 320 columns, which hide it, and two and a half at 1080 lines, where the picture rocks
+  ten times a second. The draw therefore leaves out the part of a step that lands past the shot
+  (`PresentLag::over`) and spreads each ease step over eight vsyncs (`EASE_SPAN`), so a drift of
+  single units reads as an even turn.
 - The focus a free-roam follow camera pins onto the player every vsync (`0x801DB820`) stays live.
   Under the smooth walk the figure moves every vsync, and a lagged focus would shake it on screen.
   A mode-5 fixed shot's focus ease and a script's focus are stepped moves.

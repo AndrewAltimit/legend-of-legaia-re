@@ -416,6 +416,7 @@ impl World {
             (ms.world_x, ms.world_z)
         };
         if let Some(((wx, wz), _, _)) = precise {
+            self.locomotion.precise_walk_at = (!frame_walk).then_some(self.clock.display_frames);
             self.advance_with_collision_vector(slot, wx, wz, speed);
         } else {
             // Retail computes the speed per game pass (`base * step`), even

@@ -322,7 +322,15 @@ impl Camera {
             self.present.cut = true;
         } else if (zone.ease_moved || forced) && passes > 0 || !zone.active {
             let code = zone.config.ease_shift();
+            // How far a step landed past its target, for the draw
+            // ([`present::PresentLag::over`]).
+            let mut over = [0.0; AXIS_COUNT];
+            let mut past = |axis: usize, from: i32, to: i32, target: i32| {
+                let crossed = (target - from).signum() * (target - to).signum() < 0;
+                over[axis] = if crossed { (to - target) as f32 } else { 0.0 };
+            };
             for _ in 0..passes.max(1) {
+                let from = *g;
                 // The distance preset comes back on the ease's own law
                 // ([`Camera::knob_blend`]).
                 self.knob_blend =
@@ -337,7 +345,14 @@ impl Camera {
                     g[6] = ease_step(g[6], focus_anchor[0], code);
                     g[8] = ease_step(g[8], focus_anchor[1], code);
                 }
+                past(0, from[0], g[0], i32::from(t.pitch));
+                past(1, from[1], g[1], i32::from(t.yaw));
+                past(9, from[9], g[9], i32::from(t.h));
+                for (axis, e) in t.eye.iter().enumerate() {
+                    past(3 + axis, from[3 + axis], g[3 + axis], i32::from(*e));
+                }
             }
+            self.present.eased = Some(over);
             zone.ease_moved = false;
         }
         // Any shot but a mode-5 fixed one falls into the pin leg `0x801DB820`

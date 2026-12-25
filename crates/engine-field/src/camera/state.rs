@@ -29,6 +29,9 @@ pub struct DrawLead {
     pub phase: f32,
     pub dt: i32,
     pub lag: f32,
+    /// The follow ease rests past the shot it eases to and the draw shows
+    /// the shot ([`Camera::present_overshot`]).
+    pub settle: bool,
     /// The draw shows the field's bodies at their drawn roots (the smooth
     /// field actors, `WorldToggles::smooth_actors`): a follow focus pinned
     /// onto the player follows the drawn player.
@@ -41,13 +44,14 @@ impl DrawLead {
         phase: 0.0,
         dt: 0,
         lag: 0.0,
+        settle: false,
         actors: false,
     };
 
-    /// Whether this lead draws the stored pose: no glide lead and no
-    /// stepped move left to show.
+    /// Whether this lead draws the stored pose: no glide lead, no stepped
+    /// move left to show and no overshoot to leave out.
     pub fn is_stored(&self) -> bool {
-        (self.phase <= 0.0 || self.dt <= 0) && self.lag <= 0.0
+        (self.phase <= 0.0 || self.dt <= 0) && self.lag <= 0.0 && !self.settle
     }
 }
 

@@ -402,6 +402,11 @@ impl Camera {
                 *o = -j * lag;
             }
         }
+        if lag > 0.0 || lead.settle {
+            for (o, v) in out.iter_mut().zip(self.present.over) {
+                *o -= v;
+            }
+        }
         if lead.phase <= 0.0 || lead.dt <= 0 {
             return out;
         }

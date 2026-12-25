@@ -237,6 +237,9 @@ pub struct FieldLocomotion {
     /// zero. Only touched while [`crate::world::FieldLocomotion::precise_movement`] is active with a
     /// direction held; reset when input releases.
     pub(crate) precise_move_carry: (f32, f32),
+    /// The display frame precise movement last walked on under the smooth
+    /// walk, a vsync its remainder held the step back on included.
+    pub(crate) precise_walk_at: Option<u64>,
     /// The wall slide a held free-angle press is rounding
     /// ([`crate::world::World::resolve_field_slide_press`]). Only touched
     /// while [`crate::world::FieldLocomotion::precise_movement`] is active with
@@ -496,6 +499,7 @@ impl FieldLocomotion {
             camera_mover_live: false,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
+            precise_walk_at: None,
             precise_slide: None,
             player_scale_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             player_8e: 0,
