@@ -2839,7 +2839,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # (Mule) short of its last arms, and 4000 stopped Evil Seru Magic
         # (`4578` vsyncs of `0x70` on its recording) once its line's polled
         # arms ran retail's length.
-        "LEGAIA_DIAG_CAST_SEQ_MAX": "6000",
+        "LEGAIA_DIAG_CAST_SEQ_MAX": str(a.engine_frames),
     })
     if a.run_away:
         env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "run"
@@ -3388,6 +3388,9 @@ def main() -> int:
                          "slower, and it takes a display)")
     ap.add_argument("--retail-timeout", type=int, default=900, help="emulator wall-clock cap, seconds")
     ap.add_argument("--engine-timeout", type=int, default=600, help="engine child wall-clock cap, seconds")
+    ap.add_argument("--engine-frames", type=int, default=6000,
+                    help="frames the engine's film runs at most; set it for a cast that wipes the party, which "
+                         "has no Done band to stop on")
     ap.add_argument("--retail-lag", help="display lag in vsyncs, or 'auto' (2 * frame step, the default)")
     ap.add_argument("--strip", type=int, default=12, help="pairs in strip.png")
     ap.add_argument("--strict-drive", action="store_true",

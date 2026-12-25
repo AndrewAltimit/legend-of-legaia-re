@@ -1,0 +1,11 @@
+# Monster casts and strikes that no other set shows: one film per monster and action, forced
+# from a retail save state of that monster's fight, or played to its own pick (`--monster-pick`).
+jou_orb_v3_hyper_heal --spell 0x2F --state jou_orb_v3_pre_grand_beam --caster 3 --target 3 --retail-from captures/film-retail/enemy-gaps/jou_orb_v3_hyper_heal/retail
+nilboa_koru_dead_end_crisis_wipe --spell 0xA1 --state koru_pre_blade_breath --caster 3 --target 8 --engine-frames 1400 --retail-from captures/film-retail/enemy-gaps/nilboa_koru_dead_end_crisis_wipe/retail
+jouine_cort_ultra_charge --spell 0xA5 --state cort_evolved_card_pre_doomsday --caster 3 --target 3 --retail-from captures/film-retail/enemy-gaps/jouine_cort_ultra_charge/retail
+taiku_zora_glare_pick --spell 0x3C --state battle_taiku_approach_m169_0706060707 --caster 3 --target 0 --monster-pick --frames 12000 --retail-from captures/film-retail/enemy-gaps/taiku_zora_glare_pick/retail
+jou_cort_ultra_charge_pick --spell 0xA5 --state battle_jou_cort_181_strike --caster 3 --target 3 --monster-pick --frames 12000 --retail-from captures/film-retail/enemy-gaps/jou_cort_ultra_charge_pick/retail
+garmel_songi_strike --physical --state battle_garmel_songi_strike --retail-from captures/film-retail/enemy-gaps/garmel_songi_strike/retail
+jou_lamia_hyper_heal_own_clip --spell 0x2F --state battle_jou_slippery_forced_strike --caster 3 --target 3 --monster-pick --cast-queue a,ff,ff,0,0,0,0,a --frames 12000 --retail-from captures/film-retail/enemy-gaps/jou_lamia_hyper_heal_own_clip/retail
+dolk_gimard_tail_fire_own_clip --spell 0x27 --state battle_dolk_skeleton_strike --caster 4 --target 0 --monster-pick --cast-queue 8,7,ff,0,0,0,0,8 --frames 12000 --retail-from captures/film-retail/enemy-gaps/dolk_gimard_tail_fire_own_clip/retail
+jou_lamia_glare_pick --spell 0x3C --state battle_jou_slippery_forced_strike --caster 3 --target 0 --monster-pick --frames 12000 --retail-from captures/film-retail/enemy-gaps/jou_lamia_glare_pick/retail

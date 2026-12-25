@@ -2767,7 +2767,14 @@ impl World {
     fn step_track_key(&self) -> (u8, u8) {
         use legaia_engine_battle::victory::VictoryPhase as P;
         use legaia_engine_battle_vm::battle_action::{ActionState as S, BattleEndCause as C};
-        if let Some(seq) = self.battle.victory.as_ref() {
+        // A recording of a cast that ends the battle itself (PROT 0961's wipe)
+        // names no end state: its frames stay on the cast's own key.
+        let named = self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_none_or(|t| t.names_the_end());
+        if let Some(seq) = self.battle.victory.as_ref().filter(|_| named) {
             let state = match (seq.cause, seq.phase) {
                 (C::Escaped, _) => 0xE4,
                 (_, P::Loading { .. }) if seq.side_band_request_up() => 0xE0,

@@ -153,10 +153,11 @@ An unlearned spell rolls a capped hit
 ([battle-formulas](../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)).
 The engine does the same, so popups match but read `9999`.
 
-A cast that wipes the party has no Done band. Koru's Dead End Crisis (`0xA1`) from
-`nilboa_koru_pre_dead_end_crisis`, whose party is Vahn alone, runs its module phases
-`0..6` and then leaves for `0x22` and the game-over flow `0x3C`. The probe reports a park
-and there is nothing to pair. A film of it needs a state whose party survives the cast.
+A cast that wipes the party has no Done band. Koru's Dead End Crisis (`0xA1`) with one member
+standing runs its module phases `0..6` and leaves for the game-over flow. The probe reports a
+park, and the engine's film, which stops on the Done band, runs until its time limit.
+`--engine-frames N` stops it after `N` frames, past the last arm, and the arms pair as any
+other cast's do.
 
 A long cast is cut at `LEGAIA_MAX_SHOTS` (default `1500` grabs). At `--every 2` that is
 3000 vsyncs, and the closing arms of Meta and Ozma have no pairs. Set the variable higher

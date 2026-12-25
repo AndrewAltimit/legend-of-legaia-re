@@ -1260,6 +1260,13 @@ pub const DEAD_END_CRISIS_WIPE_DAMAGE: u16 = 9999;
 /// and raises the party-wipe end (`0x801F7734..0x801F7740`).
 pub const DEAD_END_CRISIS_WIPE_ARM: u8 = 5;
 
+/// The branch of [`DEAD_END_CRISIS_WIPE_ARM`] a standing party takes
+/// (`beq a0,zero,0x801F76E4` at `0x801F761C`): it kills the held white arm 4
+/// parked at `ctx[+0x102C]`, fades white out over `0x100` vsyncs, clears the
+/// caster's stage and cuts the camera (`jal 0x801D829C` at `0x801F76D4`). A
+/// wipe runs none of it, so the white holds to the battle's exit fade.
+pub const DEAD_END_CRISIS_STANDING_BRANCH: core::ops::Range<u32> = 0x801F_7624..0x801F_76E4;
+
 /// PROT 0961 (`0xA1` / `0xB4`) tick body, `0x801F69D8..0x801F78A4`. The
 /// body never reads the caster's `+0x1DF`, so both ids run it identically;
 /// it forks on the formation id `0x8007BD0C == 0xB5` instead.

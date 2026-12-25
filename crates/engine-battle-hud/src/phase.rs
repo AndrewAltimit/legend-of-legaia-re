@@ -94,6 +94,25 @@ pub(crate) fn flute_flees(world: &legaia_engine_core::world::World) -> bool {
             .is_some_and(|c| c.plaque.is_some())
 }
 
+/// Whether a party wipe was raised from inside a cast, ahead of the Done
+/// band's teardown.
+///
+/// PROT 0961's arm 5 does it (`0x801F7734..0x801F7740`). It destroys the
+/// party panels' windows `0x27..=0x29` and the move label's `0x21`
+/// (`FUN_800319A8`, `0x801F7704..0x801F774C`) and nothing else, so the
+/// caster's plaque stands beside the loss line until the end's fade has
+/// covered both.
+pub fn battle_end_cut_the_cast(world: &legaia_engine_core::world::World) -> bool {
+    use legaia_engine_battle_vm::battle_action::BattleEndCause;
+    let wiped = world
+        .battle
+        .victory
+        .is_some_and(|v| v.cause == BattleEndCause::PartyWipe);
+    wiped
+        && battle_action_in_flight(world.battle_ctx.action_state)
+        && !world.battle.action_hud_wiped
+}
+
 /// The HUD phase this frame is in ([`BattleHudPhase`]).
 ///
 /// An open submenu or arts-entry session wins over the command session's
