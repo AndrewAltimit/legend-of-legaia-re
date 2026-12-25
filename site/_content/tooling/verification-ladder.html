@@ -25,31 +25,17 @@
 
 <section class="doc-section" id="the-ladder" data-doc="contents">
   <h2>The six levels</h2>
-  <p>The same six levels, with what each is compared with and the script that runs it:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Level</th><th>Question</th><th>Compared with</th><th>Check</th></tr></thead>
-    <tbody>
-      <tr><td>1. Format docs</td><td>Is the data read correctly?</td><td>The disc's bytes, traced to the routine that reads them</td><td><code>disc-coverage.py</code>, <code>byte-account-coverage.py</code></td></tr>
-      <tr><td>2. Port provenance</td><td>Does a <code>// PORT:</code> address name the routine that the Rust code implements?</td><td>The bytes of the executable and overlays at that address</td><td><code>check-port-provenance.py --check</code></td></tr>
-      <tr><td>3. Retail kernel differential</td><td>Does the Rust code compute the same result as the original routine?</td><td>The routine itself, run from the disc in an R3000 interpreter</td><td><code>differential-coverage.py --check</code></td></tr>
-      <tr><td>4. Retail-compare stills</td><td>Does the engine match at one moment?</td><td>A save state's RAM and VRAM</td><td><code>retail-compare-baseline.json</code> ratchet; <code>pixel-reasons.py</code> for the remaining differences</td></tr>
-      <tr><td>5. Films</td><td>Does it match over a stretch of time?</td><td>An emulator recording, one row per vsync</td><td><code>film-cues.py</code>, <code>film-strict.py</code>, <code>walk-film-rand.py</code>, <code>battle-end-films.py</code>, <code>field-sound-films.py</code>, <code>minigame-sound-films.py</code>, <code>cutscene-films.py</code>; block scores are reported against <code>film-image-table.tsv</code></td></tr>
-      <tr><td>6. Full-game ladder</td><td>Can the game be played from New Game to the credits on pad input?</td><td>Retail saves at each story milestone</td><td><code>full_game_baseline.toml</code> ratchet</td></tr>
-    </tbody>
-  </table>
-  </div>
   <p>A <em>ratchet</em> is a check that compares a measurement with a baseline committed in the repository and fails when the measurement gets worse.</p>
   <figure class="diagram">
     <table class="fig-table" style="--first: 34%">
       <thead><tr><th scope="col">Level</th><th scope="col">Compared with</th><th scope="col">Gate</th></tr></thead>
       <tbody>
-        <tr><th scope="row">6. Full-game ladder<small>Can the whole game be finished?</small></th><td data-label="Compared with">Retail saves at each milestone, on pad input, and one unbroken run</td><td class="is-ok" data-label="Gate"><b>Tier ratchet</b> per segment, over a seed set</td></tr>
-        <tr><th scope="row">5. Films<small>Does it unfold the same over time?</small></th><td data-label="Compared with">An emulator recording, one row for each vsync, on the game's clock</td><td class="is-ok" data-label="Gate"><b>Channel ratchets</b>: identical pixels, sound cues, <code>rand()</code> words, and the battle-end, field sound and cutscene sets</td></tr>
-        <tr><th scope="row">4. Retail-compare stills<small>Is it the same situation at one instant?</small></th><td data-label="Compared with">A save state's RAM and VRAM, read offline, with the engine seeded from it</td><td class="is-ok" data-label="Gate"><b>Score ratchet</b> per state and channel, and on each frame's identical pixels</td></tr>
-        <tr><th scope="row">3. Retail kernel differential<small>Is the arithmetic the same as in the bytes?</small></th><td class="is-accent" data-label="Compared with">The routine itself, off the disc, in an R3000 and GTE interpreter</td><td class="is-ok" data-label="Gate"><b>Coverage ratchet</b>: declared, proven, counted</td></tr>
-        <tr><th scope="row">2. Port provenance<small>Does a tag name the right routine?</small></th><td data-label="Compared with">The bytes at the tagged address: disassembly, docs, the disc's images</td><td class="is-ok" data-label="Gate"><b>Finding ratchet</b>: no new unwaived finding</td></tr>
-        <tr><th scope="row">1. Format docs<small>Is the data read right?</small></th><td data-label="Compared with">The disc's bytes, each layout traced to its reader</td><td class="is-ok" data-label="Gate"><b>Coverage ratchets</b>: disc coverage and byte accounting</td></tr>
+        <tr><th scope="row">6. Full-game ladder<small>Can the whole game be finished?</small></th><td data-label="Compared with">Retail saves at each milestone, on pad input, and one unbroken run</td><td class="is-ok" data-label="Gate"><b>Tier ratchet</b> per segment, over a seed set: <code>full_game_baseline.toml</code></td></tr>
+        <tr><th scope="row">5. Films<small>Does it unfold the same over time?</small></th><td data-label="Compared with">An emulator recording, one row for each vsync, on the game's clock</td><td class="is-ok" data-label="Gate"><b>Channel ratchets</b>: identical pixels, sound cues, <code>rand()</code> words, and the battle-end, field sound, minigame sound and cutscene sets. <a href="#rung-5-ratcheted">The scripts</a></td></tr>
+        <tr><th scope="row">4. Retail-compare stills<small>Is it the same situation at one instant?</small></th><td data-label="Compared with">A save state's RAM and VRAM, read offline, with the engine seeded from it</td><td class="is-ok" data-label="Gate"><b>Score ratchet</b> per state and channel, and on each frame's identical pixels: <code>retail-compare-baseline.json</code></td></tr>
+        <tr><th scope="row">3. Retail kernel differential<small>Is the arithmetic the same as in the bytes?</small></th><td class="is-accent" data-label="Compared with">The routine itself, off the disc, in an R3000 and GTE interpreter</td><td class="is-ok" data-label="Gate"><b>Coverage ratchet</b>: declared, proven, counted. <code>differential-coverage.py --check</code></td></tr>
+        <tr><th scope="row">2. Port provenance<small>Does a tag name the right routine?</small></th><td data-label="Compared with">The bytes at the tagged address: disassembly, docs, the disc's images</td><td class="is-ok" data-label="Gate"><b>Finding ratchet</b>: no new unwaived finding. <code>check-port-provenance.py --check</code></td></tr>
+        <tr><th scope="row">1. Format docs<small>Is the data read right?</small></th><td data-label="Compared with">The disc's bytes, each layout traced to its reader</td><td class="is-ok" data-label="Gate"><b>Coverage ratchets</b>: <code>disc-coverage.py</code>, <code>byte-account-coverage.py</code></td></tr>
       </tbody>
     </table>
     <figcaption>Each level assumes the ones below it, so read from the bottom. Every gate fails a commit on its own, and its baseline may only improve. A film's image score is only reported, because its recordings are not in the repository. Level 3 is the first that runs the original's own code, and a run also confirms the tags it covers on level 2.</figcaption>
@@ -158,7 +144,7 @@
     <li>The <a href="minigame-film.html">minigame film</a> records the dance, the Muscle Dome hub, the fishing pond or the Baka Fighter cabinet, paired on that game's own frames.</li>
   </ul>
   <h3 id="rung-5-reported">The image score</h3>
-  <p>A film's image score changes a little with every engine change, so it is reported and does not fail a commit. <code>film-images.py --report</code> compares a new run with a committed table (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
+  <p>A film's image score changes a little with every engine change, so it is reported and does not fail a commit. <code>film-images.py --report</code> compares a new run with a committed table, <code>film-image-table.tsv</code> (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
   <h3 id="rung-5-ratcheted">Values with a baseline</h3>
   <p>These values are exact, so each has a baseline:</p>
   <div class="table-wrap">
@@ -249,6 +235,7 @@
       <tr><td>Does a run stay with retail between two states?</td><td><a href="gate-replay.html">Gate replay</a>, <a href="recomp-differential.html">recomp differential</a></td><td>The engine's button presses played on retail; a recompilation's trace</td><td>Reports only</td></tr>
       <tr><td>How long does a run stay with retail with nothing realigned?</td><td><a href="free-run.html">Free-running comparison</a></td><td>The engine's button presses played on a cold-booted retail from New Game or a card load</td><td>Pictures; anything after the first long drift</td></tr>
       <tr><td>Does the browser page draw what the window draws?</td><td><a href="host-drift.html">Host drift</a> checks, the <a href="host-drift.html#host-pair">host pair run</a></td><td>The other host, on the same pad script</td><td>Retail</td></tr>
+      <tr><td>Does a phone draw what the desktop draws?</td><td><a href="method-overview.html#device"><code>phone.py compare</code></a></td><td>The desktop game after the same commands, in the same scene with the same random numbers</td><td>Retail; audio delay, vibration, touch feel</td></tr>
       <tr><td>Does the page draw a filmed cast as the window does?</td><td><a href="cast-sequence-oracle-scores.html#page-film"><code>film-strict.py --page</code></a></td><td>The window&rsquo;s frame of the same game</td><td>The page&rsquo;s own tick</td></tr>
       <tr><td>Does the same input give the same run?</td><td><a href="determinism-replay.html#gate">Determinism replay</a>, <a href="frame-hash.html">frame hash</a></td><td>The same run, twice</td><td>Whether the run is right</td></tr>
       <tr><td>Does a character lose a line, or say one that retail does not?</td><td><a href="../subsystems/script-vm.html#silent-talkers">Talker sweep</a> (<code>field_talker_sweep_disc</code>)</td><td>Each silent record's own bytes, in every scene from every tile the player can stand on</td><td>Talks that depend on anything but position and story flags</td></tr>
@@ -305,6 +292,7 @@
     <a href="walk-film.html">Field walk film</a>
     <a href="full-game-ladder.html">Full-game ladder</a>
     <span class="see-also-label">Method</span>
+    <a href="method-overview.html">The method from end to end</a>
     <a href="measuring-parity.html">Measuring against retail</a>
     <a href="retail-oracle-method.html">The retail-oracle method</a>
     <a href="porting-by-reimplementation.html">Porting by reimplementation</a>

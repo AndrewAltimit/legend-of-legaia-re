@@ -20,6 +20,9 @@ covers. *Retail* on this page means the original game as it was sold.
 A *ratchet* is a check that compares a measurement with a baseline committed in
 the repository and fails when the measurement gets worse.
 
+[The method from end to end](method-overview.md) shows where these checks sit in
+the work as a whole.
+
 ## Contents
 
 - [What the headline numbers show](#what-the-headline-numbers-show)
@@ -288,6 +291,7 @@ These checks answer separate questions and do not depend on the six levels.
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's button presses played on retail; a recompilation's trace | Reports only |
 | How long does a run stay with retail with nothing realigned? | [Free-running comparison](free-run.md) | The engine's button presses played on a cold-booted retail from New Game or a card load | Pictures; anything after the first long drift |
 | Does the browser page draw what the window draws? | [Host drift](host-drift.md) checks, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
+| Does a phone draw what the desktop draws? | [`phone.py compare`](android.md#driving-a-phone-from-the-development-machine) | The desktop game after the same commands, in the same scene with the same random numbers | Retail; audio delay, vibration, touch feel |
 | Does the page draw a filmed cast as the window does? | [`film-strict.py --page`](cast-sequence-oracle/page-film.md) | The window's frame of the same game | The page's own tick |
 | Does anything from the last scene, fight or minigame stay behind? | `scene_state_leaks_disc` in `engine-session` (disc-gated, about ten seconds) | A second copy of the game on the same clock and random values that did not have the leftover state | Drawing; state held outside `World`; scenes it does not visit |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |

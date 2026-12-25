@@ -324,6 +324,7 @@ matching decompilation of Legaia would be a better reference than any of these.
 
 ## See also
 
+- [`tooling/method-overview.md`](tooling/method-overview.md)
 - [`porting-by-reimplementation.md`](porting-by-reimplementation.md)
 - [`tooling/retail-oracle-method.md`](tooling/retail-oracle-method.md)
 - [`tooling/verification-ladder.md`](tooling/verification-ladder.md)

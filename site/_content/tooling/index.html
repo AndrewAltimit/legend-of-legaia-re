@@ -15,6 +15,7 @@
       <tr><td>Randomize, change or translate the game</td><td><a href="#patch">Patch a disc</a></td></tr>
       <tr><td>Read the original code</td><td><a href="#ghidra">Ghidra</a></td></tr>
       <tr><td>Record the original game while it runs</td><td><a href="#capture">Emulator capture</a></td></tr>
+      <tr><td>Understand how the project works out what the original does, and checks it</td><td><a href="method-overview.html">The method from end to end</a></td></tr>
       <tr><td>Check how closely the port matches the original</td><td><a href="#measure">Measure the port</a>; for a first reading, <a href="measuring-parity.html">measuring against retail</a></td></tr>
       <tr><td>Look after the checks, or build the downloads</td><td><a href="#ship">Upkeep and releases</a></td></tr>
       <tr><td>Port another PS1 game this way</td><td><a href="#beyond">Other projects</a></td></tr>
@@ -171,8 +172,10 @@
   <h2>Measure the port</h2>
   <p>The port contains none of the original's code, so its behaviour has to be measured against the original game. The tools below do that at several scales, and also count how much of the game is understood and ported.</p>
   <h3 id="measure-map">Start here</h3>
-  <p>Read the first page before any of the tools below. The second lists every check in order.</p>
+  <p>Read the first two pages before any of the tools below. The third lists every check in order.</p>
   <ul class="subject-list">
+    <li><a href="method-overview.html">The method from end to end</a><p>One round of the work, from the disc's bytes to a port, the recordings, the comparison and a test on a real phone.</p>
+    </li>
     <li><a href="measuring-parity.html">Measuring against retail</a><p>Introduction: the four kinds of comparison (one routine, one moment, a stretch of time, sound), what each reads from the original game, and what each cannot see.</p>
     </li>
     <li><a href="verification-ladder.html">The verification ladder</a><p>Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it.</p>
@@ -309,7 +312,7 @@
     <li><a href="retail-kernel-differential.html">The routine comparison</a> runs a routine from the disc in an R3000 interpreter beside its Rust port.</li>
     <li><a href="full-game-ladder.html">The full-game ladder</a> plays from New Game to the credits on pad input.</li>
   </ul>
-  <p>Other checks compare the browser page with the native window, the same input played twice, and the cost of a frame. A committed score can only rise, and a fall needs a recorded reason. <a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every check with what it covers and what it cannot see.</p>
+  <p>Other checks compare the browser page with the native window, <a href="method-overview.html#device">a phone with the desktop</a>, the same input played twice, and the cost of a frame. A committed score can only rise, and a fall needs a recorded reason. <a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every check with what it covers and what it cannot see.</p>
   <h3 id="beyond-evidence">Examples</h3>
   <ul class="bullets">
     <li><a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> follows <code>FUN_80019B28</code>, which computes a bearing, from its instructions to its Rust port and the test that runs the original beside it. It includes the defect that the test found.</li>
@@ -324,6 +327,10 @@
   <h3 id="beyond-pages">Pages</h3>
   <p>The disc reader, the parsers for Sony's formats, the models of the GTE and SPU (the PlayStation's 3D-math coprocessor and its sound chip) and the save-state readers are not specific to this game. The measuring method works for any kind of port: a decompilation or a recompilation can use the same comparisons as a regression check.</p>
   <div class="card-grid">
+    <a class="card" href="method-overview.html">
+      <div class="card-title">The method from end to end</div>
+      <div class="card-body">A short introduction: one round from the bytes on the disc to a test on a phone, and back.</div>
+    </a>
     <a class="card" href="porting-by-reimplementation.html">
       <div class="card-title">Porting by reimplementation</div>
       <div class="card-body">The general method in seven steps, from documenting the disc to measuring against the original, with the check on each step.</div>

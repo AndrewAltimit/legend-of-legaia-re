@@ -49,13 +49,15 @@ The methods differ in what they start from and in what still has to be done.
 <p align="center">
 <picture> <source media="(prefers-color-scheme: dark)"
 srcset="../site/assets/porting-routes-dark.svg"> <img alt="Three ways to port a
-PS1 game. Decompilation starts from the executable rewritten as source, produces
-source that rebuilds the game, and its fidelity is proved by the byte match.
-Static recompilation translates the machine code, produces the original game
-running over a hardware model, and its fidelity is inherited. Reimplementation,
-this repository's route, starts from format docs and traced behaviour, produces
-a new engine that loads the game data, and its fidelity is measured against
-retail states." src="../site/assets/porting-routes-light.svg" width="900">
+PS1 game. Decompilation starts from the executable, rewritten as source, and
+produces source code that rebuilds the game; its accuracy is proved when the
+source compiles to the same bytes. Static recompilation starts from the machine
+code and produces the original game running over a model of the console; its
+accuracy is inherited, as far as that model is right. Reimplementation, this
+project's route, starts from formats and rules read from the disassembly and
+produces a new engine that loads the game's data; its accuracy is measured
+against recordings of the original."
+src="../site/assets/porting-routes-light.svg" width="900">
 </picture>
 </p>
 
@@ -247,7 +249,8 @@ written so that other projects can use them too, whichever method they chose.
 The seven steps are listed in the order in which each first becomes possible.
 They are not done once each: a subsystem goes through steps 1 to 4 many times,
 and steps 5 and 6 keep sending work back ([feedback between the
-steps](#feedback-between-the-steps)).
+steps](#feedback-between-the-steps)). [The method from end to
+end](tooling/method-overview.md) is a shorter introduction that follows one round.
 
 ```mermaid
 flowchart TD
@@ -876,6 +879,7 @@ person applies, with no script behind it.
 | A run that does not repeat | [Determinism replay](tooling/determinism-replay.md#determinism-gate) | The same input, run twice | Whether the repeated result is right | Test |
 | A feature wired into one host | [Host drift](tooling/host-drift.md) gates, the `wasm32` type-check | The other host's source | What the page draws | Test |
 | A page that draws differently from the window | [Host pair run](tooling/host-drift.md#the-host-pair-run) | The native window on the same pad script | Retail: both hosts can be wrong together | Report |
+| A phone that draws differently from the desktop | [`phone.py compare`](tooling/android.md#driving-a-phone-from-the-development-machine) | The desktop game after the same commands | Retail; audio delay, touch feel | Report |
 | A speedup that changed the picture | [Frame hash](tooling/frame-hash.md), stripped ladder trace | The same run on the previous build | Fidelity; hashes differ between drivers | Report |
 | A frame that got more expensive | [Cost ratchet](tooling/frame-bench.md#cost-ratchet), [frame bench](tooling/frame-bench.md) | Committed counts of draws, allocations and bundle bytes | Time itself; the bench asserts nothing | Ratchet |
 | A kernel crate reaching a host | [The layering gate](subsystems/engine.md#the-layering-gate) | A committed table of crate edges | Behaviour | Test |
@@ -1125,6 +1129,8 @@ disproved readings on the first day, since they cost nothing to begin.
 
 ## See also
 
+- [The method from end to end](tooling/method-overview.md): a short
+  introduction that follows one round of the loop, up to a test on a real phone.
 - [Engine reimplementation](subsystems/engine.md): the port itself, with crate
   layering, hosts, fidelity, legal posture and how it is verified.
 - [Overview](overview.md): the project in four parts, and the layers from the

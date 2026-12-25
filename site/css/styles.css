@@ -77,6 +77,9 @@
                      restatement below it. table.dg-has-alt switches a wide
                      table the same way. The alternate is a list, never a
                      multi-column table (four columns clip at 390px)
+     Flow figure     ol.fig-flow, ul.fig-rows, ol.fig-levels, table.fig-table,
+                     ol.fig-key in a figure.diagram: boxes and arrows as HTML
+                     (see "HTML flow figures")
      Timing strip    figure.timing-strip: lanes of .ts-bar over a row of equal
                      ticks (vsyncs, beats, passes); each bar says --at / --len
      Disclosure      details.disclosure > summary + .disclosure-body

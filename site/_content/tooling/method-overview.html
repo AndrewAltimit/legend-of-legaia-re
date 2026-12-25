@@ -61,7 +61,7 @@
   <p>The rule becomes a new Rust function. A comment, <code>// PORT: FUN_80019B28</code>, ties it to the original routine, and the <a href="port-catalog.html">port catalog</a> uses those comments to list what is ported and what the running engine can reach.</p>
   <p>The function is then tested against the routine itself, in the <a href="retail-kernel-differential.html">retail kernel differential</a>:</p>
   <!--SHARED:one-differential:method-->
-  <p>This is the only comparison that can use inputs which no recording contains. In the example it showed that the port's first arctangent table was rounded, where retail's is truncated. About half of all directions were wrong by one 4096th of a turn, which nobody would have seen in a picture.</p>
+  <p>This is the only comparison that can use inputs which no recording contains. In the example it showed that the port's first arctangent table was rounded, where retail's is truncated. The two disagreed on about half of the inputs, by one 4096th of a turn, which nobody would have seen in a picture.</p>
   <p>It does not show whether the engine calls the function at the right moment, or with the right values. That needs the whole game running.</p>
 </section>
 

@@ -102,8 +102,8 @@ sides the same generated inputs, and compares what they wrote.
 
 This is the only comparison that can use inputs which no recording contains. In
 the example it showed that the port's first arctangent table was rounded, where
-retail's is truncated. About half of all directions were wrong by one 4096th of
-a turn, which nobody would have seen in a picture.
+retail's is truncated. The two disagreed on about half of the inputs, by one
+4096th of a turn, which nobody would have seen in a picture.
 
 It does not show whether the engine calls the function at the right moment, or
 with the right values. That needs the whole game running.

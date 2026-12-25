@@ -36,7 +36,8 @@ These run the game in an emulator and record what it does.
 
 ## Comparing the port with the original
 
-Start with [`verification-ladder.md`](verification-ladder.md). The project's terms for
+[`method-overview.md`](method-overview.md) introduces the whole method, and
+[`verification-ladder.md`](verification-ladder.md) lists the checks. The project's terms for
 these checks are defined in the site's [glossary](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#project):
 a *film* is a recorded sequence compared frame by frame, an *oracle* is a reference
 measurement taken from retail, a *ratchet* is a regression threshold held in a
@@ -46,6 +47,7 @@ full-game ladder's automated player.
 
 | Page | Covers |
 |---|---|
+| [`method-overview.md`](method-overview.md) | The method once round, for a newcomer: from the disc's bytes to a port, the recordings, the comparison, a real phone and the next question. |
 | [`verification-ladder.md`](verification-ladder.md) | Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it. |
 | [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. The hub explains what a score means; [`reference.md`](retail-compare/reference.md) covers running and the ratchet, [`case-notes.md`](retail-compare/case-notes.md) single-state findings, and the other topic pages in `docs/tooling/retail-compare/` each kind of state. |
 | [`score-distribution.md`](score-distribution.md) | The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines. |
