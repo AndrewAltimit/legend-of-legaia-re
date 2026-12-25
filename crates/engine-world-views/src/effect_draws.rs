@@ -1364,7 +1364,15 @@ fn carry_ring_past_rim(
     if hole > 0.9 {
         return;
     }
-    let stretch = ((widen * 1.25 - 1.0) / (1.0 - hole)).max(1.0);
+    // The copy ends just past the wide picture's corners. Carried further, a
+    // side of a hexagon stands over 512 lines tall, and the renderer drops a
+    // triangle past the GPU's size limit.
+    let reach = corners
+        .iter()
+        .map(|c| outward([c[0] * 160.0 * widen, c[1] * 120.0]))
+        .fold(1.0, f32::max)
+        * 1.05;
+    let stretch = ((reach - 1.0) / (1.0 - hole)).max(1.0);
     let base = mesh.positions.len() as u32;
     for (i, t) in out.iter().enumerate() {
         // A disc's hub has no direction to go, and no face kept here names it.
