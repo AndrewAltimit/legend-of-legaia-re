@@ -180,6 +180,12 @@ path sets. It matters where the byte outlasts the band head, the four-slot bases
 arm 2 lets go late by the modelled seek, and the band's fall to black stands that much further on
 through arm 3).
 
+The slots themselves do not take the same time in every recording. In fights other than the
+lone-caster set, four of them take `119` to `133` vsyncs, and the arm that polls the byte runs a pass
+more or less to match (Mule's arm 1 is `19` to `22` passes long). The driver measures the stage from
+the row that raises it to the row it falls on and seats that (`LEGAIA_SEAT_SIDEBAND_STAGE`,
+`CastFxState::sideband_stage_seat`), also a harness seat only.
+
 <a id="a-fight-that-opens-on-an-ambush"></a>
 
 ### Ambushes

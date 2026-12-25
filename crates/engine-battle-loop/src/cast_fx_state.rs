@@ -218,6 +218,11 @@ pub struct CastFxState {
     /// A film recorded on another emulator's drive reads its own; no play path
     /// sets it.
     pub sideband_first_seek_seat: Option<u16>,
+    /// A capture harness seat: the vsyncs the recording's side-band stage
+    /// stayed up after the summon invoke, plus one, in place of the modelled
+    /// slot reads. The drive answers a slot up to three vsyncs later in some
+    /// recordings than in others. No play path sets it.
+    pub sideband_stage_seat: Option<u16>,
     /// A capture harness seat: the cast drive's every seek, in vsyncs, in
     /// place of the modelled law ([`legaia_engine_battle_vm::battle_cd_drive::CdDrive::seek_seat`]).
     /// A film recorded on another emulator's drive reads its own; no play
@@ -810,6 +815,7 @@ impl CastFxState {
             sideband_read_left: None,
             sideband_turn_passes: None,
             sideband_first_seek_seat: None,
+            sideband_stage_seat: None,
             drive_seek_seat: None,
             capture_read_seat: None,
             summon_read_seat: None,
@@ -938,6 +944,8 @@ pub struct SidebandTurnPasses {
     pub slots_left: u8,
     /// The start tick of the pass that requested the slot being read.
     pub request: u64,
+    /// The start tick of a summon invoke's own pass.
+    pub seed: u64,
     /// The start tick of the pass whose transfer SM issued that slot's read
     /// (the pass after the request's), once it has started.
     pub issue: Option<u64>,

@@ -639,6 +639,10 @@ pub struct ScreenshotConfig {
     /// (`CastFxState::sideband_first_seek_seat`). Set by the cast-sequence
     /// driver for a PCSX-Redux recording.
     pub seat_sideband_seek: Option<u16>,
+    /// `LEGAIA_SEAT_SIDEBAND_STAGE=<vsyncs>`: how long the recording's
+    /// side-band stage stayed up after the summon invoke
+    /// (`CastFxState::sideband_stage_seat`). Set by the cast-sequence driver.
+    pub seat_sideband_stage: Option<u16>,
     /// `LEGAIA_SEAT_DRIVE_SEEK=<vsyncs>`: the recording drive's seek time for
     /// the cast drive's every seek (the selector's and the module's own), in
     /// place of the modelled law (`CastFxState::drive_seek_seat`). Set by the
@@ -2053,6 +2057,9 @@ impl ScreenshotConfig {
                 })
                 .unwrap_or_default(),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
+                .ok()
+                .and_then(|v| v.parse().ok()),
+            seat_sideband_stage: std::env::var("LEGAIA_SEAT_SIDEBAND_STAGE")
                 .ok()
                 .and_then(|v| v.parse().ok()),
             seat_drive_seek: std::env::var("LEGAIA_SEAT_DRIVE_SEEK")

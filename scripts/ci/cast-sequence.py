@@ -438,6 +438,19 @@ def state_camera_pose(out: Path) -> str | None:
     return ",".join(str(v) for v in (pitch, yaw, ex, ey, ez, fx, 0, fz))
 
 
+def on_cast_begin(out: Path):
+    """The test a recording's CSV row passes on its cast's begin or a later one:
+    a [`CAST_BEGIN`] state no earlier than `done.txt`'s `cast` vsync. A
+    recording that plays a round first holds other casts' begins ahead of the
+    filmed one (`garmel_approach_m064_hit_m064`: a monster's `0x28` at `237`, the
+    member's at `1209`)."""
+    try:
+        cast = int(read_kv(out / "retail" / "done.txt").get("cast", "-1") or -1)
+    except ValueError:
+        cast = -1
+    return lambda r: int(r["st7"]) in CAST_BEGIN and int(r["vsync"]) >= cast
+
+
 def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
     """The camera pose on retail's cast begin (`0x28`, or a heal's `0x3C`), as
     `LEGAIA_DIAG_CAST_SEQ_SEAT_POSE`: `cam.csv`'s pitch, yaw and eye with
@@ -449,8 +462,7 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
     the gate's tick."""
     if first_row and (pose := state_camera_pose(out)):
         return pose
-    begin = CAST_BEGIN
-    keep = (lambda r: True) if first_row else (lambda r: int(r["st7"]) in begin)
+    keep = (lambda r: True) if first_row else on_cast_begin(out)
     try:
         with open(out / "retail" / "cam.csv") as f:
             cam = next((r for r in csv.DictReader(f) if keep(r)), None)
@@ -482,7 +494,8 @@ def retail_ghost_pose(out: Path) -> str | None:
             body = {r["vsync"]: r for r in csv.DictReader(f)}
     except OSError:
         return None
-    n = next((i for i, r in enumerate(cam) if int(r["st7"]) in CAST_BEGIN), 0)
+    begins = on_cast_begin(out)
+    n = next((i for i, r in enumerate(cam) if begins(r)), 0)
     if n == 0 or (b := body.get(cam[n - 1]["vsync"])) is None:
         return None
     ground = read_kv(out / "retail" / "done.txt").get("ground", "").split(",")
@@ -1422,8 +1435,7 @@ def retail_opening_cursor(out: Path, first_row: bool = False) -> str | None:
     The first row is a pass past the state's instant, so a physical film
     takes `state_opening_cursor` first and this only when the state's RAM
     cannot be read."""
-    begin = CAST_BEGIN
-    keep = (lambda r: True) if first_row else (lambda r: int(r["st7"]) in begin)
+    keep = (lambda r: True) if first_row else on_cast_begin(out)
     try:
         with open(out / "retail" / "body.csv") as f:
             body = next((r for r in csv.DictReader(f) if keep(r)), None)
@@ -1440,7 +1452,8 @@ def sweeps_to_cast(out: Path) -> int | None:
     try:
         with open(out / "retail" / "meta.csv") as f:
             rows = list(csv.DictReader(f))
-        begin = next(i for i, r in enumerate(rows) if int(r["st7"]) in CAST_BEGIN)
+        begins = on_cast_begin(out)
+        begin = next(i for i, r in enumerate(rows) if begins(r))
         if int(rows[begin]["vsync"]) > POOL_SEAT_VSYNCS:
             return None
         return sum(int(b["step"]) for a, b in zip(rows, rows[1:begin + 1]) if a["rand"] != b["rand"])
@@ -1457,10 +1470,10 @@ def retail_begin_body_cursors(out: Path, party_count: int) -> str | None:
     fight on its own phases and reached the cast begin elsewhere:
     `teien_berserker_pre_spore_gas`'s party stood on `72`, `36`, `72` where
     retail's stands on `0`, `0`, `96`. A harness seat."""
-    begin = CAST_BEGIN
+    begins = on_cast_begin(out)
     try:
         with open(out / "retail" / "meta.csv") as f:
-            row = next((r for r in csv.DictReader(f) if int(r["st7"]) in begin), None)
+            row = next((r for r in csv.DictReader(f) if begins(r)), None)
         if row is None:
             return None
         v, acting = row["vsync"], int(row["acting"])
@@ -1504,11 +1517,11 @@ def retail_capture_read_passes(out: Path) -> int | None:
     frames whose first row reads action state `0x6E` (a frame's first row
     holds the state its pass opens on), counted where the recording enters
     the band through the cast begin `0x28`; `None` otherwise."""
-    begun, n, frame = False, 0, None
+    begun, n, frame, begins = False, 0, None, on_cast_begin(out)
     with open(out / "retail" / "meta.csv") as f:
         for r in csv.DictReader(f):
             st7 = int(r["st7"])
-            begun = begun or st7 == 0x28
+            begun = begun or (st7 == 0x28 and begins(r))
             if r["frame"] == frame:
                 continue
             frame = r["frame"]
@@ -1526,6 +1539,7 @@ def retail_summon_read_vsyncs(out: Path) -> int | None:
     two or three vsyncs long and wherever in a pass the first row was taken.
     `None` for a film that skips the state or opens inside it."""
     first = begun = None
+    begins = on_cast_begin(out)
     with open(out / "retail" / "meta.csv") as f:
         for r in csv.DictReader(f):
             st7, v = int(r["st7"]), int(r["vsync"])
@@ -1533,7 +1547,31 @@ def retail_summon_read_vsyncs(out: Path) -> int | None:
                 first = v if first is None else first
             elif first is not None:
                 return v - first - 1 if st7 == 0x33 else None
-            begun = begun or st7 == 0x28
+            begun = begun or (st7 == 0x28 and begins(r))
+    return None
+
+
+def retail_sideband_stage_vsyncs(out: Path) -> int | None:
+    """How long the recording's side-band stage `ctx[+0x276]` stayed up after
+    the summon invoke, as the engine's applier counts it: from the first row
+    that shows it raised to the first that shows it down, plus one, since the
+    walk closes on the next pass's start. Rows, not frame starts: a pass's
+    stores land behind its frame's start by more at step `3` than at `2`, and
+    the band changes step in between. `None` where the recording holds no
+    whole stage."""
+    begins, begun, raised = on_cast_begin(out), False, None
+    with open(out / "retail" / "meta.csv") as f:
+        for r in csv.DictReader(f):
+            st7, v = int(r["st7"]), int(r["vsync"])
+            up = int(r.get("c276") or 0) != 0
+            if raised is None:
+                if begun and up:
+                    if st7 not in (0x32, 0x33):
+                        return None
+                    raised = v
+            elif not up:
+                return v - raised + 1
+            begun = begun or (st7 == 0x28 and begins(r))
     return None
 
 
@@ -1588,8 +1626,16 @@ def retail_cast_burn_accum(out: Path) -> int | None:
     `0x8004713C..0x80047160`, `DAT_1F800393 << 3` a pass). A pass is a draw
     of the frame driver's discarded `rand()` at its head: a row whose word
     moved, and the first row where its word is not the state's. Only the low
-    nibble reaches the emitter. A harness seat; `None` without the state's
-    RAM or the `rand` column."""
+    nibble reaches the emitter. A recording that kept its RAM at the cast begin
+    gives the word itself: over a played round the count drifts (half the
+    recordings that hold one stand `8` off it). A harness seat; `None` without
+    the state's RAM or the `rand` column."""
+    cast = int(read_kv(out / "retail" / "done.txt").get("cast", "-1") or -1)
+    at_cast = cast_ram_of(out, cast, None) if cast > 0 else b""
+    if len(at_cast) >= RAM_TOP - RAM_BASE:
+        ctx = ram_u32(at_cast, 0x8007BD24)
+        if RAM_BASE <= ctx < RAM_TOP - 0x400:
+            return ram_u32(at_cast, ctx + 0x328) & 0xFFFF
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
@@ -1605,12 +1651,13 @@ def retail_cast_burn_accum(out: Path) -> int | None:
         return None
     if not rows or "rand" not in rows[0]:
         return None
+    begins = on_cast_begin(out)
     for r in rows:
         w = int(r["rand"]) & 0xFFFFFFFF
         if w != word:
             acc += int(r["step"]) << 3
             word = w
-        if int(r["st7"]) in CAST_BEGIN:
+        if begins(r):
             return acc & 0xFFFF
     return None
 
@@ -2653,6 +2700,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # reads with no seek ahead of it; the engine's modelled drive (mednafen's)
     # holds the side-band stage nine vsyncs longer. A harness seat.
     env.setdefault("LEGAIA_SEAT_SIDEBAND_SEEK", "0")
+    # Its slots also land up to three vsyncs later in some recordings (`119` to
+    # `133` vsyncs for four), and the module arm that polls the stage runs a
+    # pass more or less for it. Seated on the recording's own fall.
+    if not a.physical and (n := retail_sideband_stage_vsyncs(out)) is not None:
+        env.setdefault("LEGAIA_SEAT_SIDEBAND_STAGE", str(n))
     # The same drive answers a summon module's voice seeks (the selector's and
     # the module's own) in a couple of vsyncs, where the modelled one holds the
     # seek arm's whole frame `18..31` passes and the poll arm `14..30`, with the

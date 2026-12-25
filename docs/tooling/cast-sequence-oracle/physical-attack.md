@@ -128,7 +128,8 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   move the stream the replay meets its gate on. A spell film opens on the cast's begin, not on
   the state, so the driver winds the state's word on by `step << 3` for every pass the recording
   runs up to the begin (a pass being a move of the `rand` column, the frame driver's discarded
-  draw at its head) and seats that (`retail_cast_burn_accum`).
+  draw at its head) and seats that (`retail_cast_burn_accum`). The count drifts over a played
+  round, so a recording that kept its RAM at the cast begin gives the word itself.
 - **Walk cursors.** The acting body's effect-script record cursor `+0x1F5` and its cue-track
   cursor `+0x1F6` ride with its clip cursor (`LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR=clip,cursor,effect,cue`,
   `World::seat_battle_walk_cursors`). A replay that reached the gate past the state's clip cursor

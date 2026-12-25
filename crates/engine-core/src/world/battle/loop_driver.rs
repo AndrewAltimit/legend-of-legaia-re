@@ -1246,6 +1246,7 @@ impl World {
             None => self.battle.late_vsyncs,
         };
         let tracked = track.is_some_and(|t| t.armed());
+        let stage_seat = self.casting.sideband_stage_seat;
         let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
             return;
         };
@@ -1254,7 +1255,11 @@ impl World {
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
             st.starts = [Some(now), st.starts[0]];
-            if loading {
+            if let Some(vsyncs) = stage_seat.filter(|_| st.summon) {
+                if now - st.seed >= u64::from(vsyncs) {
+                    st.slots_left = 0;
+                }
+            } else if loading {
                 // The loader has not reached its call of the applier
                 // (`jal 0x801F17F8` at `0x80052750`).
                 st.request = now;
@@ -1344,6 +1349,7 @@ impl World {
             legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
                 slots_left: ba::sideband_slot_count(base),
                 request: at,
+                seed: at,
                 issue: None,
                 read_at: None,
                 starts: [Some(at), None],
@@ -1767,6 +1773,7 @@ mod sideband_hold_tests {
                 legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
                     slots_left: 1,
                     request: 99,
+                    seed: 99,
                     issue: Some(100),
                     read_at: None,
                     // The poll's pass stands `25` ticks past the issue, under
