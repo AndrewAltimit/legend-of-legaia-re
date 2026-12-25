@@ -108,6 +108,8 @@ impl Renderer {
         }
         self.draw_window_overlay(&view);
         super::gpu_time::end_frame(&self.device, &self.queue);
+        #[cfg(feature = "test-control")]
+        self.copy_presented(&frame.texture);
         self.waiting(|| {
             {
                 let _driver = super::pipes::frame_lock();

@@ -14,6 +14,11 @@ path = "src/lib.rs"
 # (`DLSS_SDK`) and the Vulkan SDK (`VULKAN_SDK`) at build time, and the
 # runtime library beside the binary. crates/engine-shell/README.md#dlss-builds.
 dlss = ["dep:dlss_wgpu", "dep:uuid"]
+# What the play window's test control server reads off the renderer
+# (`renderer/test_control.rs`): the presented picture and, on demand, GPU
+# pass times. Off by default and in no release.
+# docs/tooling/android.md#test-control.
+test-control = []
 
 [dependencies]
 legaia-app-theme.workspace = true

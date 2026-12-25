@@ -296,6 +296,8 @@ impl Renderer {
         Self {
             pipe_keeper,
             fog_volume_pass: std::cell::RefCell::new(None),
+            #[cfg(feature = "test-control")]
+            presented_copy: Default::default(),
             fog_volume_active: std::cell::Cell::new(false),
             bloom_pass: std::cell::RefCell::new(None),
             bloom_on: std::cell::Cell::new(false),

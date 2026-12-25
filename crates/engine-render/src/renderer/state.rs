@@ -114,6 +114,9 @@ pub struct Renderer {
     pub(super) device: wgpu::Device,
     pub(super) queue: wgpu::Queue,
     pub(super) config: wgpu::SurfaceConfiguration,
+    /// The presented picture's copy ([`Renderer::ask_presented`]).
+    #[cfg(feature = "test-control")]
+    pub(super) presented_copy: test_control::PresentedCopy,
     /// Format every colour attachment is rendered through - the UNORM twin of
     /// [`Self::config`]'s format (see `choose_surface_format`). The shaders
     /// emit PSX framebuffer bytes, so the attachment must never re-encode

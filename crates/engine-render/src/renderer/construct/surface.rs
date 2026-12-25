@@ -130,6 +130,8 @@ pub(crate) fn configure_surface(
     log::info!("wgpu adapter: {adapter_line}");
 
     let caps = surface.get_capabilities(adapter);
+    #[cfg(feature = "test-control")]
+    super::super::test_control::note_surface_usages(caps.usages);
     let (format, view_format) = choose_surface_format(&caps.formats);
     // `LEGAIA_VSYNC=off` uncaps the present rate so a profiling run reads the
     // engine's own frame cost rather than the display's refresh interval.
