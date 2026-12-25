@@ -56,7 +56,13 @@ pub const WEB_MASTER_TRIM: f32 = 0.25;
 /// lowest queue since the last report, context time]` every third render quantum. Silence
 /// before the first block is the context starting up, not a stall; silence after
 /// it is one.
+///
+/// A stall does not click: the last frame played dies away over a few
+/// milliseconds where the queue ran out, and the next block comes in over
+/// `FADE` frames.
 const WORKLET_SOURCE: &str = r#"
+const FADE = 128;
+const DECAY = 0.97;
 class LegaiaMixSink extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -67,6 +73,8 @@ class LegaiaMixSink extends AudioWorkletProcessor {
     this.played = 0;
     this.dry = 0;
     this.quanta = 0;
+    this.gain = 1;
+    this.tail = [0, 0];
     this.port.onmessage = (e) => {
       this.blocks.push(e.data);
       this.queued += e.data.length / 2;
@@ -84,12 +92,27 @@ class LegaiaMixSink extends AudioWorkletProcessor {
         l[i + k] = b[this.at + k * 2];
         r[i + k] = b[this.at + k * 2 + 1];
       }
+      for (let k = i; k < i + n && this.gain < 1; k++) {
+        this.gain = Math.min(1, this.gain + 1 / FADE);
+        l[k] = l[k] * this.gain + (this.tail[0] *= DECAY);
+        r[k] = r[k] * this.gain + (this.tail[1] *= DECAY);
+      }
       i += n;
       this.at += n * 2;
       if (this.at >= b.length) {
         this.blocks.shift();
         this.at = 0;
       }
+    }
+    if (i < l.length && this.played + i > 0) {
+      if (i > 0) this.tail = [l[i - 1], r[i - 1]];
+      this.gain = 0;
+      for (let k = i; k < l.length; k++) {
+        l[k] = this.tail[0] *= DECAY;
+        r[k] = this.tail[1] *= DECAY;
+      }
+    } else if (i > 0) {
+      if (this.gain === 1) this.tail = [l[i - 1], r[i - 1]];
     }
     this.queued -= i;
     if (this.played > 0 || i > 0) {

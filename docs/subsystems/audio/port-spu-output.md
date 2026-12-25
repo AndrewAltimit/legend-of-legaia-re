@@ -87,8 +87,10 @@ Either path plays the native mix. In Chromium at 48 kHz the blocks the output po
 BGM (over `7` s) and for the cues `0x20` and `0x21` (`2` s each) match a `TestAudioSink` render of
 the same session at the same rate, with no differing sample once aligned on the first non-zero
 frame, the leading silence included. This holds on the worklet, on the forced fallback and on a
-page with `AudioWorkletNode` removed. Dry frames and queue depth change when a block arrives and
-never its samples. The browser's only other stage is the output gain, `WEB_MASTER_TRIM` times the
+page with `AudioWorkletNode` removed. Queue depth changes when a block arrives and never its
+samples. Where a long frame lets the queue run dry, the worklet lets the last frame die away over a
+few milliseconds and brings the next block in over `128` frames, so a stall is a gap and not two
+clicks. The browser's only other stage is the output gain, `WEB_MASTER_TRIM` times the
 page's slider, against the desktop's [master
 volume](port-sequencer.md#master-volume-engine-only-desktop-hosts).
 
