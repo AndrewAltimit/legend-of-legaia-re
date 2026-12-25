@@ -197,7 +197,11 @@ A PCSX-Redux write watch over a summon
 ([`autorun_audio_level_watch.lua`](../../../scripts/pcsx-redux/autorun_audio_level_watch.lua))
 logs that one store once per vsync of the ramp, with `+0x58` following the applied word halved.
 The mednafen summon states, captured where a frame spans more than one vsync, read the target two
-or three units ahead. Port: `AudioDirector::tick_duck` applies the level before it steps it.
+or three units ahead.
+
+Port: `AudioDirector::level_frame`. The vsync that opens a game frame applies the level it finds,
+and the passes of that frame store into it afterwards. A battle on step `4` therefore steps the
+music once every four vsyncs, by four units down or eight up, as retail's recordings do.
 
 <a id="monaural"></a>
 

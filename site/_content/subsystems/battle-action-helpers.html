@@ -292,7 +292,7 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
   <p>While a shout streams, retail's own frames stretch to 6-10 vsyncs, so its arts play slower than their animation data. The port does not reproduce that slowdown.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Misleading names</p>
-    <p><code>_DAT_8007B910</code> is the <strong>live audio level</strong>, not screen brightness. The summon and capture arms ramp it down and back; two of those duck arms sit behind the scripted-fight flag and never run in an ordinary encounter.</p>
+    <p><code>_DAT_8007B910</code> is the <strong>live audio level</strong>, not screen brightness. The summon and capture arms ramp it down and back; two of those duck arms sit behind the scripted-fight flag and never run in an ordinary encounter. Each arm moves the level once per game frame, and the music follows it on the next one. Palma's summon has its own pair: the score fades to silence under her starfield and returns before the attack ends.</p>
     <p>The overlay also carries its own small PRNG (<code>FUN_801D0290</code>). It is a shape hash for the lightning ribbon emitter. Gameplay rolls do not use it; they draw the BIOS <code>rand</code>.</p>
   </aside>
 </section>

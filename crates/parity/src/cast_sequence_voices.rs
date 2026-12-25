@@ -61,6 +61,13 @@ pub struct BusReport {
     pub late: Vec<(Key, i64)>,
     /// Pairs whose levels or reverb send differ.
     pub level: Vec<Difference>,
+    /// The score's: pairs whose levels differ while a fade stands at another
+    /// step on the two sides (`seq.csv`'s applied level). The films' clocks
+    /// part over a cast - retail waits on its drive and overruns its frames -
+    /// and the score keeps its own, so such a pair measures the clocks and
+    /// [`VoiceReport::fades`] the fade.
+    #[serde(default)]
+    pub faded: usize,
     /// Pairs on another hardware voice.
     pub voice: usize,
     pub missing: Vec<Key>,
@@ -78,6 +85,15 @@ pub struct BusReport {
 pub struct VoiceReport {
     pub cues: BusReport,
     pub score: BusReport,
+    /// The music's fades over the film, by the applied level each ends on:
+    /// `(retail, engine)`.
+    #[serde(default)]
+    pub fades: (Vec<u8>, Vec<u8>),
+    /// The two sides play different music: a state poked to another formation
+    /// keeps the track of the fight it was saved in, and the engine plays the
+    /// formation's own. Its score's keys compare two pieces.
+    #[serde(default)]
+    pub other_track: bool,
 }
 
 impl VoiceReport {
@@ -96,11 +112,19 @@ impl VoiceReport {
                 b.extra.len()
             )
         };
-        format!(
-            "voices: cues {}; score {}",
+        let mut line = format!(
+            "voices: cues {}; score {} faded {}",
             bus(&self.cues),
-            bus(&self.score)
-        )
+            bus(&self.score),
+            self.score.faded
+        );
+        if self.fades.0 != self.fades.1 {
+            line += &format!("; fades {:?} against {:?}", self.fades.0, self.fades.1);
+        }
+        if self.other_track {
+            line += "; the two sides play different music";
+        }
+        line
     }
 }
 
@@ -147,7 +171,29 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
     let (rk, ek) = (read_keys(&rp, true)?, read_keys(&ep, false)?);
     let pick =
         |k: &[Key], cue: bool| -> Vec<Key> { k.iter().copied().filter(|k| k.cue == cue).collect() };
+    let music = (
+        Music::read(&retail.dir, "vsync"),
+        Music::read(&engine.dir, "tick"),
+    );
+    let mut score = compare_score(
+        &pick(&rk, false),
+        &pick(&ek, false),
+        (span(&retail.dir, "vsync"), span(&engine.dir, "tick")),
+        tolerance,
+    );
+    let paired = score.level.len();
+    score.level.retain(
+        |d| match (music.0.level_at(d.retail.t), music.1.level_at(d.engine.t)) {
+            (Some(r), Some(e)) => r == e,
+            _ => true,
+        },
+    );
+    score.faded = paired - score.level.len();
+    // One piece pairs all but whole, two pieces only by chance.
+    let other_track = score.retail >= 20 && score.paired * 2 < score.retail;
     Ok(Some(VoiceReport {
+        fades: (music.0.fades(), music.1.fades()),
+        other_track,
         cues: compare_keys(
             retail,
             engine,
@@ -156,13 +202,55 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
             tolerance,
             physical,
         ),
-        score: compare_score(
-            &pick(&rk, false),
-            &pick(&ek, false),
-            (span(&retail.dir, "vsync"), span(&engine.dir, "tick")),
-            tolerance,
-        ),
+        score,
     }))
+}
+
+/// A film's music (`seq.csv`): the applied level row by row.
+struct Music {
+    levels: Vec<(u64, u8)>,
+}
+
+impl Music {
+    fn read(dir: &Path, clock: &str) -> Self {
+        let rows = parse_csv(&dir.join("seq.csv")).unwrap_or_default();
+        Self {
+            levels: rows
+                .iter()
+                .filter_map(|r| Some((field(r, clock)?, field(r, "duck")?)))
+                .collect(),
+        }
+    }
+
+    /// The level in force at `t`.
+    fn level_at(&self, t: u64) -> Option<u8> {
+        let k = self.levels.partition_point(|&(at, _)| at <= t);
+        Some(self.levels.get(k.checked_sub(1)?)?.1)
+    }
+
+    /// The level each fade ends on: where a run of moves one way turns, or
+    /// rests for longer than a pass's own hold.
+    fn fades(&self) -> Vec<u8> {
+        const REST: u64 = 40;
+        let mut out: Vec<u8> = Vec::new();
+        let mut last: Option<(u64, bool)> = None;
+        for w in self.levels.windows(2) {
+            let ((_, was), (t, is)) = (w[0], w[1]);
+            if was == is {
+                continue;
+            }
+            let up = is > was;
+            match last {
+                Some((at, dir)) if dir == up && t - at <= REST => {
+                    out.pop();
+                }
+                _ => {}
+            }
+            out.push(is);
+            last = Some((t, up));
+        }
+        out
+    }
 }
 
 /// A film's first and last row, on its own clock.
@@ -378,5 +466,25 @@ mod tests {
         assert_eq!((r.retail, r.paired, r.level.len()), (6, 5, 1));
         assert_eq!((r.missing.len(), r.extra.len()), (1, 0));
         assert_eq!(r.missing[0].t, 38);
+    }
+
+    /// A fade is its run of steps, and two fades one way apart by a rest are
+    /// two: Palma's, under the summon's.
+    #[test]
+    fn a_fade_ends_where_its_steps_turn_or_rest() {
+        let steps = [
+            (1, 215),
+            (2, 211),
+            (6, 207),
+            (100, 207),
+            (101, 203),
+            (105, 0),
+            (109, 4),
+        ];
+        let music = Music {
+            levels: steps.to_vec(),
+        };
+        assert_eq!(music.fades(), [207, 0, 4]);
+        assert_eq!((music.level_at(0), music.level_at(5)), (None, Some(211)));
     }
 }

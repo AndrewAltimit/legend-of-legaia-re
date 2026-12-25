@@ -996,9 +996,21 @@ Every reader of the cell is a volume setter. Across the dumped corpus it has 26 
 
 The screen fade uses a different scalar, `_DAT_8007B440`, drawn each frame by the wipe / curtain emitter `FUN_8003479C` (clamped `0xF2`). The two ramp together, because a summon dims the screen and lowers the music. The fade is ramped by the function at VA `0x801ED308` in the menu / cutscene overlay family (see `ghidra/scripts/funcs/801ed308.txt`: own prologue, `jal 0x8003479c` at `0x801ED3F0` / `0x801ED4BC` / `0x801ED510`). Name the overlay when citing that VA: in the **battle** image `0x801ED308` is interior to `FUN_801EC3E4` (the underdog-rewrite arm's power-scalar read), which does not use `_DAT_8007B440`.
 
-Port: `BattleActionHost::duck_audio_level` -> `BattleEvent::DuckAudioLevel` (`75` from the summon / capture arms, `100` once on the `0x50 -> 0x51` transition). `engine-session`'s `AudioDirector` mirrors the cell (`duck_level`, seeded `0xD7`), ramps it toward the target once a vsync (`tick_duck`: down one unit, as the summon and capture arms subtract the frame step, and up two, as the `0x51` arm adds twice the frame step at `0x801E5F98..0x801E5FA8` and clamps at the configured level) and re-applies it through `AudioOut::set_sequencer_master_vol`.
+Each arm moves the cell once a pass:
 
-The `0x51` band's exit stores the configured level outright (`0x801E6118..0x801E6124`, `BattleEvent::RestAudioLevel`), so the ramp back never outlasts the band. Both play hosts hand the event to the director through `BootSession::route_battle_audio`, their shared battle-audio step.
+| Writer | Per pass | Bound |
+|---|---|---|
+| `0x35`, summon sustain (`0x801E4BC4..0x801E4C4C`) | minus the frame step | `75`% of the reference, or half for spell `0x99` and up |
+| `0x6F` / `0x70`, magic capture | minus the frame step | `75`% |
+| `0x51`, done (`0x801E5F88..0x801E5FBC`) | plus twice the frame step | the reference |
+| Palma's arm `0xC` (PROT 0928, `0x801F7D10..0x801F7D48`) | minus the frame step | `0`, stored again as the arm exits (`0x801F7D68`) |
+| Palma's arm `0xE` (`0x801F7E94..0x801F7EC8`) | plus the frame step | half the reference |
+
+Palma is the only cast module on the disc that writes the cell. The battle score falls silent under her starfield and comes back to the summon's half level before the attack ends.
+
+Port: `BattleActionHost::duck_audio_level` (and `World::ramp_audio_level` for Palma) -> `BattleEvent::RampAudioLevel`, one per pass. `engine-session`'s `AudioDirector` holds the cell (`duck_level`, seeded `0xD7`) and stores each one behind the frame's apply (`level_frame`, [level timing](audio/port-sequencer.md#the-bgm-plays-the-level-one-frame-back)).
+
+The `0x51` band's exit stores the configured level outright (`0x801E6118..0x801E6124`, `BattleEvent::RestAudioLevel`), so the ramp back never outlasts the band. Both play hosts hand the events to the director through `BootSession::route_battle_audio`, their shared battle-audio step.
 
 <a id="battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout"></a>
 ### Battle voice cues

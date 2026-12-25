@@ -378,14 +378,29 @@ pub fn render_aligned(
     Ok(out)
 }
 
+/// Whether the applied level at tick `k` belongs to a rest and not to a ramp,
+/// which holds each of its values for one game frame: it runs to the end, or
+/// for longer than any battle frame lasts.
+fn rests_at(levels: &[u8], k: usize) -> bool {
+    const LONGEST_FRAME: usize = 12;
+    let v = levels[k];
+    let from = levels[..k]
+        .iter()
+        .rposition(|&l| l != v)
+        .map_or(0, |p| p + 1);
+    levels[k..]
+        .iter()
+        .position(|&l| l != v)
+        .is_none_or(|n| k + n - from > LONGEST_FRAME)
+}
+
 /// The sequence volume a cast's score plays at, one entry per output vsync of
 /// the track render. `levels` is the engine child's applied audio level per tick
 /// (`<cast>.duck`); `start` is the state's own level `_DAT_8007B910`, which the
 /// child's seed does not carry (a state taken mid-ramp, `zenoir_summon_mid_cast`
 /// at `192`, seeds at `215`). The level walks from `start` a vsync at a time
-/// (one unit down, two up) toward where the engine's level is heading - the
-/// next value it rests on - as retail's ramp does
-/// (`legaia_engine_audio::duck::step_duck`), and plays
+/// (one unit down, two up, the ramping arms' rates) toward where the engine's
+/// level is heading - the next value it rests on ([`rests_at`]) - and plays
 /// halved, as every level-to-volume site halves it. Vsync `k` of the render
 /// stands on recording sample `k * vsync - lag`.
 pub fn duck_schedule(levels: &[u8], start: u8, lag: i64, vsync_samples: f64) -> Vec<u8> {
@@ -395,7 +410,7 @@ pub fn duck_schedule(levels: &[u8], start: u8, lag: i64, vsync_samples: f64) -> 
     // Where the engine's level next rests, tick by tick.
     let mut target = levels.to_vec();
     for k in (0..levels.len().saturating_sub(1)).rev() {
-        if levels[k] != levels[k + 1] {
+        if !rests_at(levels, k) {
             target[k] = target[k + 1];
         }
     }
@@ -404,7 +419,11 @@ pub fn duck_schedule(levels: &[u8], start: u8, lag: i64, vsync_samples: f64) -> 
         .iter()
         .map(|&t| {
             let at = level;
-            legaia_engine_audio::duck::step_duck(&mut level, t);
+            level = if level < t {
+                level.saturating_add(2).min(t)
+            } else {
+                level.saturating_sub(1).max(t)
+            };
             at
         })
         .collect();
@@ -993,20 +1012,21 @@ pub fn fit_cast_offset(
 }
 
 /// The tick of the engine's cast recording that stands where the state does,
-/// read off the summon duck: the one tick whose applied level (`<cast>.duck`)
-/// is the state's applied level `DAT_8007B6EC` while the ramp moves through it.
-/// A level the ramp rests on, or reaches more than once, names no tick.
-/// `zenoir_summon_mid_cast` stands at `195`, which the engine's ramp passes on
-/// tick `5`: its sounds fit `5.5` vsyncs early, past any frame step.
+/// read off the summon duck: the one tick on which the ramp's applied level
+/// (`<cast>.duck`) reaches or passes the state's applied level
+/// `DAT_8007B6EC`. The two sides' frames need not store the same values, so a
+/// ramp may step over it. A level the ramp rests on, or crosses more than
+/// once, names no tick. `zenoir_summon_mid_cast` stands at `195`, which the
+/// engine's ramp passes on tick `5`: its sounds fit `5.5` vsyncs early, past
+/// any frame step.
 pub fn duck_anchor_tick(levels: &[u8], applied: u8) -> Option<usize> {
-    let moving = |k: usize| {
-        levels[k] == applied
-            && levels.get(k + 1).is_some_and(|&n| n != applied)
-            && (k == 0 || levels[k - 1] != applied)
-    };
-    let mut hits = (0..levels.len()).filter(|&k| levels[k] == applied);
+    let mut hits = (1..levels.len()).filter(|&k| {
+        let (was, is) = (levels[k - 1], levels[k]);
+        (was > applied && is <= applied) || (was < applied && is >= applied)
+    });
     let k = hits.next()?;
-    (hits.next().is_none() && moving(k)).then_some(k)
+    let rests = levels[k] == applied && rests_at(levels, k);
+    (hits.next().is_none() && !rests).then_some(k)
 }
 
 /// A cast's CD-seek wait in the engine's cast recording, read off its
@@ -2025,6 +2045,10 @@ mod tests {
         );
         assert_eq!(duck_anchor_tick(&rest, 212), Some(1));
         assert_eq!(duck_anchor_tick(&[215; 8], 215), None, "no ramp");
+        // A step-`3` ramp holds each value a frame and steps over `195`.
+        let step3 = [200, 200, 200, 197, 197, 197, 194, 194, 194, 191];
+        assert_eq!(duck_anchor_tick(&step3, 195), Some(6));
+        assert_eq!(duck_anchor_tick(&step3, 197), Some(3));
     }
 
     #[test]

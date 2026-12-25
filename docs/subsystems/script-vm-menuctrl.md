@@ -1538,7 +1538,7 @@ scheduled actor; **the script never waits on it**.
 | A | `_DAT_8007BCD0` | Plain global write or ramp. |
 | B | `_DAT_8007BCD4` | Sister of A. |
 | C | `_DAT_8007BCD8` | Sister of A. |
-| D | `_DAT_8007B910` | Value `(input * _DAT_8008457C) >> 12` - a fixed-point fraction of the configured **audio** level, so `0x1000` means 100% ([battle-action-helpers.md](battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Port: the session's BGM duck (`World::take_field_audio_duck`, as a percentage), ramped one unit a frame rather than over `ticks`; the MAN load's reset restores it. |
+| D | `_DAT_8007B910` | Value `(input * _DAT_8008457C) >> 12` - a fixed-point fraction of the configured **audio** level, so `0x1000` means 100% ([battle-action-helpers.md](battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Outright with `ticks` zero, else a shared-pool ramp over them. Port: `World::take_field_audio_levels` into `AudioDirector::script_level`; the MAN load's reset restores it. |
 | E / F | - | No `case` arm: the inner `default:` prints `"SUB_40_ERROR"` and returns the PC the head already advanced, so the op steps 6 bytes like the rest. |
 
 **Sub-3 and sub-4 do not jump.** Each arm either calls `FUN_8003CE9C` and

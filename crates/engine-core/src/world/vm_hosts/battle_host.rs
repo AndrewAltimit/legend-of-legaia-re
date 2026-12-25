@@ -1020,9 +1020,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         }
     }
     fn duck_audio_level(&mut self, target_pct: u8) {
+        // The Done band's arm adds twice the step (`0x801E5FA4`), the
+        // others take it off once.
+        let up = target_pct == 100;
+        let step = self.world.battle_sm_frame_dt().clamp(0, 127) as u8;
         self.world
-            .pending_battle_events
-            .push(BattleEvent::DuckAudioLevel { target_pct });
+            .ramp_audio_level(target_pct, step << u8::from(up), up);
     }
 
     fn rest_audio_level(&mut self) {

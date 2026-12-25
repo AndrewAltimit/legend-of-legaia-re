@@ -774,7 +774,7 @@ impl World {
         self.camera.offset_ramps.reset_pool();
         // The MAN loader resets the live audio level `_DAT_8007B910` to the
         // configured one, so a field script's duck (`4C 4D`) ends at the door.
-        self.audio.field_duck_pct = Some(100);
+        self.audio.field_levels = vec![crate::world::FieldAudioLevel::Rest];
         let present = self
             .find_actor_by_handler(ActorHandler::SubmodeDriver)
             .is_some();

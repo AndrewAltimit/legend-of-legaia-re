@@ -69,14 +69,15 @@ pub enum BattleEvent {
         strike_index: u8,
         outcome: ArtStrikeOutcome,
     },
-    /// `BattleActionHost::duck_audio_level` - ramp the live audio level
-    /// `_DAT_8007B910` toward a percentage of the player's configured level
-    /// `_DAT_8008457C` (used by SummonSustain / MagicCaptureFade). Every
+    /// `BattleActionHost::duck_audio_level` - one pass's store into the live
+    /// audio level `_DAT_8007B910`: `by` units toward `pct` percent of the
+    /// player's configured level `_DAT_8008457C`, `up` or down
+    /// (SummonSustain / MagicCaptureFade, the Done band, Palma's fade). Every
     /// traced reader of that cell is a volume setter - `SsSeqSetVol`,
     /// `SpuSetCommonAttr`, the per-slot vol pair - so this is a music duck,
     /// not the screen fade the corpus used to call it. The screen fade is the
     /// separate accumulator `_DAT_8007B440` (drawn by `FUN_8003479C`).
-    DuckAudioLevel { target_pct: u8 },
+    RampAudioLevel { pct: u8, by: u8, up: bool },
     /// `BattleActionHost::rest_audio_level` - store the configured level
     /// `_DAT_8008457C` into the live cell outright: the Done band's exit
     /// (`0x801E6118..0x801E6124`) ends whatever is left of the ramp.
@@ -315,7 +316,12 @@ impl BattleEvent {
                     "ApplyArtStrike(actor={actor_slot}, target={target_slot}, strike={strike_index}, dmg={dmg})"
                 )
             }
-            BattleEvent::DuckAudioLevel { target_pct } => format!("DuckAudioLevel({target_pct}%)"),
+            BattleEvent::RampAudioLevel { pct, by, up } => {
+                format!(
+                    "RampAudioLevel({}{by} to {pct}%)",
+                    if *up { '+' } else { '-' }
+                )
+            }
             BattleEvent::RestAudioLevel => "RestAudioLevel".into(),
             BattleEvent::BattleEnd { cause } => format!("BattleEnd({cause:?})"),
             BattleEvent::TacticalArtLearned { char_id, art_id } => {
@@ -413,7 +419,11 @@ mod tests {
                 target_slot: 0,
                 party_slot: 0,
             },
-            BattleEvent::DuckAudioLevel { target_pct: 0 },
+            BattleEvent::RampAudioLevel {
+                pct: 0,
+                by: 0,
+                up: false,
+            },
             BattleEvent::BattleEnd {
                 cause: BattleEndCause::PartyWipe,
             },

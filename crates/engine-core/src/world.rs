@@ -100,6 +100,7 @@ mod world_map_state;
 mod world_toggles;
 
 pub use ambient_fx_state::{AmbientFxState, FrameGrab, SeededVramRect, VenueAmbientRestore};
+pub use audio_state::FieldAudioLevel;
 pub use audio_state::{
     ARENA_SIDE_BAND_REQUEST, AudioState, BGM_DECRESCENDO_AMOUNT, BGM_PARK_SENTINEL,
     BGM_SUB_OP_ENGINE_DECRESCENDO, BGM_SUB_OP_ENGINE_FADE, BGM_SUB_OP_ENGINE_FIELD_CLOSE,

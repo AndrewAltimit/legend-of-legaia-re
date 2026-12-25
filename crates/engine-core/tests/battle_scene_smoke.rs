@@ -147,7 +147,7 @@ fn battle_turn_emits_events_into_pending_queue() {
                 BattleEvent::SpellAnimSustain { .. } => "SpellAnimSustain",
                 BattleEvent::ApplyDamage { .. } => "ApplyDamage",
                 BattleEvent::ApplyArtStrike { .. } => "ApplyArtStrike",
-                BattleEvent::DuckAudioLevel { .. } => "DuckAudioLevel",
+                BattleEvent::RampAudioLevel { .. } => "RampAudioLevel",
                 BattleEvent::RestAudioLevel => "RestAudioLevel",
                 BattleEvent::BattleEnd { .. } => "BattleEnd",
                 BattleEvent::TacticalArtLearned { .. } => "TacticalArtLearned",

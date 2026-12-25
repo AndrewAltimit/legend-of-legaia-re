@@ -164,6 +164,13 @@ cursor and battle cue ring cursor. The scorer
   volume or pan is a difference and not a missing key.
 - Cues pair on the cue channel's clock. The score keeps its own time through a cast, so its keys
   pair on one offset for the whole film, over the span both films cover.
+- A pair whose levels differ while the applied audio level stands at another step on the two sides
+  counts as `faded`, not as a level fault. The score keeps its own clock while the cast waits on
+  its drive, so one note can fall earlier in a fade on one side. The fades themselves are compared
+  by the level each one ends on (`fades`).
+- `other_track` marks a film whose sides play different music. A state poked to another formation
+  keeps the track of the fight it was saved in, and the engine plays the formation's own, so its
+  score keys measure nothing.
 - Pairs on another hardware voice are counted and are no fault: the allocator reads each voice's
   live envelope, and on PCSX-Redux the voice a note takes varies from run to run of one state
   ([reading a capture beside a census](../../subsystems/audio/trace-oracle.md#key-on-census)).

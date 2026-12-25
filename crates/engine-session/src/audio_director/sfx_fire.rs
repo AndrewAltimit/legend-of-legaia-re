@@ -868,12 +868,12 @@ impl<S: AudioSink> AudioDirector<S> {
     }
 
     /// The per-tick tail of the audio frame: rest the duck on the world's
-    /// configured level (a loaded save's `_DAT_8008457C`), ramp it one unit,
-    /// then advance the scheduler and fire what matured. The duck runs in
-    /// every mode - the ramp back to full outlives the battle.
-    pub fn tick_audio_frame(&mut self, configured_level: i32) -> SfxFrameReport {
+    /// configured level (a loaded save's `_DAT_8008457C`), step the live level
+    /// ([`Self::level_frame`], `frame` as there), then advance the scheduler
+    /// and fire what matured.
+    pub fn tick_audio_frame(&mut self, configured_level: i32, frame: Option<u8>) -> SfxFrameReport {
         self.set_duck_reference(configured_level);
-        self.tick_duck();
+        self.level_frame(frame);
         self.tick_xa_fade();
         self.tick_pack_deferred();
         // A scene switch's hold keeps the cue scheduler still, through the

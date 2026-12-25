@@ -1,12 +1,15 @@
 //! The battle audio **duck** - the live audio level `_DAT_8007B910` both play
 //! hosts ramp and re-apply to the BGM sequencer.
 //!
-//! The action SM sets a target (`ref * 75 / 100` under a summon / capture,
-//! `ref` again in the Done band's `0x51` arm) and the level steps toward it,
-//! one unit a vsync down and two back up; each step re-applies the level halved
-//! ([`ducked_master_vol`]), the `SsSeqSetVol` re-apply that takes the cell
-//! into the 0..127 domain - and, through `FUN_80067E9C`, re-volumes the
-//! notes already sounding ([`crate::Sequencer::set_master_vol`]).
+//! The action SM's arms write the cell themselves, once a pass
+//! ([`LevelRamp`]): the summon and capture arms take the frame step off it
+//! down to their floor (`ref * 75 / 100`, or half), the Done band's `0x51` arm
+//! adds twice the step up to `ref`, and a pass that runs no such arm leaves it
+//! alone. The frame driver applies what it finds at the top of the next frame,
+//! halved ([`ducked_master_vol`]), through the `SsSeqSetVol` re-apply that
+//! takes the cell into the 0..127 domain - and, through `FUN_80067E9C`,
+//! re-volumes the notes already sounding
+//! ([`crate::Sequencer::set_master_vol`]).
 //!
 //! One kernel for both hosts, because the two copies disagreed by omission in
 //! the same place: each re-applied the volume only while the level was
@@ -47,28 +50,76 @@ pub fn reference_level(word: i32) -> u8 {
     word.clamp(0, 255) as u8
 }
 
-/// What the level gains per vsync on the way back up: the Done band's `0x51`
-/// arm adds twice the frame step (`lbu v0,0x7f(a2)` / `sll v0,v0,1` /
-/// `addu` at `0x801E5F98..0x801E5FA8`) and clamps at the reference
-/// (`0x801E5FB0..0x801E5FBC`).
-pub const DUCK_RISE_PER_VSYNC: u8 = 2;
-/// What it loses per vsync going down: the summon and capture arms subtract
-/// the frame step once.
-pub const DUCK_FALL_PER_VSYNC: u8 = 1;
+/// One store of a ramping arm into the live level. `by` is what the pass moves
+/// it: the frame step `DAT_1F800393` on the way down, twice that in the Done
+/// band's `0x51` arm (`sll v0,v0,1` at `0x801E5FA4`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LevelRamp {
+    /// `level -= by`, not past `pct` percent of the reference (`0x35` at
+    /// `0x801E4BE4..0x801E4C4C`, `0x6F` / `0x70`). The arm stores its floor
+    /// over anything below it (`sltu` / `sw` at `0x801E4C40..0x801E4C4C`).
+    Lower { pct: u8, by: u8 },
+    /// `level += by`, not past `pct` percent of the reference (`0x51` at
+    /// `0x801E5F98..0x801E5FBC`; Palma's arm `0xE` at
+    /// `0x801F7EA4..0x801F7EC8`).
+    Raise { pct: u8, by: u8 },
+}
 
-/// One vsync of the ramp: step `level` toward `target`, down
-/// [`DUCK_FALL_PER_VSYNC`] or up [`DUCK_RISE_PER_VSYNC`], never past it.
-/// Returns whether it moved.
-pub fn step_duck(level: &mut u8, target: u8) -> bool {
-    if *level == target {
-        return false;
+impl LevelRamp {
+    /// The level after the store, over a `level` before it and the configured
+    /// `reference`.
+    pub fn store(self, level: u8, reference: u8) -> u8 {
+        match self {
+            LevelRamp::Lower { pct, by } => level
+                .saturating_sub(by)
+                .max(duck_target_for_pct_of(reference, pct)),
+            LevelRamp::Raise { pct, by } => level
+                .saturating_add(by)
+                .min(duck_target_for_pct_of(reference, pct)),
+        }
     }
-    *level = if *level < target {
-        level.saturating_add(DUCK_RISE_PER_VSYNC).min(target)
-    } else {
-        level.saturating_sub(DUCK_FALL_PER_VSYNC).max(target)
-    };
-    true
+}
+
+/// The level field op `4C 4D` names: `(share * _DAT_8008457C) >> 12`
+/// (`0x801E170C..0x801E1718`), `share` in `1/0x1000` of the configured level.
+pub fn level_for_share(share: i32, reference: u8) -> u8 {
+    (share.wrapping_mul(i32::from(reference)) as u32 >> 12).min(255) as u8
+}
+
+/// A timed `4C 4D`: the shared ramp pool's job on the live level
+/// (`FUN_8003C5F0` at `0x801E175C`), stepped by `FUN_80036D80` once a frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScriptRamp {
+    start: u8,
+    end: u8,
+    total: i32,
+    remaining: i32,
+}
+
+impl ScriptRamp {
+    pub fn new(start: u8, end: u8, ticks: u16) -> Self {
+        // The operand is read signed (`FUN_8003CE9C`), so a negative count
+        // lands on the end at its first step.
+        let total = i32::from(ticks as i16);
+        Self {
+            start,
+            end,
+            total,
+            remaining: total,
+        }
+    }
+
+    /// One frame of `step` vsyncs: the level it stores, and whether the job is
+    /// over.
+    pub fn step(&mut self, step: u8) -> (u8, bool) {
+        self.remaining -= i32::from(step);
+        if self.remaining <= 0 {
+            return (self.end, true);
+        }
+        let (start, end) = (i32::from(self.start), i32::from(self.end));
+        let v = end + (start - end) * self.remaining / self.total;
+        (v.clamp(0, 255) as u8, false)
+    }
 }
 
 /// The sequencer master volume the level stands for.
@@ -108,14 +159,15 @@ mod tests {
     fn a_settled_duck_keeps_re_applying_and_full_level_does_not() {
         let target = duck_target_for_pct(75);
         let mut level = DUCK_LEVEL_REF;
-        let mut steps = 0;
-        while step_duck(&mut level, target) {
-            steps += 1;
+        let arm = LevelRamp::Lower { pct: 75, by: 1 };
+        for _ in target..DUCK_LEVEL_REF {
+            level = arm.store(level, DUCK_LEVEL_REF);
         }
-        assert_eq!(steps, u32::from(DUCK_LEVEL_REF - target));
-        // Settled: no step, but the held level still owes the sequencer its
-        // volume - a track attached now starts at 100 and must come down.
-        assert!(!step_duck(&mut level, target));
+        // Settled: the arm stores its floor again, but the held level still
+        // owes the sequencer its volume - a track attached now starts at 100
+        // and must come down.
+        assert_eq!(level, target);
+        assert_eq!(arm.store(level, DUCK_LEVEL_REF), target);
         assert_eq!(duck_apply(false, 100, level), Some(74));
         // At the reference with no step there is nothing to re-apply.
         assert_eq!(duck_apply(false, 100, DUCK_LEVEL_REF), None);
@@ -146,6 +198,41 @@ mod tests {
         assert_eq!(duck_target_for_pct(75), 161);
         assert_eq!(duck_target_for_pct(250), DUCK_LEVEL_REF);
         assert_eq!(ducked_master_vol(100, 161), 74);
+    }
+
+    /// A step-`4` summon and its release (`215`, `211`, .. and `161`, `169`,
+    /// .. in the recordings), and Palma's fade under the half-level floor.
+    #[test]
+    fn an_arm_moves_the_level_by_its_pass() {
+        let r = DUCK_LEVEL_REF;
+        assert_eq!(LevelRamp::Lower { pct: 75, by: 4 }.store(215, r), 211);
+        assert_eq!(LevelRamp::Lower { pct: 75, by: 4 }.store(163, r), 161);
+        assert_eq!(LevelRamp::Raise { pct: 100, by: 8 }.store(161, r), 169);
+        assert_eq!(LevelRamp::Raise { pct: 100, by: 8 }.store(210, r), 215);
+        assert_eq!(LevelRamp::Lower { pct: 0, by: 4 }.store(2, r), 0);
+        assert_eq!(LevelRamp::Raise { pct: 50, by: 4 }.store(105, r), 107);
+        // The summon arm's floor is a store, not a clamp of its own step.
+        assert_eq!(LevelRamp::Lower { pct: 50, by: 2 }.store(20, r), 107);
+    }
+
+    /// `town0d`'s `4C 4D AC 0D 16 00` and `bylon`'s untimed `1C 0C`.
+    #[test]
+    fn a_script_names_a_share_of_the_level() {
+        assert_eq!(level_for_share(0xC1C, DUCK_LEVEL_REF), 162);
+        assert_eq!(level_for_share(0x1000, DUCK_LEVEL_REF), 215);
+        let end = level_for_share(0xDAC, DUCK_LEVEL_REF);
+        assert_eq!(end, 183);
+        let mut ramp = ScriptRamp::new(215, end, 22);
+        let mut seen = Vec::new();
+        loop {
+            let (v, done) = ramp.step(2);
+            seen.push(v);
+            if done {
+                break;
+            }
+        }
+        assert_eq!(seen.len(), 11);
+        assert_eq!((seen[0], seen[4], seen[10]), (212, 200, 183));
     }
 
     #[test]

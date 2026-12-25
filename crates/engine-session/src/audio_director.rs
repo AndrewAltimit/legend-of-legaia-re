@@ -146,10 +146,10 @@ pub struct AudioDirector<S: AudioSink> {
     xa_start_base: Option<u32>,
     /// The battle audio duck, in retail's own units: `_DAT_8007B910` is the
     /// live level (seeded `0xD7` = [`DUCK_LEVEL_REF`] by the cold reset
-    /// `FUN_8001FFA4`), ramped one unit per vsync toward a target the action
-    /// SM sets - `ref * 75 / 100` under a summon, back to `ref` in the Done
-    /// band's `0x51` arm - and applied to the BGM through `SsSeqSetVol`.
-    /// `duck_level` mirrors the cell; `duck_target` the arm's clamp.
+    /// `FUN_8001FFA4`), moved by the action SM's arms a pass at a time - down
+    /// to `ref * 75 / 100` under a summon, back to `ref` in the Done band's
+    /// `0x51` arm - and applied to the BGM through `SsSeqSetVol`.
+    /// `duck_level` mirrors the cell; `duck_target` the last arm's clamp.
     duck_level: u8,
     duck_target: u8,
     /// The level last applied to the BGM - retail's `DAT_8007B6EC`
@@ -159,9 +159,14 @@ pub struct AudioDirector<S: AudioSink> {
     duck_applied: u8,
     /// The reference the duck takes its percentage of and rests on - the
     /// configured level `_DAT_8008457C` a save carries
-    /// ([`Self::set_duck_reference`]) - and the percentage last asked for.
+    /// ([`Self::set_duck_reference`]).
     duck_ref: u8,
-    duck_pct: u8,
+    /// The passes' stores into the cell waiting for their frame's apply
+    /// ([`Self::level_frame`]).
+    level_writes: Vec<legaia_engine_audio::duck::LevelRamp>,
+    /// A field script's timed level ramp, and whether it was installed this
+    /// frame.
+    level_script: Option<(legaia_engine_audio::duck::ScriptRamp, bool)>,
     /// The current field scene's prescript bundle - the retail
     /// current-bundle slot `_DAT_8007B8D0` - whose record 0 is the runtime
     /// half (`>= 0x200`) of the SFX descriptor table. Mirrored from the world
@@ -331,7 +336,8 @@ impl<S: AudioSink> AudioDirector<S> {
             duck_target: DUCK_LEVEL_REF,
             duck_applied: DUCK_LEVEL_REF,
             duck_ref: DUCK_LEVEL_REF,
-            duck_pct: 100,
+            level_writes: Vec::new(),
+            level_script: None,
             runtime_sfx_bundle: Vec::new(),
             tail: BgmTail::default(),
             tail_evicted: Vec::new(),
@@ -479,59 +485,52 @@ mod tests {
         )))
     }
 
-    /// The duck is retail's arithmetic: a 75% target lands at
-    /// `0xD7 * 75 / 100`, the live level steps one unit per tick toward it,
-    /// back up the same way, and an out-of-range percentage clamps.
+    /// A pass of the summon arm lowers the level by its frame step and the
+    /// frame driver applies it at the top of the next frame, so the BGM plays
+    /// the level one frame back; the vsyncs between two frames move nothing.
+    /// These are the first steps of the recorded Clone cast at step `4`.
     #[test]
-    fn duck_ramps_one_unit_per_tick_to_retails_target() {
-        use legaia_engine_audio::duck::DUCK_LEVEL_REF;
+    fn a_pass_moves_the_level_and_the_next_frame_applies_it() {
+        use legaia_engine_audio::duck::LevelRamp;
         let mut d = headless();
-        assert_eq!(d.duck_level(), DUCK_LEVEL_REF);
-        d.set_duck_pct(75);
-        let target = (u32::from(DUCK_LEVEL_REF) * 75 / 100) as u8;
-        let mut steps = 0;
-        while d.duck_level() != target {
-            d.tick_duck();
-            steps += 1;
-            assert!(steps <= 255, "the duck never reached its target");
+        let mut applied = Vec::new();
+        for vsync in 0..16 {
+            let opens = vsync % 4 == 0;
+            if opens {
+                d.queue_level_ramp(LevelRamp::Lower { pct: 75, by: 4 });
+            }
+            d.level_frame(opens.then_some(4));
+            applied.push(d.duck_applied());
         }
-        assert_eq!(steps, u32::from(DUCK_LEVEL_REF - target));
-        d.tick_duck();
-        assert_eq!(d.duck_level(), target, "settled: the level holds");
-        d.set_duck_pct(100);
-        while d.duck_level() != DUCK_LEVEL_REF {
-            d.tick_duck();
+        assert_eq!(applied[..5], [215, 215, 215, 215, 211]);
+        assert_eq!((applied[7], applied[8], applied[12]), (211, 207, 203));
+        assert_eq!((d.duck_level(), d.duck_target()), (199, 161));
+        // No arm, no ramp: the level holds where the last pass left it.
+        d.level_frame(Some(4));
+        d.level_frame(Some(4));
+        assert_eq!((d.duck_level(), d.duck_applied()), (199, 199));
+        for _ in 0..3 {
+            d.queue_level_ramp(LevelRamp::Raise { pct: 100, by: 8 });
+            d.level_frame(Some(4));
         }
-        d.set_duck_pct(250);
-        d.tick_duck();
-        assert_eq!(
-            d.duck_level(),
-            DUCK_LEVEL_REF,
-            "a percentage past 100 clamps"
-        );
+        assert_eq!((d.duck_level(), d.duck_applied()), (215, 215));
     }
 
-    /// Retail applies the level at the top of a frame and the action SM
-    /// steps it later in the same frame, so the BGM's volume is always the
-    /// level one frame back: the first ducking frame still plays at the
-    /// reference, and the applied level trails the cell by one step.
+    /// An untimed `4C 4D` stores the level outright; a timed one runs over its
+    /// own ticks from the frame after the op.
     #[test]
-    fn the_applied_level_trails_the_cell_by_one_frame() {
-        use legaia_engine_audio::duck::DUCK_LEVEL_REF;
+    fn a_script_stores_or_ramps_the_level() {
         let mut d = headless();
-        d.set_duck_pct(75);
-        d.tick_duck();
-        assert_eq!(d.duck_level(), DUCK_LEVEL_REF - 1);
-        assert_eq!(d.duck_applied(), DUCK_LEVEL_REF);
-        d.tick_duck();
-        assert_eq!(d.duck_level(), DUCK_LEVEL_REF - 2);
-        assert_eq!(d.duck_applied(), DUCK_LEVEL_REF - 1);
-        while d.duck_level() != d.duck_target() {
-            d.tick_duck();
+        d.script_level(0xBB8, 0);
+        assert_eq!(d.duck_level(), 157);
+        d.level_frame(Some(2));
+        assert_eq!(d.duck_applied(), 157);
+        d.script_level(0x1000, 22);
+        for frame in 0..=11 {
+            assert_eq!(d.duck_level() == 215, frame > 11, "frame {frame}");
+            d.level_frame(Some(2));
         }
-        assert_eq!(d.duck_applied(), d.duck_target() + 1);
-        d.tick_duck();
-        assert_eq!(d.duck_applied(), d.duck_target(), "settled one frame later");
+        assert_eq!(d.duck_level(), 215);
     }
 
     /// The Continue Load's level stores, as the retail write watch reads them

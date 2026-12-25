@@ -59,6 +59,16 @@ pub const BGM_SUB_OP_ENGINE_DECRESCENDO: u8 = 0xFA;
 /// The amount the overlay decrescendos pass (`li a1,0xff`).
 pub const BGM_DECRESCENDO_AMOUNT: i16 = 0xFF;
 
+/// A store the field makes into the live audio level `_DAT_8007B910`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldAudioLevel {
+    /// Op `4C 4D`: `share` of the configured level in `1/0x1000`, outright or
+    /// ramped over `ticks`.
+    Script { share: i32, ticks: u16 },
+    /// The MAN loader's store of the configured level.
+    Rest,
+}
+
 /// Audio-side state: BGM selection and resume, the SFX cue / delay slots, sound-bank handshakes and the battle SFX / XA / shout cue queues.
 #[derive(Debug)]
 pub struct AudioState {
@@ -518,11 +528,10 @@ pub struct AudioState {
     /// `(0xD7, 200)`; `WorldSaveState::load_full` (`legaia-engine-save-state`) installs a save's
     /// pair and `WorldSaveState::save_full` (`legaia-engine-save-state`) writes it back.
     pub levels: legaia_save::card::RetailAudioLevels,
-    /// A field script's audio duck (op `4C 4D`, `_DAT_8007B910 =
-    /// (value * _DAT_8008457C) >> 12`) as a percentage of the configured
-    /// level, waiting for the session's audio frame
-    /// ([`crate::world::World::take_field_audio_duck`]).
-    pub(crate) field_duck_pct: Option<u8>,
+    /// Stores into the live audio level the field made this tick, waiting for
+    /// the session's audio frame
+    /// ([`crate::world::World::take_field_audio_levels`]).
+    pub(crate) field_levels: Vec<FieldAudioLevel>,
 }
 
 impl AudioState {
@@ -635,7 +644,7 @@ impl AudioState {
             bgm_swap_held_call: false,
             sound_arm: None,
             levels: legaia_save::card::RetailAudioLevels::COLD_RESET,
-            field_duck_pct: None,
+            field_levels: Vec::new(),
             sfx_cue_delays: legaia_engine_system::scus_leaf_kernels::SfxCueDelays::new(
                 legaia_engine_system::scus_leaf_kernels::SFX_CUE_SLOTS,
             ),
