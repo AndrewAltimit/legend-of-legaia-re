@@ -9,3 +9,4 @@ garmel_songi_strike --physical --state battle_garmel_songi_strike --retail-from 
 jou_lamia_hyper_heal_own_clip --spell 0x2F --state battle_jou_slippery_forced_strike --caster 3 --target 3 --monster-pick --cast-queue a,ff,ff,0,0,0,0,a --frames 12000 --retail-from captures/film-retail/enemy-gaps/jou_lamia_hyper_heal_own_clip/retail
 dolk_gimard_tail_fire_own_clip --spell 0x27 --state battle_dolk_skeleton_strike --caster 4 --target 0 --monster-pick --cast-queue 8,7,ff,0,0,0,0,8 --frames 12000 --retail-from captures/film-retail/enemy-gaps/dolk_gimard_tail_fire_own_clip/retail
 jou_lamia_glare_pick --spell 0x3C --state battle_jou_slippery_forced_strike --caster 3 --target 0 --monster-pick --frames 12000 --retail-from captures/film-retail/enemy-gaps/jou_lamia_glare_pick/retail
+town0d_tetsu_practice --physical --state battle_town0d_tetsu_approach_m175_070908070a0a090908 --retail-from captures/film-retail/enemy-gaps-practice/town0d_tetsu_practice/retail
