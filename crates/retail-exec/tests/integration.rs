@@ -291,6 +291,7 @@ mod menu_numerals;
 mod menu_open;
 mod menu_painters;
 mod menu_screens;
+mod menu_slide_lock;
 mod menu_stats;
 mod menu_subscreens;
 mod mesh_swap;
