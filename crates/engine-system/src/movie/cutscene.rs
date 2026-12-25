@@ -290,7 +290,7 @@ pub fn fmv_abort_edge(edge: u16) -> bool {
     FMV_SKIP_BUTTONS.iter().any(|b| edge & (*b as u16) != 0)
 }
 
-/// Wall-clock seconds a movie's audio cursor may sit at zero before the
+/// Wall-clock seconds a movie's audio cursor may stand still before the
 /// picture stops waiting for it and runs on the wall clock instead.
 ///
 /// The cursor reads zero until the output device has consumed a sample, so a
@@ -313,11 +313,13 @@ pub fn movie_frame_at(pos_secs: f64, frame_period_secs: f64) -> usize {
 /// clock otherwise - the one pacing rule both play hosts run an FMV on.
 ///
 /// The audio cursor is the device-paced master clock, so the picture advances
-/// exactly as far as the soundtrack has played. A cursor still at zero after
-/// [`MOVIE_CURSOR_STALL_SECS`] of wall time is a device that is not running;
-/// the clock then **latches** onto the wall clock for the rest of the movie,
-/// so a cursor that starts late cannot snap the picture back to its own
-/// position.
+/// exactly as far as the soundtrack has played. A cursor that has not moved
+/// for [`MOVIE_CURSOR_STALL_SECS`] of wall time is a device that is not
+/// running, from the start or since its headphones were pulled out; the clock
+/// then **latches** onto the wall clock for the rest of the movie, going on
+/// from the frame it stood on, so a cursor that moves late cannot snap the
+/// picture back to its own position. A host that holds the movie itself says
+/// so with [`Self::hold`].
 ///
 /// The native window used to hold frame 0 for as long as the cursor sat at
 /// zero, while the page carried the stall fallback in its own JavaScript -
@@ -325,6 +327,14 @@ pub fn movie_frame_at(pos_secs: f64, frame_period_secs: f64) -> usize {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct MovieClock {
     on_wall: bool,
+    /// Wall seconds the picture has not run for.
+    base: f64,
+    /// The cursor as last read, and the wall second it last moved at.
+    cursor: f64,
+    moved_at: f64,
+    /// The wall second of the last call.
+    seen: f64,
+    held: bool,
 }
 
 impl MovieClock {
@@ -332,23 +342,44 @@ impl MovieClock {
         Self::default()
     }
 
+    /// The host holds the movie on this frame, sound and picture (*Pause when
+    /// not focused*): the wall time up to the next [`Self::position`] is no
+    /// playing time and no stall.
+    pub fn hold(&mut self) {
+        self.held = true;
+    }
+
     /// Playback position in seconds. `audio_secs` is the track's cursor, or
     /// `None` when the movie has no track on an output; `wall_secs` is the
     /// wall time since the picture started.
     pub fn position(&mut self, audio_secs: Option<f64>, wall_secs: f64) -> f64 {
         let wall = wall_secs.max(0.0);
-        if self.on_wall {
-            return wall;
+        let gap = wall - std::mem::replace(&mut self.seen, wall);
+        let held = std::mem::take(&mut self.held);
+        if held {
+            self.base += gap;
         }
-        match audio_secs {
-            Some(s) if s > 0.0 => s,
-            Some(_) if wall < MOVIE_CURSOR_STALL_SECS => 0.0,
-            Some(_) => {
-                self.on_wall = true;
-                wall
+        // A host that drew no frame for so long (a hidden tab) looked at no
+        // cursor either.
+        if held || gap >= MOVIE_CURSOR_STALL_SECS {
+            self.moved_at += gap;
+        }
+        if let Some(s) = audio_secs
+            && !self.on_wall
+        {
+            if s != self.cursor {
+                self.cursor = s;
+                self.moved_at = wall;
             }
-            None => wall,
+            if wall - self.moved_at < MOVIE_CURSOR_STALL_SECS {
+                return s.max(0.0);
+            }
+            self.on_wall = true;
+            if s > 0.0 {
+                self.base = wall - s;
+            }
         }
+        (wall - self.base).max(0.0)
     }
 
     /// The frame due now ([`Self::position`] through [`movie_frame_at`]).
@@ -520,6 +551,53 @@ mod tests {
         );
         // Degenerate period.
         assert_eq!(movie_frame_at(5.0, 0.0), 0);
+    }
+
+    /// Headphones pulled out two seconds into a story movie, which no button
+    /// skips: the picture goes on from where it stood, to its end.
+    #[test]
+    fn a_movie_outlives_its_audio_device() {
+        let mut c = MovieClock::new();
+        let at = |c: &mut MovieClock, f: u32| {
+            let wall = f64::from(f) / 60.0;
+            c.position(Some(wall.min(2.0)), wall)
+        };
+        let mut last = 0.0;
+        for f in 0..600 {
+            let now = at(&mut c, f);
+            assert!(
+                (0.0..0.05).contains(&(now - last)),
+                "frame {f}: {last} to {now}"
+            );
+            last = now;
+        }
+        assert!((8.9..9.1).contains(&last), "{last}");
+    }
+
+    /// A movie the host holds stands on its frame however long, with a track
+    /// or without, and is no stall; nor is a tab nobody looked at.
+    #[test]
+    fn a_held_movie_waits() {
+        for track in [true, false] {
+            let mut c = MovieClock::new();
+            let mut played = 0.0;
+            for f in 0..1200 {
+                let wall = f64::from(f) / 60.0;
+                let hold = (120..720).contains(&f);
+                if hold {
+                    c.hold();
+                } else if f > 0 {
+                    played += 1.0 / 60.0;
+                }
+                let pos = c.position(track.then_some(played), wall);
+                assert!((pos - played).abs() < 0.02, "{track} {f}: {pos} {played}");
+            }
+            assert!(!c.on_wall_clock());
+        }
+        let mut c = MovieClock::new();
+        c.position(Some(1.0), 1.0);
+        assert_eq!(c.position(Some(1.0), 60.0), 1.0);
+        assert_eq!(c.position(Some(1.1), 60.1), 1.1);
     }
 
     #[test]

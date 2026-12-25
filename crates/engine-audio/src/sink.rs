@@ -82,6 +82,11 @@ pub trait AudioSink {
         self.with_core(|s| s.held = held);
     }
 
+    /// Whether the output is held ([`Self::set_held`]).
+    fn is_held(&self) -> bool {
+        self.with_core(|s| s.held)
+    }
+
     /// The engine-only BGM / SFX bus volumes (the config file's `bgm_volume`
     /// / `sfx_volume`, each `0..=10`): every sequencer voice is scaled by the
     /// BGM level, every cue voice by the SFX level ([`Spu::bus_gain`] via

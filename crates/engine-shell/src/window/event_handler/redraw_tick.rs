@@ -198,6 +198,9 @@ impl PlayWindowApp {
         // *Pause when not focused* holds the world as the panel does, and
         // keeps saying so on the notice line (a stream shows the window).
         if self.focus_paused {
+            if let Some(c) = self.cutscene.as_mut() {
+                c.movie_clock.hold();
+            }
             self.show_notice(
                 if crate::platform::get().is_some() {
                     "Paused"
