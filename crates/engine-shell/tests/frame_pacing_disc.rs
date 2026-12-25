@@ -523,11 +523,11 @@ fn a_stall_costs_the_game_time_and_the_score_nothing() {
     }
 }
 
-/// A movie's picture goes with its sound on every refresh, and picks up with
-/// it where the two stood after a frame that blocked for five seconds.
+/// A movie's picture follows its sound by retail's lag on every refresh, and
+/// picks up with it where the two stood after a frame that blocked for five seconds.
 #[test]
 fn a_movie_keeps_to_its_sound() {
-    use legaia_engine_system::movie::cutscene::MovieClock;
+    use legaia_engine_system::movie::cutscene::{MOVIE_PICTURE_LAG_SECS, MovieClock};
     const PERIOD: f64 = 1.0 / 15.0;
     // `window`: the device plays on through a stall. The page's mix, on its
     // own thread, stops with it.
@@ -563,16 +563,18 @@ fn a_movie_keeps_to_its_sound() {
                 let due = clock.due_frame(Some(heard), wall, PERIOD);
                 assert!(due >= shown, "{name} {hz}: the picture went back");
                 assert!(!clock.on_wall_clock(), "{name} {hz}: the clocks parted");
-                off = off.max((due as f64 * PERIOD - heard).abs());
+                let picture = (heard - MOVIE_PICTURE_LAG_SECS).max(0.0);
+                off = off.max((due as f64 * PERIOD - picture).abs());
                 if due != shown {
-                    if dt < 1.0 {
+                    // The first picture stands through the lag as well.
+                    if dt < 1.0 && shown > 0 {
                         gap = gap.max(wall - since);
                     }
                     (shown, since) = (due, wall);
                 }
             }
             println!(
-                "movie {name} {hz}: picture {:.1} ms off its sound, longest frame {:.1} ms, {:.2} s played of {wall:.2}",
+                "movie {name} {hz}: picture {:.1} ms off its place, longest frame {:.1} ms, {:.2} s played of {wall:.2}",
                 off * 1e3,
                 gap * 1e3,
                 shown as f64 * PERIOD
