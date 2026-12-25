@@ -661,6 +661,57 @@ fn tween_clock_beside_the_wait(step: u8, bc: Vec<u8>, wait_pc: usize) -> Vec<(u1
     seen
 }
 
+/// A record that changes a held screen tint draws the old colour once on the
+/// frame it does: the walk frees the retired tween ahead of its handler call,
+/// and the one that ramps it out draws alone. The Muscle Dome's sign-off
+/// (`koin3`) dims the arena and then fades it out, and the frame between the
+/// two went half dark with both tweens up.
+#[test]
+fn a_changed_screen_tint_never_draws_its_old_colour_twice() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    for step in [2u8, 3] {
+        let bc = vec![
+            0x34, 0x01, 0x40, 0x40, 0x40, 0x01, 0x00, // a held grey
+            0x4A, 0x10, 0x00, // up
+            0x45, 0x03, 0xFB, 0xB0, 0x04, 0x04, 0x01, 0x1C, 0x11, 0x00, 0x00, 0xE4, 0x02, 0xDC,
+            0x02, 0x00, 0x31, 0xF8, 0xE7, 0x2E, 0xCB, 0xFC, 0x01, // a glide
+            0x4A, 0x10, 0x00, //
+            0x45, 0x03, 0xFB, 0x00, 0x00, 0x3C, 0x00, 0x04, 0x10, 0x00, 0x00, 0x3C, 0x00, 0x70,
+            0x05, 0xC0, 0x16, 0xF8, 0xE7, 0x2E, 0xCB, 0xFC, 0x01, // its snap
+            0x34, 0x01, 0xFF, 0xFF, 0xFF, 0x1E, 0x00, // the fade out
+            0x4A, 0xFF, 0x7F, //
+        ];
+        let mut w = World {
+            mode: legaia_engine_mode::mode::SceneMode::Field,
+            ..World::default()
+        };
+        w.set_frame_step_floor(step);
+        w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+        let level = |w: &World| {
+            let pushes = w.screen_tint_pushes();
+            pushes.iter().map(|p| (p.packed & 0xFF) as i32).sum::<i32>()
+        };
+        let (mut last, mut most) = (0, 0);
+        for tick in 0..100 {
+            w.tick();
+            let now = level(&w);
+            most = most.max(now);
+            assert!(
+                now - last <= 0x40,
+                "step {step}, tick {tick}: {last} to {now}"
+            );
+            if last >= 0x40 {
+                assert!(
+                    now >= 0x30 && now - last < 0x30,
+                    "step {step}, tick {tick}: {last} to {now}"
+                );
+            }
+            last = now;
+        }
+        assert!(most > 0xE0, "the fade ran: {most}");
+    }
+}
+
 /// A screen-effect tween a record spawns behind another node is ticked in the
 /// frame that spawned it, so its clock and the sum of the wait behind it move
 /// together: `minigame_dance_pcsx` is parked on `koin3` `P2[6]`'s `4A 1E 00`

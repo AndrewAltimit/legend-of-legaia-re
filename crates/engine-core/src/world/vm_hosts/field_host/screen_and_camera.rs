@@ -129,13 +129,10 @@ impl FieldHostImpl<'_> {
         // authored in any bank), pinned by
         // `crates/asset/tests/scratch_global_bit_writers_real.rs`.
         use legaia_engine_field::actor_colour_tween::tween_from_fade_template;
-        use legaia_engine_field::scene_transition_sweep::ACTOR_FLAG_YIELD;
         use legaia_engine_system::fade::FadeTemplate;
 
         if let Some(slot) = self.world.presentation.effect_tween_slot.take() {
-            if let Some(a) = self.world.actors.get_mut(slot) {
-                a.physics.status_flags |= ACTOR_FLAG_YIELD;
-            }
+            self.world.retire_colour_tween(slot);
             let walk_out = FadeTemplate {
                 kind: self.world.presentation.effect_blend,
                 duration: intensity,
