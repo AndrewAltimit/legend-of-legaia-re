@@ -858,7 +858,8 @@ pub struct FieldFrameFeatures {
     pub part_image_moves: u32,
     /// The sprite arm's quads drawn on a scale other than `0x1000`.
     pub sprite_scaled_parts: u32,
-    /// The drawn ones whose quad the leaf's off-screen test drops.
+    /// The drawn ones the on-screen probe passes and whose quad the leaf's
+    /// off-screen test then drops.
     pub sprite_off_parts: u32,
     /// The drawn ones priced by the path they take
     /// ([`super::field_frame_units::SPRITE_ARM_CYCLES`]), and those paths'
@@ -2331,6 +2332,14 @@ impl World {
         if self.toggles.field_cost_placed_static_arm && cued {
             f.cued_objects += u32::from(p.mesh.objects);
         }
+        // The walk stages the bound actor's morph lanes onto the vertices
+        // before the leaves run (`FUN_8001C604`), so the winding and the
+        // off-screen test see the morphed mesh.
+        let morphed = p
+            .bind
+            .and_then(|r| self.live_morph_lanes(MorphOwner::Object(r)))
+            .map(|l| geom.morphed(|o, n| self.morph_deltas_for(&l, o as u32, n)));
+        let geom = morphed.as_ref().unwrap_or(geom);
         let (c, k) = super::field_deco_outcomes::price_decoration(
             geom,
             &t,
@@ -3583,18 +3592,22 @@ impl World {
                             }
                             .scaled(st.field_72)
                             .bent(bend);
+                            let probe = actor_box_probe(
+                                g,
+                                [st.world_x, st.world_y, st.world_z],
+                                super::field_frame_units::SPAWNED_PART_RADIUS,
+                            );
                             if self.toggles.field_cost_sprite_paths {
-                                let probe = actor_box_probe(
-                                    g,
-                                    [st.world_x, st.world_y, st.world_z],
-                                    super::field_frame_units::SPAWNED_PART_RADIUS,
-                                );
                                 let leaf = t.sprite_quad_cycles(q.verts, q.gouraud);
                                 f.sprite_pathed_parts += 1;
                                 f.sprite_path_cycles +=
                                     super::field_frame_units::sprite_path_cycles(probe, leaf);
                             } else {
-                                f.sprite_off_parts += u32::from(t.quad_off_screen(q.verts));
+                                // A probe that misses costs about what the
+                                // dropped quad saves, so such a part stays
+                                // on the drawn mean.
+                                f.sprite_off_parts +=
+                                    u32::from(probe.0 && t.quad_off_screen(q.verts));
                             }
                         }
                     }

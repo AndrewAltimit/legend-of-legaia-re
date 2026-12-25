@@ -40,6 +40,8 @@ pub struct DecoPrim {
 pub struct DecoGeom {
     pub verts: Vec<[i16; 3]>,
     pub prims: Vec<DecoPrim>,
+    /// Each object's vertex count, in the order [`Self::verts`] holds them.
+    pub object_verts: Vec<u32>,
 }
 
 /// The field's ordering-table shift (`0x1F8003A4`) and near floor
@@ -613,6 +615,7 @@ impl DecoGeom {
         for o in objects {
             let base = out.verts.len();
             out.verts.extend(o.vertices.iter().map(|v| [v.x, v.y, v.z]));
+            out.object_verts.push(o.vertices.len() as u32);
             let n_vert = o.header.n_vert;
             for g in legaia_tmd::legaia_prims::iter_groups_lenient(
                 raw,
@@ -637,6 +640,24 @@ impl DecoGeom {
                     });
                 }
             }
+        }
+        out
+    }
+
+    /// The mesh with each object's vertices moved by the deltas `morph`
+    /// hands for it (the op-`0x4B` morph stage `FUN_8001C604`, which the draw
+    /// walk runs ahead of the leaves).
+    ///
+    /// REF: FUN_8001C604
+    pub fn morphed(&self, morph: impl Fn(usize, usize) -> Vec<[i16; 3]>) -> Self {
+        let mut out = self.clone();
+        let mut at = 0usize;
+        for (i, &n) in self.object_verts.iter().enumerate() {
+            let n = n as usize;
+            for (v, d) in out.verts[at..at + n].iter_mut().zip(morph(i, n)) {
+                *v = std::array::from_fn(|k| v[k].wrapping_add(d[k]));
+            }
+            at += n;
         }
         out
     }
@@ -695,6 +716,7 @@ impl PosedGeom {
                 p
             }));
             rest.verts.extend(one.verts);
+            rest.object_verts.extend(one.object_verts);
         }
         Self {
             rest,
@@ -790,7 +812,25 @@ mod tests {
                 quad: true,
                 kind: 17,
             }],
+            object_verts: vec![4],
         }
+    }
+
+    /// A morph lane that turns a quad over takes it off the winding reject:
+    /// the leaf prices the staged vertices, not the authored ones.
+    #[test]
+    fn a_morphed_quad_is_priced_on_its_staged_vertices() {
+        let mut scratch = Vec::new();
+        let t = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
+        let mut price = |g: &DecoGeom| price_decoration(g, &t, true, true, None, &mut scratch).0;
+        let rest = quad(false);
+        let turned = rest.morphed(|object, n| {
+            assert_eq!((object, n), (0, 4));
+            vec![[40, 0, 0], [-40, 0, 0], [40, 0, 0], [-40, 0, 0]]
+        });
+        assert_eq!(rest.verts[0], [-20, -20, 0]);
+        assert!(price(&turned) > price(&rest));
+        assert_eq!(price(&turned), price(&quad(true)));
     }
 
     #[test]

@@ -38,7 +38,7 @@ pub(super) struct WalkFilm {
     steps: Vec<u32>,
     /// The game frames of the same recording, by its pacer columns
     /// ([`recorded_frames`]): a frame that outlasts its step keeps its length.
-    /// A talk recording has no such columns and keeps the step alone.
+    /// A talk recorded without the columns keeps the step alone.
     frames: Vec<Option<SeatedFrame>>,
     /// The vsyncs on which the same recording's movies hand over
     /// ([`movie_ends`]). No movie plays in a film, so the engine's trigger is

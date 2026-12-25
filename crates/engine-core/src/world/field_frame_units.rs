@@ -400,7 +400,10 @@ const SPRITE_PART_CYCLES: i64 = 3071;
 const SPRITE_PART_DRAWN_CYCLES: i64 = 2_868;
 const SPRITE_PART_OVERWORLD_CYCLES: i64 = 148;
 /// What a plain quad the leaf's off-screen test drops saves: the thirty-five
-/// such parts of `songi_pre` at vsync `500` cost `2638` each.
+/// such parts of `songi_pre` at vsync `500` cost `2638` each. The probe
+/// `FUN_8001B73C` passes each of them on its first point; a part it misses
+/// runs all nine (`420` cycles to `141`), which takes the saving back:
+/// `2844..2853` on `garmel`'s thirty-two, `2884` on `koin6`'s twelve.
 const SPRITE_PART_OFF_CYCLES: i64 = 230;
 /// The cull radius `+0x58` the part spawner `FUN_80021B04` writes
 /// (`0x80021C7C..0x80021C84`): the probe's box reaches `0x2000` either side

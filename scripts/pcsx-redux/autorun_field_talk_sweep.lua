@@ -50,6 +50,7 @@ local GAME_MODE, SCENE, PAGER = 0x8007B83C, 0x8007050C, 0x801F2734
 local FIELD_TICK, FOCUS_X, FOCUS_Z = 0x8003BC08, 0x80089118, 0x80089120
 local POKE_1, POKE_2, PRESS_FROM = 8, 48, 49
 local RING_CURSOR = 0x8007B758 -- the frame pacer's: moves as a game frame opens
+local RING = 0x80084098 -- its sixteen frame times, in hblanks
 local BLOCK_AHEAD, HOLD_FROM, HOLD_TO, BLOCK_END = 112, 260, 380, 480
 local OPEN_BY = 40 -- vsyncs past the press a talk has to open in
 
@@ -111,11 +112,29 @@ end
 -- The ground pass keeps the box's low corner in registers while it draws and
 -- writes it back at its tail (`FUN_801F76F4`), so a poke from a vsync inside
 -- the pass is undone. The pad controller's entry is outside it.
-PROBE_BP = PCSX.addBreakpoint(0x801D01B0, "Exec", 4, "talk box", function()
-    if not box_due then return end
-    for i, b in ipairs(box) do SCRATCH[0x384 + i - 1] = b end
-    box_due = false
-end)
+-- A breakpoint takes the interpreter; on the recompiler (`--fast`) the box is
+-- written again on each vsync until two game frames have opened on it.
+local POLLED = env.getenv("LEGAIA_CORE", "") == "dynarec"
+if not POLLED then
+    PROBE_BP = PCSX.addBreakpoint(0x801D01B0, "Exec", 4, "talk box", function()
+        if not box_due then return end
+        for i, b in ipairs(box) do SCRATCH[0x384 + i - 1] = b end
+        box_due = false
+    end)
+end
+local box_frames = 0
+local function hold_box(frame_opened)
+    if not POLLED or not box_due then return end
+    local undone = false
+    for i, b in ipairs(box) do
+        if SCRATCH[0x384 + i - 1] ~= b then
+            undone = true
+            SCRATCH[0x384 + i - 1] = b
+        end
+    end
+    if undone then box_frames = 0 elseif frame_opened then box_frames = box_frames + 1 end
+    if box_frames == 2 then box_due, box_frames = false, 0 end
+end
 local pf, af, last, opened, closed_at, page_state, stood, scene0
 local held = false
 local function cross(on)
@@ -128,10 +147,10 @@ local function begin()
     if pf then pf:close(); af:close(); pf = nil end
     if ti > #TALKS then log("done"); LOG:close(); PCSX.quit(0); return end
     if not sstate.load(START) then PCSX.quit(1); return end
-    press, ring, box_due = nil, nil, false
+    press, ring, box_due, box_frames = nil, nil, false, 0
     v, pokes, last, opened, closed_at, page_state, stood, scene0 = 0, {}, {}, nil, nil, 1, 0, nil
     pf = assert(io.open(string.format("%s/%d.p.csv", OUT, TALKS[ti]), "w"))
-    pf:write("vsync,x,y,z,heading,clip,talk,pager,mode,scene,rng,step\n")
+    pf:write("vsync,x,y,z,heading,clip,talk,pager,mode,scene,rng,step,ring_cur,frame_cost\n")
     af = assert(io.open(string.format("%s/%d.a.csv", OUT, TALKS[ti]), "w"))
     af:write("vsync,flat,x,y,z,heading,clip,rate,flags,saved,record\n")
 end
@@ -207,8 +226,9 @@ local function on_vsync()
             open_box()
         end
     end
-    local cur = mem.read_u32(RING_CURSOR)
+    local cur = (mem.read_u32(RING_CURSOR) or 0) % 16
     if not BLOCK and not press and v >= PRESS_FROM and ring and cur ~= ring then press = v + 1 end
+    hold_box(ring and cur ~= ring)
     ring = cur
     local want = press ~= nil and v >= press and v < press + 4
     if pager ~= page_state then page_state, stood = pager, 0 end
@@ -218,9 +238,10 @@ local function on_vsync()
         if stood == PAGE_AFTER + 4 then stood = 0 end
     end
     cross(want)
-    pf:write(string.format("%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%08x,%d\n", v, s16(pl + 0x14), s16(pl + 0x16), s16(pl + 0x18),
+    pf:write(string.format("%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%08x,%d,%d,%d\n", v, s16(pl + 0x14), s16(pl + 0x16), s16(pl + 0x18),
         s16(pl + 0x26), s16(pl + 0x5C), talk, pager, mode, scene(), mem.read_u32(0x80009010) or 0,
-        mem.read_scratch_u8 and mem.read_scratch_u8(0x1F800393) or 0))
+        mem.read_scratch_u8 and mem.read_scratch_u8(0x1F800393) or 0,
+        cur, mem.read_u16(RING + 2 * ((cur + 15) % 16)) or 0))
     local seen = {}
     each_actor(function(n, f)
         if seen[f] then return end

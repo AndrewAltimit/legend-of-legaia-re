@@ -1386,6 +1386,18 @@ The port's frame price is calibrated on the recompiler films, so a talk in a sce
 | `rayman_field_door_hop:27` | `529..534`, step `3` | `514..530` (`509..513` on the recompiler's) | `507`, step `2` |
 | `geremi_field_door_hop:36` | `493..507`, `534` at its peak | - | `495` |
 
+A talk near a threshold does not repeat on retail either. The same talk recorded twice reads its press, box and step changes on other vsyncs, while a talk away from the threshold repeats exactly (vsyncs of the press, the box and its close):
+
+| Talk | Recording | Again on the interpreter | On the recompiler |
+|---|---|---|---|
+| `kor4_field_route_walk:14` | `51 / 55 / 169` | `53 / 56 / 171` | `52 / 55 / 168..171` |
+| `kor4_field_route_walk:16` | `51 / 55 / 349` | `50 / 54 / 345` | `52 / 55 / 334..338` |
+| `geremi_field_door_hop:31` | `52 / 55 / 135` | `51 / 54 / 132` | - |
+| `garmel_field_card_boot:42` | `52 / 54 / 114` | the same | the same |
+| `koin6_field_route_walk:11` | `50 / 52 / 186` | the same | the same |
+
+A difference of a vsync or two on the first kind is the recording's, not the engine's. The recorder also runs on the recompiler (`run_probe.sh --fast`): with no breakpoint it writes the walk region again each vsync until two game frames have opened on it. Its player file carries the pacer's ring cursor and newest frame time (`ring_cur`, `frame_cost`), as a walk film's does. Grade `capture`.
+
 Two more differences come from the state. `koin1_field_route_walk`'s ring reads about `503` where its frames cost `455..468` once the film runs: retail replaces the ring in sixteen frames and steps `2` from vsync `56`, and the anchored port keeps the old level. Without the anchor `:23`, `:24` and `:25` agree. Over the whole set the anchor still helps more talks than it hurts, so it stays.
 `conc3_mist_night_free_displayed` steps `3` for sixteen frames in retail because its first frame after the load measures `513`; the port prices it `500`, and the two frames behind it within `2`.
 
