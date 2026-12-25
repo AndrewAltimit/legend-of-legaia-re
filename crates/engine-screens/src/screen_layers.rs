@@ -311,12 +311,11 @@ fn compose_screen_packets(
     // horizon.
     let mut under = world_map_sky;
     // The field scene's own ordering-table effects, sorted as one list
-    // under the text: fog sheets, drop shadows, move strips, attached
-    // lights and the screen-effect widgets.
+    // under the text: fog sheets, drop shadows, move strips and the
+    // screen-effect widgets.
     under.extend(field_fog);
     under.extend(drop_shadows);
     under.extend(move_strips);
-    under.extend(field_lights);
     under.extend(screen_fx_prims(world));
     if menu.covers_field() {
         under.clear();
@@ -457,6 +456,13 @@ fn compose_screen_packets(
         screen_prim::screen_effect_push_prims_split(&world.screen_tint_push_args());
     under.extend(pushes_under);
     over.extend(pushes_over);
+    // The attached lights share the washes' bucket and link after them: a
+    // light's actor hangs on list `0x8007C354` (`lw a1,-0x3cac(v0)` at
+    // `0x801E5690`), the washes' tweens on `0x8007C34C`, which ticks first. So
+    // the light draws first and the scene's night grade takes its share of it.
+    if !menu.covers_field() {
+        under.extend(field_lights);
+    }
     // The cinematic wipe (`0x43 0C` -> `FUN_801DD784`).
     over.extend(screen_prim::cinematic_bar_prims(
         world.presentation.cinematic_bar,
@@ -626,11 +632,40 @@ mod tests {
         let (under, over) = compose_screen_prims(&w, &menu, None, host);
         // A readout prim deeper than bucket 0 (the popups' bucket 1) stays
         // under the text, and so does the battle FX layer at its own bucket.
-        assert_eq!(tags(&under), vec![111, 1, 2, 3, 4, 101, 5, 102]);
+        assert_eq!(tags(&under), vec![111, 1, 2, 3, 101, 5, 4, 102]);
         assert_eq!(
             tags(&over),
             vec![100, 103, 104, 105, 106, 107, 108, 109, 110]
         );
+    }
+
+    /// An attached light links after a scene grade in the same bucket, so the
+    /// ordering-table walk draws it first and the grade over it.
+    #[test]
+    fn a_light_links_after_the_scene_grade() {
+        let mut w = World::new();
+        let tween = legaia_engine_field::actor_colour_tween::ColourTween {
+            to: (48, 48, 0),
+            from: (48, 48, 0),
+            hold: -1,
+            duration: 48,
+            delay: 0,
+            clock: 0,
+            flags: 0,
+            push_kind: 2,
+            push_blend: 2,
+        };
+        w.seat_held_scene_grade(tween);
+        let menu = MenuRuntime::new(std::env::temp_dir());
+        let light = screen_prim::fade_prim(0x24_2400, 1, 2);
+        let host = HostScreenPrims {
+            field_lights: vec![light],
+            ..Default::default()
+        };
+        let (under, _) = compose_screen_prims(&w, &menu, None, host);
+        assert!(under.len() > 1, "the grade pushes a wash");
+        assert_eq!(under.last(), Some(&light));
+        assert!(under.iter().all(|p| p.ot_index() == 2));
     }
 
     /// Cross Beam's fade (id `0x80`) sorts into the battle's bodies; the

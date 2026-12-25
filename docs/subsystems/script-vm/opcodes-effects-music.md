@@ -119,6 +119,12 @@ steps once per drawn frame: `0x02` records `[dur][ext_w][ext_h][A rgb][B rgb]
 [lift]` interpolated by `t / dur`, `0x40` block headers stepped over, `0x01`
 restart, `0x00` retire - the lamp pools breathe.
 
+The pool links at bucket `2`, where the scene's grade washes (sub-0) link too.
+The light's actor hangs on list `0x8007C354` (`lw a1,-0x3cac(v0)` at
+`0x801E5690`) and a grade's tween on `0x8007C34C`, which ticks first, so the pool
+links later, draws first and is darkened by the grade with the rest of the
+scene (`town0b_room_32_83`). Port: `screen_layers::compose_screen_prims`.
+
 The tick folds the parent's position and `+0x14..+0x18` onto the stack
 (`0x801E44C0..0x801E44F8`) **before** it calls the keyframe script
 (`0x801E450C`), and reads the extents and colours after it, so a light whose
