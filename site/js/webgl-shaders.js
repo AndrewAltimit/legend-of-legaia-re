@@ -869,6 +869,10 @@ float primLinkEntryW(mat4 m, bool farCorner, int base) {
   float place = clamp((float(base) + ordinal + 0.5) / u_gte_sat.z, 0.0, 1.0);
   return primEntryW(entry, place);
 }
+/* The packet is a light-source Gouraud row's, which links at its mean whatever
+ * the draw's word says (psx_blend::tsb_links_at_mean). Set from the packet's
+ * page word ahead of the call. */
+bool prim_links_at_mean = false;
 float primMeanW(mat4 m, float vw) {
   if (u_prim_mean_depth < 0.5) return -1.0;
   int full = int(u_prim_mean_depth + 0.5);
@@ -914,8 +918,9 @@ float primMeanW(mat4 m, float vw) {
    * prim_mean_depth): bit 0 the farthest corner, bit 1 ten buckets nearer,
    * bit 3 twenty buckets deeper. */
   int order = word & 3;
-  float w = (order == 1 || order == 3) ? far : sum / n;
-  if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, (order & 1) != 0, linked - 1);
+  bool atFar = (order & 1) != 0 && !prim_links_at_mean;
+  float w = atFar ? far : sum / n;
+  if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, atFar, linked - 1);
   if (order >= 2) w = max(w - 320.0 / (u_curve > 0.0 ? u_curve : 6.0), 1.0);
   /* Bit 3, twenty buckets deeper (DRAW_ORDER_FAR_BUCKETS): a battle ghost's
    * table offset, twenty 16-SZ battle slots; staged on battle ghosts only. */
@@ -1494,6 +1499,7 @@ void main() {
   float flatW = overworldFlatW(drawMvp, a_ground_ref_xz, a_ground_ref_y);
   if (flatW <= 0.0) flatW = fieldSortedCellW(drawMvp, a_ground_ref_xz, a_ground_ref_y);
   /* A ground cell carries its own bucket (above, or the far bucket). */
+  prim_links_at_mean = (a_uv_cba_tsb.w & 0x4200u) == 0x4200u;
   if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(drawMvp, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
   if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;

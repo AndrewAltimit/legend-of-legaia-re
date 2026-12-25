@@ -350,6 +350,7 @@ fn vs_main(
     @location(10) prim_c3: vec3<f32>,
 ) -> VsOut {
     var out: VsOut;
+    prim_links_at_mean = (cba_tsb_in.y & 0x4200u) == 0x4200u;
     var clip = mesh_vertex_clip(position, flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
     // PCSX-Redux's quad walk covers its chains' outline, which a folded quad's
     // console triangles do not (`quad_walk_outline_corner`): the vertex stands

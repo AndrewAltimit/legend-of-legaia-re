@@ -82,6 +82,10 @@ pub const TSB_FLAT_QUAD_BIT: u16 = 0x0400;
 /// PCSX-Redux instrument where its colour derivative alone reads flat.
 pub const TSB_GOURAUD_BIT: u16 = 0x4000;
 
+/// `legaia_tmd::mesh::TSB_LIT_ROW_BIT`, kept in lockstep: a light-source
+/// row's packet, shaded by the host for this draw.
+pub const TSB_LIT_ROW_BIT: u16 = 0x0200;
+
 /// `legaia_tmd::mesh::BLEND_GOURAUD_BIT`, kept in lockstep: an untextured
 /// Gouraud packet, whatever its corners hold.
 pub const BLEND_GOURAUD_BIT: u16 = 0x1000;
@@ -324,6 +328,9 @@ pub struct SemiPrim {
     pub corners: [[f32; 3]; 4],
     /// Corners in use: `4` for a quad, `3` for a triangle.
     pub corner_count: u8,
+    /// It links at its mean on a draw that links at the farthest corner
+    /// ([`tsb_links_at_mean`]).
+    pub links_at_mean: bool,
     /// The primitive's place in its mesh's link order
     /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
     pub ordinal: u32,
@@ -368,8 +375,23 @@ impl SemiPrim {
         use legaia_render_kernels::prim_near_reject::{corner_sz, ot_entry_sz};
         let row = mvp.row(3).to_array();
         let sz = self.corners.map(|c| corner_sz(row, c, draw.sz_per_w));
-        ot_entry_sz(&sz[..n], draw.far_corner, draw.ot_shift)
+        ot_entry_sz(
+            &sz[..n],
+            draw.far_corner && !self.links_at_mean,
+            draw.ot_shift,
+        )
     }
+}
+
+/// Whether a packet of TSB word `tsb` links at its corners' mean even on a
+/// draw whose colour word asks for the farthest corner (`0x10000000`): a
+/// light-source Gouraud row's (group flags `0x14..=0x17`). Its handlers
+/// `FUN_80044434` and `FUN_800445B0` run `AVSZ` and never read the bit, where
+/// the flat light-source rows (`FUN_8004409C`, `FUN_8004423C`) and every
+/// baked-colour row's cued handler do.
+pub fn tsb_links_at_mean(tsb: u16) -> bool {
+    const ROW: u16 = TSB_LIT_ROW_BIT | TSB_GOURAUD_BIT;
+    tsb & ROW == ROW
 }
 
 /// How one draw links in a frame drawn by entry
@@ -823,6 +845,7 @@ fn append_semi_tail_by(
             semi_prims.push(SemiPrim {
                 corners,
                 corner_count,
+                links_at_mean: tsb_links_at_mean(word),
                 ordinal: linked - 1,
                 mode,
                 first_index: slot,

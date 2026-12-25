@@ -310,6 +310,15 @@ set every primitive handler links the prim at the largest of its corner
 `andi s3,v1,0x10` / `mfc2` of `SZ0..SZ3` and the max at
 `0x80045670..0x800456E8`, then `srlv` by the OT shift).
 
+The light-source Gouraud rows are the exception. `FUN_80044434` and
+`FUN_800445B0` (group flags `0x14..=0x17`) run `AVSZ` and never read
+`0x1F800043`, so their primitives link at the mean in a draw whose other
+primitives link at the farthest corner. The flat light-source rows
+(`FUN_8004409C`, `FUN_8004423C`) do read it. `urudre3`'s floor grates show the
+difference: the bars are such a row, and they paint over the barrels stored
+under them. The port marks these packets by their page word
+(`psx_blend::tsb_links_at_mean`) on both hosts.
+
 The flagged cells are mostly large slabs: `koin1`'s overhead boards over the
 Sol Tower lobby (meshes `96` and `106`, records `0x813` / `0x817`),
 `taiku2`'s throne dais and steps (`0x812`), cells in `town01` and `teien`.

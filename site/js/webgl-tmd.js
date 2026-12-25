@@ -151,6 +151,10 @@ function buildSemiTail(indices, cbaTsb) {
     prim[k] = prims[k];
     prim[k + 1] = bucketStart[prims[k]] + prims[k + 1];
     prim[k + 2] = prims[k + 2];
+    /* `psx_blend::tsb_links_at_mean`, by prim slot; absent when none is. */
+    if ((cbaTsb[indices[prims[k + 2]] * 2 + 1] & 0x4200) === 0x4200) {
+      (prim.linksAtMean || (prim.linksAtMean = new Uint8Array(prims.length / 3)))[k / 3] = 1;
+    }
   }
   return { indices: out, ranges, prims: prim };
 }
@@ -229,7 +233,7 @@ function semiPrimKey(indices, i, positions, plan, mx, my, mz, mw) {
 /* `psx_blend::SemiPrim::link_entry`: the entry the primitive of the triangle
  * at `indices[i]` links at, its corners found as `semiPrimKey` finds them. */
 const linkSz = new Int32Array(4);
-function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
+function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link, atMean) {
   const a = indices[i], b = indices[i + 1], c = indices[i + 2];
   let n = 3, v0 = a, v1 = b, v2 = c, v3 = c;
   if (plan && plan.length * 3 === positions.length * 5 && plan[a * 5 + 4] === 4) {
@@ -244,7 +248,7 @@ function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
     return cornerSz(mx, my, mz, mw, positions[o], positions[o + 1], positions[o + 2], link.szPerW);
   };
   linkSz[0] = sz(v0); linkSz[1] = sz(v1); linkSz[2] = sz(v2); linkSz[3] = sz(v3);
-  return otEntry(linkSz, n, link.farCorner, link.shift) + link.deeper;
+  return otEntry(linkSz, n, link.farCorner && !atMean, link.shift) + link.deeper;
 }
 
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
@@ -258,10 +262,12 @@ function orderSemiPrims(o, indices, positions, mvp, plan, link) {
   const n = o.seq.length;
   const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
   if (link) {
+    const atMean = o.prims.linksAtMean;
     const rank = o.rank || (o.rank = new Uint32Array(n));
     for (let k = 0; k < n; k++) {
       const i = o.prims[k * 3 + 2];
-      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link);
+      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link,
+        !!atMean && atMean[k] === 1);
       rank[k] = link.ordinals ? link.ordinals[indices[i]] : 0;
       o.order[k] = k;
     }

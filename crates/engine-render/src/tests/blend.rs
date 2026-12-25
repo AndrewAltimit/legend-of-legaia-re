@@ -308,6 +308,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
             psx_blend::SemiPrim {
                 corners: tri_corners(2.0),
                 corner_count: 3,
+                links_at_mean: false,
                 ordinal: 1,
                 mode: 0,
                 first_index: 12,
@@ -316,6 +317,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
             psx_blend::SemiPrim {
                 corners: tri_corners(3.0),
                 corner_count: 3,
+                links_at_mean: false,
                 ordinal: 2,
                 mode: 2,
                 first_index: 15,
@@ -324,6 +326,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
             psx_blend::SemiPrim {
                 corners: tri_corners(4.0),
                 corner_count: 3,
+                links_at_mean: false,
                 ordinal: 3,
                 mode: 3,
                 first_index: 18,
@@ -1378,6 +1381,7 @@ fn psx_blend_semi_key_floors_each_corner_at_zero() {
             [1.0, 1.0, 60.0],
         ],
         corner_count: 4,
+        links_at_mean: false,
         ordinal: 0,
         mode: 1,
         first_index: 0,
@@ -1396,4 +1400,37 @@ fn pcsx_undithered_subtract_rounds_green_and_blue_up() {
     // A whole product subtracts the same on every channel.
     assert_eq!(psx_blend::pcsx_sub_term([31; 3], [128; 3]), [31, 31, 31]);
     assert_eq!(psx_blend::pcsx_sub_term([0; 3], [26; 3]), [0, 0, 0]);
+}
+
+/// A far-corner draw's light-source Gouraud prim still links at its mean; the
+/// flat light-source row and the baked Gouraud row link at the corner.
+#[test]
+fn psx_blend_lit_gouraud_prim_links_at_its_mean() {
+    use legaia_render_kernels::prim_near_reject::ot_entry;
+    let depths = [600.0, 700.0, 1400.0];
+    let positions = depths.map(|z| [0.0, 0.0, z]);
+    let mut mvp = glam::Mat4::IDENTITY;
+    mvp.z_axis.w = 1.0;
+    mvp.w_axis.w = 0.0;
+    let draw = psx_blend::LinkDraw {
+        base: 0,
+        deeper: 0,
+        far_corner: true,
+        sz_per_w: 1.0,
+        ot_shift: 2,
+    };
+    let semi = psx_blend::TSB_SEMI_TRANSPARENT_BIT;
+    let (lit, gouraud) = (psx_blend::TSB_LIT_ROW_BIT, psx_blend::TSB_GOURAUD_BIT);
+    for (row, far) in [(lit | gouraud, false), (lit, true), (gouraud, true)] {
+        let ct = [[0, semi | row]; 3];
+        let (_, _, prims) = psx_blend::append_semi_tail(&[0, 1, 2], &ct, &positions, &[]);
+        assert_eq!(
+            prims[0].link_entry(&mvp, &draw),
+            ot_entry(&depths, far, 1.0, 2)
+        );
+    }
+    assert_ne!(
+        ot_entry(&depths, false, 1.0, 2),
+        ot_entry(&depths, true, 1.0, 2)
+    );
 }

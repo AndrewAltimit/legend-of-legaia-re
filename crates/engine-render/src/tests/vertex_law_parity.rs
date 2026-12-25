@@ -473,7 +473,7 @@ fn a_changed_page_depth_key_is_caught() {
             "return false;",
         ),
         (
-            "float w = (order == 1 || order == 3) ? far : sum / n;",
+            "float w = atFar ? far : sum / n;",
             "float w = (order == 3) ? far : sum / n;",
         ),
         (
@@ -926,6 +926,10 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
             0
         };
         let entry = pnr::ot_entry(&w, order & 1 != 0, 1.0, 2) + shift;
+        // A light-source Gouraud row's packet stays at its mean.
+        let lit_tsb = u32::from(crate::psx_blend::TSB_LIT_ROW_BIT)
+            | u32::from(crate::psx_blend::TSB_GOURAUD_BIT);
+        let lit_entry = pnr::ot_entry(&w, false, 1.0, 2) + shift;
         let mut last = f32::MIN;
         // The second primitive of one draw, then the first of a later one.
         for (linked, ordinal) in [(10u32, 0u32), (10, 1), (2000, 0), (3990, 9)] {
@@ -952,6 +956,13 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
                         fb: [0.0; 4],
                         corners,
                     };
+                    let lit = [
+                        run_native_with(&mut mn, &f, &v, false, lit_tsb).3,
+                        run_page_with(&mut mp, &f, &v, false, lit_tsb).3,
+                    ];
+                    for d in lit {
+                        assert_eq!((d / 16.0).floor() as i32, lit_entry, "{k}: lit {d}");
+                    }
                     [run_native(&mut mn, &f, &v).3, run_page(&mut mp, &f, &v).3]
                 })
                 .collect();

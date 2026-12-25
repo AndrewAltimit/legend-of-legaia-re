@@ -139,6 +139,12 @@ fn far_pinned_entry_depth(c0_w: f32) -> f32 {
     return slope + SCENE_NEAR * (1.0 - slope) / prim_entry_w(0x3FEC >> shift, place, shift, p.y);
 }
 
+// The primitive's group is a light-source Gouraud row, whose handlers never
+// read the far-corner bit: it links at its mean whatever the draw's order word
+// says (`psx_blend::tsb_links_at_mean`). A stage with the packet's page word at
+// hand sets it ahead of `prim_mean_depth`; an untextured group has no such row.
+var<private> prim_links_at_mean: bool = false;
+
 fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
     // A clean frame's near shift (`DRAW_ORDER_NEAR_CLEAN`, staged as
     // `flags.w = -32` on any frame that does not link its primitives: a
@@ -178,13 +184,14 @@ fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>,
     let word = select(u32(round(-u.flags.w)), z_word, u.flags.w >= 0.0);
     let linked = word / LINK_WORD_STRIDE;
     let order = word % LINK_WORD_STRIDE - 1u;
+    let at_far = (order & 1u) != 0u && !prim_links_at_mean;
     var mean_w = w / n;
-    if ((order & 1u) != 0u) {
+    if (at_far) {
         mean_w = far;
     }
     let total = gte_sat_params().z;
     if (linked > 0u && total > 0.0) {
-        mean_w = prim_link_entry_w(m, c0, c1, c2, c3, (order & 1u) != 0u, linked - 1u, total);
+        mean_w = prim_link_entry_w(m, c0, c1, c2, c3, at_far, linked - 1u, total);
     }
     if ((order & 2u) != 0u) {
         // Ten buckets are `320` `SZ` units: `320 / 6` port units on the field's
