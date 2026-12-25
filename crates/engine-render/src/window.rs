@@ -288,14 +288,12 @@ impl EngineWindow {
     }
 
     /// The refresh rate of the display the window is on, where the platform
-    /// tells it.
+    /// tells it, or the one the phone app asks its display for.
     pub fn refresh_hz(&self) -> Option<f32> {
-        let mhz = self
-            .window
-            .as_ref()?
-            .current_monitor()?
-            .refresh_rate_millihertz()?;
-        Some(mhz as f32 / 1000.0)
+        let told = (self.window.as_ref()?.current_monitor())
+            .and_then(|m| m.refresh_rate_millihertz())
+            .map(|mhz| mhz as f32 / 1000.0);
+        known_refresh_hz(told, cfg!(target_os = "android"))
     }
 
     /// Whether the window is fullscreen now.
@@ -1078,5 +1076,23 @@ mod camera_tests {
             1.5,
         );
         assert!(finite(&steep));
+    }
+}
+
+/// The display rate behind [`EngineWindow::refresh_hz`]: as `told`. Android's
+/// windowing never tells it, and the app's activity asks for 60 Hz.
+fn known_refresh_hz(told: Option<f32>, android: bool) -> Option<f32> {
+    told.or(android.then_some(60.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::known_refresh_hz;
+
+    #[test]
+    fn a_phone_that_tells_no_rate_counts_as_the_one_asked_for() {
+        assert_eq!(known_refresh_hz(None, true), Some(60.0));
+        assert_eq!(known_refresh_hz(Some(120.0), true), Some(120.0));
+        assert_eq!(known_refresh_hz(None, false), None);
     }
 }

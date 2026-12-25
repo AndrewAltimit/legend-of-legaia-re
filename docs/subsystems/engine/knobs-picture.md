@@ -43,7 +43,8 @@ holds the constants of the two together. `window/auto_quality.rs` is the window'
 
 - **When.** Two 4-second windows in a row whose median frame gap is a quarter over the
   display's own. A display faster than 60 Hz counts as 60, so the limit is 48 fps on either.
-  A display that does not tell its rate gets the page's limit, 25 fps.
+  A display that does not tell its rate gets the page's limit, 25 fps; a phone's never does,
+  and counts as the 60 Hz the app asks for.
 - **Whose time.** The renderer counts how long a frame waited in the swapchain's acquire and
   present. What is left is the window's own work; where that is half the gap, the processor is
   short and nothing steps.

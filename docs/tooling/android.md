@@ -191,7 +191,7 @@ test APK, where the marker must be present.
 | `options`, `option` | the settings panel's rows; a change lasts until the game ends |
 | `toggles`, `toggle` | each thing that darkens or tints the picture, by itself |
 | `shot` | the picture as a PNG |
-| `perf` | frame and processor times over a number of frames, and GPU pass times where the driver has timestamps |
+| `perf` | frame and processor times over a number of frames, and GPU pass times where the driver has timestamps; a phone runs at half its rate while they are taken, so ask for frame times alone |
 
 `shot` returns the presented picture, copied out of the swapchain before it
 is shown, with the touch controls and everything else on it. `shot

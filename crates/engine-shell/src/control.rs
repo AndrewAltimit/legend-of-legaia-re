@@ -637,7 +637,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     (
         "perf",
         "frames=120 gpu=false",
-        "frame times over the next frames, GPU pass times on request",
+        "frame times over the next frames, or GPU pass times, which slow the frames down",
     ),
 ];
 
