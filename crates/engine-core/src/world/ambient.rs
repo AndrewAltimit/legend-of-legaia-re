@@ -218,6 +218,12 @@ pub struct AmbientBankSeed {
     pub rot: [i16; 3],
 }
 
+impl AmbientBankSeed {
+    /// The [`Self::record_off`] of the map display's pointer, whose record is
+    /// the display's own and lies in no stager bundle.
+    pub const MAP_POINTER: u32 = u32::MAX;
+}
+
 /// A live ambient part's move-VM program state as a retail state holds it
 /// ([`World::seat_ambient_part_vm`]): where its program stands and what it is
 /// counting, the words a part's next tick reads before it draws.
@@ -676,6 +682,14 @@ impl World {
     pub fn seat_ambient_part_banks(&mut self, seeds: &[AmbientBankSeed]) {
         let mut used: std::collections::HashMap<usize, usize> = Default::default();
         for seed in seeds {
+            if seed.record_off == AmbientBankSeed::MAP_POINTER {
+                let scene = self.world_map.pointer.as_mut();
+                if let Some(part) = scene.and_then(|s| s.parts.first_mut()) {
+                    let st = &mut part.state;
+                    [st.render_24, st.render_26, st.render_28] = seed.rot;
+                }
+                continue;
+            }
             let off = seed.record_off as usize;
             let n = used.entry(off).or_insert(0);
             let Some(part) = self

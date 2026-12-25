@@ -383,6 +383,10 @@ taken back by the lag (the battle half's `displayed_part_halfword`), and they ar
 engine's part of the same record (`LEGAIA_SEAT_TURNING_PARTS`, `World::seat_ambient_part_banks`).
 The program and its rates stay the engine's.
 
+The world map display's pointer turns the same way from the moment the display opens, on no
+actor list: its node is the word at `0x801CF788` that the display's tick reads
+(`retail_map_pointer`), and it rides the same variable.
+
 Example: `noaru`'s ice-floor bowl (stager record 40, rate `-8`, `-1` a vsync about Y) reads
 `+0x26 = -241` in `noaru_field_card_walk`. The child's settle window had turned it half as far,
 and the floor's texture was rotated round the focus under the pillars (`image` `.629`). The rest

@@ -937,6 +937,13 @@ pub(super) fn menu_image(
     if let Some(v) = retail.play_counter {
         env.push(("LEGAIA_SEAT_PLAY_CLOCK", v.to_string()));
     }
+    // The map display's pointer turns from the moment the display opens.
+    if !retail.turning_parts.is_empty() {
+        env.push((
+            "LEGAIA_SEAT_TURNING_PARTS",
+            legaia_engine_capture::field_seeds::turning_parts_env(&retail.turning_parts),
+        ));
+    }
     if let Some(block) = menu.prize_block {
         env.push(("LEGAIA_SEAT_PRIZE", format!("{first}:{block}")));
     }

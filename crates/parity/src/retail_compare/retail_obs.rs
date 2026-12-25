@@ -953,6 +953,11 @@ impl RetailObs {
                 && game_anchors::u32_at(ram, ARMED_RECORD) == INCENSE_NOTICE_RECORD,
             turning_parts: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_turning_parts(ram, crate::retail_compare_battle::display_lag_vsyncs(ram))
+            } else if game_mode == GAME_MODE_MAP_DISPLAY {
+                super::seeds::retail_map_pointer(
+                    ram,
+                    crate::retail_compare_battle::display_lag_vsyncs(ram),
+                )
             } else {
                 Vec::new()
             },

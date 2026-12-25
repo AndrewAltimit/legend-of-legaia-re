@@ -3185,6 +3185,36 @@ pub fn retail_turning_parts(
         .collect()
 }
 
+/// The word the map display keeps its pointer's node in, which its tick reads
+/// to call the node's handler (`lw a0,-0x878(v0)` at `0x801CEC2C`, `v0 =
+/// 0x801D0000`).
+const MAP_POINTER_NODE: u32 = 0x801C_F788;
+
+/// The map display's pointer with its render banks taken back the display lag,
+/// as [`retail_turning_parts`] takes an ambient part's: it turns a step a
+/// frame from the moment the display opens. Empty where no pointer is up.
+pub fn retail_map_pointer(
+    ram: &[u8],
+    lag: u16,
+) -> Vec<legaia_engine_core::world::ambient::AmbientBankSeed> {
+    use legaia_engine_core::world::ambient::AmbientBankSeed;
+    let n = game_anchors::u32_at(ram, MAP_POINTER_NODE);
+    if !(0x8000_0000..0x8020_0000).contains(&n)
+        || game_anchors::u32_at(ram, n + 0x0C) != PART_TICK
+        || game_anchors::u32_at(ram, n + 0x10) & 0x8 != 0
+    {
+        return Vec::new();
+    }
+    let rot = [0x24u16, 0x26, 0x28].map(|o| {
+        crate::retail_compare_battle::ram_read::displayed_part_halfword(ram, n, o, i32::from(lag))
+            as i16
+    });
+    vec![AmbientBankSeed {
+        record_off: AmbientBankSeed::MAP_POINTER,
+        rot,
+    }]
+}
+
 /// Every live ambient part on a retail state's actor lists with its move-VM
 /// program words, in list order: a part ticked by `FUN_80021DF4`, not
 /// halted (`+0x10 & 0x8`), whose record lies in the stager bundle
@@ -5428,5 +5458,34 @@ mod displayed_ramp_heading_tests {
         );
         assert_eq!(displayed_ramp_heading(&ram(7, 4, 2729), NODE, 2), None);
         assert_eq!(displayed_ramp_heading(&ram(10, 4, 2728), NODE, 2), None);
+    }
+}
+
+#[cfg(test)]
+mod map_pointer_tests {
+    use super::*;
+
+    /// The display's pointer is read off its own word, its yaw taken back a
+    /// turn step per vsync of lag; a halted or absent node seats nothing.
+    #[test]
+    fn the_pointer_is_read_off_the_displays_own_word() {
+        const NODE: u32 = 0x8008_1A0C;
+        let mut ram = vec![0u8; 0x20_0000];
+        let mut put = |a: u32, b: &[u8]| {
+            let o = (a & 0x1F_FFFF) as usize;
+            ram[o..o + b.len()].copy_from_slice(b);
+        };
+        put(MAP_POINTER_NODE, &NODE.to_le_bytes());
+        put(NODE + 0x0C, &PART_TICK.to_le_bytes());
+        put(NODE + 0x5A, &1i16.to_le_bytes());
+        put(NODE + 0x26, &6528i16.to_le_bytes());
+        put(NODE + 0x82, &256i16.to_le_bytes());
+        let seats = retail_map_pointer(&ram, 0);
+        assert_eq!(seats.len(), 1);
+        assert_eq!(seats[0].rot, [0, 6528, 0]);
+        assert!(retail_map_pointer(&ram, 4)[0].rot[1] < 6528);
+        ram[(NODE as usize & 0x1F_FFFF) + 0x10] = 8;
+        assert!(retail_map_pointer(&ram, 0).is_empty());
+        assert!(retail_map_pointer(&vec![0u8; 0x20_0000], 0).is_empty());
     }
 }
