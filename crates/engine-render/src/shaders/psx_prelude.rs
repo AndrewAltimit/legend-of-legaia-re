@@ -72,23 +72,10 @@ fn psx_dither(rgb: vec3<f32>, frag: vec2<f32>, dither_on: f32) -> vec3<f32> {
     if (dither_on < 0.5) {
         return rgb;
     }
-    var dm = array<f32, 16>(
-        -4.0,  0.0, -3.0,  1.0,
-         2.0, -2.0,  3.0, -1.0,
-        -3.0,  1.0, -4.0,  0.0,
-         3.0, -1.0,  2.0, -2.0,
-    );
+    var d = psx_gpu_dither_offset(frag);
     if (dither_on >= 1.5) {
-        dm = array<f32, 16>(
-            0.0, 7.0, 1.0, 6.0,
-            5.0, 2.0, 4.0, 3.0,
-            6.0, 1.0, 7.0, 0.0,
-            3.0, 4.0, 2.0, 5.0,
-        );
+        d = psx_pcsx_dither_offset(frag);
     }
-    let xi = u32(frag.x) & 3u;
-    let yi = u32(frag.y) & 3u;
-    let d = dm[yi * 4u + xi];
     var outc = vec3<f32>(0.0, 0.0, 0.0);
     for (var i = 0u; i < 3u; i = i + 1u) {
         // The channel comes in as a byte over 255, which an f32 does not
@@ -379,13 +366,7 @@ fn psx_write5(rgb: vec3<f32>, frag: vec2<f32>, z: f32, w: f32) -> vec3<f32> {
 }
 
 fn psx_blend_foreground_pcsx(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
-    var dm = array<f32, 16>(
-        0.0, 7.0, 1.0, 6.0,
-        5.0, 2.0, 4.0, 3.0,
-        6.0, 1.0, 7.0, 0.0,
-        3.0, 4.0, 2.0, 5.0,
-    );
-    let d = dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    let d = psx_pcsx_dither_offset(frag);
     let m8 = floor(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 248.0 + 0.001);
     return min(floor((m8 + d) / 8.0), vec3<f32>(31.0)) / 31.0;
 }
@@ -675,17 +656,28 @@ fn psx_blend_term_pcsx_dithered(m8: vec3<f32>, d: f32, mode: u32) -> vec3<f32> {
     return 8.0 * floor((m + d) / 8.0) / 255.0;
 }
 
+// One cell of a 4x4 dither matrix packed four bits a cell, the first cell
+// lowest: `table.x` the upper two rows, `table.y` the lower. Shifts and not an
+// `array`: with two such arrays in a stage an Adreno 830's compiler reads the
+// other one's cells, so PSX mode came out on the emulator's offsets there, half
+// a 5-bit step too bright.
+fn psx_dither_cell(table: vec2<u32>, frag: vec2<f32>) -> f32 {
+    let row = u32(frag.y) & 3u;
+    let word = select(table.x, table.y, row >= 2u);
+    return f32((word >> (((row & 1u) * 4u + (u32(frag.x) & 3u)) * 4u)) & 15u);
+}
+
+// The GPU's own offset at a fragment: `{-4,0,-3,1, 2,-2,3,-1, -3,1,-4,0,
+// 3,-1,2,-2}`, held four up.
+fn psx_gpu_dither_offset(frag: vec2<f32>) -> f32 {
+    return psx_dither_cell(vec2<u32>(0x37265140u, 0x26374051u), frag) - 4.0;
+}
+
 // That emulator's offset at a fragment: its `applyDither` rounds a channel's
 // low three bits up past `{7,0,6,1, 2,5,3,4, 1,6,0,7, 4,3,5,2}`, which is
 // adding `7 - coeff` and flooring.
 fn psx_pcsx_dither_offset(frag: vec2<f32>) -> f32 {
-    var dm = array<f32, 16>(
-        0.0, 7.0, 1.0, 6.0,
-        5.0, 2.0, 4.0, 3.0,
-        6.0, 1.0, 7.0, 0.0,
-        3.0, 4.0, 2.0, 5.0,
-    );
-    return dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    return psx_dither_cell(vec2<u32>(0x34256170u, 0x52430716u), frag);
 }
 
 // A colour's 5-bit channel as the framebuffer holds it: every PSX-mode write

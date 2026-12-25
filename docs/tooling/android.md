@@ -180,7 +180,8 @@ test APK, where the marker must be present.
 | Commands | What they do |
 |---|---|
 | `state`, `log`, `ping`, `help` | the screen, scene, tick, fight, party, GPU and driver, surface size; recent log lines; the command list |
-| `title`, `new_game`, `scene`, `launcher` | go to a screen or a scene |
+| `title`, `new_game`, `scene`, `launcher` | go to a screen or a scene; the first three end a movie that plays |
+| `skip_movie` | end the movie that plays, whether or not the original lets a player skip it |
 | `battle`, `cast`, `monster_cast`, `auto_battle` | start a fight by formation row or monster ids; play a spell |
 | `save`, `load`, `saves` | named copies of the game, kept apart from the player's saves |
 | `party`, `member`, `cheat`, `flag`, `rng` | who is in the party, their HP, MP and spells, the cheat menu's rows, a story flag, the random stream |

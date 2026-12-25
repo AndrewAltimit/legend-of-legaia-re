@@ -328,7 +328,7 @@ impl PlayWindowApp {
     /// What keeps a step from moving the game, if anything does.
     fn control_held(&self) -> Option<&'static str> {
         if self.cutscene.is_some() {
-            Some("a movie is playing: `press buttons=Start` ends most, `resume` lets it run")
+            Some("a movie is playing: `skip_movie` ends it, `resume` lets it run")
         } else if self.panel_holds_game() {
             Some("the settings panel is open: `press buttons=Circle` closes it")
         } else {
@@ -484,8 +484,14 @@ impl PlayWindowApp {
                 self.to_launcher = true;
                 now(Value::Null)
             }
+            "skip_movie" => {
+                done(a)?;
+                let was = self.control_skip_movie();
+                now(json!({"skipped": was, "screen": self.screen_name()}))
+            }
             "title" => {
                 done(a)?;
+                self.control_skip_movie();
                 self.control_ready()?;
                 self.control_leave_battle();
                 self.hotkey_help = false;
@@ -494,6 +500,7 @@ impl PlayWindowApp {
             }
             "new_game" => {
                 done(a)?;
+                self.control_skip_movie();
                 self.control_ready()?;
                 self.control_leave_battle();
                 self.hotkey_help = false;
@@ -743,6 +750,16 @@ impl PlayWindowApp {
         }
     }
 
+    /// End a movie, whether or not the original lets a player skip it: a
+    /// script must always get out of one. Answers whether one was playing.
+    fn control_skip_movie(&mut self) -> bool {
+        let playing = self.cutscene.is_some();
+        if playing {
+            self.end_windowed_movie();
+        }
+        playing
+    }
+
     /// Refuse while something owns the frame that a change of scene would
     /// tear down half-way.
     fn control_ready(&self) -> Result<(), String> {
@@ -750,7 +767,7 @@ impl PlayWindowApp {
             return Err("a load is running: `step`, or `wait scene=..`, until it is over".into());
         }
         if self.cutscene.is_some() {
-            return Err("a movie is playing".into());
+            return Err("a movie is playing: `skip_movie` ends it".into());
         }
         if self.netplay.is_some() {
             return Err("in a multiplayer room".into());
@@ -791,10 +808,11 @@ impl PlayWindowApp {
     /// The Scenes page's entry (`scenes_go`), from the title and out of a
     /// fight as well: there a party is seated first, as `--seed-party` does.
     fn control_enter_scene(&mut self, label: &str) -> Result<(), String> {
-        self.control_ready()?;
         if self.session.host.index.block_range(label).is_none() {
             return Err(format!("no scene `{label}` on this disc"));
         }
+        self.control_skip_movie();
+        self.control_ready()?;
         let fresh =
             self.boot_ui.is_active() || self.session.host.world.party.roster.members.is_empty();
         self.control_leave_battle();
@@ -951,7 +969,6 @@ impl PlayWindowApp {
     }
 
     fn control_load(&mut self, name: &str) -> Result<Reply, String> {
-        self.control_ready()?;
         let saves = self.control_saves();
         let path = saves
             .get(name)
@@ -960,6 +977,8 @@ impl PlayWindowApp {
         // Before the fight's picture goes: a file that does not parse must
         // leave the game as it stands.
         legaia_save::SaveFile::parse_with_resume(&bytes).map_err(|e| format!("{e:#}"))?;
+        self.control_skip_movie();
+        self.control_ready()?;
         self.control_leave_battle();
         self.land_save_bytes(&bytes, name)?;
         Ok(Reply::Now(self.control_state()))

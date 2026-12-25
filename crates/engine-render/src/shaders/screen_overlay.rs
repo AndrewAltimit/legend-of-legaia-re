@@ -354,13 +354,7 @@ fn dithered5(m: vec3<f32>, frag: vec2<f32>, flags: u32) -> vec3<f32> {
     if (flags & 0x400u) != 0u {
         return min(floor((m + psx_pcsx_dither_offset(frag)) / 8.0), vec3<f32>(31.0));
     }
-    var dm = array<f32, 16>(
-        -4.0,  0.0, -3.0,  1.0,
-         2.0, -2.0,  3.0, -1.0,
-        -3.0,  1.0, -4.0,  0.0,
-         3.0, -1.0,  2.0, -2.0,
-    );
-    let d = dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    let d = psx_gpu_dither_offset(frag);
     return floor(clamp(m + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
 }
 

@@ -514,6 +514,11 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("play", "", "launcher: start the game"),
     ("launcher", "", "leave the game for the launcher (app only)"),
     ("title", "", "back to the title screen"),
+    (
+        "skip_movie",
+        "",
+        "end the movie that plays, skippable in the original or not",
+    ),
     ("new_game", "", "start a New Game with the original's rules"),
     (
         "scene",

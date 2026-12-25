@@ -216,6 +216,21 @@ impl PlayWindowApp {
         }
     }
 
+    /// Take a windowed movie down and let the world go on from it.
+    pub(in crate::window) fn end_windowed_movie(&mut self) {
+        // Stop the cutscene audio and give the score back whatever the
+        // movie took from it - nothing, when it ducked nothing.
+        self.end_movie_audio();
+        self.session.host.world.finish_cutscene();
+        // Retail does NOT resume the trigger scene after a mid-game FMV -
+        // the master dispatch writes a next-scene CDNAME label
+        // (`town01` -> fmv 1 -> `town0b`). The shared kernel performs the
+        // transfer; without it the window put the player back where the
+        // movie started.
+        self.apply_fmv_handoff();
+        self.cutscene = None;
+    }
+
     /// Run `ticks` sim ticks as one redraw's drain: end a finished windowed
     /// movie, hand a key tapped since the last redraw to the first tick, and
     /// step [`Self::sim_tick`] per tick. The redraw computes `ticks` off the
@@ -230,17 +245,7 @@ impl PlayWindowApp {
             .as_ref()
             .is_some_and(|c| c.skipped || c.idx >= c.frames.len())
         {
-            // Stop the cutscene audio and give the score back whatever the
-            // movie took from it - nothing, when it ducked nothing.
-            self.end_movie_audio();
-            self.session.host.world.finish_cutscene();
-            // Retail does NOT resume the trigger scene after a mid-game FMV -
-            // the master dispatch writes a next-scene CDNAME label
-            // (`town01` -> fmv 1 -> `town0b`). The shared kernel performs the
-            // transfer; without it the window put the player back where the
-            // movie started.
-            self.apply_fmv_handoff();
-            self.cutscene = None;
+            self.end_windowed_movie();
         }
         // A key tapped between two redraws is set and cleared before any
         // tick samples `pad`; the latch hands it to this frame's first tick

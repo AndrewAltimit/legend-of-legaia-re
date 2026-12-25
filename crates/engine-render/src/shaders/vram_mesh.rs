@@ -511,14 +511,15 @@ fn vs_main(
         flat_b,
         u.flags.w,
     );
-    // The Adreno 830 workaround: the colour is read back into a local after
-    // each stage and the flat channel is written from uniform-gated branches,
-    // here and after the affine scaling. Without this structure that GPU's
-    // compiler handed the battle ground a per-vertex colour unrelated to the
-    // attribute (a black and white checkerboard through the flat channel,
-    // dark wedges interpolated) though the attribute arrived intact; with it,
-    // every stage reads back as the attribute. The desktop compiles the same
-    // value either way. Docs: renderer.md, the Adreno vertex-stage miscompile.
+    // The colour is read back into a local after each stage and the flat
+    // channel is written from uniform-gated branches, here and after the
+    // affine scaling. That GPU's compiler, given this stage whole, hands
+    // corners a colour unrelated to the attribute (a fight's shadows as black
+    // wedges), and which ones moves with every edit; this structure kept the
+    // battle ground right and nothing else. The cure is the stage's size: every
+    // platform builds one picture mode at a time (`renderer::look`). The desktop
+    // compiles the same value either way. Docs: knobs-faithful.md, the Adreno
+    // vertex-stage miscompile.
     let diag_after_overworld = out.prim_color;
     // Palette mode: retail rewrote the resident colour words, so the gold law
     // runs on each corner's word and the GPU interpolates the results. A

@@ -110,15 +110,28 @@ rasteriser does not divide by `1/w`.
   source as written. A saturated colour per primitive with ground texels
   smeared along rows is the widened stage's, not the driver's
   ([renderer-port.md](../renderer-port.md#widescreen-enhancement-not-retail)).
-  Whether the Adreno 830 still needs the emulation is unmeasured.
-- Android, the Adreno vertex-stage miscompile: on the same GPU the
-  VRAM-mesh vertex stage puts out the battle ground's packet colour wrong
-  per vertex (dark wedges fanning to the vanishing point), though the
-  attribute's bytes arrive intact and the stage's arithmetic is the identity
-  (the diagnostic flat varying `ground_diag_mode` shows it): the driver
-  miscompiles the stage. As the workaround `vs_main` reads each stage's
-  colour back into a local and writes the varying from uniform-gated
-  branches on every build; the desktop compiles the same values either way.
+  With the shaders built per picture mode (the next item) the Adreno 830 draws
+  the same battle and field frames with the emulation and without it, so the
+  scrambling was the oversized shader's. The emulation stays on for the drivers
+  nobody has measured.
+- Android, the Adreno vertex-stage miscompile: given the VRAM-mesh shader
+  whole, with the PCSX-Redux instrument's branches in it, the Adreno 830's
+  compiler (`E031.47.18.30`) returns a vertex stage that loses the colour
+  attribute on some corners. A fight's ground shadows, discs fanned from a
+  centre, come out as black wedges, faces and clothes as bright or black
+  triangles, and a blended layer can go missing. The clip positions are right.
+  Which corners fail moves with any edit to the stage, and with wgpu's runtime
+  checks on or off, so no rearrangement of the source is a cure. Built for one
+  picture mode at a time (`renderer/look.rs`, on every platform) the stage is
+  small enough: battle and field frames match the desktop's to under 0.01% of
+  pixels at every guard level, and a pipeline takes that compiler 0.8 to 1.6 s
+  instead of 5 to 10 s. The stage-effect shaders (`renderer/stage_links.rs`),
+  which draw the shadows, are built for the clean picture alone.
+- Android, two constant tables in one stage: the same compiler reads one
+  function-local `array` of constants through another of the same size. PSX
+  mode's dither took the instrument's offsets for the console's, half a 5-bit
+  step too bright. The matrices are packed into words and shifted out
+  (`psx_dither_cell`).
 - Android, the Adreno 730 compiler crash: on an Adreno 730 (driver
   `0615.98`) creating the VRAM-mesh pipeline kills the process inside the
   driver's compiler (`SIGSEGV` under `CreateQGLCShader`, in
