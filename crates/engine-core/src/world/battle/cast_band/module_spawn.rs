@@ -77,6 +77,17 @@ impl World {
         let Some(a) = self.actors.get_mut(slot) else {
             return;
         };
+        // The node is new (`FUN_80024C88` at `0x801F1D4C`). The engine's one
+        // pool can hold a field actor on this seat - `garmel`'s morph-weight
+        // props, live through a fight there - whose handler and weight block
+        // name a slot that draws no body (`World::actor_slot_drawn`).
+        a.handler = legaia_engine_field::actor_handler::ActorHandler::None;
+        a.morph_weights = None;
+        a.colour_tween = None;
+        a.scene_program = None;
+        a.tint_push = None;
+        a.clone_of = None;
+        a.tmd_ref = None;
         a.active = true;
         // A debug spawn outside a cast keeps the host's own placement.
         let Some((spawn, facing, target)) = staged else {
