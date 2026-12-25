@@ -1251,6 +1251,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/retail-kernel-differential-frame-steps.html", "Kernel differential: tick bodies and frame steps", "tooling/retail-kernel-differential-frame-steps", "tooling/retail-kernel-differential-frame-steps.html"),
     ("tooling/spine-flag-writers-capture.html","Spine flag-writers capture","tooling/spine-flag-writers-capture","tooling/spine-flag-writers-capture.html"),
     ("tooling/determinism-replay.html","Determinism + replay",      "tooling/determinism-replay", "tooling/determinism-replay.html"),
+    ("tooling/method-overview.html", "The method from end to end", "tooling/method-overview", "tooling/method-overview.html"),
     ("tooling/measuring-parity.html", "Measuring against retail", "tooling/measuring-parity", "tooling/measuring-parity.html"),
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
     ("tooling/score-distribution.html", "Score distribution", "tooling/score-distribution", "tooling/score-distribution.html"),

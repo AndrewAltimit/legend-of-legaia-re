@@ -1,0 +1,203 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; the method from end to end</div>
+  <h1>The method from end to end</h1>
+  <p class="lede">The port is a new engine that loads the original game's data. It contains none of the original's code, so nothing makes it behave like the original by itself. Each behaviour has to be found in the original, written down, written again in Rust, and compared with the original. This page follows that work once from the disc to a phone and back. Each step links to the page that covers it in detail.</p>
+  <p class="lede"><em>Retail</em> means the original game as it was sold. A <em>port</em> is a Rust function that does the job of one of retail's routines.</p>
+</header>
+
+<section class="doc-section" id="loop" data-doc="the-loop">
+  <h2>The loop</h2>
+  <figure class="diagram">
+    <ol class="fig-flow fig-ring">
+      <li><b><a href="#disc">1. The disc</a></b><span>data and machine code, as bytes</span></li>
+      <li><b><a href="#disassembly">2. Disassembly</a></b><span>the instructions of one routine</span></li>
+      <li><b><a href="#rule">3. Written rule</a></b><span>what it does, and how that is known</span></li>
+      <li><b><a href="#port">4. Rust port</a></b><span>new code, run beside the original routine</span></li>
+      <li class="is-accent"><b><a href="#recordings">5. Recordings</a></b><span>what retail did, from an emulator</span></li>
+      <li class="is-accent"><b><a href="#difference">6. Difference</a></b><span>picture, camera, sound, timing</span></li>
+      <li class="is-accent"><b><a href="#device">7. Real device</a></b><span>what the app does on a phone</span></li>
+      <li><b><a href="#next">8. Next question</a></b><span>which step the difference points to</span><span class="fig-return">Then back to an earlier step.</span></li>
+    </ol>
+    <figcaption>Steps 1 to 4 make code from the original. The highlighted steps test that code against something other than the author's reading of it.</figcaption>
+  </figure>
+  <p>A subsystem goes round this loop many times. One small routine serves as the example here. <code>FUN_80019B28</code> works out the direction from one point on the ground to another, and battle code calls it whenever a character turns to face someone. <a href="porting-by-reimplementation-example.html">One routine, end to end</a> gives it in full.</p>
+</section>
+
+<section class="doc-section" id="disc" data-doc="step-1-the-disc">
+  <h2>Step 1: the disc</h2>
+  <p>Everything starts from a disc image that the user supplies. The tools read it from the sectors inward: the files, the archive that holds nearly all of the game's data, the entries in that archive, and the models, sounds, scripts and code inside them. <a href="../architecture.html#pipeline">How the layers stack</a> shows the nesting. Each layout is written up byte by byte on a <a href="../formats/index.html">format page</a> and read by one parser.</p>
+  <p>Two counts show what is still unread: the <a href="byte-accounting.html">bytes that no parser claims</a>, and the <a href="disc-coverage.html">code that nobody has listed</a>.</p>
+  <p>No bytes of the game are committed or shipped, so a check that needs the disc is skipped where there is none.</p>
+</section>
+
+<section class="doc-section" id="disassembly" data-doc="step-2-the-disassembly">
+  <h2>Step 2: the disassembly</h2>
+  <p>Ghidra turns the machine code into a list of instructions. One of the first instructions of the example routine is four bytes on the disc:</p>
+  <figure class="diagram">
+    <ol class="fig-flow">
+      <li><span class="fig-tag">Bytes at 0x80019B2C</span><b><code>23 30 C4 00</code></b></li>
+      <li><span class="fig-tag">Word, low byte first</span><b><code>0x00C43023</code></b></li>
+      <li><span class="fig-tag">Instruction</span><b><code>subu a2,a2,a0</code></b></li>
+      <li class="is-accent"><span class="fig-tag">Meaning here</span><b><code>dz = p2z - p1z</code></b></li>
+    </ol>
+    <figcaption>Four readings of one instruction. The first three are mechanical. The last is an interpretation: it depends on knowing what the caller put in <code>a0</code> and <code>a2</code>.</figcaption>
+  </figure>
+  <p>Ghidra also offers a version of the routine in C. It is useful for finding the right place, and it is wrong in repeatable ways, so <a href="ghidra.html#decompiler-artifacts">ports and pages follow the instructions</a>. Most of the game's logic is in <em>overlays</em>, code that the game loads into memory only while it needs it. A routine with no caller in the executable may still be called from one.</p>
+</section>
+
+<section class="doc-section" id="rule" data-doc="step-3-the-written-rule">
+  <h2>Step 3: the written rule</h2>
+  <p>What the instructions do is written on a page before or with the code. For the example: <em>the routine returns a direction in 4096ths of a turn, 0 towards +Z and <code>0x400</code> towards +X, from a table of arctangents, rounding towards zero.</em></p>
+  <p>A rule carries its evidence, so that a later reader can judge it:</p>
+  <ul class="bullets">
+    <li><strong>the address</strong> of the routine it was read from</li>
+    <li><strong><a href="porting-by-reimplementation.html#grades">a grade</a></strong> for what it rests on: the disassembly, a capture of the running game, Ghidra's C, or inference</li>
+  </ul>
+  <p>A reading that turns out to be wrong is kept as well, with what disproved it, in <a href="../reference/re-do-not-re-walk.html">the register of disproved readings</a>. <a href="../reference/open-rev-eng-threads.html">Open questions</a> say what would settle them.</p>
+</section>
+
+<section class="doc-section" id="port" data-doc="step-4-the-rust-port">
+  <h2>Step 4: the Rust port</h2>
+  <p>The rule becomes a new Rust function. A comment, <code>// PORT: FUN_80019B28</code>, ties it to the original routine, and the <a href="port-catalog.html">port catalog</a> uses those comments to list what is ported and what the running engine can reach.</p>
+  <p>The function is then tested against the routine itself, in the <a href="retail-kernel-differential.html">retail kernel differential</a>:</p>
+  <!--SHARED:one-differential:method-->
+  <p>This is the only comparison that can use inputs which no recording contains. In the example it showed that the port's first arctangent table was rounded, where retail's is truncated. About half of all directions were wrong by one 4096th of a turn, which nobody would have seen in a picture.</p>
+  <p>It does not show whether the engine calls the function at the right moment, or with the right values. That needs the whole game running.</p>
+</section>
+
+<section class="doc-section" id="recordings" data-doc="step-5-recordings-of-the-original">
+  <h2>Step 5: recordings of the original</h2>
+  <p>An emulator runs the retail disc and records what happens. There are three kinds of recording:</p>
+  <dl class="kv terms">
+    <dt>Save state</dt><dd>All of the console's memory at one moment, with the picture on the screen. It is used for <a href="retail-compare.html">stills</a>.</dd>
+    <dt>Film</dt><dd>One row of values for each refresh of the screen, and pictures. It is used for <a href="cast-sequence-oracle.html">casts</a>, <a href="walk-film.html">walks and cutscenes</a>, and <a href="minigame-film.html">minigames</a>.</dd>
+    <dt>Audio</dt><dd>The sound the emulator played. It is used for <a href="../subsystems/audio-internals.html">sound output</a>.</dd>
+  </dl>
+  <p>A comparison means something only when both sides start alike:</p>
+  <figure class="diagram">
+    <ol class="fig-flow" style="--cols: 1fr 1.25fr 1fr">
+      <li><b>One start</b><span>a save state and a list of button presses</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="is-accent"><span class="fig-tag">Retail</span><b>Emulator with the disc</b><span>plays on from the state</span></li>
+        <li><span class="fig-tag">Port</span><b>The engine</b><span>enters the same situation through its own loading code</span></li>
+      </ul></li>
+      <li class="is-ok"><b>Pairs</b><span>matched on the game's own clock, not on wall time</span></li>
+    </ol>
+    <figcaption>How a film is made. A value that a save state cannot reproduce, such as the history of the random number generator, is copied from the recording, and the report names it.</figcaption>
+  </figure>
+  <p>Recordings contain the game's pictures, sound and memory. They stay on the developer's machine, and only the scores are committed. <a href="capture-coverage.html">Capture coverage</a> lists the scenes, monsters and spells that no recording shows yet.</p>
+</section>
+
+<section class="doc-section" id="difference" data-doc="step-6-the-difference">
+  <h2>Step 6: the difference</h2>
+  <p>Four kinds of difference are measured separately, because a run can be right in one and wrong in another:</p>
+  <figure class="diagram">
+    <table class="fig-table" data-no-stack>
+      <thead><tr><th>Kind</th><th>Compared</th><th>Can miss</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Picture</th><td data-label="Compared">The frame the engine draws, pixel by pixel, with the frame retail had on the screen</td><td class="is-warn" data-label="Can miss">Anything between two compared frames</td></tr>
+        <tr><th scope="row">Camera</th><td data-label="Compared">The position and angles in retail's memory with the engine's</td><td class="is-warn" data-label="Can miss">A model or texture that is wrong in a correct view</td></tr>
+        <tr><th scope="row">Sound</th><td data-label="Compared">Which sounds start and when; the notes; the recorded output</td><td class="is-warn" data-label="Can miss">Cues outside the recorded stretches</td></tr>
+        <tr><th scope="row">Timing</th><td data-label="Compared">How many screen refreshes each step takes, and the order of random numbers</td><td class="is-warn" data-label="Can miss">A wrong picture shown at the right time</td></tr>
+      </tbody>
+    </table>
+    <figcaption>The four kinds, and what each cannot show by itself.</figcaption>
+  </figure>
+
+  <h3 id="two-scores">Two scores for one picture</h3>
+  <p>A picture has two scores. <code>image</code> counts the <code>8 x 8</code> blocks whose mean colour is close to retail's, and <code>exact</code> counts the pixels that are identical (<a href="retail-compare-image.html">comparing the picture</a>). They answer different questions. When an object stands one pixel out of place, the mean colour of each block hardly changes, and the wrong pixels along the object's edges show only in <code>exact</code>.</p>
+  <figure class="diagram two-scores">
+    <div class="px-panels">
+      <div><svg viewBox="0 0 48 32" shape-rendering="crispEdges" role="img" aria-label="A house on grass under a sky, drawn in large pixels"><g><path fill="rgb(120,170,220)" d="M0 0h48v1h-48zM0 1h48v1h-48zM0 2h48v1h-48zM0 3h48v1h-48zM0 4h48v1h-48zM0 5h48v1h-48zM0 6h48v1h-48zM0 7h48v1h-48zM0 8h16v1h-16zM32 8h16v1h-16zM0 9h16v1h-16zM33 9h15v1h-15zM0 10h15v1h-15zM33 10h15v1h-15zM0 11h15v1h-15zM34 11h14v1h-14zM0 12h14v1h-14zM34 12h14v1h-14zM0 13h14v1h-14zM35 13h13v1h-13zM0 14h16v1h-16zM32 14h16v1h-16zM0 15h16v1h-16zM32 15h16v1h-16zM0 16h16v1h-16zM32 16h16v1h-16zM0 17h16v1h-16zM32 17h16v1h-16zM0 18h16v1h-16zM32 18h16v1h-16zM0 19h16v1h-16zM32 19h16v1h-16zM0 20h16v1h-16zM32 20h16v1h-16zM0 21h16v1h-16zM32 21h16v1h-16zM0 22h16v1h-16zM32 22h16v1h-16zM0 23h16v1h-16zM32 23h16v1h-16z"/><path fill="rgb(120,62,58)" d="M16 8h16v1h-16zM16 9h17v1h-17zM15 10h18v1h-18zM15 11h19v1h-19zM14 12h20v1h-20zM14 13h21v1h-21z"/><path fill="rgb(186,126,92)" d="M16 14h16v1h-16zM16 15h16v1h-16zM16 16h16v1h-16zM16 17h2v1h-2zM23 17h9v1h-9zM16 18h2v1h-2zM23 18h3v1h-3zM30 18h2v1h-2zM16 19h2v1h-2zM23 19h3v1h-3zM30 19h2v1h-2zM16 20h2v1h-2zM23 20h3v1h-3zM30 20h2v1h-2zM16 21h10v1h-10zM30 21h2v1h-2zM16 22h10v1h-10zM30 22h2v1h-2zM16 23h10v1h-10zM30 23h2v1h-2zM16 24h10v1h-10zM30 24h2v1h-2zM16 25h10v1h-10zM30 25h2v1h-2z"/><path fill="rgb(214,214,170)" d="M18 17h5v1h-5zM18 18h5v1h-5zM18 19h5v1h-5zM18 20h5v1h-5z"/><path fill="rgb(70,50,48)" d="M26 18h4v1h-4zM26 19h4v1h-4zM26 20h4v1h-4zM26 21h4v1h-4zM26 22h4v1h-4zM26 23h4v1h-4zM26 24h4v1h-4zM26 25h4v1h-4z"/><path fill="rgb(96,140,84)" d="M0 24h16v1h-16zM32 24h16v1h-16zM0 25h16v1h-16zM32 25h16v1h-16zM0 26h48v1h-48zM0 27h48v1h-48zM0 28h48v1h-48zM0 29h48v1h-48zM0 30h48v1h-48zM0 31h48v1h-48z"/></g><path class="px-grid" d="M8 0V32M16 0V32M24 0V32M32 0V32M40 0V32M0 8H48M0 16H48M0 24H48"/></svg><p>Original</p></div>
+      <div><svg viewBox="0 0 48 32" shape-rendering="crispEdges" role="img" aria-label="The same picture with the house moved to the right"><g data-px="port"><path fill="rgb(120,170,220)" d="M0 0h48v1h-48zM0 1h48v1h-48zM0 2h48v1h-48zM0 3h48v1h-48zM0 4h48v1h-48zM0 5h48v1h-48zM0 6h48v1h-48zM0 7h48v1h-48zM0 8h17v1h-17zM33 8h15v1h-15zM0 9h17v1h-17zM34 9h14v1h-14zM0 10h16v1h-16zM34 10h14v1h-14zM0 11h16v1h-16zM35 11h13v1h-13zM0 12h15v1h-15zM35 12h13v1h-13zM0 13h15v1h-15zM36 13h12v1h-12zM0 14h17v1h-17zM33 14h15v1h-15zM0 15h17v1h-17zM33 15h15v1h-15zM0 16h17v1h-17zM33 16h15v1h-15zM0 17h17v1h-17zM33 17h15v1h-15zM0 18h17v1h-17zM33 18h15v1h-15zM0 19h17v1h-17zM33 19h15v1h-15zM0 20h17v1h-17zM33 20h15v1h-15zM0 21h17v1h-17zM33 21h15v1h-15zM0 22h17v1h-17zM33 22h15v1h-15zM0 23h17v1h-17zM33 23h15v1h-15z"/><path fill="rgb(120,62,58)" d="M17 8h16v1h-16zM17 9h17v1h-17zM16 10h18v1h-18zM16 11h19v1h-19zM15 12h20v1h-20zM15 13h21v1h-21z"/><path fill="rgb(186,126,92)" d="M17 14h16v1h-16zM17 15h16v1h-16zM17 16h16v1h-16zM17 17h2v1h-2zM24 17h9v1h-9zM17 18h2v1h-2zM24 18h3v1h-3zM31 18h2v1h-2zM17 19h2v1h-2zM24 19h3v1h-3zM31 19h2v1h-2zM17 20h2v1h-2zM24 20h3v1h-3zM31 20h2v1h-2zM17 21h10v1h-10zM31 21h2v1h-2zM17 22h10v1h-10zM31 22h2v1h-2zM17 23h10v1h-10zM31 23h2v1h-2zM17 24h10v1h-10zM31 24h2v1h-2zM17 25h10v1h-10zM31 25h2v1h-2z"/><path fill="rgb(214,214,170)" d="M19 17h5v1h-5zM19 18h5v1h-5zM19 19h5v1h-5zM19 20h5v1h-5z"/><path fill="rgb(70,50,48)" d="M27 18h4v1h-4zM27 19h4v1h-4zM27 20h4v1h-4zM27 21h4v1h-4zM27 22h4v1h-4zM27 23h4v1h-4zM27 24h4v1h-4zM27 25h4v1h-4z"/><path fill="rgb(96,140,84)" d="M0 24h17v1h-17zM33 24h15v1h-15zM0 25h17v1h-17zM33 25h15v1h-15zM0 26h48v1h-48zM0 27h48v1h-48zM0 28h48v1h-48zM0 29h48v1h-48zM0 30h48v1h-48zM0 31h48v1h-48z"/></g><path class="px-grid" d="M8 0V32M16 0V32M24 0V32M32 0V32M40 0V32M0 8H48M0 16H48M0 24H48"/></svg><p>Port</p></div>
+      <div><svg viewBox="0 0 48 32" shape-rendering="crispEdges" role="img" aria-label="The pixels that differ: columns along the edges of the house, its door and its window. A block that fails the image score is outlined."><g data-px="off"><path class="px-off" d="M16 8h1v1h-1zM32 8h1v1h-1zM16 9h1v1h-1zM33 9h1v1h-1zM15 10h1v1h-1zM33 10h1v1h-1zM15 11h1v1h-1zM34 11h1v1h-1zM14 12h1v1h-1zM34 12h1v1h-1zM14 13h1v1h-1zM35 13h1v1h-1zM16 14h1v1h-1zM32 14h1v1h-1zM16 15h1v1h-1zM32 15h1v1h-1zM16 16h1v1h-1zM32 16h1v1h-1zM16 17h1v1h-1zM18 17h1v1h-1zM23 17h1v1h-1zM32 17h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM23 18h1v1h-1zM26 18h1v1h-1zM30 18h1v1h-1zM32 18h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM23 19h1v1h-1zM26 19h1v1h-1zM30 19h1v1h-1zM32 19h1v1h-1zM16 20h1v1h-1zM18 20h1v1h-1zM23 20h1v1h-1zM26 20h1v1h-1zM30 20h1v1h-1zM32 20h1v1h-1zM16 21h1v1h-1zM26 21h1v1h-1zM30 21h1v1h-1zM32 21h1v1h-1zM16 22h1v1h-1zM26 22h1v1h-1zM30 22h1v1h-1zM32 22h1v1h-1zM16 23h1v1h-1zM26 23h1v1h-1zM30 23h1v1h-1zM32 23h1v1h-1zM16 24h1v1h-1zM26 24h1v1h-1zM30 24h1v1h-1zM32 24h1v1h-1zM16 25h1v1h-1zM26 25h1v1h-1zM30 25h1v1h-1zM32 25h1v1h-1z"/></g><path class="px-grid" d="M8 0V32M16 0V32M24 0V32M32 0V32M40 0V32M0 8H48M0 16H48M0 24H48"/></svg><p>Pixels that differ</p></div>
+    </div>
+    <div class="px-control" hidden>
+      <label for="px-shift">House moved by <output data-out="shift" for="px-shift">1 pixel</output></label>
+      <input id="px-shift" type="range" min="0" max="4" step="1" value="1">
+    </div>
+    <dl class="px-scores">
+      <dt><code>image</code></dt><dd><i><b data-bar="image" style="width:100%"></b></i><span data-out="image">1.000</span></dd>
+      <dt><code>exact</code></dt><dd><i><b data-bar="exact" style="width:96.1%"></b></i><span data-out="exact">0.961</span></dd>
+    </dl>
+    <figcaption>A made-up picture of 48 by 32 pixels, scored by the project's two rules. With the house one pixel out of place, <code>image</code> is still perfect. From two pixels on, whole blocks fail and are outlined.</figcaption>
+  </figure>
+  <p><code>image</code> finds what is visibly wrong, and <code>exact</code> shows when nothing is left to find.</p>
+
+  <h3 id="baselines">Baselines</h3>
+  <p>Each measured value is compared with a <em>baseline</em>, the best value so far, which is committed to the repository. A check fails when a value gets worse. Lowering a baseline needs a written reason (<a href="ratchet-integrity.html">ratchet integrity</a>).</p>
+  <p><a href="verification-ladder.html">The verification ladder</a> lists every check in order, with what each cannot show.</p>
+</section>
+
+<section class="doc-section" id="device" data-doc="step-7-a-real-device">
+  <h2>Step 7: a real device</h2>
+  <p>The comparisons so far run on a desktop. A phone has a different graphics processor and driver, its own screen shape, and less time for each frame. The Android test build can be driven from the development machine, over the home network, by one script, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/android.md#driving-a-phone-from-the-development-machine" target="_blank" rel="noopener"><code>phone.py</code></a>.</p>
+  <figure class="diagram">
+    <ol class="fig-flow" style="--cols: 1fr 1.6fr 1fr">
+      <li><b><code>phone.py</code></b><span>one list of commands: open a fight, stop the clock, step, take the picture</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="fig-lane"><ol class="fig-flow">
+          <li><b><code>adb forward</code></b><span>over home Wi-Fi, to a paired phone</span></li>
+          <li class="is-accent"><b>Phone</b><span>the test build</span></li>
+        </ol></li>
+        <li><b>Desktop game</b><span>the same engine, built with the same control</span></li>
+      </ul></li>
+      <li class="is-ok"><b>Two pictures</b><span>of the same moment, compared pixel by pixel</span></li>
+    </ol>
+    <figcaption>One script drives both. A pair counts only if both pictures were taken in the same scene with the same state of the random number generator.</figcaption>
+  </figure>
+  <p>The script can open a scene or a fight, stop the clock, run a chosen number of game steps, press buttons, change a setting, and fetch the exact picture that the phone drew. While the clock is stopped, two pictures of the same moment are identical.</p>
+  <p>A real phone shows what a desktop cannot:</p>
+  <ul class="bullets">
+    <li>a picture that this phone's graphics driver draws wrongly;</li>
+    <li>frame, processor and graphics times on the phone, which is slower and heats up in a different way;</li>
+    <li>the picture with the touch controls on it, at this screen's shape.</li>
+  </ul>
+
+  <h3 id="device-safety">Safety</h3>
+  <p>The control exists only in a test build, and it is closed to everyone but the developer.</p>
+  <dl class="kv terms">
+    <dt>Test build only</dt><dd>The code is behind a build option that is off by default. The test app has its own package name, <code>org.legaiaengine.app.test</code>, so it is installed beside the released app and keeps its own saves.</dd>
+    <dt>No network port</dt><dd>The app listens on a socket inside the phone, which other machines cannot reach. It answers only itself, root and Android's debugging shell. <code>adb forward</code> carries the connection to the development machine, and only after the phone's owner has paired the two.</dd>
+    <dt>Checked in every release</dt><dd>The control server carries a marker text. The release build fails if a download contains it, and also if the app asks for a permission that its manifest does not list. The same check runs the other way on the test build, where the marker has to be present.</dd>
+  </dl>
+
+  <h3 id="device-limits">What it does not replace</h3>
+  <ul class="bullets">
+    <li>It compares the port with the port. A phone and a desktop that agree can both differ from retail, so steps 5 and 6 are still needed.</li>
+    <li>Two graphics processors never draw quite the same picture. A pair passes while at most 2% of its pixels differ visibly, and the difference picture has to be looked at before a pair is called wrong.</li>
+    <li>Audio delay, vibration, controllers and how the touch controls feel still need <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/android.md#what-needs-a-real-device" target="_blank" rel="noopener">a person holding the device</a>.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="next" data-doc="step-8-the-next-question">
+  <h2>Step 8: the next question</h2>
+  <p>A difference is a question about one of the earlier steps. Its pattern shows which:</p>
+  <figure class="diagram">
+    <table class="fig-table" data-no-stack>
+      <thead><tr><th>What is found</th><th>Usual cause</th><th>Back to</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Data that makes no sense, such as a wrong model or stat</th><td data-label="Usual cause">A layout was misread</td><td class="is-accent" data-label="Back to"><a href="#disc">Step 1</a></td></tr>
+        <tr><th scope="row">One routine gives a wrong value</th><td data-label="Usual cause">An instruction was misread</td><td class="is-accent" data-label="Back to"><a href="#disassembly">Step 2</a></td></tr>
+        <tr><th scope="row">Every routine is right and the result is not</th><td data-label="Usual cause">The port is called late, with other values, or not at all</td><td class="is-accent" data-label="Back to"><a href="#port">Step 4</a></td></tr>
+        <tr><th scope="row">Only the copied start values differ</th><td data-label="Usual cause">The recording or its setup, not the engine</td><td class="is-accent" data-label="Back to"><a href="#recordings">Step 5</a></td></tr>
+        <tr><th scope="row">The phone differs from the desktop</th><td data-label="Usual cause">A driver, or a limit of the device</td><td class="is-accent" data-label="Back to"><a href="#device">Step 7</a></td></tr>
+      </tbody>
+    </table>
+    <figcaption>Where a difference usually sends the work.</figcaption>
+  </figure>
+  <p>When nothing differs, the next question is what has not been measured. The <a href="full-game-ladder.html">full-game run</a>, which plays from New Game to the credits on button presses alone, finds places where the game stops. The coverage counts of steps 1 and 5 find the parts that nobody has looked at.</p>
+</section>
+
+<section class="doc-section" id="read-next" data-doc="where-to-read-next">
+  <h2>Where to read next</h2>
+  <ul class="bullets">
+    <li>To follow one routine through every step: <a href="porting-by-reimplementation-example.html">one routine, end to end</a>.</li>
+    <li>To see one comparison in detail: <a href="measuring-parity.html">measuring against retail</a>.</li>
+    <li>To know what each check can and cannot show: <a href="verification-ladder.html">the verification ladder</a>.</li>
+    <li>To use the method on another game: <a href="porting-by-reimplementation.html">porting by reimplementation</a> and <a href="retail-oracle-method.html">the retail-oracle method</a>.</li>
+    <li>To compare this route with the others: <a href="decomp-recomp-reimplementation.html">decompilation, recompilation and reimplementation</a>.</li>
+    <li>To drive a phone: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/android.md#driving-a-phone-from-the-development-machine" target="_blank" rel="noopener">the Android build</a>.</li>
+  </ul>
+</section>
+<script src="../js/two-scores.js"></script>

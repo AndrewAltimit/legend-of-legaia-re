@@ -118,6 +118,8 @@ MIRRORS = [
      "site/_content/tooling/porting-by-reimplementation.html"),
     ("docs/tooling/retail-kernel-differential.md",
      "site/_content/tooling/retail-kernel-differential.html"),
+    ("docs/tooling/method-overview.md",
+     "site/_content/tooling/method-overview.html"),
     ("docs/tooling/verification-ladder.md",
      "site/_content/tooling/verification-ladder.html"),
     ("docs/tooling/cast-sequence-oracle.md",
