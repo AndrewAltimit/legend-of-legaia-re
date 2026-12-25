@@ -1212,11 +1212,15 @@ impl PlayWindowApp {
         let right = X0 + WIDTH - 6;
         put(
             &mut out,
-            super::settings_panel::PanelPage::Tools.title(),
+            &self.panel_title(super::settings_panel::PanelPage::Tools),
             (left, Y0 + 1),
             heading,
         );
-        let flip = self.flip_hint(FLIP_TO);
+        let flip = self.flip_hint(if self.panel_has_keys() {
+            FLIP_TO
+        } else {
+            "Settings"
+        });
         put(&mut out, &flip, (right - width(&flip), Y0 + 1), text);
         let mut y = Y0 + super::settings_panel::HEAD_H;
         let first = self.tools_page.first_shown();

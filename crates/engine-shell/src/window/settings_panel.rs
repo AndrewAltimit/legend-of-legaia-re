@@ -256,9 +256,10 @@ impl PanelPage {
         }
     }
 
-    /// The page `dir` pages on, wrapping.
-    fn turned(self, dir: i8) -> Self {
-        let n = Self::ORDER.len() as i32;
+    /// The page `dir` pages on, wrapping; the key list only where there are
+    /// `keys` to press.
+    fn turned(self, dir: i8, keys: bool) -> Self {
+        let n = Self::ORDER.len() as i32 - i32::from(!keys);
         let i = Self::ORDER.iter().position(|p| *p == self).unwrap_or(0) as i32;
         Self::ORDER[(i + i32::from(dir)).rem_euclid(n) as usize]
     }
@@ -482,6 +483,21 @@ impl PlayWindowApp {
             PanelPage::Keys
         } else {
             self.panel_page
+        }
+    }
+
+    /// Whether the panel's pages end on the key list: not under the touch
+    /// controls, whose player has no keyboard at hand.
+    pub(super) fn panel_has_keys(&self) -> bool {
+        !self.mobile.touch.shown()
+    }
+
+    /// A page's heading ([`PanelPage::title`]), counting the pages there are.
+    pub(super) fn panel_title(&self, page: PanelPage) -> String {
+        if self.panel_has_keys() {
+            page.title().to_string()
+        } else {
+            page.title().replace("/5", "/4")
         }
     }
 
@@ -825,7 +841,7 @@ impl PlayWindowApp {
     pub(super) fn flip_panel(&mut self, dir: i8) {
         self.keys_reset = Default::default();
         self.settings_reset = Default::default();
-        self.panel_page = self.panel_page.turned(dir);
+        self.panel_page = self.panel_page.turned(dir, self.panel_has_keys());
         if self.panel_page == PanelPage::Scenes {
             self.scenes_page_shown();
         }
@@ -1300,11 +1316,11 @@ impl PlayWindowApp {
     /// the focused row sits in, so a row deep in the list says where it is.
     pub(super) fn settings_heading(&self) -> String {
         let Some(&row) = settings_rows().get(self.settings_cursor) else {
-            return PanelPage::Settings.title().to_string();
+            return self.panel_title(PanelPage::Settings);
         };
         match group_of(row) {
-            "" => PanelPage::Settings.title().to_string(),
-            g => format!("{}: {g}", PanelPage::Settings.title()),
+            "" => self.panel_title(PanelPage::Settings),
+            g => format!("{}: {g}", self.panel_title(PanelPage::Settings)),
         }
     }
 
@@ -1815,11 +1831,15 @@ mod tests {
     fn the_pages_turn_both_ways() {
         let mut p = PanelPage::Settings;
         for _ in 0..PanelPage::ORDER.len() {
-            assert_eq!(p.turned(1).turned(-1), p);
-            p = p.turned(1);
+            assert_eq!(p.turned(1, true).turned(-1, true), p);
+            p = p.turned(1, true);
         }
         assert_eq!(p, PanelPage::Settings, "a full turn");
-        assert_eq!(p.turned(-1), PanelPage::Keys);
+        assert_eq!(p.turned(-1, true), PanelPage::Keys);
+        // Under the touch controls the key list is left out.
+        assert_eq!(p.turned(-1, false), PanelPage::Tools);
+        assert_eq!(PanelPage::Tools.turned(1, false), p);
+        assert_eq!(PanelPage::Keys.turned(1, false), PanelPage::Cheats);
     }
 
     #[test]

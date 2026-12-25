@@ -63,8 +63,10 @@ through *Change disc*, and the app makes a patched copy of your disc
 
 When no controller is in use, the screen shows a d-pad, the four face buttons,
 L1/L2, R1/R2, Select, Start and a menu button (three lines) that opens the
-settings. The controls disappear when you press a button on a controller and
-come back when you touch the screen.
+settings. On a wide screen Select, Start and the menu button stand at the sides,
+under the shoulder buttons, so nothing covers the game's texts at the top and
+bottom. The controls disappear when you press a button on a controller and come
+back when you touch the screen.
 
 ![Rim Elm on a phone: Vahn by the village tree with two children, the party HUD at the top left, and the touch controls over the picture: L2 and L1 top left, the menu button top centre, R1 and R2 top right, the d-pad bottom left, Select and Start bottom centre and the four face buttons bottom right](../../site/img/guides/android-touch.jpg)
 
