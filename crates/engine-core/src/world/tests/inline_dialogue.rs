@@ -838,6 +838,27 @@ fn a_picker_commit_on_a_teardown_continuation_draws_the_box_for_one_frame() {
     assert!(world.dialog.inline.as_ref().unwrap().held_box.is_none());
 }
 
+/// A branch whose first byte is its reply's line loads that line in the
+/// commit's own call, behind the pager's draw: the frame shows the prompt's
+/// box, not an empty one. `koin1`'s token counter closes its fourth option
+/// this way, the box up on vsync `425` and the reply's first glyph on `428`.
+#[test]
+fn a_reply_reached_in_the_commits_own_call_leaves_the_prompt_box_up_for_the_frame() {
+    let mut script = held_box_script(0x25);
+    for at in [5, 7] {
+        script[at] += 3; // past the branch's wait
+    }
+    let mut world = World::new();
+    world.start_inline_dialogue(script);
+    commit_first_option(&mut world);
+    let id = world.dialog.inline.as_ref().unwrap();
+    assert!(id.panel.as_ref().is_some_and(|p| p.page_bytes().is_empty()));
+    let held = id.held_box.as_ref().expect("the prompt's box");
+    assert_eq!(held.panel.page_bytes(), b"Hi");
+    world.step_inline_dialogue(false, false, false);
+    assert!(world.dialog.inline.as_ref().unwrap().held_box.is_none());
+}
+
 /// A frame the field does not run (a shop's menu-overlay session) makes no
 /// pager call, so the hosts retire a one-frame box themselves; a `0x24` box
 /// stays for the op-`0x49` installer.

@@ -180,7 +180,8 @@ pub struct InlineDialogue {
     /// The box the pager still draws while no box is being typed
     /// ([`OwnedDialogPanel::held_after_press`]): the rows of the box the last
     /// press dispatched, with no page mark and no picker. Hosts draw it in
-    /// place of [`Self::panel`] while that is `None`.
+    /// place of [`Self::panel`] while that is `None` or, on the press's own
+    /// frame, has no row up yet.
     pub held_box: Option<HeldBox>,
 }
 

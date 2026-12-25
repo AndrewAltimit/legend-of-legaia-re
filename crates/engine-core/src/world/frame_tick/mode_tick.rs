@@ -523,10 +523,6 @@ impl World {
         self.charge_score_vblank();
         self.seat_field_pad_sample(false);
         self.stretch_frame_for_xa_start();
-        let cadence = match self.seated_frame {
-            Some(_) => self.clock.actor_vsync_accum.max(1),
-            None => self.clock.game_frame_wait(),
-        };
         let actor_tick_fired =
             self.opens_game_frame(self.clock.actor_vsync_accum) && runs_master_driver;
         if actor_tick_fired {
@@ -679,7 +675,10 @@ impl World {
             // expiries plus any marked by the scene-transition sweep or a
             // `FUN_8003CF40` retire since the last tick.
             // REF: FUN_8002519C
-            self.tick_handler_actors(cadence);
+            // The handlers scale by `DAT_1F800393`, the step this frame opened
+            // on: a frame before it that overran its own step moves none of
+            // them further.
+            self.tick_handler_actors(self.clock.frame_step.max(1));
             self.tick_actors();
             // Actor-VM glides (op 0x09 `MotionAt` -> `start_motion`): one
             // motion-VM pursue step per game tick toward the recorded target.

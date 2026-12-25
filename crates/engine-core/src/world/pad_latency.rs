@@ -153,8 +153,12 @@ impl World {
         };
         let step = self.clock.frame_step.max(1);
         // A recorded frame's own time holds the handlers it ran through: one
-        // of `261` read no press off the next vblank, one of `264` did.
+        // of `261` read no press off the next vblank, one of `264` did. The
+        // second vblank lands `514` in (`VSYNC_RETURN_OFFSET_X100`), so a
+        // longer time holds its handler: the coin counter's Yes/No reads its
+        // press in frames of `520` and `522`.
         let end = match self.seated_frame.and_then(|s| s.cost) {
+            Some(515..=525) => 2 * 263,
             Some(measured) => measured,
             None => {
                 ((self.field_cost_x100(cost) + self.field_cost_open_delay_x100) / 100) as i32

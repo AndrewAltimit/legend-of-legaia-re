@@ -952,8 +952,11 @@ impl World {
                     if b == 0x1F {
                         // A text segment: open the real dialog panel here,
                         // with the record's name escapes resolved.
-                        let mut panel =
-                            HeldBox::next_line_panel(id.held_box.take(), &id.bytecode, id.pc);
+                        // The box a press of this call dispatched stays up
+                        // for its frame, as in the talk runner.
+                        let held = id.held_box.take();
+                        id.held_box = held.clone().filter(|h| dismissed && !h.until_next_line);
+                        let mut panel = HeldBox::next_line_panel(held, &id.bytecode, id.pc);
                         panel.substitutions = host.world.dialog_substitutions(&id.bytecode);
                         host.world.apply_dialog_window_format(&mut panel);
                         host.world.seat_opening_pager_call(&mut panel);

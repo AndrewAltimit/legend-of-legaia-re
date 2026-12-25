@@ -52,6 +52,10 @@ pub(super) struct WalkFilm {
     opens: Vec<u32>,
     /// The game mode each of those passes ran in.
     open_modes: Vec<u32>,
+    /// The recording's frame time (`frame_cost`), one a vsync: the pad a
+    /// frame reads is the one its work ended behind, and a frame that ends
+    /// a few hblanks either side of a vblank reads one vsync's or the next's.
+    costs: Vec<u32>,
     pub(super) ticks: u64,
     out: std::path::PathBuf,
 }
@@ -361,6 +365,7 @@ impl WalkFilm {
             },
             movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             opens: retail_column("LEGAIA_SEAT_WALK_OPENS", "vsync", 10),
+            costs: retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
             open_modes: retail_column("LEGAIA_SEAT_WALK_OPENS", "mode", 10),
             ticks,
             out,
@@ -2000,9 +2005,20 @@ impl FilmDrive {
             world.seated_frame = Some(SeatedFrame {
                 opens: run + 1 >= wait,
                 step: step.clamp(1, 4) as u8,
-                cost: None,
+                // The sample the pass left as it was drawn; the ring's
+                // clamp (`700`) dates nothing.
+                cost: (end as usize)
+                    .checked_sub(1)
+                    .and_then(|i| self.costs_at(i))
+                    .filter(|&c| c < 700)
+                    .map(|c| c as i32),
             });
         }
+    }
+
+    /// The recording's frame time on row `i`.
+    fn costs_at(&self, i: usize) -> Option<u32> {
+        self.film.costs.get(i).copied()
     }
 
     /// The seats behind film tick `t`'s step.

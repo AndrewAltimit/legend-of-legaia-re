@@ -575,8 +575,13 @@ impl World {
                     // cutscene panels; this is the main NPC-talk path.
                     // The next line loads into the pager (state `4` -> `5`),
                     // which takes over a held box's rows.
+                    // A line reached in its press's own call has drawn
+                    // nothing yet: the pager's call ahead of it drew the box
+                    // the press dispatched, which stays up for that frame.
+                    let held = id.held_box.take();
+                    id.held_box = held.clone().filter(|h| dismissed && !h.until_next_line);
                     let mut panel = legaia_engine_field::inline_dialogue::HeldBox::next_line_panel(
-                        id.held_box.take(),
+                        held,
                         &id.bytecode,
                         id.pc,
                     );
