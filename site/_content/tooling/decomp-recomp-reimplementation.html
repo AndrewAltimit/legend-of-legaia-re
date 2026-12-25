@@ -416,10 +416,10 @@
   .cs-choose span { color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; }
   .cs-this { border-color: var(--accent-line) !important; }
 
+  @media (max-width: 900px) { figure.cs-timeline { display: none; } } /* its labels shrink below 11px; the list below it holds every point */
   @media (max-width: 760px) {
     .cs-spectrum, .cs-legend, .cs-two, .cs-choose, .cs-exhibits article { grid-template-columns: minmax(0, 1fr); }
     .cs-legend { gap: 0.5rem; }
-    figure.cs-timeline { display: none; } /* the list below it holds every point */
     .cs-errs > div { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
     .cs-ledger table, .cs-ledger tbody, .cs-ledger tr, .cs-ledger td, .cs-ledger tbody th { display: block; width: 100%; }
     .cs-ledger thead { display: none; }

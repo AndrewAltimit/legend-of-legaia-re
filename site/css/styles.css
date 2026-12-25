@@ -5012,7 +5012,7 @@ p.fig-back::before { content: ""; position: absolute; left: -5.75px; top: -7px; 
 .fig-key b { color: var(--dg-ink); font-weight: 600; }
 
 .fig-rows { display: grid; gap: 0.9rem; }
-.fig-rows > li { display: grid; grid-template-columns: var(--name-col, 9.5rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.fig-rows > li { display: grid; grid-template-columns: var(--name-col, 10.2rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
 .fig-rows .fig-name { color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; line-height: 1.35; }
 .fig-rows .fig-name small { display: block; color: var(--dg-ink-dim); font-size: 0.86rem; font-weight: 400; }
 .fig-rows > .fig-head { align-items: end; margin-bottom: -0.45rem; color: var(--dg-ink-dim); font-size: 0.86rem; }
@@ -5035,9 +5035,16 @@ figure.diagram .fig-table td.is-warn { background: var(--warn-soft); border-colo
 .fig-levels > li { display: grid; grid-template-columns: minmax(0, 14.5rem) minmax(0, 1fr); gap: 0.2rem 1rem; align-items: center; font-size: 0.86rem; line-height: 1.45; }
 .fig-levels > li > div > b { display: block; color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; }
 .fig-levels > li > div > span { color: var(--dg-ink-dim); }
-.fig-levels .fig-bar { box-sizing: border-box; margin-left: var(--from, 0%); width: calc(var(--to, 100%) - var(--from, 0%)); min-width: min-content; padding: 0.45rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink); }
+.fig-levels .fig-bar { overflow-wrap: normal; word-break: normal; box-sizing: border-box; margin-left: var(--from, 0%); width: calc(var(--to, 100%) - var(--from, 0%)); min-width: min-content; padding: 0.45rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink); }
 .fig-levels .is-accent .fig-bar { background: var(--dg-accent-soft); border-color: var(--dg-accent-line); }
 
+/* A tablet's column: closer boxes, so a long word still fits on a line. */
+@container flowfig (max-width: 780px) {
+  .fig-flow { --gap: 1.3rem; }
+  .fig-flow li:not(.fig-split, .fig-lane) { padding-inline: 0.6rem; }
+  .fig-flow li > b { font-size: 0.88rem; }
+  .fig-head > div { gap: 1.3rem; }
+}
 @container flowfig (max-width: 640px) {
   .fig-flow, .fig-flow.fig-ring { --gap: 1.5rem; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; grid-auto-rows: auto; }
   .fig-flow.fig-ring > li { grid-area: auto; }
