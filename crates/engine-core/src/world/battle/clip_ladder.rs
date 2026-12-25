@@ -764,7 +764,7 @@ impl World {
     /// living actor that is not kneeling, or an actor still at zero HP.
     ///
     /// REF: FUN_80050120, FUN_8004AD80 (the chain this releases)
-    pub(in crate::world) fn stand_revived_party_member(&mut self, slot: usize) {
+    pub fn stand_revived_party_member(&mut self, slot: usize) {
         let Some(a) = self.actors.get_mut(slot) else {
             return;
         };
