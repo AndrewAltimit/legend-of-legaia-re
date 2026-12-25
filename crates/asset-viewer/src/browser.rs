@@ -105,9 +105,9 @@ fn help_lines(title: &str, detail: Option<&str>, browsing: bool) -> Vec<(String,
     out.push((String::new(), false));
     if browsing {
         for l in [
-            "N, P, Left / Right arrow, Space: next and previous",
+            "N, P, Left / Right arrow, Space: next and previous with something to show",
             "PgDn / PgUp: ten at a time    Home / End: first and last",
-            "Type a number and Enter: jump there (Backspace, Esc cancel)",
+            "Type a number and Enter: jump to any entry (Backspace, Esc cancel)",
         ] {
             out.push((l.to_string(), false));
         }
@@ -417,9 +417,14 @@ impl App {
     }
 
     fn show_browser_current(&mut self) {
-        let Some(b) = self.browser.as_mut() else {
-            return;
-        };
+        if let Some(display) = self.read_browser_current() {
+            self.show_entry(display);
+        }
+    }
+
+    /// Read the archive's current entry; `None` outside the archive browser.
+    fn read_browser_current(&mut self) -> Option<Display> {
+        let b = self.browser.as_mut()?;
         let count = b.entry_count();
         let cursor = b.current.min(count.saturating_sub(1));
         let entry = b.archive.entries[cursor as usize].clone();
@@ -436,7 +441,14 @@ impl App {
         };
         b.current = cursor;
         b.last_count = count;
-        let mut display = display;
+        Some(display)
+    }
+
+    fn show_entry(&mut self, mut display: Display) {
+        let Some(b) = self.browser.as_ref() else {
+            return;
+        };
+        let (name, count) = (b.name_for(b.current), b.last_count);
         let detail = std::mem::take(&mut display.title);
         display.title = format!(
             "{name} - {}  (the last entry is {})  -  {}",
@@ -575,8 +587,24 @@ impl App {
         if count == 0 {
             return;
         }
-        let next = (b.current as i32 + delta).rem_euclid(count);
-        b.current = next as u32;
+        let mut next = (b.current as i32 + delta).rem_euclid(count);
+        // Two entries in three hold data this viewer has no picture or sound
+        // for: stepping goes on to the next that has one. A typed number
+        // still opens any entry.
+        for _ in 0..count {
+            let Some(b) = self.browser.as_mut() else {
+                return;
+            };
+            b.current = next as u32;
+            let Some(display) = self.read_browser_current() else {
+                return;
+            };
+            if !display.is_blank() {
+                self.show_entry(display);
+                return;
+            }
+            next = (next + delta.signum()).rem_euclid(count);
+        }
         self.show_browser_current();
     }
 
@@ -679,7 +707,9 @@ impl ApplicationHandler for App {
             .with_window_icon(icon)
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .with_min_inner_size(winit::dpi::LogicalSize::new(MIN_SIZE[0], MIN_SIZE[1]))
-            .with_maximized(self.remembered.maximized);
+            .with_maximized(self.remembered.maximized)
+            // Shown below, with its first picture ready to draw.
+            .with_visible(self.remembered.maximized);
         if let Some([x, y]) = at {
             attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(x, y));
         }
@@ -734,6 +764,10 @@ impl ApplicationHandler for App {
         }
         if self.stage_browser.is_some() {
             self.show_stage_current();
+        }
+        if let Some(w) = &self.window {
+            w.set_visible(true);
+            w.request_redraw();
         }
     }
 

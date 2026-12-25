@@ -126,6 +126,8 @@ Keys (the same in the `tmd` and `stage` directory walks): `N` / `P` or the
 arrows step, `PgDn` / `PgUp` step 10, `Home` / `End` go to the first and last
 item, and digits followed by `Enter` jump straight to a number (`goto`): a
 PROT index here, the 1-based position the title shows in a directory walk.
+In `prot` the step keys go on past entries with nothing to draw or play
+(`Display::is_blank`); a typed number, `Home` and `End` open any entry.
 The keys are drawn in the window, over the preview, at start and on `H` or
 `F1` (any key closes them), with the entry's full name, which the title bar
 cuts short; the font is the dialog font of the first extracted tree at or
