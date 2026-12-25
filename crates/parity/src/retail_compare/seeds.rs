@@ -4249,8 +4249,10 @@ fn strobe_loop(words: &[i16]) -> Option<(Vec<i16>, usize)> {
     Some((syn, body))
 }
 
-/// How many words of a cycler's record [`cycler_displayed_adds`] reads.
-const CYCLER_PROGRAM_WORDS: u32 = 256;
+/// How many words of a cycler's record [`cycler_displayed_adds`] reads, and of
+/// a flipbook's [`retail_flipbook_rects`]: `juui2`'s sixteen-row water closes
+/// its loop at word `260`.
+const CYCLER_PROGRAM_WORDS: u32 = 512;
 
 /// One decoded move-VM instruction of a cycler's loop body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
