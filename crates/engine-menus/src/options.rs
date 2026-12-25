@@ -1324,6 +1324,8 @@ pub struct OptionsSession {
     mapping: Option<Mapping>,
     /// Live rebind sub-screen, present only in [`OptionsPhase::Rebinding`].
     rebind: Option<KeyRebindSession>,
+    /// The value popup the player last left ([`Self::left_popup`]).
+    left_popup: Option<OptionsPopup>,
     /// Set whenever a bind lands; cleared by
     /// [`Self::take_bindings_dirty`]. The host's cue to persist -
     /// `legaia-input.toml` natively, the page's binding key in
@@ -1344,6 +1346,7 @@ impl OptionsSession {
             phase: OptionsPhase::Browsing { cursor: 0 },
             mapping: None,
             rebind: None,
+            left_popup: None,
             bindings_dirty: false,
             pad_style: Default::default(),
             motor_stop: false,
@@ -1452,6 +1455,14 @@ impl OptionsSession {
             choices: setting.choices(),
             cursor: choice,
         })
+    }
+
+    /// The value popup as the player left it. Its window is still up on the
+    /// frame of that press, over rows already back at full ink: the press
+    /// clears the cursor word's edit bit, and the program that closes window
+    /// 47 runs the frame after.
+    pub fn left_popup(&self) -> Option<&OptionsPopup> {
+        self.left_popup.as_ref()
     }
 
     /// The Options screen's model as both play hosts draw it: the display
@@ -1607,6 +1618,9 @@ impl OptionsSession {
                     return events;
                 };
                 let n = setting.choices().len() as i8;
+                if input.cross || input.circle {
+                    self.left_popup = self.popup();
+                }
                 if input.cross {
                     setting.set(&mut self.state, choice);
                     // Committing Events vibration Off stops the motors, on

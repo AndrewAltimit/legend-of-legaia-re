@@ -108,14 +108,64 @@ fn lock_screen(
     menu: &FieldMenuSession,
     sub: Option<&FieldMenuSubsession>,
 ) -> Option<MenuScreen> {
-    let screen = pause_screen(menu, sub)?;
-    Some(
-        if world.menu.apply_notice && matches!(screen.subscreen, 0x0A | 0x10 | 0x11) {
-            MenuScreen::step(screen.subscreen, STEP_NOTICE)
-        } else {
-            screen
-        },
-    )
+    Some(with_notice_step(world, pause_screen(menu, sub)?))
+}
+
+fn with_notice_step(world: &World, screen: MenuScreen) -> MenuScreen {
+    if world.menu.apply_notice && matches!(screen.subscreen, 0x0A | 0x10 | 0x11) {
+        MenuScreen::step(screen.subscreen, STEP_NOTICE)
+    } else {
+        screen
+    }
+}
+
+/// The frame of a press that moved a sub-screen to another step of itself,
+/// once the screen has ticked: retail's handler runs the step's program there
+/// and the frame's walker pass follows, so that frame already draws the
+/// window on its way.
+pub(super) fn take_step_inside(world: &mut World, sub: &FieldMenuSubsession) {
+    if sub.is_done() {
+        return;
+    }
+    let now = with_notice_step(world, subsession_screen(sub));
+    let state = &mut world.menu;
+    let Some(scripts) = state.widget_scripts.as_ref() else {
+        return;
+    };
+    if !state.pause_slide_lock.steps_inside(now) {
+        return;
+    }
+    let (widgets, lock) = (&mut state.widgets, &mut state.pause_slide_lock);
+    stamp_popup(widgets, Some(sub));
+    lock.step_inside(
+        widgets,
+        scripts,
+        now,
+        legaia_engine_menus::menu_slide_lock::MENU_FRAME_DELTA,
+    );
+}
+
+/// Stamp the Options value popup's y and height off the row it hangs on, as
+/// the confirm that opens it does.
+fn stamp_popup(
+    widgets: &mut legaia_engine_menus::menu_widget::MenuWidgetState,
+    sub: Option<&FieldMenuSubsession>,
+) {
+    if let Some(FieldMenuSubsession::Config(s)) = sub
+        && let Some(popup) = s.popup()
+        && let Some(settings_y) = widgets
+            .home(legaia_game_tables::menu_windows::window_ids::OPTIONS_MAIN as u8)
+            .map(|p| i32::from(p.y))
+    {
+        let (_, y, _, h) = legaia_engine_menus::options::options_popup_content_rect(
+            settings_y,
+            0,
+            0,
+            popup.row,
+            popup.choices.len(),
+        );
+        widgets.stamp_options_popup(y, h);
+    }
 }
 
 /// One pause-menu frame of the window-slide input lock: call once per menu
@@ -138,22 +188,7 @@ pub fn pause_slide_gate(
         world.system_flag_test(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW);
     let state = &mut world.menu;
     state.widgets.rewrite_money_box(coin_row);
-    if let Some(FieldMenuSubsession::Config(s)) = sub
-        && let Some(popup) = s.popup()
-        && let Some(settings_y) = state
-            .widgets
-            .home(legaia_game_tables::menu_windows::window_ids::OPTIONS_MAIN as u8)
-            .map(|p| i32::from(p.y))
-    {
-        let (_, y, _, h) = legaia_engine_menus::options::options_popup_content_rect(
-            settings_y,
-            0,
-            0,
-            popup.row,
-            popup.choices.len(),
-        );
-        state.widgets.stamp_options_popup(y, h);
-    }
+    stamp_popup(&mut state.widgets, sub);
     let open = state.pause_slide_lock.frame(
         &mut state.widgets,
         state.widget_scripts.as_ref(),

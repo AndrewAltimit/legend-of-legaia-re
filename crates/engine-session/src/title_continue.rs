@@ -241,6 +241,9 @@ impl ContinueScreen {
     /// notice over a fresh screen instead of closing on nothing.
     // REF: FUN_801DDCCC
     pub fn step(&mut self, edge: u16, ports: CardPorts<'_>) -> ContinueStep {
+        // The card screen's own tests are `0x44` and `0x21` (`0x801DEAAC`,
+        // `0x801DEC84`): L1 confirms and L2 cancels here too.
+        let edge = legaia_engine_system::pad::mask_word(edge, edge, 0);
         let step = self.step_screen(edge, ports);
         self.step_backdrop();
         step

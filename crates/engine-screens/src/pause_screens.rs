@@ -738,6 +738,11 @@ fn options_view_draws(
     if leaving {
         (m.cursor, m.row_y_off, m.popup) = (0, 0, None);
     }
+    let window = legaia_game_tables::menu_windows::window_ids::OPTIONS_POPUP;
+    let left = !leaving && m.popup.is_none() && ctx.rects.live_origin(window).is_some();
+    if left {
+        m.popup = s.left_popup().cloned();
+    }
     let row_views: Vec<ui::OptionsRowView<'_>> = m
         .rows
         .iter()
@@ -762,6 +767,7 @@ fn options_view_draws(
         rect: options_popup_rect(ctx, &p),
         choices: &popup_choices,
         cursor: p.cursor,
+        left,
     });
     let rebind_pairs: Vec<(&str, &str, &str)> = m
         .rebind

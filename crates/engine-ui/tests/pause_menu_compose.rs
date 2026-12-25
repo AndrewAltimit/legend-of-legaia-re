@@ -339,6 +339,7 @@ fn compose_options(ctx: &PauseMenuCtx<'_>, popup: bool) -> PauseMenuDraws {
                 rect: (170, 132, 128, 36),
                 choices: &choices,
                 cursor: 0,
+                left: false,
             }),
             row_y_off: 14,
             rebind: None,

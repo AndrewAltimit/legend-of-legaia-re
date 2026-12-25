@@ -56,6 +56,17 @@ pub fn tick_open_subsession(
     key_pressed: Option<&str>,
     world: &mut World,
 ) -> Option<Mapping> {
+    let rebound = tick_subsession(active, edge, key_pressed, world);
+    super::slide_gate::take_step_inside(world, active);
+    rebound
+}
+
+fn tick_subsession(
+    active: &mut FieldMenuSubsession,
+    edge: u16,
+    key_pressed: Option<&str>,
+    world: &mut World,
+) -> Option<Mapping> {
     if step_arrange(active, world) {
         return None;
     }

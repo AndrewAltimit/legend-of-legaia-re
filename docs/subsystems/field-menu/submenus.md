@@ -92,7 +92,9 @@ screen, the pad is next read thirteen frames on: the request frame, the
 phase-0 frame, eleven frames reading a raised latch. A step inside a screen
 that runs its program on the press itself (the prize counter's Yes / No
 window `[01 46]` and its close `[0A 44][04 46]`; the Throw Out confirm's
-`[04 13][01 9]`) is read again twelve frames on. The card drivers `0x18` /
+`[04 13][01 9]`) is read again twelve frames on. Its press
+frame already draws the window one pass on its way, because the walker runs
+after the handler (`MenuSlideLock::step_inside`). The card drivers `0x18` /
 `0x19` close every window in phase 0 and start the card screen only once the
 latch drops (`0x801DAE94..0x801DAEA8`).
 

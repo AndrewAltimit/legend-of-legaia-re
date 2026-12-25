@@ -196,6 +196,8 @@ pub struct MenuRects<'a> {
     placed: bool,
     /// [`Self::with_notice`].
     notice: Option<usize>,
+    /// [`Self::with_options_popup`].
+    popup: Option<(i32, i32)>,
 }
 
 impl<'a> MenuRects<'a> {
@@ -208,6 +210,7 @@ impl<'a> MenuRects<'a> {
             goods_slots: 3,
             placed: false,
             notice: None,
+            popup: None,
         }
     }
 
@@ -245,6 +248,14 @@ impl<'a> MenuRects<'a> {
         {
             live[id] = Some(at);
         }
+        self
+    }
+
+    /// The Options value popup's `(y, h)` as its last open stamped them:
+    /// retail writes both into window 47's descriptor on the confirm, so the
+    /// table's own are never the drawn ones.
+    pub fn with_options_popup(mut self, stamped: Option<(i32, i32)>) -> Self {
+        self.popup = stamped;
         self
     }
 
@@ -487,6 +498,14 @@ impl<'a> MenuRects<'a> {
     }
 
     fn descriptor_rect(&self, id: usize) -> (i32, i32, i32, i32) {
+        if let (window_ids::OPTIONS_POPUP, Some((y, h))) = (id, self.popup) {
+            let (x, _, w, _) = Self {
+                popup: None,
+                ..*self
+            }
+            .descriptor_rect(id);
+            return (x, y, w, h);
+        }
         if let Some(d) = self.table.and_then(|t| t.window(id)) {
             return d.rect();
         }
@@ -1254,6 +1273,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         }
         PauseScreen::Options(v) => {
             let pen = ctx.rects.pen(window_ids::OPTIONS_MAIN);
+            let mut popup_texts = Vec::new();
             match v.rebind.as_ref() {
                 // Key Config sub-screen: the same window and tab, different
                 // content. Drawn through the shared `key_rebind_draws_for`
@@ -1264,6 +1284,19 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     texts.extend(crate::key_rebind_draws_for(
                         ctx.font, r.rows, r.cursor, r.awaiting, pen,
                     ));
+                }
+                // The layout places the windows, and cuts the rows under the
+                // popup where it puts it ([`occlude_placed`]).
+                None if v.popup.is_some() && ctx.rects.layout_placed() => {
+                    let edited = v.popup.as_ref().is_some_and(|p| !p.left);
+                    texts.extend(crate::options_row_draws_for(
+                        ctx.font, v.rows, v.cursor, edited, pen,
+                    ));
+                    popup_texts = v
+                        .popup
+                        .iter()
+                        .flat_map(|p| crate::options_popup_text_draws_for(ctx.font, p))
+                        .collect();
                 }
                 None => {
                     texts.extend(crate::options_draws_for(
@@ -1291,8 +1324,26 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                // The settings screen's pointing hand marks the browse row;
+                // the rebind sub-screen draws its own `>` marker beside the
+                // row it is editing, so the hand would be a second cursor.
                 let from = sprites.len();
+                if v.rebind.is_none() {
+                    sprites.push(crate::options_hand_cursor_sprite(
+                        rects,
+                        pen,
+                        v.row_y_off,
+                        ctx.origin,
+                        ctx.scale,
+                    ));
+                }
+                let popup_from = sprites.len();
                 if let Some(p) = v.popup.as_ref() {
+                    modal_tail = (!popup_texts.is_empty()).then_some(ModalTail {
+                        window: window_ids::OPTIONS_POPUP,
+                        texts: texts.len(),
+                        sprites: popup_from,
+                    });
                     sprites.extend(crate::menu_window_chrome_draws_for(
                         rects,
                         crate::options_popup_frame(p.rect),
@@ -1309,30 +1360,16 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         ctx.origin,
                         ctx.scale,
                     ));
+                    // The popup's hand (`FUN_801D2B44`) has the pad while it
+                    // is up, and the settings list's (`FUN_801D2910`), called
+                    // after it, stands still.
+                    mark_hands(ctx, &mut hands, &sprites, popup_from, &[1]);
                 }
-                // The settings screen's pointing hand marks the browse row;
-                // the rebind sub-screen draws its own `>` marker beside the
-                // row it is editing, so the hand would be a second cursor.
-                if v.rebind.is_none() {
-                    sprites.push(crate::options_hand_cursor_sprite(
-                        rects,
-                        pen,
-                        v.row_y_off,
-                        ctx.origin,
-                        ctx.scale,
-                    ));
-                }
-                // The popup's hand (`FUN_801D2B44`) has the pad while it is
-                // up, and the settings list's (`FUN_801D2910`) stands still.
-                let modes: &[u8] = if v.popup.is_some() {
-                    &[1, 0]
-                } else if v.leaving {
-                    &[0]
-                } else {
-                    &[1]
-                };
-                mark_hands(ctx, &mut hands, &sprites, from, modes);
+                let still = v.leaving || v.popup.as_ref().is_some_and(|p| !p.left);
+                let settings = &sprites[..popup_from];
+                mark_hands(ctx, &mut hands, settings, from, &[u8::from(!still)]);
             }
+            texts.extend(popup_texts);
         }
         PauseScreen::Items(v) => {
             // The destination list is a window of its own (id 11), on the
@@ -2865,13 +2902,6 @@ fn window_draw_extent(rects: &MenuRects, id: usize) -> (i32, i32, i32, i32) {
         // The shared item-info panel draws its extra box under both windows
         // that host it ([`crate::items_info_extra_box_rect`]).
         window_ids::ITEMS_INFO | WIN_EQUIP_ITEM_INFO => (0, 0, w.max(0x90), 0x38 + 0x28),
-        // The value popup (`crate::options_popup_frame`) stands past the
-        // settings window's right edge.
-        window_ids::OPTIONS_MAIN => {
-            let (x, _, _, _) = rects.home_rect(id);
-            let (px, _, pw, _) = rects.home_rect(window_ids::OPTIONS_POPUP);
-            (0, 0, w.max(px + pw - x), h)
-        }
         window_ids::TOP_MONEY_TIME => (0, 0, w, h + 0x0E),
         _ => (0, 0, w, h),
     }
@@ -3231,9 +3261,13 @@ impl PauseScreenCarry {
         // the text under it was left whole in the snapshot.
         let snap_modal = snap_modal.filter(|_| defer);
         let mut modal_carried = 0;
+        // The value popup leaves a screen that stays: what stood on it is the
+        // snapshot's, not what the screen draws on its way out.
+        let popup_closing = closing.iter().any(|c| c.0 == window_ids::OPTIONS_POPUP);
         let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = self
             .last_leaving
             .as_ref()
+            .filter(|_| !popup_closing)
             .unwrap_or(snap)
             .iter()
             .enumerate()
@@ -3311,22 +3345,13 @@ impl PauseScreenCarry {
             out.extend(tagged.into_iter().map(|t| t.2));
             return out;
         }
-        // The settings window covers its own frame only: its extent above
-        // reaches out to the value popup, which no sliding frame has up.
-        let covers: Vec<(usize, StageRect)> = frames
-            .iter()
-            .map(|&(id, (x, y, w, h))| match id {
-                window_ids::OPTIONS_MAIN => (id, (x, y, (rects.home_rect(id).2 + 16) * s, h)),
-                _ => (id, (x, y, w, h)),
-            })
-            .collect();
         for (carried, id, d) in tagged {
             let Some(id) = id else {
                 out.push(d);
                 continue;
             };
             let mut parts = vec![d];
-            for &(_, f) in covers.iter().filter(|(v, _)| *v < id) {
+            for &(_, f) in frames.iter().filter(|(v, _)| *v < id) {
                 let mut kept = Vec::with_capacity(parts.len());
                 for p in parts {
                     clip_quad_outside(p, f, &mut kept);

@@ -65,6 +65,9 @@ side, and slides like any other window: the confirm runs `0x801E4E20` (`[01 47]`
 `0x801DAC08`). Both ways out set the screen's phase to `1` (`0x801DACE4`,
 `0x801DAD30`), and the frame after runs the settings program `0x801E4E08` again,
 which closes the popup and leaves the settings window and the tab where they are.
+So the press frame draws the popup still in place over rows already back at
+full ink (`OptionsSession::left_popup`), and the popup then slides off with its
+choices in it.
 
 **Port**: `engine-menus::options` (`OPTIONS_DISPLAY_ROWS`,
 `options_display_rows`, the `OptionsSession` Browsing -> Editing SM,

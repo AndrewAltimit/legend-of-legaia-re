@@ -32,13 +32,14 @@ use legaia_engine_system::input::PadButton;
 use legaia_engine_title::publisher_logos::PublisherLogosSession;
 use legaia_engine_title::title::{TitleEvent, TitleInput, TitleOutcome, TitlePhase, TitleSession};
 
-/// The title's pad decode off a just-pressed PSX pad word.
+/// The title's pad decode off a just-pressed PSX pad word. Its confirm test
+/// is `0x844` (`0x801DDC04`): Start, Cross or L1.
 pub fn title_input(edge: u16) -> TitleInput {
     let hit = |b: PadButton| edge & b.mask() != 0;
     TitleInput {
         up: hit(PadButton::Up),
         down: hit(PadButton::Down),
-        cross: hit(PadButton::Cross),
+        cross: edge & legaia_engine_system::pad::CONFIRM_MASK != 0,
         start: hit(PadButton::Start),
         circle: hit(PadButton::Circle),
     }
@@ -587,5 +588,18 @@ mod tests {
             FrontEndStep::AttractEnded
         );
         assert!(lane.skipped);
+    }
+}
+
+#[cfg(test)]
+mod pad_tests {
+    use super::*;
+
+    #[test]
+    fn the_title_confirms_on_start_cross_and_l1() {
+        assert!(title_input(PadButton::L1.mask()).cross);
+        assert!(title_input(PadButton::Cross.mask()).cross);
+        assert!(title_input(PadButton::Start.mask()).start);
+        assert!(!title_input(PadButton::L2.mask()).cross);
     }
 }
