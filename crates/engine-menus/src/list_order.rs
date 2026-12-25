@@ -144,6 +144,31 @@ impl ListOrderSession {
         self.done
     }
 
+    /// The cue this frame's Cross sounds: the exchange list overwrites the
+    /// picker's pick with `0x20`, the two read-only lists silence it
+    /// (`FUN_801DA2A0`, steps `6` and `5` / `7`).
+    pub fn confirm_blip(&self) -> crate::menu_cues::MenuBlip {
+        if self.reorderable() {
+            crate::menu_cues::MenuBlip::Confirm
+        } else {
+            crate::menu_cues::MenuBlip::Silent
+        }
+    }
+
+    /// Whether this frame's directions push `0x21`: the picker runs in its
+    /// clamping mode here, so Up on the first row and Down on the last are
+    /// silent; Left and Right push it whether or not a page is left.
+    ///
+    /// REF: FUN_801DA2A0, FUN_801D688C
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        use legaia_engine_system::input::PadButton;
+        let on = |b: PadButton| pressed & b.mask() != 0;
+        (on(PadButton::Up) && self.cursor > 0)
+            || (on(PadButton::Down) && self.cursor + 1 < self.rows.len())
+            || on(PadButton::Left)
+            || on(PadButton::Right)
+    }
+
     /// Drive one frame from the edge-triggered pad word.
     ///
     /// PORT: FUN_801DA2A0 (`0x801DA6D0..0x801DA9CC` - the browse half: the

@@ -632,6 +632,29 @@ impl SpellMenuSession {
         })
     }
 
+    /// Whether this frame's directions push the cursor cue `0x21`: the caster
+    /// and target pickers read Up and Down, the spell list is the list
+    /// kernel's, and the group cast's picker has no rows.
+    ///
+    /// REF: FUN_801D8F10, FUN_801D9280, FUN_801D9594
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        use crate::menu_cues::picker_sounds_direction;
+        match self.phase {
+            SpellMenuPhase::CharSelect { .. } | SpellMenuPhase::TargetSelect { .. } => {
+                picker_sounds_direction(pressed)
+            }
+            SpellMenuPhase::SpellSelect { cursor, .. } => {
+                crate::pause_screens::list_kernel_sounds_direction(
+                    usize::from(cursor),
+                    self.current_spell_rows().len(),
+                    pressed,
+                    SPELL_LIST_PAGE_ROWS,
+                )
+            }
+            SpellMenuPhase::GroupConfirm { .. } | SpellMenuPhase::Done(_) => false,
+        }
+    }
+
     pub fn tick(&mut self, input: SpellMenuInput) -> Vec<SpellMenuEvent> {
         if self.step_cast() {
             return Vec::new();

@@ -127,10 +127,13 @@ pub fn pause_edge_blip(
     start_closes_menu: bool,
     root: Option<&FieldMenuSession>,
 ) -> Option<crate::menu_cues::MenuBlip> {
-    use crate::menu_cues::{MenuBlip, menu_edge_blip};
+    use crate::menu_cues::{MenuBlip, menu_edge_blip, picker_sounds_direction};
     match (menu_edge_blip(pressed, start_closes_menu), root) {
         (Some(MenuBlip::Confirm), Some(menu)) if start_closes_menu => {
             Some(menu.root_confirm_blip())
+        }
+        (Some(MenuBlip::Cursor), _) if start_closes_menu && !picker_sounds_direction(pressed) => {
+            None
         }
         (blip, _) => blip,
     }

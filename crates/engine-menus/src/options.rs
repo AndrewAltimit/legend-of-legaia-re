@@ -1514,6 +1514,24 @@ impl OptionsSession {
         }
     }
 
+    /// The cue this frame's Cross sounds: a row opening its popup keeps the
+    /// picker's `0x36`, the popup's commit overwrites it with `0x20`
+    /// (`FUN_801DA9F8`). `None` on the key-rebind screen, which is the port's
+    /// own, and for every other edge.
+    ///
+    /// REF: FUN_801DA9F8
+    pub fn confirm_blip(&self, pressed: u16) -> Option<crate::menu_cues::MenuBlip> {
+        use crate::menu_cues::MenuBlip;
+        if !OptionsInput::from_pad_edge(pressed).cross {
+            return None;
+        }
+        match self.phase {
+            OptionsPhase::Browsing { .. } => Some(MenuBlip::Pick),
+            OptionsPhase::Editing { .. } => Some(MenuBlip::Confirm),
+            _ => None,
+        }
+    }
+
     /// [`Self::tick_with_key`] with no key event - what a host that has not
     /// armed the key-rebind screen calls.
     pub fn tick(&mut self, input: OptionsInput) -> Vec<OptionsEvent> {

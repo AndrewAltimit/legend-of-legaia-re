@@ -1438,3 +1438,16 @@ fn the_equip_screen_confirms_sound_retails_cues() {
     }
     assert_eq!(s.confirm_blip(cross), Some(MenuBlip::Equip));
 }
+
+/// The kernel cues a page turn only where a page is left to turn to.
+#[test]
+fn the_list_kernel_is_silent_past_its_last_page() {
+    let e = |b: PadButton| b.mask();
+    let sounds = |c, b| list_kernel_sounds_direction(c, 30, b, 12);
+    assert!(!sounds(5, e(PadButton::Left)));
+    assert!(sounds(5, e(PadButton::Right)));
+    assert!(sounds(25, e(PadButton::Left)));
+    assert!(!sounds(25, e(PadButton::Right)));
+    assert!(sounds(25, e(PadButton::Up)));
+    assert!(!list_kernel_sounds_direction(0, 0, e(PadButton::Down), 12));
+}

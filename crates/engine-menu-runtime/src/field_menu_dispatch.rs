@@ -262,9 +262,10 @@ impl FieldMenuSubsession {
     /// variant ignores it.
     /// The cue a screen sounds for this frame's confirm in place of the
     /// edge rule's: the Items screen's (a use `0x25`, a refused row `0x23`,
-    /// Arrange and a discard `0x37`, ...), the Magic screen's, and the Equip
-    /// screen's (`0x24`, `0x36`, `0x37`, or [`MenuBlip::Silent`]). `None`
-    /// for every other screen and edge.
+    /// Arrange and a discard `0x37`, ...), the Magic screen's, the Equip
+    /// screen's (`0x24`, `0x36`, `0x37`, or [`MenuBlip::Silent`]), the Status
+    /// screen's and the Options screen's (`0x36` to open a popup). `None` for
+    /// every other screen and edge.
     ///
     /// [`MenuBlip::Silent`]: legaia_engine_menus::menu_cues::MenuBlip::Silent
     pub fn confirm_blip(&self, pressed: u16) -> Option<legaia_engine_menus::menu_cues::MenuBlip> {
@@ -276,7 +277,28 @@ impl FieldMenuSubsession {
             Self::Equip {
                 session, picking, ..
             } if !*picking => session.confirm_blip(pressed),
+            Self::Status(s) => s.confirm_blip(pressed),
+            Self::ListOrder(s) if pressed & PadButton::Cross.mask() != 0 => Some(s.confirm_blip()),
+            Self::Config(s) => s.confirm_blip(pressed),
             _ => None,
+        }
+    }
+
+    /// Whether this frame's directions push the cursor cue on the open
+    /// screen. Each retail screen sounds what its own picker reads, so a
+    /// Left on the options list or a Right on a list's last page is silent.
+    /// The Save / Load grid and the port's own screens sound all four.
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        use legaia_engine_menus::menu_cues::picker_sounds_direction;
+        match self {
+            Self::Items(s) => s.sounds_direction(pressed),
+            Self::Spells(s) => s.sounds_direction(pressed),
+            Self::Equip { picking: true, .. } => picker_sounds_direction(pressed),
+            Self::Equip { session, .. } => session.sounds_direction(pressed),
+            Self::ListOrder(s) => s.sounds_direction(pressed),
+            Self::Status(s) => s.sounds_direction(pressed),
+            Self::Config(_) => picker_sounds_direction(pressed),
+            Self::Arts(_) | Self::Save(_) | Self::Journal { .. } => true,
         }
     }
 

@@ -1064,3 +1064,41 @@ fn arrange_sorts_the_bag_not_only_the_screen() {
         "the rows are rebuilt over the sorted bag"
     );
 }
+
+/// A direction the open screen's picker does not read makes no sound: the
+/// row picker `FUN_801D688C` reads Up and Down only, the list kernel
+/// `FUN_80032A44` turns a page only where there is one, and the status pager
+/// reads all four.
+#[test]
+fn a_direction_sounds_only_where_the_screen_reads_it() {
+    use legaia_engine_menus::menu_cues::MenuBlip;
+    let mut w = fresh_world();
+    let blip =
+        |b: PadButton, s: &FieldMenuSubsession| pause_frame_blip(b.mask(), false, None, Some(s));
+    // The root list.
+    let root = legaia_engine_menus::field_menu::FieldMenuSession::new();
+    let at_root = |b: PadButton| pause_frame_blip(b.mask(), true, Some(&root), None);
+    assert_eq!(at_root(PadButton::Down), Some(MenuBlip::Cursor));
+    assert_eq!(at_root(PadButton::Right), None);
+    // Options: Left and Right are silent, a row opens its popup with 0x36
+    // and the popup commits with 0x20.
+    let mut s = build(FieldMenuRow::Options, &w);
+    assert_eq!(blip(PadButton::Left, &s), None);
+    assert_eq!(blip(PadButton::Up, &s), Some(MenuBlip::Cursor));
+    assert_eq!(blip(PadButton::Cross, &s), Some(MenuBlip::Pick));
+    let _ = tick_open_subsession(&mut s, PadButton::Cross.mask(), None, &mut w);
+    assert_eq!(blip(PadButton::Right, &s), None);
+    assert_eq!(blip(PadButton::Cross, &s), Some(MenuBlip::Confirm));
+    // Items: the command window, then a one-page list with nowhere to turn.
+    let mut s = build(FieldMenuRow::Items, &w);
+    assert_eq!(blip(PadButton::Right, &s), None);
+    let _ = tick_open_subsession(&mut s, PadButton::Cross.mask(), None, &mut w);
+    assert_eq!(blip(PadButton::Right, &s), None);
+    assert_eq!(blip(PadButton::Down, &s), Some(MenuBlip::Cursor));
+    // Status: the pager sounds all four, and the Skills page has no list.
+    let mut s = build(FieldMenuRow::Status, &w);
+    assert_eq!(blip(PadButton::Cross, &s), Some(MenuBlip::Confirm));
+    assert_eq!(blip(PadButton::Right, &s), Some(MenuBlip::Cursor));
+    let _ = tick_open_subsession(&mut s, PadButton::Right.mask(), None, &mut w);
+    assert_eq!(blip(PadButton::Cross, &s), Some(MenuBlip::Refuse));
+}

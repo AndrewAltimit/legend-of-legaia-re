@@ -781,7 +781,8 @@ sub-screen between them and the transaction.
   `engine-menus::shop::BuyQuantitySession`.
 - **Sell** (`FUN_801DBD94`, sub-screen `0x1F`): `max` = the staged bag
   slot's count; the commit credits `(price * qty) >> 1` gold (purse cap
-  `9,999,999`) and applies a sell-list scroll fix-up (selling the last
+  `9,999,999`, the sale's alone: a buy only subtracts, so a purse that battle
+  spoils took past it pays the price and no more) and applies a sell-list scroll fix-up (selling the last
   row while it sits alone on the final page steps the selection and
   scroll back); a whole-stack sale that empties the bag runs a
   `0x11`-unit delay and exits to the shop root instead of the sell

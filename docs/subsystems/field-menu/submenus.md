@@ -264,6 +264,18 @@ The other Items and Equip confirms go through the same call:
 | Equip character picker | `0x20` | `FUN_801D98F0`, `0x801D99BC` |
 | Equip slot browse | Best Equipment `0x24`, or `0x23` when nothing changes; a slot row keeps `0x36` | `FUN_801D99F0`, `0x801D9B7C` / `0x801D9B9C` |
 | Equip candidate list | a candidate or an occupied Remove `0x24`; an empty Remove pushes `0x37`; a worn row is silent | `FUN_801D9C14`, `0x801DA154` / `0x801DA110`, `0x801DA12C`, `0x801DA274` |
+| Status pager | `0x20` on a page with a list and on Condition; `0x23` on Skills and on an empty list | `FUN_801DA2A0` step 1 |
+| Status lists | the Magic list's exchange `0x20`; the read-only lists are silent | `FUN_801DA2A0` steps 6, 5 / 7 |
+| Options | a row opens its popup with the picker's `0x36`; the popup commits with `0x20` | `FUN_801DA9F8` |
+
+A direction cues only on a screen that reads it
+(`FieldMenuSubsession::sounds_direction`). The row picker `FUN_801D688C` tests Up
+and Down alone, so Left and Right are silent on the root list, Options, the
+Items command window, every Yes / No and the character and target pickers. The
+list kernel cues Left and Right only while there is a page to turn to
+(`0x80032B98`, `0x80032C34`), and nothing on an empty list. The status pager cues
+all four. Its lists run the picker in the clamping mode, so Up on the first row
+and Down on the last are silent there.
 
 The Throw Out list's disabled rows are its own build's (content id `0x22`: a
 key item, a no-discard piece), so a key item buzzes there rather than opening

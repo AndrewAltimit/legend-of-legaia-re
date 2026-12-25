@@ -35,7 +35,11 @@ pub fn pause_frame_blip(
 ) -> Option<legaia_engine_menus::menu_cues::MenuBlip> {
     match sub.and_then(|s| s.confirm_blip(pressed)) {
         Some(blip) => Some(blip).filter(|b| b.sounds()),
-        None => legaia_engine_menus::field_menu::pause_edge_blip(pressed, start_closes_menu, root),
+        None => legaia_engine_menus::field_menu::pause_edge_blip(pressed, start_closes_menu, root)
+            .filter(|&b| {
+                b != legaia_engine_menus::menu_cues::MenuBlip::Cursor
+                    || sub.is_none_or(|s| s.sounds_direction(pressed))
+            }),
     }
 }
 

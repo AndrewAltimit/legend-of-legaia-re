@@ -79,6 +79,7 @@
   <ul class="bullets">
     <li><strong>Buy price</strong> is the item table halfword; there is no per-shop price anywhere.</li>
     <li><strong>Sell price</strong> is half the item table's price times the quantity, rounded down. A zero-priced item shows &ldquo;Cannot sell&rdquo;.</li>
+    <li><strong>Gold cap.</strong> A sale clamps the purse to 9,999,999. A purchase only subtracts, so a purse that battle spoils took past that keeps the rest.</li>
     <li><strong>Stack cap 99.</strong> A row greys once the held count reaches 99, and the quantity picker clamps to <code>99 &minus; held</code>.</li>
     <li><strong>Point Card</strong> (item <code>0xFE</code>) is a third purse, passive while held. Each purchase credits <code>price / 20</code> per unit - 5% - before the gold debit; sales never accrue.</li>
     <li><strong>Point Card balance.</strong> A one-line toast (window 31) shows the balance after each buy and holds until a confirm or cancel press, which plays cue <code>0x20</code> on the way back to the list; without the card the buy returns to the list on the confirm&rsquo;s own frame.</li>
