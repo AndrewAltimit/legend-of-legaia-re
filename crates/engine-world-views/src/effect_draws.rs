@@ -1223,10 +1223,11 @@ fn square_to_lens(
 }
 
 /// The sides of a ring's lit outer rim: the edges one triangle alone holds
-/// whose two corners are lit. A pack mesh repeats its corners per face, so
+/// whose two corners reach the colour level `floor`. A pack mesh repeats its corners per face, so
 /// edges are matched by position.
-fn lit_rim(mesh: &legaia_tmd::mesh::VramMesh, lit: u8) -> Vec<[usize; 2]> {
-    let at = |i: usize| mesh.positions[i].map(f32::to_bits);
+fn lit_rim(mesh: &legaia_tmd::mesh::VramMesh, floor: u8) -> Vec<[usize; 2]> {
+    // `+ 0.0` makes one point of `-0.0` and `0.0`.
+    let at = |i: usize| mesh.positions[i].map(|v| (v + 0.0).to_bits());
     let mut seen = std::collections::HashMap::new();
     for t in mesh.indices.as_chunks::<3>().0 {
         for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
@@ -1241,10 +1242,14 @@ fn lit_rim(mesh: &legaia_tmd::mesh::VramMesh, lit: u8) -> Vec<[usize; 2]> {
     }
     let level = |i: usize| mesh.colors[i].into_iter().max().unwrap_or(0);
     seen.into_values()
-        .filter(|(e, n)| *n == 1 && e.iter().all(|&i| level(i) >= lit - lit / 4))
+        .filter(|(e, n)| *n == 1 && e.iter().all(|&i| level(i) >= floor))
         .map(|(e, _)| e)
         .collect()
 }
+
+/// How far out, of the way to its rim, a disc's bands carry on past it
+/// ([`carry_ring_past_rim`]).
+const DISC_BAND: f32 = 0.2;
 
 /// Carry a flat ring's wall on past its outer rim, for a view `widen` times
 /// the 4:3 one.
@@ -1256,7 +1261,13 @@ fn lit_rim(mesh: &legaia_tmd::mesh::VramMesh, lit: u8) -> Vec<[usize; 2]> {
 /// is the ring turned inside out about that rim, so the texture runs on
 /// without a seam, in the rim's own colour. The ring itself is not touched.
 ///
-/// Only a ring whose rim is lit and stands round the picture is taken. Anything smaller has an edge the game shows.
+/// Iota's vortex (PROT 0921 arm 5) is two textured discs on one plane, a
+/// hexagon brightest at its rim and a decagon brightest in the middle. A disc
+/// has no hole to turn out, so its bands past [`DISC_BAND`] of the way to the
+/// rim stand in for the wall.
+///
+/// Only a rim that is lit and stands round the picture is taken. Anything
+/// smaller has an edge the game shows.
 fn carry_ring_past_rim(
     mesh: &mut legaia_tmd::mesh::VramMesh,
     eye: impl Fn([f32; 3]) -> [f32; 3],
@@ -1270,7 +1281,12 @@ fn carry_ring_past_rim(
     if lit < 0x10 || !spans(0, 160.0) || !spans(1, 112.0) {
         return;
     }
-    let rim = lit_rim(mesh, lit);
+    let mut rim = lit_rim(mesh, lit - lit / 4);
+    // A disc may fall off toward its rim, and still ends in a visible edge.
+    let falls_off = rim.is_empty();
+    if falls_off {
+        rim = lit_rim(mesh, 0x10.max(lit / 3));
+    }
     if rim.len() < 6 {
         return;
     }
@@ -1327,17 +1343,32 @@ fn carry_ring_past_rim(
     let out: Vec<f32> = at.iter().map(|&p| outward(p)).collect();
     let rim_colour = mesh.colors[rim[0][0]];
     let hole = out.iter().copied().fold(1.0, f32::min);
-    // A disc has no wall to carry on, only a middle, and a thin band is a
-    // shockwave on its way out, whose edge crosses the margins: over every
-    // cast on the disc the tunnels' holes run `0.10..=0.74` of the rim and
-    // the shockwaves' (Vera, Iota's gold ring, Gilium) `0.82..=0.94`.
-    if !(0.1..0.78).contains(&hole) {
+    // A thin band is a shockwave on its way out, whose edge crosses the
+    // margins: over every cast on the disc the tunnels' holes run
+    // `0.10..=0.74` of the rim and the shockwaves' (Vera, Iota's gold ring,
+    // Gilium) `0.82..=0.94`.
+    let disc = hole < 0.1;
+    if hole >= 0.78 || (falls_off && !disc) {
+        return;
+    }
+    let (faces, _) = mesh.indices.as_chunks::<3>();
+    let mut faces = faces.to_vec();
+    let hole = if disc {
+        faces.retain(|t| t.iter().all(|&i| out[i as usize] >= DISC_BAND));
+        let inner = faces.iter().flatten().map(|&i| out[i as usize]);
+        inner.fold(1.0, f32::min)
+    } else {
+        hole
+    };
+    // A plain fan has only its hub inside the rim.
+    if hole > 0.9 {
         return;
     }
     let stretch = ((widen * 1.25 - 1.0) / (1.0 - hole)).max(1.0);
     let base = mesh.positions.len() as u32;
     for (i, t) in out.iter().enumerate() {
-        let to = (1.0 + (1.0 - t) * stretch) / t;
+        // A disc's hub has no direction to go, and no face kept here names it.
+        let to = (1.0 + (1.0 - t) * stretch) / t.max(0.05);
         let p = mesh.positions[i];
         mesh.positions
             .push(std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * to));
@@ -1347,9 +1378,8 @@ fn carry_ring_past_rim(
     mesh.cba_tsb.extend_from_within(..);
     mesh.normals.extend_from_within(..);
     // Turned inside out, a face keeps its side by winding the other way.
-    let faces = mesh.indices.len() / 3;
-    for f in 0..faces {
-        let [a, b, c] = [0, 1, 2].map(|k| mesh.indices[3 * f + k] + base);
+    for t in faces {
+        let [a, b, c] = t.map(|i| i + base);
         mesh.indices.extend([a, c, b]);
     }
 }
@@ -1816,6 +1846,57 @@ mod tests {
         ] {
             let n = keeps.positions.len();
             carry_ring_past_rim(&mut keeps, |p| p, 4.0 / 3.0);
+            assert_eq!(keeps.positions.len(), n);
+        }
+    }
+
+    /// A disc of several bands, brightest in the middle, carries its outer
+    /// bands on past the rim of a wide view; one that ends dark at the rim
+    /// and a plain fan stay.
+    #[test]
+    fn a_textured_disc_round_the_picture_is_carried_past_its_rim() {
+        let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+        let disc = |radii: &[f32], levels: &[u8]| {
+            let mut m = legaia_tmd::mesh::VramMesh::default();
+            for (&r, &l) in radii.iter().zip(levels) {
+                for i in 0..10 {
+                    let (sin, cos) = (i as f32 * std::f32::consts::TAU / 10.0).sin_cos();
+                    m.positions.push([r * cos, r * sin, h]);
+                    m.colors.push([l; 3]);
+                    m.uvs.push([0, 0]);
+                    m.cba_tsb.push([0, 0]);
+                    m.normals.push([0.0; 3]);
+                }
+            }
+            for band in 0..radii.len() as u32 - 1 {
+                for i in 0..10 {
+                    let (a, b) = (10 * band + i, 10 * band + (i + 1) % 10);
+                    m.indices.extend([a, a + 10, b, b, a + 10, b + 10]);
+                }
+            }
+            m
+        };
+        let radii = [0.0, 56.0, 112.0, 168.0, 223.0];
+        let mut m = disc(&radii, &[63, 55, 47, 39, 31]);
+        let (had, faces) = (m.positions.clone(), m.indices.len());
+        carry_ring_past_rim(&mut m, |p| p, 1.75);
+        assert_eq!(m.positions[..had.len()], had[..]);
+        // Three of the four bands: the hub's stays behind.
+        assert_eq!(m.indices.len(), faces + faces / 4 * 3);
+        let reach = m.indices[faces..]
+            .iter()
+            .map(|&i| m.positions[i as usize][0].hypot(m.positions[i as usize][1]))
+            .fold(0.0, f32::max);
+        assert!(
+            reach * (std::f32::consts::PI / 10.0).cos() > 305.0,
+            "{reach}"
+        );
+        for mut keeps in [
+            disc(&radii, &[63, 47, 31, 15, 0]),
+            disc(&[0.0, 223.0], &[63, 63]),
+        ] {
+            let n = keeps.positions.len();
+            carry_ring_past_rim(&mut keeps, |p| p, 1.75);
             assert_eq!(keeps.positions.len(), n);
         }
     }

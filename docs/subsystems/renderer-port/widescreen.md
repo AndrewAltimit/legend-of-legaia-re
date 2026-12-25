@@ -319,6 +319,12 @@ rim has to be one closed loop round the picture, which leaves out a spray of loo
 shards, and the hole at most `0.78` of the rim, which leaves out a shockwave: a thin
 band that grows across the screen until it has left it (Vera, Iota, Gilium).
 
+Iota's vortex is two textured discs on one plane, a hexagon and a decagon, and
+Swordie's wash is an octagon of the same kind. A disc has no hole to turn out, so its
+bands past a fifth of the way to the rim (`DISC_BAND`) are carried on instead, in the
+rim's colour. A disc that falls off to black at the rim, or has no bands, ends where
+the game ends it. Both hosts take the copy from the same function.
+
 **Swordie's split sheet.** The cast opens on two opaque grey panels that cut the
 320x224 picture along a slash and fall apart. A wide view showed the battlefield
 beside them, and any clean view showed it on the sixteen lines below them.
