@@ -921,6 +921,8 @@
     <summary><a id="dance-floor-handler"></a><h3 id="judging-and-feeds">Judging and feeds</h3><p class="knob-what">The handler <code>FUN_801D1358</code> runs with its award routine over whole songs for every dancer.</p></summary>
     <div class="knob-body">
   <ul class="bullets">
+    <li>Below the song's states the handler runs whole and only the award answers nothing. The port stepped the clips alone there, so a dancer the lesson sent back to its count-in danced on to her clip's end instead of idling at once.</li>
+    <li>A chain closes when the cursor's count equals the lane's. The port also closed one whose cursor had passed a lane that dropped.</li>
     <li>Only the latch and the move clip limit a dancer's presses. The port allowed one press a beat, so rivals scored about a fifth low (a hands-off qualifier's two rivals <code>245</code> / <code>208</code> against <code>295</code> / <code>253</code>).</li>
     <li>A Circle miss does not count one, the feed's schedule stops through move clips, and it moves with no stock.</li>
     <li>In free play the rivals follow the lead's gauge, the Disco King's schedule runs past the table's end, and his loop-named moves do not lock him.</li>
