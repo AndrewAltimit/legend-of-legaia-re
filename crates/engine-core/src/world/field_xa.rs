@@ -644,14 +644,14 @@ mod tests {
         assert_eq!(w.field_xa_polled_cost(400), 1286);
         assert_eq!(
             legaia_engine_battle_loop::frame_clock::frame_span(
-                super::super::field_frame_cost::field_xa_loaded_frame_cost(440),
+                super::super::field_frame_cost::field_xa_loaded_frame_cost(440, false),
                 4
             ),
             6
         );
         // No battle floor: `retock`'s inn stay works `276` hblanks a loaded
         // frame and runs it four vsyncs, as retail's do.
-        let inn = super::super::field_frame_cost::field_xa_loaded_frame_cost(276);
+        let inn = super::super::field_frame_cost::field_xa_loaded_frame_cost(276, false);
         assert_eq!(inn, 873);
         assert_eq!(
             legaia_engine_battle_loop::frame_clock::frame_span(inn, 4),

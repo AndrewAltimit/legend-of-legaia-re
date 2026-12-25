@@ -867,6 +867,11 @@ pub struct FieldFrameFeatures {
     pub sprite_scaled_parts: u32,
     /// The drawn ones whose quad the leaf's off-screen test drops.
     pub sprite_off_parts: u32,
+    /// The drawn ones priced by the path they take
+    /// ([`super::field_frame_units::SPRITE_ARM_CYCLES`]), and those paths'
+    /// own cycles: each part's on-screen probe and its quad's leaf.
+    pub sprite_pathed_parts: u32,
+    pub sprite_path_cycles: u32,
     /// Library-mesh parts the walk leaves at its near reject.
     pub mesh_near_parts: u32,
     /// The attached lights (`FUN_801E4470`) by the path of their tick: held
@@ -1093,6 +1098,9 @@ pub struct FieldFrameFeatures {
     /// The work outside the priced passes at its measured figure
     /// ([`WorldToggles::field_cost_other_measured`](super::WorldToggles::field_cost_other_measured)).
     pub other_measured: bool,
+    /// Price the frame on the recompiler's clock
+    /// ([`WorldToggles::field_cost_recompiler_core`](super::WorldToggles::field_cost_recompiler_core)).
+    pub recompiler: bool,
     /// A CD data read streams through the frame
     /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
     /// its sector interrupts land in the frame's time.
@@ -1835,6 +1843,7 @@ impl World {
             x100,
             self.field_cost_vblanks,
             self.field_cost_open_delay_x100,
+            self.toggles.field_cost_recompiler_core,
         );
         self.field_cost_vblanks = n;
         if settled != x100 {
@@ -2042,7 +2051,9 @@ impl World {
         use legaia_engine_battle_loop::frame_clock::CdTiming;
         let work = cost.clamp(0, i32::from(u16::MAX)) as u16;
         let loaded = match self.toggles.field_cd_timing {
-            CdTiming::PcsxRedux => field_xa_loaded_frame_cost(work),
+            CdTiming::PcsxRedux => {
+                field_xa_loaded_frame_cost(work, self.toggles.field_cost_recompiler_core)
+            }
             CdTiming::Console | CdTiming::Mednafen => {
                 legaia_engine_cast::cast_module_frame_step::console_poll_cost(work)
             }
@@ -2499,6 +2510,7 @@ impl World {
             irq_by_vblank: self.toggles.field_cost_irq_count,
             irq_from_return: self.toggles.field_cost_vsync_return,
             other_measured: self.toggles.field_cost_other_measured,
+            recompiler: self.toggles.field_cost_recompiler_core,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             scroll_fire_split: self.toggles.field_cost_scroll_fire,
@@ -3578,7 +3590,19 @@ impl World {
                             }
                             .scaled(st.field_72)
                             .bent(bend);
-                            f.sprite_off_parts += u32::from(t.quad_off_screen(q.verts));
+                            if self.toggles.field_cost_sprite_paths {
+                                let probe = actor_box_probe(
+                                    g,
+                                    [st.world_x, st.world_y, st.world_z],
+                                    super::field_frame_units::SPAWNED_PART_RADIUS,
+                                );
+                                let leaf = t.sprite_quad_cycles(q.verts, q.gouraud);
+                                f.sprite_pathed_parts += 1;
+                                f.sprite_path_cycles +=
+                                    super::field_frame_units::sprite_path_cycles(probe, leaf);
+                            } else {
+                                f.sprite_off_parts += u32::from(t.quad_off_screen(q.verts));
+                            }
                         }
                     }
                 }
@@ -3685,7 +3709,16 @@ impl World {
                     f.default_arm_column_facing_parts += u32::from(st.field_52 & 0x780 != 0);
                     if let Some(g) = gte.as_ref() {
                         let at = [st.world_x, st.world_y, st.world_z];
-                        f.default_arm_column_probe_cycles += actor_box_probe(g, at, 0).1
+                        f.default_arm_column_probe_cycles += actor_box_probe(
+                            g,
+                            at,
+                            if self.toggles.field_cost_sprite_paths {
+                                super::field_frame_units::SPAWNED_PART_RADIUS
+                            } else {
+                                0
+                            },
+                        )
+                        .1
                             - super::field_frame_units::ONSCREEN_PROBE_RING_CYCLES;
                     }
                 }
@@ -3943,10 +3976,11 @@ pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 184;
 /// `1063`) ran `retock`'s inn stay, whose loaded frames are priced `276`, at
 /// `5` vsyncs where retail's run `4` (`829..879` hblanks); the law prices them
 /// `872`.
-pub fn field_xa_loaded_frame_cost(work: u16) -> u16 {
+pub fn field_xa_loaded_frame_cost(work: u16, recompiler: bool) -> u16 {
     let total_x100 = i64::from(work) * 100;
-    let own_x100 =
-        (total_x100 - super::field_frame_units::frame_interrupt_in_x100(total_x100)).max(0);
+    let own_x100 = (total_x100
+        - super::field_frame_units::frame_interrupt_in_x100(total_x100, recompiler))
+    .max(0);
     let free = i64::from(263 - FIELD_XA_CD_HBLANKS_PER_VSYNC);
     let c = (own_x100 * 263 + free * 50) / (free * 100);
     c.clamp(0, i64::from(u16::MAX)) as u16

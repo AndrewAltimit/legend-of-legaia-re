@@ -219,7 +219,8 @@ impl World {
     // REF: FUN_8002519C, FUN_8003BC08, FUN_801D79E8, FUN_801D6058, FUN_801D84D0
     pub(crate) fn field_tick_path_cycles(&self) -> (u32, u32) {
         use super::field_frame_units::{
-            TickClip, TickHeightArm, script_actor_tick_cycles, standing_system_tick_cycles,
+            TickClip, TickHeightArm, motion_program_tick_cycles, script_actor_tick_cycles,
+            script_actor_tick_split_cycles, standing_system_tick_cycles,
         };
         use legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
         let arm = |x: i16, z: i16, radius: i16, flags: u32| {
@@ -246,6 +247,7 @@ impl World {
         let mut cycles =
             standing_system_tick_cycles(self.fog.gate, self.cutscene.element_frame.emitter_cycles);
         let mut actors = 0;
+        let engaged = self.field_player_movement_locked();
         for c in &self.field_vm.channels {
             let slot = u8::try_from(c.placement_index)
                 .ok()
@@ -276,10 +278,22 @@ impl World {
                 (false, _) => TickClip::None,
             };
             actors += 1;
-            cycles += script_actor_tick_cycles(
-                arm(x, z, object.map_or(0, |p| i16::from(p.radius)), flags),
-                clip,
-            );
+            let arm = arm(x, z, object.map_or(0, |p| i16::from(p.radius)), flags);
+            cycles += if self.toggles.field_cost_motion_programs {
+                {
+                    let program = if c.object_bind {
+                        self.npcs.object_ambient.get(&c.placement_index)
+                    } else {
+                        ambient
+                    };
+                    let cycles = program.map_or(0, |p| {
+                        motion_program_tick_cycles(p.standing_op(engaged, flags, (x, z)))
+                    });
+                    script_actor_tick_split_cycles(arm, clip, cycles)
+                }
+            } else {
+                script_actor_tick_cycles(arm, clip)
+            };
         }
         // The placed objects no record binds are the window sweep's, on the
         // list while its last re-centre planned them (`FUN_801D7B50`).

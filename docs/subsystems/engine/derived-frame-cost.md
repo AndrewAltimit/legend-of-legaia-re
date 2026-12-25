@@ -201,3 +201,33 @@ The fog emitter's price counts the records its walk visits and the half-sheets i
 ## Fractions of a hblank
 
 The price, the opening vblank's score work and the `VSync` return are carried in hundredths of a hblank until the frame's end is compared with a vblank. Truncating each of them lost up to two hblanks, enough to end a frame a vblank early beside a threshold.
+
+## Sprite parts by their path
+
+A move-VM sprite part's list entry costs three things (`FUN_8001ADA4`, the arm from `0x8001B1E0`). Grade `disassembly` for the paths, `capture` for the figures.
+
+| Part | Cycles |
+|---|---|
+| The entry itself | `2245` |
+| The on-screen probe `FUN_8001B73C` | `141` on a first-point hit to about `420` with all nine points off, `11` more on a miss |
+| Its quad's leaf | kind `19` (`0x80045584`) or `15`, the off-screen test included |
+
+The probe's box is not the part's own size. The spawner `FUN_80021B04` writes `0x7F` to `+0x58` (`0x80021C84`), so the box reaches `0x2000` units either side, and all of a scene's nearby parts usually leave the probe on the same point.
+A part whose quad is off the screen therefore costs `2638` in `songi`, where the probe hits, and `2859` in `doman`, where it misses. `field_cost_sprite_paths` prices the three; the default prices a drawn part at a mean of `2868` and takes `230` off one whose quad is off the screen.
+
+## What holds the switches off
+
+Several terms are measured, each nearer retail on its own frames, and off by default: `field_cost_placed_static_arm`, `field_cost_cell_branches`, `field_cost_other_measured`, `field_cost_sprite_paths`, `field_cost_motion_programs` and `field_cost_recompiler_core`. Raising any of them moves some films onto retail's steps and others off, because the default price is right on average for two reasons that cancel.
+
+- **The outside work is priced low and the interrupts high.** The films run on PCSX-Redux's recompiler, which leaves some data accesses uncharged ([retail frame cost](../../tooling/retail-frame-cost.md#the-recompilers-clock)). `field_cost_recompiler_core` prices that core: its interrupts are `2.6`, `14.2` and `25.8` hblanks for zero, one and two vblanks, where the default's table was read off the difference between the films and the interpreter.
+- **The actor pass and the player's tick are short.** With the recompiler's clock on, most films price `1` to `4` hblanks under retail's ring. A frame of `515` hblanks crosses its second vblank, so a film whose frames run `510` to `520` changes step on that shortfall.
+
+These terms are measured and not priced:
+
+| Term | Retail | Where it shows |
+|---|---|---|
+| The camera zone query `FUN_801DBA20` with `FUN_801DE234`, in the player's tick | `4000` to `7600` cycles a frame | scenes with random encounters: `nilboa`, `nilboa2`, `koin1`, `station` |
+| The text balloon `FUN_801DA7F0` (`4C E1`) | `8773` to `11335` cycles a frame | `kor3`, `kor4`, `taiku2` |
+| `bylon`'s eight placed objects | `35776` cycles against about `27000` priced | `bylon` |
+| The player's model in `urudre3` | `257` primitives against `388` priced | `urudre3`, priced over |
+

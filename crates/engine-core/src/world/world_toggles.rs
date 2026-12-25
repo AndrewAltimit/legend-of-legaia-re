@@ -1084,6 +1084,26 @@ pub struct WorldToggles {
     /// `0`) and moves three cutscene films off retail's steps. The native session
     /// takes `LEGAIA_FIELD_COST_OTHER_MEASURED=0` / `=1` over the default.
     pub field_cost_other_measured: bool,
+    /// Under [`Self::field_cost_tick_paths`], price an actor's motion program
+    /// where it holds one rather than as a share of a placed walker's mean.
+    /// A timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_MOTION_PROGRAMS=0` / `=1` over the
+    /// default.
+    pub field_cost_motion_programs: bool,
+    /// Under [`Self::field_cost_sprite_near`], price a move-VM sprite part by
+    /// the path it takes - its on-screen probe over the spawner's cull radius
+    /// `0x7F` and its quad's leaf - rather than at a drawn part's mean, and
+    /// probe the ring parts over the same radius. A timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_SPRITE_PATHS=0` / `=1` over the default.
+    pub field_cost_sprite_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price a field frame on the clock
+    /// of PCSX-Redux's recompiler, which the walk films run on, rather than
+    /// its interpreter's: the accesses it does not charge come off each
+    /// part's cycles, and a vblank costs what that core measures. A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_RECOMPILER_CORE=0` / `=1` over the default.
+    pub field_cost_recompiler_core: bool,
     /// Under [`Self::field_cost_vsync_return`], count a field frame's length
     /// from the `VSync` return too: a frame whose price plus the return's
     /// offset reaches the vblank that ends its step runs a vsync longer.
@@ -1680,6 +1700,9 @@ impl WorldToggles {
             field_cost_picker: true,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,
+            field_cost_recompiler_core: false,
+            field_cost_motion_programs: false,
+            field_cost_sprite_paths: false,
             field_cost_wall_from_return: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,

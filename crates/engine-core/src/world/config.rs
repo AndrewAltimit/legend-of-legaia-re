@@ -454,6 +454,21 @@ impl FieldNpcAmbient {
                 || seat.is_some_and(|(x, z)| x >= 0x3F81 && z >= 0x3F81))
     }
 
+    /// The op the stream's next tick opens on, `None` where the deferral
+    /// gate ([`Self::defer_gate`]) returns ahead of it.
+    pub(crate) fn standing_op(
+        &self,
+        engaged: bool,
+        actor_flags: u32,
+        seat: (i16, i16),
+    ) -> Option<u8> {
+        if Self::defer_gate(self.defers, engaged, actor_flags, Some(seat)) {
+            return None;
+        }
+        let (_, code) = self.variants.get(self.live.unwrap_or(0))?;
+        code.get(usize::from(self.vm.pc)).copied()
+    }
+
     /// Retail's per-tick variant re-selection: the first flag-gated variant
     /// whose system flag is set, else the `0xFFFF` default. Returns an index
     /// into [`Self::variants`].

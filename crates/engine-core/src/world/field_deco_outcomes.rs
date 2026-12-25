@@ -342,6 +342,20 @@ impl DecoTransform {
         .1
     }
 
+    /// What the sprite arm's one quad costs in its leaf: the Gouraud one
+    /// (kind `19`) or the flat one (`15`), depth-cued, with the off-screen
+    /// test its word `0xC9` asks for.
+    pub fn sprite_quad_cycles(&self, verts: [[i16; 3]; 4], gouraud: bool) -> u32 {
+        let prim = DecoPrim {
+            v: [0, 1, 2, 3],
+            quad: true,
+            kind: if gouraud { 19 } else { 15 },
+        };
+        let mut scratch = Vec::with_capacity(4);
+        let x10 = price_prims(&verts, &[prim], self, true, true, Some(false), &mut scratch).0;
+        (x10 / 10) as u32
+    }
+
     /// `RTPS` of an object-local vertex: the screen pair and `SZ`.
     fn project(&self, v: [i16; 3]) -> (i32, i32, i64) {
         let mac: [i64; 3] = std::array::from_fn(|r| {

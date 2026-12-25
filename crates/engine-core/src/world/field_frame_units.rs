@@ -402,6 +402,20 @@ const SPRITE_PART_OVERWORLD_CYCLES: i64 = 148;
 /// What a plain quad the leaf's off-screen test drops saves: the thirty-five
 /// such parts of `songi_pre` at vsync `500` cost `2638` each.
 const SPRITE_PART_OFF_CYCLES: i64 = 230;
+/// The cull radius `+0x58` the part spawner `FUN_80021B04` writes
+/// (`0x80021C7C..0x80021C84`): the probe's box reaches `0x2000` either side
+/// of a part.
+pub(super) const SPAWNED_PART_RADIUS: i16 = 0x7F;
+/// A plain quad's list entry outside its on-screen probe and its leaf:
+/// `retail-exec frame-cost --marks` leaves the same `2245` on every such
+/// part of `doman`, `songi`, `nilboa`, `koin6` and `garmel`.
+pub(super) const SPRITE_ARM_CYCLES: i64 = 2_245;
+/// The part of a sprite's entry its position decides: the on-screen probe
+/// `FUN_8001B73C`, `11` more when it misses (the `+0x10 & 4` test,
+/// `0x8001B1F0..0x8001B200`), and its quad's `leaf`.
+pub(super) fn sprite_path_cycles((hit, probe): (bool, i32), leaf: u32) -> u32 {
+    probe as u32 + if hit { 0 } else { 11 } + leaf
+}
 const SPRITE_PART_NEAR_CYCLES: i64 = 705;
 const SHEET_PART_CYCLES: i64 = 832;
 const SHEET_CYCLES: i64 = 1_215;
@@ -782,6 +796,43 @@ pub(super) fn script_actor_tick_cycles(arm: TickHeightArm, clip: TickClip) -> u3
         }
 }
 
+/// One tick of an actor's motion program `FUN_80038158` (`0x8003BD98`), by
+/// the op it stands on: `None` where the head's gates return before the
+/// first op (`0x80038188..0x800381F4`). Each is the op's mean call over the
+/// cost states and the film states (`retail-exec frame-cost --calls` with
+/// the op byte marked at `0x80038308`, `750` calls): `111` gated, `263`
+/// waiting (sd `34`), `520` in a wander (sd `125`), `316` in a facing ramp.
+/// The other ops are too few to part and take their pooled mean. The call
+/// is `4` more.
+pub(super) fn motion_program_tick_cycles(op: Option<u8>) -> u32 {
+    4 + match op {
+        None => 111,
+        Some(0x05) => 263,
+        Some(0x18) => 520,
+        Some(0x04) => 316,
+        Some(0x03 | 0x19 | 0x20) => 459,
+        Some(_) => 560,
+    }
+}
+
+/// [`script_actor_tick_cycles`] with the motion program apart from the clip:
+/// the clip advance alone, and the program's own `program` cycles
+/// ([`motion_program_tick_cycles`], none where the actor holds none).
+pub(super) fn script_actor_tick_split_cycles(
+    arm: TickHeightArm,
+    clip: TickClip,
+    program: u32,
+) -> u32 {
+    script_actor_tick_cycles(arm, TickClip::None)
+        + match clip {
+            TickClip::None => 0,
+            TickClip::Object => 148,
+            TickClip::IdleNpc | TickClip::Npc => 160,
+            TickClip::Advance => 205,
+        }
+        + program
+}
+
 /// A culled actor's tick by the cull test it fails first: the region box's
 /// four, then the window's.
 const CULLED_TICK_CYCLES: [u32; 8] = [245, 258, 271, 284, 300, 313, 326, 341];
@@ -1098,17 +1149,76 @@ const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
 /// `22.6` across two. A third adds a vblank's handler (`11` hblanks).
 const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
 const VBLANK_HANDLER_X100: i64 = 1100;
+/// [`FRAME_INTERRUPT_X100`] on the recompiler's clock
+/// ([`recompiler_saved_cycles`]): the ring sample `retail-exec frame-cost
+/// --recompiler-clock` reads with the interrupts, the pad exchange and the
+/// GPU's DMA taken, less the one it reads with none, over the quiet frames
+/// of `160` states. A vblank adds `11.6` hblanks and the second costs what
+/// the first does; the rest is the DMA completions'.
+const RECOMPILER_INTERRUPT_X100: [i64; 3] = [260, 1420, 2580];
+
+/// The interrupt time by the vblanks a frame's time spans, on either clock.
+fn interrupt_by_vblanks_x100(n: i64, recompiler: bool) -> i64 {
+    let table = if recompiler {
+        &RECOMPILER_INTERRUPT_X100
+    } else {
+        &FRAME_INTERRUPT_X100
+    };
+    match n {
+        0..=2 => table[n as usize],
+        _ => table[2] + (n - 2) * VBLANK_HANDLER_X100,
+    }
+}
+
+/// The cycles PCSX-Redux's recompiler leaves off the frame `f` describes.
+///
+/// Every per-unit figure in this module is on the interpreter's clock: two
+/// cycles an instruction and one a data access. The recompiler, which the
+/// walk films run on, charges no access whose base register it knows as a
+/// constant in the block it is compiling (`recompileLoad`, `recSW`), so a
+/// routine that reads globals through `lui` costs less there and a leaf that
+/// walks pointers costs the same. Each saving is one path's cycles on the
+/// two clocks (`retail-exec field-units` and `frame-cost`, with and without
+/// `--recompiler-clock`).
+fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
+    let n = |v: u32| i64::from(v);
+    let drawn = n(f.decoration_draws);
+    let boxed = (n(f.decoration_box_cells) - drawn).max(0);
+    let outside = (n(f.decoration_loop_cells) - n(f.decoration_box_cells)).max(0);
+    // The box test loads a corner bound through `lui` ahead of each of its
+    // four compares: a cell saves one an executed compare. The cells outside
+    // average `2.9`.
+    let decoration = 87 + boxed * 5 + outside * 29 / 10 + drawn * 7;
+    let ground = 20;
+    let fog = n(f.fog_walked) * (16 + 2 * 9);
+    let models = n(f.npc_models) + i64::from(f.player.is_some() && !f.player_near_rejected);
+    let objects = n(f.npc_objects) + f.player.map_or(0, |m| i64::from(m.objects));
+    let actors = models * 17
+        + objects * 14
+        + n(f.placed_draws) * 3
+        + n(f.placed_objects) * 10
+        + n(f.sprite_parts) * 45
+        + n(f.clut_walkers)
+        + n(f.clut_walkers_fired) * 75;
+    // The tick handlers: the player's, a script actor's, the system
+    // script's, the pager's, and a part's.
+    let tick = 64
+        + n(f.tick_actors) * 8
+        + 31
+        + if f.box_drawn > 0 { 200 } else { 34 }
+        + n(f.parts) * 5
+        + n(f.lights_scripted) * 293
+        + n(f.lights_filled) * 415
+        + if f.hud_members > 0 { 440 } else { 0 };
+    decoration + ground + fog + actors + tick
+}
 
 /// The interrupt time, in hblanks x 100, inside a field frame whose time
 /// (interrupts in) is `total_x100`: [`frame_interrupt_x100`] read the other
 /// way, by the vblanks the time spans. What a priced frame's own work is,
 /// interrupts out, is `total - frame_interrupt_in_x100(total)`.
-pub fn frame_interrupt_in_x100(total_x100: i64) -> i64 {
-    let n = (total_x100 / (263 * 100)).clamp(0, 8);
-    match n {
-        0..=2 => FRAME_INTERRUPT_X100[n as usize],
-        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
-    }
+pub fn frame_interrupt_in_x100(total_x100: i64, recompiler: bool) -> i64 {
+    interrupt_by_vblanks_x100((total_x100 / (263 * 100)).clamp(0, 8), recompiler)
 }
 
 /// The score calc's price of one note-on, on PCSX-Redux's scale: the
@@ -1337,11 +1447,8 @@ pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
 /// solved upward from none. With `from_return` the time counts from the
 /// `VSync` return [`VSYNC_RETURN_OFFSET_X100`] into the vsync, so each
 /// vblank lands that much sooner in the work.
-pub fn frame_interrupt_x100(work_x100: i64, from_return: bool) -> i64 {
-    let irq = |n: i64| match n {
-        0..=2 => FRAME_INTERRUPT_X100[n as usize],
-        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
-    };
+pub fn frame_interrupt_x100(work_x100: i64, from_return: bool, recompiler: bool) -> i64 {
+    let irq = |n: i64| interrupt_by_vblanks_x100(n, recompiler);
     let offset = if from_return {
         VSYNC_RETURN_OFFSET_X100
     } else {
@@ -1365,12 +1472,9 @@ pub fn vblanks_spanned(cost: i32) -> u16 {
 /// held `delay_x100` past the quiet return: each further vblank it now
 /// reaches adds that vblank's interrupt ([`frame_interrupt_x100`]'s step),
 /// which can reach the next. The settled cost and count.
-pub fn settle_vblanks(mut x100: i64, n: u16, delay_x100: i64) -> (i64, u16) {
+pub fn settle_vblanks(mut x100: i64, n: u16, delay_x100: i64, recompiler: bool) -> (i64, u16) {
     let mut n = n.max(vblanks_spanned((x100 / 100) as i32));
-    let irq = |n: u16| match n {
-        0..=2 => FRAME_INTERRUPT_X100[usize::from(n)],
-        _ => FRAME_INTERRUPT_X100[2] + (i64::from(n) - 2) * VBLANK_HANDLER_X100,
-    };
+    let irq = |n: u16| interrupt_by_vblanks_x100(i64::from(n), recompiler);
     let start = VSYNC_RETURN_OFFSET_X100 + delay_x100;
     while n < 8 && x100 + start >= 263 * 100 * (i64::from(n) + 1) {
         x100 += irq(n + 1) - irq(n);
@@ -1413,6 +1517,13 @@ const OTHER_HBLANKS: i64 = 4;
 /// `5.6..6.3`): the master driver around its passes (`2.4..2.6`) and the
 /// pacer's measure past it (`3.6..4.0`).
 const OTHER_MEASURED_X100: i64 = 550;
+/// The same work on the recompiler's clock: the frame driver around its
+/// passes (`2.2`), the pacer's measure past it (`3.75`, the ring sample over
+/// the driver's own cycles) and `0.75` more that the walk films' samples
+/// hold over the same frames replayed from their own states, the same
+/// whether the frame spans no vblank, one or two (`546` samples; its source
+/// is not traced).
+const RECOMPILER_OTHER_X100: i64 = 220 + 375 + 75;
 
 /// The frame time, in hblanks, a field frame that draws `f` costs on
 /// PCSX-Redux's clock, priced from the derived per-unit table: the work of
@@ -1748,6 +1859,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
                 .saturating_sub(n(f.sprite_skipped_parts))
                 .saturating_sub(n(f.sprite_near_parts))
                 .saturating_sub(n(f.sprite_sheet_parts))
+                .saturating_sub(n(f.sprite_pathed_parts))
                 * (SPRITE_PART_DRAWN_CYCLES
                     + if f.overworld {
                         SPRITE_PART_OVERWORLD_CYCLES
@@ -1756,6 +1868,8 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
                     })
                 + n(f.sprite_scaled_parts) * STATIC_ARM_SCALED_CYCLES
                 - n(f.sprite_off_parts) * SPRITE_PART_OFF_CYCLES
+                + n(f.sprite_pathed_parts) * SPRITE_ARM_CYCLES
+                + n(f.sprite_path_cycles)
                 + n(f.sprite_near_parts).saturating_sub(n(f.sprite_sheet_near_parts))
                     * SPRITE_PART_NEAR_CYCLES
                 + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
@@ -1950,18 +2064,23 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
         + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
         + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
         - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL;
-    let work_x100 = cycles * 10_000 / CYCLES_PER_HBLANK_X100
-        + (ticked >> 10) * 100
-        + if f.other_measured {
-            OTHER_MEASURED_X100
-        } else {
-            OTHER_HBLANKS * 100
-        };
+    let other_x100 = match (f.other_measured, f.recompiler) {
+        (true, true) => RECOMPILER_OTHER_X100,
+        (true, false) => OTHER_MEASURED_X100,
+        _ => OTHER_HBLANKS * 100,
+    };
+    let saved = if f.recompiler {
+        recompiler_saved_cycles(f)
+    } else {
+        0
+    };
+    let work_x100 =
+        (cycles - saved) * 10_000 / CYCLES_PER_HBLANK_X100 + (ticked >> 10) * 100 + other_x100;
     // Each 263 hblanks of work takes one vblank interrupt and the vsync's
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);
     let total_x100 = if f.irq_by_vblank {
-        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return)
+        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return, f.recompiler)
     } else {
         work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
     };
@@ -2007,8 +2126,12 @@ mod tests {
         // The frame's edge from the return is at `515`.
         assert_eq!(vblanks_spanned(507), 1);
         assert_eq!(vblanks_spanned(516), 2);
-        assert_eq!(settle_vblanks(50_700, 1, 0), (50_700, 1), "a quiet start");
-        let (x100, n) = settle_vblanks(50_800, 1, 800);
+        assert_eq!(
+            settle_vblanks(50_700, 1, 0, false),
+            (50_700, 1),
+            "a quiet start"
+        );
+        let (x100, n) = settle_vblanks(50_800, 1, 800, false);
         let cost = x100 / 100;
         assert_eq!(n, 2);
         assert_eq!(
@@ -2016,7 +2139,7 @@ mod tests {
             508 + (FRAME_INTERRUPT_X100[2] - FRAME_INTERRUPT_X100[1]) / 100
         );
         // A frame whose price already took the vblank pays it once.
-        assert_eq!(settle_vblanks(x100, 2, 800), (x100, 2));
+        assert_eq!(settle_vblanks(x100, 2, 800, false), (x100, 2));
     }
 
     /// The hundredths a price carries decide a frame at the edge: truncated
@@ -2025,8 +2148,8 @@ mod tests {
     fn the_hundredths_carry_a_frame_over_the_edge() {
         let edge = 263 * 100 * 2 - VSYNC_RETURN_OFFSET_X100;
         let delay = 790;
-        assert_eq!(settle_vblanks(edge - delay - 1, 1, delay).1, 1);
-        assert_eq!(settle_vblanks(edge - delay, 1, delay).1, 2);
+        assert_eq!(settle_vblanks(edge - delay - 1, 1, delay, false).1, 1);
+        assert_eq!(settle_vblanks(edge - delay, 1, delay, false).1, 2);
     }
 
     /// `FUN_8001C604` walks every blend lane's records on each object: its
@@ -2765,22 +2888,71 @@ mod tests {
     /// each boundary.
     #[test]
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
-        assert_eq!(frame_interrupt_x100(200 * 100, false), 215);
+        assert_eq!(frame_interrupt_x100(200 * 100, false, false), 215);
         // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
-        assert_eq!(frame_interrupt_x100(260 * 100, false), 215);
-        assert_eq!(frame_interrupt_x100(261 * 100, false), 1376);
-        assert_eq!(frame_interrupt_x100(480 * 100, false), 1376);
-        assert_eq!(frame_interrupt_x100(662 * 100, false), 2262);
-        assert_eq!(frame_interrupt_x100(780 * 100, false), 2262 + 1100);
+        assert_eq!(frame_interrupt_x100(260 * 100, false, false), 215);
+        assert_eq!(frame_interrupt_x100(261 * 100, false, false), 1376);
+        assert_eq!(frame_interrupt_x100(480 * 100, false, false), 1376);
+        assert_eq!(frame_interrupt_x100(662 * 100, false, false), 2262);
+        assert_eq!(frame_interrupt_x100(780 * 100, false, false), 2262 + 1100);
         // From the `VSync` return the first vblank lands `11` hblanks
         // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
         // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
         // work, run `269..286` on retail).
-        assert_eq!(frame_interrupt_x100(249 * 100, true), 215);
-        assert_eq!(frame_interrupt_x100(250 * 100, true), 1376);
-        assert_eq!(frame_interrupt_x100(257 * 100, true), 1376);
-        assert_eq!(frame_interrupt_x100(500 * 100, true), 1376);
-        assert_eq!(frame_interrupt_x100(504 * 100, true), 2262);
+        assert_eq!(frame_interrupt_x100(249 * 100, true, false), 215);
+        assert_eq!(frame_interrupt_x100(250 * 100, true, false), 1376);
+        assert_eq!(frame_interrupt_x100(257 * 100, true, false), 1376);
+        assert_eq!(frame_interrupt_x100(500 * 100, true, false), 1376);
+        assert_eq!(frame_interrupt_x100(504 * 100, true, false), 2262);
+    }
+
+    /// On the recompiler's clock the second vblank costs what the first does,
+    /// and only the loads it leaves off come out of the work.
+    #[test]
+    fn the_recompiler_clock_charges_a_vblank_alike() {
+        let at = |n| interrupt_by_vblanks_x100(n, true);
+        assert_eq!((at(1) - at(0), at(2) - at(1)), (1160, 1160));
+        let f = FieldFrameFeatures {
+            decoration_draws: 40,
+            decoration_box_cells: 60,
+            decoration_loop_cells: 100,
+            ..FieldFrameFeatures::default()
+        };
+        let more = FieldFrameFeatures {
+            decoration_draws: 41,
+            decoration_box_cells: 61,
+            decoration_loop_cells: 101,
+            ..f
+        };
+        assert_eq!(
+            recompiler_saved_cycles(&more) - recompiler_saved_cycles(&f),
+            7
+        );
+    }
+
+    /// The figures `retail-exec` reads: a part off the screen's top whose
+    /// probe misses on all nine points (`doman`), one off its side whose
+    /// second point hits (`songi`), one drawn with a point above
+    /// (`nilboa`).
+    #[test]
+    fn a_sprite_part_costs_its_probe_and_its_leaf() {
+        let part = |probe, leaf| SPRITE_ARM_CYCLES as u32 + sprite_path_cycles(probe, leaf);
+        assert_eq!(part((false, 410), 193), 2_859);
+        assert_eq!(part((true, 160), 233), 2_638);
+        assert_eq!(part((false, 419), 323), 2_998);
+    }
+
+    /// A motion program's call goes by the op it stands on.
+    #[test]
+    fn a_motion_program_costs_its_op() {
+        let ops = [None, Some(5), Some(4), Some(3), Some(0x18), Some(1)];
+        let c = ops.map(motion_program_tick_cycles);
+        assert!(c.is_sorted(), "{c:?}");
+        let arm = TickHeightArm::Bare;
+        assert_eq!(
+            script_actor_tick_split_cycles(arm, TickClip::None, 0),
+            script_actor_tick_cycles(arm, TickClip::None)
+        );
     }
 
     /// The party HUD's panel costs its column per member and each printed

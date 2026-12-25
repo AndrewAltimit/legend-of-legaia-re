@@ -760,6 +760,24 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_OTHER_MEASURED",
             &mut toggles.field_cost_other_measured,
         ),
+        // An actor's motion program priced where it holds one
+        // (`WorldToggles::field_cost_motion_programs`).
+        (
+            "LEGAIA_FIELD_COST_MOTION_PROGRAMS",
+            &mut toggles.field_cost_motion_programs,
+        ),
+        // A sprite part priced by its probe and leaf
+        // (`WorldToggles::field_cost_sprite_paths`).
+        (
+            "LEGAIA_FIELD_COST_SPRITE_PATHS",
+            &mut toggles.field_cost_sprite_paths,
+        ),
+        // The price on the recompiler's clock
+        // (`WorldToggles::field_cost_recompiler_core`).
+        (
+            "LEGAIA_FIELD_COST_RECOMPILER_CORE",
+            &mut toggles.field_cost_recompiler_core,
+        ),
         // A field frame's length counted from the `VSync` return
         // (`WorldToggles::field_cost_wall_from_return`).
         (
