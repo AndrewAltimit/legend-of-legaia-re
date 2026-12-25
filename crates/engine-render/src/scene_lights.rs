@@ -88,6 +88,32 @@ pub fn without_depth_lift(mvp: Mat4, vp: &Mat4) -> Mat4 {
     out
 }
 
+/// [`without_depth_lift`] for the place a draw is lit from. A draw pinned behind
+/// the scene (`pin_to_far_bucket`, a sky copy, a repeated ground sheet) carries a
+/// multiple of its `w` row for a depth row, which `vp^-1` turns into a place
+/// nowhere near it: Rim Elm's grass past the wall came out black at night. The
+/// camera's row follows from the `w` row under any affine model, so it is
+/// written back.
+pub fn standing_place(mvp: Mat4, vp: &Mat4) -> Mat4 {
+    let (dz, dw) = (mvp.row(2), mvp.row(3));
+    let long = dw.length_squared();
+    let share = if long > 0.0 { dz.dot(dw) / long } else { 0.0 };
+    let pinned =
+        long > 0.0 && (dz - share * dw).abs().max_element() <= 1e-6 * dw.abs().max_element();
+    let (z, w) = (vp.row(2), vp.row(3));
+    let axis = w.truncate().length_squared();
+    if !pinned || axis <= 0.0 {
+        return without_depth_lift(mvp, vp);
+    }
+    let k = z.truncate().dot(w.truncate()) / axis;
+    let mut out = mvp;
+    for c in 0..4 {
+        out.col_mut(c).z = k * dw[c];
+    }
+    out.w_axis.z += z.w - k * w.w;
+    out
+}
+
 /// Whether a model-space box can reach the light's frustum under `mvp`: false
 /// only when all eight corners lie outside one clip plane (depth `0..=w`). The
 /// tiny margin keeps a corner on a plane in, against the float error of a matrix
@@ -160,6 +186,15 @@ mod tests {
                 let mut pinned = plain;
                 pinned.w_axis.z = 0.0;
                 assert_eq!(without_depth_lift(pinned, &vp), pinned);
+                let behind = [
+                    crate::pin_to_far_bucket(plain),
+                    crate::pin_to_far_bucket_layer(plain, 0),
+                    crate::pin_to_far_bucket_layer(plain, 4),
+                ];
+                for m in [plain, behind[0], behind[1], behind[2]] {
+                    let back = place(standing_place(m, &vp));
+                    assert!((back - Vec3::from(at)).length() < 0.05, "{back} {at:?}");
+                }
                 for lift in [1.0f32, 4.0] {
                     let cam = Mat4::from_cols_array(&depth_lifted_camera(
                         vp.to_cols_array(),

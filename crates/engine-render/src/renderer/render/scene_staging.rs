@@ -539,7 +539,7 @@ impl Renderer {
             }
             let model = match inv_vp {
                 Some((vp, inv)) => {
-                    model_rows(&(inv * crate::scene_lights::without_depth_lift(mvp, &vp)))
+                    model_rows(&(inv * crate::scene_lights::standing_place(mvp, &vp)))
                 }
                 None => MODEL_ROWS_IDENTITY,
             };
