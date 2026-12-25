@@ -967,3 +967,34 @@ fn a_touched_records_own_turn_shares_its_wait_counter() {
     assert_eq!(turned, Some(5));
     assert_eq!(raised, Some(20));
 }
+
+/// `tunnelc` `P1[4]` (Xain) turns the player with `CC F8 85 0C 00 0C` and
+/// names himself next (`AC 0C 07`). The acquire raised his own halt too, so
+/// the op waits for the turn to land; a plain op in its place runs on.
+#[test]
+fn a_records_own_actor_waits_for_the_players_turn_it_armed() {
+    let passes = |op: &[u8]| {
+        let mut bc = vec![0xCC, 0xF8, 0x85, 0x0C, 0x00, 0x40];
+        bc.extend_from_slice(op);
+        bc.extend_from_slice(&[0x50, 0x05, 0x21]);
+        let mut w = interaction_timeline(bc, 3);
+        w.spawn_actor(0);
+        w.player_actor_slot = Some(0);
+        w.actors[0].move_state.world_x = 2368;
+        w.actors[0].move_state.world_z = 2496;
+        w.npcs.positions.insert(3, (3136, 3136));
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 2;
+        for pass in 0..40 {
+            w.clock.game_tick_fired = true;
+            w.step_cutscene_timeline();
+            w.frame += 1;
+            if w.system_flag_test(5) {
+                return pass;
+            }
+        }
+        panic!("the record never moved on");
+    };
+    assert_eq!(passes(&[0x25]), 0);
+    assert_eq!(passes(&[0xAC, 0x40, 0x07]), 6);
+}

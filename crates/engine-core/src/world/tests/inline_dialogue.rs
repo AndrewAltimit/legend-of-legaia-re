@@ -1059,3 +1059,52 @@ fn a_speaker_ahead_of_its_talk_proxy_starts_a_game_frame_later() {
     assert_eq!(start_frame(7), 12, "the speaker's visit had passed");
     assert_eq!(start_frame(3), 10, "the speaker's visit was still to come");
 }
+
+/// `tunnelc` `P1[4]`'s shape (`CC F8 85 0C 00 0C`, then an op naming the
+/// talker): the acquire of the player raises the caller's halt beside the
+/// player's, so an op aimed at the talker waits for the player's turn, and
+/// one aimed at nobody runs on.
+#[test]
+fn an_op_on_the_talker_waits_for_the_players_turn() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let frames_to_box = |op: &[u8]| {
+        let mut world = World::new();
+        world.spawn_actor(0);
+        world.player_actor_slot = Some(0);
+        world.actors[0].move_state.world_x = 2368;
+        world.actors[0].move_state.world_z = 2496;
+        world.field_vm.channels = vec![FieldChannel {
+            placement_index: 4,
+            ctx: FieldCtx {
+                script_id: 0x0C,
+                ..FieldCtx::default()
+            },
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: false,
+        }];
+        world.npcs.positions.insert(4, (3136, 3136));
+        world.clock.game_tick_live = true;
+        world.clock.frame_step = 2;
+        world.clock.display_frame_step = 1;
+        let mut body = vec![0xCC, 0xF8, 0x85, 0x0C, 0x00, 0x0C];
+        body.extend_from_slice(op);
+        body.extend_from_slice(&[0x1F, b'K', 0x00]);
+        world.start_inline_dialogue_with_prologue(body, 0, 6);
+        world.dialog.inline.as_mut().unwrap().npc_slot = Some(4);
+        for frame in 0..40 {
+            world.clock.game_tick_fired = true;
+            world.step_inline_dialogue(false, false, false);
+            world.frame += 1;
+            if world.dialog.inline.as_ref().unwrap().panel.is_some() {
+                return frame;
+            }
+        }
+        panic!("no box");
+    };
+    assert_eq!(frames_to_box(&[0x25]), 0, "a plain op runs on");
+    // Six visits spend the budget; the landing's own pass still holds.
+    assert_eq!(frames_to_box(&[0xAC, 0x0C, 0x07]), 6);
+}

@@ -456,8 +456,14 @@ impl World {
             // (`B8 F8 85 0F`) and seats its two helpers in the same frame,
             // and walks all three at once. The record's end waits for the
             // landing, since the runner carries the leg.
-            // REF: FUN_801DE840 (0x801DE88C, 0x801DE90C..0x801DE944, 0x801DEEB0..0x801DEED8)
-            if player_leg {
+            // The face-at acquire of the player (`CC F8 85|8E|8F`) raises both
+            // bits too (`0x801E21B4..0x801E21CC`): `tunnelc` `P1[4]` (Xain)
+            // turns Vahn over `0C` frames and its next op names Xain himself
+            // (`AC 0C 07`), so his clip waits for the turn. That turn outlives
+            // the talk on the player's own tick, so the end does not wait.
+            // REF: FUN_801DE840 (0x801DE88C, 0x801DE90C..0x801DE944, 0x801DEEB0..0x801DEED8,
+            // 0x801E21B4..0x801E21CC)
+            if player_leg || id.face_ramp.is_some() {
                 let refused = b & 0x80 != 0
                     && vm::field::peek_extended(&id.bytecode, id.pc).is_some_and(|t| {
                         t == legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET
@@ -478,7 +484,7 @@ impl World {
                     )
                     .is_some();
                 let spins = b == 0x33 && id.bytecode.get(id.pc + 1) == Some(&0x0A);
-                let ends = b == 0x21 || (b & 0x7F < 0x20 && b != 0x1F);
+                let ends = player_leg && (b == 0x21 || (b & 0x7F < 0x20 && b != 0x1F));
                 if refused || own_leg || spins || ends {
                     break;
                 }
