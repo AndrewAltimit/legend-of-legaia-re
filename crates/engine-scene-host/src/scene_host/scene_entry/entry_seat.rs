@@ -135,6 +135,11 @@ pub const PICKER_SEAT_OVERRIDES: &[(&str, PickerSeatRule)] = &[
             step: (0, -1),
         },
     ),
+    // Ra-Seru scene (1): the uru2 warp's entry tile is the placeholder
+    // (0, 0), whose rescue lands outside the scene's one structure, the
+    // vortex tunnel along tile column 0x25: the picture stayed black but for
+    // the player. This tile is in the tunnel, half way along.
+    ("juui1", PickerSeatRule::Tile { tile: (0x25, 0x2D) }),
     // Rogue's Tower: the juui1 door's tile (0x22, 0x58) carries the gate-1
     // trigger of the party's entrance beat; the ranked rule steps off every
     // gate-1 tile, so the beat never played. Seating on the door itself
