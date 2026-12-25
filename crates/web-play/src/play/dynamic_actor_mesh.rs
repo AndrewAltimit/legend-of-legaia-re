@@ -97,7 +97,7 @@ impl LegaiaRuntime {
         else {
             return false;
         };
-        let (mesh, object_ids, shading) = match posed.as_ref() {
+        let (mut mesh, object_ids, shading) = match posed.as_ref() {
             Some((tmd, raw, _)) => legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw),
             None => legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&gtmd.tmd, &gtmd.raw),
         };
@@ -105,6 +105,16 @@ impl LegaiaRuntime {
             return false;
         }
         let flat = crate::packet_color::hybrid(&mesh, &shading);
+        // A blended mesh stands in for the environment's own, so it carries
+        // the same emissive tags (the native window's re-pose sets them too).
+        if let (Some((_, raw, _)), Some(res)) = (
+            posed.as_ref(),
+            self.scene_host.host().and_then(|h| h.resources.as_ref()),
+        ) {
+            legaia_render_kernels::scene_lighting::tag_emissive_hybrid(
+                raw, &mut mesh, &flat, &res.vram,
+            );
+        }
         self.dynamic_mesh_cur = Some(StagedActorMesh {
             mesh,
             object_ids,

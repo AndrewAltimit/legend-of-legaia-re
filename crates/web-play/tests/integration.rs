@@ -80,6 +80,7 @@ mod resume_over_running_scene;
 mod rikuroa_rockfall_rock_page;
 mod rikuroa_summit_page;
 mod rim_elm_variety_store_page;
+mod scene_pick_over_minigame;
 mod scene_select_cutscene_page;
 mod screen_effect_page_prims;
 mod shop_overlay_parity;

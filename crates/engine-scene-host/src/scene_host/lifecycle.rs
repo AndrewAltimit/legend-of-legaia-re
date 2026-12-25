@@ -178,6 +178,8 @@ impl SceneHost {
         // picker, a debug seat) abandons that battle first, so its results
         // sequencer and field snapshot cannot ride into the next fight.
         self.world.abandon_live_battle();
+        // The same for a minigame left up.
+        self.world.abandon_live_minigame();
         // Scene-to-scene teardown sweep over the actor pool. Retail's field
         // initialiser `FUN_801D6704` runs `FUN_801D7518` once per actor list
         // on a **warp** entry (`_DAT_8007B8B8 == 2`) and not on a cold one -

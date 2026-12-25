@@ -176,24 +176,11 @@ impl LegaiaRuntime {
         }
         // A split entry's render state is the page's next call
         // (`play_load_build_render_state`). Only an opening leg and a resume
-        // split: the seat heuristic below reads the state it builds.
+        // split.
         let split = self.load_split_entry && (resume || matches!(seat, EntrySeat::Opening));
         if !split {
             self.load_split_entry = false;
             self.rebuild_render_state().map_err(js_error_text)?;
-        }
-        // The seat heuristic is for interactive free-roam entry; the opening
-        // chain's cutscene legs stage their own tableau (the timeline owns
-        // actor placement) and must not have the anchor relocated under it.
-        // A card Load's resume is not free-roam entry either: the party
-        // stands where the save says (`SceneHost::arm_resume_seat`), as on
-        // the native window, which has no relocation at all. Relocating it
-        // moved five of the library saves' parties across their maps.
-        let in_opening = self.scene_host.host().is_some_and(|h| {
-            h.world.cutscene.opening_chain_active || h.world.cutscene_timeline_active()
-        });
-        if !in_opening && !resume && !split {
-            self.seat_player();
         }
         // A deliberate scene boot restages BGM from scratch: clear the dedupe
         // latch, so the scene's own op-`0x35` start is honoured (and re-stages
@@ -391,141 +378,6 @@ impl LegaiaRuntime {
         self.scene_anm = b.scene_anm.take();
         self.locomotion_anm = b.locomotion_anm.take();
         self.actors.adopt(b);
-    }
-
-    /// Put the player somewhere they can actually stand.
-    ///
-    /// Scene entry seats them at the retail **cold-boot spawn** - the fixed
-    /// camera-window centre `FIELD_COLD_SPAWN_XZ` that `FUN_801D6704` uses on a
-    /// non-warp entry. That is the right answer for `town01`, the one scene
-    /// retail cold-boots into; every other scene is normally *entered through a
-    /// door*, which overrides X/Z with the transition's entry tile. Dropping into
-    /// one from the scene picker has no door to supply that, so the engine seats
-    /// it on a door arrival other scenes' `0x3F` ops name
-    /// (`SceneHost::arm_picker_entry_seat`) and this pass leaves that seat
-    /// alone. A scene no door leads into keeps the cold spawn, which can land
-    /// outside the map entirely (a cave whose floor is nowhere near it).
-    ///
-    /// So: keep the cold spawn when it is walkable and inside the scene's
-    /// populated area, and otherwise fall back to the walkable terrain tile
-    /// closest to the middle of that area. Then sample the floor under the final
-    /// position - the locomotion step is what normally does that, so without it
-    /// the first frame would draw the character sunk into an elevated tier.
-    fn seat_player(&mut self) {
-        let Some(host) = self.scene_host.host_mut() else {
-            return;
-        };
-        // A door arrival the engine seated the picker entry on is a
-        // retail-authored landing it has already validated against the
-        // walkability grid; this page-side heuristic is only for the scenes
-        // that fell back to the cold-entry seat.
-        // So is a reviewed override seat (`PICKER_SEAT_OVERRIDES`).
-        if matches!(
-            host.picker_seat(),
-            Some(
-                legaia_engine_scene_host::scene_host::PickerSeat::Arrival { .. }
-                    | legaia_engine_scene_host::scene_host::PickerSeat::Override { .. }
-                    | legaia_engine_scene_host::scene_host::PickerSeat::EntryBeat { .. }
-            )
-        ) {
-            return;
-        }
-        let Some(slot) = host.world.player_actor_slot.map(|s| s as usize) else {
-            return;
-        };
-        // Candidate seats, each `(x, z, drawn_y)`.
-        //
-        // The **walk-ground heightfield** is the scene's actual floor, so it is
-        // the first choice: a cave's terrain-*tile* meshes are its rock walls,
-        // not its ground, and seating on one of those buries the player inside a
-        // boulder. Scenes with no resolvable floor grid fall back to the tile /
-        // placement draws.
-        //
-        // Each candidate carries the height it is *drawn* at, which is not always
-        // what the floor sampler reports (a scene whose floor lives in its
-        // meshes rather than in the floor-height LUT samples as 0), so the seat
-        // prefers the sampler and falls back to the drawn height.
-        let tiles: Vec<(i32, i32, i32)> = self
-            .field
-            .as_ref()
-            .map(|f| match f.ground.as_ref() {
-                // Every 16th vertex is plenty: the grid is 128-unit tiles and a
-                // 4000-quad heightfield would otherwise cost a needless scan.
-                Some(hf) => hf
-                    .positions
-                    .iter()
-                    .step_by(16)
-                    .map(|p| (p[0] as i32, p[2] as i32, p[1] as i32))
-                    .collect(),
-                None => f
-                    .terrain
-                    .iter()
-                    .chain(f.placements.iter())
-                    .map(|d| (d.world_x, d.world_z, d.world_y))
-                    .collect(),
-            })
-            .unwrap_or_default();
-        let (sx, sz) = match host.world.actors.get(slot) {
-            Some(a) => (a.move_state.world_x as i32, a.move_state.world_z as i32),
-            None => return,
-        };
-        let mut x = sx;
-        let mut z = sz;
-        let mut y = host.world.sample_field_floor_height(sx, sz);
-        if !tiles.is_empty() {
-            let dist2 = |a: (i32, i32), b: (i32, i32)| {
-                let (dx, dz) = ((a.0 - b.0) as i64, (a.1 - b.1) as i64);
-                dx * dx + dz * dz
-            };
-            let n = tiles.len() as i64;
-            let cx = (tiles.iter().map(|t| t.0 as i64).sum::<i64>() / n) as i32;
-            let cz = (tiles.iter().map(|t| t.1 as i64).sum::<i64>() / n) as i32;
-            // "Inside the map" = the cold spawn has floor under it. Measuring
-            // that against the *nearest* ground tile, not the map centre, keeps
-            // a perfectly good spawn near the edge of a big scene - and moving a
-            // player who did not need moving is not free: the relocation target
-            // can be a walk-on trigger tile (a town exit), which the engine would
-            // fire the moment the first tick crosses onto it.
-            let nearest = tiles
-                .iter()
-                .map(|&t| dist2((t.0, t.1), (sx, sz)))
-                .min()
-                .unwrap_or(i64::MAX);
-            let cold_ok =
-                !host.world.field_tile_is_wall(sx as i16, sz as i16) && nearest < 1200 * 1200;
-            if !cold_ok {
-                let mut best: Option<((i32, i32, i32), i64)> = None;
-                for &t in &tiles {
-                    if host.world.field_tile_is_wall(t.0 as i16, t.1 as i16) {
-                        continue;
-                    }
-                    // Never seat onto a walk-on trigger tile: the first tick
-                    // would fire it, and the scene the player just picked would
-                    // warp out from under them (a town exit does exactly this).
-                    if host.tile_has_walk_on_trigger(t.0 as i16, t.1 as i16) {
-                        continue;
-                    }
-                    let d = dist2((t.0, t.1), (cx, cz));
-                    if best.is_none_or(|(_, bd)| d < bd) {
-                        best = Some((t, d));
-                    }
-                }
-                if let Some(((bx, bz, by), _)) = best {
-                    x = bx;
-                    z = bz;
-                    // Prefer the sampler when it has an answer (a town's floor
-                    // tiers do come from the LUT); fall back to the height the
-                    // tile is actually drawn at.
-                    let sampled = host.world.sample_field_floor_height(bx, bz);
-                    y = if sampled != 0 { sampled } else { by };
-                }
-            }
-        }
-        if let Some(p) = host.world.actors.get_mut(slot) {
-            p.move_state.world_x = x as i16;
-            p.move_state.world_z = z as i16;
-            p.move_state.world_y = y as i16;
-        }
     }
 
     /// A `CC F8 50` re-staged the player's model, or the party's lead moved:

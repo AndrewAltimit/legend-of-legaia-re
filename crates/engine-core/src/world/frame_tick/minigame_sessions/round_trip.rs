@@ -101,6 +101,44 @@ impl World {
         }
     }
 
+    /// Abandon a minigame that is still live when the world is sent somewhere
+    /// else by a scene load - the minigame twin of
+    /// [`Self::abandon_live_battle`].
+    ///
+    /// Retail leaves a minigame only through its own exit, and so do its doors
+    /// here. A host's scene picker can load a scene over one, and a session
+    /// left up kept its text and its cabinet over the new field, its button
+    /// beside the frame and its backed-up scene name for the next exit. The
+    /// session's own words are kept as its exit keeps them (fishing points,
+    /// the slot balance); a duel or a contest in progress pays nothing, and the
+    /// party stays where the load puts it. No-op outside a minigame.
+    pub fn abandon_live_minigame(&mut self) {
+        match self.mode {
+            SceneMode::Fishing => {
+                self.exit_fishing();
+            }
+            SceneMode::SlotMachine => {
+                self.exit_slot_machine();
+            }
+            SceneMode::Dance => {
+                self.exit_dance();
+            }
+            SceneMode::BakaFighter => {
+                self.minigames.baka_fighter = None;
+                self.restore_minigame_bgm();
+            }
+            SceneMode::MuscleDome => {
+                self.leave_muscle_arena();
+                self.minigames.muscle_dome = None;
+                self.minigames.muscle_contest = None;
+            }
+            _ => return,
+        }
+        self.minigames.scene_backup = None;
+        self.minigames.winnings = 0;
+        self.mode = SceneMode::Field;
+    }
+
     /// Arm the mode-24 minigame door-warp: back up the active scene name and
     /// zero the session-winnings accumulator, so [`Self::minigame_return_warp`]
     /// can round-trip back to the departure scene.
