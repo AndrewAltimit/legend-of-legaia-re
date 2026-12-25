@@ -335,6 +335,15 @@ impl World {
         }
     }
 
+    /// Whether a battle's return owes score commands
+    /// ([`Self::take_battle_return_bgm`]): the fight had a score of its own.
+    pub fn owes_battle_return_bgm(&self) -> bool {
+        self.pending_field_events.iter().any(|e| {
+            matches!(e, FieldEvent::Bgm { sub_op, .. }
+                if *sub_op == crate::world::BGM_SUB_OP_ENGINE_FIELD_CLOSE)
+        })
+    }
+
     /// Take the score commands [`Self::restore_field_bgm`] queued this tick
     /// (the battle source's close and the field track's start), for a host
     /// whose return holds the load: retail runs them inside the field init,

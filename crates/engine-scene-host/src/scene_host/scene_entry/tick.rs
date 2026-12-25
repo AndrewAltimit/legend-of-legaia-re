@@ -456,13 +456,13 @@ impl SceneHost {
         // returns into the main loop's field frame as the door's does.
         self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
         self.bgm_battle_return = None;
-        self.bgm_return_kept_source = false;
+        // A fight under sound set `-1` ran on the field's source, and the
+        // return word skips that source's close (`0x801D6A5C`): the event's
+        // score plays on through the load.
+        self.bgm_return_kept_source =
+            !self.world.owes_battle_return_bgm() && self.world.field_bgm_source_open();
         if self.world.field_init_hold > 0 {
             let events = self.world.take_battle_return_bgm();
-            // A fight under sound set `-1` ran on the field's source, and the
-            // return word skips that source's close (`0x801D6A5C`): the
-            // event's score plays on through the load.
-            self.bgm_return_kept_source = events.is_empty();
             self.bgm_battle_return = (!events.is_empty()).then(|| BattleReturnBgm {
                 ramp_left: Some(
                     legaia_engine_system::mode_entry_init::battle_return_ramp_left_vsyncs(
@@ -471,6 +471,18 @@ impl SceneHost {
                 ),
                 events,
             });
+        }
+    }
+
+    /// Reduce the starts of a return's install slice to the word the init's
+    /// poller reads, where the return left the field's source sounding
+    /// ([`keep_last_start`]). A park keeps that source, under the park word.
+    fn settle_kept_source_starts(&mut self) {
+        if std::mem::take(&mut self.bgm_return_kept_source)
+            && keep_last_start(&mut self.world.pending_field_events)
+                == Some(legaia_engine_core::world::BGM_PARK_SENTINEL)
+        {
+            self.world.audio.bgm_parked_over_track = true;
         }
     }
 
@@ -798,9 +810,7 @@ impl SceneHost {
                 )
                 && self.world.run_install_slice_in_load()
             {
-                if std::mem::take(&mut self.bgm_return_kept_source) {
-                    keep_last_start(&mut self.world.pending_field_events);
-                }
+                self.settle_kept_source_starts();
                 // The slice that names the ending theme takes the init past
                 // the poll loop and through the theme's own reads.
                 // REF: FUN_801D6704 (0x801D7198..0x801D72D0)
@@ -984,6 +994,10 @@ impl SceneHost {
             )
         {
             self.arm_battle_return_field_init_hold();
+        }
+        // An instant load runs the slice on the field's first tick.
+        if !was_battle && self.world.field_init_hold == 0 {
+            self.settle_kept_source_starts();
         }
         self.world
             .materialize_actor_spawns(legaia_engine_core::world::FIELD_SPAWN_START_SLOT);

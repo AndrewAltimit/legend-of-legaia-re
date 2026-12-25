@@ -379,3 +379,87 @@ fn a_held_wipe_fades_the_battle_score_and_opens_the_title_theme_under_the_black(
     assert_eq!(theme, Some(45));
     assert_eq!(playing(&s).0, title, "the theme plays on into the title");
 }
+
+/// A fight under sound set `-1` runs on its event's own source, and the return
+/// closes nothing: the entry script's slice ends on the park word, which reads
+/// no track, so the theme sounds through the whole load. `korb3`'s slice names
+/// `2062` ahead of the park behind Gaza's marker `0x41D` (`gaza2_s81_kill`),
+/// and `nilboa`'s names `2004` and `2054` ahead of the one behind the first
+/// Nivora duel's, `0x477`. The second duel's record starts no track, and the
+/// retail state inside it holds `2028` (`nivora_duel_pre_plasma_strike`).
+/// An instant load runs the same slice on the field's first tick.
+#[test]
+fn a_fight_on_the_events_own_track_keeps_it_through_the_load() {
+    use legaia_engine_field::field_events::FieldEvent;
+    const THEME: u16 = 2028;
+    for (scene, row, flag, instant) in [
+        ("korb3", 15, 0x41D, false),
+        ("nilboa", 29, 0x477, false),
+        ("korb3", 15, 0x41D, true),
+        ("nilboa", 29, 0x477, true),
+    ] {
+        let Some(mut s) = session() else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+            return;
+        };
+        let opts = FieldLiveOpts {
+            live_loop: false,
+            player_battle: true,
+            battle_bgm: None,
+        };
+        s.enter_scene_live(scene, &opts).expect("enter");
+        s.host.world.toggles.skip_load_holds = instant;
+        let mut pcm = Vec::new();
+        for _ in 0..120 {
+            frame(&mut s, &mut pcm);
+        }
+        s.host.world.pending_field_events.push(FieldEvent::Bgm {
+            text_id: THEME,
+            sub_op: 1,
+        });
+        for _ in 0..200 {
+            frame(&mut s, &mut pcm);
+        }
+        assert_eq!(playing(&s).0, Some(THEME), "{scene}: the event's theme");
+        s.host.world.audio.battle_sound_set = -1;
+        assert!(s.host.world.force_encounter(row), "{scene}: row {row}");
+        for _ in 0..1200 {
+            frame(&mut s, &mut pcm);
+            if s.host.world.mode == SceneMode::Battle {
+                break;
+            }
+        }
+        for _ in 0..240 {
+            frame(&mut s, &mut pcm);
+        }
+        assert_eq!(playing(&s).0, Some(THEME), "{scene}: the fight keeps it");
+        s.host.world.system_flag_set(flag);
+        s.host.world.battle.end =
+            Some(legaia_engine_battle_vm::battle_action::BattleEndCause::MonsterWipe);
+        s.host.world.begin_battle_end_sequence();
+        for _ in 0..3000 {
+            frame(&mut s, &mut pcm);
+            if s.host.world.field_init_hold > 0 || s.host.world.mode == SceneMode::Field {
+                break;
+            }
+        }
+        let mut held = 0;
+        while s.host.world.field_init_hold > 0 {
+            assert_eq!(
+                playing(&s).0,
+                Some(THEME),
+                "{scene}: {held} vsyncs into the load"
+            );
+            frame(&mut s, &mut pcm);
+            held += 1;
+        }
+        assert_eq!(held > 60, !instant, "{scene}: held {held}");
+        // The slice has run by the field's first frames, and its park has
+        // left the theme alone.
+        for n in 0..5 {
+            frame(&mut s, &mut pcm);
+            assert_eq!(playing(&s).0, Some(THEME), "{scene}: field frame {n}");
+        }
+        eprintln!("[ran] {scene}, instant {instant}: held {held}");
+    }
+}

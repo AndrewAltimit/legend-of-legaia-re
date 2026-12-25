@@ -168,9 +168,12 @@ own branch (`0x801D6B30..0x801D6B80`):
 
 A fight under sound set `-1` ran on the field's own source, which the return word does not close,
 so its score plays on through the load. The poller runs behind the entry script's install slice
-and reads its last word alone: `korb3`'s slice starts `2062` and then parks, nothing is loaded, and
-Gaza's theme sounds until the field's first frame. The port drops the starts ahead of an
-install slice's last one on a held return (`keep_last_start`).
+and reads its last word alone. `korb3`'s slice behind Gaza's marker `0x41D` starts `2062` and then
+parks, so nothing is loaded and Gaza's theme sounds until the field's first frame. `nilboa`'s
+slice behind the first Nivora duel (marker `0x477`) starts `2004` and `2054` and then parks. The
+second duel's record starts no track, and the retail state inside it plays `2028`, the first duel's.
+On such a return the port drops the starts ahead of the slice's last one (`keep_last_start`), with
+the load held or instant.
 
 The length of the load depends on the scene, so the offsets change from fight to fight and the
 order does not ([two measured returns](case-notes.md#battle-returns)).
