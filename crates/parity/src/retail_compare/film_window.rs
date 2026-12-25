@@ -139,6 +139,8 @@ pub struct FilmWindow {
     /// The scene stood under its field init on the last tick.
     held: bool,
     passes: std::io::BufWriter<std::fs::File>,
+    /// `cues.csv`: the sound cues the window's own screens ask for.
+    cues: std::io::BufWriter<std::fs::File>,
     /// A minigame's own words after each tick, in `minigame-film.py`'s
     /// columns, and its closed-loop pad.
     words: Option<std::io::BufWriter<std::fs::File>>,
@@ -189,6 +191,8 @@ impl FilmWindow {
             )?))
         };
         let (mut passes, mut frames) = (file("passes.csv")?, file("frames.csv")?);
+        let mut cues = file("cues.csv")?;
+        writeln!(cues, "vsync,cue")?;
         writeln!(
             passes,
             "pass,vsync,x,y,z,heading,clip,cursor,mode,rng,step,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z"
@@ -212,6 +216,7 @@ impl FilmWindow {
             held: false,
             passes,
             frames,
+            cues,
             fog: std::env::var_os("LEGAIA_DIAG_FILM_WINDOW_FOG")
                 .map(|_| -> Result<_> {
                     let mut w = file("fog.csv")?;
@@ -327,7 +332,8 @@ impl FilmWindow {
                 film.seat_pond(session, mg, self.t)
                     .or_else(|| film.seat_baka(session, self.t))
                     .unwrap_or_else(|| {
-                        film.pad_at(self.t + 1) | self.policy.answer(&session.host.world)
+                        film.pad_for(&session.host.world, self.t)
+                            | self.policy.answer(&session.host.world)
                     })
             }
         }
@@ -381,6 +387,15 @@ impl FilmWindow {
         self.stepped = true;
         if let Some(d) = self.drive.as_mut() {
             d.after_tick(session, self.t);
+        }
+    }
+
+    /// A sound cue a screen of the window asked for on this tick, whether or
+    /// not the run has an audio output.
+    pub fn cue(&mut self, cue: u16) {
+        if !self.leading {
+            let _ = writeln!(self.cues, "{},{cue}", self.t);
+            let _ = self.cues.flush();
         }
     }
 

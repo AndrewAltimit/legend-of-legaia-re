@@ -166,6 +166,11 @@ Fishing pairs on the frame counter instead. The port's pond runs on retail's own
 recording's do. A retail pass drawn while `gframe` reads `n` shows the pond as frame `n - 1` left it.
 Baka Fighter's films do the same with the pad's held and edge words (`LEGAIA_SEAT_BAKA_FRAMES`).
 
+When a contest hands back to its field scene, the film gives the field the recorder's own pad
+schedule (`LEGAIA_SEAT_MINIGAME_FIELD_PAD`), on the tick itself, as a walk film does. The field
+models retail's pad build, so on the minigame's row (the next tick's) a press that falls on a game
+frame's first vsync would be read a frame early.
+
 <a id="what-the-hub-film-pins"></a>
 
 ## The hub film

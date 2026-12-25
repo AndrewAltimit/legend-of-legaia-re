@@ -1106,6 +1106,11 @@ is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt)
 epilogue and the credits' vignettes for it. A film that names a `card=` is recorded against a copy of that library
 card, so a film may write a save.
 
+`--cues` compares sounds instead of pictures: the cues retail pushes into its ring, off recordings made
+with `--audio`, beside the ones the window's own screens ask for (`cues.csv`).
+[`save-cues.txt`](../../scripts/ci/film-sets/save-cues.txt) is the Save screen's list. It is a report,
+not a gate.
+
 Recordings are kept in `captures/film-retail/motion/<name>/`. The engine needs a build with the
 `oracles` feature; `LEGAIA_ENGINE_BIN` names another binary. `--record` never overwrites a recording.
 

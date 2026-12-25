@@ -387,6 +387,7 @@ def main():
         env = dict(
             os.environ,
             LEGAIA_RC_MINIGAME_FILM=shift_spans(a.pad, a.shift + spec.get("lead", 0)),
+            LEGAIA_SEAT_MINIGAME_FIELD_PAD=a.pad,
             LEGAIA_RC_MINIGAME_FILM_OUT=str(out / "engine.csv"),
             LEGAIA_RC_MINIGAME_FILM_TICKS=str(a.frames),
             RUST_LOG="error",

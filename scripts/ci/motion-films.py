@@ -163,6 +163,7 @@ def run_engine(film, retail, out, extra):
         mg = minigame()
         lead = mg.SETS[film["kind"]].get("lead", 0)
         env.update(LEGAIA_RC_MINIGAME_FILM=mg.shift_spans(film["pad"], int(film.get("shift", 0)) + lead),
+                   LEGAIA_SEAT_MINIGAME_FIELD_PAD=film["pad"],
                    LEGAIA_RC_MINIGAME_FILM_POLICY=film.get("policy", ""), LEGAIA_RC_MINIGAME_FILM_OUT=str(out / "engine.csv"),
                    LEGAIA_RC_MINIGAME_FILM_TICKS=str(film["frames"]))
         if film["kind"] == "fishing":
@@ -327,6 +328,17 @@ def measure(film, retail, out, worst=0):
                 words_off={k: v for k, v in words.items() if v})
 
 
+def cue_table(retail, out):
+    """The cues each side asks for, in order: retail's pushes into its ring, off a `--audio` recording, beside
+    the ones the window's screens fire. A press reaches a retail screen up to two vsyncs after its first."""
+    ring = [[int(c) for c in r["cues"].split(";")] for r in csv.DictReader(open(retail / "walk_film.csv"))]
+    r = [(v + 1, c) for v, (a, b) in enumerate(zip([[-1]] + ring, ring)) for c in b if c >= 0 and c not in a]
+    e = [(t["vsync"], t["cue"]) for t in table(out / "cues.csv")]
+    same = [c for _, c in r] == [c for _, c in e]
+    apart = [b[0] - a[0] for a, b in zip(r, e)] if same else []
+    return dict(retail=r, engine=e, same=same, apart=apart)
+
+
 def problems(new, base):
     out = []
     for name, b in base.items():
@@ -394,6 +406,7 @@ def main():
     ap.add_argument("--worst", type=int, default=0, help="write the N worst passes as retail | engine | difference")
     ap.add_argument("--env", action="append", default=[], help="K=V for the engine child")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--cues", action="store_true", help="compare the sound cues of --audio recordings, no pictures")
     ap.add_argument("--propose", type=Path, help="write the scores as a baseline here")
     ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--selftest", action="store_true")
@@ -421,6 +434,14 @@ def main():
         out = (a.out / f["name"]).resolve()
         if not a.no_engine:
             run_engine(f, a.retail / f["name"], out, dict(e.split("=", 1) for e in a.env))
+        if a.cues:
+            c = cue_table(a.retail / f["name"], out)
+            show = lambda side: " ".join(f"{v}:{cue:#x}" for v, cue in c[side])
+            verdict = f"the same {len(c['retail'])}, engine {min(c['apart'], default=0)}.." \
+                      f"{max(c['apart'], default=0)} vsyncs on" if c["same"] else "DIFFER"
+            print(f"{f['name']:<24} {verdict}\n  retail {show('retail')}\n  engine {show('engine')}", flush=True)
+            (out / "frames.raw").unlink()
+            continue
         s = scores[f["name"]] = measure(f, a.retail / f["name"], out, a.worst)
         print(f"{f['name']:<24} {s['passes']:>4} passes  exact {s['exact']:.4f}  step {s['step']:.4f}  "
               f"worst {s['worst']:.4f} (vsync {s['worst_vsync']})  identical {s['identical']}  "

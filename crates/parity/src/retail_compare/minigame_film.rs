@@ -21,6 +21,9 @@ use std::io::Write;
 #[derive(Clone)]
 pub(super) struct MinigameFilm {
     spans: Vec<(u64, u64, u16)>,
+    /// `LEGAIA_SEAT_MINIGAME_FIELD_PAD=<A-B:BTN,..>`: the schedule as the
+    /// recorder held it, for the field behind the minigame ([`Self::pad_for`]).
+    field_spans: Vec<(u64, u64, u16)>,
     /// The schedule's button names, span for span (the image child's
     /// `--pad-script` takes names).
     names: Vec<String>,
@@ -80,6 +83,14 @@ fn button(name: &str) -> Option<u16> {
     })
 }
 
+/// The buttons `spans` holds on `t`.
+fn held(spans: &[(u64, u64, u16)], t: u64) -> u16 {
+    spans
+        .iter()
+        .filter(|&&(a, b, _)| (a..b).contains(&t))
+        .fold(0, |p, s| p | s.2)
+}
+
 impl MinigameFilm {
     pub(super) fn from_env() -> Option<Self> {
         let out = std::env::var_os("LEGAIA_RC_MINIGAME_FILM_OUT")?.into();
@@ -102,6 +113,15 @@ impl MinigameFilm {
                 ))
             })
             .unzip();
+        let field_spans = std::env::var("LEGAIA_SEAT_MINIGAME_FIELD_PAD")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|item| {
+                let (range, name) = item.trim().split_once(':')?;
+                let (a, b) = range.split_once('-')?;
+                Some((a.parse().ok()?, b.parse().ok()?, button(name.trim())?))
+            })
+            .collect();
         let shots = std::env::var("LEGAIA_RC_MINIGAME_FILM_SHOTS")
             .unwrap_or_default()
             .split(',')
@@ -116,6 +136,7 @@ impl MinigameFilm {
             .unwrap_or(600);
         Some(Self {
             spans,
+            field_spans,
             names,
             ticks,
             out,
@@ -301,10 +322,21 @@ impl MinigameFilm {
     }
 
     pub(super) fn pad_at(&self, t: u64) -> u16 {
-        self.spans
-            .iter()
-            .filter(|&&(a, b, _)| (a..b).contains(&t))
-            .fold(0, |p, s| p | s.2)
+        held(&self.spans, t)
+    }
+
+    /// The pad of film tick `t`. A minigame's tick holds the row it writes,
+    /// `t + 1`, moved by the driver's `--shift`. The field a contest goes back
+    /// to runs on its own frames, whose pad build is modelled
+    /// (`World::retail_frame_pad`): it takes the recorder's schedule on the
+    /// tick itself, as a walk film does. On the minigame's row a press that
+    /// falls on a frame's first vsync is read a frame early there.
+    pub(super) fn pad_for(&self, world: &legaia_engine_core::world::World, t: u64) -> u16 {
+        if world.mode == legaia_engine_mode::mode::SceneMode::Field && !self.field_spans.is_empty()
+        {
+            return held(&self.field_spans, t);
+        }
+        self.pad_at(t + 1)
     }
 
     /// `LEGAIA_RC_MINIGAME_FILM_AUDIO=1`: the film's session carries the
@@ -403,7 +435,7 @@ impl MinigameFilm {
         for t in 1..self.ticks {
             // The tick that writes row `t + 1` holds that row's pad, as
             // retail's row `v` is the vsync the probe held the pad on.
-            let mut pad = self.pad_at(t + 1);
+            let mut pad = self.pad_for(&session.host.world, t);
             pad |= policy.answer(&session.host.world);
             session.host.world.input.set_pad(pad);
             session.tick()?;

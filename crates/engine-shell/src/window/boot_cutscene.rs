@@ -336,6 +336,10 @@ impl PlayWindowApp {
     /// Queue one menu cue on the director (no-op with audio off), through
     /// the one UI-blip routing the page uses too (`AudioDirector::queue_ui_cue`).
     pub(super) fn fire_menu_cue(&mut self, cue: u16) {
+        #[cfg(feature = "oracles")]
+        if let Some(film) = self.film_window.as_mut() {
+            film.get_mut().cue(cue);
+        }
         if let Some(bgm) = self.session.bgm.as_mut() {
             bgm.queue_ui_cue(cue);
         }
