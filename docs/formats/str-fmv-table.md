@@ -75,7 +75,7 @@ Each 32-byte record:
 +0x00  u32  path_ptr     ; -> path string at the overlay start
 +0x04  u32  color_flag   ; non-0 = 24-bit color (VRAM footprint width * 3/2)
 +0x08  u32  start_frame  ; 1-based; the loop seeks (start-1)*10 sectors in
-+0x0C  u32  end_frame    ; last frame of the segment (demux stops here)
++0x0C  u32  end_frame    ; the segment stops on fetching this frame, which is not shown
 +0x10  u32  fb_x         ; VRAM decode-target x (0 on retail slots)
 +0x14  u32  fb_y         ; VRAM decode-target y (8 retail; the double-buffer
                          ;   sibling rect sits at fb_y + height)

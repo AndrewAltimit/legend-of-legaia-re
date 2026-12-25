@@ -373,7 +373,7 @@
   <ul class="bullets">
     <li><strong>Location.</strong> Mode 2 Form 2 sectors with <code>submode &amp; 0x24 == 0x24</code>, sharing the movie's LBA range with the video. Every movie carries exactly one track at <code>(file 1, channel 0)</code>.</li>
     <li><strong>Extracted files.</strong> The Form-1 extract under <code>extracted/MOV/</code> truncates each audio sector from 2324 to 2048 bytes, so the extracted files have no usable sound. Playback with audio reads the raw 2352-byte sectors from the disc image (<code>cutscene_av::decode_str_av_from_disc</code>).</li>
-    <li><strong>Synchronisation.</strong> The PCM is staged into <code>AudioOut::play_xa</code>. The visible frame is <code>audio_position / frame_period</code> (<code>cutscene_av::due_video_frame</code>). With no audio the same function uses the wall clock.</li>
+    <li><strong>Synchronisation.</strong> The PCM is staged into <code>AudioOut::play_xa</code>. The visible frame is <code>(audio_position - 0.1 s) / frame_period</code> (<code>cutscene_av::due_video_frame</code>): on the console the picture runs six vsyncs behind its soundtrack, in every movie. With no audio the same function uses the wall clock.</li>
     <li><strong>Frame rate.</strong> STR has no rate field. The rate follows from the number of sectors per frame at 2&times; speed (150 sectors/s). All six movies measure 10 sectors per frame, which is 15 fps (<code>analyze_str_timing</code>).</li>
   </ul>
   <details class="disclosure">

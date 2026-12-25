@@ -194,7 +194,7 @@ fn mv3_segment_window_seeks_into_the_file_and_decodes() {
     };
     let mut rt = loaded_in(&disc, "town01");
     rt.play_fmv_set_supported(true);
-    // fmv 4 = MV3.STR frames 0x1a5..=0x27b (the dispatch table's third MV3
+    // fmv 4 = MV3.STR frames 0x1a5..0x27b (the dispatch table's third MV3
     // segment): the window must start (0x1a5 - 1) * 10 sectors into the
     // file and run exactly the segment's frames, or the page plays the
     // wrong cutscene.
@@ -205,7 +205,7 @@ fn mv3_segment_window_seeks_into_the_file_and_decodes() {
     assert_eq!(w.path, "MOV/MV3.STR");
     let (lba, size) = extent(&rt, "MOV/MV3.STR");
     assert_eq!(w.first_sector, lba + (0x1a5 - 1) * SECTORS_PER_FRAME);
-    assert_eq!(w.sector_count, (0x27b - 0x1a5 + 1) * SECTORS_PER_FRAME);
+    assert_eq!(w.sector_count, (0x27b - 0x1a5) * SECTORS_PER_FRAME);
     assert!(w.first_sector + w.sector_count <= lba + size.div_ceil(2048));
     install_and_check(&mut rt, &disc, &w);
     rt.play_fmv_finish();

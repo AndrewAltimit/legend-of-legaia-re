@@ -213,6 +213,10 @@ impl FmvTable {
 /// sectors in, so an `fmv_id` that starts mid-file must skip ahead or it plays
 /// the wrong frames. Returns `(start_lba, sector_count)`, clamped to the file.
 ///
+/// The end frame is not part of the segment: fetching it raises the latch the
+/// loop leaves on (`FUN_801CF740`, `0x801CF788`), and the pass that fetched it
+/// shows the frame before, so `[start, end)` is what reaches the screen.
+///
 /// Shared by every host that opens a movie off the disc image: the native
 /// window (`legaia_engine_shell::cutscene_av`) and the browser play page
 /// (`legaia_web_play::play_fmv`), so the seek is one implementation.
@@ -225,10 +229,7 @@ pub fn fmv_segment_window(
         return (file_lba, file_sectors);
     };
     let start = entry.start_frame.saturating_sub(1) * SECTORS_PER_FRAME;
-    let frames = entry
-        .end_frame
-        .saturating_sub(entry.start_frame)
-        .saturating_add(1);
+    let frames = entry.end_frame.saturating_sub(entry.start_frame);
     let count = (frames * SECTORS_PER_FRAME).min(file_sectors.saturating_sub(start));
     if count == 0 {
         // Degenerate range (or start past EOF) -> fall back to the whole file.
@@ -334,17 +335,17 @@ mod tests {
     #[test]
     fn segment_window_first_segment_is_whole_when_range_spans_file() {
         // A single-segment movie: frames 1..N over the whole file is a no-op.
-        let e = fmv_entry(1, 680);
+        let e = fmv_entry(1, 681);
         assert_eq!(fmv_segment_window(Some(&e), 1000, 6800), (1000, 6800));
     }
 
     #[test]
     fn segment_window_seeks_into_a_mid_file_segment() {
-        // MV3.STR fmv_id 4: frames 0x1a5..0x27b -> skip 420 frames, play 215.
+        // MV3.STR fmv_id 4: frames 0x1a5..0x27b -> skip 420 frames, play 214.
         let e = fmv_entry(0x1a5, 0x27b);
         let (lba, count) = fmv_segment_window(Some(&e), 1000, 6800);
         assert_eq!(lba, 1000 + 420 * 10);
-        assert_eq!(count, (0x27b - 0x1a5 + 1) * 10);
+        assert_eq!(count, (0x27b - 0x1a5) * 10);
         // Stays within the file.
         assert!(lba - 1000 + count <= 6800);
     }

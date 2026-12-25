@@ -299,14 +299,27 @@ pub fn fmv_abort_edge(edge: u16) -> bool {
 /// would otherwise hold frame 0 for the whole movie.
 pub const MOVIE_CURSOR_STALL_SECS: f64 = 1.0;
 
-/// The video frame index due at `pos_secs` into a movie whose frames last
-/// `frame_period_secs`. Not clamped to the frame count: a caller detects the
-/// end of the stream by comparing against it.
+/// How far the picture of a movie runs behind its soundtrack: six vsyncs.
+///
+/// The drive plays a frame's interleaved XA sectors as it reads them, while
+/// the picture needs the whole frame and one more: each pass of the play loop
+/// hands frame `n` to the MDEC, waits for frame `n + 1` to arrive and unpacks
+/// it, and only then swaps the display to `n`. Recorded off the nine retail
+/// movies, every frame first shows `0.099..0.109` s after the sample that
+/// lies `n` frame periods into the track.
+///
+/// REF: FUN_801CF098 (0x801CF2F0..0x801CF4BC)
+pub const MOVIE_PICTURE_LAG_SECS: f64 = 6.0 / 60.0;
+
+/// The video frame index due when the soundtrack stands at `pos_secs`, in a
+/// movie whose frames last `frame_period_secs`: the picture trails the sound
+/// by [`MOVIE_PICTURE_LAG_SECS`]. Not clamped to the frame count: a caller
+/// detects the end of the stream by comparing against it.
 pub fn movie_frame_at(pos_secs: f64, frame_period_secs: f64) -> usize {
     if frame_period_secs.is_nan() || frame_period_secs <= 0.0 {
         return 0;
     }
-    (pos_secs.max(0.0) / frame_period_secs) as usize
+    ((pos_secs - MOVIE_PICTURE_LAG_SECS).max(0.0) / frame_period_secs) as usize
 }
 
 /// A movie's playback clock: the audio cursor while a track plays, the wall
@@ -534,23 +547,35 @@ mod tests {
         let period = 1.0 / 15.0;
         let mut c = MovieClock::new();
         // No track: wall clock.
-        assert_eq!(c.due_frame(None, 1.01, period), 15);
+        assert_eq!(c.due_frame(None, 1.11, period), 15);
         // A running cursor rules over the wall.
-        assert_eq!(c.due_frame(Some(0.5), 3.0, period), 7);
+        assert_eq!(c.due_frame(Some(0.6), 3.0, period), 7);
         // A cursor at zero holds frame 0 inside the stall window...
         let mut c = MovieClock::new();
         assert_eq!(c.due_frame(Some(0.0), 0.5, period), 0);
         assert!(!c.on_wall_clock());
         // ...and past it the wall takes over, for good.
-        assert_eq!(c.due_frame(Some(0.0), 1.21, period), 18);
+        assert_eq!(c.due_frame(Some(0.0), 1.31, period), 18);
         assert!(c.on_wall_clock());
         assert_eq!(
-            c.due_frame(Some(0.1), 1.41, period),
+            c.due_frame(Some(0.1), 1.51, period),
             21,
             "a late cursor must not rewind"
         );
         // Degenerate period.
         assert_eq!(movie_frame_at(5.0, 0.0), 0);
+    }
+
+    /// The soundtrack leads: frame `n` waits six vsyncs past its own time.
+    #[test]
+    fn the_picture_trails_its_soundtrack() {
+        let period = 1.0 / 15.0;
+        for n in [1usize, 2, 30] {
+            let at = n as f64 * period + MOVIE_PICTURE_LAG_SECS;
+            assert_eq!(movie_frame_at(at - 0.001, period), n - 1);
+            assert_eq!(movie_frame_at(at + 0.001, period), n);
+        }
+        assert_eq!(movie_frame_at(0.05, period), 0);
     }
 
     /// Headphones pulled out two seconds into a story movie, which no button
