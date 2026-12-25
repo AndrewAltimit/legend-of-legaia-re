@@ -32,10 +32,10 @@ fn a_repress_within_one_frame_reaches_the_game_or_skip() {
         .expect("a key for Square");
     let word = |w: &mut HeadlessPlayWindow, ticks| w.input_frame(ticks) & square;
 
-    w.key_event(&key, true);
+    assert!(w.key(&key, true));
     assert_eq!(word(&mut w, 1), square, "the key is down");
-    w.key_event(&key, false);
-    w.key_event(&key, true);
+    assert!(w.key(&key, false));
+    assert!(w.key(&key, true));
     assert_eq!(
         word(&mut w, 0),
         square,
@@ -49,9 +49,9 @@ fn a_repress_within_one_frame_reaches_the_game_or_skip() {
     );
     assert_eq!(word(&mut w, 1), square, "still held");
     // The system's auto-repeat is no press.
-    w.key_event(&key, true);
+    assert!(w.key(&key, true));
     assert_eq!(word(&mut w, 1), square);
-    w.key_event(&key, false);
+    assert!(w.key(&key, false));
     assert_eq!(word(&mut w, 1), 0, "let go");
 
     // The controller's Square, the left face button.
@@ -61,8 +61,8 @@ fn a_repress_within_one_frame_reaches_the_game_or_skip() {
     assert_eq!(word(&mut w, 1), 0, "up for a frame");
     assert_eq!(word(&mut w, 1), square, "then pressed");
     // The same button on a second device joins the press.
-    w.key_event(&key, true);
+    assert!(w.key(&key, true));
     assert_eq!(word(&mut w, 1), square, "no second press");
-    w.key_event(&key, false);
+    assert!(w.key(&key, false));
     assert_eq!(word(&mut w, 1), square, "the controller still holds it");
 }

@@ -458,19 +458,6 @@ impl HeadlessPlayWindow {
         }
     }
 
-    /// One keyboard event of the key named `code` ([`Self::press_key`]'s
-    /// spelling), and nothing else: the key stays down until its release.
-    pub fn key_event(&mut self, code: &str, down: bool) {
-        let key = super::launch_options::key_from_name(code.strip_prefix("Key").unwrap_or(code))
-            .expect("a key of that name");
-        let state = if down {
-            ElementState::Pressed
-        } else {
-            ElementState::Released
-        };
-        self.app.handle_key(key, state);
-    }
-
     /// One display frame on the keys and controller as they stand, `ticks`
     /// sim ticks long; the pad word its last tick read.
     pub fn input_frame(&mut self, ticks: u32) -> u16 {
