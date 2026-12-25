@@ -13,8 +13,8 @@ For each of the two states, this page describes the wait, the condition it relie
 | Waits on | `FUN_801E7250` answering "settled" | range check `FUN_8004E2F0` returning 0 |
 | Invariant | displayed HP minus live HP equals the pending accumulator, on every party slot | a clip with root motion is playing while the poll fails |
 | Broken by | a displayed/live mismatch left with a zero accumulator | a stale exit-to-idle flag (`+0x1DC` bit 2) ending the approach clip |
-| Retail trigger | a restore's assigning seed landing on a drain still in flight | Kemaro putting a walk-less monster back with the flag still set, then that monster's out-of-reach melee inside one idle cycle |
-| Caught in unmodified play | no capture; a pad-reachable trigger is read from the code (the Point Card aimed at a party member) | yes - Gaza 2, scenario `battle_gaza2_park_0x19` |
+| Retail trigger | the Point Card used on a living party member; on paper also a restore's assigning seed landing on a drain still in flight | Kemaro putting a walk-less monster back with the flag still set, then that monster's out-of-reach melee inside one idle cycle |
+| Caught in unmodified play | yes - the Point Card aimed at a party member, on pad input alone | yes - Gaza 2, scenario `battle_gaza2_park_0x19` |
 | Self-recovers | on a poison / regen tick of the affected member | never |
 | Disc patch | none | `legaia-patcher randomize --approach-softlock-fix` |
 | Port | same conventions, seeds paired at every call site; the HP-readout guard (on by default, off in retail mode) re-seeds an absorbing readout | approach drive runs in every approach state |
@@ -216,7 +216,7 @@ The non-party arms contain two retail bugs. Nothing draws the values they corrup
 | **Effect** | Every action whose actor targets that slot (`+0x1DD` in `0..2`) or the whole party (`+0x1DD == 8`) reaches `0x51`, is told "not settled", and never decrements its countdown. Monster-targeted actions in between complete normally. |
 | **Recovery** | `FUN_801E752C` force-assigns `+0x172 = +0x14C` after each of its own HP writes (`0x801E7600`, `0x801E7698`, one per status bit). A poison or regen tick on the affected member clears the park. It is the only re-sync in the dumped battle corpus. |
 | **Reproduction** | Offset one party slot's `+0x172` by a single point and clear its `+0x10`: the next party-targeted action hangs. Probe `scripts/pcsx-redux/autorun_gaza2_hpbar_settle.lua`. |
-| **Retail status** | Reachable on paper two ways: the Final Heal race below, and the Point Card used on a party member, whose discharge arm (`0x8004209C`) writes live HP and seeds neither `+0x10` nor `+0x172` ([`glitches/items-and-equipment.md`](../reference/glitches/items-and-equipment.md)). Not captured from unmodified play: every recorded `0x51` park needed an external HP write. |
+| **Retail status** | Reachable. The Point Card used on a living party member writes live HP (`0x8004219C`) and seeds neither `+0x10` nor `+0x172`; a pad-only run parks on it ([writers and run](../reference/re-settled-threads/battle/actions.md#the-end-of-action-hp-wait-in-normal-play)). The Final Heal race below is reachable on paper only. |
 | **Disc patch** | None. |
 | **Port** | Reproduces both seeding conventions; keeps live-HP writes and readout seeds paired per call site ([below](#port-the-seed-is-per-call-site)). The HP-readout guard (`WorldToggles::hp_readout_guard`, on by default, off in retail mode) re-seeds the accumulator of a party slot found in the broken state, so the park cannot hold ([gameplay tweaks](gameplay-tweaks.md#battle-freeze-guard)). |
 

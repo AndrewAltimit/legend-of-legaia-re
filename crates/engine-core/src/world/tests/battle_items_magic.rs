@@ -1132,6 +1132,46 @@ fn retail_point_card_cursor_reaches_the_ally_and_strikes_them() {
     );
 }
 
+/// The Point Card aimed at an ally through the retail cursor, then the Done
+/// band of the user's own action (`+0x1DD` on the struck seat). A pad-only
+/// retail run parks there with the countdown at `0x3C`
+/// (`scripts/pcsx-redux/autorun_point_card_ally_pad.lua`). The readout guard
+/// alone lets the action end; only retail's exact setting holds it. A lethal
+/// hit and a survivable one take the same path.
+#[test]
+fn a_point_card_on_an_ally_ends_the_action_with_the_readout_guard() {
+    use legaia_engine_battle_vm::battle_action::{ActionState, StepOutcome};
+    use legaia_engine_system::input::PadButton;
+    let exit_frame = |bank: i32, guard: bool| {
+        let mut world = point_card_world(false);
+        world.toggles.hp_readout_guard = guard;
+        world.minigames.point_card = bank;
+        world.actors[0].battle.hp_display = Some(world.actors[0].battle.hp);
+        item_press(&mut world, PadButton::Cross);
+        item_press(&mut world, PadButton::Left);
+        item_press(&mut world, PadButton::Cross);
+        assert_eq!(world.actors[0].battle.active_target, 0);
+        world.apply_battle_item(0xFE, 0);
+        world.battle_ctx.active_actor = 0;
+        world.battle_ctx.action_state = ActionState::DoneFadeDown.as_byte();
+        world.battle_ctx.frame_timer = 0x3C;
+        world.battle_ctx.menu_open = 0;
+        let left = (0..1200).find(|_| {
+            world.tick_battle_hp_bars();
+            matches!(world.step_battle(), StepOutcome::Transition { .. })
+        });
+        (left, world.battle_ctx.frame_timer)
+    };
+    for bank in [100, 9999] {
+        assert!(exit_frame(bank, true).0.is_some(), "bank {bank}: guarded");
+        assert_eq!(
+            exit_frame(bank, false),
+            (None, 0x3C),
+            "bank {bank}: retail parks with the countdown untouched"
+        );
+    }
+}
+
 /// A step that moved the item window's enemy cursor leaves the cancel unread
 /// for the sixteen frames its glide runs (`beq s4,zero` at `0x801D2544`).
 #[test]

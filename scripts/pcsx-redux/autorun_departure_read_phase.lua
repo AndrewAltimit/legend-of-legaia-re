@@ -1,0 +1,95 @@
+-- autorun_departure_read_phase.lua
+--
+-- Where in a frame a departure's chunk read is issued, ends and is polled.
+-- For every tick of the scene-change actor FUN_80021934 the probe stamps the
+-- CPU cycle and the cycles since the last vblank interrupt entry, so the
+-- issue (state 2) and each poll (states 1 / 3, FUN_8003DE7C(1)) can be laid
+-- against the read's own time. The read's commands (CdlReadN 0x06, CdlPause
+-- 0x09) and the pause's completion are stamped beside them.
+--
+-- Breakpoint probe: run it on the default interpreter + debugger core.
+--
+--   timeout 590 bash scripts/pcsx-redux/run_probe.sh --headless \
+--       --lua scripts/pcsx-redux/autorun_departure_read_phase.lua \
+--       --scenario s1_newgame_field --frames 8700
+--
+-- Env: LEGAIA_SSTATE, LEGAIA_FRAMES (default 8700), LEGAIA_PRESS (a button
+--      name held from vsync 10 for LEGAIA_PRESS_FOR vsyncs, for a state that
+--      stands in front of a door; default none).
+-- Output: <out>/departure_phase.csv: vsync,kind,cycle,since_vblank,a,b
+--   tick     a = actor state, b = frame step 0x1F800393
+--   poll     a = the poll's answer (0 = done), b = actor state
+--   cmd      a = CD command, b = 0
+--   idle     the drive goes idle inside the poll (0x8003E03C)
+--   frame    the main loop's VSync return (a frame opens)
+--   mode2    first vsync that reads game mode 2, a = scene word
+
+package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
+local probe = require("probe")
+local mem = probe.mem
+
+local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 8700)
+local PRESS = probe.getenv("LEGAIA_PRESS", "")
+local PRESS_FOR = probe.getenv_num("LEGAIA_PRESS_FOR", 60)
+
+local csv = probe.csv_open(probe.out_path("departure_phase.csv"),
+    "vsync,kind,cycle,since_vblank,a,b")
+local vsync, vb, state, live_until, mode = 0, 0, 0, -1, nil
+local function u32(x) return (tonumber(x) or 0) % 0x100000000 end
+local function row(kind, a, b)
+    local now = tonumber(PCSX.getCPUCycles())
+    csv:row("%d,%s,%.0f,%.0f,%d,%d", vsync, kind, now, now - vb, a, b)
+end
+
+probe.run({
+    sstate = probe.getenv("LEGAIA_SSTATE", ""),
+    capture_frames = FRAMES,
+    on_arm = function()
+        local descs = {}
+        local function arm(addr, name, fn)
+            local d = { addr = addr, name = name, hits_ref = { n = 0 } }
+            probe.arm_breakpoint(addr, "Exec", 4, name, function()
+                d.hits_ref.n = d.hits_ref.n + 1
+                fn(PCSX.getRegisters())
+            end)
+            descs[#descs + 1] = d
+        end
+        arm(0x80021934, "tick", function(R)
+            state = mem.read_u16(u32(R.GPR.n.a0) + 0x1A) or 0
+            live_until = vsync + 12
+            row("tick", state, mem.read_u8(0x1F800393) or 0)
+        end)
+        arm(0x80021A04, "poll", function(R) row("poll", u32(R.GPR.n.v0), state) end)
+        arm(0x8003E03C, "idle", function()
+            if vsync <= live_until then row("idle", 0, 0) end
+        end)
+        arm(0x800171C8, "frame", function()
+            if vsync <= live_until then row("frame", 0, 0) end
+        end)
+        for _, f in ipairs({ 0x8005CF80, 0x8005D0B8, 0x8005CCB4 }) do
+            arm(f, string.format("cmd_%08X", f), function(R)
+                if vsync <= live_until then row("cmd", u32(R.GPR.n.a0) % 256, 0) end
+            end)
+        end
+        -- The exception vector, for the vblank's own cycle (I_STAT bit 0).
+        arm(0x80000080, "vblank", function()
+            if (mem.read_u32(0x1F801070) or 0) % 2 == 1 then
+                vb = tonumber(PCSX.getCPUCycles())
+            end
+        end)
+        return descs
+    end,
+    on_capture = function(_, el)
+        vsync = el
+        local m = mem.read_u8(0x8007B83C) or 0
+        if m ~= mode then
+            mode = m
+            row("mode", m, 0)
+        end
+        if PRESS ~= "" then
+            if el == 10 then probe.pad_force(probe.BTN[PRESS])
+            elseif el == 10 + PRESS_FOR then probe.pad_release(probe.BTN[PRESS]) end
+        end
+    end,
+    on_done = function() csv:close() end,
+})

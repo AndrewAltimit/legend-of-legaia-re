@@ -748,6 +748,11 @@ the walk starts. For the flute rows the kill flag is forced, since the roll is 1
 | Lippian, roll forced to fail | no HP, clip or accumulator change on the target, living or dead |
 | card and flute counts | the card `3 -> 2` at commit, `-> 3` at state `0x3E`; the flute `3 -> 2` and no return |
 
+The hang needs none of the pokes. `autorun_point_card_ally_pad.lua` walks the same path on pad input alone from
+`battle_menu_rugi_barra_retail`, whose party owns the card and `1307371` earned points, with a cancelled Healing Leaf
+cursor leaving the ally in the target byte. State `0x51` holds to the end of the run on the user and on another member,
+and passes in `81` vsyncs when the card goes to the monster.
+
 In the hang the screenshots show the "Points returned" caption still up, the HP bar at its old value and the camera
 at a different angle in each frame. In the kill-on-self runs the user is the last living member, so the standing
 character is followed by the party-defeat message and the title screen. The dead-ally rows were run with the user as

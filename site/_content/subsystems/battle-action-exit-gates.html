@@ -15,7 +15,7 @@
       <tr><td>Invariant</td><td>displayed HP minus live HP equals the pending accumulator, on every party slot</td><td>a clip with root motion is playing while the poll fails</td></tr>
       <tr><td>Broken by</td><td>a displayed / live mismatch left with a zero accumulator</td><td>a stale exit-to-idle flag ending the approach clip</td></tr>
       <tr><td>Retail trigger</td><td>a restore's assigning seed landing on a drain still in flight</td><td>Kemaro putting a walk-less monster back with the flag still set, then that monster's out-of-reach melee inside one idle cycle</td></tr>
-      <tr><td>Caught in unmodified play</td><td>no capture; a pad-reachable trigger is read from the code</td><td>yes - the second Gaza fight</td></tr>
+      <tr><td>Caught in unmodified play</td><td>yes - the Point Card aimed at a party member</td><td>yes - the second Gaza fight</td></tr>
       <tr><td>Self-recovers</td><td>on a poison or regen tick of the affected member</td><td>never</td></tr>
       <tr><td>Disc patch</td><td>none</td><td><code>legaia-patcher randomize --approach-softlock-fix</code></td></tr>
       <tr><td>Port</td><td>same conventions, seeds paired at every call site</td><td>does not occur: the approach drive does not depend on a live clip</td></tr>
@@ -83,7 +83,7 @@
   <ul class="bullets">
     <li><strong>Menu restore:</strong> does not cause it. A party-targeted action holds its own <code>0x51</code> open until every party readout settles, so the drain has always finished before the menu can act.</li>
     <li><strong>The Lost Grail's Final Heal:</strong> can cause it. The Done band itself runs this auto-revive on a member whose HP has just reached zero. In every auto-revive measured it landed on an already drained accumulator, with a comfortable margin at mid-game HP totals. The margin shrinks as max HP grows, because a bigger readout takes more frames to drain.</li>
-    <li><strong>The Point Card:</strong> can cause it, read from the code. Aimed at a party member, its discharge writes live HP and seeds neither side (see the <a href="../writeups/glitches/items-and-equipment.html">items glitch write-up</a>).</li>
+    <li><strong>The Point Card:</strong> causes it, on controller input alone in an unmodified battle. Aimed at a living party member, its discharge writes live HP and seeds neither side (see the <a href="../writeups/glitches/items-and-equipment.html">items glitch write-up</a>).</li>
   </ul>
   <h3 id="a-revive-fades-its-member-in">Revival</h3>
   <p>A Phoenix or the Final Heal restores HP and leaves the body kneeling, then fades it out and brings it back standing. The applier stores <code>+0x21C = 2</code> (<code>0x800410D0</code>), the same fade a defeated monster takes. The kneel drains to black, drawn additive. When a party member's colour reaches zero the arm stages the idle (<code>0x80050344..0x80050354</code>), and the actor fades in standing. A recording holds the kneel for 116 vsyncs after the revive.</p>

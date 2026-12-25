@@ -26,11 +26,13 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [A battle target surface's replay](#a-battle-target-surfaces-replay)
 - [Effect-script frame at a loop end](#effect-script-frame-at-a-loop-end)
 - [Walk ring at the end of an approach](#walk-ring-at-the-end-of-an-approach)
+- [The end-of-action HP wait in normal play](#the-end-of-action-hp-wait-in-normal-play)
 
 ## Threads
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
+| Can the end-of-action HP wait (state `0x51`) hang in normal play? | resolved (yes: the Point Card on a living party member) | `disassembly` + `capture` | The card's discharge (`0x8004209C`) writes live HP with no readout seed, the one such writer that can name a party seat. A pad-only run on an unpoked retail state parks for the rest of the recording; the same card on a monster passes in `81` vsyncs. [Write-up](#the-end-of-action-hp-wait-in-normal-play) |
 | Does the action SM's idle request restart a body's idle? | resolved (no: setup seats the phase, and the request keeps the loop) | `disassembly` + `capture` | `FUN_801D5854` writes no anim field, and battle setup seats clip `0` at `(rand() % frames) << 4` (`0x80051574`), so a request keeps the seated loop. [Write-up](#the-action-sms-idle-request-keeps-a-playing-idle) |
 | Why does `battle_geremi_ogre_strike`'s replay reach its gate on the idle? | resolved (it reaches it on the walk; the film's residue was two harness seats) | `capture` | The replay gates on the walk (clip `1`). Unseated, the film's Ogre walks from cursor `72` where the state holds `96` and the replay's pick swings `09` where retail's queue holds `07 07`; the film driver seats the state's own cursor and queue at the gate, and every segment runs retail's length (`.983`; `battle_korb2_medusa_strike` `.959`). No rule changes. [cast-sequence oracle](../../../tooling/cast-sequence-oracle.md#a-monsters-physical-attack) |
 | What does a four-slot event list read? | resolved (a byte the fight's heap placement picks, which the disc decides) | `disassembly` + `capture` | The tick reads `entry[0x10 + ((entry + 0x13) & 0xFF)]` in RAM, and the block address follows a rule: ids load upward (`0x800543EC..0x800549F0`), each block takes `block[+0x08]` bytes (`0x80054668`) from the top of the free node, and the first ends at `0x800B9A50` with one member seated, `0xA8` lower per further member. The `+0x88` relocation (`0x8005473C`) puts `0x80` under `k = 0x1A`. 145 placements and 22 reads in 86 retail states match ([monster-animation.md](../../../formats/monster-animation.md#event-frame-list-entry-0x100x13)). |
@@ -506,3 +508,45 @@ the arrival pass and holds the capture's two live rings with or without the snap
 `image` reads `.963`.
 
 Owning pages: [`battle-action.md`](../../../subsystems/battle-action.md#the-per-action-effect-script-fun_801dea50), [`retail-compare.md`](../../../tooling/retail-compare/battle-effects.md#a-turning-effect-parts-banks-are-a-clock).
+
+<a id="the-end-of-action-hp-wait-in-normal-play"></a>
+
+### The end-of-action HP wait in normal play
+
+State `0x51` counts down only while `FUN_801E7250` finds a targeted party seat's live HP `+0x14C` level with
+its displayed HP `+0x172`. The displayed value moves only through the accumulator `+0x10`, so the wait hangs
+when a routine changes a party seat's live HP and seeds neither.
+
+**Writers.** A scan of `SCUS_942.54` and PROT entries 0895 to 1000 for stores at those three offsets finds
+each live-HP store with no accumulator store within about fifteen instructions:
+
+| Site | Routine | Can it leave a party seat apart? |
+|---|---|---|
+| `0x8004219C` | Point Card discharge, `FUN_800402F4` class `0x0E` | **yes** |
+| `0x801E75EC`, `0x801E7684` | poison and venom ticks, `FUN_801E752C` | no: each copies live HP into `+0x172` |
+| `0x801EEA2C`, `0x801EEA3C`, PROT 0960 `0x801F80C8` | the commit of a combo's banked total `+0x00` | no: the hits have already credited `+0x10` |
+| `0x80053D94`, `0x8005517C`, `0x801EEE38` | seat setup | no: both fields are written |
+| `0x80046ECC`, `0x8004F398`, `0x8004FBA4`, `0x801E5924` | a fallen member raised from 0 to 1 as the battle ends | no: the battle is over |
+| `0x801E78A0`, PROT 0907 `0x801F7E58`, 0916 `0x801F7E14`, 0931 `0x801F8814`, 0940 `0x801F809C..0x801F816C`, 0957 `0x801F9364`, 0969 `0x801F6AB8` | capture takedown, summon kills, the double's seat, a caster's own death, the evolved form | no: monster seats |
+
+Four summon heals (PROT 0905 `0x801F7D0C`, 0911 `0x801F7B90`, 0919 `0x801F8114`, 0930 `0x801F7A3C`) and the three
+restore arms of `FUN_800402F4` assign the accumulator and so discard a drain in flight. Every other cast module
+adds to it. An assign needs a drain still running when it lands; the Final Heal in state `0x50` is the only one that
+can follow a hit inside one action, and twelve recorded revives all came after the drain had ended. That route
+stays unobserved, and the answer does not rest on it.
+
+**The run.** Scenario `battle_menu_rugi_barra_retail`: a retail executable, a card the party owns and
+`1307371` points earned at shops.
+[`autorun_point_card_ally_pad.lua`](../../../../scripts/pcsx-redux/autorun_point_card_ally_pad.lua)
+writes nothing to guest memory. It opens a Healing Leaf's ally cursor, cancels it, picks the Point Card, presses
+Left once and confirms.
+
+| Target | State `0x51` |
+|---|---|
+| Vahn, the user | parked to the end of the run: live HP `0`, displayed `796`, accumulator `0`, countdown `0x3C` |
+| Noa, one step along the ally cursor | parked to the end of the run: live HP `0`, displayed `1372`, accumulator `0`, countdown `0x3C` |
+| the monster the cursor opens on | leaves after `81` vsyncs, and the next round opens |
+
+**Port.** The enemy-item cursor fix and the battle freeze guard are both on by default, and either one alone lets the
+fight go on. With both off, the retail-faithful setting, the action parks as retail's does
+(`a_point_card_on_an_ally_ends_the_action_with_the_readout_guard`).
