@@ -1102,7 +1102,8 @@ scripts/ci/motion-films.py --selftest
 ```
 
 `--set FILE` runs another film list, to record and score films that are not in the committed set; it
-is refused with `--check`. A film that names a `card=` is recorded against a copy of that library
+is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt) lists the
+epilogue and the credits' vignettes for it. A film that names a `card=` is recorded against a copy of that library
 card, so a film may write a save.
 
 Recordings are kept in `captures/film-retail/motion/<name>/`. The engine needs a build with the

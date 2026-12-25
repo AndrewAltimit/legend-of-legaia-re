@@ -225,6 +225,18 @@ pub(crate) fn scripted_shot(world: &World) -> bool {
     crate::camera_view::cutscene_owns_camera(world) || world.scripted_shot_holds_camera()
 }
 
+/// Whether a script holds a player who is seated in the scene. It holds the
+/// follow camera with him, so the focus stands where the last free pass left
+/// it, wherever the record moves him.
+fn script_holds_seated_player(world: &World) -> bool {
+    use legaia_engine_field::camera::CameraWorld;
+    let seated = world
+        .player_actor_slot
+        .and_then(|s| world.actors.get(usize::from(s)))
+        .is_some_and(|a| a.active);
+    seated && CameraWorld::field_player_movement_locked(world)
+}
+
 /// The field ground's depth rule for this frame, the word both play hosts
 /// stage for their ground shaders (`Renderer::set_field_ground_drop`, the
 /// play page's `setGroundDrop`): `None` keeps retail's ordering-table
@@ -349,6 +361,9 @@ pub fn field_prim_link_order_under(
 ///   `(33, 0)..(73, 67)` latched at the player's tile) and retail holds it
 ///   black behind the first lines of the crawl; drawn whole, the shot showed
 ///   pack mesh `37`'s panels at the map's far side as the fade lifted.
+///   So does a record that has moved the player and staged no shot yet:
+///   `edbylon` `P2[19]` puts him on his mark, waits `30` frames, and retail
+///   stays black until its first `45`.
 ///
 /// A cutscene shot crops too, as retail's does: the cell emitters and the
 /// actor cull read the same scratchpad window and camera globals whatever owns
@@ -400,7 +415,8 @@ fn field_cells_grown_by(
         view.focus_stored[0].wrapping_neg() >> 7,
         view.focus_stored[1].wrapping_neg() >> 7,
     );
-    if (tx < r0 || tx >= r2 || tz < r1 || tz >= r3) && !scripted_shot(world) {
+    let held = scripted_shot(world) || script_holds_seated_player(world);
+    if (tx < r0 || tx >= r2 || tz < r1 || tz >= r3) && !held {
         return None;
     }
     let cells_of =
@@ -887,6 +903,17 @@ mod tests {
             ..town01()
         });
         assert!(field_view_cells(&world, retail).is_none());
+        // Unless a script holds a seated player: the focus is where retail's
+        // stands too, and the window shares no cell with the box.
+        world.player_actor_slot = Some(0);
+        world.actors[0].active = true;
+        assert!(field_view_cells(&world, retail).is_none());
+        world.actors[0].move_state.flags |= 0x0008_0000;
+        let empty = field_view_cells(&world, retail).expect("the crop holds");
+        for (col, row) in (0..128).flat_map(|c| (0..128).map(move |r| (c, r))) {
+            assert!(!empty.decoration_visible(col, row, 6), "({col}, {row})");
+        }
+        world.actors[0].move_state.flags = 0;
         world.npcs.cull_view = Some(town01());
         world.toggles.view_window_crop = false;
         assert!(field_view_cells(&world, retail).is_none());

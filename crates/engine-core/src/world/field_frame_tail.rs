@@ -146,9 +146,11 @@ impl World {
         let copied = self.apply_vram_rect_copies(vram, back_buffer);
         // A film's strips stand where its state held them, ahead of the
         // rotates this pass owes.
-        for ((x, y, w, _), texels) in std::mem::take(&mut self.ambient.strip_seed) {
-            crate::world::ambient::write_rect(vram, x, y, w, &texels);
+        let strips = std::mem::take(&mut self.ambient.strip_seed);
+        for ((x, y, w, _), texels) in &strips {
+            crate::world::ambient::write_rect(vram, *x, *y, *w, texels);
         }
+        let landed = !strips.is_empty();
         let ambient = self.step_ambient_fx(vram);
         let clut = self.step_clut_fx(vram);
         let seeded = self.apply_vram_rect_seed(vram);
@@ -156,7 +158,7 @@ impl World {
         let materials = self.step_expansion_materials(vram);
         // A seated Grid Duel's card page (no-op without one).
         let duel = self.step_duel_card_page(vram);
-        reloaded | moved | copied | ambient | clut | seeded | materials | duel
+        reloaded | moved | copied | landed | ambient | clut | seeded | materials | duel
     }
 
     /// Whether the field-NPC clip players advance this tick: only while the

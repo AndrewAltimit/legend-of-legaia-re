@@ -181,6 +181,7 @@ impl FilmWindow {
         // What the window raised on the launch's session.
         session.set_host_drains_queues(true);
         session.set_host_owns_pause_menu(true);
+        session.host.world.enable_frame_grab(true);
         std::fs::create_dir_all(&out)?;
         let file = |name: &str| -> Result<_> {
             Ok(std::io::BufWriter::new(std::fs::File::create(
@@ -289,6 +290,21 @@ impl FilmWindow {
                     let world = &mut session.host.world;
                     let step = u32::from(world.clock.frame_step.max(1));
                     world.seat_play_clock(f.1.play_word.wrapping_sub(step));
+                    // An ending vignette's photo was grabbed by a record
+                    // ahead of the one the state stands in. The panel shows
+                    // the state's own texels, and a grab the seed's replay
+                    // queued, which no host has drained, would write the
+                    // window's first frame over them.
+                    // The credit lines' clocks are their spawns' history.
+                    world.presentation.fx.seat_sprites(&f.1.sprite_seats);
+                    if f.1.panel.is_some() {
+                        world.presentation.fx.panel = f.1.panel;
+                        world.ambient.vram_rect_copies.clear();
+                        world
+                            .ambient
+                            .strip_seed
+                            .extend(f.1.panel_rects.iter().cloned());
+                    }
                     d
                 });
                 drive.before_tick(session, menu, self.t, self.pager)

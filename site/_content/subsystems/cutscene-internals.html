@@ -122,6 +122,7 @@
   <p>The engine opens its first tick with that slice, ahead of a record installed at scene entry, and then runs the frame's own system pass, the script's second, as retail's first frame does.</p>
   <p>With the retail load times on, the slice runs inside the load. The init then reads the track it named and the side-band bank, 55 vsyncs each, so the new scene's music starts 55 vsyncs before its first frame, while the screen is still black.</p>
   <p>A shot crops by the region box that its record's player moves latched, even when it aims outside it. Retail's first opening shot (<code>opdeene</code> <code>P2[18]</code>, focus tile <code>(84, 95)</code>) looks past the box <code>(33, 0)..(73, 67)</code>, so nothing is drawn behind the first lines of the crawl until the next shot re-aims at the player. The engine holds the same black frame and does not draw the map's far side.</p>
+  <p>An ending vignette is black until its first shot. Its record moves the player to his mark on its first slice, after the player tick has eased the camera, and holds him from then on. The focus stays where the arrival left it while the region box is latched at the mark, so the view window reaches no cell of the box. <code>edbylon</code> <code>P2[19]</code> waits 30 frames this way.</p>
   <table class="layout">
     <thead><tr><th>Field</th><th>Size</th><th>Meaning</th></tr></thead>
     <tbody>

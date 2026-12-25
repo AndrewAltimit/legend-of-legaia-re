@@ -226,8 +226,13 @@ impl Camera {
         let at_tick = world.player_pos_at_player_tick();
         let spawn_frame = self.walk_on_spawn_frame(world);
         self.zone.prev_timeline = world.cutscene_timeline_active();
-        // The pass reads the player as the tick left him.
-        self.zone.spawn_pass_player = at_tick.filter(|_| spawn_frame);
+        // The pass reads the player as the tick left him, also where a record
+        // the scene's script spawned took him in a slice behind the tick:
+        // each ending vignette's record (`edbylon` `P2[19]`) moves the player
+        // to his mark on its first slice and leaves the arrival's focus alone.
+        let taken_behind_tick =
+            world.field_player_movement_locked() && !world.field_player_locked_at_walk_gate();
+        self.zone.spawn_pass_player = at_tick.filter(|_| spawn_frame || taken_behind_tick);
         let scripted = gliding || self.script_owns_focus || (timeline && !spawn_frame);
         // A player arc whose release watcher runs the follow camera
         // (`FUN_801D5D60` calling `FUN_801DB510(player)` + `FUN_801DAA50`

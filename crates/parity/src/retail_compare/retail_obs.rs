@@ -577,6 +577,8 @@ pub struct RetailObs {
     /// child as `LEGAIA_SEAT_PANEL`; the texels it shows ride the
     /// `LEGAIA_SEAT_VRAM_RECTS` file beside the scroller rects.
     pub panel: Option<legaia_engine_effects::screen_fx::PanelWidget>,
+    /// The texels [`Self::panel`] samples, by rect.
+    pub panel_rects: Vec<SeededVramRect>,
     /// The scene's live scripted grade ([`retail_scene_grade`]), handed to
     /// the image child as `LEGAIA_SEAT_GRADE`, its clock taken back by the
     /// display lag.
@@ -991,6 +993,7 @@ impl RetailObs {
             },
             cue_clut_source: None,
             panel: None,
+            panel_rects: Vec::new(),
             sprite_widgets: false,
             sprite_seats: Vec::new(),
             grade: matches!(class, StateClass::Field)
@@ -1663,7 +1666,8 @@ impl RetailObs {
             self.sprite_widgets = retail_has_sprite_widget(ram);
             self.sprite_seats = retail_sprite_seats(ram);
             if let Some(p) = self.panel {
-                self.scroll_rects.extend(panel_source_rects(&p, v));
+                self.panel_rects = panel_source_rects(&p, v);
+                self.scroll_rects.extend(self.panel_rects.iter().cloned());
             }
             // The flipbooks' targets, on the row the displayed frame sampled.
             self.scroll_rects.extend(retail_flipbook_rects(ram, v));

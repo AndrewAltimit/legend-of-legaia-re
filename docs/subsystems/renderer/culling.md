@@ -28,6 +28,11 @@ scale; under the drag / tilt / zoom knobs or `F3` the map is drawn whole and
 the actor cull goes off with the crop
 ([engine.md](../engine/fidelity.md#the-visible-tile-crop-follows-the-framing)).
 
+With a free player, a camera focus outside the latched region box turns the crop off and the map is
+drawn whole. Under a scripted shot, or while a script holds the player, the crop stays on and may
+leave nothing to draw, as in retail
+([camera before the first shot](../cutscene/timeline-port.md#camera-before-the-first-shot)).
+
 <a id="the-clip-volume-holds-the-whole-scene"></a>
 
 ## Clip volume

@@ -330,6 +330,23 @@ sits in the mode-`0x02` scene init between two vignettes with the bit clear and 
 The engine's helper pad lock reproduces this, and the chapter-1 ladder's ending scenes score no
 walk rung for that reason.
 
+### Camera before the first shot
+
+A vignette's record moves the player to his mark on its first slice, then waits before its first
+Configure. The player tick, which eases the follow camera, runs ahead of the record on that frame
+and is held on every later one. The camera focus therefore stays where the arrival left it, while
+the move has already latched the region box at the mark. If the view window around that focus shares
+no cell with the box, no map cell is drawn and the wait is black. The port reproduces both parts:
+
+- The follow camera reads the player as the tick left him when a script takes him later in the
+  frame (`taken_behind_tick` in [`camera/tick.rs`](../../../crates/engine-field/src/camera/tick.rs)).
+- The [tile crop](../renderer/culling.md#visible-tile-crop-and-framing) holds with a focus outside
+  the box while a script holds the player.
+
+Example: `edbylon` `P2[19]` moves the player to tile `(94, 43)` and waits `30` frames. A PCSX-Redux
+film holds the focus at `(-14208, -13568)` for the whole wait, with the box `(77, 34)..(104, 50)`,
+and shows black. Evidence: capture. `ending_vignette_arrival_focus_disc.rs` tests it.
+
 ## Tests
 
 Disc-gated: `opening_full_chain_e2e.rs` (the whole zero-input chain to `town01` name entry, each
