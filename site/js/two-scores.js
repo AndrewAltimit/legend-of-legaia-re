@@ -62,7 +62,7 @@
       const r = compare(dx);
       fig.querySelector('[data-px="port"]').innerHTML = r.port;
       fig.querySelector('[data-px="off"]').innerHTML = r.off;
-      const text = dx === 0 ? 'in place' : dx === 1 ? '1 pixel' : `${dx} pixels`;
+      const text = dx === 0 ? '0 pixels' : dx === 1 ? '1 pixel' : `${dx} pixels`;
       fig.querySelector('[data-out="shift"]').textContent = text;
       slider.setAttribute('aria-valuetext', text);
       for (const k of ['image', 'exact']) {

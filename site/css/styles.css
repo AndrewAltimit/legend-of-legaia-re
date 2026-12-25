@@ -4962,6 +4962,9 @@ figure.diagram:has(:is(.fig-flow, .fig-rows, .fig-table, .fig-levels)) { contain
 }
 .fig-flow > li + .fig-split > .fig-sides > li::before { left: calc(-1px - var(--gap) / 2); border-left-width: 1.5px; }
 .fig-flow > .fig-split:not(:last-child) > ul > li::after { right: calc(-1px - var(--gap) / 2); width: calc(var(--gap) / 2); border-right-width: 1.5px; }
+/* A lane has no border of its own, so its bracket starts one pixel further out. */
+.fig-flow > li + .fig-split > .fig-sides > .fig-lane::before { left: calc(0px - var(--gap) / 2); }
+.fig-flow > .fig-split:not(:last-child) > ul > .fig-lane::after { right: calc(0px - var(--gap) / 2); }
 .fig-flow .fig-split > .fig-sides > li:first-child::before, .fig-flow .fig-split > .fig-sides > li:first-child::after { top: calc(50% - 0.75px); background-position: top; }
 .fig-flow .fig-split > .fig-sides > li:last-child::before, .fig-flow .fig-split > .fig-sides > li:last-child::after { bottom: calc(50% - 0.75px); background-position: bottom; }
 
@@ -5066,7 +5069,8 @@ figure.diagram .fig-table td.is-warn { background: var(--warn-soft); border-colo
   .fig-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   figure.diagram .fig-table tr { display: block; margin: 0 0 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; overflow: hidden; background: var(--dg-surface); }
   figure.diagram .fig-table tr:last-child { margin-bottom: 0; }
-  figure.diagram .fig-table :is(th, td) { display: block; width: auto; border: 0; border-radius: 0; }
+  figure.diagram .fig-table tbody th { width: auto; }
+  figure.diagram .fig-table :is(th, td) { display: block; border: 0; border-radius: 0; }
   figure.diagram .fig-table td { border-top: 1px solid var(--border); }
   .fig-table td[data-label]::before { content: attr(data-label); display: block; margin: 0; color: var(--dg-ink-dim); font-family: var(--font-body); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
   .fig-levels { gap: 0.9rem; }
