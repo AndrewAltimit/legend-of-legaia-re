@@ -997,6 +997,11 @@ impl World {
         if self.locomotion.walk_regen_window != 0 {
             return;
         }
+        // "No encounters" (`WorldToggles::live_gameplay_loop` down) holds the
+        // roll as it does in the field: a scripted fight still opens.
+        if !self.toggles.live_gameplay_loop {
+            return;
+        }
         // The engaged / dialogue-pacing / warp gates (`0x801DA130..`): the
         // step onto a door, a scripted walk or an open box rolls nothing. A
         // crossing taken on this same pass is still a queued event here: the

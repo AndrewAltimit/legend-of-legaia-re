@@ -115,13 +115,14 @@ pub struct WorldToggles {
     /// round trip: the step-driven random-encounter roll.
     ///
     /// When `false` the Field branch of [`crate::world::World::tick`] runs the field VM +
-    /// locomotion but never rolls an encounter. When `true` it also drives
+    /// locomotion but never rolls an encounter, and neither does the overworld's region
+    /// reader. When `true` it also drives
     /// [`crate::world::World::live_field_tick`] - per-step roll, transition countdown, and
     /// the automatic `Field -> Battle` flip resolving a real formation.
     ///
     /// The **battle side is not gated by this flag.** Once the world is in
     /// [`legaia_engine_mode::mode::SceneMode::Battle`] - however it got there: this roll, a field
-    /// carrier's scripted `3E FF` fight, a world-map region encounter, or a
+    /// carrier's scripted `3E FF` fight, a world-map entity's contact, or a
     /// direct [`crate::world::World::enter_battle`] - [`crate::world::World::tick`] always drives
     /// [`crate::world::World::live_battle_tick`], because a battle that cannot resolve is a
     /// soft-lock. Retail has no "loop enabled" concept either

@@ -590,6 +590,8 @@ fn a_walked_run_steps_as_the_reader_steps() {
         cpu.mem.wr8(SETTING, 1);
         cpu.mem.wr16(ENTITY + 0x8A, 0);
         let mut world = World::new();
+        // Retail has no switch for its encounters.
+        world.toggles.live_gameplay_loop = true;
         world.mode = if overworld {
             SceneMode::WorldMap
         } else {
