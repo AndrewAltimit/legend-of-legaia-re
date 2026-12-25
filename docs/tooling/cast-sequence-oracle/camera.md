@@ -105,7 +105,7 @@ recorder set the ones below. All of them are harness seats.
 | The drive | released at the gate (`ScreenshotConfig::battle_drive_released`) | The drive's steer would pin the yaw counter for as long as the state lasts |
 | The acting body's clip and node cursor | the state (`state_opening_cursor`, `LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR`, on the gate's tick) | The capture's clip seeds (`LEGAIA_SEAT_BATTLE_CLIPS`) are for the displayed frame, two passes older than the RAM |
 | The other bodies' cursors | the state (`state_body_cursors`, `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS`, loops only) | as above |
-| Every body pair `+0x3C` / `+0x40` at a cast's begin | the seated poses (`World::refresh_battle_body_pairs_now`) | The separation `FUN_80051078` runs on the pairs in the next pass; pairs decoded from the replay's own keyframes can overlap where retail's do not |
+| Every body pair `+0x3C` / `+0x40` at a cast's begin | the cast begin's kept RAM where the recording has it (`state_body_pairs`), else the seated poses (`World::refresh_battle_body_pairs_now`) | The separation `FUN_80051078` runs on the pairs in the next pass; pairs decoded from the replay's own keyframes can overlap where retail's do not |
 | A monster striker's queue `+0x1DF..` | the state (`state_strike_queue`, the drive's `q` field) | The picker drew those clips before the state was saved |
 | A capture director's saved pairs | the seeded ground (`World::reseat_capture_pins_on_gate`) | Some arms write a saved position back on every pass |
 | The frame-cost ring | the capture (`LEGAIA_BATTLE_COST_RING`) | It sets the frame step after the gate |

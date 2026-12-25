@@ -603,6 +603,17 @@ impl World {
         }
     }
 
+    /// [`Self::seat_battle_body_pairs`] on an image taken ahead of its pass's
+    /// draw, as one kept at a cast's begin is: the bodies that draw takes
+    /// store their pairs again at once, and the rest hold the image's.
+    pub fn seat_battle_body_pairs_ahead_of_draw(
+        &mut self,
+        pairs: &[(usize, i16, i16, Option<i16>)],
+    ) {
+        self.seat_battle_body_pairs(pairs);
+        self.refresh_drawn_battle_body_pairs();
+    }
+
     /// The translations of `slot`'s playing pose, one per stream part - the
     /// object table `ctx+0x6F4` the decode `FUN_8004998C` leaves and the
     /// burning-body emitter draws from. A diagnostic read for the cast

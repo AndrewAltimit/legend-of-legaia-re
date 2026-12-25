@@ -1952,11 +1952,21 @@ impl PlayWindowApp {
             // `(-821, -703)` where the state's reads `(-801, -681)`.
             // The strike band re-derives its pairs off the seated poses above
             // (its attacker re-faces on them every pass), so it keeps those.
+            // A spell film's come off the image at its cast begin, ahead of
+            // that pass's draw: a body the turn's hand-off had just put back
+            // on its seat holds the pair of the draw before there, and this
+            // pass decodes the new one
+            // (`battle_korb2_ghost_knight_strike`'s target, `(-58, -264)` to
+            // `(44, -69)`).
             if seat_now
                 && let Some(pairs) = sc.seat_body_pairs.take()
                 && !(0x14..=0x20).contains(&world.battle_ctx.action_state)
             {
-                world.seat_battle_body_pairs(&pairs);
+                if on_gate {
+                    world.seat_battle_body_pairs(&pairs);
+                } else {
+                    world.seat_battle_body_pairs_ahead_of_draw(&pairs);
+                }
             }
             // ... and the passes behind the gate in the after-image history
             // (`LEGAIA_DIAG_FILM_GHOST_RING`): the film's first ghosts are
