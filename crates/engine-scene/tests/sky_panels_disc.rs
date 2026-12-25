@@ -1,4 +1,5 @@
-//! Disc-gated: which environment meshes a wide view continues as skies.
+//! Disc-gated: which environment meshes a wide view continues as skies, and
+//! which of them a distance preset gives a foot.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,7 +22,7 @@ fn extracted_dir() -> Option<PathBuf> {
 }
 
 #[test]
-fn the_flat_backdrops_under_the_sky_size_are_these() {
+fn the_flat_backdrops_and_the_sky_with_a_foot_are_these() {
     if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
         return;
@@ -44,7 +45,7 @@ fn the_flat_backdrops_under_the_sky_size_are_these() {
     scene_names.sort();
     scene_names.dedup();
 
-    let mut panels = Vec::new();
+    let (mut panels, mut feet) = (Vec::new(), Vec::new());
     for name in &scene_names {
         let Ok(scene) = Scene::load(&index, name) else {
             continue;
@@ -66,7 +67,11 @@ fn the_flat_backdrops_under_the_sky_size_are_these() {
         }
         for (slot, &ti) in env_tmds.iter().enumerate() {
             let (mesh, _) = build_hybrid_env_mesh(&res.tmds[ti], &res.vram);
-            if sky_shell(&mesh).is_some() && !is_sky_mesh(&mesh) {
+            let shell = sky_shell(&mesh);
+            if shell.as_ref().is_some_and(|s| s.foot().is_some()) {
+                feet.push(format!("{name} {slot}"));
+            }
+            if shell.is_some() && !is_sky_mesh(&mesh) {
                 panels.push(format!("{name} {slot}"));
             }
         }
@@ -82,4 +87,6 @@ fn the_flat_backdrops_under_the_sky_size_are_these() {
             "son 57"
         ]
     );
+    // The one dome that goes on below its opaque faces in a blended ring.
+    assert_eq!(feet, ["dohaty 18"]);
 }

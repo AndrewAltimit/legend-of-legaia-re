@@ -275,10 +275,13 @@ Left black are the corners of
 sea ends short of it. Between them the disc draws one more ring: the sky mirrored,
 fading to black, blended over what lies behind. Retail's view hides it behind the
 tower. From the *Far* camera the ring blends over the clear colour and reads as a
-black band along the horizon, so `sky_fill::sky_feet` puts the mirrored dome itself behind the ring, in the level plane the opaque faces end at.
+black band along the horizon, so `sky_fill::sky_feet` puts the mirrored dome itself
+behind the ring, in the level plane the opaque faces end at.
 
 - It draws from a distance preset, at any shape, and never in PSX mode. A shot at
   retail's distance keeps the disc's ring alone, as `korout`'s dark water has it.
+- A dome without a blended ring has no foot. What is dark under it is the scene's own,
+  as the doorway in `ropeway2`'s pyramid is.
 - The eye has to stand above that plane, and the scene has to clear to a dark
   colour. A scene that clears to a sky colour ends its picture in it on purpose.
 

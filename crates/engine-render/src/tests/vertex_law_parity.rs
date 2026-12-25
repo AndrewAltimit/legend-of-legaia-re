@@ -1073,7 +1073,8 @@ fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
     for (far, params, snap, kept) in [
         (4000.0, retail, false, false),
         (4000.0, wide, false, true),
-        (900.0, wide, false, false),
+        (850.0, wide, false, true),
+        (700.0, wide, false, false),
         (4000.0, wide, true, false),
         (4000.0, sky, false, false),
         (9000.0, sky, false, true),

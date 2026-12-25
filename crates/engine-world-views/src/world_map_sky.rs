@@ -62,8 +62,10 @@ mod tests {
 
     #[test]
     fn the_band_follows_the_pulled_back_eye() {
-        let mut world = World::default();
-        world.mode = legaia_engine_mode::mode::SceneMode::WorldMap;
+        let world = World {
+            mode: legaia_engine_mode::mode::SceneMode::WorldMap,
+            ..Default::default()
+        };
         let mut cam = Camera::new();
         cam.globals.0 = [360, 0, 0, -71, 536, 9139, -7616, 0, 0, 368];
         let frame = FieldCameraFrame::Cutscene(legaia_engine_camera::psx_camera::FieldCameraView {

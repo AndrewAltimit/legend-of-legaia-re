@@ -38,7 +38,8 @@ const EDGE_PIECES: usize = 4;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SkyShell {
     tris: Vec<[Vec3; 3]>,
-    /// The lowest `y` (world down) an opaque face reaches.
+    /// The lowest `y` (down) an opaque face reaches, for a shell that goes on
+    /// below it in blended faces.
     rim: Option<f32>,
 }
 
@@ -60,17 +61,30 @@ impl SkyShell {
             .iter()
             .filter_map(|t| Some([at(t[0])?, at(t[1])?, at(t[2])?]))
             .collect();
-        let rim = faces
-            .iter()
-            .flatten()
-            .filter(|&&i| !blended(i as usize))
-            .filter_map(|&i| Some(at(i)?.y))
-            .reduce(f32::max);
+        let lowest = |blend: bool| {
+            (faces.iter().flatten())
+                .filter(|&&i| blended(i as usize) == blend)
+                .filter_map(|&i| Some(at(i)?.y))
+                .reduce(f32::max)
+        };
+        let rim = (lowest(false).zip(lowest(true)))
+            .and_then(|(opaque, blended)| (blended > opaque).then_some(opaque));
         Self { tris, rim }
     }
 
     pub fn is_empty(&self) -> bool {
         self.tris.is_empty()
+    }
+
+    /// Where [`sky_feet`] mirrors this shell, in its own space: a dome's rim,
+    /// `None` for a flat panel or a dome with no blended ring under it.
+    pub fn foot(&self) -> Option<f32> {
+        let corners = self.tris.iter().flatten();
+        let (min, max) = corners.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), &p| {
+            (lo.min(p), hi.max(p))
+        });
+        let span = max - min;
+        self.rim.filter(|_| span.x.min(span.z) >= DOME_SPAN)
     }
 }
 
@@ -134,8 +148,9 @@ pub fn sky_backing(skies: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<
 /// far edge of the sea, with one ring of the mirrored picture, fading out and
 /// blended, under it. Retail's view hides all that behind the tower; from the
 /// *Far* camera the ring blends over the clear
-/// colour and reads as a black band. Nothing for a dome that ends above the
-/// eye, and none for a flat panel.
+/// colour and reads as a black band. Nothing for a dome with no such ring: the
+/// dark under it is the scene's own (the doorway of `ropeway2`'s pyramid).
+/// Nothing either for one that ends above the eye, or for a flat panel.
 pub fn sky_feet(domes: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<SkyCopy> {
     let Some(eye) = Eye::of(clip) else {
         return Vec::new();
@@ -144,15 +159,10 @@ pub fn sky_feet(domes: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<Sky
         .iter()
         .enumerate()
         .filter_map(|(sky, (shell, model))| {
-            let corners = shell.tris.iter().flatten();
-            let (min, max) = corners.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), &p| {
-                (lo.min(p), hi.max(p))
-            });
-            let span = max - min;
             // In the mesh's own space, where `y` points down whichever way the
             // host's world does.
-            let rim = shell.rim?;
-            if span.x.min(span.z) < DOME_SPAN || model.inverse().transform_point3(eye.at).y >= rim {
+            let rim = shell.foot()?;
+            if model.inverse().transform_point3(eye.at).y >= rim {
                 return None;
             }
             let rim = model.transform_point3(Vec3::new(0.0, rim, 0.0)).y;
@@ -604,12 +614,9 @@ mod tests {
             assert_eq!(top.y * sign, 3000.0);
             assert!(sky_feet(&[(&shell, model)], &clip(700.0), 2).is_empty());
         }
-        let flat = SkyShell::new(
-            &[[-2000.0, 0.0, 0.0], [2000.0, 0.0, 0.0], [0.0, -3000.0, 0.0]],
-            &[0, 1, 2],
-        );
         let above = clip(Vec3::new(0.0, -700.0, 4000.0), Vec3::ZERO, 1.3);
-        assert!(sky_feet(&[(&flat, id)], &above, 2).is_empty());
+        let opaque = SkyShell::new(&pos, &idx);
+        assert!(sky_feet(&[(&opaque, id)], &above, 2).is_empty(), "no ring");
         assert!(sky_feet_due(1.35, [10, 12, 18]));
         assert!(!sky_feet_due(1.0, [0; 3]));
         assert!(!sky_feet_due(1.35, [60, 56, 120]));
