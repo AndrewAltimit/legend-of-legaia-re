@@ -267,6 +267,50 @@ fn the_sell_list_installs_the_stepper_bounded_by_the_staged_stack() {
     assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
 }
 
+/// A row with no price is dim and cannot be sold: the list kernel buzzes and
+/// hands no pick back (`0x80032D0C`), so no stepper opens and the bag keeps
+/// the item. A story item sold for nothing would leave the run stuck.
+#[test]
+fn an_item_without_a_price_is_refused_at_the_sell_list() {
+    const ROD: u8 = 0xF5;
+    let mut world = world_with_gold(0);
+    world.party.inventory.insert(POTION, 4);
+    world.party.inventory.insert(ROD, 1);
+    let mut prices = [0u16; 256];
+    prices[usize::from(POTION)] = PRICE as u16;
+    world.shops.item_shop_data =
+        Some(legaia_engine_menus::shop_catalog::ShopItemData::from_prices(prices));
+    // A blank executable: its item tables read as zeros, no effect anywhere.
+    let mut exe = vec![0u8; 0x800 + 0x7_0000];
+    exe[..8].copy_from_slice(b"PS-X EXE");
+    exe[0x18..0x1C].copy_from_slice(&0x8001_0000u32.to_le_bytes());
+    exe[0x1C..0x20].copy_from_slice(&0x7_0000u32.to_le_bytes());
+    world.tables.item_effects = legaia_game_tables::item_effect::ItemEffectTable::from_scus(&exe);
+    let mut runtime = MenuRuntime::new("/tmp/legaia-w4a");
+    runtime.open_shop_menu(shop());
+    stand_open(&mut runtime, &mut world);
+    runtime.tick(&mut world, down());
+    runtime.tick(&mut world, cross());
+    idle_until(&mut runtime, &mut world, MenuState::ShopSell);
+    let _ = runtime.take_ui_cue();
+    runtime.tick(&mut world, down());
+    let rows = MenuRuntime::sell_list_rows(&world);
+    assert!(rows[1].dim && rows[1].id == ROD);
+    let _ = runtime.take_ui_cue();
+    runtime.tick(&mut world, cross());
+    assert_eq!(
+        runtime.take_ui_cue(),
+        Some(legaia_engine_menus::shop_cues::SHOP_REFUSAL_CUE)
+    );
+    for _ in 0..30 {
+        runtime.tick(&mut world, MenuInput::default());
+        assert!(runtime.quantity_view().is_none());
+    }
+    assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
+    assert_eq!(runtime.ctx.cursor, 1, "the hand stays on the row");
+    assert_eq!(world.party.inventory.get(&ROD).copied(), Some(1));
+}
+
 /// The kind-4 list keeps its selection behind the stepper: after a sale the
 /// hand is back on the row it sold from, not on row 0 - and when the sale
 /// emptied the last row, on the new last row.

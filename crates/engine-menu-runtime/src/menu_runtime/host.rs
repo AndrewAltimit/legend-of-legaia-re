@@ -181,6 +181,13 @@ impl MenuRuntimeHost<'_> {
         }
     }
 
+    /// Whether row `slot` of the sell list is one retail cannot sell.
+    fn sell_row_refused(&self, slot: u8) -> bool {
+        MenuRuntime::sell_list_rows(self.world)
+            .get(usize::from(slot))
+            .is_some_and(|r| r.dim)
+    }
+
     /// `ShopSell` commit: select the picked bag item for sale against the
     /// id-sorted inventory snapshot.
     fn commit_shop_sell(&mut self, slot: u8) {
@@ -357,6 +364,9 @@ impl<'a> MenuHost for MenuRuntimeHost<'a> {
                 Some(BuyListRoute::ModeSelect) => Some(MenuState::ShopMenu),
                 _ => None,
             },
+            // The list kernel buzzes on a dim row and hands no pick back
+            // (`0x80032D0C`), so an item without a price is never sold.
+            MenuState::ShopSell if self.sell_row_refused(slot) => Some(MenuState::ShopSell),
             _ => None,
         }
     }
@@ -412,6 +422,10 @@ impl<'a> MenuHost for MenuRuntimeHost<'a> {
                     }
                 }
             },
+            MenuState::ShopSell if self.sell_row_refused(slot) => {
+                *self.refused = true;
+                *self.stay_cursor = Some(slot);
+            }
             MenuState::ShopSell => self.commit_shop_sell(slot),
             MenuState::ShopQuantity => {
                 if let Some(session) = self.shop_session.as_mut() {

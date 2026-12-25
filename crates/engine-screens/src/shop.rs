@@ -122,16 +122,25 @@ pub fn menu_name_escape(world: &World) -> impl Fn(u8, u8) -> Option<String> + '_
 /// for undescribed equipment, its slot template - with its icon and name
 /// escapes, then equipment's stat line one row down.
 pub fn item_detail_draws(inputs: &ScreenInputs<'_>, pen: (i32, i32), id: u8) -> Vec<TextDraw> {
+    let text = inputs.world.menu.text.as_ref();
+    let passive = text.and_then(|t| t.item_passive_text(id)).is_some();
+    detail_line_draws(inputs, pen, id, passive)
+}
+
+/// The item-detail printer `FUN_800337B0` at `pen`; `plain` prints the
+/// description word alone, as a build without the printer's tables does.
+fn detail_line_draws(
+    inputs: &ScreenInputs<'_>,
+    pen: (i32, i32),
+    id: u8,
+    plain: bool,
+) -> Vec<TextDraw> {
     use legaia_engine_menus::shop::{DETAIL_STAT_DY, expand_name_escapes_bytes, item_detail_line};
     let world = inputs.world;
     let font = inputs.font;
     let mut out = Vec::new();
     let text = world.menu.text.as_ref();
-    let passive = text.and_then(|t| t.item_passive_text(id));
-    let Some(tables) = text
-        .and_then(|t| t.item_detail.as_ref())
-        .filter(|_| passive.is_none())
-    else {
+    let Some(tables) = text.and_then(|t| t.item_detail.as_ref()).filter(|_| !plain) else {
         let desc = shop_item_description(world, id);
         if !desc.is_empty() {
             out.extend(
@@ -463,10 +472,16 @@ pub fn sell_detail_window_draws(
             ),
         );
     };
-    let desc = shop_item_description(world, id);
-    if !desc.is_empty() {
-        broken(&mut out, &desc, panel.desc_pen, ui::MENU_TEXT_WHITE);
-    }
+    // The description goes through the detail printer whatever the item is:
+    // the passive has its own box below, and equipment prints who it fits
+    // and its best stat.
+    let (dx, dy) = panel.desc_pen;
+    out.extend(detail_line_draws(
+        inputs,
+        (i32::from(dx), i32::from(dy)),
+        id,
+        false,
+    ));
     match panel.sell {
         Some(row) => {
             text(
