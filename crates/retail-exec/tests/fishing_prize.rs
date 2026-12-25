@@ -538,9 +538,19 @@ fn the_exchange_picker_and_confirm_step_and_draw_as_retail_does() {
             ex.rows[row]
         );
         assert_eq!(retail, port, "{at}");
-        // The list's draw, after its own cursor step.
-        if screen == PrizeScreen::List {
-            let l = ex.list_draw(true, points, |r| ex.is_available(r, points, own, mask));
+        // The list's draw, after its own cursor step: live on its own screen,
+        // and under the picker and the confirm (`a0 = 0`, `0x801D0070`) with
+        // no cursor, over the pool and the mask the confirm's grant left.
+        let dialog = drawn.borrow().clone();
+        let live = screen == PrizeScreen::List;
+        if !live {
+            *drawn.borrow_mut() = Drawn::default();
+            assert_eq!(s.cpu.call(LIST, &[0]), Stop::Returned);
+        }
+        {
+            let l = ex.list_draw(live, retail.7, |r| {
+                ex.is_available(r, retail.7, own, retail.8)
+            });
             let got = drawn.borrow().clone();
             let mut want_texts: Vec<(u32, i32, i32)> = l
                 .rows
@@ -617,7 +627,7 @@ fn the_exchange_picker_and_confirm_step_and_draw_as_retail_does() {
             };
             // The picker under the confirm draws after the confirm's grant.
             let d = ex.dialog_draw(&shown, retail.7, own, retail.8);
-            let got = drawn.borrow().clone();
+            let got = &dialog;
             let mut want_texts: Vec<(u32, i32, i32)> = d
                 .texts
                 .iter()

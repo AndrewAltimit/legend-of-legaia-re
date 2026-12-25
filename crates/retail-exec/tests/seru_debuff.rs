@@ -1,6 +1,7 @@
 //! The Seru side-effect stager `FUN_801F3D3C` against
 //! `World::stage_seru_side_effect`, in random encounters and scripted fights,
-//! over single, group and party targets, then the finisher's stat switch.
+//! over single, group and party targets. The finisher's stat switch, which
+//! spends the staged percentage, runs in `finisher`.
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_battle::monster_catalog::MonsterDef;

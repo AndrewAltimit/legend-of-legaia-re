@@ -5,8 +5,9 @@
 //! cap), the Stone nullify, the Spirit fill `spirit_gauge_fill`, the
 //! wakes-when-hit strip `DAMAGE_CLEARS` and the rumble writes
 //! `FINISHER_PARTY_STRUCK` / `FINISHER_MONSTER_STRUCK` (`World::finisher_struck`),
-//! and the summon body's spell-XP accrual `summon_spell_xp_gain` into the
-//! caster's record.
+//! the summon body's spell-XP accrual `summon_spell_xp_gain` into the caster's
+//! record, and its per-element stat switch (`0x801DE60C..0x801DE8EC`)
+//! `seru_side_effect::apply_hit` at every staged percentage.
 //!
 //! Every attacker and defender seat (the summon body `7` included), both
 //! resist words, the bypass flag, guards, both halves, rolls from equal to
@@ -17,16 +18,17 @@
 //! The readout arm (the popup accumulator `_DAT_8007BD14`, the multi-cast
 //! window) is the HUD model's in the port and has its own comparison, against
 //! `BattleHud`; the value run keeps it shut: the target byte is never `9`,
-//! and a lone target's arm is gated off. The summon's
-//! element debuff switch is kept shut with summon element `7`.
+//! and a lone target's arm is gated off.
 
 use crate::common::{Rng, diff_offsets, disc, scus_cpu};
 use legaia_engine_battle_vm::battle_formulas::{
     DamageFinish, DefenderResist, damage_finish_net, spirit_gauge_fill, summon_spell_xp_gain,
 };
+use legaia_engine_battle_vm::seru_side_effect::{TargetStats, apply_hit};
 use legaia_engine_battle_vm::status_effects::display_flags;
 use legaia_engine_system::rumble::battle_writes;
 use legaia_game_tables::element_affinity::ElementAffinity;
+use legaia_game_tables::seru_side_effect::SideEffectKind;
 use psx_retail_exec::{Stop, V0};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -59,6 +61,41 @@ const RUMBLE: [u32; 5] = [
     0x8007_BD34,
 ];
 
+/// The percentage the Seru side-effect stager leaves for the stat switch.
+const STAGED_PCT: u32 = 0x801F_6960;
+
+/// The port's stat switch over an actor record's halfwords.
+fn shave_stats(actor: &mut [u8], kind: SideEffectKind, pct: u8) {
+    let get = |a: &[u8], o: usize| u16::from_le_bytes([a[o], a[o + 1]]);
+    let pair = |a: &[u8], o: usize| (get(a, o), get(a, o + 2));
+    let mut s = TargetStats {
+        mp: get(actor, 0x150),
+        agl_base: get(actor, 0x156),
+        atk: pair(actor, 0x158),
+        udf: pair(actor, 0x15C),
+        ldf: pair(actor, 0x160),
+        spd: pair(actor, 0x164),
+        int: pair(actor, 0x168),
+    };
+    apply_hit(kind, pct, &mut s);
+    for (o, v) in [
+        (0x150, s.mp),
+        (0x156, s.agl_base),
+        (0x158, s.atk.0),
+        (0x15A, s.atk.1),
+        (0x15C, s.udf.0),
+        (0x15E, s.udf.1),
+        (0x160, s.ldf.0),
+        (0x162, s.ldf.1),
+        (0x164, s.spd.0),
+        (0x166, s.spd.1),
+        (0x168, s.int.0),
+        (0x16A, s.int.1),
+    ] {
+        actor[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    }
+}
+
 #[test]
 fn the_finisher_lands_what_the_port_lands() {
     differential!(prot(898, FINISHER));
@@ -90,6 +127,7 @@ fn the_finisher_lands_what_the_port_lands() {
     let mut rng = Rng(0x4649_4E49);
     let (mut floors, mut aliases, mut stones, mut capped, mut xp_banks) = (0, 0, 0, 0, 0);
     let mut wraps = 0;
+    let mut debuffs = [0u32; 8];
     for n in 0..40_000 {
         let attacker = match rng.below(4) {
             0 => 7,
@@ -115,7 +153,7 @@ fn the_finisher_lands_what_the_port_lands() {
             _ => rng.below(0x1000),
         };
         let atk_roll = def_roll + over;
-        let element = if attacker == 7 { 7 } else { rng.below(8) as u8 };
+        let element = rng.below(8) as u8;
         // The seats.
         let mut actors: Vec<Vec<u8>> = (0..8)
             .map(|_| (0..ACTOR_LEN).map(|_| rng.next() as u8).collect())
@@ -189,6 +227,8 @@ fn the_finisher_lands_what_the_port_lands() {
         cpu.mem.wr32(ROLLS, atk_roll);
         cpu.mem.wr32(ROLLS + 4, def_roll);
         cpu.mem.wr32(STACK_TOP + 0x10, u32::from(bypass));
+        let staged = [0u8, 5, 10, 15, 20, rng.below(101) as u8][rng.below(6) as usize];
+        cpu.mem.wr32(STAGED_PCT, u32::from(staged));
         let r = rng.below(0x8000);
         draw.set(r);
         draws.set(0);
@@ -257,6 +297,12 @@ fn the_finisher_lands_what_the_port_lands() {
         let mut want_def = actors[usize::from(defender)].clone();
         want_def[0x170..0x172].copy_from_slice(&want_spirit.to_le_bytes());
         want_def[0x16E..0x170].copy_from_slice(&want_status.to_le_bytes());
+        // The summon's stat switch, past the special battle's return.
+        if attacker == 7 && !special {
+            let before = want_def.clone();
+            shave_stats(&mut want_def, SideEffectKind::for_element(element), staged);
+            debuffs[usize::from(element)] += u32::from(before != want_def);
+        }
         let got = cpu
             .mem
             .read(ACTOR + u32::from(defender) * ACTOR_LEN as u32, ACTOR_LEN);
@@ -321,6 +367,15 @@ fn the_finisher_lands_what_the_port_lands() {
     );
     assert!(floors > 1000 && aliases > 100 && stones > 1000 && capped > 100 && xp_banks > 500);
     assert!(wraps > 10, "the gauge wrap was reached");
+    // Light (5) stages a cure class, not a percentage off a stat, and there is
+    // no arm for the neutral element.
+    assert!(
+        debuffs
+            .iter()
+            .enumerate()
+            .all(|(e, &n)| if e == 5 || e == 7 { n == 0 } else { n > 300 }),
+        "{debuffs:?}"
+    );
 }
 
 /// The finisher's readout arm: under target byte `9` each seat on the cast's

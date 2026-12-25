@@ -596,19 +596,18 @@ impl World {
                 ScriptActorRef::Npc(slot) => {
                     self.npcs.positions.insert(slot, (x, z));
                     self.script_actors.npc_heights.insert(slot, (x, z, y));
-                    // A parent that is not the player also takes `-y` into
-                    // its held height `+0x8E`, every flight frame and on the
-                    // landing (`0x801D5CB0..0x801D5CBC`, `0x801D5D40..
-                    // 0x801D5D4C`), so a placement on the held-height arm
-                    // (`+0x10 & 0x20000000`) stays where the arc put it.
-                    let held = y.wrapping_neg();
+                    // A placement on the held-height arm (`+0x10 &
+                    // 0x20000000`) stays where the arc put it.
+                    let held = tick.held_height(false);
                     for ch in self
                         .field_vm
                         .channels
                         .iter_mut()
                         .filter(|c| !c.object_bind && c.placement_index == usize::from(slot))
                     {
-                        ch.ctx.field_8e = held;
+                        if let Some(held) = held {
+                            ch.ctx.field_8e = held;
+                        }
                         ch.ctx.world_y = y as u16;
                     }
                 }
