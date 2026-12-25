@@ -1440,6 +1440,16 @@ const TIED_SHEET_SHARE: f32 = 1.0 / 1024.0;
 /// The most steps [`order_tied_sheets`] gives one sheet.
 const TIED_SHEET_STEPS: u32 = 16;
 
+/// [`TIED_SHEET_SHARE`] at depth `z`, or eight steps of the depth buffer where
+/// those are wider. A clean frame's depth is `1 - near / z` in an `f32`, whose
+/// steps just under `1` are `2^-24`: at `32768`, where Iota's vortex stands,
+/// one is 16 units of depth, and a share of `1/1024` is two of them.
+fn tied_sheet_share(z: f32) -> f32 {
+    const DEPTH_STEP: f32 = 1.0 / 16_777_216.0;
+    let resolved = 8.0 * DEPTH_STEP * z / legaia_engine_camera::projection::PSX_NEAR;
+    TIED_SHEET_SHARE.max(resolved)
+}
+
 /// Order a clean battle's flat, camera-facing nodes that stand on one plane as
 /// retail's table does.
 ///
@@ -1452,15 +1462,18 @@ const TIED_SHEET_STEPS: u32 = 16;
 /// disc in it.
 ///
 /// Each sheet moves toward the eye along its own view rays, a step past every
-/// sheet of its entry that it overlaps on screen and that is walked behind it.
-/// It lands on the pixels it had. A sheet that overlaps none stays put.
+/// sheet it overlaps on screen that retail paints under it: one in a farther
+/// entry, or one of its own entry walked behind it. It lands on the pixels it
+/// had. A sheet that already stands a step clear of those stays put.
 fn order_tied_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
     struct Sheet {
         node: usize,
         entry: i32,
         min: [f32; 2],
         max: [f32; 2],
-        steps: u32,
+        /// Its own depth, and the one it ends on.
+        own: f32,
+        z: f32,
     }
     let mut sheets: Vec<Sheet> = Vec::new();
     for (node, n) in nodes.iter().enumerate() {
@@ -1480,28 +1493,30 @@ fn order_tied_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
                 entry: (min[2].round() as i32) >> 4,
                 min: [min[0], min[1]],
                 max: [max[0], max[1]],
-                steps: 0,
+                own: min[2],
+                z: min[2],
             });
         }
     }
-    // Walked last first: a sheet's step count is final before the ones walked
-    // ahead of it read it.
-    sheets.sort_by_key(|s| std::cmp::Reverse((nodes[s.node].walk, s.node)));
+    // Painted first to last: a sheet's depth is final before the ones over it
+    // read it.
+    sheets.sort_by_key(|s| std::cmp::Reverse((s.entry, nodes[s.node].walk, s.node)));
     for i in 1..sheets.len() {
-        let (behind, rest) = sheets.split_at_mut(i);
+        let (under, rest) = sheets.split_at_mut(i);
         let s = &mut rest[0];
-        let over = behind.iter().filter(|b| {
-            b.entry == s.entry && (0..2).all(|k| b.min[k] < s.max[k] && s.min[k] < b.max[k])
+        let share = tied_sheet_share(s.own);
+        // The corners of two entries stand on two planes: compared as seen.
+        let seen = |c: f32, of: &Sheet| c / of.own;
+        let over = under.iter().filter(|b| {
+            (0..2).all(|k| {
+                seen(b.min[k], b) < seen(s.max[k], s) && seen(s.min[k], s) < seen(b.max[k], b)
+            })
         });
-        s.steps = over
-            .map(|b| b.steps + 1)
-            .max()
-            .unwrap_or(0)
-            .min(TIED_SHEET_STEPS);
-        if s.steps > 0 {
-            let share = s.steps as f32 * TIED_SHEET_SHARE;
+        let clear = over.map(|b| b.z * (1.0 - share)).fold(s.own, f32::min);
+        s.z = clear.max(s.own * (1.0 - TIED_SHEET_STEPS as f32 * share));
+        if s.z < s.own {
             let n = &mut nodes[s.node];
-            n.model = mat4_mul(&cam.nearer_by(share, true), &n.model);
+            n.model = mat4_mul(&cam.nearer_by(1.0 - s.z / s.own, true), &n.model);
         }
     }
 }
@@ -2050,6 +2065,29 @@ mod tests {
         }
         for i in [0, 2, 3] {
             assert_eq!(nodes[i].model, was[i].model, "sheet {i}");
+        }
+
+        // Far off, where the depth buffer's own steps are tens of units, the
+        // sheets still part by several of them, and one a little nearer stays
+        // in front of the pile. The camera looks along the draw frame's `-z`
+        // or `+z`: the depth decides which.
+        let away = if eye(&sheet(0.0, 400.0, 0))[2] > eye(&sheet(0.0, 0.0, 0))[2] {
+            1.0
+        } else {
+            -1.0
+        };
+        let far = away * (32768.0 - eye(&sheet(0.0, 0.0, 0))[2]);
+        let mut nodes = [
+            sheet(0.0, far, 7),
+            sheet(0.0, far, 6),
+            sheet(0.0, far, 5),
+            sheet(0.0, far - away * 128.0, 8),
+        ];
+        order_tied_sheets(&mut nodes, &cam);
+        let near = legaia_engine_camera::projection::PSX_NEAR;
+        let depth = nodes.each_ref().map(|n| 1.0 - near / eye(n)[2]);
+        for w in depth.windows(2) {
+            assert!(w[0] - w[1] > 6.0 / 16_777_216.0, "{depth:?}");
         }
     }
 

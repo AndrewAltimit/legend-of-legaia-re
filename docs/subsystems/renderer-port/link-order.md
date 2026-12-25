@@ -645,12 +645,17 @@ matrices decides instead. Ozma's cast (`0xA0`) throws its stones and its smoke o
 one plane, `4838` deep, and a stone is black on half its frames: a stone retail
 draws under the smoke showed as a black disc in it.
 
-`effect_draws::order_tied_sheets` gives a clean battle retail's order. Among the
-flat nodes of one entry, each moves toward the eye past every sheet it overlaps
-that is walked behind it, `1/1024` of its depth a step. It moves along its own view
-rays, so it covers the same pixels. A stone walked ahead of the smoke still paints
-over it, as in retail. Both hosts draw from this list, and PSX mode, which sorts by
-link, skips the step.
+`effect_draws::order_tied_sheets` gives a clean battle retail's order. Each flat
+node moves toward the eye until it stands a step in front of every sheet it
+overlaps that retail paints under it: one in a farther entry, or one of its own
+entry walked behind it. It moves along its own view rays, so it covers the same
+pixels. A stone walked ahead of the smoke still paints over it, as in retail. Both
+hosts draw from this list, and PSX mode, which sorts by link, skips the step.
+
+A step is `1/1024` of the depth, or eight steps of the depth buffer where those are
+wider (`tied_sheet_share`). The buffer holds `1 - near / z` in an `f32`, whose steps
+are 16 units of depth at `32768`. Iota's vortex (`0x93`) stands there: with steps of
+32 units its blue ring lost the depth test to the disc behind it on single frames.
 
 <a id="the-far-bucket-under-the-cast-wash"></a>
 
