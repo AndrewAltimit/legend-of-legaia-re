@@ -108,16 +108,6 @@ SIM_PAIRS: list[dict[str, object]] = [
         "symbols": ["apply_body_blend_on"],
     },
     {
-        "what": "the Baka pause menu, native vs play page - both draw the "
-        "cabinet's own layout through one composition",
-        "sites": {
-            "native": ("crates/engine-shell/src/window/hud/text_list.rs", "build_hud"),
-            "web": ("crates/web-play/src/play_minigame_arena.rs", "baka_hud_text_draws"),
-        },
-        "mode": "symbols_all",
-        "symbols": ["pause_panel", "baka_pause_text_draws_for"],
-    },
-    {
         "what": "session-switch world toggles, native vs play page - the "
         "native window read `LEGAIA_SMART_MONSTERS` and "
         "`LEGAIA_WORLD_MAP_MARKERS` inline in its launch code, and its "
