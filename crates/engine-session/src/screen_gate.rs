@@ -112,11 +112,18 @@ impl ScreenGate {
     /// `ticks` the ticks the frame runs. Returns the part of `word` the
     /// screen may read.
     pub fn step(&mut self, word: u16, ticks: u32) -> u16 {
+        self.step_pressed(word, 0, ticks)
+    }
+
+    /// [`Self::step`] for a host that knows which buttons of `word` went down
+    /// since the last frame. A frame longer than the gap between two taps has
+    /// a press in every word, which on its own reads as a button held.
+    pub fn step_pressed(&mut self, word: u16, pressed: u16, ticks: u32) -> u16 {
         let Some(c) = self.closed.as_mut() else {
-            self.held_over &= word;
+            self.held_over &= word & !pressed;
             return word & !self.held_over;
         };
-        let fresh = word & !c.last;
+        let fresh = word & (!c.last | pressed);
         let seen = c.up >= SEEN_TICKS;
         c.last = word;
         c.up = c.up.saturating_add(ticks);
@@ -288,6 +295,32 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A machine so slow that every frame holds a tap: they are taps, not a
+    /// button held.
+    #[test]
+    fn taps_on_long_frames_are_not_a_button_held() {
+        let mut g = closed(GateRule::Decision);
+        g.step_pressed(0, 0, 4);
+        g.step_pressed(0, 0, 4);
+        for _ in 0..20 {
+            assert_eq!(g.step_pressed(DOWN, DOWN, 4), DOWN, "each one moves");
+        }
+        let mut g = closed(GateRule::Decision);
+        for f in 0..900 {
+            // A frame now and then falls between two taps.
+            let word = if f % 9 == 8 { 0 } else { START };
+            assert_eq!(g.step_pressed(word, word, 4), 0, "got through at {f}");
+        }
+        // On a screen that has opened, the next press of a button held into
+        // it counts.
+        let mut g = closed(GateRule::Seen);
+        for _ in 0..3 {
+            assert_eq!(g.step_pressed(CROSS, 0, 4), 0);
+        }
+        assert!(g.is_open());
+        assert_eq!(g.step_pressed(CROSS, CROSS, 4), CROSS);
     }
 
     #[test]

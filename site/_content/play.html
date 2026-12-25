@@ -3642,12 +3642,13 @@ div.play-vis-head { cursor: default; }
       if (keptGame) keptGame.offer(!handoff);
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
-      titleEdge |= padMaskOf(pulse);
+      const pressed = padMaskOf(pulse);
+      titleEdge |= pressed;
       pulse.clear();
       const ticks = titleTicks();
       let heldWord = padMaskOf(titleHeld);
       if (gated) {
-        const takes = runtime.play_screen_gate_step(heldWord | titleEdge, ticks);
+        const takes = runtime.play_screen_gate_step(heldWord | titleEdge, pressed, ticks);
         titleEdge &= takes;
         heldWord &= takes;
       }
