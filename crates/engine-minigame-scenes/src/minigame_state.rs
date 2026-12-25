@@ -6,6 +6,45 @@
 
 use legaia_engine_mode::mode::SceneMode;
 
+/// The fishing venue's screens over the pond: the hub and the point exchange
+/// with its picker words.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FishingScreens {
+    pub hub: Option<legaia_engine_fishing::fishing_hub::FishingHub>,
+    pub exchange: Option<(
+        legaia_engine_fishing::fishing::PrizeExchange,
+        legaia_engine_fishing::fishing::PrizeDialog,
+    )>,
+}
+
+impl FishingScreens {
+    /// What a frame that opened on `self` and left `live` behind drew. Each
+    /// screen's routine steps its cursor, draws, and then reads the buttons
+    /// (`0x801D0474`, `0x801D0C3C`, `0x801D092C`, `0x801D06C8`), so the
+    /// screens are the ones the frame opened on, the cursors the new ones.
+    pub fn drawn(mut self, live: &Self) -> Self {
+        use legaia_engine_fishing::fishing::PrizeScreen;
+        use legaia_engine_fishing::fishing_hub::HubScreen;
+        if let (Some(h), Some(now)) = (self.hub.as_mut(), live.hub.as_ref()) {
+            h.menu = now.menu;
+            if h.screen == HubScreen::Tackle {
+                h.tackle = now.tackle;
+            }
+        }
+        if let (Some((ex, dlg)), Some((now, now_dlg))) =
+            (self.exchange.as_mut(), live.exchange.as_ref())
+            && ex.venue == now.venue
+        {
+            match dlg.screen {
+                PrizeScreen::List => ex.cursor = now.cursor,
+                PrizeScreen::Quantity => dlg.qty = now_dlg.qty,
+                PrizeScreen::Confirm => dlg.confirm_row = now_dlg.confirm_row,
+            }
+        }
+        self
+    }
+}
+
 /// Minigame sessions (dance, fishing, slot machine, Baka Fighter, Muscle Dome) plus the casino coin / point-card wallet.
 pub struct MinigameState {
     /// Noa dance (rhythm) minigame state. `Some` while `mode ==
@@ -92,6 +131,14 @@ pub struct MinigameState {
     /// confirm) takes the pad, the picked row, the quantity and the
     /// confirm's row. Reset each time the list opens.
     pub fishing_exchange_dialog: legaia_engine_fishing::fishing::PrizeDialog,
+    /// The venue's screens as its last game frame drew them, in the
+    /// retail-faithful pad mode; `None` draws the live ones
+    /// ([`FishingScreens`]).
+    pub fishing_screens_drawn: Option<FishingScreens>,
+    /// The presses and the cursor-repeat pulses the venue's screens have not
+    /// read yet: a game frame spans two or three vsyncs, and its pad pump
+    /// holds what fell between.
+    pub fishing_screen_pad: (u32, u32),
     /// The prize list's cursor between visits (`DAT_801D90A8`): only the
     /// list routine `FUN_801D0C3C` writes it and the overlay's load zeroes
     /// it, so it holds across the list's openings within a session and
@@ -435,6 +482,8 @@ impl MinigameState {
             fishing_shore_reached: false,
             fishing_exchange: None,
             fishing_exchange_dialog: Default::default(),
+            fishing_screens_drawn: None,
+            fishing_screen_pad: (0, 0),
             fishing_exchange_cursor: 0,
             fishing_prize_venues: None,
             fishing_hub_text: None,

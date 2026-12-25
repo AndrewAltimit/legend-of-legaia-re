@@ -516,7 +516,7 @@ impl LegaiaMinigames {
         // page brings the panel into view.
         let mut hub_events = Vec::new();
         let lures = self.fishing_lures_held;
-        let hub = p.hub_step(pressed_mask, |id| match id {
+        let hub = p.hub_step(pressed_mask, pressed_mask, |id| match id {
             0x9D..=0x9F => lures[(id - 0x9D) as usize],
             _ => MINIGAMES_TACKLE_HELD,
         });

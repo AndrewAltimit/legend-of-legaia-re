@@ -17,6 +17,8 @@ impl World {
             self.minigames.fishing_return_mode = self.mode;
         }
         self.minigames.fishing = Some(session);
+        self.minigames.fishing_screens_drawn = None;
+        self.minigames.fishing_screen_pad = (0, 0);
         // The overlay's load zeroes the list cursor (`DAT_801D90A8`).
         self.minigames.fishing_exchange_cursor = 0;
         self.minigames.fishing_events.clear();

@@ -213,6 +213,9 @@ pub enum HubScreen {
     Exchange,
 }
 
+/// Up and Down of the packed pad words.
+const PAD_UP_DOWN: u32 = 0x5000;
+
 /// What a hub step asks the host to do beyond the session itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HubExit {
@@ -254,7 +257,10 @@ impl FishingHub {
     }
 
     // PORT: FUN_801cf3bc (hub states 0x64 / 0x65 / 0x66 / 0x6e / 0x78 of the session jump table 0x801cebe0)
-    /// Run one frame of the hub over the packed pad edge word.
+    /// Run one frame of the hub over the packed pad edge word and the cursor
+    /// word `keys`, the edge with the pad pump's repeat pulse
+    /// (`DAT_801D90D8 = _DAT_8007B874 | _DAT_8007B93C`,
+    /// `0x801CF430..0x801CF444`).
     ///
     /// `lure` is the persistent lure index (seeds the tackle cursor);
     /// `count_of` answers the bag for the tackle screen. An equip lands in
@@ -262,6 +268,7 @@ impl FishingHub {
     pub fn step(
         &mut self,
         pad_edge: u32,
+        keys: u32,
         lure: u32,
         count_of: impl FnMut(u32) -> i32,
         equip: &mut (Option<u32>, Option<i32>),
@@ -269,7 +276,9 @@ impl FishingHub {
         let mut out = HubStep::default();
         match self.screen {
             HubScreen::Menu => {
-                let t = self.menu.tick(pad_edge as u16, true);
+                let t = self
+                    .menu
+                    .tick((pad_edge & !PAD_UP_DOWN | keys & PAD_UP_DOWN) as u16, true);
                 out.sfx = t.sfx;
                 match t.next_state {
                     Some(0x0A) => out.exit = Some(HubExit::Resume),
@@ -299,7 +308,7 @@ impl FishingHub {
                 }
             }
             HubScreen::Tackle => {
-                let t = self.tackle.tick(pad_edge, pad_edge, true, count_of);
+                let t = self.tackle.tick(pad_edge, keys, true, count_of);
                 out.sfx = t.sfx;
                 if t.equip_lure.is_some() {
                     equip.0 = t.equip_lure;
@@ -581,7 +590,12 @@ impl crate::fishing::PondSession {
     /// on `Leave` and `OpenExchange`. While it is open,
     /// [`crate::fishing::PondSession::tick`] leaves the pond alone.
     // PORT: FUN_801cf3bc (state 0x0c's hub edge, `andi v0,v0,0x110` at 0x801cf9ec)
-    pub fn hub_step(&mut self, pad_edge: u32, count_of: impl FnMut(u32) -> i32) -> HubStep {
+    pub fn hub_step(
+        &mut self,
+        pad_edge: u32,
+        keys: u32,
+        count_of: impl FnMut(u32) -> i32,
+    ) -> HubStep {
         let Some(hub) = self.hub.as_mut() else {
             if self.phase() == crate::fishing::PondPhase::Idle
                 && self.shore_fade_level().is_none()
@@ -596,7 +610,7 @@ impl crate::fishing::PondSession {
             return HubStep::default();
         };
         let mut equip = (None, None);
-        let step = hub.step(pad_edge, self.lure, count_of, &mut equip);
+        let step = hub.step(pad_edge, keys, self.lure, count_of, &mut equip);
         if let Some(l) = equip.0 {
             self.lure = l;
         }
@@ -642,6 +656,17 @@ impl crate::fishing::PondSession {
         text: &FishingHubText,
         tackle_row: impl FnMut(u32) -> (Vec<u8>, i32),
     ) -> Vec<HubLayer> {
+        self.hub_layers_of(self.hub.as_ref(), text, tackle_row)
+    }
+
+    /// [`Self::hub_layers`] with `hub` in place of the live one: the hub as
+    /// the last game frame drew it.
+    pub fn hub_layers_of(
+        &self,
+        hub: Option<&FishingHub>,
+        text: &FishingHubText,
+        tackle_row: impl FnMut(u32) -> (Vec<u8>, i32),
+    ) -> Vec<HubLayer> {
         if self.phase() == crate::fishing::PondPhase::NoLure {
             let lines = no_lure_lines(text);
             if lines.is_empty() {
@@ -656,9 +681,7 @@ impl crate::fishing::PondSession {
                 lines,
             }];
         }
-        self.hub
-            .as_ref()
-            .map(|h| h.layers(text, self.lure, self.rod, tackle_row))
+        hub.map(|h| h.layers(text, self.lure, self.rod, tackle_row))
             .unwrap_or_default()
     }
 }
@@ -765,12 +788,12 @@ mod tests {
         let mut h = FishingHub::open();
         let mut eq = (None, None);
         // Down once, confirm (Cross 0x40).
-        h.step(0x4000, 0, |_| 0, &mut eq);
-        h.step(0x40, 0, |_| 0, &mut eq);
+        h.step(0x4000, 0x4000, 0, |_| 0, &mut eq);
+        h.step(0x40, 0x40, 0, |_| 0, &mut eq);
         assert_eq!(h.screen, HubScreen::Help(0));
-        let s = h.step(0x20, 0, |_| 0, &mut eq);
+        let s = h.step(0x20, 0x20, 0, |_| 0, &mut eq);
         assert_eq!((h.screen, s.sfx), (HubScreen::Help(1), Some(0x21)));
-        let s = h.step(0x10, 0, |_| 0, &mut eq);
+        let s = h.step(0x10, 0x10, 0, |_| 0, &mut eq);
         assert_eq!((h.screen, s.sfx), (HubScreen::Menu, Some(0x37)));
     }
 
@@ -795,12 +818,21 @@ mod tests {
     fn the_menu_cancel_and_row_zero_resume_and_row_four_leaves() {
         let mut eq = (None, None);
         let mut h = FishingHub::open();
-        assert_eq!(h.step(0x20, 0, |_| 0, &mut eq).exit, Some(HubExit::Resume));
+        assert_eq!(
+            h.step(0x20, 0x20, 0, |_| 0, &mut eq).exit,
+            Some(HubExit::Resume)
+        );
         let mut h = FishingHub::open();
-        assert_eq!(h.step(0x40, 0, |_| 0, &mut eq).exit, Some(HubExit::Resume));
+        assert_eq!(
+            h.step(0x40, 0x40, 0, |_| 0, &mut eq).exit,
+            Some(HubExit::Resume)
+        );
         let mut h = FishingHub::open();
-        h.step(0x1000, 0, |_| 0, &mut eq); // up from 0 snaps to 4
-        assert_eq!(h.step(0x40, 0, |_| 0, &mut eq).exit, Some(HubExit::Leave));
+        h.step(0x1000, 0x1000, 0, |_| 0, &mut eq); // up from 0 snaps to 4
+        assert_eq!(
+            h.step(0x40, 0x40, 0, |_| 0, &mut eq).exit,
+            Some(HubExit::Leave)
+        );
     }
 
     #[test]
@@ -808,15 +840,15 @@ mod tests {
         let mut eq = (None, None);
         let mut h = FishingHub::open();
         h.menu.cursor = 2;
-        h.step(0x40, 1, |_| 1, &mut eq);
+        h.step(0x40, 0x40, 1, |_| 1, &mut eq);
         assert_eq!((h.screen, h.tackle.cursor), (HubScreen::Tackle, 1));
         // Down twice to the first rod row, confirm.
-        h.step(0x4000, 1, |_| 1, &mut eq);
-        h.step(0x4000, 1, |_| 1, &mut eq);
-        h.step(0x40, 1, |_| 1, &mut eq);
+        h.step(0x4000, 0x4000, 1, |_| 1, &mut eq);
+        h.step(0x4000, 0x4000, 1, |_| 1, &mut eq);
+        h.step(0x40, 0x40, 1, |_| 1, &mut eq);
         assert_eq!(eq.1, Some(0));
         // Cancel hands back to the menu (state 100).
-        h.step(0x20, 1, |_| 1, &mut eq);
+        h.step(0x20, 0x20, 1, |_| 1, &mut eq);
         assert_eq!(h.screen, HubScreen::Menu);
     }
 
@@ -826,7 +858,7 @@ mod tests {
         let mut h = FishingHub::open();
         h.menu.cursor = 3;
         assert_eq!(
-            h.step(0x40, 0, |_| 0, &mut eq).exit,
+            h.step(0x40, 0x40, 0, |_| 0, &mut eq).exit,
             Some(HubExit::OpenExchange)
         );
         assert_eq!(h.screen, HubScreen::Exchange);

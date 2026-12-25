@@ -1067,6 +1067,13 @@ pub fn tick_venue_actors(
     };
     let mut ripple = None;
     if phase == PondPhase::Idle {
+        // The D-pad arm runs in session state `0xC` alone
+        // (`0x801D2404..0x801D2414`): not under the shore's fades, nor while
+        // the menu has the pad.
+        let aims = session.hub().is_none()
+            && session.shore_fade_level().is_none()
+            && session.exit_fade_level().is_none();
+        let held_packed = if aims { held_packed } else { 0 };
         let rolled = v.wander.as_mut().and_then(|w| {
             // The dwell steps by the game tick's step; the draws are the
             // pond's own `rand()` stream (retail has one), fifteen bits,
@@ -1505,6 +1512,29 @@ mod tests {
         }
         let w = mg.fishing_venue.wander.as_ref().unwrap();
         assert_eq!((w.x, w.z), (4736, 10752));
+    }
+
+    /// The D-pad turns the lead on the shore, not while the menu is up.
+    #[test]
+    fn the_menu_holds_the_leads_aim() {
+        let mut mg = MinigameState::new();
+        mg.fishing = Some(session());
+        let facing = |mg: &MinigameState| mg.fishing_venue.wander.as_ref().unwrap().facing;
+        let pond = |mg: &mut MinigameState| {
+            mg.fishing.as_mut().unwrap().hold_vsync();
+            tick_fishing_venue(mg, true, 0x2000, || None);
+        };
+        for _ in 0..3 {
+            pond(&mut mg);
+        }
+        let turned = facing(&mg);
+        assert!(turned > 0x800, "{turned:#x}");
+        mg.fishing.as_mut().unwrap().hub_step(0x10, 0x10, |_| 1);
+        assert!(mg.fishing.as_ref().unwrap().hub().is_some());
+        for _ in 0..6 {
+            pond(&mut mg);
+        }
+        assert_eq!(facing(&mg), turned);
     }
 
     #[test]

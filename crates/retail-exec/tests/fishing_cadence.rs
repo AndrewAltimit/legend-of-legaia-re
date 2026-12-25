@@ -102,6 +102,8 @@ const LURE_ROW: u32 = 0x8008_4450;
 const ROD: u32 = 0x8008_4454;
 const CASTS: u32 = 0x8008_4460;
 const PRESSED: u32 = 0x8007_B874;
+/// The pad pump's repeat pulse.
+const REPEAT_PULSE: u32 = 0x8007_B93C;
 const VENUE: u32 = 0x801D_90D0;
 const SPAWN_TABLE: u32 = 0x8016_0000;
 const S4: usize = 20;
@@ -764,7 +766,9 @@ fn the_hub_menu_and_help_pages_step_as_retail_does() {
             let edge = edges[rng.below(edges.len() as u32) as usize];
             // The shore's cast edge (`& 0xC0`) is the wind-up's, not the hub's.
             let edge = if hub.is_none() { edge & !0xC0 } else { edge };
+            let pulse = [0, 0, 0, 0x1000, 0x4000][rng.below(5) as usize];
             cpu.mem.wr32(PRESSED, edge);
+            cpu.mem.wr32(REPEAT_PULSE, pulse);
             cpu.mem.wr16(CUE, 0);
             cpu.mem.wr8(FRAME_STEP, 1);
             assert_eq!(
@@ -781,7 +785,7 @@ fn the_hub_menu_and_help_pages_step_as_retail_does() {
                 None => (0x0C, 0),
                 Some(h) => {
                     let mut equip = (None, None);
-                    let step = h.step(edge, 0, |_| 0, &mut equip);
+                    let step = h.step(edge, edge | pulse, 0, |_| 0, &mut equip);
                     let state = match (step.exit, h.screen) {
                         (Some(HubExit::Resume), _) => 0x0A,
                         (Some(HubExit::Leave), _) => 0xC8,
