@@ -908,29 +908,18 @@ impl DanceGame {
 
 impl DanceGame {
     /// A hall frame the beat clock does not run (the count-in's states below
-    /// `10`): each dancer's tick still re-stamps on a dance-loop rebind and
-    /// ends in the clip driver, so the loop's cursor and end latch run on
-    /// into the song's first frame.
-    // PORT: FUN_801d1358 (the below-10 states: the rebind's stamps and the driver)
+    /// `10`): each dancer's handler as in the song, without the award, so a
+    /// dancer the lesson sent back mid-dance stands on its idle at once and its
+    /// latch and spin run out, and the loop's cursor and end latch run on into
+    /// the song's first frame.
+    // PORT: FUN_801d1358 (the below-10 states)
     pub fn advance_idle_clips(&mut self, frame_delta: u32) {
         self.frame_face_stamps.clear();
-        let free_play = self.mode == DanceMode::FreePlay;
         for i in 0..self.dancers.len() {
-            let (loop_end, kind) = (self.dancers[i].drv_end, self.dancers[i].kind);
-            if loop_end && self.rebinds_dance_loop(kind) {
-                self.face_stamp(i, u8::from(free_play));
-                let noa = if self.dancers[0].misses as i32 >= 4 {
-                    4
-                } else {
-                    1
-                };
-                self.face_stamp(0, noa);
-            }
-            // A clip that ends below state `10` hands over to the idle: a
-            // dancer the lesson sent back to the count-in mid-dance.
-            if loop_end {
-                self.bind_loop_clip(i);
-            }
+            self.dancer_pass(i, frame_delta, false, None);
+        }
+        self.rebind_free_dancers();
+        for i in 0..self.dancers.len() {
             self.step_clip_driver(i, frame_delta);
         }
     }

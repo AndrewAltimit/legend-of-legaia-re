@@ -175,6 +175,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
     // Stamps compared, Noa's sad face, spin-end poses, loop ends.
     let (mut stamps, mut sad, mut spun, mut ends) = (0u32, 0u32, 0u32, 0u32);
     let mut capped_runs = 0u32;
+    let mut idle_frames = 0u32;
     for scenario in 0..400 {
         let mode =
             [DanceMode::Qualifier, DanceMode::Finals, DanceMode::FreePlay][rng.below(3) as usize];
@@ -227,10 +228,60 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
             g.apply_tutorial_hall(&hall);
             capped_runs += 1;
         }
+        // A stretch of frames below state `10`, at the entry or mid-song (a
+        // lesson sent back to its count-in): the hall's dancers without the
+        // beat clock.
+        let idle_at = if rng.below(2) == 0 { 0 } else { rng.below(600) };
+        let idle_len = rng.below(120);
+        let mut song = Default::default();
         let mut phase = 0u32;
-        for frame in 0..4000 {
+        for frame in 0..4000u32 {
             if g.song_over() {
                 break;
+            }
+            if (idle_at..idle_at + idle_len).contains(&frame) {
+                // Sent back mid-song: what states `2` and `3` clear
+                // (`0x801CFA1C..0x801CFAA8`), and the lesson's song at zero.
+                if frame == idle_at && frame > 0 {
+                    g.restart_for_count_in();
+                    let mut hall = g.tutorial_hall(Default::default());
+                    song = std::mem::take(&mut hall.song);
+                    g.apply_tutorial_hall(&hall);
+                    cpu.mem.wr32(GAUGE, 0);
+                    for s in 0..n {
+                        cpu.mem.wr32(STOCK + s * 4, 3);
+                        cpu.mem.wr32(TRI_CURSOR + s * 4, 0);
+                    }
+                }
+                cpu.mem.wr32(STATE, 1 + rng.below(9));
+                cpu.mem.wr32(PAD_EDGE, 0);
+                moves.borrow_mut().clear();
+                for s in 0..n {
+                    let stop = cpu.call(TICK, &[ACTORS + s * 0x100]);
+                    assert_eq!(stop, Stop::Returned, "idle frame {frame} dancer {s}");
+                }
+                cpu.mem.wr32(STATE, 10);
+                g.advance_idle_clips(dt);
+                for s in 0..n as usize {
+                    assert_eq!(
+                        row_of(&mut cpu, s),
+                        port_row(&g, s),
+                        "scenario {scenario} mode {mode:?} dt {dt} idle frame {frame} ({idle_at}+{idle_len}) dancer {s}"
+                    );
+                }
+                let want = stamped_moves(&g);
+                assert_eq!(
+                    moves.borrow().clone(),
+                    want,
+                    "scenario {scenario} mode {mode:?} dt {dt} idle frame {frame} face stamps"
+                );
+                idle_frames += 1;
+                if frame + 1 == idle_at + idle_len && idle_at > 0 {
+                    let mut hall = g.tutorial_hall(Default::default());
+                    hall.song = song;
+                    g.apply_tutorial_hall(&hall);
+                }
+                continue;
             }
             if frame % 7 == 0 {
                 let probe = probe_leaves(&mut cpu, &g, n, rng.below(4));
@@ -276,18 +327,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
                 }
             }
             // The frame's face stamps: every `MoveImage` and the latch.
-            let want: Vec<FaceMove> = g
-                .frame_face_stamps()
-                .iter()
-                .flat_map(|st| {
-                    face_moves(
-                        &FACE_RIGS[st.rig],
-                        g.face_frames(st.rig),
-                        usize::from(st.pose),
-                    )
-                    .expect("pose in the rig's table")
-                })
-                .collect();
+            let want = stamped_moves(&g);
             let retail_latch: [i32; 4] =
                 std::array::from_fn(|k| cpu.mem.rd32(POSE_LATCH + k as u32 * 4) as i32);
             assert_eq!(
@@ -314,6 +354,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
             misses += cpu.mem.rd32(MISSES).min(1);
         }
     }
+    assert!(idle_frames > 1000, "{idle_frames}");
     assert!(sequences > 100, "{sequences}");
     assert!(groovies > 10, "{groovies}");
     assert!(misses > 100, "{misses}");
@@ -327,6 +368,21 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
         fed > 1000 && judged.iter().all(|&n| n > 500) && awards > 1000,
         "{fed} {judged:?} {awards}"
     );
+}
+
+/// The `MoveImage`s of the port's face stamps this frame.
+fn stamped_moves(g: &DanceGame) -> Vec<FaceMove> {
+    g.frame_face_stamps()
+        .iter()
+        .flat_map(|st| {
+            face_moves(
+                &FACE_RIGS[st.rig],
+                g.face_frames(st.rig),
+                usize::from(st.pose),
+            )
+            .expect("pose in the rig's table")
+        })
+        .collect()
 }
 
 fn row_of(cpu: &mut Cpu, s: usize) -> Row {
