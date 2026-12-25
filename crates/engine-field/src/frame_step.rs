@@ -130,6 +130,10 @@ pub struct SimStepper {
     period: f64,
     /// Frames averaged into [`Self::period`] (saturating).
     frames: u32,
+    /// Deltas in a row left out of the average for their length, and their
+    /// sum, seconds.
+    slow: u32,
+    slow_secs: f64,
     /// One tick, seconds: [`TICK_SECS`] unless [`Self::set_rate`] chose the
     /// PAL clock.
     tick_secs: f64,
@@ -141,6 +145,8 @@ impl Default for SimStepper {
             accum: 0.0,
             period: 0.0,
             frames: 0,
+            slow: 0,
+            slow_secs: 0.0,
             tick_secs: TICK_SECS,
         }
     }
@@ -210,9 +216,19 @@ impl SimStepper {
         } else if dt < 2.0 * self.period {
             self.period += (dt - self.period) * PERIOD_WEIGHT;
         } else {
-            // A dropped frame or a stall says nothing of the refresh.
-            return;
+            // A dropped frame or a stall says nothing of the refresh. A run
+            // of them does: the window moved to a slower display, or the
+            // display dropped its rate.
+            self.slow += 1;
+            self.slow_secs += dt;
+            if self.slow < LOCK_WARMUP_FRAMES {
+                return;
+            }
+            self.period = self.slow_secs / f64::from(self.slow);
+            self.frames = self.slow;
         }
+        self.slow = 0;
+        self.slow_secs = 0.0;
         self.frames = self.frames.saturating_add(1);
     }
 
@@ -533,6 +549,28 @@ mod tests {
 
     /// A dropped frame at 60 Hz (a 33 ms delta) runs two ticks and the
     /// lock holds; a stall does not move the period average.
+    /// The window dragged from a 144 Hz monitor to a 60 Hz one, or a laptop
+    /// that drops its panel's rate on battery: every frame is then over twice
+    /// the period measured before, and the lock follows it all the same.
+    #[test]
+    fn the_lock_follows_the_window_to_a_slower_display() {
+        for from in [144.0f64, 165.0, 240.0] {
+            let mut s = SimStepper::new();
+            for _ in 0..600 {
+                s.drain(1.0 / from);
+            }
+            let jitter = [-1.5, 0.9, 1.4, -0.7, 0.2, -1.1];
+            let mut last = Vec::new();
+            for f in 0..600 {
+                let n = s.drain(TICK_SECS + jitter[f % jitter.len()] * MS);
+                if f >= 60 {
+                    last.push(n);
+                }
+            }
+            assert!(last.iter().all(|&n| n == 1), "from {from} Hz: {last:?}");
+        }
+    }
+
     #[test]
     fn a_dropped_frame_runs_two_ticks_under_the_lock() {
         let mut s = SimStepper::new();
