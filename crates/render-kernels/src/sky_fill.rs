@@ -263,6 +263,12 @@ struct SkyEnd {
     crown: Option<f32>,
 }
 
+/// How far the direction `d` rises over its level distance. The search for a
+/// shell's end takes this at every step and a bearing only where it stops.
+fn rise_of(d: Vec3) -> f32 {
+    d.y / (d.x * d.x + d.z * d.z).sqrt().max(1e-3)
+}
+
 /// The eye of a clip matrix, with the picture's horizontal axes.
 struct Eye {
     at: Vec3,
@@ -295,17 +301,19 @@ impl Eye {
         })
     }
 
-    /// `p`'s bearing (positive toward `side`) and its rise over the distance.
-    fn bearing(&self, d: Vec3, side: f32) -> (f32, f32) {
-        let (across, along) = (d.dot(self.right) * side, d.dot(self.ahead));
-        (across.atan2(along), d.y / across.hypot(along).max(1e-3))
+    /// The bearing of the direction `d`, positive toward `side`.
+    fn bearing(&self, d: Vec3, side: f32) -> f32 {
+        (d.dot(self.right) * side).atan2(d.dot(self.ahead))
     }
 
     /// The bearing of the faces' end on `side`, when the picture's edge there
     /// looks past it.
     fn end_of(&self, faces: &[[Vec3; 3]], side: f32) -> Option<SkyEnd> {
         let mut ends = [f32::NEG_INFINITY; ROWS + CROWN_ROWS];
-        let look = |x: f32, y: f32| self.bearing(self.inverse * Vec3::new(x, y, 1.0), side);
+        let look = |x: f32, y: f32| {
+            let d = self.inverse * Vec3::new(x, y, 1.0);
+            (self.bearing(d, side), rise_of(d))
+        };
         let edge: [(f32, f32); ROWS] =
             std::array::from_fn(|k| look(side, k as f32 / (ROWS - 1) as f32 * 2.0 - 1.0));
         let (top, middle_top) = (edge[ROWS - 1].1, look(0.0, 1.0).1);
@@ -316,10 +324,12 @@ impl Eye {
         for face in faces {
             for i in 0..3 {
                 let (a, b) = (face[i] - self.at, face[(i + 1) % 3] - self.at);
-                for piece in 0..EDGE_PIECES {
-                    let t = |n: usize| n as f32 / EDGE_PIECES as f32;
-                    let (p, q) = (a.lerp(b, t(piece)), a.lerp(b, t(piece + 1)));
-                    let (rise_p, rise_q) = (self.bearing(p, side).1, self.bearing(q, side).1);
+                let mut next = (a, rise_of(a));
+                for piece in 1..=EDGE_PIECES {
+                    let (p, rise_p) = next;
+                    let q = a.lerp(b, piece as f32 / EDGE_PIECES as f32);
+                    let rise_q = rise_of(q);
+                    next = (q, rise_q);
                     for (k, &rise) in rises.iter().enumerate() {
                         if (rise_p <= rise) == (rise_q <= rise) {
                             continue;
@@ -327,14 +337,13 @@ impl Eye {
                         let (mut lo, mut hi) = (p, q);
                         for _ in 0..14 {
                             let mid = (lo + hi) * 0.5;
-                            if (self.bearing(mid, side).1 <= rise) == (rise_p <= rise) {
+                            if (rise_of(mid) <= rise) == (rise_p <= rise) {
                                 lo = mid;
                             } else {
                                 hi = mid;
                             }
                         }
-                        let bearing = self.bearing(lo, side).0;
-                        ends[k] = ends[k].max(bearing);
+                        ends[k] = ends[k].max(self.bearing(lo, side));
                     }
                 }
             }
