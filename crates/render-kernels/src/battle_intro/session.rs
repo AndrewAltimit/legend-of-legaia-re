@@ -127,6 +127,9 @@ pub struct BattleIntro {
     /// ([`SCATTER_DISPLAY_DECAY_5`] each), which the refresh takes off the
     /// display model before this frame's particles land.
     pub(super) pending_wash_5: u16,
+    /// The frame step of each curtain frame drawn since the display model last
+    /// advanced ([`BattleIntro::update_curtain_display_trail`]).
+    pub(super) pending_curtain_steps: Vec<u8>,
     /// The curtain's intermediate ([`FIELD_CAPTURE_ROWS`] content) as a
     /// persistent buffer: retail never clears it - `FUN_801D1D9C` decays it by
     /// [`CURTAIN_MIDPASS_DECAY_5`] each frame before the column strips draw.
@@ -134,14 +137,14 @@ pub struct BattleIntro {
     pub(super) intermediate: Vec<u16>,
     /// The CPU model of the transition's display buffer: seeded from the field
     /// capture (retail's init lands the drawn frame in both display buffers),
-    /// decayed by [`CURTAIN_DISPLAY_DECAY_5`] each frame (the re-armed
-    /// `0x80808` wash), and overdrawn with each frame's row strips. Uploaded
+    /// decayed by [`CURTAIN_DISPLAY_DECAY_5`] times the step each frame (the
+    /// re-armed `0x80808` wash), and overdrawn with each frame's row strips. Uploaded
     /// into [`CURTAIN_TRAIL_RECT`] *before* the rows land, so the on-screen
     /// trail quads show exactly what retail's undrawn gaps show. Empty for
     /// every other style.
     pub(super) display_accum: Vec<u16>,
-    /// The particle styles' other display buffer
-    /// ([`BattleIntro::update_spinup_display`]): retail double-buffers the
+    /// The other display buffer ([`BattleIntro::update_spinup_display`],
+    /// [`BattleIntro::update_curtain_display_trail`]): retail double-buffers the
     /// display, so the model keeps both and swaps them each drawn frame.
     /// Empty for every other style.
     pub(super) display_accum_back: Vec<u16>,
@@ -275,6 +278,7 @@ impl BattleIntro {
             intermediate: Vec::new(),
             display_accum: Vec::new(),
             display_accum_back: Vec::new(),
+            pending_curtain_steps: Vec::new(),
             pending_display_frames: 0,
             last_frame: None,
             field_held: false,
@@ -665,8 +669,8 @@ impl BattleIntro {
     /// [`BattleIntro::land_capture_rgba`] on the frame the capture arrives.
     ///
     /// Returns `Some(page)` on any frame whose contents changed - the capture
-    /// frame for every style, and every frame for the curtain. `None` means
-    /// the last uploaded page is still correct.
+    /// frame for every style, and every drawn frame for the curtain. `None`
+    /// means the last uploaded page is still correct.
     pub fn refresh_captured_page(&mut self) -> Option<&Vram> {
         let landed = std::mem::take(&mut self.upload_pending);
         if matches!(
@@ -681,6 +685,11 @@ impl BattleIntro {
             return if landed { self.captured.as_ref() } else { None };
         }
         self.captured.as_ref()?;
+        // A host redraws more often than the style steps: with no frame drawn
+        // since the last refresh, neither buffer changes.
+        if !landed && !self.display_accum.is_empty() && self.pending_curtain_steps.is_empty() {
+            return None;
+        }
         self.compose_curtain_intermediate();
         self.update_curtain_display_trail();
         self.captured.as_ref()

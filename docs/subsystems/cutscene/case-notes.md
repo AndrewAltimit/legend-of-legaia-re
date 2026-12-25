@@ -352,15 +352,15 @@ median `435` (retail `444`) and run `91` frames at `6.09` vsyncs (retail `90`, `
 
 A scene change out of a movie reads the field overlay (PROT 0897) back over the movie player's
 before its init runs, so the init's counter zero stands `42` vsyncs into mode `2`, as on a battle
-return, where a door's stands `3` or `4` in. Two PCSX-Redux films agree on it. The rest of those two
-loads is longer than a door's reads account for:
+return, where a door's stands `3` or `4` in. Two PCSX-Redux films agree on it. The reads a
+door has already made account for the rest ([doors out of a movie](credits-hold.md#a-door-on-a-seeking-drive)):
 
 | Movie's scene change | Mode-`2` vsyncs | From the zero |
 |---|---|---|
 | `town01` -> `town0b` (`MV2.STR`) | `339` | `297` |
 | `garmel` -> `map01` | `391` | `349` |
 
-What the extra hundred or so vsyncs are spent on is open. The screen is black through all of it, and play skips the load
+The screen is black through all of it, and play skips the load
 unless the load holds are on.
 
 ## Departure chunk reads

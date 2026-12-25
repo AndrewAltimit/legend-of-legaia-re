@@ -27,11 +27,14 @@ pub const CURTAIN_MIDPASS_RGB: u32 = 0x0080_8080;
 /// frame of the mid-pass quad takes off a 15-bpp intermediate pixel.
 pub const CURTAIN_MIDPASS_DECAY_5: u16 = 0x10;
 
-/// The per-frame display wash the curtain arms
+/// The display wash the curtain arms
 /// (`crate::battle_intro_styles::CURTAIN_WASH_RGB` = `0x80808`,
 /// re-armed unconditionally at `0x801D1228..0x801D1230` on **every** frame),
-/// as a 5-bit-channel step: 8 per 8-bit channel is one 5-bit level, so an
-/// undrawn display pixel takes ~31 frames to reach black.
+/// as 5-bit levels per unit of frame step: the drain `FUN_80046978`
+/// multiplies the colour by the step (`0x80046994..0x800469EC`), and 8 per
+/// 8-bit channel is one 5-bit level. The quad lands on the buffer the frame
+/// draws into, and the display has two, so an undrawn pixel falls one level
+/// every two vsyncs at any step.
 pub const CURTAIN_DISPLAY_DECAY_5: u16 = 1;
 
 /// The scatter style's display wash (`FUN_801CFDA0`'s
@@ -153,20 +156,34 @@ impl BattleIntro {
     ///
     /// Seeded from the field capture: retail's transition init lands the drawn
     /// field frame in *both* display buffers (`DrawSync` + `MoveImage`), so
-    /// the first frame's background is the field itself, already one wash step
+    /// the first frame's background is the field itself, already one wash
     /// down (the wash is re-armed on every frame including the first).
+    ///
+    /// Each frame drawn since the last call flips the buffer pair and takes
+    /// its own step's wash off the buffer it draws into, so a row lands on
+    /// the picture of two frames back.
     pub(super) fn update_curtain_display_trail(&mut self) {
         let (w, h) = (PSX_SCREEN_WIDTH as usize, PSX_SCREEN_HEIGHT as usize);
         if self.capture_src.len() < (usize::from(FIELD_CAPTURE_V_OFFSET) + h) * w {
             return;
         }
+        let mut steps = std::mem::take(&mut self.pending_curtain_steps);
         if self.display_accum.len() != w * h {
             // The display is in drawn rows; the page holds drawn row `d` at
             // `v = d + FIELD_CAPTURE_V_OFFSET`.
             let skip = usize::from(FIELD_CAPTURE_V_OFFSET) * w;
             self.display_accum = self.capture_src[skip..skip + w * h].to_vec();
+            self.display_accum_back = self.display_accum.clone();
+            // Frames ticked before the capture landed had no display to wash.
+            steps.drain(..steps.len().saturating_sub(1));
         }
-        decay_15bpp(&mut self.display_accum, CURTAIN_DISPLAY_DECAY_5);
+        for step in steps {
+            std::mem::swap(&mut self.display_accum, &mut self.display_accum_back);
+            decay_15bpp(
+                &mut self.display_accum,
+                CURTAIN_DISPLAY_DECAY_5 * u16::from(step),
+            );
+        }
         if let Some(page) = self.captured.as_mut() {
             let r = CURTAIN_TRAIL_RECT;
             page.write_block(

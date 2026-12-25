@@ -119,18 +119,14 @@
 //! too. `FUN_801D11D0` re-arms the screen wash `FUN_8004695C(0x80808)` at the
 //! top of **every** frame (`0x801D1228..0x801D1230`, unconditional), and
 //! nothing clears the display buffer during the transition - so the gap a
-//! departing row strip leaves shows the previous frames' pixels decaying by 8
-//! per 8-bit channel per frame (~31 frames to black), not flat black.
-//! [`BattleIntro`] models that display buffer on the CPU
+//! departing row strip leaves shows earlier frames' pixels fading, not flat
+//! black. [`BattleIntro`] models the display on the CPU
 //! ([`CURTAIN_TRAIL_RECT`] holds it), seeds it from the same field capture
-//! retail's init lands in both display buffers, decays it by
-//! [`CURTAIN_DISPLAY_DECAY_5`] each frame, and emits it as textured backdrop
-//! quads behind the live row strips. Two disclosed approximations: the wash
-//! drain (`FUN_80046978`) scales its constant by the scratchpad brightness
-//! byte, taken here at full brightness; and retail's display is
-//! double-buffered, so its per-buffer decay may interleave at half this rate -
-//! settling that needs a retail frame capture of a curtain formation
-//! (hypothesis, graded inference).
+//! retail's init lands in both display buffers, and emits it as textured
+//! backdrop quads behind the live row strips. The model keeps retail's two
+//! buffers. Each frame draws into the one two frames back, which loses
+//! [`CURTAIN_DISPLAY_DECAY_5`] levels times that frame's step, the multiplier
+//! the drain `FUN_80046978` reads from `0x1F800393`.
 
 use crate::battle_intro_styles::IntroStyle;
 use crate::vram_capture::{FIELD_CAPTURE_LAND, VramRect};

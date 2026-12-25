@@ -223,10 +223,12 @@ node's `+0x74` holds no tint word yet, so the zero-colour skip cannot stop that 
 The engine's hosts seat after the world tick, past the pass's anim walk, so
 `World::seat_summon_actor` lands the held seat writes and then runs the creature's own
 slice of the walk for the pass (`World::run_seat_pass_node_tick`). PROT 0964's golem,
-seated with no stager, takes the same slice, keyed on the capture band's spell. Not every
-stagerless creature does: Cort's Mystic Circle recording (`chitei2_cort_pre_mystic_circle`)
-holds its creature at cursor `0` for 256 vsyncs from the seat, where a seat-pass tick
-advances it to `8` (strict film `.977` to `.976`); what holds it there is not traced.
+seated with no stager, takes the same slice, keyed on the capture band's spell. So does
+Evil Seru Magic's Juggernaut (PROT 0966), which shows no advance because arm 10 stores rate
+`0` in `+0x21D` behind the installer (`0x801F70E4`, `0x801F7140`). Its node ticks from the
+seat pass with a step of `0`, and arm 11 stores rate `8` when its countdown runs out
+(`0x801F73C8..0x801F73E0`), 256 vsyncs later (`capture`: `0xAD` injected on
+`chitei2_cort_pre_mystic_circle`). Mystic Circle (`0xB7`) seats no creature.
 
 ### First tint step
 

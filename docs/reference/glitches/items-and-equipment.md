@@ -1228,11 +1228,14 @@ In Snowdrift Cave this cannot happen. The Mushroom, the only monster there whose
 about 240 HP, which only Noa healing Terra gives, and its swing does at most about 25 to Noa, short of half her HP; a
 second monster adding its hits must die in the same span, which uses the one action Noa would heal Terra with.
 
-The one open path is Drake's overworld, which Noa crosses with Terra on her way to Mt. Rikuroa: a Hornet left alone
-of a Hornet triple at 1 to 3 HP, passing about one roll in 1,200, while Terra stands by on her turn. Whether that walk
-reaches the Hornets' region has not been settled. Evidence: disassembly, the scenes' formation and region tables and
-the `terra_party_battle` capture for reachability, and the `crates/retail-exec` interpreter for what the pass writes
-and what the window draws. The win itself has not been captured.
+The rest of the walk to Mt. Rikuroa cannot produce it either. The monster that downs Noa has used its turn, so it must
+flee next round before Terra, whose turn-order key is at least 46; the species on that route reach 37 at most. The
+Hornets of Drake's overworld are fast enough, but their region is closed off by the Ravine's doors until long after
+Terra leaves ([level-up](../../subsystems/level-up.md#xp-distribution)). A code that keeps Terra in the party or
+places the fight elsewhere can still reach it.
+
+Evidence: disassembly, the scenes' collision grids, doors, formation and region tables and the `terra_party_battle`
+capture for reachability, and the `crates/retail-exec` interpreter for what the pass writes and what the window draws.
 
 ### In the port
 

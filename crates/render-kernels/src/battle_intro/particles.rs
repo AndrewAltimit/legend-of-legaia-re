@@ -29,7 +29,7 @@ pub const PARTICLE_WASH_RGB: u32 = 0x0010_1010;
 ///
 /// `FUN_8004695C` only *arms* it (`gp+0x9D4 = 1`, `gp+0x9D0 = rgb`, and it
 /// clears `_DAT_8007B6CC` on the way past). The drain is `FUN_80046978`,
-/// which scales each channel by the scratchpad brightness byte at
+/// which multiplies each channel by the frame step at
 /// `0x1F800393`, clamps to `0xFF`, clears the armed flag - so it is a
 /// **one-shot per arm**, which is why `FUN_801CFDA0` re-arms it every frame -
 /// and hands it to `FUN_80024EE4(otlen - 1, 2, rgb)`. Both arguments matter:

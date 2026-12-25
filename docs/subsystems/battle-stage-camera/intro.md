@@ -169,8 +169,10 @@ intermediate, then sliced vertically out of it; only the second slice reaches th
 Retail never clears either target. Two decays fade the old picture instead:
 
 - On the display, `FUN_801D11D0` re-arms the screen wash `FUN_8004695C(0x80808)` at the top of
-  every frame (`0x801D1228..0x801D1230`), so a scanline decays by 8 per channel behind the ones
-  drawn after it, or ~31 frames to black.
+  every frame (`0x801D1228..0x801D1230`). The drain `FUN_80046978` multiplies the colour by the
+  frame step `0x1F800393` (`0x80046994..0x800469EC`), and the quad lands on the buffer the frame
+  draws into. The display has two, so an undrawn pixel holds for two frames and then drops 8 per
+  channel times the step: one 5-bit level every two vsyncs, whatever the step.
 - On the intermediate, the mid-pass emitter `FUN_801D1D9C`
   (`ghidra/scripts/funcs/overlay_field_battle_intro_801d1d9c.txt`) is `FUN_80024EE4`'s shape
   pointed one screen right: a five-word `0x2B` semi-transparent quad over
@@ -187,17 +189,18 @@ The port reproduces both:
 - `battle_intro::compose_curtain_intermediate` rasterises the column pass on
   the CPU, because a screen-space quad list has no render-to-VRAM target. The
   intermediate persists across frames and decays by one mid-pass step.
-- A CPU model of the display buffer - seeded from the same field capture
-  retail's init lands in both display buffers, decayed one wash step per frame,
-  overdrawn with each frame's row strips - is uploaded into a spare VRAM rect
+- A CPU model of the two display buffers - both seeded from the field capture, as
+  retail's init seeds them, each decayed by the step on the frames that draw into
+  it and overdrawn with those frames' row strips - is uploaded into a spare VRAM rect
   and drawn as textured backdrop quads behind the live strips
   (`battle_intro::CURTAIN_TRAIL_RECT` + siblings), so the gaps between
   departing rows show the fading trail.
 
-Two approximations remain: the wash drain (`FUN_80046978`) scales its constant by the scratchpad
-brightness byte, taken at full brightness; and retail's display is double-buffered, so its
-per-buffer trail may interleave at half this rate. The second is an inference; settling it needs a
-retail frame capture of one of the three curtain formations.
+A PCSX-Redux run of a `kor` field encounter with the style selector `DAT_801D2460` set to `3`
+confirms both rules. The wash packet is `0x181818` on the step-`3` frames that open the style and
+`0x080808` on the step-`1` frames from clock `51`, and an undrawn pixel sits three levels, then
+one level, under the picture two frames back. The test
+`an_undrawn_curtain_pixel_fades_by_the_step_on_every_other_frame` holds the model to it.
 
 <a id="the-battle-load"></a>
 ## Battle load

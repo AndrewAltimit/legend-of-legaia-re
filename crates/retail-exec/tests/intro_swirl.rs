@@ -9,8 +9,7 @@
 //!
 //! The late phase is left out: there the submit hands the band to the
 //! shatter renderer `FUN_80029888`, which draws each quad as two `POLY_FT3`
-//! triangles spun about their own centroids and pushed apart, where
-//! `emit_swirl_band` draws the whole quads rotated about the origin.
+//! triangles spun about their own centroids and pushed apart.
 
 use crate::common::{Rng, scus_cpu};
 use legaia_render_kernels::battle_intro::{

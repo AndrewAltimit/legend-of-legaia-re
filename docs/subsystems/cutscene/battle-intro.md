@@ -117,8 +117,10 @@ fades toward black by its progress on the dispatcher's depth-cue bank.
 
 In its late phase the swirl hands the band to the shatter renderer, which draws each quad as its
 two triangles, spun about their own centroids and pushed apart. The port runs the band through the
-same shatter kernel (`render-kernels::shatter`) with no deformation row, because the call stages
-none. That is an inference from its arguments, not yet held by the differential. The film scores
+same shatter kernel (`render-kernels::shatter`) with no deformation row, as the call does
+(`disassembly`): `a3` is `(clock - 0x3C) * 4`, which never reaches the flag half at bit 16, and the
+caller zeroes the burst centre `0x1F800354..0x1F80035A` and the offsets `0x1F8003BC..0x1F8003C4`
+ahead of the `jal 0x80029888` (`0x801D1C94..0x801D1CB8`). The film scores
 are in the [case notes](case-notes.md#swirl-films).
 
 The spin-up ring models only the case-0 annulus of the multi-shape generator `FUN_80028158`.

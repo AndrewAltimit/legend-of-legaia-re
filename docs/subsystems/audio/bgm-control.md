@@ -88,17 +88,21 @@ level and channel volume are both non-zero.
 |---|---|---|---|---|
 | `town01`, `fmv_id 1` (`town01_field_card_boot`) | 81 of 84 | 79 of 84 | `0x3FFF` throughout | `0xC081` |
 | `chitei2`, `fmv_id 3` (`chitei2_field_card_boot`) | 83 of 84 | 79 of 84 | `0x3FFF` throughout | `0xC081` |
+| `town0d`, `fmv_id 6`, organic (`town0d_crowd_wide`) | 142 of 142 | 142 of 142 | `0x3FFF` throughout | `0xC081` |
+| `jouine`, `fmv_id 8`, organic (`cort_evolved_card_battle_init`) | 148 of 149 | 115 of 149 | `0x3FFF` throughout | `0xC081` |
 
 The BGM id at `0x8007BAC8` stays the scene's own track throughout, and the screenshots taken with
 the samples show movie frames. The words these records run first leave the score sounding:
 `town01` starts and commits a new track (sub-ops 9, `0xA`) and sets flag bit 2 (sub-op 6); `deroa`
 and `chitei2` only set bit 2.
 
-`town0d` and `jouine` are not captured (`inference` from their script words). `town0d`'s Songi
+The two organic rows reach the movie through the scene's own record, on pad input: `town0d` by
+paging the Songi scene, `jouine` by winning the Cort fight with his HP held at `1`. `town0d`'s Songi
 record `P2[31]` runs `9` (`2034`), `5` (`120`), `0xA`, then a long scene before `fmv_id 6`.
 `jouine`'s post-Cort record `P2[16]` runs `9` (`2040`), `0xA`, `5` (`60`), then `9` (`2069`), a
 60-frame wait, `0xA`, a 20-frame wait and `fmv_id 8`. In both, the last word before the trigger is
-a commit that attaches a fresh track, as in `town01`, so both movies play over the score.
+a commit that attaches a fresh track, as in `town01`, and both movies play over that score (ids
+`2034` and `2069` at the trigger).
 
 ### Stopped score
 
@@ -221,7 +225,8 @@ The slot's stop and its re-attach each cancel a pending release with `sw zero,0x
 
 A `9 · 5 · 0xA` committed before its deadline never stops the track the commit brings in. A
 release armed right after a commit (`jouine`'s `P2[16]`, `9 (2040) · 0xA · 5 (60)`) is cancelled
-by `2040`'s attach two frames on (`inference` from the script words: not captured). A door behind
+by `2040`'s attach two frames on: the track is still sounding at every sample of the `4,000`
+vsyncs after it starts, where the release would have silenced it after `60` (`capture`). A door behind
 sub-op 6 has no close, so a release armed before it counts on in the next scene, as `opstati`'s
 does.
 
