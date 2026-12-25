@@ -127,6 +127,22 @@ impl Vram {
         }
     }
 
+    /// A VRAM holding a raw 1 MiB image (row-major, little-endian u16), every
+    /// cell written. `None` for any other length.
+    pub fn from_raw(bytes: &[u8]) -> Option<Self> {
+        let words: Vec<u16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        (bytes.len() == VRAM_PIXELS * 2).then(|| {
+            let mut v = Self::new();
+            v.write_words(0, 0, VRAM_WIDTH as u16, VRAM_HEIGHT as u16, &words);
+            v
+        })
+    }
+
     /// Raw pixel buffer in row-major order. Bytes are little-endian u16.
     pub fn as_u16(&self) -> &[u16] {
         &self.pixels

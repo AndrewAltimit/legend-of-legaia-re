@@ -38,6 +38,7 @@ Three rules apply to all of them:
 | Text balloon | `retail_balloon` | `LEGAIA_SEAT_BALLOON` | on the capture frame |
 | Incense notice | entry context `_DAT_8007B450` | `LEGAIA_SEAT_INCENSE_NOTICE` | at seeding |
 | [Scrollers, flipbooks, CLUT walk](#vram-scrollers-and-flipbooks) | `retail_scroll_rects`, `retail_flipbook_rects`, `retail_clut_walk_rects` | `LEGAIA_SEAT_VRAM_RECTS` | `AmbientFxState::vram_rect_seed` |
+| [VRAM left by the scenes before](#vram-left-by-the-scenes-before) | the state's whole VRAM | `LEGAIA_SEAT_ENTRY_VRAM` | `apply_entry_vram_seed`, at the launch |
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
@@ -505,6 +506,17 @@ the accumulator at zero fired and stepped the frame; any other took one frame st
 the frame that state had copied last is read from its source strip. `map02_field_door_hop`'s
 ocean head `(0, 506)` holds frame `3` in the RAM and frame `2` on screen; seated, the still reads
 `.9950` against `.9480`.
+
+### VRAM left by the scenes before
+
+The GPU's memory outlives a scene load, and a scene may draw from words its own
+files never carry. The ending's `town0e` paints two ground cells through a
+palette at `(0, 502)` that `jouind` loaded. In play the port carries those words
+over (`Vram::carry_unwritten`, `WorldToggles::field_vram_carry`), but the image
+child enters its scene cold. It therefore takes the state's own VRAM as the
+memory it enters over (`LEGAIA_SEAT_ENTRY_VRAM`, applied by
+`apply_entry_vram_seed`), under the play rule: a rect the scene's files name keeps
+the port's upload, so a missing or wrong upload still shows.
 
 ## Vertex-morph envelopes
 

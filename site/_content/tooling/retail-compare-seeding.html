@@ -284,6 +284,7 @@
       <tr><td>Text balloon</td><td><code>retail_balloon</code></td><td><code>LEGAIA_SEAT_BALLOON</code></td><td>on the capture frame</td></tr>
       <tr><td>Incense notice</td><td>entry context <code>_DAT_8007B450</code></td><td><code>LEGAIA_SEAT_INCENSE_NOTICE</code></td><td>at seeding</td></tr>
       <tr><td><a href="#vram-scrollers-and-flipbooks">Scrollers, flipbooks</a></td><td><code>retail_scroll_rects</code>, <code>retail_flipbook_rects</code></td><td><code>LEGAIA_SEAT_VRAM_RECTS</code></td><td><code>AmbientFxState::vram_rect_seed</code></td></tr>
+      <tr><td><a href="#vram-left-by-the-scenes-before">VRAM left by the scenes before</a></td><td>the state's whole VRAM</td><td><code>LEGAIA_SEAT_ENTRY_VRAM</code></td><td><code>apply_entry_vram_seed</code>, at the launch</td></tr>
       <tr><td><a href="#vertex-morph-envelopes">Vertex morphs</a></td><td><code>retail_morphs</code>, <code>retail_morph_weights</code></td><td><code>LEGAIA_SEAT_MORPHS</code>, <code>LEGAIA_SEAT_MORPH_WEIGHTS</code></td><td><code>World::seed_field_morph</code></td></tr>
       <tr><td><a href="#walkers-the-player-and-placed-objects-clips">Walkers</a></td><td><code>retail_walkers</code></td><td><code>LEGAIA_SEAT_WALKERS</code></td><td><code>World::seed_ambient_walker</code></td></tr>
       <tr><td>Other moving placements</td><td><code>retail_displayed_movers</code></td><td><code>LEGAIA_SEAT_PLACEMENTS</code></td><td>with the scripted seats</td></tr>
@@ -450,6 +451,9 @@
     <p>A flipbook is a part that idles in a loop of <code>MoveImage</code> copies (op <code>0x40</code>) and waits. Its target rect is passed in the same file (<code>retail_flipbook_rects</code>). The displayed frame sampled the last copy that its own pass made, two ticks before the RAM's, and that copy's source is still in VRAM. <code>koin3</code> turns six frames onto <code>(704, 256)</code>, one a pass.</p>
     </div>
   </details>
+
+  <h3 id="vram-left-by-the-scenes-before">VRAM left by the scenes before</h3>
+    <p>The GPU's memory outlives a scene load, and a scene may draw from words that its own files never carry. The ending's <code>town0e</code> paints two ground cells through a palette at <code>(0, 502)</code> that <code>jouind</code> loaded. In play the engine carries those words over (<code>Vram::carry_unwritten</code>), but the image child enters its scene cold. It takes the state's own VRAM as the memory it enters over (<code>LEGAIA_SEAT_ENTRY_VRAM</code>, <code>apply_entry_vram_seed</code>), under the play rule: a rect that the scene's files name keeps the engine's upload, so a missing or wrong upload still shows.</p>
 
   <h3 id="vertex-morph-envelopes">Vertex-morph envelopes</h3>
   <a id="seed-morphs"></a>

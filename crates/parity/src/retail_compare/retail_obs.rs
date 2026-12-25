@@ -440,6 +440,9 @@ pub struct RetailObs {
     /// ([`retail_scroll_rects`]), handed to the image child as a
     /// `LEGAIA_SEAT_VRAM_RECTS` file.
     pub scroll_rects: Vec<SeededVramRect>,
+    /// A field state's whole VRAM, raw: what the child's scene entry finds in
+    /// the words its own files do not upload ([`Self::entry_vram_env`]).
+    pub entry_vram: Vec<u8>,
     /// The live scroller rects as the state's VRAM holds them, not
     /// taken back to the displayed frame: a film stands on the state's own
     /// instant.
@@ -993,6 +996,7 @@ impl RetailObs {
                 Vec::new()
             },
             scroll_rects: Vec::new(),
+            entry_vram: Vec::new(),
             scroll_rects_now: Vec::new(),
             cell_sources: if class == StateClass::Minigame {
                 retail_cell_sources(ram)
@@ -1616,6 +1620,7 @@ impl RetailObs {
             && matches!(self.class, StateClass::Field | StateClass::WorldMap)
         {
             self.clut_walk = super::seeds::retail_clut_walk(ram, v);
+            self.entry_vram = v.to_vec();
         }
         // The field the battle returns to keeps its ambient parts parked in
         // VRAM ([`retail_stashed_part_vm`]).
@@ -2053,7 +2058,33 @@ impl RetailObs {
         if let Some(kv) = self.vram_rects_env(out_dir, label) {
             env.push(kv);
         }
+        if let Some(kv) = self.entry_vram_env(out_dir, label) {
+            env.push(kv);
+        }
         env
+    }
+
+    /// The state's VRAM as a `LEGAIA_SEAT_ENTRY_VRAM` file under the image work
+    /// directory, and the variable naming it.
+    ///
+    /// The GPU's memory outlives a scene load, and a scene may draw from what
+    /// the ones before it left: the ending's `town0e` paints two ground cells
+    /// through a palette at `(0, 502)` that its own files never carry and
+    /// `jouind` loaded. The child enters its scene cold, so it takes those
+    /// words from the state, under the play rule: only where the scene's files
+    /// name no rect.
+    fn entry_vram_env(
+        &self,
+        out_dir: Option<&Path>,
+        label: &str,
+    ) -> Option<(&'static str, String)> {
+        if self.entry_vram.is_empty() {
+            return None;
+        }
+        let dir = crate::retail_compare_image::work_dir(out_dir);
+        let path = dir.join(format!("{label}.entry-vram.bin"));
+        (std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&path, &self.entry_vram).is_ok())
+            .then(|| ("LEGAIA_SEAT_ENTRY_VRAM", path.display().to_string()))
     }
 
     /// The captured scroller rects as a `LEGAIA_SEAT_VRAM_RECTS` file under

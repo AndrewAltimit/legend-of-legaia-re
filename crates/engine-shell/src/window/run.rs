@@ -768,6 +768,7 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     {
         scene_res.vram = res.vram.clone();
     }
+    apply_entry_vram_seed(&mut session, &mut scene_res);
     log::info!(
         "play-window: scene '{}', {} TMDs, {} TIMs",
         scene,

@@ -886,6 +886,27 @@ pub(super) fn apply_capture_palette_seeds(session: &mut NativeSession) {
     }
 }
 
+/// `LEGAIA_SEAT_ENTRY_VRAM=<file>` (the retail-compare image channel): the raw
+/// 1 MiB VRAM the launch scene was entered over. Both images of the scene take
+/// it as a door entry takes the scene before's: only where the scene's own files
+/// upload nothing (`psx_tim::Vram::carry_unwritten`).
+pub(super) fn apply_entry_vram_seed(
+    session: &mut NativeSession,
+    scene_res: &mut legaia_engine_scene::scene_resources::SceneResources,
+) {
+    let Some(prev) = std::env::var_os("LEGAIA_SEAT_ENTRY_VRAM")
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| psx_tim::Vram::from_raw(&b))
+    else {
+        return;
+    };
+    let rects = &scene_res.scene_tim_rects;
+    scene_res.vram.carry_unwritten(&prev, rects);
+    if let Some(res) = session.host.resources.as_mut() {
+        res.vram.carry_unwritten(&prev, &res.scene_tim_rects);
+    }
+}
+
 /// Debug learn path: `--learn-spell 0x81` (repeatable) or the older
 /// `LEGAIA_LEARN_SPELLS=0x81,0x9e` prepends those spell ids (level 1) onto
 /// the lead character's record, so a seeded New Game party can reach the
