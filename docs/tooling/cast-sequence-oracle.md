@@ -17,6 +17,7 @@ it](cast-sequence-oracle/running.md)).
 | engine recorder | `LEGAIA_DIAG_CAST_SEQ` in [`redraw_present.rs`](../../crates/engine-shell/src/window/event_handler/redraw_present.rs) | `play-window` writes the same metadata and the cropped frame per tick |
 | pairing + score | [`cast_sequence.rs`](../../crates/parity/src/cast_sequence.rs) | `legaia-engine cast-sequence-score`: pair, score, report, strip |
 | sound channel | [`cast_sequence_sound.rs`](../../crates/parity/src/cast_sequence_sound.rs) | the two sides' sound cues matched on id and on the same clock ([sound channel](cast-sequence-oracle/sound.md)) |
+| voice channel | [`cast_sequence_voices.rs`](../../crates/parity/src/cast_sequence_voices.rs) | every SPU key-on of a film, register for register ([SPU key-ons](cast-sequence-oracle/sound.md#voices)) |
 | driver | [`scripts/ci/cast-sequence.py`](../../scripts/ci/cast-sequence.py) | Runs the three stages with caching |
 | pairing test | [`cast_sequence_pairing.rs`](../../crates/parity/tests/cast_sequence_pairing.rs) | Disc-free: synthetic recordings pin the pairing rule |
 

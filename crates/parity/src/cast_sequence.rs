@@ -1795,8 +1795,8 @@ pub struct CastSequenceArgs {
     /// (the driver counts them from `cam.csv`, [`Side::drop_leading`]).
     #[arg(long, default_value_t = 0)]
     pub engine_skip: usize,
-    /// Write only `camera.csv`: no frame is read, so a recording whose frames
-    /// have been deleted still scores its camera.
+    /// Write only `camera.csv` and `sound.json`: no frame is read, so a
+    /// recording whose frames have been deleted still scores both.
     #[arg(long)]
     pub camera_only: bool,
 }
@@ -1806,11 +1806,21 @@ pub fn run(a: CastSequenceArgs) -> Result<()> {
     let engine = Side::read(&a.engine)?.drop_leading(a.engine_skip);
     std::fs::create_dir_all(&a.out)?;
     crate::cast_sequence_camera::write_camera_csv(&retail, &engine, &a.out)?;
+    let sound = crate::cast_sequence_sound::compare_dirs(&retail, &engine, a.sound_tolerance)?;
+    if let Some(v) = crate::cast_sequence_voices::compare_dirs(&retail, &engine, a.sound_tolerance)?
+    {
+        println!("{}: {}", a.label, v.summary());
+        std::fs::write(a.out.join("voices.json"), serde_json::to_string_pretty(&v)?)?;
+    }
     if a.camera_only {
+        std::fs::write(
+            a.out.join("sound.json"),
+            serde_json::to_string_pretty(&sound)?,
+        )?;
         return Ok(());
     }
     let mut report = compare_with(&a.label, &retail, &engine, a.retail_lag, !a.strict_drive)?;
-    report.sound = crate::cast_sequence_sound::compare_dirs(&retail, &engine, a.sound_tolerance)?;
+    report.sound = sound;
     check_pairing(&mut report.pairs, &retail, &engine)?;
     let strict = crate::cast_sequence_strict::report(&report.pairs, &retail, &engine);
     let strip = strip_pairs(&report, a.strip);

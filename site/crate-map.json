@@ -3791,12 +3791,11 @@
    "modules": [
     "dialog_box",
     "interp",
-    "picker",
-    "compact"
+    "picker"
    ],
    "band": "leaves",
    "track": "preservation",
-   "scope": "MES dialog container parser (Compact + Records).",
+   "scope": "MES dialog-text encoding: token walker, box grouping, pickers.",
    "dependents": [
     "asset-viewer",
     "delilas-challenge",
@@ -4079,6 +4078,7 @@
     "cast_sequence_camera",
     "cast_sequence_sound",
     "cast_sequence_strict",
+    "cast_sequence_voices",
     "cue_differential",
     "mode_trace_oracle",
     "parallel",

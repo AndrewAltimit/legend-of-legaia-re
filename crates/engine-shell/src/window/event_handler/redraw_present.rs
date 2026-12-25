@@ -655,6 +655,8 @@ impl PlayWindowApp {
         #[cfg(feature = "oracles")]
         self.record_film_frame(r, &|| target(scene));
         self.capture_cast_sequence_frame(r, &|| target(scene));
+        #[cfg(feature = "oracles")]
+        self.record_cast_voices();
         self.record_sfx_log();
         // Screenshot harness: at the target tick, read the frame back
         // offscreen and exit instead of presenting to the window.
@@ -939,6 +941,162 @@ fn sample_crc<'a>(block: impl Fn(u32) -> &'a [u8], start: u32) -> (u32, u32) {
         }
     }
     (!crc, blocks)
+}
+
+/// The voice log's run state ([`PlayWindowApp::record_cast_voices`]).
+#[cfg(feature = "oracles")]
+struct CastVoiceLog {
+    keys: std::io::BufWriter<std::fs::File>,
+    seq: std::io::BufWriter<std::fs::File>,
+    /// Vsyncs between the state and the recording's first row, and the
+    /// recording's one-shot cursor there.
+    open: (u32, Option<u8>),
+    last_tick: Option<u64>,
+    started: bool,
+    counts: [u32; legaia_engine_audio::spu::NUM_VOICES],
+    prev: String,
+}
+
+#[cfg(feature = "oracles")]
+impl PlayWindowApp {
+    /// `LEGAIA_DIAG_CAST_SEQ_VOICES=<vsyncs>[,<cursor>[,<ring>]]` beside
+    /// `LEGAIA_DIAG_CAST_SEQ`: every voice key-on of the film, `keyon.csv`, and
+    /// the score's volume, tempo and duck, `seq.csv`; the engine half of the
+    /// retail probe's `LEGAIA_VOICE_LOG` files.
+    ///
+    /// The film's director runs on no device, so this pulls the mix, one tick of
+    /// the port's 60 Hz clock at a time: one run of the score's pump, as retail
+    /// runs one a vsync. On the film's first tick it stands the score on
+    /// the bar the recording's state holds (`LEGAIA_DIAG_FILM_SCORE_STATE`),
+    /// carried on by `vsyncs`, and the one-shot voice cursor and the battle ring's
+    /// ([`Self::seat_film_score`]) on the recording's. All three are harness seats:
+    /// the replay plays the fight's lead-in on its own clock.
+    fn record_cast_voices(&self) {
+        use legaia_engine_audio::AudioSink as _;
+        use legaia_engine_audio::spu::VoiceBus;
+        use std::io::Write as _;
+        static LOG: std::sync::OnceLock<Option<std::sync::Mutex<CastVoiceLog>>> =
+            std::sync::OnceLock::new();
+        let Some(director) = self.session.bgm.as_ref() else {
+            return;
+        };
+        let Some(log) = LOG.get_or_init(|| {
+            let spec = std::env::var("LEGAIA_DIAG_CAST_SEQ_VOICES").ok()?;
+            let dir = std::path::PathBuf::from(std::env::var_os("LEGAIA_DIAG_CAST_SEQ")?);
+            std::fs::create_dir_all(&dir).ok()?;
+            let file = |n: &str| {
+                Some(std::io::BufWriter::new(
+                    std::fs::File::create(dir.join(n)).ok()?,
+                ))
+            };
+            let (mut keys, mut seq) = (file("keyon.csv")?, file("seq.csv")?);
+            let _ = writeln!(keys, "tick,voice,bus,l,r,pitch,adsr1,adsr2,rev,crc,blocks");
+            let _ = writeln!(seq, "tick,track,duck,cursor,playing,vol,bpm,xa");
+            let mut f = spec.split(',').map(str::trim);
+            Some(std::sync::Mutex::new(CastVoiceLog {
+                keys,
+                seq,
+                open: (
+                    f.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                    f.next().and_then(|v| v.parse().ok()),
+                ),
+                last_tick: None,
+                started: false,
+                counts: [0; legaia_engine_audio::spu::NUM_VOICES],
+                prev: String::new(),
+            }))
+        }) else {
+            return;
+        };
+        let Ok(mut log) = log.lock() else {
+            return;
+        };
+        let log = &mut *log;
+        let tick = self.tick_no;
+        if log.last_tick == Some(tick) {
+            return;
+        }
+        let ticks = log.last_tick.map_or(1, |t| tick.saturating_sub(t).max(1));
+        log.last_tick = Some(tick);
+        let sink = director.audio();
+        let vsync = legaia_engine_audio::spu::voice::SPU_INTERNAL_RATE as usize / 60;
+        let on = CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed);
+        if on && !log.started {
+            log.started = true;
+            sink.with_core(|core| core.restart_score());
+            let seated = std::env::var_os("LEGAIA_DIAG_FILM_SCORE_STATE").is_some_and(|p| {
+                legaia_parity::audio_sweep::seat_sounding_score_from_state(
+                    &self.session,
+                    std::path::Path::new(&p),
+                )
+            });
+            eprintln!("cast sequence: score seated on the state's position: {seated}");
+            sink.with_core(|core| {
+                for _ in 0..log.open.0 as usize * vsync {
+                    core.next_frame();
+                }
+            });
+            if let Some(c) = log.open.1 {
+                director.sfx_bank().seat_one_shot_cursor(c);
+            }
+            log.counts = sink.with_spu(|spu| std::array::from_fn(|i| spu.voices[i].key_on_count()));
+        }
+        // The cues this tick's frame body keyed, then the score's keys of the
+        // vsync pulled behind it.
+        let keyed = |log: &mut CastVoiceLog, bus: VoiceBus| {
+            sink.with_spu(|spu| {
+                for (i, v) in spu.voices.iter().enumerate() {
+                    let n = v.key_on_count();
+                    if n == log.counts[i] || v.bus != bus {
+                        continue;
+                    }
+                    log.counts[i] = n;
+                    if !on {
+                        continue;
+                    }
+                    let (crc, blocks) = sample_crc(|at| spu.ram.block(at, None, 16), v.start_addr);
+                    let _ = writeln!(
+                        log.keys,
+                        "{tick},{i},{},{},{},{},{:04x},{:04x},{},{crc:08x},{blocks}",
+                        if bus == VoiceBus::Sfx { "cue" } else { "score" },
+                        v.vol_left,
+                        v.vol_right,
+                        v.pitch,
+                        v.adsr_cfg.raw.0,
+                        v.adsr_cfg.raw.1,
+                        u8::from(v.reverb_send),
+                    );
+                }
+            });
+        };
+        keyed(log, VoiceBus::Sfx);
+        if on {
+            let p = sink.sequencer_progress();
+            let row = format!(
+                "{},{},{},{},{},{:.0}",
+                director.last_started.map_or(-1, i32::from),
+                director.duck_applied(),
+                director.sfx_bank().one_shot_cursor(),
+                u8::from(director.is_playing()),
+                p.as_ref().map_or(-1, |p| i32::from(p.master_vol)),
+                p.as_ref().map_or(0.0, |p| p.bpm),
+            );
+            if row != log.prev {
+                let xa = sink
+                    .with_core(|c| c.xa_position_seconds())
+                    .map_or(-1.0, |x| x.0);
+                let _ = writeln!(log.seq, "{tick},{row},{xa:.3}");
+                log.prev = row;
+            }
+        }
+        sink.with_core(|core| {
+            for _ in 0..ticks as usize * vsync {
+                core.next_frame();
+            }
+        });
+        keyed(log, VoiceBus::Bgm);
+        let _ = (log.keys.flush(), log.seq.flush());
+    }
 }
 
 impl PlayWindowApp {
@@ -2952,6 +3110,13 @@ impl PlayWindowApp {
             .filter(|_| waiting && opened.load(std::sync::atomic::Ordering::Relaxed))
         {
             self.seat_film_score_from(path);
+            if let Some(ring) = std::env::var("LEGAIA_DIAG_CAST_SEQ_VOICES")
+                .ok()
+                .and_then(|v| v.split(',').nth(2)?.trim().parse::<u8>().ok())
+                && let Some(director) = self.session.bgm.as_mut()
+            {
+                director.seat_battle_ring_cursor(ring & 3);
+            }
         }
     }
 

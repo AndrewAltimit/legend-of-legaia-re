@@ -54,6 +54,8 @@ mode) compares against a snapshot lifted from a mednafen `.mc{slot}` save:
   [`cast_sequence_sound`](src/cast_sequence_sound.rs) - that oracle's camera
   and sound channels: each side's camera on the pairing's own clock, and the
   cues each side plays through the cast matched on id and action-SM clock.
+- [`cast_sequence_voices`](src/cast_sequence_voices.rs) - that oracle's voice channel: every SPU
+  key-on's level, pitch, envelope, reverb send and voice, off a recording made with `--voice-log`.
 - [`audio_sweep`](src/audio_sweep.rs) - what the music and sound effects are
   doing in each retail library state against the engine seeded into it,
   behind `legaia-engine audio-sweep`.

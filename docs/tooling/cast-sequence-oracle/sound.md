@@ -141,6 +141,36 @@ The attacks that do call one pair with retail's by id within the tolerance. Film
 A monster's cry on a plain strike is a cue of its own sound bank and goes through the ring, so the
 `cue` score covers it.
 
+<a id="voices"></a>
+
+### SPU key-ons
+
+The cue channel says which cue rang and when. `--voice-log` records what sounded. On retail it
+breaks on the KON write `FUN_8006B854(1, mask)` and writes one row a voice to `retail/keyon.csv`:
+libsnd's note record (`0x801CDB50 + v * 0x36`: owner, bank, program, tone, note) and the shadow
+registers the flush had just written (`0x801CE080 + v * 16`: both levels, pitch, start address,
+the two ADSR words), with the reverb send. `retail/seq.csv` has a row at each change of the track
+word, the duck, the cue cursors and every open sequence's volume and tempo.
+
+The driver gives the engine child `LEGAIA_DIAG_CAST_SEQ_VOICES` whenever the recording has these
+files, and the child writes the same two off its own SPU. It pulls one run of the score's pump a
+tick, and on the film's first tick it is seated on the recording's score position, one-shot voice
+cursor and battle cue ring cursor. The scorer
+([`cast_sequence_voices.rs`](../../../crates/parity/src/cast_sequence_voices.rs)) writes
+`voices.json`:
+
+- A key-on is named by its owner (note owner `0x21` is a cue, any other the score), its pitch and
+  its ADSR words. The two levels and the reverb send of a pair are compared outright, so a wrong
+  volume or pan is a difference and not a missing key.
+- Cues pair on the cue channel's clock. The score keeps its own time through a cast, so its keys
+  pair on one offset for the whole film, over the span both films cover.
+- Pairs on another hardware voice are counted and are no fault: the allocator reads each voice's
+  live envelope, and on PCSX-Redux the voice a note takes varies from run to run of one state
+  ([reading a capture beside a census](../../subsystems/audio/trace-oracle.md#key-on-census)).
+
+A `--camera-only` run scores the voices and the cues too (`sound.json`), so a recording with few
+frames (`LEGAIA_DIAG_CAST_SEQ_EVERY`) is enough for the sound.
+
 ### Other sound logs
 
 Both are retail only.

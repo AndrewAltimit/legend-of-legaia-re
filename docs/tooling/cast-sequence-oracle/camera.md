@@ -234,7 +234,9 @@ summon module's seek arm holds the engine's whole frame, so its still ticks are
 left out of the pairing's offset, as the image pairs leave them. `--camera-only`
 writes the file and reads no frame, so a recording whose frames have been
 deleted (or one made with `LEGAIA_DIAG_CAST_SEQ_EVERY` raised to skip them)
-still scores; the driver forwards the flag.
+still scores; the driver forwards the flag. The same run scores the cues to
+`sound.json` and, where both sides logged their key-ons, `voices.json`
+([SPU key-ons](sound.md#voices)).
 
 The driver still scores frames on a camera-only run until the recording's [drive seek
 seat](seru-set.md#drive-seek-time) is settled, because the seat is read off the frame

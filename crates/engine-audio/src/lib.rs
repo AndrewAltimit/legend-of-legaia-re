@@ -553,6 +553,15 @@ impl StreamResampler {
             .map(|s| (s.next_event(), s.pump_wait()))
     }
 
+    /// Put the attached score back on its first event ([`Sequencer::restart`]),
+    /// its voices keyed off. A harness seat (the cast film's voice log, which
+    /// then runs it to a state's bar); no play path calls it.
+    pub fn restart_score(&mut self) {
+        if let Some(seq) = self.sequencer.as_mut() {
+            seq.restart(&mut self.spu);
+        }
+    }
+
     /// Pull one output frame at the device sample rate, through
     /// [`host_resample`] from the SPU's 44.1 kHz. XA streams are summed
     /// into the SPU output at SPU rate, then the whole sum is resampled.

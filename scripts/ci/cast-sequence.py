@@ -284,6 +284,8 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_PRIM_CALLS"] = "1"
     if a.sfx_callers:
         env["LEGAIA_SFX_CALLERS"] = "1"
+    if a.voice_log:
+        env["LEGAIA_VOICE_LOG"] = "1"
     if a.rand_callers:
         env["LEGAIA_RAND_CALLERS"] = "1"
     if a.fx_spawns:
@@ -323,7 +325,7 @@ def run_retail(a, out: Path) -> bool:
     # core; everything else runs on the recompiler (vsync hooks only).
     # An end film runs on the breakpoint core too: the recompiler runs some
     # of the battle-end states vsyncs longer.
-    if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
+    if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.voice_log or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.gte_at or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
     print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
@@ -505,6 +507,26 @@ def state_file(out: Path) -> str | None:
     if not Path(sstate).exists():
         sstate = str(REPO / "saves" / "library" / "pcsx-redux" / Path(sstate).name)
     return sstate if Path(sstate).exists() else None
+
+
+def recording_voice_opening(out: Path) -> str | None:
+    """`<vsyncs>,<cursor>,<ring>` for `LEGAIA_DIAG_CAST_SEQ_VOICES`: how far past
+    its state a `--voice-log` recording's first frame stands, and the one-shot
+    voice cursor and the battle ring's cursor there. `None` for a recording without the log."""
+    seq, meta = out / "retail" / "seq.csv", out / "retail" / "meta.csv"
+    if not seq.is_file() or not meta.is_file():
+        return None
+    with open(meta) as f:
+        first = next((int(r["vsync"]) for r in csv.DictReader(f) if r["shot"] != ""), None)
+    if first is None:
+        return None
+    cursor = ""
+    with open(seq) as f:
+        for r in csv.DictReader(f):
+            if int(r["vsync"]) > first:
+                break
+            cursor = f"{r['cursor']},{r['ring']}"
+    return f"{first},{cursor}"
 
 
 # The right halves of the three party texture pages `(x, y, w, h)`: a character's
@@ -2652,6 +2674,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
     if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
         env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
+    if (opening := recording_voice_opening(out)) is not None:
+        env.setdefault("LEGAIA_DIAG_CAST_SEQ_VOICES", opening)
     if ring and "LEGAIA_BATTLE_COST_RING" not in env:
         env["LEGAIA_FILM_COST_RING"] = ring
     elif "LEGAIA_BATTLE_COST_RING" in env and (seated := ring_with_inflight_push(out, env["LEGAIA_BATTLE_COST_RING"])):
@@ -3306,6 +3330,10 @@ def main() -> int:
                     help="retail: each rand() draw (FUN_80056798) with its ra and the seed it steps from "
                          "(retail/randcall.csv; breakpoint core), and the engine's draws with their call "
                          "sites to engine-randcall.csv (LEGAIA_DIAG_RAND_CALLERS)")
+    ap.add_argument("--voice-log", action="store_true",
+                    help="retail: every SPU key-on's registers and libsnd record to retail/keyon.csv and the open "
+                         "sequences' volume, tempo and flags to retail/seq.csv (breakpoint core); the engine writes "
+                         "its own beside them whenever the recording holds one")
     ap.add_argument("--sfx-callers", action="store_true",
                     help="retail: log every call into the cue producers and routers with its ra "
                          "(retail/sfxcall.csv; breakpoint core)")
