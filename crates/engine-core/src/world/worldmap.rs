@@ -998,8 +998,10 @@ impl World {
             return;
         }
         // The engaged / dialogue-pacing / warp gates (`0x801DA130..`): the
-        // step onto a door, a scripted walk or an open box rolls nothing.
-        if self.encounter_roll_held() {
+        // step onto a door, a scripted walk or an open box rolls nothing. A
+        // crossing taken on this same pass is still a queued event here: the
+        // host that raises the engaged bit for it drains it behind the tick.
+        if self.encounter_roll_held() || self.scene_change_in_flight() {
             return;
         }
         if let Some(mut tracker) = self.world_map.region_tracker.take() {

@@ -379,12 +379,14 @@ fn part_b_leg2_map01_portal_to_keikoku() {
         host.world
             .seat_player_at_tile(keikoku_tile.0, keikoku_tile.1);
         host.world.set_pad(0);
-        let _ = host.world.tick();
-        let emitted = host
-            .world
-            .pending_field_events
-            .iter()
-            .any(|e| matches!(e, FieldEvent::WorldMapTransition { .. }));
+        // The crossing is tested once a game pass, every third vsync here.
+        let emitted = (0..6).any(|_| {
+            let _ = host.world.tick();
+            host.world
+                .pending_field_events
+                .iter()
+                .any(|e| matches!(e, FieldEvent::WorldMapTransition { .. }))
+        });
         assert!(
             emitted,
             "walking onto the keikoku portal tile emits FieldEvent::WorldMapTransition"
