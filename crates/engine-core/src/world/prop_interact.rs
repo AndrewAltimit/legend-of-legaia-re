@@ -754,7 +754,9 @@ impl World {
 
         // A box held for its press's own frame only is gone by the next pager
         // call, as in the talk runner (`HeldBox`).
-        if id.held_box.as_ref().is_some_and(|h| !h.until_next_line) {
+        if crate::world::narration::pager_draws_anew(&self.clock)
+            && id.held_box.as_ref().is_some_and(|h| !h.until_next_line)
+        {
             id.held_box = None;
         }
 

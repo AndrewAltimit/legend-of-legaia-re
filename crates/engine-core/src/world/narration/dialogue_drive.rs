@@ -180,7 +180,9 @@ impl World {
             face_ramp_landed || (had_player_leg && !id.player_leg_in_flight());
         // A box held for its press's own frame only (`HeldBox`) is gone by
         // the next pager call: the idle state after the dispatch clears it.
-        if id.held_box.as_ref().is_some_and(|h| !h.until_next_line) {
+        if crate::world::narration::pager_draws_anew(&self.clock)
+            && id.held_box.as_ref().is_some_and(|h| !h.until_next_line)
+        {
             id.held_box = None;
         }
 

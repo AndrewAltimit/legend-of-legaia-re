@@ -619,6 +619,23 @@ fn a_picker_commit_on_a_next_line_continuation_keeps_the_prompt_box_up() {
     );
 }
 
+/// A box the commit leaves for its own frame stands for the whole game frame,
+/// two or three vsyncs, and goes as the next one opens.
+#[test]
+fn a_box_held_for_its_presss_frame_lasts_the_game_frame() {
+    let mut world = World::new();
+    world.start_inline_dialogue(held_box_script(0x1F));
+    commit_first_option(&mut world);
+    let held = |w: &World| w.dialog.inline.as_ref().unwrap().held_box.is_some();
+    assert!(held(&world));
+    world.clock.game_tick_live = true;
+    for (fired, up) in [(false, true), (false, true), (true, false)] {
+        world.clock.game_tick_fired = fired;
+        world.step_inline_dialogue(false, false, false);
+        assert_eq!(held(&world), up, "game frame opened: {fired}");
+    }
+}
+
 /// The reply to a `0x24` commit types beneath the prompt's rows: the held
 /// box's window goes on, with the prompt in the slot above the new line
 /// (pager state `4` -> `5`), as a `0x24` turn inside one record does.

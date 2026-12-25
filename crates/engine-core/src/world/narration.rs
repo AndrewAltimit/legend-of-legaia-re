@@ -1574,7 +1574,9 @@ impl World {
         // cursor, confirm commits a choice (applying its relative jump) or
         // dismisses a finished box, resuming the timeline past the segment.
         // The park freezes the frame cap - a dialog waits on the player.
-        drop_one_frame_held_box(&mut tl.held_box);
+        if pager_draws_anew(&self.clock) {
+            drop_one_frame_held_box(&mut tl.held_box);
+        }
         if tl.dialog.is_some() {
             self.drive_script_dialog(&mut tl, true);
             if tl.dialog.is_some() && !tl.done {
@@ -2306,7 +2308,9 @@ impl World {
                 }
                 tl.waits_next_walk = false;
             }
-            drop_one_frame_held_box(&mut tl.held_box);
+            if pager_draws_anew(&self.clock) {
+                drop_one_frame_held_box(&mut tl.held_box);
+            }
             // Parked on a card's page: the pager types it and presses for
             // itself, as on the modal timeline.
             // REF: FUN_80039B7C
@@ -2486,6 +2490,16 @@ fn wait_on_leg_count(count: u16, delta: u16, target: u16) -> u16 {
     } else {
         0
     }
+}
+
+/// Whether the pager draws again on this vsync, which ends a box held for its
+/// press's own frame ([`HeldBox::until_next_line`] clear). `FUN_801D84D0` is a
+/// list-0 actor tick: the picture it left stays up until the next game frame
+/// opens, so on a frame of two or three vsyncs the box does too.
+///
+/// REF: FUN_801D84D0
+pub(crate) fn pager_draws_anew(clock: &legaia_engine_vm::frame_clock::FrameClock) -> bool {
+    !clock.game_tick_live || clock.game_tick_fired
 }
 
 /// Drop a held box ([`HeldBox`]) that was shown for its press's own frame:
