@@ -285,10 +285,11 @@ impl World {
 
     /// Where the soft reset's records screen draws this frame, in retail
     /// 320x240 stage pixels: `(0x20, slide)`. `None` unless slot
-    /// [`SOFT_RESET_SLOT`] is up and has drawn.
+    /// [`SOFT_RESET_SLOT`] is up and has drawn, and from the reload on, which
+    /// the title follows with the op still parked.
     pub fn soft_reset_records_pen(&self) -> Option<(i32, i32)> {
         let s = &self.field_vm.submode_screen;
-        if !s.open || s.actor.state != SOFT_RESET_SLOT {
+        if !s.open || s.actor.state != SOFT_RESET_SLOT || s.soft_reset.reloaded {
             return None;
         }
         s.soft_reset.records_y.map(|y| (SOFT_RESET_RECORDS_X, y))
