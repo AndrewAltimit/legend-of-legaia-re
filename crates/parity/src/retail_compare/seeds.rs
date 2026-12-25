@@ -1761,10 +1761,67 @@ fn replaced_ramp_word(ram: &[u8], s: u32, start: i32, before: i32) -> Option<i16
     older.next().is_none().then_some(one)
 }
 
+/// The blend a pulsing motion stream had on the displayed frame, where the
+/// fade in slot `s` was installed inside the display lag: the fade before it
+/// was still running. The new one takes over the old one's slot, so the pool
+/// has nothing left of it, and the stream is read instead. Only a loop of
+/// fades (`0C`) and waits (`05`) closed by a jump (`01`) is taken, and only
+/// where one pair of neighbours fits the slot's two ends.
+///
+/// `bubu1`'s window light runs `0C ->0 over 6, 05 6, 0C ->0x300 over 6, 05 6`:
+/// a room state saved on the pass that turns it down holds `768`, and its
+/// frame, two passes of `2` back, drew the climb at `256`.
+// REF: FUN_80038158 (0x8003918C, op 0x0C)
+fn stream_fade_before(ram: &[u8], node: u32, s: u32, back: i32) -> Option<i32> {
+    let (start, end, total, left) = (
+        game_anchors::u32_at(ram, s + 8) as i32,
+        game_anchors::u32_at(ram, s + 0xC) as i32,
+        game_anchors::u32_at(ram, s + 0x10) as i32,
+        game_anchors::u32_at(ram, s + 0x14) as i32,
+    );
+    let before = left + back - total;
+    let stream = game_anchors::u32_at(ram, node + 0x80);
+    if total <= 0 || before <= 0 || !(0x8000_0000..0x8020_0000).contains(&stream) {
+        return None;
+    }
+    let mut fades = Vec::new();
+    let mut at = stream + STREAM_BODY;
+    loop {
+        match game_anchors::u8_at(ram, at) {
+            0x0C => {
+                fades.push((
+                    i32::from(game_anchors::u16_at(ram, at + 4)),
+                    i32::from(game_anchors::u16_at(ram, at + 6)),
+                ));
+                at += 8;
+            }
+            0x05 => at += 2,
+            0x01 if u32::from(game_anchors::u8_at(ram, at + 1)) == STREAM_BODY => break,
+            _ => return None,
+        }
+        if fades.len() > 32 {
+            return None;
+        }
+    }
+    let n = fades.len();
+    let mut fits = (0..n).filter(|&i| fades[i].0 == start && fades[(i + 1) % n].0 == end);
+    let i = fits.next()?;
+    if fits.next().is_some() || fades[i].1 <= 0 {
+        return None;
+    }
+    let (from, (to, over)) = (fades[(i + n - 1) % n].0, fades[i]);
+    Some(to + (from - to) * before.min(over) / over)
+}
+
+/// The cursor of a one-variant motion stream's first op, against the pointer
+/// the actor keeps at `+0x80`: past the variant's selector and body length.
+const STREAM_BODY: u32 = 4;
+
 /// The field actors' draw tints (`+0x74` colour, `+0x78` blend: field-VM
 /// `4C 81`, `FUN_8003C5F0`), both words as the displayed frame drew them:
 /// `(flat, colour, blend)`. A ramp-pool slot tints the colour under kind `3`
-/// and the blend under kind `2`. A tint whose tween is over is the result of
+/// and the blend under kind `2`, or `4` where a motion stream's op `0x0C`
+/// installed it. A tint whose tween is over is the result of
 /// a script that ran once, so it is listed too: `conc3` `P2[10]` cues the
 /// Mist spring's flames (flat `18`) blue and ends. The player is listed under
 /// its field-VM id `0xF8`: `tunnelc`'s snow door leaves it an eighth white.
@@ -1781,11 +1838,11 @@ fn replaced_ramp_word(ram: &[u8], s: u32, start: i32, before: i32) -> Option<i16
 pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
     let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
     let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
-    let slot = |dest: u32, kind: u16| {
+    let slot = |dest: u32, kinds: &[u16]| {
         (1..64u32).map(|i| RAMP_POOL + i * 0x20).find(|&s| {
             game_anchors::u16_at(ram, s + 0x1E) != 0
                 && game_anchors::u32_at(ram, s + 4) == dest
-                && game_anchors::u16_at(ram, s + 0x18) == kind
+                && kinds.contains(&game_anchors::u16_at(ram, s + 0x18))
         })
     };
     let displayed = |s: u32, colour: bool| -> Option<i32> {
@@ -1813,8 +1870,8 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
             } else {
                 game_anchors::u16_at(ram, n + 0x50)
             };
-            let colour = slot(n + 0x74, 3);
-            let blend = slot(n + 0x78, 2);
+            let colour = slot(n + 0x74, &[3]);
+            let blend = slot(n + 0x78, &[2, 4]);
             if !seen.insert(flat) {
                 return None;
             }
@@ -1822,7 +1879,7 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
                 .and_then(|s| displayed(s, true))
                 .map_or(game_anchors::u32_at(ram, n + 0x74), |v| v as u32);
             let b = blend
-                .and_then(|s| displayed(s, false))
+                .and_then(|s| stream_fade_before(ram, n, s, back).or_else(|| displayed(s, false)))
                 .map_or(game_anchors::u16_at(ram, n + 0x78), |v| v as u16);
             Some((flat, c, b))
         })
@@ -5502,6 +5559,35 @@ mod object_tilt_tests {
         assert_eq!(steps(None), [3, 3, 3]);
         assert_eq!(steps(Some((4, 4))), [4, 3, 3]);
         assert_eq!(steps(Some((3, 2))), [3, 3, 3]);
+    }
+
+    /// A pulsing stream's fade back down, installed on the state's own pass:
+    /// two passes of `2` back the climb before it stood at `256`.
+    #[test]
+    fn a_fade_installed_inside_the_lag_reads_the_one_before_it() {
+        use super::{RAMP_POOL, STREAM_BODY, stream_fade_before};
+        const NODE: u32 = 0x8008_077C;
+        const STREAM: u32 = 0x8013_9382;
+        let slot = RAMP_POOL + 3 * 0x20;
+        let mut r = vec![0u8; 0x20_0000];
+        let mut put = |va: u32, b: &[u8]| {
+            let at = (va & 0x1F_FFFF) as usize;
+            r[at..at + b.len()].copy_from_slice(b);
+        };
+        put(NODE + 0x80, &STREAM.to_le_bytes());
+        put(
+            STREAM + STREAM_BODY,
+            &[
+                0x0C, 0, 0, 0, 0, 0, 6, 0, 5, 6, 0x0C, 0, 0, 0, 0, 3, 6, 0, 5, 6, 1, 4,
+            ],
+        );
+        for (o, v) in [(4, NODE + 0x78), (8, 768), (0xC, 0), (0x10, 6), (0x14, 6)] {
+            put(slot + o, &u32::to_le_bytes(v));
+        }
+        assert_eq!(stream_fade_before(&r, NODE, slot, 4), Some(256));
+        // Past the install the slot's own lerp holds.
+        r[((slot + 0x14) & 0x1F_FFFF) as usize] = 2;
+        assert_eq!(stream_fade_before(&r, NODE, slot, 4), None);
     }
 
     /// A live word short of the records up is a walk under way, and only once

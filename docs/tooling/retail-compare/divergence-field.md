@@ -67,7 +67,8 @@ from `-213` to `-235` for the same `(X, Z)` and its ground differs at every corn
 The rungs nothing drives are seated too. A map can hold several ladders, installed by the arm of
 its system record that owns the player's region (`4C 9E`), and an arm without that op keeps the
 ladder of the region before. The state's sixteen live rungs are therefore written over the
-engine's (`LEGAIA_SEAT_FLOOR_LADDER`, `World::seed_floor_rungs`).
+engine's (`LEGAIA_SEAT_FLOOR_LADDER`, `World::seed_floor_rungs`). The player moves with them unless
+a script holds his height (`+0x8E`).
 
 The visible-tile window follows the same rule. A tile in no camera region keeps the window of the
 region the player last walked through, so where no op `0x46` has run since the engine's entry the

@@ -820,3 +820,21 @@ fn an_npc_tile_walk_frees_its_actor_two_game_frames_after_it_lands() {
         "retail runs the next op on the walker two game frames after the landing step"
     );
 }
+
+/// Seating a capture's floor ladder keeps a player whose script holds his
+/// height where the script put him, and stands any other on the new rung.
+#[test]
+fn a_seated_floor_ladder_leaves_a_held_player_up() {
+    let mut w = World::new();
+    w.spawn_actor(0);
+    w.player_actor_slot = Some(0);
+    w.locomotion.follow_terrain_height = true;
+    w.actors[0].move_state.world_y = -605;
+    w.actors[0].move_state.flags |= crate::world::field_loop::PLAYER_Y_FROM_8E;
+    w.locomotion.player_8e = 605;
+    w.seed_floor_rungs([-40; 16]);
+    assert_eq!(w.actors[0].move_state.world_y, -605);
+    w.actors[0].move_state.flags &= !crate::world::field_loop::PLAYER_Y_FROM_8E;
+    w.seed_floor_rungs([-72; 16]);
+    assert_ne!(w.actors[0].move_state.world_y, -605);
+}

@@ -767,6 +767,11 @@ white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displa
 `273` on the state's step-`4` passes. Without the seat the figure drew a 5-bit step darker than
 retail's on most of its pixels.
 
+A motion stream's op `0x0C` fades the blend on a slot of kind `4`. Where a looping stream installs
+its next fade inside the lag, the new fade takes the old one's slot, so the fade before it is read
+from the stream (`stream_fade_before`). `bubu1`'s window light pulses `0 -> 0x300 -> 0`, `6` vsyncs
+each way: a state saved on the pass that turns it down holds `768`, and its frame drew `256`.
+
 ### Turned heads and ended tweens
 
 Op `4C 45` turns one object of a posed actor, usually the head, by the angles `+0x94 / +0x96 /

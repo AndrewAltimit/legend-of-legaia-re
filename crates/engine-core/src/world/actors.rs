@@ -1652,7 +1652,8 @@ impl World {
     /// Capture harness (`LEGAIA_SEAT_FLOOR_LADDER`): write a retail state's
     /// live floor ladder over the engine's and stand a player the hosts keep
     /// on the floor on it. A map can hold several, installed a region at a
-    /// time by the records of its doors (`4C 9E`).
+    /// time by the records of its doors (`4C 9E`). A player whose script holds
+    /// his height (`+0x8E`) stays where it put him.
     pub fn seed_floor_rungs(&mut self, ladder: [i16; 16]) {
         if self.terrain.floor_height_lut == ladder {
             return;
@@ -1660,6 +1661,7 @@ impl World {
         self.terrain.floor_height_lut = ladder;
         if self.locomotion.follow_terrain_height
             && let Some(slot) = self.player_actor_slot
+            && self.field_actor_mirrored_y(usize::from(slot)).is_none()
             && let Some(a) = self.actors.get(usize::from(slot))
         {
             let (x, z) = (a.move_state.world_x, a.move_state.world_z);
@@ -1696,6 +1698,7 @@ impl World {
         }
         if self.locomotion.follow_terrain_height
             && let Some(slot) = self.player_actor_slot
+            && self.field_actor_mirrored_y(usize::from(slot)).is_none()
             && let Some(a) = self.actors.get(usize::from(slot))
         {
             // The player's settle samples the ladder a pass behind the
