@@ -177,6 +177,16 @@ keeps the whole emulator state from that action's `0x0A`, ahead of the pick, whi
 replays the same cast for the [cast-sequence oracle](cast-sequence-oracle.md). A
 cast the AI will not pick in the rounds given still needs `--monster-pick`.
 
+A run can be told what to wait for. `LEGAIA_WANT_CASTS=133:70` names monster ids with a
+hexadecimal spell id, `LEGAIA_WANT_SWINGS=149:6` monster ids with a swing entry, and either
+passes over every other action. Four more knobs open a pick's gate, and each belongs in the
+state's `ram_poked`:
+
+- `LEGAIA_WOUND_DIV` sets the share the wound cut leaves.
+- `LEGAIA_MONSTER_MP=1` refills monster MP at each round prompt, up to the maximum.
+- `LEGAIA_PARTY_SPD` slows the party, so a monster acts while its target still holds a turn.
+- `LEGAIA_ROUND_COUNTER` writes `ctx[+0x28A]` for a pick that a round gates.
+
 A held still shows a frame a pass or two older than its RAM, and a word the RAM no
 longer holds can leave that frame's camera open. A harvested state with no pre-cast
 state behind it gets one by resuming the harvest from an earlier state of the same

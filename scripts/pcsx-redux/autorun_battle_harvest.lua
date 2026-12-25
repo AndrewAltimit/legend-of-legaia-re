@@ -77,6 +77,17 @@
 --   LEGAIA_WOUND_EVERY  1 = repeat that cut at every later round prompt: a heal
 --                    lifts its patient back above half HP, and the arm then has
 --                    nobody to heal
+--   LEGAIA_WOUND_DIV  what LEGAIA_WOUND divides the maximum by (default 3): an
+--                    arm below a quarter of the HP needs 5
+--   LEGAIA_MONSTER_MP  1 = at each round prompt write every monster's MP back to
+--                    its maximum, for a cast rarer than its own MP lasts (say so
+--                    in the state's description)
+--   LEGAIA_PARTY_SPD  N = at each round prompt write every party member's SPD
+--                    `+0x164` to N, so the monsters act while the party still
+--                    holds its turns (Terror Scream's interrupt arm)
+--   LEGAIA_WANT_CASTS  `;`-separated `<monster id>:<spell id>` pairs, the spell in
+--                    hex (`84:60`). Only those casts are saved, each once, and
+--                    the run ends with the last pair
 --   LEGAIA_FINISH    1 = once the Spirit rounds are over, write every monster's
 --                    HP to 1 at the prompt, so the party's attacks end the fight
 --   LEGAIA_ROUNDS_START / LEGAIA_RING_START  resume from one of the harvest's
@@ -92,6 +103,13 @@
 --                    walk_p<char>_m<target id> or walk_m<id>_q<swings>, so a
 --                    monster's every string is one, LEGAIA_PER_KEY of each,
 --                    inside LEGAIA_MAX_CAPS
+--   LEGAIA_WANT_SWINGS  with LEGAIA_APPROACH: `;`-separated `<monster id>:<entry>`
+--                    pairs. Only an attack whose string holds a wanted swing is
+--                    saved, each pair once, and no other capture is taken; the
+--                    run ends with the last pair
+--   LEGAIA_ROUND_COUNTER  write this into the round counter ctx[+0x28A] at the
+--                    first round prompt: a boss script past the rounds a fight
+--                    normally lasts (say so in the state's description)
 --   LEGAIA_HOLD_EXTRA  `,`-separated vsyncs into a monster's action band to
 --                    save as well (<key>_..._h<hold>_v<vsync>), outside the
 --                    per-key count: the earlier passes of a held capture
@@ -210,6 +228,22 @@ for h in string.gmatch(probe.getenv("LEGAIA_PARTY_HOLDS", "6,30,60"), "[^,]+") d
     P.HOLDS[#P.HOLDS + 1] = tonumber(h)
 end
 P.APPROACH = { hold = probe.getenv_num("LEGAIA_APPROACH", 0) }
+P.SWINGS, P.swings_left = {}, 0
+for m, e in string.gmatch(os.getenv("LEGAIA_WANT_SWINGS") or "", "(%d+):(%d+)") do
+    P.SWINGS[tonumber(m) * 256 + tonumber(e)] = true
+    P.swings_left = P.swings_left + 1
+end
+P.WANT_SWINGS = P.swings_left > 0
+P.CASTS, P.casts_left = {}, 0
+for m, e in string.gmatch(os.getenv("LEGAIA_WANT_CASTS") or "", "(%d+):(%x+)") do
+    P.CASTS[string.format("m%03d_c2_q%02x", tonumber(m), tonumber(e, 16))] = true
+    P.casts_left = P.casts_left + 1
+end
+P.WANT_CASTS = P.casts_left > 0
+P.MONSTER_MP = probe.getenv_num("LEGAIA_MONSTER_MP", 0) == 1
+P.PARTY_SPD = probe.getenv_num("LEGAIA_PARTY_SPD", 0)
+P.WOUND_DIV = probe.getenv_num("LEGAIA_WOUND_DIV", 3)
+P.ROUND_COUNTER = probe.getenv_num("LEGAIA_ROUND_COUNTER", -1)
 P.TRACE = probe.getenv_num("LEGAIA_PARTY_TRACE", 0) == 1
 P.trace = {}
 P.MONSTER_TOUGH = probe.getenv_num("LEGAIA_MONSTER_TOUGH", 0) == 1
@@ -373,9 +407,14 @@ local function round_pokes(round)
             end
         end
     end
+    for s = 0, 2 do
+        local a = P.PARTY_SPD > 0 and seat_actor(s) or nil
+        if a ~= nil then probe.write_u16(a + 0x164, P.PARTY_SPD) end
+    end
     for s = 3, 7 do
         local a = seat_actor(s)
         if a ~= nil and (probe.read_u16(a + 0x14C) or 0) > 0 then
+            if P.MONSTER_MP then probe.write_u16(a + 0x150, probe.read_u16(a + 0x152)) end
             if P.MONSTER_TOUGH then
                 local hp = probe.read_u16(a + 0x14E)
                 probe.write_u16(a + 0x14C, hp)
@@ -384,7 +423,7 @@ local function round_pokes(round)
             elseif FINISH and round > SPIRIT_ROUNDS then
                 probe.write_u16(a + 0x14C, 1)
             elseif round == WOUND or (WOUND_EVERY and WOUND > 0 and round > WOUND) then
-                probe.write_u16(a + 0x14C, math.max(1, math.floor(probe.read_u16(a + 0x14E) / 3)))
+                probe.write_u16(a + 0x14C, math.max(1, math.floor(probe.read_u16(a + 0x14E) / P.WOUND_DIV)))
             end
         end
     end
@@ -737,6 +776,11 @@ probe.run({
             if flow == 0x1E then
                 rounds = rounds + 1
                 round_pokes(rounds)
+                if P.ROUND_COUNTER >= 0 then
+                    logf("round counter %d -> %d", probe.read_u8(cp + 0x28A) or -1, P.ROUND_COUNTER)
+                    probe.write_u8(cp + 0x28A, P.ROUND_COUNTER)
+                    P.ROUND_COUNTER = -1
+                end
             end
             last_flow = flow
             -- The arts entry drops a direction pressed while its bar opens.
@@ -766,16 +810,25 @@ probe.run({
                         local key = seat < 3
                             and string.format("walk_p%d_m%03d", probe.read_u8(0x8007BD10 + seat) or 0, monster(target))
                             or string.format("walk_m%03d_q", monster(seat))
+                        local wanted = {}
                         for i = 0, 15 do
                             local q = probe.read_u8(ap + 0x1DF + i) or 0
                             if seat < 3 or q == 0 or q == 0xFF then break end
                             key = key .. string.format("%02x", q)
+                            local w = monster(seat) * 256 + q
+                            if P.SWINGS[w] then wanted[w] = true end
                         end
-                        if (per_key[key] or 0) < PER_KEY
+                        if P.WANT_SWINGS then logf("string %s vsync=%d", key, vsync) end
+                        if (not P.WANT_SWINGS or next(wanted) ~= nil) and (per_key[key] or 0) < PER_KEY
                             and save_checkpoint(string.format("%s_%s_%s_v%d", PREFIX, key, scene_name(), vsync), vsync) then
                             per_key[key] = (per_key[key] or 0) + 1
                             caps = caps + 1
                             logf("walk %s b%d st=0x%02x seat=%d target=%d vsync=%d", key, battles, st, seat, target, vsync)
+                            for w in pairs(wanted) do
+                                P.SWINGS[w] = nil
+                                P.swings_left = P.swings_left - 1
+                            end
+                            if P.WANT_SWINGS and P.swings_left == 0 then ctx.request_quit = true end
                             if caps >= MAX_CAPS then ctx.request_quit = true end
                         end
                     end
@@ -817,7 +870,7 @@ probe.run({
                 P.held_pre = PCSX.createSaveState()
             end
             last_st = st
-            if seat >= 3 and seat < 8 and b ~= nil and not P.ONLY then
+            if seat >= 3 and seat < 8 and b ~= nil and not P.ONLY and not P.WANT_SWINGS then
                 local ap = probe.read_u32(ACTORS + seat * 4)
                 if ok_ptr(ap) then
                     local mid = probe.read_u8(MONSTER_IDS + seat - 3) or 0
@@ -827,6 +880,11 @@ probe.run({
                     -- attack id: key it on the monster alone.
                     if cat == 3 then q = 0 end
                     local key = string.format("m%03d_c%d_q%02x", mid, cat, q)
+                    if P.WANT_CASTS and not P.CASTS[key] then
+                        if P.passed ~= vsync - 1 then logf("other %s vsync=%d", key, vsync) end
+                        P.passed = vsync
+                        return
+                    end
                     if band_key ~= key .. b then
                         band_key, band_since = key .. b, vsync
                         logf("action %s band=%s st=0x%02x seat=%d vsync=%d", key, b, st, seat, vsync)
@@ -850,6 +908,10 @@ probe.run({
                         if save_checkpoint(name, vsync) then
                             per_key[key] = (per_key[key] or 0) + 1
                             caps = caps + 1
+                            if P.CASTS[key] then
+                                P.casts_left = P.casts_left - 1
+                                if P.casts_left == 0 then ctx.request_quit = true end
+                            end
                             if caps >= MAX_CAPS then ctx.request_quit = true end
                         end
                     end

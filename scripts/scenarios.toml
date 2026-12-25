@@ -20867,3 +20867,322 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "koin1"
 topics = ["casino", "coin counter", "retail", "route walk"]
+
+[[scenarios]]
+label = "map02_oak_slime_pre_divide"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "96f1733827d045fced91f759f5a369c0130b4ae63df8453b52d55d7c61eed1ca"
+description = "map02 battle, formation [8, 32]: Oak Slime (seat 3, monster id 8) is about to cast Divide (spell 0x50) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_map02_oak_slime_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); no write to the action queue. Saved 9260 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "enemy cast", "Oak Slime", "Divide", "map02", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "retockin_skull_knight_pre_curse"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "f3a4d8bdbb5d068ebe22fcb434753638b46a6d5aa934e1b6a2ba301faf1672fd"
+description = "retockin battle, formation [14, 119]: Skull Knight (seat 3, monster id 14) is about to cast Curse (spell 0x40) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_retockin_skull_knight_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); no write to the action queue. Saved 9013 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retockin"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "enemy cast", "Skull Knight", "Curse", "retockin", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "balden_orb_v2_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "75ab67fd6475c71a42b4664f9b1c067c0477f8922dc344d4caa95fab10b1a1a8"
+description = "balden battle, formation [87, 84]: Orb $2 (seat 4, monster id 84) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_balden_orb_v2_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1206 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "balden"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Orb $2", "White Shield", "balden", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "jou_orb_v3_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "21a0a10a8abcdb1d63859224c365f14cae0a06392f3e6aedad98d96ad87710d8"
+description = "jou battle, formation [85, 85, 85]: Orb $3 (seat 4, monster id 85) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_jou_orb_v3_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1527 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Orb $3", "White Shield", "jou", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "korb2_mage_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "f2fcc4d6458c89be6ae6bbf5a45749083f5beb38de516f3ce1f3bebcd528f95a"
+description = "korb2 battle, formation [114, 89]: Mage (seat 4, monster id 89) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_korb2_mage_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1802 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Mage", "White Shield", "korb2", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "bubu2_sorcerer_pre_void_accessories"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "9bc7687ac95fc429dd7772aadbda6363623356af118ea3f05289c5f3c7bca123"
+description = "bubu2 battle, formation [93, 90]: Sorcerer (seat 4, monster id 90) is about to cast Void Accessories (spell 0x73) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_bubu2_sorcerer_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); no write to the action queue. Saved 4110 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "bubu2"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "enemy cast", "Sorcerer", "Void Accessories", "bubu2", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "bubu2_sorcerer_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "faa354e387f7e8e742fccfe14089dfbc6d41b180e3007124ac1fc62b14c77044"
+description = "bubu2 battle, formation [93, 90]: Sorcerer (seat 4, monster id 90) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_bubu2_sorcerer_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1837 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "bubu2"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Sorcerer", "White Shield", "bubu2", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "taiku_thermo_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "3808ece1673ed5bffd4288d6f85e5414b5b44e9893c015f5664a9d03e09308f9"
+description = "taiku battle, formation [112, 91]: Thermo (seat 4, monster id 91) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_taiku_thermo_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 924 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Thermo", "White Shield", "taiku", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "dohaty_gola_gola_pre_rolling_flare"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "081dccaded6faa1e2ffef66d80f3aa3431356c9a99ed708fdd7f78e4998865c7"
+description = "dohaty battle, formation [98, 96]: Gola Gola (seat 3, monster id 98) is about to cast Rolling Flare (spell 0x5A) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_dohaty_gola_gola_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); no write to the action queue. Saved 6049 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "enemy cast", "Gola Gola", "Rolling Flare", "dohaty", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "map03_grude_pre_power_up"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "d10164d483e8ceb68aafd6d6fcaf86f60a67b3c363564a75d267f6ef0baae552"
+description = "map03 battle, formation [9, 104, 9]: Grude (seat 4, monster id 104) is about to cast Power Up (spell 0x52) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_map03_party_vahn_3412_vs_104_9 played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1554 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Grude", "Power Up", "map03", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "map03_dark_ogre_pre_power_charge"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "d29e0bc566bf2051b83b5886502bf0e9db97ad24467975ae9933482d1412c1ce"
+description = "map03 battle, formation [124, 109]: Dark Ogre (seat 4, monster id 109) is about to cast Power Charge (spell 0x72) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_map03_dark_ogre_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); no write to the action queue. Saved 18515 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "enemy cast", "Dark Ogre", "Power Charge", "map03", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "deene_garnet_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "0eb479c1983648d7da96cdfff8c0f510890e477643b34cbb21f72cc7b58ffbb9"
+description = "deene battle, formation [59, 111]: Garnet (seat 4, monster id 111) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_deene_garnet_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1436 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Garnet", "White Shield", "deene", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "taiku_topaz_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "cd91efb52922a324192a1242ebb10a58b304f9403f484c4340d4f57aa6f65edd"
+description = "taiku battle, formation [112, 91]: Topaz (seat 3, monster id 112) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_taiku_topaz_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 5313 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Topaz", "White Shield", "taiku", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "jagaroom_van_saryu_pre_jugger_power"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "727392dbf8b7bd4c898cbbfddc2b97ea415efb6ff0bf96dd28907b1a06c92f65"
+description = "jagaroom battle, formation [137]: Van Saryu (seat 3, monster id 137) is about to cast Jugger Power (spell 0xBA) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_jagaroom_van_saryu_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1785 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jagaroom"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Van Saryu", "Jugger Power", "jagaroom", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "rugi_berserker_v2_pre_stone_circle"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "8b4c1c11d223c353a72026d2e76492bd7e6c8395e75100daf59f83da4f060a57"
+description = "rugi battle, formation [173]: Berserker $2 (seat 3, monster id 173) is about to cast Stone Circle (spell 0xB9) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_rugi_berserker_2_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a third of its maximum at every round prompt; no write to the action queue. Saved 4607 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a third of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Berserker $2", "Stone Circle", "rugi", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "rugi_berserker_v3_pre_stone_circle"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "223c80aea9ac9ed2114d3c5f86b21f404dd84fe1dffe6bcd4db2071d55ee2bba"
+description = "rugi battle, formation [174]: Berserker $3 (seat 3, monster id 174) is about to cast Stone Circle (spell 0xB9) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_rugi_berserker_3_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a third of its maximum at every round prompt; no write to the action queue. Saved 4918 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a third of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Berserker $3", "Stone Circle", "rugi", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "battle_map03_approach_m036_04"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "215ab6da52835af1d8ad54f4259752e3727c07a826e0a65fa466707a62e22fb1"
+description = "map03 battle, formation [9, 36], the approach of Moldy Worm (seat 4, monster id 36, swings 04) on seat 1, one vsync into it (action state 0x14). RETAIL disc: battle_map03_moldy_worm_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 931 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Moldy Worm", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_approach_m149_06"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "051df73761efc1e66b9b4d3eefbfb80b12b80e147c2c87e093ceff1651db7a7e"
+description = "jou battle, formation [149, 149, 149], the approach of Spoon $3 (seat 4, monster id 149, swings 06) on seat 2, one vsync into it (action state 0x14). RETAIL disc: battle_jou_spoon_v3_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 1975 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Spoon $3", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_teien_approach_m077_09"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "80321c9a2ec9dc4b8aadba9394d759bbf60b16c16cd4a5b88bd1b3cd1a6b0a7f"
+description = "teien battle, formation [77], the approach of Berserker (seat 3, monster id 77, swings 09) on seat 0, one vsync into it (action state 0x14). RETAIL disc: battle_teien_berserker_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 6486 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "teien"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Berserker", "teien", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelc_approach_m139_08"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "51ecdf5816a8b6e9b2a63658e21342afba8abec62356967dc150143f85a14345"
+description = "tunnelc battle, formation [139], the approach of Xain (seat 3, monster id 139, swings 08) on seat 1, one vsync into it (action state 0x14). RETAIL disc: battle_tunnelc_xain_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 15942 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelc"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Xain", "tunnelc", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_approach_m162_070908070908"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "1e0d77ca167208a5eaf5bbc281ed0867bcbbdc4e67c8239a520fea2f5fa6b5e8"
+description = "nilboa battle, formation [162], the approach of Gi Delilas (seat 3, monster id 162, swings 070908070908) on seat 0, one vsync into it (action state 0x14). RETAIL disc: battle_nilboa_gi_delilas_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 576 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Gi Delilas", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_approach_m163_090709"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "77dbb1443b386ca66089efd15f1f03963d44f830cec0b900a7031f6c0293a704"
+description = "nilboa battle, formation [163], the approach of Che Delilas (seat 3, monster id 163, swings 090709) on seat 0, one vsync into it (action state 0x14). RETAIL disc: battle_nilboa_che_delilas_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 697 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Che Delilas", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_approach_m164_0a0a0809070a08"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "6c492c1e26f7539c50c58b897cef296c9a376daf3a4be74b636be1bdbe97621e"
+description = "nilboa battle, formation [164], the approach of Lu Delilas (seat 3, monster id 164, swings 0a0a0809070a08) on seat 0, one vsync into it (action state 0x14). RETAIL disc: battle_nilboa_lu_delilas_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 589 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Lu Delilas", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_approach_m182_05"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "8b1d6573fd2f1e3953a191bb148d0dd1c278d77fea7e71bd8e697abfa4a5d9ce"
+description = "nilboa battle, formation [182], the approach of Koru (seat 3, monster id 182, swings 05) on seat 0, one vsync into it (action state 0x14). RETAIL disc: nilboa_koru_pre_blade_breath played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the round counter ctx[+0x28A] written to 5 at the first round prompt, the round a fight reaches only when Koru's fifth turn was skipped; the action is the AI's own. Saved 2656 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["party HP at round prompts", "the round counter ctx[+0x28A]  to 5 at the first round prompt, the round a fight reaches only when Koru's fifth turn was skipped"]
+topics = ["battle", "approach", "Koru", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_approach_m182_06"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "97f82d6e6cf28cfe7363ad8d24fd93b6b3f68e0ee47b3f4957b8f303403d3dd6"
+description = "nilboa battle, formation [182], the approach of Koru (seat 3, monster id 182, swings 06) on seat 0, one vsync into it (action state 0x14). RETAIL disc: nilboa_koru_pre_blade_breath played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the round counter ctx[+0x28A] written to 5 at the first round prompt, the round a fight reaches only when Koru's fifth turn was skipped; the action is the AI's own. Saved 2078 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["party HP at round prompts", "the round counter ctx[+0x28A]  to 5 at the first round prompt, the round a fight reaches only when Koru's fifth turn was skipped"]
+topics = ["battle", "approach", "Koru", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m076_08080909"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "008fffcdbbf62b781d657174b05d559271b2794be278c64928a90a8b45fb54c1"
+description = "garmel battle, formation [76], the approach of Songi (seat 3, monster id 76, swings 08080909) on seat 0, one vsync into it (action state 0x14). RETAIL disc: battle_garmel_songi_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 2967 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Songi", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m076_0b0a"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "82de9260baed0f40a1a4f1dec91d92605fd0d1768621c9dd207e81813468a292"
+description = "garmel battle, formation [76], the approach of Songi (seat 3, monster id 76, swings 0b0a) on seat 0, one vsync into it (action state 0x14). RETAIL disc: battle_garmel_songi_strike played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and LEGAIA_WANT_SWINGS (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); the action is the AI's own. Saved 1051 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "Songi", "garmel", "harvest"]
+
+[[scenarios]]
+label = "jou_lamia_pre_terror_scream"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "ab9c5386f65fa167a1ea48a9e626f937c269e218ed54ca4877af241519f4944a"
+description = "jou battle, formation [133, 150]: Lamia (seat 3, monster id 133) is about to cast Terror Scream (spell 0x70) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: battle_jou_lamia_forced_strike played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); party SPD +0x164 written to 1 at every round prompt, so the monster acts while its target still holds a turn; no write to the action queue. Saved 6555 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["party HP at round prompts", "party SPD +0x164  to 1 at every round prompt, so the monster acts while its target still holds a turn"]
+topics = ["battle", "enemy cast", "Lamia", "Terror Scream", "jou", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "deroa_spoon_v2_pre_white_shield"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "1204d57ce8fc4191d5ceec186f809708cfa979a6d30d011bf9ff5760e2e7e26c"
+description = "deroa battle, formation [148, 148]: Spoon $2 (seat 3, monster id 148) is about to cast White Shield (spell 0x60) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: deroa_spoon_v2_pre_hyper_heal played forward by autorun_battle_harvest.lua (Spirit every round), party HP written back to full at every round prompt (LEGAIA_TOUGH=1); living monsters' HP cut to a fifth of its maximum at every round prompt; no write to the action queue. Saved 1556 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
+topics = ["battle", "enemy cast", "Spoon $2", "White Shield", "deroa", "harvest", "pre-cast"]
