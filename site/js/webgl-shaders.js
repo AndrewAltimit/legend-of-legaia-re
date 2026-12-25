@@ -695,6 +695,10 @@ bool primReachesFront(mat4 m) {
 const int PRIM_LONG_REACH = 800;
 /* prim_near_reject::SKY_REACH_SZ. */
 const int PRIM_SKY_REACH = 8192;
+/* prim_near_reject::NEAR_BASE_OTZ: a field actor that draws ten buckets nearer
+ * (u_near_base) loses the primitives that link in front of the table. */
+const int NEAR_BASE_OTZ = 0x28;
+uniform highp int u_near_base;
 bool primNearRejected(mat4 m, bool clean) {
   if (u_prim_near.x < 0.5 || a_prim_c0.w < 2.5) return false;
   int shift = int(u_prim_near.z);
@@ -707,7 +711,8 @@ bool primNearRejected(mat4 m, bool clean) {
   }
   /* The battle ground grid's emitter runs no OTZ test on a tile
    * (engine-render's draw_far_pinned). */
-  if (((zsf * sum) >> 12) < int(abs(u_prim_near.w)) && u_far_slice == 0) return true;
+  int nearFloor = u_near_base != 0 && u_prim_near.y > 5.5 ? NEAR_BASE_OTZ : int(abs(u_prim_near.w));
+  if (((zsf * sum) >> 12) < nearFloor && u_far_slice == 0) return true;
   /* The GPU polygon-size limit (prim_near_reject::gpu_span_rejected), armed
    * when the enable lane carries the projection's H. A quad is split
    * [0,1,2] / [1,3,2]; it drops only when both halves would. A clean frame

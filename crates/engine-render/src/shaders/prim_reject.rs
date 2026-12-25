@@ -300,6 +300,18 @@ fn draw_far_pinned(m: mat4x4<f32>) -> bool {
         && all(abs(z) <= abs(w) * 1.0e-4);
 }
 
+// `prim_near_reject::NEAR_BASE_OTZ`.
+const NEAR_BASE_OTZ: i32 = 0x28;
+
+// The `OTZ` floor of this draw's primitives (`prim_near_reject::field_near_otz`):
+// a field actor that draws ten buckets nearer loses the ones that link in
+// front of the table's first slot. The mark rides bit 1 of `tex_window.w`,
+// free on a draw with no effect clip (`DRAW_NEAR_BASE_LANE`).
+fn prim_near_floor(p: vec4<f32>) -> i32 {
+    let near_base = p.y > 5.5 && u.tex_window.z == 0u && (u.tex_window.w & 2u) != 0u;
+    return select(i32(abs(p.w)), NEAR_BASE_OTZ, near_base);
+}
+
 fn prim_near_rejected(
     m: mat4x4<f32>,
     c0: vec4<f32>,
@@ -319,7 +331,7 @@ fn prim_near_rejected(
         zsf = 0x400 >> shift;
     }
     let otz = (zsf * sum) >> 12u;
-    if (otz < i32(abs(p.w)) && !draw_far_pinned(m)) {
+    if (otz < prim_near_floor(p) && !draw_far_pinned(m)) {
         return true;
     }
     // The GPU polygon-size limit (`prim_near_reject::gpu_span_rejected`),

@@ -1106,6 +1106,17 @@
     _stageFieldPrimOrder(rt, draws) {
       if (typeof rt.play_field_prim_order !== 'function'
           || !rt.play_field_prim_order()) return;
+      /* An actor that links ten buckets nearer loses the primitives that
+       * would link in front of the ordering table, in every mode
+       * (prim_near_reject::NEAR_BASE_OTZ). */
+      const placedOrder = rt.field_placement_draw_order();
+      const nearSlots = typeof rt.play_npc_near_slots === 'function' ? rt.play_npc_near_slots() : [];
+      const playerBase = typeof rt.play_player_near_buckets === 'function' && rt.play_player_near_buckets();
+      for (const d of draws) {
+        d.nearBase = d.placeIdx !== undefined ? (placedOrder[d.placeIdx] & 2) !== 0
+          : d.npcSlot !== undefined ? nearSlots.includes(d.npcSlot)
+            : !!d.effectPlayer && playerBase;
+      }
       /* Under the PSX look the meshes link per primitive only where the
        * ground keeps retail's buckets (field_prim_link_order_under): a
        * swung, tilted or wheeled camera or F3 takes the dropped floor, and

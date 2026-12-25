@@ -472,6 +472,15 @@ impl Renderer {
             } else {
                 c2
             };
+            // So does the mark of a draw whose ordering-table base is ten
+            // buckets nearer, in every mode (`prim_near_floor`).
+            let c2 = if clip.is_none()
+                && order.is_some_and(|o| o & crate::DRAW_ORDER_NEAR_BUCKETS != 0)
+            {
+                c2 | crate::DRAW_NEAR_BASE_LANE
+            } else {
+                c2
+            };
             let tex_window = [tex_window_packed, c0, c1, c2];
             let mut flags = flags_base;
             flags[2] = occl;

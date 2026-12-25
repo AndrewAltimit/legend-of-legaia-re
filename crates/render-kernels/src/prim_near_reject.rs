@@ -34,6 +34,31 @@
 /// The `OTZ` floor the scene init stores in scratch `0x1F80037E`.
 pub const NEAR_OTZ: i32 = 0x10;
 
+/// The `OTZ` floor of a field actor that draws ten buckets nearer
+/// (`+0x10 & 0x80800000`). `FUN_8001ADA4` lowers the ordering-table base by
+/// `0x28` for its draw (`0x8001B204..0x8001B21C`), and the leaf links a
+/// primitive at `base + (OTZ & 0xFFFC)` (`0x80043D74..0x80043D78`). Under
+/// `0x28` that slot lies in front of the table's first, which `DrawOTag`
+/// never reaches: the packet is built and not drawn. A RAM image of the
+/// Muscle Dome's arena holds such packets of the ring's fence at
+/// `0x800A3030`, the table starting at `0x800A3040`.
+///
+/// The field's alone (`sz_per_w` `6`): no battle table was read for it.
+/// Shader twins: `NEAR_BASE_OTZ`.
+///
+/// PORT: FUN_8001ADA4 (`0x8001B204..0x8001B21C`, the primitives it loses)
+pub const NEAR_BASE_OTZ: i32 = 0x28;
+
+/// The floor a field primitive is held to: [`NEAR_BASE_OTZ`] on an actor that
+/// draws ten buckets nearer, [`NEAR_OTZ`] on any other.
+pub const fn field_near_otz(near_buckets: bool) -> i32 {
+    if near_buckets {
+        NEAR_BASE_OTZ
+    } else {
+        NEAR_OTZ
+    }
+}
+
 /// Floats per vertex in a [`prim_corner_refs`] record: `[c0.xyz, n, c1.xyz,
 /// c2.xyz, c3.xyz]`.
 pub const PRIM_REF_FLOATS: usize = 13;
@@ -859,6 +884,21 @@ pub fn ot_entry_sz(sz: &[i32], far_corner: bool, ot_shift: u32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Muscle Dome's fence quad beside the lens: past the leaf's floor,
+    /// and linked in front of the table's first slot.
+    #[test]
+    fn a_near_actors_primitive_is_lost_in_front_of_the_table() {
+        let z = otz(&[354, 422, 0, 51], 3);
+        assert_eq!(z, 25);
+        assert!(z >= field_near_otz(false));
+        assert!(z < field_near_otz(true));
+        // The slot, in bytes from the table's start.
+        assert_eq!(
+            i64::from((z & 0xFFFC) - NEAR_BASE_OTZ),
+            0x800A_3030_i64 - 0x800A_3040
+        );
+    }
 
     /// The Korb battle's backdrop wall in `kor_party_vahn`'s closing shot:
     /// four corners whose sum is `40191`, on entry `627` with the mist behind
