@@ -255,8 +255,9 @@ const FX_CLOSE_W: f32 = 1024.0;
 
 impl FxEye {
     /// The eye space of the clean frame: `cam` as a projection over corners
-    /// whose `z` is their eye depth. `None` for a camera with no eye point.
-    fn close(cam: &[f32; 16]) -> Option<Self> {
+    /// whose `z` is their eye depth. `cam` takes unscaled corners and `outer`
+    /// scales them to page space. `None` for a camera with no eye point.
+    fn close(cam: &[f32; 16], outer: &[f32; 16]) -> Option<Self> {
         use glam::{DMat3, DMat4, DVec3};
         let c = DMat4::from_cols_array(&cam.map(f64::from));
         let (up, ahead) = (c.row(1).truncate(), c.row(3).truncate());
@@ -276,9 +277,10 @@ impl FxEye {
         for (col, w) in [0.0, 0.0, 1.0, 0.0].into_iter().enumerate() {
             clip[col * 4 + 3] = w;
         }
+        let page = DMat4::from_cols_array(&outer.map(f64::from)) * model;
         Some(Self {
             clip,
-            model: model.to_cols_array().map(|v| v as f32),
+            model: page.to_cols_array().map(|v| v as f32),
         })
     }
 
@@ -851,7 +853,7 @@ impl LegaiaRuntime {
         let close = if self.page_toggles.psx_render {
             None
         } else {
-            FxEye::close(&cam)
+            FxEye::close(&cam, &outer)
         };
         let sprites = effect_billboards(world, s, place.as_ref());
         let pool_eye = eye.as_ref().filter(|_| {
@@ -1849,27 +1851,43 @@ mod close_eye_tests {
     use super::*;
 
     /// A ring that rides a turned camera at eye depth 64 keeps that depth to
-    /// the near test's slack, and lands where the page's own camera puts it.
+    /// the near test's slack, and lands where the page's own camera puts it,
+    /// under the eye-space clip and under the page's camera and model alike.
     #[test]
     fn a_ring_at_the_near_limit_keeps_its_depth() {
-        let rot = glam::Mat4::from_euler(glam::EulerRot::YXZ, 1.1, 0.23, 0.0);
-        let cam = glam::Mat4::perspective_rh_gl(0.9, 4.0 / 3.0, 4.0, 60000.0)
-            * rot
-            * glam::Mat4::from_translation(glam::vec3(6410.7, 377.3, -5120.9));
-        let page = cam.inverse() * glam::Mat4::perspective_rh_gl(0.9, 4.0 / 3.0, 4.0, 60000.0);
-        let node = page * glam::Mat4::from_translation(glam::vec3(0.0, 0.0, -64.0));
-        let cam = cam.to_cols_array();
-        let eye = FxEye::close(&cam).unwrap();
-        let model = eye.bakes_close(&node.to_cols_array()).unwrap();
+        use glam::{Mat4, Vec3, Vec4, vec3, vec4};
+        // `x`, `y` and a reversed depth row over `w = z`.
+        let proj = Mat4::from_cols(
+            vec4(1.6, 0.0, 0.0, 0.0),
+            vec4(0.0, 2.1, 0.0, 0.0),
+            vec4(0.0, 0.0, 0.0, 1.0),
+            vec4(0.0, 0.0, 4.0, 0.0),
+        );
+        let view = Mat4::from_euler(glam::EulerRot::YXZ, 1.1, 0.23, 0.0)
+            * Mat4::from_translation(vec3(6410.7, 377.3, -5120.9));
+        let (outer, vp) = (mat4_scale(4.0), proj * view);
+        let out = Mat4::from_cols_array(&outer);
+        let cam = (vp * out).to_cols_array();
+        // A node at unscaled eye offsets, as the engine hands its matrix over.
+        let node = |z| (vp * out).inverse() * proj * Mat4::from_translation(vec3(0.0, 0.0, z));
+        let eye = FxEye::close(&cam, &outer).unwrap();
+        let model = eye
+            .bakes_close(&(out * node(64.0)).to_cols_array())
+            .unwrap();
         for p in [[1.0, -6.0, 0.0], [-7.0, 3.0, 0.0], [0.0, 90.0, 0.0]] {
-            let e = glam::Mat4::from_cols_array(&model).transform_point3(p.into());
+            let e = Mat4::from_cols_array(&model).transform_point3(p.into());
             assert!((e.z - 64.0).abs() < 1.0 / 64.0, "depth {}", e.z);
-            let at = glam::Mat4::from_cols_array(&eye.clip) * e.extend(1.0);
-            let want = glam::Mat4::from_cols_array(&cam) * (node * glam::Vec3::from(p).extend(1.0));
-            assert_eq!(at.w, e.z);
-            assert!((at.x - want.x).abs() < 0.05 && (at.y - want.y).abs() < 0.05);
+            let want: Vec4 = proj * (Vec3::from(p) + vec3(0.0, 0.0, 64.0)).extend(1.0);
+            let own = Mat4::from_cols_array(&eye.clip) * e.extend(1.0);
+            let page = vp * Mat4::from_cols_array(&eye.model) * e.extend(1.0);
+            assert_eq!(own.w, e.z);
+            for at in [own, page] {
+                assert!((at - want).abs().max_element() < 0.05, "{at} {want}");
+            }
         }
-        let far = page * glam::Mat4::from_translation(glam::vec3(0.0, 0.0, -3000.0));
-        assert!(eye.bakes_close(&far.to_cols_array()).is_none());
+        assert!(
+            eye.bakes_close(&(out * node(3000.0)).to_cols_array())
+                .is_none()
+        );
     }
 }

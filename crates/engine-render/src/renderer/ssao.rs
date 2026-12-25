@@ -1139,7 +1139,7 @@ mod tests {
     fn the_prepass_keeps_the_opaque_discards() {
         let vram_tests = [
             "let front_facing = packet_facing(in, host_facing);",
-            "if winding_dropped(in, front_facing) || folded_cell_covered(in) {",
+            "if winding_dropped(in, front_facing) || folded_cell_covered(in)",
             "effect_clipped(in.world_pos)",
             "(in.cba_tsb.x & 0x8000u) != 0u && front_facing",
             "occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)",
@@ -1151,7 +1151,7 @@ mod tests {
         }
         let color_tests = [
             "let front_facing = host_facing != fill_apart_second(in);",
-            "if fill_dropped(in, front_facing) {",
+            "if fill_dropped(in, front_facing)",
             "effect_clipped(in.world_pos)",
             "(in.blend & 0x4000u) != 0u && front_facing",
             "((in.blend & 0x8000u) != 0u || u.flags.y >= 1.5)",
