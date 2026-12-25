@@ -22,6 +22,7 @@ retail-disc corpus state covers it:
     battle items    every item the battle window offers, attack items first
     side effects    every Seru cast's side effect at each magic level it steps at
     monster deaths  every monster a formation seats, its last HP lost on film
+    status effects  the ailment bits of the battle seats' `+0x16E`, on film
     cast modules    every slot-B cast / summon image (PROT 0903..0966)
     mode classes    every corpus class, and the pause-menu screens
     cutscenes       every partition-2 record that stages the camera over a text
@@ -143,6 +144,12 @@ SIDE_EFFECT_CASTS = [s for s in range(0x81, 0x96) if s not in (0x85, 0x8E)]
 # System flag 7 stands raised in every played state, so a record it blocks
 # never spawns.
 NEVER_CLEAR = 7
+
+
+# The ailment bits of a battle actor's `+0x16E` that a retail writer sets, and
+# who holds them (docs/subsystems/battle-round-loop.md).
+STATUS_BITS = {0x1: "venom", 0x2: "toxic", 0x8: "rot (left)", 0x10: "rot (right)", 0x20: "rot (up and down)",
+               0x4: "stone", 0x380: "delegated turn", 0x400: "numb", 0x1000: "curse"}
 
 
 def _load_retail_compare_driver():
@@ -281,6 +288,28 @@ def felled_slots(rec: Path) -> set[int]:
                     out.add(slot)
                 last[slot] = hp
     return out
+
+
+def status_words(rec: Path, ram_of: dict) -> set[int]:
+    """The nonzero status halfwords of the battle seats in a recording's state
+    and in the RAM it kept at its cast begin."""
+    cs = ram_of.get("module")
+    if cs is None:
+        spec = importlib.util.spec_from_file_location("cast_sequence", REPO / "scripts" / "ci" / "cast-sequence.py")
+        cs = ram_of["module"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cs)
+    state = cs.read_kv(rec / "manifest.txt").get("sstate", "")
+    if state not in ram_of:
+        ram_of[state] = cs.state_ram(state)
+    out = set()
+    for ram in [ram_of[state], *(p.read_bytes() for p in rec.glob("ram_*.bin"))]:
+        if ram is None or len(ram) < cs.RAM_TOP - cs.RAM_BASE:
+            continue
+        for slot in range(7):
+            p = cs.ram_u32(ram, 0x801C9370 + slot * 4)
+            if cs.RAM_BASE <= p < cs.RAM_TOP - 0x220 and cs.ram_u32(ram, p + 0x14C) & 0xFFFF:
+                out.add(cs.ram_u32(ram, p + 0x16C) >> 16)
+    return out - {0}
 
 
 def clip_kind(tag: int) -> str:
@@ -433,6 +462,10 @@ def build(census: dict, baseline: dict) -> dict:
         if met[m["id"]]:
             dead.add(m["id"], f'{m["id"]:3} {m["name"]}', rank=sum(met[m["id"]].values()), hint=where(m["id"]))
 
+    ail = dims["status_effects"] = Coverage("status effects")
+    for bits, what in STATUS_BITS.items():
+        ail.add(bits, f"0x{bits:03X} {what}")
+
     cm = dims["cast_modules"] = Coverage("slot-B cast modules")
     module_spells = defaultdict(list)
     for s in disc["spells"]:
@@ -577,7 +610,7 @@ def build(census: dict, baseline: dict) -> dict:
     # party member's `--item`), or the one its state holds (`--physical`).
     flute_spell = {item: spell for spell, item in FLUTE_CASTS.items()}
     by_label = {s["label"]: s for s in retail}
-    unread = []
+    unread, ram_of = [], {}
     for name, film in read_films():
         st = by_label.get(film.state)
         b = st and st["battle"]
@@ -587,6 +620,10 @@ def build(census: dict, baseline: dict) -> dict:
         if film.recording and "equipped" in b:
             cover_clips(b, played_clips(film.recording), film.state, False, film=name)
         if film.recording:
+            for word in status_words(film.recording, ram_of):
+                for bits in STATUS_BITS:
+                    if word & bits:
+                        ail.cover(bits, film.state, False, film=name)
             for slot in felled_slots(film.recording):
                 if 0 <= slot - 3 < len(b["monster_ids"]):
                     dead.cover(b["monster_ids"][slot - 3], film.state, False, film=name)
@@ -604,7 +641,7 @@ def build(census: dict, baseline: dict) -> dict:
         elif film.spirit:
             continue
         cover_action(b, film.state, False, film=name)
-    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw, sfx, dead):
+    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw, sfx, dead, ail):
         d.has_films = True
 
     dims["cutscenes"], table = cutscenes(disc, retail, scored)
