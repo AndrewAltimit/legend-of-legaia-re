@@ -2891,6 +2891,12 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
                     f.insert(at, "d0")
             return ":".join(f)
         env["LEGAIA_BATTLE_BARS"] = ",".join(seated(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))
+    if ":g" in env.get("LEGAIA_BATTLE_BARS", "") and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
+        # The first monster's Spirit gauge (`+0x170`), carried for Dohati
+        # alone, whose body follows it: the turns before the cast fill it past
+        # the state's word.
+        gauge = ram_u32(ram, ram_u32(ram, 0x801C9370 + 4 * 3) + 0x170) & 0xFFFF
+        env["LEGAIA_BATTLE_BARS"] = re.sub(r":g\d+", f":g{gauge}", env["LEGAIA_BATTLE_BARS"])
     if a.monster_hp and env.get("LEGAIA_BATTLE_BARS"):
         # `slot:hp:mp[:..]`, engine slots: the party's first, `129+` empty seats.
         pc = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))

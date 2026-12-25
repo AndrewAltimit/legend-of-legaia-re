@@ -114,6 +114,14 @@ A film plays a short fight of its own before it records: up to the cast's inject
 gate (the action state at which a `--physical` film starts recording). The seats in this section
 remove what that fight leaves behind.
 
+### Dohati's gauge at the cast
+
+Dohati's body, size class and radius follow his Spirit gauge
+([Dohati's arm](../../subsystems/battle.md)). The bar seed carries the save state's gauge
+(`:g`), and the turns a recording plays before its cast fill it further: a state on `8` begins
+its cast on `16`, `0x148` of scale larger. The driver replaces the seed with the gauge `+0x170`
+in the RAM image at the cast begin. A recording with no image keeps the state's gauge.
+
 ### Body pairs at the inject
 
 At a film's inject the combatants are placed on the recording's ground at the cast begin. In

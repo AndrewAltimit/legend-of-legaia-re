@@ -2705,6 +2705,12 @@ impl World {
         if let Some(step) = entry {
             let tick = self.clock.display_frames;
             self.battle.frame_clock.retime_open_frame(tick, step);
+            // The camera keeps a step of its own, and the next frame's claim
+            // sets it only where the step changes: a first key on the entry's
+            // step left the camera gliding on the lead-in's.
+            if let Some(cam) = self.battle.camera.as_mut() {
+                cam.set_frame_step(step.max(1));
+            }
         }
         if let Some(want) = first {
             self.battle.pending_frame_step = Some(want);
