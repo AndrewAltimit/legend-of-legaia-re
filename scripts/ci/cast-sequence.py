@@ -1857,18 +1857,22 @@ def state_ghost_ring(out: Path) -> str | None:
     return ",".join(seeds) or None
 
 
-def state_ghosts(out: Path) -> str | None:
-    """The bodies the state's RAM holds as near-camera ghosts, for
-    `LEGAIA_FILM_GHOSTS`: the seats of `(&DAT_801C9370)` whose `+0x08` carries
-    `FUN_8004DC68`'s bits `0x83000000`, as engine slots (the monsters packed
-    behind the party). A harness seat."""
-    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+def state_ghosts(out: Path, at_cast: bytes = b"") -> str | None:
+    """The bodies the state's RAM (or the image at a spell film's cast begin,
+    `at_cast`) holds as near-camera ghosts, for `LEGAIA_FILM_GHOSTS`: the seats
+    of `(&DAT_801C9370)` whose `+0x08` carries `FUN_8004DC68`'s bits
+    `0x83000000`, as engine slots (the monsters packed behind the party). A
+    party seat nobody stands in keeps stale bits, and its number is a
+    monster's engine slot. A harness seat."""
+    ram = at_cast or state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     ctx = ram_u32(ram, 0x8007BD24) if ram else 0
     if not (RAM_BASE <= ctx < RAM_TOP - 0x400):
         return None
     party = max(1, ram[ctx - RAM_BASE])
     slots = []
     for seat in range(7):
+        if party <= seat < 3:
+            continue
         p = ram_u32(ram, 0x801C9370 + 4 * seat)
         if RAM_BASE <= p < RAM_TOP - 0x240 and ram_u32(ram, p + 8) & 0x83000000 == 0x83000000:
             slots.append(seat if seat < 3 else party + seat - 3)
@@ -2860,6 +2864,12 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if not a.physical and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
         if (pairs := state_body_pairs(out, ram)):
             env["LEGAIA_SEAT_BODY_PAIRS"] = pairs
+        # The image holds the ghost pass's own answer. Worked back from the
+        # recording's rows, the pose it tested stands off by whatever the
+        # separation pushed the seat the shift is read off.
+        if (ghosts := state_ghosts(out, ram)) is not None:
+            env["LEGAIA_FILM_GHOSTS"] = ghosts
+            env.pop("LEGAIA_DIAG_FILM_GHOST_POSE", None)
         if (keys := state_turn_keys(out, ram)):
             env["LEGAIA_DIAG_FILM_TURN_KEYS"] = keys
     if a.physical and (left := retail_first_pass_left(out)):

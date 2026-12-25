@@ -83,7 +83,8 @@ to the engine.
 
 ### The image at the cast begin
 
-The same image gives the driver the body pairs, the turn keys and the effect pool. Without it the
+The same image gives the driver the body pairs, the turn keys, the near-camera ghost bits and the
+effect pool. Without it the
 bodies stand where the replay's own rounds pushed them: Dark Ogre's focus stood `7` units off
 retail's through all of Power Charge, and Curse's caster turned `2` units short. Record a new
 enemy cast twice, once with `LEGAIA_RAM_AT=0`, and name the second in `--cast-ram`.

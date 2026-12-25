@@ -907,8 +907,9 @@ impl PlayWindowApp {
             // cursor (12.4), whether the smooth draw carried it, then one
             // `tx ty tz rx ry rz` group per part, after a `|` the live pose's
             // groups, and after a second one the ground: the live pair, the
-            // body pair and the heading - for a per-frame continuity read of
-            // a clip switch, or a seat against a recording's `body.csv`.
+            // body pair, the heading, the mode word and the render flag - for a
+            // per-frame continuity read of a clip switch, or a seat against a
+            // recording's `body.csv`.
             if (actor.battle_animation.is_some() || player_slot == Some(ai as u8))
                 && let Some(path) = std::env::var_os("LEGAIA_DIAG_POSE_CSV")
                 && let Ok(mut f) = std::fs::OpenOptions::new()
@@ -931,7 +932,7 @@ impl PlayWindowApp {
                     .collect();
                 let _ = writeln!(
                     f,
-                    "{},{ai},{},{},{},{}|{}|{} {} {} {} {}",
+                    "{},{ai},{},{},{},{}|{}|{} {} {} {} {} {:08x} {:02x}",
                     self.tick_no,
                     p.map_or(-1, |p| i32::from(p.action_id())),
                     p.map_or(-1, |p| i32::from(p.cursor_sixteenths())),
@@ -942,7 +943,9 @@ impl PlayWindowApp {
                     actor.move_state.world_z,
                     actor.battle.seat.map_or(0, |s| s.0),
                     actor.battle.seat.map_or(0, |s| s.1),
-                    actor.battle.facing_angle
+                    actor.battle.facing_angle,
+                    actor.battle.flag_word,
+                    actor.battle.render_flag
                 );
             }
             // The playing clip's morph lanes (`FUN_800495C8`, blended before

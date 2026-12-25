@@ -1099,9 +1099,10 @@ pub struct ScreenshotConfig {
     /// format: the pose of the pass before an injected film's begin, which the
     /// near-camera ghost pass of the film's first pass reads.
     pub film_ghost_pose: std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
-    /// `LEGAIA_FILM_GHOSTS=slot,..`: the bodies a gate film's state holds as
-    /// near-camera ghosts (`+0x08 & 0x83000000`), by engine slot; empty for
-    /// none. Seated once on the gate.
+    /// `LEGAIA_FILM_GHOSTS=slot,..`: the bodies a gate film's state, or the
+    /// RAM image at a spell film's cast begin, holds as near-camera ghosts
+    /// (`+0x08 & 0x83000000`), by engine slot; empty for none. Seated once,
+    /// on the film's first pass.
     pub film_ghosts: std::cell::Cell<Option<Vec<u8>>>,
     /// `LEGAIA_DIAG_FILM_GHOST_RING`: the after-image history rings a gate
     /// film's state holds, a depth a pass from the state's own (`0`), in

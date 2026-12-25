@@ -1995,17 +1995,15 @@ impl PlayWindowApp {
             // ... and the near-camera ghosts as its RAM holds them
             // (`LEGAIA_FILM_GHOSTS`, the ghosted slots): the gate pass's test
             // read the replay's camera, so a body beside the seated pose drew
-            // solid until the next pass. A harness seat.
-            if on_gate
-                && seat_now
-                && let Some(slots) = sc.film_ghosts.take()
-            {
+            // solid until the next pass. A spell film takes the ones of the
+            // image at its cast begin. A harness seat.
+            if seat_now && let Some(slots) = sc.film_ghosts.take() {
                 world.seat_battle_ghosts(&slots);
             }
-            // An injected film's first pass tested retail's camera of the
-            // pass before, where the child's stood on its own command shot: a
-            // body beside the closing command close-up drew solid for a pass.
-            // A harness seat.
+            // A film with no such image: its first pass tested retail's
+            // camera of the pass before, where the child's stood on its own
+            // command shot: a body beside the closing command close-up drew
+            // solid for a pass. A harness seat.
             if !on_gate
                 && seat_now
                 && let Some(pose) = sc.film_ghost_pose.take()

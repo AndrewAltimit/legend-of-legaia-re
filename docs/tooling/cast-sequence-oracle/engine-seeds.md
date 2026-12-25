@@ -154,7 +154,9 @@ Retail's near-camera ghost pass tests a body against the camera of the previous 
 film has no previous pass, so the driver gives the engine the recording's camera
 (`LEGAIA_DIAG_FILM_GHOST_POSE`, `retail_ghost_pose` in `cast-sequence.py`), with its focus moved
 by the action seed's recentre `FUN_801EFE44`. Without it a member beside the camera was drawn
-solid on the film's first frames.
+solid on the film's first frames. The camera worked back this way is off by whatever the body
+separation pushed the seat the shift is read from, so a recording with a RAM image at its cast
+begin gives the ghost bits themselves instead (`LEGAIA_FILM_GHOSTS`, `state_ghosts`).
 
 ### Ailments at the gate
 
