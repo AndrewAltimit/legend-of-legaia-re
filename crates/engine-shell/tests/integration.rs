@@ -30,6 +30,7 @@ mod door_return_audit_disc;
 mod expansion_replay;
 mod field_hud_battle_return;
 mod field_walk_host_parity;
+mod frame_pacing_disc;
 mod full_game_ladder;
 mod gte_sin_lut_real;
 mod host_frame_parity;

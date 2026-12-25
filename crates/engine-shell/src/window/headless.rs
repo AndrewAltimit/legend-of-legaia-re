@@ -299,6 +299,54 @@ impl HeadlessPlayWindow {
         self.prep();
     }
 
+    /// One redraw's frame body on a scripted clock: `run_frame_ticks` as if
+    /// the last frame was `dt` ago, then the draw path's world-moving steps.
+    /// Returns the sim ticks it ran. Keys come through [`Self::key`].
+    pub fn frame_after(&mut self, dt: std::time::Duration) -> u32 {
+        let most = super::event_handler::FRAME_TIME_MAX_MS;
+        let ticks = self
+            .app
+            .run_frame_after(dt.min(std::time::Duration::from_millis(most)));
+        self.prep();
+        ticks
+    }
+
+    /// Pin the world to the retail-faithful rules and pacing.
+    pub fn set_retail(&mut self) {
+        self.app.session.host.world.toggles.pin_retail();
+    }
+
+    /// The matrix the frame's 3D scene draws through, column-major.
+    pub fn scene_camera(&mut self) -> [f32; 16] {
+        let shot = self.app.resolve_cutscene_camera();
+        let overworld = self.app.session.host.world.shows_overworld();
+        self.app
+            .compute_scene_camera(4.0 / 3.0, overworld, shot)
+            .to_cols_array()
+    }
+
+    /// The keyboard handler's half of a key going down or up ([`Self::press_key`]
+    /// does both at once). `false` when no key of that name exists.
+    pub fn key(&mut self, code: &str, down: bool) -> bool {
+        let Some(key) =
+            super::launch_options::key_from_name(code.strip_prefix("Key").unwrap_or(code))
+        else {
+            return false;
+        };
+        let state = if down {
+            ElementState::Pressed
+        } else {
+            ElementState::Released
+        };
+        self.app.handle_key(key, state);
+        true
+    }
+
+    /// The window lost (`false`) or got back the keyboard focus.
+    pub fn focus(&mut self, focused: bool) {
+        self.app.focus_changed(focused);
+    }
+
     /// A close request (the title bar's close, `Alt+F4`): whether the window
     /// would close now. During a game the first one only arms the prompt.
     pub fn close_request(&mut self) -> bool {
