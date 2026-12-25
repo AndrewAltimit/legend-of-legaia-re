@@ -300,7 +300,7 @@ pack.
 ## Saves made with mods
 
 - Load a save with the same packs on as when you made it. The packs' progress
-  is stored in the save under the first pack's id.
+  is stored in the save under the first pack's id. Their order does not matter.
 - If you load a save without its pack, the game tells you, and it keeps the
   pack's progress for the next save ([saves and
   packs](https://andrewaltimit.github.io/legend-of-legaia-re/guides/playing-expansion-packs.html#saves)).

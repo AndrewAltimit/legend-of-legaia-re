@@ -169,6 +169,7 @@
     </tbody>
   </table>
   <p>Merged, the members share one namespace, so <code>base:thing</code> is rewritten to <code>thing</code> and resolves. The merged manifest is the first pack's, with the names joined and <code>requires</code> / <code>conflicts</code> cleared, so a set's save progress sits in the first pack's <code>LXP1</code> block and its allocated id spaces are numbered once.</p>
+  <p>The merged tree also carries <code>stack.toml</code>, the members in load order (<code>[[members]]</code>, <code>id</code> and <code>version</code>). A block saved under any member's id is the set's, so the packs can be reordered between saving and loading. <code>compose</code> drops a <code>stack.toml</code> a pack brings itself.</p>
   <h3 id="clashes-by-target">Clashes by target</h3>
   <p>Two packs can change the same game data under ids of their own, which the by-id merge keeps side by side. After merging, <code>compose</code> keys what each member changes by the thing itself (<code>stack::Clash</code>, in the report's <code>clashes</code> as well as its errors or warnings):</p>
   <table>
@@ -184,7 +185,7 @@
 <p>A set saves as one pack: its progress is the first member's <code>LXP1</code> block, and its allocated ids are numbered over the merged tree, so a save made with <code>base + addon</code> loaded with <code>base</code> alone adopts the add-on's flags as <code>base</code>'s, and adding a member can renumber another's formations.</p>
   <p>The design closes that in three steps, each usable alone:</p>
   <ol class="bullets">
-    <li><strong>ownership</strong> (<code>compose</code> writes a reserved <code>stack.toml</code> naming the members and the owner of each id; flags and counters belong to their first writer)</li>
+    <li><strong>ownership</strong> (<code>compose</code> writes the owner of each id into <code>stack.toml</code>, beside the member list there now; flags and counters belong to their first writer)</li>
     <li><strong>per-pack progress</strong> (one <code>LXP1</code> block per member, each adopted by id whatever the order, a missing member's kept dormant)</li>
     <li><strong>per-pack id spaces</strong> (each member's formations, tracks and queue bytes allocated in its own run, so adding a member at the end renumbers nothing)</li>
   </ol>

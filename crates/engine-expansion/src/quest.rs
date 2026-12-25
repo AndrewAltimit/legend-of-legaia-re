@@ -353,7 +353,7 @@ impl QuestRuntime {
             .dormant
             .as_deref()
             .and_then(ExpansionProgress::decode)
-            .filter(|p| p.pack_id == *id);
+            .filter(|p| pack.member_version(&p.pack_id).is_some());
         let previous = std::mem::take(&mut self.progress);
         if adopted.is_some() {
             self.dormant = None;
@@ -413,7 +413,7 @@ impl QuestRuntime {
         self.compat = None;
         let decoded = block.and_then(ExpansionProgress::decode);
         match (pack, decoded) {
-            (Some(p), Some(mut d)) if d.pack_id == p.manifest.id => {
+            (Some(p), Some(mut d)) if p.member_version(&d.pack_id).is_some() => {
                 // A save from another version of the pack: drop what the
                 // pack no longer defines before anything reads it.
                 let report = crate::save_compat::reconcile(&mut d, p);

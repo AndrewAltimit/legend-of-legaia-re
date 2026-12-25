@@ -35,8 +35,9 @@ impl World {
     pub fn activate_expansion(&mut self, pack: Arc<ExpansionPack>) -> Result<(), Vec<String>> {
         self.deactivate_expansion();
         // A loaded save's dormant block this activation will adopt.
-        let adopting =
-            self.expansion_dormant_pack_id().as_deref() == Some(pack.manifest.id.as_str());
+        let adopting = self
+            .expansion_dormant_pack_id()
+            .is_some_and(|id| pack.member_version(&id).is_some());
         let mut problems = pack.progression.problems();
         let compiled = match CompiledBattle::compile(&pack.manifest.id, &pack.battle) {
             Ok(c) => Some(c),

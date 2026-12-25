@@ -89,7 +89,7 @@ fn new_game_and_continue_play_with_the_pack() {
     assert_eq!(world.expansion_dormant_pack_id().as_deref(), Some("sample"));
     assert_eq!(
         world.expansion_toast(),
-        Some("Saved with expansion 'sample' - not loaded")
+        Some("Pack 'sample' is off. Its progress is kept.")
     );
     assert_eq!(world.expansion_save_block(), save.ext_v2.expansion);
 }
