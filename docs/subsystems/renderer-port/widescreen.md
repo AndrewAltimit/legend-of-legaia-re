@@ -288,7 +288,8 @@ the 4:3 picture. A wide view showed the rim at both sides, with nothing beyond i
 `effect_draws::carry_ring_past_rim` adds a copy of the ring turned inside out about
 that rim, so the texture runs on without a seam; the ring itself is not touched. The
 rim has to be one closed loop round the picture, which leaves out a spray of loose
-shards and any ring that grows across the screen until it has left it.
+shards, and the hole at most `0.78` of the rim, which leaves out a shockwave: a thin
+band that grows across the screen until it has left it (Vera, Iota, Gilium).
 
 **Swordie's split sheet.** The cast opens on two opaque grey panels that cut the
 320x224 picture along a slash and fall apart. A wide view showed the battlefield

@@ -1273,8 +1273,11 @@ fn carry_ring_past_rim(
     let out: Vec<f32> = at.iter().map(|&p| outward(p)).collect();
     let rim_colour = mesh.colors[rim[0][0]];
     let hole = out.iter().copied().fold(1.0, f32::min);
-    // A disc has no wall to carry on, only a middle.
-    if !(0.1..0.95).contains(&hole) {
+    // A disc has no wall to carry on, only a middle, and a thin band is a
+    // shockwave on its way out, whose edge crosses the margins: over every
+    // cast on the disc the tunnels' holes run `0.10..=0.74` of the rim and
+    // the shockwaves' (Vera, Iota's gold ring, Gilium) `0.82..=0.94`.
+    if !(0.1..0.78).contains(&hole) {
         return;
     }
     let stretch = ((widen * 1.25 - 1.0) / (1.0 - hole)).max(1.0);
@@ -1616,7 +1619,8 @@ mod tests {
 
     /// A lit twelve-sided ring round the 4:3 picture grows a wall past its
     /// rim that covers a wide view, and keeps its own corners; a ring that
-    /// ends inside the picture, a tilted one and one dark at the rim stay.
+    /// ends inside the picture, a tilted one, one dark at the rim and a
+    /// shockwave's thin band stay.
     #[test]
     fn a_tunnel_ring_round_the_picture_is_carried_past_its_rim() {
         let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
@@ -1673,6 +1677,8 @@ mod tests {
             ring(60.0, 120.0, 0.0, [0x5F; 3]),
             ring(90.0, 212.0, 40.0, [0x5F; 3]),
             ring(90.0, 212.0, 0.0, [0; 3]),
+            ring(212.0 * 0.82, 212.0, 0.0, [0xFE, 0xBF, 0x0F]),
+            ring(280.0 * 0.93, 280.0, 0.0, [0xBF, 0xBF, 0x5F]),
         ] {
             let n = keeps.positions.len();
             carry_ring_past_rim(&mut keeps, |p| p, 4.0 / 3.0);
