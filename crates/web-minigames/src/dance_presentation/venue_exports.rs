@@ -113,6 +113,21 @@ impl LegaiaMinigames {
             .unwrap_or_default()
     }
 
+    /// The hall's camera-turned records (the smoke columns) under the camera
+    /// [`Self::dance_venue_vp`] frames with, each as its first vertex, its
+    /// vertex count and its positions, to lay over
+    /// [`Self::dance_env_positions`].
+    pub fn dance_env_turned_positions(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        if let (Some(b), Some(camera)) = (self.dance_bodies.as_ref(), self.dance_track_camera()) {
+            b.env.turn_positions(&camera, b.origin, |first, turned| {
+                out.extend([first as f32, (turned.len() / 3) as f32]);
+                out.extend_from_slice(turned);
+            });
+        }
+        out
+    }
+
     /// This frame's drawable subset of [`Self::dance_env_indices`] under the
     /// camera [`Self::dance_venue_vp`] frames with: the triangles the PSX GPU
     /// would not refuse for their screen span.

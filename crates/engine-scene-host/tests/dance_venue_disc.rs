@@ -370,6 +370,77 @@ fn the_dance_camera_follows_the_overlay_keyframe_track() {
     }
 }
 
+/// The hall's smoke columns are placed objects whose record leaves the
+/// camera's yaw out (`+0x52 = 0x100` on four actors of
+/// `minigame_dance_retail_go_out`): they keep one angle to the lens as it
+/// swings, and the actor walk drops one whole when the eye flies through it.
+#[test]
+fn the_smoke_columns_turn_with_the_camera_and_leave_at_the_eye() {
+    let Some(dir) = gate() else { return };
+    let index = ProtIndex::open_extracted(&dir).expect("prot index");
+    let overlay = dance_overlay(&index);
+    let venue = DanceVenue::build(&index, Some(&overlay)).expect("venue builds");
+    let turning =
+        |d: &&legaia_engine_minigame_scenes::dance_venue::VenueDraw| d.draw.view_skip != 0;
+    let smoke: Vec<_> = venue.draws.iter().filter(turning).collect();
+    let mut at: Vec<_> = smoke
+        .iter()
+        .map(|d| (d.draw.world_x, d.draw.world_y, d.draw.world_z))
+        .collect();
+    at.sort_unstable();
+    assert_eq!(
+        at,
+        [
+            (5952, 128, 12544),
+            (5952, 128, 13056),
+            (6400, 128, 12544),
+            (6400, 128, 13056)
+        ]
+    );
+    assert!(smoke.iter().all(|d| d.placed && d.draw.view_skip == 0x100));
+    assert_eq!(venue.props.iter().filter(turning).count(), 0);
+    assert_eq!(
+        venue
+            .markers
+            .iter()
+            .filter(|m| m.venue_draw.draw.view_skip != 0)
+            .count(),
+        0
+    );
+
+    let facing = venue.camera;
+    let mut swung = venue.camera;
+    swung.yaw += 0.7;
+    let mut inside = venue.camera;
+    inside.focus = [5952.0, 128.0, 12544.0];
+    inside.tr_eye = [0.0, 0.0, 26.0];
+    let edge = |v: &legaia_engine_camera::psx_camera::FieldCameraView,
+                p: &legaia_engine_minigame_scenes::dance_venue::VenuePlacement| {
+        let (a, b) = (
+            v.eye_space(p.world([0.0; 3])),
+            v.eye_space(p.world([256.0, 0.0, 0.0])),
+        );
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    };
+    for d in &smoke {
+        let (a, b) = (
+            edge(&facing, &d.placement_from(&facing)),
+            edge(&swung, &d.placement_from(&swung)),
+        );
+        assert!((0..3).all(|i| (a[i] - b[i]).abs() < 1.0), "{a:?} {b:?}");
+        let still = edge(&swung, &d.placement());
+        assert!((0..3).any(|i| (a[i] - still[i]).abs() > 20.0));
+        assert!(!d.placement_from(&facing).near_culled(&facing));
+    }
+    // `26 * 6 = 156`, under the walk's `0xA0`.
+    let here = smoke
+        .iter()
+        .find(|d| (d.draw.world_x, d.draw.world_z) == (5952, 12544));
+    assert!(here.unwrap().placement_from(&inside).near_culled(&inside));
+    inside.tr_eye[2] = 27.0;
+    assert!(!here.unwrap().placement_from(&inside).near_culled(&inside));
+}
+
 /// The camera track's far poses carry the eye back through the stage-entrance
 /// curtain (the two-panel placed prop at `(0x1800, 0, 0x2F60)`), and retail's
 /// frame shows the stage clear throughout the pull-back: from that close,

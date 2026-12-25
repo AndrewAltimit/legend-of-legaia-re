@@ -153,6 +153,15 @@ window.MgDance = (function () {
         const mp = api.dance_marker_step(1);
         if (mp.length) b.out.set(mp, b.markerBase * 3);
       }
+      /* The smoke columns turn with the hall's own camera. */
+      if (b.env && api.dance_env_turned_positions) {
+        const t = api.dance_env_turned_positions();
+        for (let i = 0; i + 2 <= t.length;) {
+          const n = t[i + 1] * 3;
+          b.out.set(t.subarray(i + 2, i + 2 + n), (b.envBase + t[i]) * 3);
+          i += 2 + n;
+        }
+      }
       b.renderer.updatePositions(b.out);
       renderBody(b);
       prims.draw(api, api.dance_prims_stage());

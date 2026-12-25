@@ -111,10 +111,61 @@ pub(crate) struct DanceRecord {
     first_vertex: u32,
     vertex_count: u32,
     place: dance_venue::VenuePlacement,
+    /// The venue draw of a record that turns with the camera
+    /// ([`dance_venue::VenueDraw::placement_from`]).
+    turns: Option<dance_venue::VenueDraw>,
     /// Whether retail raises this record's colour word through the weight-1
     /// cue ([`dance_venue::venue_draw_cue_raised`]), a step PSX mode takes
     /// ([`cued_flat`]).
     cue_raised: bool,
+}
+
+/// `kept` less the triangles of the records retail drops whole at the eye
+/// ([`dance_venue::VenuePlacement::near_culled`]).
+fn drop_near_records(
+    kept: &mut Vec<u32>,
+    records: &[DanceRecord],
+    camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+) {
+    let culled: Vec<_> = records
+        .iter()
+        .filter(|r| r.place.near_culled(camera))
+        .map(|r| r.first_vertex..r.first_vertex + r.vertex_count)
+        .collect();
+    if !culled.is_empty() {
+        let tris = kept.as_chunks::<3>().0.iter();
+        *kept = tris
+            .filter(|t| !culled.iter().any(|c| c.contains(&t[0])))
+            .flatten()
+            .copied()
+            .collect();
+    }
+}
+
+impl DanceEnv {
+    /// Hand `put` each camera-turned record's first vertex and its positions
+    /// under `camera`, re-based on `origin` as [`Self::positions`] are.
+    fn turn_positions(
+        &self,
+        camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+        origin: (f32, f32, f32),
+        mut put: impl FnMut(usize, &[f32]),
+    ) {
+        for r in &self.records {
+            let Some(vd) = r.turns else { continue };
+            let place = vd.placement_from(camera);
+            let first = r.first_vertex as usize;
+            let local = &self.local.as_chunks::<3>().0[first..first + r.vertex_count as usize];
+            let turned: Vec<f32> = local
+                .iter()
+                .flat_map(|&v| {
+                    let p = place.world(v);
+                    [p[0] - origin.0, p[1] - origin.1, p[2] - origin.2]
+                })
+                .collect();
+            put(first, &turned);
+        }
+    }
 }
 
 /// The identity placement: the walk ground, already in raw world space,
@@ -128,6 +179,7 @@ const IDENTITY_PLACEMENT: dance_venue::VenuePlacement = dance_venue::VenuePlacem
     ],
     far_corner: false,
     cell: false,
+    near_depth: None,
 };
 
 /// `records` as the page reads them: 36 words a record - its first vertex,
@@ -349,6 +401,7 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
                 first_vertex: first,
                 vertex_count: (out.positions.len() / 3) as u32 - first,
                 place: vd.placement(),
+                turns: (vd.draw.view_skip != 0).then_some(*vd),
                 cue_raised: dance_venue::venue_draw_cue_raised(&vd.draw),
             });
         }
@@ -400,6 +453,7 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
             first_vertex: base,
             vertex_count: (out.positions.len() / 3) as u32 - base,
             place: IDENTITY_PLACEMENT,
+            turns: None,
             cue_raised: false,
         });
     }
@@ -575,6 +629,29 @@ impl LegaiaMinigames {
         self.dance_bodies.as_ref().map(|b| b.origin)
     }
 
+    /// The records of [`Self::dance_env_records`] that turn with the camera
+    /// (the smoke columns), 33 words each: the record's index, then its
+    /// column-major `psx` and `clean` model matrices under `camera`.
+    pub fn dance_env_turned_records_with(
+        &self,
+        camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+    ) -> Vec<f32> {
+        let mut out = Vec::new();
+        for (i, r) in self
+            .dance_bodies
+            .iter()
+            .flat_map(|b| b.env.records.iter().enumerate())
+        {
+            if let Some(vd) = r.turns {
+                let p = vd.placement_from(camera);
+                out.push(i as f32);
+                out.extend_from_slice(&p.psx);
+                out.extend_from_slice(&p.clean);
+            }
+        }
+        out
+    }
+
     /// The baked hall's triangles the PSX GPU draws under `camera`
     /// ([`dance_venue::psx_gpu_visible_indices`], the kernel the native
     /// window cuts its hall with): [`Self::dance_env_indices`] less every
@@ -592,10 +669,15 @@ impl LegaiaMinigames {
         {
             return kept.clone();
         }
-        let positions = b.env.positions.as_chunks::<3>().0;
+        let mut positions = b.env.positions.clone();
+        b.env.turn_positions(camera, b.origin, |first, turned| {
+            positions[first * 3..first * 3 + turned.len()].copy_from_slice(turned);
+        });
+        let positions = positions.as_chunks::<3>().0;
         let (ox, oy, oz) = b.origin;
-        let out =
+        let mut out =
             dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &b.env.indices);
+        drop_near_records(&mut out, &b.env.records, camera);
         memo.env = Some((*camera, out.clone()));
         out
     }

@@ -1424,6 +1424,21 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The records of [`Self::play_mg_dance_env_records`] that turn with the
+    /// staged venue camera, 33 words each
+    /// (`LegaiaMinigames::dance_env_turned_records_with`): the smoke columns.
+    pub fn play_mg_dance_env_turned_records(&self) -> Vec<f32> {
+        let camera = self
+            .scene_host
+            .host()
+            .and_then(|h| h.world.minigames.dance_venue.as_ref())
+            .map(|s| s.camera);
+        match (self.minigame_art(), camera) {
+            (Some(art), Some(camera)) => art.dance_env_turned_records_with(&camera),
+            _ => Vec::new(),
+        }
+    }
+
     /// The marker block's last positions in each span's own coordinates
     /// (`LegaiaMinigames::dance_marker_local_positions`): read after
     /// [`Self::play_mg_dance_marker_step`].

@@ -345,13 +345,27 @@ impl PlayWindowApp {
             return;
         };
         // A capture's own emulator drops polygons by its own limit.
-        let visible_indices = match r.psx_texel_rule() {
+        let gpu_visible = match r.psx_texel_rule() {
             legaia_engine_render::PsxTexelRule::PcsxRedux => dv::pcsx_gpu_visible_indices,
             _ => dv::psx_gpu_visible_indices,
         };
+        let visible_indices = |place: &super::VenuePlace, world: &[[f32; 3]], indices: &[u32]| {
+            if place.near_culled(&camera) {
+                return Vec::new();
+            }
+            gpu_visible(&camera, world, [0.0; 3], indices)
+        };
         for h in &mut g.hall {
+            // The smoke columns turn with the camera.
+            if let Some(vd) = h.place.draw.filter(|vd| vd.draw.view_skip != 0) {
+                h.place = super::VenuePlace::facing(&vd, &camera);
+                let p = vd.placement_from(&camera);
+                let (t, c) = (&mut h.textured, &mut h.untextured);
+                t.world = t.positions.iter().map(|&v| p.world(v)).collect();
+                c.world = c.positions.iter().map(|&v| p.world(v)).collect();
+            }
             let t = &h.textured;
-            let kept = visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
+            let kept = visible_indices(&h.place, &t.world, &t.indices);
             if h.textured_kept.as_ref() != Some(&kept) {
                 h.textured_gpu = (!kept.is_empty())
                     .then(|| {
@@ -370,7 +384,7 @@ impl PlayWindowApp {
                 h.textured_kept = Some(kept);
             }
             let c = &h.untextured;
-            let kept = visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
+            let kept = visible_indices(&h.place, &c.world, &c.indices);
             if h.untextured_kept.as_ref() != Some(&kept) {
                 h.untextured_gpu = (!kept.is_empty())
                     .then(|| {
@@ -394,8 +408,8 @@ impl PlayWindowApp {
             let Some((t, c)) = m.baked.get(&slot) else {
                 continue;
             };
-            let kept_t = visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
-            let kept_c = visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
+            let kept_t = visible_indices(&m.place, &t.world, &t.indices);
+            let kept_c = visible_indices(&m.place, &c.world, &c.indices);
             if m.shown
                 .as_ref()
                 .is_some_and(|(s, kt, kc)| *s == slot && *kt == kept_t && *kc == kept_c)
@@ -442,8 +456,8 @@ impl PlayWindowApp {
                 append_venue_prop(venue, &p.venue_draw, key, shade, &mut t, &mut c);
                 (t, c)
             });
-            let kept_t = visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
-            let kept_c = visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
+            let kept_t = visible_indices(&p.place, &t.world, &t.indices);
+            let kept_c = visible_indices(&p.place, &c.world, &c.indices);
             if p.shown
                 .as_ref()
                 .is_some_and(|(s, kt, kc)| *s == key && *kt == kept_t && *kc == kept_c)
