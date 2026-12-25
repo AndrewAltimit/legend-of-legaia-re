@@ -36,6 +36,15 @@ const SECONDARY_LZMA: u8 = 2;
 /// under 800 MB.
 const MAX_SPAN: u64 = 1 << 30;
 
+/// The largest image a patch may make: a window of a few bytes can ask for
+/// [`MAX_SPAN`] of one repeated byte, and a file of such windows would fill
+/// the drive.
+const MAX_IMAGE: u64 = 1 << 30;
+
+/// The memory a packed section's LZMA stream may ask for, in KiB: the
+/// dictionary of `xdelta3`'s highest level is 64 MiB.
+const LZMA_MEMORY_KIB: u32 = 100 << 10;
+
 /// Why a patch did not apply.
 #[derive(Debug)]
 pub enum VcdiffError {
@@ -71,6 +80,15 @@ impl From<std::io::Error> for VcdiffError {
 type Result<T> = std::result::Result<T, VcdiffError>;
 
 const CUT: VcdiffError = VcdiffError::Corrupt("it ends early");
+
+/// An empty buffer with room for `n` bytes, or an error where the device has
+/// no such room: `n` is what the patch says, which may be anything.
+fn room_for(n: usize) -> Result<Vec<u8>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n)
+        .map_err(|_| VcdiffError::Io(std::io::ErrorKind::OutOfMemory.into()))?;
+    Ok(v)
+}
 
 /// Whether `head` opens a VCDIFF file.
 pub fn is_vcdiff(head: &[u8]) -> bool {
@@ -149,6 +167,8 @@ pub struct Decoder<'a> {
     secondary: Option<u8>,
     source_name: Option<String>,
     next: Option<Window<'a>>,
+    /// Bytes the windows read so far make.
+    made: u64,
     /// The LZMA stream of each section kind (data, instructions, addresses):
     /// one stream runs through every window.
     lzma: [Option<lzma_rust2::XzStream>; 3],
@@ -187,6 +207,7 @@ impl<'a> Decoder<'a> {
             secondary,
             source_name,
             next: None,
+            made: 0,
             lzma: [None, None, None],
         };
         d.next = d.read_window()?;
@@ -224,6 +245,10 @@ impl<'a> Decoder<'a> {
         let delta_len = b.len()?;
         let mut d = Bytes(b.take(delta_len)?);
         let target_len = d.len()?;
+        self.made += target_len as u64;
+        if self.made > MAX_IMAGE {
+            return Err(VcdiffError::Corrupt("the image is larger than a disc"));
+        }
         let packed = d.u8()?;
         let (data, inst, addr) = (d.len()?, d.len()?, d.len()?);
         let adler = if flags & WIN_ADLER32 != 0 {
@@ -284,8 +309,9 @@ impl<'a> Decoder<'a> {
                 .map(Packed::Unpacked)
                 .ok_or(VcdiffError::Corrupt("a section does not unpack")),
             Some(SECONDARY_LZMA) => {
-                let stream =
-                    self.lzma[kind].get_or_insert_with(|| lzma_rust2::XzStream::new(false));
+                let stream = self.lzma[kind].get_or_insert_with(|| {
+                    lzma_rust2::XzStream::new_mem_limit(false, LZMA_MEMORY_KIB)
+                });
                 unpack_lzma(stream, b.0, size).map(Packed::Unpacked)
             }
             _ => Err(VcdiffError::Corrupt("a packed section names no method")),
@@ -315,14 +341,16 @@ fn unpack_lzma(
     mut input: &[u8],
     size: usize,
 ) -> Result<Vec<u8>> {
-    let mut out = vec![0u8; size];
-    let mut at = 0;
-    while at < size {
+    // Grown as it fills: `size` is only what the patch says.
+    let mut out = Vec::new();
+    let mut part = [0u8; 16 << 10];
+    while out.len() < size {
+        let want = part.len().min(size - out.len());
         let step = stream
-            .process(input, &mut out[at..], lzma_rust2::Action::Run)
+            .process(input, &mut part[..want], lzma_rust2::Action::Run)
             .map_err(|_| VcdiffError::Corrupt("a section does not unpack"))?;
         input = &input[step.bytes_consumed..];
-        at += step.bytes_produced;
+        out.extend_from_slice(&part[..step.bytes_produced]);
         if step.bytes_consumed == 0 && step.bytes_produced == 0 {
             return Err(VcdiffError::Corrupt("a section is short"));
         }
@@ -403,7 +431,7 @@ impl AddressCache {
         let at = match mode {
             0 => addr.int()?,
             1 => here.checked_sub(addr.int()?).ok_or(bad)?,
-            m if m < 2 + NEAR => self.near[m - 2] + addr.int()?,
+            m if m < 2 + NEAR => self.near[m - 2].checked_add(addr.int()?).ok_or(bad)?,
             m => self.same[(m - 2 - NEAR) * 256 + usize::from(addr.u8()?)],
         };
         self.near[self.next] = at;
@@ -422,7 +450,7 @@ fn run(source: &[u8], target_len: usize, data: &[u8], inst: &[u8], addr: &[u8]) 
         same: [0; SAME * 256],
     };
     let (mut data, mut inst, mut addr) = (Bytes(data), Bytes(inst), Bytes(addr));
-    let mut out: Vec<u8> = Vec::with_capacity(target_len);
+    let mut out = room_for(target_len)?;
     while !inst.0.is_empty() {
         let (a, b) = table[usize::from(inst.u8()?)];
         for op in [a, b] {
@@ -629,6 +657,91 @@ mod tests {
                     // The file names are the only bytes nothing checks.
                     assert!(out == b, "{name} damaged at {i}");
                 }
+            }
+        }
+    }
+
+    /// A base-128 number.
+    fn int(mut v: u64) -> Vec<u8> {
+        let mut out = vec![(v & 0x7F) as u8];
+        while v > 0x7F {
+            v >>= 7;
+            out.insert(0, (v & 0x7F) as u8 | 0x80);
+        }
+        out
+    }
+
+    /// A window of `target` bytes with the three sections, `packed` flags.
+    fn window(target: u64, packed: u8, sections: [&[u8]; 3]) -> Vec<u8> {
+        let mut body = [int(target), vec![packed]].concat();
+        for s in sections {
+            body.extend(int(s.len() as u64));
+        }
+        body.extend(sections.concat());
+        [vec![0], int(body.len() as u64), body].concat()
+    }
+
+    fn patch(secondary: Option<u8>, windows: &[Vec<u8>]) -> Vec<u8> {
+        let mut p = vec![0xD6, 0xC3, 0xC4, 0, u8::from(secondary.is_some())];
+        p.extend(secondary);
+        p.extend(windows.concat());
+        p
+    }
+
+    /// Sizes come from the patch, so none is believed: a few bytes that ask
+    /// for more than a disc are refused before anything is written.
+    #[test]
+    fn a_patch_that_would_fill_the_drive_is_refused() {
+        struct Count(u64);
+        impl std::io::Write for Count {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                self.0 += b.len() as u64;
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        // `RUN` of 128 MiB of one byte, in every window.
+        let size = 128u64 << 20;
+        let run = window(size, 0, [&[7], &[vec![0], int(size)].concat(), &[]]);
+        let p = patch(None, &vec![run; 64]);
+        assert!(p.len() < 2048);
+        let mut out = Count(0);
+        let e = apply_to(&p, &mut Cursor::new(&[]), &mut out, |_, _| {}).unwrap_err();
+        assert!(matches!(e, VcdiffError::Corrupt(_)), "{e:?}");
+        assert!(out.0 <= MAX_IMAGE, "{} bytes written", out.0);
+    }
+
+    /// A copy address past every number is an error in every address mode.
+    #[test]
+    fn a_copy_address_that_overflows_is_refused() {
+        // Add one byte, copy it twice to fill two `near` slots, then copy
+        // from the first slot plus the largest number.
+        let table = code_table();
+        let op = |want| table.iter().position(|t| *t == (want, Op::None)).unwrap() as u8;
+        let inst = [op(Op::Add(2)), op(Op::Copy(4, 1)), op(Op::Copy(4, 2))];
+        let addr = [int(1), [vec![0x81], vec![0xFF; 8], vec![0x7F]].concat()].concat();
+        let p = patch(None, &[window(10, 0, [&[1, 2], &inst, &addr])]);
+        let e = apply_to(&p, &mut Cursor::new(&[]), &mut Vec::new(), |_, _| {}).unwrap_err();
+        assert!(matches!(e, VcdiffError::Corrupt(_)), "{e:?}");
+    }
+
+    /// Random damage of several bytes at a time, sizes included.
+    #[test]
+    fn scrambled_patches_are_refused_or_apply() {
+        let (a, _) = images();
+        for (_, patch) in PATCHES {
+            for seed in 0..400u32 {
+                let mut p = patch.to_vec();
+                let n = noise(24, seed + 1);
+                for e in n.chunks(4) {
+                    let at = usize::from(e[0]) << 8 | usize::from(e[1]);
+                    // Half the edits fall in the headers.
+                    let len = if e[2] & 1 == 0 { p.len() } else { 48 };
+                    p[at % len] = e[3];
+                }
+                let _ = apply_to(&p, &mut Cursor::new(&a), &mut std::io::sink(), |_, _| {});
             }
         }
     }

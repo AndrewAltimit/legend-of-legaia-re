@@ -345,9 +345,9 @@ pub fn apply_ppf(image: &mut [u8], ppf: &[u8]) -> anyhow::Result<usize> {
         "the PPF patch was made for a different disc image (its validation block does not match)"
     );
     for &Record { offset, bytes, .. } in &p.records {
-        let offset = usize::try_from(offset)?;
-        let dst = image
-            .get_mut(offset..offset + bytes.len())
+        let dst = usize::try_from(offset)
+            .ok()
+            .and_then(|at| image.get_mut(at..at.checked_add(bytes.len())?))
             .ok_or_else(|| anyhow::anyhow!("PPF record at {offset} past end of image"))?;
         dst.copy_from_slice(bytes);
     }
@@ -394,6 +394,17 @@ pub fn apply_ppf_to_file(path: &std::path::Path, ppf: &[u8]) -> anyhow::Result<u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A record at the end of the number range is past every image.
+    #[test]
+    fn a_record_past_every_number_is_refused() {
+        let run = PatchRun {
+            offset: u64::MAX,
+            bytes: vec![1, 2],
+        };
+        let patch = write_ppf3("t", &[run]);
+        assert!(apply_ppf(&mut [0; 16], &patch).is_err());
+    }
 
     #[test]
     fn diff_finds_only_changed_runs() {

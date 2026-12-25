@@ -141,7 +141,8 @@ fn values(
 /// Unpack the section `packed` into its `size` bytes; `None` when it is not
 /// one.
 pub(crate) fn decode(packed: &[u8], size: usize) -> Option<Vec<u8>> {
-    if size == 0 {
+    // A byte is at least one bit, so a larger size is not one to make room for.
+    if size == 0 || size > packed.len().saturating_mul(8) {
         return None;
     }
     let bits = &mut Bits {
