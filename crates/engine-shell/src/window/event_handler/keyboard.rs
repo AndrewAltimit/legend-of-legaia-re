@@ -361,9 +361,13 @@ impl PlayWindowApp {
             let prev = self.pad;
             if state == ElementState::Pressed {
                 self.pad |= button.mask();
-                self.pad_taps.press(button.mask());
+                // A direction's auto-repeat is no press while it is held.
+                if !repeat || prev & button.mask() == 0 {
+                    self.pad_taps.press(button.mask());
+                }
             } else {
                 self.pad &= !button.mask();
+                self.pad_taps.release(button.mask() & !self.gamepad_held);
             }
             // Record the transition iff the pad actually changed
             // (auto-repeat sends a stream of Pressed events with

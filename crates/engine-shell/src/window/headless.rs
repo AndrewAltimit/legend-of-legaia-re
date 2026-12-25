@@ -450,6 +450,36 @@ impl HeadlessPlayWindow {
             .set_scripted_buttons(held, stick);
     }
 
+    /// Let the held controller `buttons` go and press them again before the
+    /// next [`Self::controller_frame`].
+    pub fn repress_controller_buttons(&mut self, buttons: u32) {
+        if let Some(gp) = self.app.gamepad.as_mut() {
+            gp.press_scripted_buttons(buttons);
+        }
+    }
+
+    /// One keyboard event of the key named `code` ([`Self::press_key`]'s
+    /// spelling), and nothing else: the key stays down until its release.
+    pub fn key_event(&mut self, code: &str, down: bool) {
+        let key = super::launch_options::key_from_name(code.strip_prefix("Key").unwrap_or(code))
+            .expect("a key of that name");
+        let state = if down {
+            ElementState::Pressed
+        } else {
+            ElementState::Released
+        };
+        self.app.handle_key(key, state);
+    }
+
+    /// One display frame on the keys and controller as they stand, `ticks`
+    /// sim ticks long; the pad word its last tick read.
+    pub fn input_frame(&mut self, ticks: u32) -> u16 {
+        self.app.poll_gamepad();
+        self.app.run_sim_ticks(ticks);
+        self.prep();
+        self.app.session.host.world.input.pad()
+    }
+
     /// The live binding table (keys and controller), as Key Config leaves
     /// it, mutable for a test that binds the way the screen would.
     pub fn mapping_mut(&mut self) -> &mut legaia_engine_system::input::Mapping {

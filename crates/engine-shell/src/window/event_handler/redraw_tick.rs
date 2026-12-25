@@ -185,7 +185,12 @@ impl PlayWindowApp {
             self.show_notice(format!("Controller disconnected: {name}"));
         }
         let before = self.pad | self.gamepad_held;
+        // Let go since the last poll: the level fell, or the button was down
+        // then and reports a press of its own now.
+        let let_go =
+            (before & !(self.pad | poll.edges.held)) | (poll.taps & self.gamepad_held & !self.pad);
         self.gamepad_held = poll.edges.held;
+        self.pad_taps.release(let_go);
         self.pad_taps.press(poll.edges.pressed | poll.taps);
         let after = self.pad | self.gamepad_held;
         if after != before
@@ -226,8 +231,13 @@ impl PlayWindowApp {
         // as one held tick (`PadTapLatch`, the browser page's `pulse`).
         // The keyboard's held word, plus the controller's (`poll_gamepad`).
         let key_pad = self.pad;
-        let held_pad = key_pad | self.gamepad_held;
-        let first_tick_pad = self.pad_taps.take_frame_word(held_pad);
+        // A button let go and pressed again reads up here and pressed on the
+        // next frame's ticks.
+        let taps_before = self.pad_taps;
+        let legaia_engine_system::input::FramePad {
+            first: first_tick_pad,
+            rest: held_pad,
+        } = self.pad_taps.take_frame(key_pad | self.gamepad_held);
         // The controller's way to the settings panel; the frame it opens on
         // already belongs to the panel, so Start never reaches the pause menu.
         if !self.hotkey_help
@@ -294,7 +304,8 @@ impl PlayWindowApp {
         // a press that arrived on such a redraw and was let go before the
         // next tick would reach nobody: it stays latched for that tick.
         if run_ticks == 0 && !panel_holds && !self.focus_paused && self.cutscene.is_none() {
-            self.pad_taps.press(first_tick_pad & !self.prev_pad);
+            self.pad_taps
+                .untake(taps_before, first_tick_pad & !self.prev_pad);
         }
         // A movie holds the world's ticks, not the game's vsyncs: retail's
         // play counter runs under one (the movie pair's mode word carries

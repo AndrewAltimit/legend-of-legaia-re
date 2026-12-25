@@ -202,7 +202,7 @@ impl PlayWindowApp {
             // controllers or the touch screen under the window.
             self.platform_frame();
             self.poll_gamepad();
-            let pressed = self.pad_taps.take_frame_word(self.pad | self.gamepad_held) != 0;
+            let pressed = self.pad_taps.take_any(self.pad | self.gamepad_held);
             self.drop_loading_input();
             if pressed && self.load.painted > 30 {
                 self.load.window.dismiss();

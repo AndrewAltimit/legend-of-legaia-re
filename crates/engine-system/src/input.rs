@@ -32,9 +32,29 @@ use serde::{Deserialize, Serialize};
 /// `held | latched` and the latch clears, so a tap lands as exactly one
 /// held tick (one press edge, then a release edge) however many ticks the
 /// frame runs, and a key still held is unaffected.
+///
+/// A button the last tick saw held, let go **and** pressed again since, is a
+/// new press, but the levels the ticks compare never show it up. That frame's
+/// ticks see it released and the press goes to the next frame's, as on the
+/// page (`play-view-frame.js` `_frameTicks`). The host reports a release
+/// through [`Self::release`], so a second key or controller pressing a button
+/// that is already held stays one press.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PadTapLatch {
     pulse: u16,
+    /// Buttons whose combined level fell since the last tick.
+    dropped: u16,
+    /// The word the last tick saw.
+    seen: u16,
+}
+
+/// The pad words of one display frame's ticks ([`PadTapLatch::take_frame`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FramePad {
+    /// The first tick's word: held plus tapped.
+    pub first: u16,
+    /// Every later tick's word: held.
+    pub rest: u16,
 }
 
 impl PadTapLatch {
@@ -43,15 +63,50 @@ impl PadTapLatch {
         self.pulse |= mask;
     }
 
-    /// The word the frame's **first** tick sees - `held` plus every press
-    /// latched since the last call - and clear the latch.
-    pub fn take_frame_word(&mut self, held: u16) -> u16 {
-        held | std::mem::take(&mut self.pulse)
+    /// `mask` is no longer held by any key or controller.
+    pub fn release(&mut self, mask: u16) {
+        self.dropped |= mask;
+    }
+
+    /// The words the frame's ticks see for the `held` level, and spend the
+    /// latch. A press again of a button the last tick saw held stays latched
+    /// for the next frame.
+    pub fn take_frame(&mut self, held: u16) -> FramePad {
+        let again = self.pulse & self.dropped & self.seen;
+        let frame = FramePad {
+            first: (held | self.pulse) & !again,
+            rest: held & !again,
+        };
+        *self = Self {
+            pulse: again,
+            dropped: 0,
+            seen: frame.first | frame.rest,
+        };
+        frame
+    }
+
+    /// Put back a [`Self::take_frame`] no tick ran for: `before` is the latch
+    /// ahead of it, less the taps outside `offered`, which are not for the
+    /// screen now up. A press again was never offered and stays.
+    pub fn untake(&mut self, before: Self, offered: u16) {
+        let again = self.pulse;
+        *self = Self {
+            pulse: (before.pulse & offered) | again,
+            ..before
+        };
+    }
+
+    /// Whether anything is held or was pressed since the last frame, and
+    /// spend the latch: a screen any button leaves.
+    pub fn take_any(&mut self, held: u16) -> bool {
+        let any = held | self.pulse != 0;
+        self.clear();
+        any
     }
 
     /// Drop anything latched (a scripted harness that owns the pad word).
     pub fn clear(&mut self) {
-        self.pulse = 0;
+        *self = Self::default();
     }
 }
 
@@ -1009,12 +1064,73 @@ mod tests {
         latch.press(cross);
         // Released before the frame: `held` no longer carries it.
         let mut st = InputState::default();
-        st.set_pad(latch.take_frame_word(0));
+        st.set_pad(latch.take_frame(0).first);
         assert!(st.just_pressed(PadButton::Cross), "the tap is an edge");
-        st.set_pad(latch.take_frame_word(0));
+        st.set_pad(latch.take_frame(0).first);
         assert!(!st.pressed(PadButton::Cross), "and only for one tick");
         // A held key passes through untouched.
-        assert_eq!(latch.take_frame_word(cross), cross);
+        assert_eq!(latch.take_frame(cross).first, cross);
+    }
+
+    /// A button let go and pressed again between two frames is up for one
+    /// frame and pressed on the next, whichever way it ends; a release or a
+    /// press alone reaches the frame it was made in. The page's own rows
+    /// (`crates/web-play/tests/page_pad_taps.rs`).
+    #[test]
+    fn a_release_and_press_between_two_frames_is_a_press_of_its_own() {
+        let cross = PadButton::Cross.mask();
+        let words = |l: &mut PadTapLatch, held| {
+            let f = l.take_frame(held);
+            (f.first, f.rest)
+        };
+        let mut l = PadTapLatch::default();
+        l.press(cross);
+        assert_eq!(words(&mut l, cross), (cross, cross), "pressed and held");
+        l.release(cross);
+        l.press(cross);
+        assert_eq!(words(&mut l, cross), (0, 0), "up for a frame");
+        assert_eq!(words(&mut l, cross), (cross, cross), "then pressed");
+        assert_eq!(words(&mut l, cross), (cross, cross), "and held");
+        l.release(cross);
+        assert_eq!(words(&mut l, 0), (0, 0), "let go");
+        // Tapped twice, a frame apart: two presses with a frame up between.
+        l.press(cross);
+        l.release(cross);
+        assert_eq!(words(&mut l, 0), (cross, 0));
+        l.press(cross);
+        l.release(cross);
+        assert_eq!(words(&mut l, 0), (0, 0));
+        assert_eq!(words(&mut l, 0), (cross, 0));
+        assert_eq!(words(&mut l, 0), (0, 0));
+        // A second key of the button joins the one held: no new press.
+        l.press(cross);
+        l.take_frame(cross);
+        l.press(cross);
+        assert_eq!(words(&mut l, cross), (cross, cross));
+    }
+
+    /// A redraw that runs no tick gives its words back for the one that does.
+    #[test]
+    fn a_frame_without_a_tick_keeps_its_presses() {
+        let (cross, up) = (PadButton::Cross.mask(), PadButton::Up.mask());
+        let mut l = PadTapLatch::default();
+        l.press(cross);
+        l.take_frame(cross);
+        l.release(cross);
+        l.press(cross | up);
+        let before = l;
+        let f = l.take_frame(cross);
+        assert_eq!(f.first, up);
+        l.untake(before, f.first);
+        assert_eq!(l, before, "nothing was spent");
+        l.take_frame(cross);
+        assert_eq!(l.take_frame(cross).first, cross, "the press again");
+        // A tap the screen now up does not take is dropped.
+        l.press(up);
+        let before = l;
+        l.take_frame(cross);
+        l.untake(before, 0);
+        assert_eq!(l.take_frame(cross).first, cross);
     }
 
     use super::*;

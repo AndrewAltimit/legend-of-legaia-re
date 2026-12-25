@@ -140,6 +140,9 @@ enum Source {
         held: u32,
         stick: (f32, f32),
         prev: u32,
+        /// Buttons that reported a press since the last poll, held by its
+        /// end or not (a backend's `ButtonPressed` events).
+        pressed: u32,
     },
     /// The installed platform's controllers, and the on-screen controls.
     Platform(Box<PlatformInput>),
@@ -231,6 +234,14 @@ impl GamepadHost {
         }
     }
 
+    /// Report a press of the scripted `buttons` to the next poll, on top of
+    /// what [`Self::set_scripted_buttons`] holds.
+    pub(crate) fn press_scripted_buttons(&mut self, buttons: u32) {
+        if let Source::ScriptedButtons { pressed, .. } = &mut self.source {
+            *pressed |= buttons;
+        }
+    }
+
     /// Hold `held` (a bit per W3C standard index) and `stick` on a
     /// [`Self::scripted`] controller from the next poll, as physical
     /// buttons: the poll folds them through the live table.
@@ -247,6 +258,7 @@ impl GamepadHost {
                     held,
                     stick,
                     prev: 0,
+                    pressed: 0,
                 }
             }
         }
@@ -311,7 +323,12 @@ impl GamepadHost {
                 word: *word,
                 ..Default::default()
             },
-            Source::ScriptedButtons { held, stick, prev } => {
+            Source::ScriptedButtons {
+                held,
+                stick,
+                prev,
+                pressed,
+            } => {
                 let folded = *held & !swallow;
                 let buttons = (0..32usize)
                     .filter(|i| folded & (1 << i) != 0)
@@ -319,6 +336,11 @@ impl GamepadHost {
                 let word = self.mapping.fold(buttons, [*stick], self.dead_zone);
                 let new = *held & !*prev;
                 *prev = *held;
+                let pressed = std::mem::take(pressed) & !swallow;
+                let taps = (0..32usize)
+                    .filter(|i| pressed & (1 << i) != 0)
+                    .filter_map(|i| self.mapping.button_for(ButtonSpace::Standard, i))
+                    .fold(0, |w, b| w | b.mask());
                 let capture = (new != 0)
                     .then(|| capture_name(ButtonSpace::Standard, new.trailing_zeros() as usize))
                     .flatten()
@@ -326,6 +348,7 @@ impl GamepadHost {
                 RawPoll {
                     word,
                     phys: *held,
+                    taps,
                     capture,
                     ..Default::default()
                 }
