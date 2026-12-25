@@ -201,6 +201,8 @@ impl PlayWindowApp {
             mapping,
             keys_down: std::collections::HashSet::new(),
             persist_disabled: false,
+            #[cfg(feature = "test-control")]
+            control: Default::default(),
             run_rules_screen: true,
             persist_cards: false,
             pending_key_name: None,

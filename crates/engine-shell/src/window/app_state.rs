@@ -1129,6 +1129,9 @@ pub(super) struct PlayWindowApp {
     /// Never write the options or bindings files: set by the headless
     /// window, whose key presses are a test's, not a player's.
     pub(super) persist_disabled: bool,
+    /// The test control server's half of the window ([`crate::control`]).
+    #[cfg(feature = "test-control")]
+    pub(super) control: super::control_host::ControlHost,
     /// The title's NEW GAME opens the New Game rules screen first (off in
     /// retail-faithful mode, where NEW GAME is retail's straight start).
     pub(super) run_rules_screen: bool,

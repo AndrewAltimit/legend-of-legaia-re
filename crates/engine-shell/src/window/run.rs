@@ -49,6 +49,8 @@ pub fn cmd_play_window(
     fidelity: super::LaunchFidelity,
     debug_seeds: super::DebugSeeds,
 ) -> Result<()> {
+    #[cfg(feature = "test-control")]
+    crate::control::start();
     cmd_play_window_with_record(
         scene,
         extracted_root,

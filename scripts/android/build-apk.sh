@@ -10,7 +10,8 @@
 #   release     sign with the key in the environment (android-sign-apk.sh)
 #   throwaway   sign with a key made for this build
 #   --test      package id with a `.test` suffix and "(test)" in the name, so
-#               a test build installs beside a release build; debuggable
+#               a test build installs beside a release build; debuggable, and
+#               with the test control server (docs/tooling/android.md)
 #   --profile   the cargo profile (default release)
 #
 # Needs: ANDROID_HOME with build-tools;36.0.0, platforms;android-36 and
@@ -49,9 +50,11 @@ rm -rf "$WORK"
 mkdir -p "$WORK"/{classes,res,lib/arm64-v8a}
 log() { printf '[build-apk] %s\n' "$*"; }
 
-log "native library ($PROFILE)"
+FEATURES=()
+[[ $TEST == 1 ]] && FEATURES=(--features test-control)
+log "native library ($PROFILE${FEATURES[1]:+, ${FEATURES[1]}})"
 (cd "$ROOT" && LEGAIA_RELEASE_VERSION="$VERSION" cargo build -p legaia-android --lib \
-    --target aarch64-linux-android --profile "$PROFILE")
+    --target aarch64-linux-android --profile "$PROFILE" "${FEATURES[@]}")
 DIR="$PROFILE"
 [[ "$PROFILE" == dev ]] && DIR=debug
 cp "${CARGO_TARGET_DIR:-$ROOT/target}/aarch64-linux-android/$DIR/liblegaia_android.so" "$WORK/lib/arm64-v8a/"

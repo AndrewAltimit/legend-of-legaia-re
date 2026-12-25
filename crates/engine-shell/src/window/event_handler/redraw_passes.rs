@@ -1650,6 +1650,10 @@ impl PlayWindowApp {
         let mut gte_positions: Vec<[f32; 3]> = Vec::new();
         // Parts, nodes and shadows in the order both hosts draw them.
         for d in lists.walked(world.mode == SceneMode::Battle) {
+            #[cfg(feature = "test-control")]
+            if matches!(d, FxWalkDraw::Shadow(_)) && !self.control.looks.battle_blobs {
+                continue;
+            }
             let (n, what, shadow) = match d {
                 FxWalkDraw::Part(p) => {
                     part_draws.extend(part_draw(p));
@@ -1914,6 +1918,10 @@ impl PlayWindowApp {
     pub(super) fn field_drop_shadow_prims(
         &self,
     ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
+        #[cfg(feature = "test-control")]
+        if !self.control.looks.field_blobs {
+            return Vec::new();
+        }
         // `set_field_prim_order`'s gate under the renderer's PSX-mode one.
         let draw_mode = self.session.frame_draw_mode();
         let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());

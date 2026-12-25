@@ -73,6 +73,8 @@ impl PlayWindowApp {
         if let Some(p) = ssao_tuning() {
             r.set_ssao_params(p);
         }
+        #[cfg(feature = "test-control")]
+        self.control_stage_looks(r);
         // A live Baka duel draws against its own VRAM.
         // So does the dance venue - the hall's own upload, never the
         // walked-in scene's.
@@ -657,6 +659,10 @@ impl PlayWindowApp {
             };
             log::info!("{text}");
             self.notice = Some((text, std::time::Instant::now()));
+        }
+        #[cfg(feature = "test-control")]
+        if std::mem::take(&mut self.control.shot_asked) {
+            *self.control.shot.borrow_mut() = Some(r.capture_rgba_settled(&|| target(&scene)));
         }
         self.present_frame(r, &scene, &screen_prims, &light_prims);
         if let Some(c) = gpu_cost {

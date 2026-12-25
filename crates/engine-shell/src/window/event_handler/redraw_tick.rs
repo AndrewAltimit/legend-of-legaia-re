@@ -39,6 +39,8 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        #[cfg(feature = "test-control")]
+        let ticks = self.control_ticks(ticks);
         // The score keeps step with the ticks, whatever they are spent on: a
         // menu, a panel or a movie holds the world and not the music.
         if self.screenshot.is_none()
@@ -63,7 +65,11 @@ impl PlayWindowApp {
         self.desktop_frame();
         self.keep_audio_device();
         self.poll_gamepad();
+        #[cfg(feature = "test-control")]
+        self.control_pad();
         self.run_sim_ticks(ticks);
+        #[cfg(feature = "test-control")]
+        self.control_after_ticks();
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
         if let Some(gp) = self.gamepad.as_mut() {
             gp.set_rumble(self.session.rumble_frame());
@@ -280,6 +286,12 @@ impl PlayWindowApp {
                 }
                 .to_string(),
             );
+        }
+        #[cfg(feature = "test-control")]
+        if self.control.frozen()
+            && let Some(c) = self.cutscene.as_mut()
+        {
+            c.movie_clock.hold();
         }
         let run_ticks = if self.cutscene.is_some()
             || panel_holds

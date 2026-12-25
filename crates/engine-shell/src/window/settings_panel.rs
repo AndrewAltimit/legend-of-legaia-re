@@ -1159,7 +1159,7 @@ impl PlayWindowApp {
 
     /// The launch switches the page shows and changes, as they stand: the
     /// window's PSX look and the shared world switch set the launch applied.
-    fn live_switches(&self) -> LauncherSettings {
+    pub(super) fn live_switches(&self) -> LauncherSettings {
         let mut s = LauncherSettings::default();
         s.switches.psx_render = self.psx_render;
         if let Some(sw) = &self.launch_switches {
@@ -1271,7 +1271,7 @@ impl PlayWindowApp {
         &self,
         edit: impl FnOnce(&mut legaia_engine_session::session_switches::PersistedSwitches),
     ) {
-        if self.scripted_run() {
+        if self.settings_not_kept() {
             return;
         }
         let Some(path) = crate::launcher::settings_path() else {

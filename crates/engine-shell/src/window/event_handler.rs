@@ -208,6 +208,8 @@ impl ApplicationHandler for PlayWindowApp {
             && !self.win.renderer.as_ref().is_some_and(|r| r.has_surface())
         {
             self.platform_frame();
+            #[cfg(feature = "test-control")]
+            self.control_frame();
             evl.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
                 std::time::Instant::now() + std::time::Duration::from_millis(100),
             ));

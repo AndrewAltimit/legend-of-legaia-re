@@ -38,6 +38,8 @@ mod boot_cutscene;
 mod camera;
 
 mod cheats_panel;
+#[cfg(feature = "test-control")]
+mod control_host;
 /// Opt-in developer menu (`LEGAIA_DEV_MENU=1`) - the host screen for the
 /// ported retail dev-menu kernels.
 #[path = "window/dev_menu.rs"]
@@ -197,7 +199,7 @@ impl PlayWindowApp {
     /// session closes.
     pub(super) fn persist_and_apply_options(&self) {
         self.apply_options_side_effects();
-        if self.scripted_run() {
+        if self.settings_not_kept() {
             return;
         }
         let path = std::path::PathBuf::from(OPTIONS_CONFIG_FILE);
@@ -221,6 +223,16 @@ impl PlayWindowApp {
     /// stored state to leak into.
     pub(super) fn scripted_run(&self) -> bool {
         self.screenshot.is_some() || self.persist_disabled
+    }
+
+    /// Whether a changed setting stays out of the player's files: a scripted
+    /// run's, and one the test control server has set something in.
+    pub(super) fn settings_not_kept(&self) -> bool {
+        #[cfg(feature = "test-control")]
+        if self.control.unsaved {
+            return true;
+        }
+        self.scripted_run()
     }
 
     /// Push the current options into their live consumers without touching

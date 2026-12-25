@@ -280,10 +280,9 @@ impl PlayWindowApp {
         }
     }
 
-    /// The line the emulator tests read: what is on the screen and what the
-    /// controls hold.
-    fn diag_state(&self) -> String {
-        let screen = match &self.boot_ui {
+    /// The screen that is up, for the state line and the test control server.
+    pub(in crate::window) fn screen_name(&self) -> &'static str {
+        match &self.boot_ui {
             BootUiState::Inactive => "game",
             BootUiState::FrontEnd(f) => match f.screen() {
                 legaia_engine_session::front_end::FrontEndScreen::Logos(_) => "logos",
@@ -294,7 +293,13 @@ impl PlayWindowApp {
             BootUiState::RunRules => "rules",
             BootUiState::GameOver(_) => "game-over",
             BootUiState::BossRush => "boss-rush",
-        };
+        }
+    }
+
+    /// The line the emulator tests read: what is on the screen and what the
+    /// controls hold.
+    fn diag_state(&self) -> String {
+        let screen = self.screen_name();
         let controllers = crate::platform::get().map_or(0, |p| p.controllers().len());
         let row = if self.hotkey_help {
             super::settings_panel::settings_rows()

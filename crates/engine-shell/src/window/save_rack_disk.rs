@@ -255,7 +255,7 @@ impl PlayWindowApp {
     /// title's Continue lands a card save (`NativeSession::resume_save`,
     /// then the title's score handed to the scene's). The place it landed
     /// (the save's banner name, else `name`), or the notice saying why not.
-    fn land_save_bytes(&mut self, bytes: &[u8], name: &str) -> Result<String, String> {
+    pub(super) fn land_save_bytes(&mut self, bytes: &[u8], name: &str) -> Result<String, String> {
         let (sf, resume) = match legaia_save::SaveFile::parse_with_resume(bytes) {
             Ok(p) => p,
             Err(e) => {

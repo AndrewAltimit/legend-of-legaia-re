@@ -265,6 +265,10 @@ with the headless subcommands. The program is split into modules under
 
 - `cli.rs` - the clap `Cli` / `Cmd` / `ConfigCmd` definitions (the help text
   doubles as the user-facing per-subcommand docs).
+- `control.rs` (feature `test-control`, never in a release) - the test control
+  server a script drives a running game through
+  ([android.md](../../docs/tooling/android.md#test-control)); its commands on
+  the play window are `window/control_host.rs`
 - `commands.rs` + `commands/` - the headless subcommand implementations
   (`info`, `run`, `replay`, `trace`, `vram`, `sessions`, `export_glb`: scene
   inspection, the oracle drivers, save/load, and the synthetic-session

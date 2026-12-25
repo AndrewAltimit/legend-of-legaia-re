@@ -85,6 +85,8 @@ fn run(app: AndroidApp) -> Result<()> {
     if option_env!("LEGAIA_DIAG_PIPELINE_PROBE").is_some() || probe == "1" || probe == "reset" {
         legaia_engine_render::run_pipeline_probe(&probe_dir);
     }
+    #[cfg(feature = "test-control")]
+    legaia_engine_shell::control::start();
     platform::install(Box::new(AndroidPlatform::new(app.clone())));
     let event_loop = EventLoop::builder().with_android_app(app).build()?;
     platform::provide_event_loop(event_loop);
@@ -712,6 +714,8 @@ mod crate_log {
                 _ => 3,
             };
             let text = format!("{}: {}", r.target(), r.args());
+            #[cfg(feature = "test-control")]
+            legaia_engine_shell::control::note_log(r.level(), &text);
             if let (Ok(tag), Ok(c)) = (
                 CString::new("legaia"),
                 CString::new(text.replace('\0', " ")),

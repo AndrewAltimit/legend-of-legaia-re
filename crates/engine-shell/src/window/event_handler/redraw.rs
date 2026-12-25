@@ -448,6 +448,10 @@ impl PlayWindowApp {
         // cached-bool branch. The stage marks below carve the frame into
         // tick / pose / drawlist / acquire / uniforms / encode / submit /
         // present.
+        #[cfg(feature = "test-control")]
+        if self.sweep_view.is_none() {
+            self.control_frame();
+        }
         if self.service_load_screen() {
             return;
         }

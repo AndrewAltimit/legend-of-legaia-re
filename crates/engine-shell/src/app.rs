@@ -114,7 +114,16 @@ fn set_window_icon() {
 /// The program: reads the process's command line and runs it.
 pub fn main() -> Result<()> {
     reset_sigpipe();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    let mut logger =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    #[cfg(not(feature = "test-control"))]
+    logger.init();
+    #[cfg(feature = "test-control")]
+    {
+        let logger = logger.build();
+        log::set_max_level(logger.filter());
+        let _ = log::set_boxed_logger(Box::new(crate::control::Tee(logger)));
+    }
     set_window_icon();
     #[cfg(not(feature = "oracles"))]
     if let Some(name) = std::env::args()
