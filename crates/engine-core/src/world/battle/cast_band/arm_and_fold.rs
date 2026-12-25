@@ -6,6 +6,8 @@ use legaia_engine_battle_vm::battle_action::{ActionCategory, ActionState, StepOu
 
 /// PROT 0918 (Kemaro), whose hit the fold lands.
 const KEMARO_ENTRY: u32 = 918;
+/// PROT 0934 (Ozma), whose closing hit knocks every monster down.
+const OZMA_ENTRY: u32 = 934;
 
 impl World {
     /// Absolute actor slots a player cast lands on, from the submenu's
@@ -667,7 +669,10 @@ impl World {
                 .collect();
             self.apply_enemy_move_status(pc.caster, def.id, &standing);
         }
+        self.casting.module_fold_knocks_down = pc.caster < self.party.party_count
+            && self.cast_module_for(pc.spell_id) == Some(OZMA_ENTRY);
         self.cast_spell_on_slots_prepaid(pc.caster, &def, &pc.targets);
+        self.casting.module_fold_knocks_down = false;
         for (t, before) in kemaro_hp {
             if before > 0
                 && self

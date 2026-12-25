@@ -178,6 +178,10 @@ pub struct CastFxState {
     /// whose roll lands straight on `+0x14C`): the fold leaves the victim's
     /// staged clip as it stood.
     pub module_fold_unstaged: bool,
+    /// The module's closing hit stages the knockdown `+0x1F1` on every
+    /// monster it lands on, a survivor with no get-up entry included (PROT
+    /// 0934's, `0x801F9024..0x801F9044`).
+    pub module_fold_knocks_down: bool,
     /// PROT 0954's module-resident words while its body runs
     /// ([`legaia_engine_cast::cast_fatal_decision`]).
     pub fatal_decision: Option<legaia_engine_cast::cast_fatal_decision::FatalDecisionState>,
@@ -807,6 +811,7 @@ impl CastFxState {
             spore_gas_pin: None,
             module_fold_quiet: false,
             module_fold_unstaged: false,
+            module_fold_knocks_down: false,
             fatal_decision: None,
             fatal_decision_confirm: false,
             fatal_banner: None,

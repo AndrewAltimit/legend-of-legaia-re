@@ -55,27 +55,70 @@ fn cort_under_shield(monster_id: u16, hp: u16) -> World {
     world
 }
 
+/// Cort's reaction entries, in his record's order: alternate flinch, flinch,
+/// knockdown, get-up on entries `2..=5`.
+fn seat_cort_reactions(world: &mut World) {
+    use legaia_actor_formats::monster_archive::{MonsterAnimation, PartPose};
+    let clip = |action_id: u8| {
+        Some(MonsterAnimation {
+            variant_track: Default::default(),
+            action_id,
+            rate: 1,
+            attach_key: 0,
+            solo_flag: 0,
+            impact_class: 0,
+            effect_script: Vec::new(),
+            part_count: 1,
+            frame_count: 4,
+            frames: vec![
+                vec![PartPose {
+                    tx: 0,
+                    ty: 0,
+                    tz: 0,
+                    rx: 0,
+                    ry: 0,
+                    rz: 0,
+                }];
+                4
+            ],
+        })
+    };
+    let clips = [0, 1, 3, 2, 4, 5].map(clip).to_vec();
+    world.set_actor_battle_action_clips(3, std::sync::Arc::new(clips));
+}
+
+/// A hit on Cort under his Mystic Shield never flinches him: the shield's arm
+/// zeroes his reaction map, so the hit restarts his idle (`+0x1D9` stays `0`),
+/// and the same hit on the broken shield plays the flinch or knockdown.
+#[test]
+fn a_shielded_cort_does_not_react_to_a_hit() {
+    let mut world = cort_under_shield(0xB4, 40_000);
+    seat_cort_reactions(&mut world);
+    world.queue_battle_reaction(3, true);
+    assert_eq!(world.battle_current_anim(3), 0, "the idle, restarted");
+    world.actors[3].battle.hp = 25_000;
+    world.tick_mystic_shield();
+    world.queue_battle_reaction(3, true);
+    assert_eq!(world.battle_current_anim(3), 4, "the knockdown");
+}
+
 /// Cort's Mystic Shield holds until he is worn to half HP
 /// (`FUN_8004CE2C`, `0x8004D5CC..0x8004D5D4`), then the pass restores
 /// the reaction run arm 4 blanked and clears the shield word.
 #[test]
 fn the_mystic_shield_breaks_at_half_hp() {
     let mut world = cort_under_shield(0xB4, 25_001);
+    seat_cort_reactions(&mut world);
     world.tick_mystic_shield();
     assert!(world.battle.mystic_shield_up(), "above half HP it holds");
+    assert_eq!(world.battle_reaction_map(3), Some([0; 5]), "map blanked");
 
     world.actors[3].battle.hp = 25_000;
     world.tick_mystic_shield();
     assert!(!world.battle.mystic_shield_up(), "at half HP it breaks");
-    let p = &world.actors[3].battle.params;
     assert_eq!(
-        [
-            p[0x1EF - 0x1DF],
-            p[0x1F0 - 0x1DF],
-            p[0x1F1 - 0x1DF],
-            p[0x1F2 - 0x1DF]
-        ],
-        [3, 2, 4, 5]
+        world.battle_reaction_map(3).map(|m| m[..4].to_vec()),
+        Some(vec![3, 2, 4, 5])
     );
 
     let mut other = cort_under_shield(0xB5, 1);

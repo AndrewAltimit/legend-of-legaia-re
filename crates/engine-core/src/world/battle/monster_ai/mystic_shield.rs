@@ -207,7 +207,8 @@ impl World {
     /// The break: once the seat's HP `+0x14C` has fallen to `+0x14E >> 1` or
     /// below (`srl` / `sltu` at `0x8004D5CC..0x8004D5D4`), it restores the
     /// reaction run the shield's arm 4 blanked (`+0x1EF = 3`, `+0x1F0 = 2`,
-    /// `+0x1F1 = 4`, `+0x1F2 = 5`), seats the burst `0x800786C4` on the
+    /// `+0x1F1 = 4`, `+0x1F2 = 5`; the entries his record's tags give, which
+    /// [`World::battle_reaction_map`] reads again once the word is clear), seats the burst `0x800786C4` on the
     /// sphere's position and rotation, retires the sphere (`+0x10 |= 8`) and
     /// clears the word (`sw zero` at `0x8004D658`) - so the finisher's halve
     /// lifts and the `0xB4` pick's Evil Seru Magic arm, gated on the word
@@ -257,14 +258,9 @@ impl World {
         if !visible {
             return;
         }
-        let a = &mut self.actors[seat];
+        let a = &self.actors[seat];
         if a.battle.hp > a.battle.max_hp >> 1 {
             return;
-        }
-        for (off, clip) in [(0x1EF, 3u8), (0x1F0, 2), (0x1F1, 4), (0x1F2, 5)] {
-            if let Some(p) = a.battle.params.get_mut(off - 0x1DF) {
-                *p = clip;
-            }
         }
         // The burst on the sphere, then the sphere retired.
         let sphere_pose = self

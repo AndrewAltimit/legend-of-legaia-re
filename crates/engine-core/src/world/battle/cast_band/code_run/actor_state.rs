@@ -338,7 +338,13 @@ impl World {
             }
         }
         if cut_to_idle {
-            self.cut_battle_reaction_to_idle(slot as usize);
+            // A hit on a blank reaction map stages the idle over itself, and
+            // the bump restarts it.
+            if self.battle_reactions_blanked(slot as usize) {
+                self.stage_battle_reaction_entry(slot as usize, 0, st.restage);
+            } else {
+                self.cut_battle_reaction_to_idle(slot as usize);
+            }
         }
     }
 
