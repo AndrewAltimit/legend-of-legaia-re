@@ -63,6 +63,7 @@ mod prop_record_actor_ops_disc;
 mod record_stop_marker_disc;
 mod rim_elm_sparring_carrier;
 mod scene_bundle_smoke;
+mod sky_panels_disc;
 mod spell_catalog_disc;
 mod stager_lba_footprint_disc;
 mod stream_file_real;

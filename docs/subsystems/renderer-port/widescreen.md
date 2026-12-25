@@ -252,6 +252,8 @@ inside the widened picture, with the clear colour past it. The kernel
 sky shells in the vertical plane through the eye and the outline, so the part
 past the outline mirrors the part before it and the two meet without a step.
 
+- A shell is a dome or a flat upright panel of 1900 by 1200 units or more
+  (`scene_assembly::sky_shell`); `son`'s sky is a panel 2560 units square.
 - All the shells of a frame share one plane a side. `opurud` hangs one dome in
   front of another, and two planes left a tile of horizon between them.
 - The outline is where most rows of the picture's edge end. A row that crosses
