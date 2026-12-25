@@ -66,7 +66,9 @@ at the title and keeps the copy on the *Continue* page.
 The copy is `interrupted.lgsf` in the saves folder. It is made only while you
 could save: in the field or on the world map, outside a fight, a cutscene, a
 movie or an online room. A fight or cutscene therefore starts again from
-before it began. The copy is removed when you quit normally.
+before it began. When you quit normally, the game is kept as [the one to go on
+with](launcher.md#going-on-where-you-quit) instead. A copy left by a power cut
+is offered the next time the launcher opens.
 
 The browser page keeps the same copy in the browser's storage, and also takes
 one when you switch to another tab. After the tab was closed, or the phone's

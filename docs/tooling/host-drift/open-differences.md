@@ -63,7 +63,7 @@ In each row, both hosts now call the same function, and the host pair run reads 
 | session export | `write_with_resume` over `current_resume`, refused by `host_save_allowed`; pinned by `native_tools_page_parity` |
 | build name, room address, player name | `room::build_label` (`ConnectMenu::release`, `play_net_build_label`); `NetRemembered` in `legaia-netplay.toml` |
 | bug report | `game_exit::report_text`; `legaia-report.txt` when there is no clipboard |
-| the copy of an interrupted game | `QuickSaveSituation::can_keep_copy`; `interrupted.lgsf` on the window, `play-kept-game.js` on the page ([the kept game](../../subsystems/browser-host.md#the-kept-game-play-kept-gamejs)) |
+| the copy of an interrupted game | `QuickSaveSituation::can_keep_copy`; `interrupted.lgsf` on the window (`left-off.lgsf` after a quit), `play-kept-game.js` on the page ([the kept game](../../subsystems/browser-host.md#the-kept-game-play-kept-gamejs)) |
 | save import while playing | `quick_save::dropped_save_refusal` |
 | back to title | `reopen_title`, under the dropped-save rule |
 | how-to dance | `SceneHost::start_dance_mode` |

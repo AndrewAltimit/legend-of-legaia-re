@@ -247,8 +247,9 @@ contains the scene and the time, such as `legaia-town01-1762750000.png`.
 ### Quit
 
 On the field, in a battle or on the title, press `Esc` twice within three
-seconds. The first press shows *Press Esc again to quit*. The window's close
-button and `Alt`+`F4` also ask first.
+seconds. The first press shows *Press Esc again to quit*, and whether the game
+is [kept for the next time](launcher.md#going-on-where-you-quit). The window's
+close button and `Alt`+`F4` also ask first.
 
 To return to the launcher instead, press `Esc` and then `Backspace`, or use
 *Back to launcher* on the `F12` Tools page. Inside a menu, `Esc` goes back, as

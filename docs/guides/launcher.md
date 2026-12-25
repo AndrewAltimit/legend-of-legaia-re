@@ -11,7 +11,7 @@ your saves, and starts the game.
 | Button | Does |
 |---|---|
 | *Play* | [Starts the game](#starting-the-game) at its title screen |
-| *Resume game* and *Title screen* | Take the place of *Play* when a game [stopped before you quit it](troubleshooting.md#continue-where-you-were), or a session file is waiting. The first goes on with that game, the second opens the title and keeps it |
+| *Resume game* and *Title screen* | Take the place of *Play* once you have [quit a game](#going-on-where-you-quit), after a game [stopped with an error](troubleshooting.md#continue-where-you-were), or when a session file is waiting. The first goes on with that game, the second opens the title and keeps it |
 | *Play online* | Starts the game at the [multiplayer screen](playing-online.md) |
 | *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
 | *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |
@@ -29,6 +29,26 @@ gold bar marks the one on show.
 
 Type a word, such as *volume*, and the list shows only the settings it names,
 or those whose help mentions it. `Esc` shows every setting again.
+
+You can also type what is wrong. The list then shows the settings that bear on
+it:
+
+| Type | Lists |
+|---|---|
+| *slow*, *lag*, *fps* | *Resolution*, *Automatic quality* and the effects that cost the most |
+| *blurry*, *jagged* | *Resolution*, the texture, anti-aliasing and sharpening settings |
+| *black bars* | *Aspect*, *Pixel-exact scaling* and *Pillarbox cutscenes* |
+| *dark*, *bright* | The lighting, colour and display filter settings |
+| *text size* | *Window size* and *UI layout* |
+| *quiet*, *loud* | The volumes |
+| *controller* | *Stick dead zone* and the movement settings |
+| *difficulty* | Enemy strength and attacks, experience and gold |
+
+For keys, languages and saves, it names the page that has them.
+
+A grey setting has no effect at the moment, and its help says why. With *Look
+and feel* on *Original*, most settings stay as in the original game and cannot
+be changed until you set it to *Enhanced*.
 
 The line above the list says how many settings you changed. Press `Enter` on
 it, click it or press Cross to list only those. `Delete` or Square puts one
@@ -143,7 +163,8 @@ DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
 |---|---|---|---|
 | Discs | The last few discs, marked *In use*, *Ready* or *Not found*, and *Find a disc on this computer...* | Switch to it | Forget it |
 | Continue your game / Continue from card 2 | The quick save, then every save on the card, longest played first, with leader, level, place and play time | Start the game on it, without the title screen (`play-window --resume-save`) | - |
-| ... *Interrupted* | A game that stopped before you started another one | Continue it | Delete it (press twice) |
+| ... *Where you quit* | The game as you last quit it | Continue it | Delete it (press twice) |
+| ... *Kept game* | A game you quit or that stopped, before you started another one | Continue it | Delete it (press twice) |
 | Memory cards | The last few cards, and *Mount a memory card...* | Mount it as card 2, or take it out | Forget it |
 
 To switch discs without opening the page, right-click *Choose disc...* or
@@ -156,6 +177,24 @@ works.
 the launcher closes too. If the game stops with an error, the launcher comes
 back and says why
 ([troubleshooting](troubleshooting.md#the-game-stopped-with-an-error-or-crashed)).
+
+### Going on where you quit
+
+When you quit during a game, it is kept as it is. The next time, the launcher
+shows *Resume game* in place of *Play*, with the place and how long ago you
+quit, and starts there without the title screen. A quit during a fight or a
+cutscene goes on from shortly before it. The quit prompt says which: *The
+launcher's Resume game goes on from here*, or *What you have not saved will be
+lost* when nothing is kept.
+
+This does not replace saving. There is one such copy, `left-off.lgsf` in the
+saves folder, and the next quit replaces it. If the game in it was played
+longer than the one you quit, it moves to the *Continue* page as a *Kept game*
+instead. `Delete` on *Resume game* also moves it there.
+
+Nothing is kept with *No enhancements* on, on the game-over screen, before the
+first moment you could save, or in a game that was not started from the
+launcher (from Legaia Explorer or a terminal, for example).
 
 ### Loading bars
 
