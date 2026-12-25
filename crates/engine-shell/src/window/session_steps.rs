@@ -53,6 +53,7 @@ impl PlayWindowApp {
             && (self.from_launcher || crate::platform::get().is_some())
         {
             crate::launcher::erase_set_aside_run(run_id);
+            self.drop_snapshot();
         }
         let resume = self.session.current_resume();
         let index = self.session.host.index.clone();

@@ -518,9 +518,8 @@ pub(super) fn cmd_play_window_with_record(
         app.forget_interrupted_save();
         return Ok(());
     }
-    // The player left the game by choice: nothing to continue after it.
     if app.from_launcher {
-        app.forget_interrupted_save();
+        app.leave_game();
     }
     if app.to_launcher {
         drop(app);

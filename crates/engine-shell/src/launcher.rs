@@ -359,8 +359,10 @@ impl LauncherSettings {
     }
 
     /// Write the settings file, creating its directory. The write lands
-    /// whole or not at all ([`legaia_app_theme::settings_file::write_atomic`]),
+    /// whole or not at all ([`legaia_app_theme::settings_file::write_whole`]),
     /// so a crash mid-save cannot leave a file the next start must set aside.
+    /// It does not wait for the disk: a launch switch is written at every
+    /// step, and the window stands still until the write returns.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
@@ -368,7 +370,7 @@ impl LauncherSettings {
         let text = self
             .to_text(portable::root())
             .context("serialise launcher settings")?;
-        legaia_app_theme::settings_file::write_atomic(path, text.as_bytes())
+        legaia_app_theme::settings_file::write_whole(path, text.as_bytes())
             .with_context(|| format!("write {}", path.display()))
     }
 }
@@ -1980,12 +1982,7 @@ fn set_aside_in(dir: &Path, resume: Option<&Path>) -> std::io::Result<Option<Pat
     }
     // One that cannot be continued is not worth a row.
     if current.is_file() && inspect_session(&current).is_ok() {
-        let free = (1u32..)
-            .map(|n| dir.join(format!("{SET_ASIDE_PREFIX}{n}.lgsf")))
-            .find(|p| !p.exists())
-            .expect("a free number");
-        std::fs::rename(&current, &free)?;
-        log::info!("set the interrupted game aside as {}", free.display());
+        set_aside_file(dir, &current)?;
     }
     match resume {
         Some(p) if name.is_some_and(is_set_aside) => {
@@ -1994,6 +1991,56 @@ fn set_aside_in(dir: &Path, resume: Option<&Path>) -> std::io::Result<Option<Pat
         }
         _ => Ok(resume.map(Path::to_path_buf)),
     }
+}
+
+/// The game the player quit, as it stood: what *Resume game* continues the
+/// next time. [`INTERRUPTED_SAVE`] is the same copy for a game that stopped
+/// by itself, and goes first when both are there.
+pub const LEFT_OFF_SAVE: &str = "left-off.lgsf";
+
+/// The player quits a game: `copy` becomes [`LEFT_OFF_SAVE`] in the working
+/// directory. The copy there before is an earlier point of the same game,
+/// unless it was played longer than `copy`: then it is another game, or a
+/// later point of this one, and it is set aside like an interrupted game.
+pub fn keep_left_off(copy: &[u8]) -> std::io::Result<()> {
+    keep_left_off_in(Path::new(""), copy)
+}
+
+fn keep_left_off_in(dir: &Path, copy: &[u8]) -> std::io::Result<()> {
+    let played = |bytes: &[u8]| {
+        legaia_save::SaveFile::parse_with_resume(bytes)
+            .ok()
+            .map(|(sf, _)| sf.ext_v2.play_time_seconds)
+    };
+    let file = dir.join(LEFT_OFF_SAVE);
+    if let Ok(before) = std::fs::read(&file)
+        && played(&before) > played(copy)
+    {
+        set_aside_file(dir, &file)?;
+    }
+    legaia_app_theme::settings_file::write_atomic(&file, copy)
+}
+
+/// [`LEFT_OFF_SAVE`] in the working directory, while it can be continued.
+pub fn left_off_game() -> Option<PathBuf> {
+    let file = Path::new(LEFT_OFF_SAVE);
+    inspect_session(file).ok()?;
+    Some(std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf()))
+}
+
+/// Move the kept game `file` to the set-aside ones the Recent page lists.
+pub fn set_aside_kept(file: &Path) -> std::io::Result<()> {
+    set_aside_file(file.parent().unwrap_or(Path::new("")), file)
+}
+
+fn set_aside_file(dir: &Path, file: &Path) -> std::io::Result<()> {
+    let free = (1u32..)
+        .map(|n| dir.join(format!("{SET_ASIDE_PREFIX}{n}.lgsf")))
+        .find(|p| !p.exists())
+        .expect("a free number");
+    std::fs::rename(file, &free)?;
+    log::info!("set {} aside as {}", file.display(), free.display());
+    Ok(())
 }
 
 fn is_set_aside(name: &str) -> bool {
@@ -2029,9 +2076,12 @@ pub fn set_aside_games() -> Vec<(PathBuf, String, String)> {
         .collect()
 }
 
-/// An ironman run's party fell: its set-aside copies go with its saves.
+/// An ironman run's party fell: its set-aside copies, and the one a quit
+/// kept, go with its saves.
 pub fn erase_set_aside_run(run_id: u64) {
-    for p in set_aside_files(Path::new("")) {
+    let mut files = set_aside_files(Path::new(""));
+    files.push(PathBuf::from(LEFT_OFF_SAVE));
+    for p in files {
         let run = std::fs::read(&p)
             .ok()
             .and_then(|b| legaia_save::SaveFile::parse_with_resume(&b).ok())
@@ -2501,12 +2551,202 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
         .or_else(|| from_here().find(|&i| option_rows()[i].1.help().to_lowercase().contains(&q)))
 }
 
+/// What a player types who knows what is wrong and not which setting it is,
+/// with the settings that bear on it. A word finds its line from its first
+/// three letters on.
+const PROBLEM_WORDS: [(&[&str], &[OptionRow]); 11] = [
+    (
+        &[
+            "slowly",
+            "slowness",
+            "laggy",
+            "fps",
+            "framerate",
+            "frames",
+            "performance",
+            "stuttering",
+            "choppy",
+            "faster",
+        ],
+        &[
+            OptionRow::RenderScale,
+            OptionRow::AutoQuality,
+            OptionRow::TemporalAa,
+            OptionRow::EnhancedLighting,
+            OptionRow::LampShadows,
+            OptionRow::Bloom,
+            OptionRow::AmbientOcclusion,
+            OptionRow::GroundFog,
+        ],
+    ),
+    (
+        &["blurry", "blurred", "fuzzy", "soft", "sharper"],
+        &[
+            OptionRow::Picture,
+            OptionRow::WholeStepScale,
+            OptionRow::RenderScale,
+            OptionRow::TextureFilter,
+            OptionRow::TemporalAa,
+            OptionRow::Sharpen,
+        ],
+    ),
+    (
+        &[
+            "jaggies",
+            "jagged",
+            "pixelated",
+            "pixels",
+            "blocky",
+            "aliasing",
+        ],
+        &[
+            OptionRow::RenderScale,
+            OptionRow::PsxRender,
+            OptionRow::TextureFilter,
+            OptionRow::TemporalAa,
+            OptionRow::SpatialAa,
+        ],
+    ),
+    (
+        &["wobbly", "wobbling", "shaking", "jittery"],
+        &[OptionRow::PsxRender, OptionRow::SmoothMotion],
+    ),
+    (
+        &[
+            "bars",
+            "borders",
+            "black",
+            "stretched",
+            "widescreen",
+            "cropped",
+        ],
+        &[
+            OptionRow::WholeStepScale,
+            OptionRow::Aspect,
+            OptionRow::PillarboxCutscenes,
+        ],
+    ),
+    (
+        &[
+            "darker",
+            "brighter",
+            "brightness",
+            "gamma",
+            "contrast",
+            "washed",
+        ],
+        &[
+            OptionRow::ColorGrade,
+            OptionRow::DisplayFilter,
+            OptionRow::EnhancedLighting,
+            OptionRow::TimeOfDay,
+            OptionRow::AmbientOcclusion,
+        ],
+    ),
+    (
+        &[
+            "size", "smaller", "bigger", "tiny", "larger", "text", "font", "scale", "hud",
+        ],
+        &[OptionRow::WindowSize, OptionRow::UiLayout],
+    ),
+    (
+        &[
+            "louder", "loudness", "quieter", "audio", "silent", "speakers",
+        ],
+        &[
+            OptionRow::MasterVolume,
+            OptionRow::Mute,
+            OptionRow::MusicVolume,
+            OptionRow::SfxVolume,
+            OptionRow::MonoDownmix,
+        ],
+    ),
+    (
+        &["zoom", "closer", "fov"],
+        &[OptionRow::CameraDistance, OptionRow::Aspect],
+    ),
+    (
+        &["controller", "gamepad", "joystick", "drifting", "analog"],
+        &[
+            OptionRow::PreciseMovement,
+            OptionRow::InstantControls,
+            OptionRow::StickDeadZone,
+        ],
+    ),
+    (
+        &["difficulty", "harder", "easier", "grinding", "grindy"],
+        &[
+            OptionRow::SmartMonsters,
+            OptionRow::ExpRate,
+            OptionRow::GoldRate,
+            OptionRow::EnemyStats,
+            OptionRow::EnemyAttacks,
+        ],
+    ),
+];
+
+fn problem_names(word: &str, row: OptionRow) -> bool {
+    word.len() >= 3
+        && PROBLEM_WORDS
+            .iter()
+            .any(|(words, rows)| rows.contains(&row) && words.iter().any(|w| w.starts_with(word)))
+}
+
+/// Where the launcher keeps what `query` asks for, when it is not among the
+/// settings: the keys, the languages and the saves have pages of their own.
+pub fn page_for(query: &str) -> Option<&'static str> {
+    const PAGES: [(&[&str], &str); 3] = [
+        (
+            &[
+                "keyboard", "keys", "buttons", "bindings", "rebind", "remap", "controls",
+            ],
+            "The keys and buttons are on the Controls page.",
+        ),
+        (
+            &[
+                "languages",
+                "translation",
+                "french",
+                "german",
+                "italian",
+                "spanish",
+                "portuguese",
+                "polish",
+                "mods",
+                "patches",
+                "expansion",
+                "randomizer",
+            ],
+            "Languages, patches and expansion packs are on the Mods page.",
+        ),
+        (
+            &["saves", "savegame", "continue", "discs", "iso", "memory"],
+            "Your saves, discs and memory cards are on the Recent page.",
+        ),
+    ];
+    let query = query.trim().to_lowercase();
+    PAGES
+        .iter()
+        .find(|(words, _)| {
+            query
+                .split_whitespace()
+                .any(|q| q.len() >= 3 && words.iter().any(|w| w.starts_with(q)))
+        })
+        .map(|&(_, says)| says)
+}
+
 /// The rows of [`option_rows`] every word of `query` names, in list order:
 /// those with each word at the start of a word of their name or their
-/// section's, else those whose help holds them all as well. What the
-/// launcher's list shows while a player types.
+/// section's, or among the [`PROBLEM_WORDS`] they answer; else those whose
+/// help holds them all as well. What the launcher's list shows while a
+/// player types.
 pub fn matching_options(query: &str) -> Vec<OptionRow> {
-    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let mut words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    // "too dark", "game is slow": what is wrong is in the other words.
+    if words.len() > 1 {
+        words
+            .retain(|w| !["the", "too", "is", "it", "game", "runs", "looks"].contains(&w.as_str()));
+    }
     if words.is_empty() {
         return Vec::new();
     }
@@ -2515,6 +2755,7 @@ pub fn matching_options(query: &str) -> Vec<OptionRow> {
         words.iter().all(|w| {
             name.split([' ', '-'])
                 .any(|part| part.starts_with(w.as_str()))
+                || problem_names(w, *row)
         })
     };
     let rows = || option_rows().iter().map(|(_, r)| *r);
@@ -2591,6 +2832,28 @@ const WINDOW_MAX_RATIO: f64 = 21.0 / 9.0;
 /// launcher last read it, in thousandths; `0` when unknown. The *Window
 /// size* row names the size [`game_window_size`] gives on it.
 static SCREEN_RATIO_MILLI: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The *Window size* step this screen starts on, 0 for the option's own.
+static SCREEN_WINDOW_SCALE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Note the screen's shape for the *Window size* row's value, and the step a
+/// first start takes on it ([`first_start_window_scale`]), which is the
+/// row's default there: a size nobody chose must not read as changed.
+pub fn set_screen(width: u32, height: u32, scale_factor: f64) {
+    set_screen_ratio(width, height);
+    let step = first_start_window_scale((width, height), scale_factor).unwrap_or(0);
+    SCREEN_WINDOW_SCALE.store(step, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The options of a first start on this screen.
+fn first_start_options() -> legaia_engine_menus::options::OptionsState {
+    let mut o = legaia_engine_menus::options::OptionsState::default();
+    let step = SCREEN_WINDOW_SCALE.load(std::sync::atomic::Ordering::Relaxed);
+    if step != 0 {
+        o.window_scale = step;
+    }
+    o
+}
 
 /// Note the screen's shape for the *Window size* row's value.
 pub fn set_screen_ratio(width: u32, height: u32) {
@@ -3473,10 +3736,7 @@ impl OptionRow {
     /// The row's value on a first start: the game's own option default, or
     /// the launch switch's, as [`Self::value`] shows it.
     pub fn default_value(self) -> String {
-        self.value(
-            &legaia_engine_menus::options::OptionsState::default(),
-            &LauncherSettings::default(),
-        )
+        self.value(&first_start_options(), &LauncherSettings::default())
     }
 
     /// Whether the row shows its first-start value.
@@ -3485,6 +3745,10 @@ impl OptionRow {
         opts: &legaia_engine_menus::options::OptionsState,
         s: &LauncherSettings,
     ) -> bool {
+        // The size's text also follows *Aspect*.
+        if self == Self::WindowSize {
+            return opts.window_scale == first_start_options().window_scale;
+        }
         self.value(opts, s) == self.default_value()
     }
 
@@ -3495,7 +3759,7 @@ impl OptionRow {
         opts: &mut legaia_engine_menus::options::OptionsState,
         s: &mut LauncherSettings,
     ) {
-        let o = legaia_engine_menus::options::OptionsState::default();
+        let o = first_start_options();
         let d = PersistedSwitches::default();
         let w = &mut s.switches;
         match self {
@@ -3854,6 +4118,33 @@ mod tests {
         assert_eq!(scenes, ["map01", "map02"]);
     }
 
+    /// Quitting again moves the copy on; quitting a game played for less
+    /// time puts the longer one aside instead of writing over it.
+    #[test]
+    fn a_quit_game_outlives_a_shorter_one() {
+        use super::*;
+        let dir = tempfile::tempdir().unwrap();
+        let quit = |scene: &str, seconds: u32| {
+            let resume = legaia_save::SaveResume {
+                scene: scene.into(),
+                ..Default::default()
+            };
+            let mut sf = legaia_save::SaveFile::default();
+            sf.ext_v2.play_time_seconds = seconds;
+            keep_left_off_in(dir.path(), &sf.write_with_resume(&resume)).unwrap();
+        };
+        let left = dir.path().join(LEFT_OFF_SAVE);
+        quit("town01", 100);
+        quit("map01", 200);
+        assert!(set_aside_files(dir.path()).is_empty());
+        assert_eq!(inspect_session(&left).as_deref(), Ok("map01"));
+        quit("town01", 60);
+        assert_eq!(inspect_session(&left).as_deref(), Ok("town01"));
+        let kept = set_aside_files(dir.path());
+        assert_eq!(kept.len(), 1);
+        assert_eq!(inspect_session(&kept[0]).as_deref(), Ok("map01"));
+    }
+
     /// Every file the game keeps on its own account, written the way it
     /// writes it: only [`portable_mode_writes_nothing_outside_its_folder`]
     /// runs it, from a program folder of its own.
@@ -3879,7 +4170,13 @@ mod tests {
             std::fs::write(&p, b"x").unwrap();
         };
         std::env::set_current_dir(&data).unwrap();
-        for own in [OPTIONS_FILE, INPUT_FILE, GAME_LOG, INTERRUPTED_SAVE] {
+        for own in [
+            OPTIONS_FILE,
+            INPUT_FILE,
+            GAME_LOG,
+            INTERRUPTED_SAVE,
+            LEFT_OFF_SAVE,
+        ] {
             put(data.join(own));
         }
         put(data.join(SAVES_DIR).join("memcard1.mcr"));
@@ -5676,6 +5973,34 @@ mod tests {
         assert_eq!(found("photosens", 0), Some(OptionRow::ReduceFlashing));
         assert_eq!(found("zzzz", 0), None);
         assert_eq!(found("  ", 0), None);
+    }
+
+    /// The words of a complaint list the settings that answer it, from the
+    /// first letters on, and what has a page of its own is said to.
+    #[test]
+    fn typed_complaints_find_their_settings() {
+        for (query, wants) in [
+            ("slow", OptionRow::AutoQuality),
+            ("lag", OptionRow::RenderScale),
+            ("fps", OptionRow::AmbientOcclusion),
+            ("blurry", OptionRow::Sharpen),
+            ("black bars", OptionRow::Aspect),
+            ("too dark", OptionRow::ColorGrade),
+            ("text size", OptionRow::UiLayout),
+            ("quiet", OptionRow::MasterVolume),
+            ("controller", OptionRow::StickDeadZone),
+        ] {
+            let found = matching_options(query);
+            assert!(found.contains(&wants), "{query}: {found:?}");
+            assert!(found.len() <= 9, "{query}: {found:?}");
+        }
+        // A setting's own name is not diluted by them.
+        assert_eq!(matching_options("mute"), [OptionRow::Mute]);
+        for query in ["language", "remap", "savegame"] {
+            assert!(matching_options(query).is_empty(), "{query}");
+            assert!(page_for(query).is_some(), "{query}");
+        }
+        assert_eq!(page_for("zzzz"), None);
     }
 
     #[test]

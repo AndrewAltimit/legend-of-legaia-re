@@ -82,10 +82,12 @@ impl PlayWindowApp {
                 .close_prompt
                 .is_some_and(|t| t.elapsed() <= QUIT_CONFIRM_WINDOW)
         {
-            rows.push((
-                "Close the window again to quit (unsaved progress is lost)",
-                ink.heading,
-            ));
+            rows.push(("Close the window again to quit", ink.heading));
+        }
+        if !rows.is_empty()
+            && let Some(note) = self.quit_note()
+        {
+            rows.push((note, ink.heading));
         }
         // The notice hides behind the help panel's plate while the panel
         // is up (the panel shows every state anyway).

@@ -293,6 +293,74 @@ impl PlayWindowApp {
         )
     }
 
+    /// The game as quitting now would keep it for the launcher's *Resume
+    /// game*: as it stands, or from shortly before a fight or a scene that is
+    /// running. `None` with no game on the screen, on the game-over screen
+    /// (the last save is where that goes back to), in the original-game mode
+    /// (which keeps what the player saved, as the console does) and for a
+    /// game no launcher started.
+    fn copy_on_quit(&mut self) -> Option<Vec<u8>> {
+        if !self.from_launcher
+            || crate::platform::get().is_some()
+            || self.retail_session()
+            || !self.game_on_screen()
+        {
+            return None;
+        }
+        if self.can_snapshot() {
+            use legaia_engine_save_state::WorldSaveState as _;
+            let resume = self.session.current_resume();
+            let world = &mut self.session.host.world;
+            return Some(world.save_full().write_with_resume(&resume));
+        }
+        self.mobile.snapshot.clone()
+    }
+
+    fn game_on_screen(&self) -> bool {
+        matches!(
+            self.boot_ui,
+            BootUiState::Inactive | BootUiState::FieldMenu { .. }
+        )
+    }
+
+    /// Drop the copy held in memory: the run it is of has ended.
+    pub(in crate::window) fn drop_snapshot(&mut self) {
+        self.mobile.snapshot = None;
+    }
+
+    /// What the quit prompt says about the game in progress: whether it is
+    /// kept. `None` where there is no game to lose.
+    pub(in crate::window) fn quit_note(&self) -> Option<&'static str> {
+        if !self.game_on_screen() || self.load.window.visible() || self.netplay.is_some() {
+            return None;
+        }
+        let kept = self.from_launcher && crate::platform::get().is_none() && !self.retail_session();
+        Some(if kept && self.can_snapshot() {
+            "The launcher's Resume game goes on from here"
+        } else if kept && self.mobile.snapshot.is_some() {
+            "Resume game goes on from before this scene"
+        } else {
+            "What you have not saved will be lost"
+        })
+    }
+
+    /// The player quits: what [`Self::copy_on_quit`] keeps becomes the
+    /// launcher's [`crate::launcher::LEFT_OFF_SAVE`], in place of the crash
+    /// copy.
+    pub(in crate::window) fn leave_game(&mut self) {
+        if let Some(copy) = self.copy_on_quit() {
+            match crate::launcher::keep_left_off(&copy) {
+                Ok(()) => log::info!("kept the game for Resume game"),
+                Err(e) => {
+                    // The crash copy is still there, and is offered instead.
+                    log::warn!("could not keep the game: {e}");
+                    return;
+                }
+            }
+        }
+        self.forget_interrupted_save();
+    }
+
     /// The player left the game by choice: there is nothing to continue.
     pub(in crate::window) fn forget_interrupted_save(&self) {
         let _ = std::fs::remove_file(INTERRUPTED_SAVE);

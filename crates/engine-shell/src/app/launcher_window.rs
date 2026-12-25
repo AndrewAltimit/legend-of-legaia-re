@@ -85,7 +85,7 @@ use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::desktop::{Answer, FileQuestion};
@@ -116,6 +116,8 @@ mod mobile;
 mod patching;
 #[path = "launcher_window/prepare.rs"]
 pub(crate) mod prepare;
+#[path = "launcher_window/step_writer.rs"]
+mod step_writer;
 
 /// Debug aid: when set, the launcher writes its first frame to this PNG and
 /// exits (lets a headless check see the screen without a human).
@@ -355,6 +357,7 @@ pub(crate) fn run_after(
         return Ok(app.mobile.launch.take());
     }
     app.adopt_last_crash();
+    app.offer_kept_game();
     let event_loop = match picker_event_loop() {
         Ok(l) => l,
         Err(e) => no_window(&format!("{e:#}")),
@@ -771,11 +774,44 @@ enum Item {
     Update,
 }
 
+/// Under a row *No enhancements* holds, when a player tries to change it.
+const HELD_ROW_FIX: &str =
+    "To change it, set Look and feel to Enhanced, or No enhancements to Off.";
+
+/// The playable packs, read on a thread of their own: a pack is checked file
+/// by file, which would hold the first picture up by a quarter of a second.
+/// Whoever reads the list first waits for it.
+type PackList = Arc<LazyLock<Vec<ExpansionInfo>>>;
+
+fn find_packs() -> PackList {
+    let packs: PackList = Arc::new(LazyLock::new(|| {
+        launcher::discover_packs(&launcher::pack_dirs())
+            .into_iter()
+            .flatten()
+            .filter(ExpansionInfo::playable)
+            .collect()
+    }));
+    let ahead = packs.clone();
+    std::thread::spawn(move || {
+        LazyLock::force(&ahead);
+    });
+    packs
+}
+
 /// *Title screen*'s help while there is an interrupted game.
 const TITLE_HELP: &str = "Start at the title screen, for a new game or a save on your card. The \
                           interrupted game is kept: it moves to the Continue page.";
+/// *Title screen*'s help while *Play* continues the game the player quit.
+const TITLE_HELP_LEFT_OFF: &str = "Start at the title screen, for a new game or a save on your \
+                                   card. The game you quit stays on the Continue page.";
+/// Delete on *Play* put the game the player quit away.
+const PUT_AWAY: &str = "Play starts at the title screen again. The game you quit is on the \
+                        Continue page.";
+/// The quit game's help on the Recent page.
+const LEFT_OFF_HELP: &str = "The game as it was when you last quit. Enter continues it. Delete, \
+                             twice, deletes it.";
 /// A set-aside game's help on the Recent page.
-const SET_ASIDE_HELP: &str = "A game that was interrupted before you started another. Enter \
+const SET_ASIDE_HELP: &str = "A game you left, or that stopped, before you started another. Enter \
                               continues it where it was. Delete, twice, deletes it.";
 
 const BUTTONS: [Item; 9] = [
@@ -961,9 +997,11 @@ struct LauncherApp {
     /// or why it could not be read.
     expansion: Option<Result<ExpansionInfo, String>>,
     /// The playable packs found in the installed and bundled packs folders
-    /// ([`launcher::discover_packs`]), read once when the window opens: the
-    /// Mods page lists them, under the packs already on.
-    packs: Vec<ExpansionInfo>,
+    /// ([`launcher::discover_packs`]), for the Mods page, which lists them
+    /// under the packs already on.
+    packs: PackList,
+    /// Writes what the option rows change ([`step_writer`]).
+    writer: step_writer::StepWriter,
     /// The remembered memory card, checked ([`launcher::inspect_card`]), or
     /// why it cannot be mounted.
     card: Option<Result<launcher::CardInfo, String>>,
@@ -1112,11 +1150,8 @@ impl LauncherApp {
                 .expansion
                 .as_deref()
                 .map(launcher::inspect_expansion),
-            packs: launcher::discover_packs(&launcher::pack_dirs())
-                .into_iter()
-                .flatten()
-                .filter(ExpansionInfo::playable)
-                .collect(),
+            packs: find_packs(),
+            writer: step_writer::StepWriter::start(),
             card: settings.card.as_deref().map(launcher::inspect_card),
             settings,
             settings_file,
@@ -1364,6 +1399,7 @@ impl LauncherApp {
     }
 
     fn save_settings(&mut self) {
+        self.writer.flush();
         if let Some(f) = &self.settings_file
             && let Err(e) = self.settings.save(f)
         {
@@ -1373,6 +1409,7 @@ impl LauncherApp {
     }
 
     fn save_options(&mut self) {
+        self.writer.flush();
         if let Err(e) = self.options.save(Path::new(launcher::OPTIONS_FILE)) {
             self.status = Some(vec![(format!("Could not save the options: {e:#}"), WARN)]);
         }
@@ -1695,11 +1732,7 @@ impl LauncherApp {
                             log::info!("launcher: installed {}", installed.display());
                             msg.push((format!("Installed in {}.", short_folder(&dir)), DIM));
                             info.path = installed;
-                            self.packs = launcher::discover_packs(&launcher::pack_dirs())
-                                .into_iter()
-                                .flatten()
-                                .filter(ExpansionInfo::playable)
-                                .collect();
+                            self.packs = find_packs();
                         }
                         Ok(None) => {}
                         Err(e) => msg.push((format!("Playing it from where it is: {e}"), DIM)),
@@ -1859,6 +1892,8 @@ impl LauncherApp {
             self.save_settings();
             self.refresh_recent_offer();
         }
+        // The game reads them as it starts.
+        self.writer.flush();
         if crate::platform::get().is_some() {
             self.play_in_process(&info, online, resume, evl);
             return;
@@ -2002,11 +2037,7 @@ impl LauncherApp {
                     .filter(|p| p != path)
                     .collect();
                 self.apply_pack_set(set);
-                self.packs = launcher::discover_packs(&launcher::pack_dirs())
-                    .into_iter()
-                    .flatten()
-                    .filter(ExpansionInfo::playable)
-                    .collect();
+                self.packs = find_packs();
                 self.status = Some(vec![(format!("Removed {}.", file_name_of(path)), DIM)]);
             }
             Err(e) => self.status = Some(vec![(e, WARN)]),
@@ -2472,7 +2503,7 @@ impl LauncherApp {
             // the 4:3 value whatever desktop it runs on.
             let game_at = window_placement::restore(window_placement::Which::Game, evl);
             if let Some(m) = window_placement::screen(game_at, evl) {
-                launcher::set_screen_ratio(m.width, m.height);
+                launcher::set_screen(m.width, m.height, m.scale);
                 // No options saved yet: the size is nobody's choice, so it
                 // fits the screen. Saved now: the game reads the file.
                 if !Path::new(launcher::OPTIONS_FILE).exists()
@@ -2696,6 +2727,7 @@ impl LauncherApp {
                     log::info!("launcher: back from the game");
                     self.read_back_settings();
                     self.status = None;
+                    self.offer_kept_game();
                     evl.set_control_flow(ControlFlow::Wait);
                     self.open_window(evl);
                     return;
@@ -2778,6 +2810,31 @@ impl LauncherApp {
             Some(s) => s.insert(1.min(s.len()), (line.into(), GOOD)),
             None => self.status = Some(vec![(line.into(), GOOD)]),
         }
+    }
+
+    /// The game to go on with, when the launcher opens or the player comes
+    /// back to it: one that stopped without quitting and took the launcher
+    /// with it (a power cut), else the one the player quit
+    /// ([`launcher::keep_left_off`]). *Play* continues it, and says which.
+    fn offer_kept_game(&mut self) {
+        if self.pending_session.is_some() || crate::platform::get().is_some() {
+            return;
+        }
+        let stopped = Path::new(launcher::INTERRUPTED_SAVE);
+        self.pending_session = if launcher::inspect_session(stopped).is_ok() {
+            Some(std::path::absolute(stopped).unwrap_or_else(|_| stopped.to_path_buf()))
+        } else {
+            launcher::left_off_game()
+        };
+        if self.resumes() {
+            self.focus = Item::Play;
+            self.left_at = (Item::Play, None);
+        }
+    }
+
+    /// Whether `pending` is the game the player quit.
+    fn is_left_off(pending: &Path) -> bool {
+        pending.file_name() == Some(std::ffi::OsStr::new(launcher::LEFT_OFF_SAVE))
     }
 
     /// Whether `pending` is the crashed game's own copy, not a file the
@@ -3015,6 +3072,7 @@ impl LauncherApp {
                     GOOD,
                 )]);
             } else {
+                self.writer.flush();
                 match legaia_updater::relaunch() {
                     Ok(()) => {
                         self.remember_placement();
@@ -3193,6 +3251,20 @@ impl LauncherApp {
             }
             Item::Opt(row) => {
                 if self.panel != Panel::Options {
+                    return;
+                }
+                // Held by *No enhancements*: the row reads *Original*
+                // whatever it is set to, so a step would change a setting
+                // with nothing on the screen to show for it.
+                if self.settings.switches.retail && row.overridden_by_retail() {
+                    self.status = Some(vec![
+                        (
+                            format!("{} stays as in the original game.", row.label()),
+                            WARN,
+                        ),
+                        (HELD_ROW_FIX.into(), DIM),
+                    ]);
+                    self.win.request_redraw();
                     return;
                 }
                 row.adjust(&mut self.options, &mut self.settings, dir);
@@ -3736,16 +3808,30 @@ impl LauncherApp {
                 .into(),
             kind: RecentKind::QuickSave(std::path::absolute(&quick).unwrap_or(quick.clone())),
         });
-        // Then the interrupted games another was started over.
-        let set_aside: Vec<RecentEntry> = launcher::set_aside_games()
-            .into_iter()
-            .map(|(path, place, age)| RecentEntry {
-                label: "Interrupted".into(),
+        // Then the game the player quit, and the ones another was started
+        // over.
+        let left_off = launcher::left_off_game().and_then(|path| {
+            launcher::quick_save_summary(&path).map(|(place, age)| RecentEntry {
+                label: "Where you quit".into(),
                 value: format!("{place} {age}").trim().to_string(),
                 value_ink: DIM,
-                help: SET_ASIDE_HELP.into(),
+                help: LEFT_OFF_HELP.into(),
                 kind: RecentKind::SetAside(path),
             })
+        });
+        let set_aside: Vec<RecentEntry> = left_off
+            .into_iter()
+            .chain(
+                launcher::set_aside_games()
+                    .into_iter()
+                    .map(|(path, place, age)| RecentEntry {
+                        label: "Kept game".into(),
+                        value: format!("{place} {age}").trim().to_string(),
+                        value_ink: DIM,
+                        help: SET_ASIDE_HELP.into(),
+                        kind: RecentKind::SetAside(path),
+                    }),
+            )
             .collect();
         for (heading, card_name, mut saves) in groups {
             lines.push(RecentLine::Heading(heading));
@@ -4122,7 +4208,7 @@ impl LauncherApp {
             RecentKind::SetAside(path) => {
                 if self.delete_armed.as_ref() != Some(&path) {
                     self.status = Some(vec![(
-                        "This deletes the interrupted game for good. Do the same again to \
+                        "This deletes the kept game for good. Do the same again to \
                          delete it."
                             .into(),
                         WARN,
@@ -4132,7 +4218,10 @@ impl LauncherApp {
                 }
                 self.delete_armed = None;
                 let _ = std::fs::remove_file(&path);
-                self.status = Some(vec![("The interrupted game is deleted.".into(), DIM)]);
+                if self.pending_session.as_ref() == Some(&path) {
+                    self.pending_session = None;
+                }
+                self.status = Some(vec![("The kept game is deleted.".into(), DIM)]);
                 self.refresh_saves();
             }
             RecentKind::Save(_)
@@ -4232,6 +4321,17 @@ impl LauncherApp {
         if self.focus == Item::Play
             && let Some(pending) = self.pending_session.take()
         {
+            // The game the player quit is put away, not deleted: this is
+            // one press, and it may be hours of play.
+            if Self::is_left_off(&pending) {
+                self.status = Some(vec![match launcher::set_aside_kept(&pending) {
+                    Ok(()) => (PUT_AWAY.into(), DIM),
+                    Err(e) => (format!("The game could not be put away: {e}"), WARN),
+                }]);
+                self.refresh_saves();
+                self.win.request_redraw();
+                return;
+            }
             // The crashed game's copy goes with the offer; a dropped file is
             // the player's own and stays.
             if Self::is_crash_copy(&pending) && crate::platform::get().is_none() {
@@ -4270,14 +4370,23 @@ impl LauncherApp {
             self.atlas = None;
             self.upload_font();
         }
-        if row == OptionRow::Preset {
-            // One switch over both files.
-            self.save_options();
-            self.save_settings();
-        } else if row.is_game_option() {
-            self.save_options();
-        } else {
-            self.save_settings();
+        // The preset is one switch over both files.
+        let options = row == OptionRow::Preset || row.is_game_option();
+        let settings = row == OptionRow::Preset || !row.is_game_option();
+        let handed_over = self.writer.write(
+            options.then_some(&self.options),
+            self.settings_file
+                .as_deref()
+                .filter(|_| settings)
+                .map(|f| (&self.settings, f)),
+        );
+        if !handed_over {
+            if options {
+                self.save_options();
+            }
+            if settings {
+                self.save_settings();
+            }
         }
     }
 
@@ -4860,13 +4969,17 @@ impl LauncherApp {
             }
             None => {
                 self.focus = Item::OptFilter;
-                self.status = Some(vec![(
-                    format!(
-                        "No setting is called \"{}\". Esc clears it.",
-                        self.find.trim()
+                let none = format!("No setting matches \"{}\".", self.find.trim());
+                self.status = Some(vec![
+                    (none, WARN),
+                    (
+                        launcher::page_for(&self.find)
+                            .unwrap_or("Try a word such as slow, dark, bars or volume.")
+                            .into(),
+                        DIM,
                     ),
-                    WARN,
-                )]);
+                    ("Esc shows every setting.".into(), DIM),
+                ]);
             }
         }
     }
@@ -5359,6 +5472,16 @@ impl LauncherApp {
                     "Continue the game that stopped, from a copy taken shortly before. A fight \
                      or a scene in progress starts again from before it. Delete forgets it."
                         .into()
+                } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session)
+                    && Self::is_left_off(session)
+                {
+                    let at = launcher::quick_save_summary(session)
+                        .map(|(place, age)| format!(" ({place}, {age})").replace(", )", ")"))
+                        .unwrap_or_default();
+                    format!(
+                        "Go on from where you quit{at}, without the title screen. Title screen \
+                         has New Game and your saves."
+                    )
                 } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
                     format!(
                         "Continue the session saved in {}, past the title screen. \
@@ -5423,6 +5546,14 @@ impl LauncherApp {
                     .is_some_and(Self::is_crash_copy) =>
             {
                 TITLE_HELP.into()
+            }
+            Item::Title
+                if self
+                    .pending_session
+                    .as_deref()
+                    .is_some_and(Self::is_left_off) =>
+            {
+                TITLE_HELP_LEFT_OFF.into()
             }
             Item::Title => "Start the game at the title screen, for a new game or a save on \
                             your card."
@@ -5738,6 +5869,10 @@ impl ApplicationHandler for LauncherApp {
         if crate::platform::get().is_some() && !self.platform_frame(evl) {
             return;
         }
+        if let Some(why) = self.writer.problem() {
+            self.status = Some(vec![(why, WARN)]);
+            self.win.request_redraw();
+        }
         self.poll_asking(evl);
         self.poll_patching(evl);
         self.poll_game(evl);
@@ -5747,6 +5882,7 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn exiting(&mut self, _evl: &ActiveEventLoop) {
+        self.writer.flush();
         self.remember_placement();
     }
 

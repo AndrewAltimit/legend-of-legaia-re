@@ -206,7 +206,7 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 31] = [
     (
         ToolRow::BackToLauncher,
         "Back to launcher",
-        "Cross twice: leave for the launcher. Progress since your last save is lost.",
+        "Cross twice: leave the game for the launcher.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyL),
@@ -548,7 +548,8 @@ const REFUSED: &str = "Not from here: stand in a town, a field or on the world m
 /// still up leaves the game.
 const TITLE_ARMED: &str = "Cross again to leave for the title. Unsaved progress is lost.";
 /// The same for *Back to launcher*.
-const LAUNCHER_ARMED: &str = "Cross again to leave for the launcher. Unsaved progress is lost.";
+/// What becomes of the game in progress follows it (`quit_note`).
+const LAUNCHER_ARMED: &str = "Cross again to leave for the launcher.";
 /// *Back to launcher* in a game started from a terminal or another program.
 const NO_LAUNCHER: &str = "This game was not started from the launcher.";
 
@@ -718,7 +719,11 @@ impl PlayWindowApp {
     pub(super) fn tools_apply(&mut self) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
         let title_armed = self.tools_page.note.as_deref() == Some(TITLE_ARMED);
-        let launcher_armed = self.tools_page.note.as_deref() == Some(LAUNCHER_ARMED);
+        let launcher_armed = self
+            .tools_page
+            .note
+            .as_deref()
+            .is_some_and(|n| n.starts_with(LAUNCHER_ARMED));
         self.tools_page.note = None;
         match row {
             ToolRow::DevMenu => self.set_dev_menu(!self.dev_menu_on),
@@ -939,7 +944,10 @@ impl PlayWindowApp {
                 } else if launcher_armed {
                     self.to_launcher = true;
                 } else {
-                    self.tools_page.note = Some(LAUNCHER_ARMED.into());
+                    self.tools_page.note = Some(match self.quit_note() {
+                        Some(note) => format!("{LAUNCHER_ARMED} {note}."),
+                        None => LAUNCHER_ARMED.into(),
+                    });
                 }
             }
             ToolRow::Enter(key) => {

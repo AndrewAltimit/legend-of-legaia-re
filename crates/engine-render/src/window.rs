@@ -159,7 +159,10 @@ impl EngineWindow {
                 setup
                     .fullscreen
                     .then_some(winit::window::Fullscreen::Borderless(at_monitor)),
-            );
+            )
+            // Shown below, once there is a device to draw with: making one
+            // takes up to a second, which an empty black window would show.
+            .with_visible(setup.fullscreen);
         if let Some([x, y]) = setup.position.filter(|_| !setup.fullscreen) {
             attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(x, y));
         }
@@ -187,6 +190,7 @@ impl EngineWindow {
                 return false;
             }
         };
+        window.set_visible(true);
         self.started_at = Instant::now();
         self.last_tick = self.started_at;
         self.window = Some(window);
