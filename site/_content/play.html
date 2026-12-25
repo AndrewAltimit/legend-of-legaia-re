@@ -261,24 +261,35 @@ body.xw-preview .touch-pad { display: none; }
     left: 6px; right: 6px; top: 8px; bottom: auto; transform: none; justify-content: space-between; pointer-events: none; }
   .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-small { padding: 0.5rem 0.8rem; }
 }
+/* The pad's band under the picture: its height with the gap over it, and the
+   width of the D-pad in it. A short phone held upright gets a smaller one, so
+   that the rules screen's Back and Begin fit between it and the picture. */
+.play-screen { --pad-band: 212px; --pad-key: 148px; }
+@media (orientation: portrait) and (max-width: 620px) and (max-height: 575px) {
+  .play-screen { --pad-band: 184px; --pad-key: 122px; }
+}
 /* A phone held upright: the picture is too small to share with the pad, whose
    shoulder buttons covered the party's HP readout and whose D-pad and face
    buttons covered a third of the scene. The pad moves into a band under the
    picture, START and SELECT between the shoulders; a landscape screen and
    fullscreen keep it over the picture. */
 @media (orientation: portrait) and (max-width: 620px) {
-  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
-  .play-screen:not(:fullscreen) .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) { margin-bottom: var(--pad-band); }
+  .play-screen:not(:fullscreen) .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: calc(var(--pad-band) - 12px); }
   .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-btn.tp-shoulder { top: 3%; bottom: auto; }
-  .play-screen:not(:fullscreen) .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:not(:fullscreen) .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:not(:fullscreen) .touch-pad .tp-dpad { width: var(--pad-key); bottom: 3%; }
+  .play-screen:not(:fullscreen) .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:not(:fullscreen) .touch-pad .tp-middle { bottom: auto; top: 3%; }
   .play-screen:not(:fullscreen) .touch-pad .tp-small { padding: 0.45rem 0.7rem; }
+}
+@media (orientation: portrait) and (max-width: 374px) {
+  .play-screen:not(:fullscreen) .touch-pad .tp-small { padding: 0.45rem 0.45rem; }
+  .play-screen:not(:fullscreen) .touch-pad .tp-middle { gap: 0.4rem; }
 }
 /* Taking the focus brings the pad's band into view with the picture, not the
    picture alone with the D-pad's foot below the screen. */
 @media (orientation: portrait) {
-  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) > .play-canvas { scroll-margin-bottom: calc(210px + var(--rules-bar, 0px)); }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) > .play-canvas { scroll-margin-bottom: calc(var(--pad-band) - 2px + var(--rules-bar, 0px)); }
 }
 /* The title and the screens it hands off to (the New Game rules, Continue,
    Options) draw their tabs along the top and their help and key hint along the
@@ -288,12 +299,22 @@ body.xw-preview .touch-pad { display: none; }
    the picture, and a band under it is off the screen: there the title's pad
    takes the columns beside the picture and no more. */
 @media not all and (max-width: 980px) and (min-aspect-ratio: 8/5) {
-  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
-  .play-screen:not(:fullscreen) .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
-  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: var(--pad-band); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: calc(var(--pad-band) - 12px); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { width: var(--pad-key); bottom: 3%; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-middle { bottom: auto; top: 3%; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-small { padding: 0.45rem 0.7rem; }
+}
+/* A tablet on its side has no columns for the pad and a picture that reaches
+   its foot: the title's picture gives up the band's height. */
+@media (orientation: landscape) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) > .play-canvas { scroll-margin-bottom: calc(var(--pad-band) - 2px + var(--rules-bar, 0px)); }
+}
+@media (orientation: landscape) and (min-width: 981px), (orientation: landscape) and (max-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) {
+    margin-inline: auto;
+    max-width: max(320px, calc((100dvh - var(--topbar-h) - var(--pad-band) - var(--rules-bar, 0px) - 0.5rem) * var(--play-aspect, 4 / 3))); }
 }
 @media (max-width: 980px) and (min-aspect-ratio: 8/5) {
   .play-screen:not(:fullscreen) .pad-band > .touch-pad {
@@ -320,7 +341,7 @@ body.xw-preview .touch-pad { display: none; }
   .play-screen:not(:fullscreen):has(> .with-touch-hint) > .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 0; }
   .play-screen:not(:fullscreen):has(> .with-touch-hint) > .pad-band > .touch-pad { top: calc(100% + 8px + var(--rules-bar)); }
   .play-screen:not(:fullscreen) > .play-rules-buttons.with-touch-hint {
-    height: var(--rules-bar); margin: 0 0 212px; padding-top: 6px; box-sizing: border-box;
+    height: var(--rules-bar); margin: 0 0 var(--pad-band); padding-top: 6px; box-sizing: border-box;
     align-content: flex-start; row-gap: 4px; }
   .play-screen:not(:fullscreen) > .with-touch-hint button { height: 40px; min-width: 6.5em; }
 }
@@ -380,9 +401,9 @@ body.xw-preview .touch-pad { display: none; }
     flex-direction: column; align-items: stretch; gap: 6px; }
 }
 @media (max-aspect-ratio: 3/5) {
-  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
-  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: calc(var(--pad-band) - 12px); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-dpad { width: var(--pad-key); bottom: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-middle { bottom: auto; top: 3%; }
 }
 body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
@@ -3435,6 +3456,9 @@ div.play-vis-head { cursor: default; }
     const rulesTaps = [];
     const wrapEl = menuCanvas.parentElement;
     wrapEl.classList.add('pad-band');
+    /* The band is part of what the focus above brings into view, and the
+     * layout keys on the class. */
+    if (wrapEl.querySelector('.touch-pad:not(.is-hidden)')) canvas.scrollIntoView({ block: 'nearest' });
     const onRulesTap = (e) => {
       if (handoff !== 'rules') return;
       const t = e.target;

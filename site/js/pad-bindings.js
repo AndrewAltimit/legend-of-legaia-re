@@ -148,7 +148,8 @@
    * named-button handlers - and needs no call site of its own. */
   const virtualHeld = new Set();
   /* Pressed since the last poll: a tap shorter than a display frame is down
-   * and up between two polls, and is held for the one that follows. */
+   * and up between two polls, and is held for the one that follows. A button
+   * let go and pressed again between two polls is a press of its own. */
   const virtualTaps = new Set();
   window.legaiaVirtualPad = {
     press(name) {
@@ -276,9 +277,10 @@
    * held / newly released since the last poll (`StandardGamepad::update`).
    * The edge half both helpers below share. Call once per display frame. */
   function pollGamepadEdges() {
+    const taps = new Set(virtualTaps);
     const now = gamepadButtons();
     const pressed = [], released = [];
-    for (const name of now) if (!gamepadHeld.has(name)) pressed.push(name);
+    for (const name of now) if (!gamepadHeld.has(name) || taps.has(name)) pressed.push(name);
     for (const name of gamepadHeld) if (!now.has(name)) released.push(name);
     gamepadHeld = now;
     return { now, pressed, released };

@@ -48,15 +48,22 @@
         this._touchPrompts = touch;
         rt.play_set_touch_prompts(touch);
       }
+      /* A button let go and pressed again since the last tick: the field and
+       * a fight read the pad's levels, which would show it held throughout.
+       * This frame's ticks see it up, the next frame's see the press. */
+      const again = [...this.pulse].filter((k) => this._tickHeld && this._tickHeld.has(k));
+      const up = padMaskOf(again);
       let r;
-      try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse), pad)); } catch (e) {
+      try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse) & ~up, pad & ~up)); } catch (e) {
         this._onEngineTrap('engine tick', e);
         return false;
       }
       /* A frame that ran a tick spent its edges; one that ran none keeps
        * them for the next. */
       if (r.ticks > 0) {
+        this._tickHeld = new Set([...this.held, ...this.pulse]);
         this.pulse.clear();
+        for (const k of again) { this.pulse.add(k); this._tickHeld.delete(k); }
         this._repack();
       }
       /* The frame's controller rumble (`BootSession::rumble_frame`). */

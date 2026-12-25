@@ -46,6 +46,7 @@ mod occlusion_fade_page;
 mod overworld_placed_actors_page;
 mod page_compose_ladder;
 mod page_kept_game;
+mod page_pad_taps;
 mod page_smooth_normals;
 mod passive_badge_page;
 mod pause_blip_timing_page;
