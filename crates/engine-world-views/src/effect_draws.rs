@@ -1105,6 +1105,60 @@ pub fn drop_far_bucket_quads(
     ix.truncate(w);
 }
 
+/// The plane a node's mesh lies on in the draw frame, `(normal, distance)`
+/// with a unit normal: `None` for a mesh with any depth along its own `z`,
+/// the axis a ring or disc of the draw-kind-4 arm faces along.
+fn sheet_plane(n: &FxMeshModel) -> Option<([f32; 3], f32)> {
+    let z = n.mesh.positions.first()?[2];
+    if n.mesh.positions.iter().any(|p| p[2] != z) {
+        return None;
+    }
+    let m = &n.model;
+    let len = (m[8] * m[8] + m[9] * m[9] + m[10] * m[10]).sqrt();
+    if len <= 0.0 {
+        return None;
+    }
+    let normal = [m[8] / len, m[9] / len, m[10] / len];
+    let d = (0..3).map(|i| normal[i] * (m[12 + i] + m[8 + i] * z)).sum();
+    Some((normal, d))
+}
+
+/// Keep a clean battle frame's blended sheet over the opaque one on its
+/// plane.
+///
+/// Retail orders the two by the table: both link in one bucket and the
+/// earlier in the walk paints last. A depth buffer holds them equal but for
+/// rounding, so the blended sheet was cut into stripes: Gilium's portal (PROT
+/// 0923) lays its glow, radii `650..715`, on the plane of a black disc of
+/// `704` once the disc's cone goes flat (arm 5). The blended one comes nearer
+/// by the tessellated link's share, a scale about the eye, which moves no
+/// pixel of it.
+fn lift_blended_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
+    let blended = |n: &FxMeshModel| {
+        let semi = |ct: &[u16; 2]| ct[1] & legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT != 0;
+        !n.mesh.cba_tsb.is_empty() && n.mesh.cba_tsb.iter().all(semi)
+    };
+    let sheets: Vec<_> = nodes
+        .iter()
+        .map(|n| sheet_plane(n).map(|p| (p, blended(n), n.walk)))
+        .collect();
+    let nearer = cam.tessellated_link_nearer(true);
+    for (n, sheet) in nodes.iter_mut().zip(&sheets) {
+        let Some(((normal, d), true, walk)) = sheet else {
+            continue;
+        };
+        let over = sheets.iter().flatten().any(|((m, e), blends, w)| {
+            !blends
+                && w > walk
+                && (0..3).all(|i| (normal[i] - m[i]).abs() < 1.0e-4)
+                && (d - e).abs() < 0.01
+        });
+        if over && !n.tessellated {
+            n.model = mat4_mul(&nearer, &n.model);
+        }
+    }
+}
+
 /// Grow a battle's screen washes to a view `widen` times the 4:3 one.
 ///
 /// A cast washes the picture with a ring of one colour, no hole and four
@@ -1661,6 +1715,9 @@ fn effect_model_draws_at(
             mesh: rb.mesh,
         })
         .collect();
+    if let Some(cam) = part_cam.filter(|_| battle && shared_place.is_none()) {
+        lift_blended_sheets(&mut out.kind4, cam);
+    }
     // Field frame: the models compose on the raw retail frame, so the
     // camera-relative prefix takes no flip. The overworld draws these too:
     // the render dispatcher's case-5 model arm (`FUN_8001ADA4`) makes no mode
@@ -1930,6 +1987,76 @@ mod tests {
         mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
         drop_far_bucket_quads(&mut mesh, |p| p[2]);
         assert_eq!(mesh.indices, [4, 5, 6, 6, 5, 7, 8, 9, 10]);
+    }
+
+    /// A blended sheet on an opaque one's plane comes nearer the eye along
+    /// its own rays when it stands ahead in the walk; one behind it, one on
+    /// another plane and the opaque sheet itself stay.
+    #[test]
+    fn a_blended_sheet_is_lifted_over_the_opaque_one_on_its_plane() {
+        let sheet = |walk: u64, blended: bool, z: f32, cone: f32| FxMeshModel {
+            mesh: legaia_tmd::mesh::VramMesh {
+                positions: vec![[0.0, 0.0, cone], [704.0, 0.0, 0.0], [0.0, 704.0, 0.0]],
+                uvs: vec![[0; 2]; 3],
+                cba_tsb: vec![[0, legaia_tmd::mesh::pack_tsb_semi(0, blended)]; 3],
+                indices: vec![0, 1, 2],
+                normals: vec![[0.0; 3]; 3],
+                colors: vec![[0; 3]; 3],
+            },
+            model: mat4_translation([0.0, 0.0, z]),
+            single_sided: false,
+            far_corner: false,
+            near_buckets: false,
+            gte: None,
+            builder: None,
+            tessellated: false,
+            seat: None,
+            walk,
+        };
+        let cam = PartCameraPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            focus: [0.0; 3],
+            tr_unit: [0.0, 0.0, 2000.0],
+            base_scale: legaia_render_kernels::gte::BATTLE_BASE_SCALE,
+        };
+        let lifted = |nodes: &[FxMeshModel]| {
+            let mut out = nodes.to_vec();
+            lift_blended_sheets(&mut out, &cam);
+            out.iter()
+                .zip(nodes)
+                .map(|(a, b)| a.model != b.model)
+                .collect::<Vec<_>>()
+        };
+        let (glow, disc) = (sheet(1, true, -384.0, 0.0), sheet(4, false, -384.0, 0.0));
+        assert_eq!(lifted(&[glow.clone(), disc.clone()]), [true, false]);
+        assert_eq!(
+            lifted(&[sheet(9, true, -384.0, 0.0), disc.clone()]),
+            [false, false],
+            "retail paints the later one first"
+        );
+        assert_eq!(lifted(&[sheet(1, true, -380.0, 0.0), disc]), [false, false]);
+        assert_eq!(
+            lifted(&[glow.clone(), sheet(4, false, -384.0, -2048.0)]),
+            [false, false],
+            "a cone is no sheet"
+        );
+        // Nearer, and on the pixels it had.
+        let mut out = vec![glow.clone(), sheet(4, false, -384.0, 0.0)];
+        lift_blended_sheets(&mut out, &cam);
+        let at = |m: &[f32; 16]| {
+            let p = [704.0f32, 0.0, 0.0];
+            cam.eye_point(
+                std::array::from_fn(|i| {
+                    m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]
+                }),
+                true,
+            )
+        };
+        let (was, now) = (at(&glow.model), at(&out[0].model));
+        assert!(now[2] < was[2] - 1.0, "{was:?} -> {now:?}");
+        assert!((now[0] / now[2] - was[0] / was[2]).abs() < 1.0e-5);
     }
 
     /// In a fight the parts and nodes interleave by their place in the list
