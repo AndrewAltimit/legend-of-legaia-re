@@ -1552,6 +1552,16 @@ impl DanceGame {
         event
     }
 
+    /// Whether the hall stands in state `10` or later, where a dancer's
+    /// standing clip is the dance loop. The state, not the song's timer: the
+    /// lesson holds the song at `0` and its pupil dances. (A seated run
+    /// carries its timer alone.)
+    ///
+    /// REF: FUN_801d1358 (`lw v1,0x5334` / `slti v1,v1,0xa`, `0x801D149C..0x801D14A4`)
+    pub(super) fn hall_dances(&self) -> bool {
+        self.clock_started || self.song_timer > 0
+    }
+
     /// Bind dancer `i`'s standing clip: the kind descriptor's dance-groove loop
     /// during a run, its idle before the beat clock has moved.
     pub(super) fn bind_loop_clip(&mut self, i: usize) {
@@ -1561,7 +1571,7 @@ impl DanceGame {
         let Some(k) = self.kinds.get(kind).cloned() else {
             return;
         };
-        let clip = if self.song_timer > 0 { k.dance } else { k.idle };
+        let clip = if self.hall_dances() { k.dance } else { k.idle };
         if let Some(d) = self.dancers.get_mut(i) {
             d.bind_clip(&clip);
         }

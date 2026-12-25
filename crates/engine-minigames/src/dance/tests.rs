@@ -1182,6 +1182,24 @@ fn a_judge_move_holds_the_dancer_until_its_clip_ends() {
     assert!(!g.dancers[0].locked());
 }
 
+/// The standing clip follows the hall's state (`0x801D149C..0x801D14C4`):
+/// the lesson holds the song at `0` and Noa dances through it, and goes back
+/// to her idle when it sends the hall to the count-in again.
+#[test]
+fn a_held_song_still_dances() {
+    let mut g = game();
+    g.mode = DanceMode::HowTo;
+    g.kinds = synthetic_kinds();
+    g.song_hold = true;
+    g.advance(1);
+    assert_eq!(g.song_timer, 0, "the lesson holds the song");
+    assert_eq!(g.dancers[0].clip, 20, "the dance loop is bound");
+    g.restart_for_count_in();
+    g.dancers[0].drv_end = true;
+    g.advance_idle_clips(3);
+    assert_eq!(g.dancers[0].clip, 10, "the idle is bound below state 10");
+}
+
 #[test]
 fn without_clip_lengths_the_note_latch_times_the_move() {
     let mut g = game();

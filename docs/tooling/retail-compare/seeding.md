@@ -619,6 +619,15 @@ no readout where a card load past it does. The seed raises the bit when the stat
 (`RetailObs::menu_lock`, the image child's `LEGAIA_SEAT_MENU_LOCK`). A state whose word lacks it,
 such as `keikoku_chest_open`, keeps the engine's own HUD.
 
+### Readout and banner at the display's age
+
+The frame on screen is older than RAM, so a panel that comes up or goes away between the two is
+seated from the display's side. The field readout's idle countdown can read `0` while the frame
+shown has no readout yet: the table the CPU is building then holds the readout's `LV` chip and the
+table before it does not (`readout_rose_since_display`, `town0b_room_32_83`). A text banner's timer
+can stand past its length while the banner is still shown, so the seed keeps it when the timer taken
+back by the display lag is inside the length (`kor3_room_107_9`'s `Elevator 4F`, at `121` of `120`).
+
 ### Cutscenes spawned by the system loop
 
 A cutscene that the scene's system loop spawned can hold the system script parked. `town0e`

@@ -817,7 +817,7 @@ impl DanceGame {
         let Some(k) = self.kinds.get(kind) else {
             return false;
         };
-        let bound = if self.song_timer > 0 {
+        let bound = if self.hall_dances() {
             &k.dance
         } else {
             &k.idle
@@ -925,6 +925,11 @@ impl DanceGame {
                     1
                 };
                 self.face_stamp(0, noa);
+            }
+            // A clip that ends below state `10` hands over to the idle: a
+            // dancer the lesson sent back to the count-in mid-dance.
+            if loop_end {
+                self.bind_loop_clip(i);
             }
             self.step_clip_driver(i, frame_delta);
         }

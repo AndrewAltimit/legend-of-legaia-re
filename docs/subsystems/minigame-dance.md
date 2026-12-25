@@ -399,6 +399,8 @@ Per floor slot, `FUN_801d0190` writes:
 
 **Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip is the idle or the dance loop (`0x801D168C..0x801D16B4`), so that same end flag re-opens judging: a move, including the miss reaction, blocks its dancer's presses until it ends, which is much longer than the eight-frame note latch. The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move holds its last frame until the end flag and a loop wraps; the port's `Dancer::clamp` and the display track's `move_clip` carry it.
 
+**Which loop.** The loop a clip end binds follows the hall's state `DAT_801D5334`, not the song's timer (`0x801D149C..0x801D14C4`): the idle (`+0x10`) below state `10`, the dance loop (`+0x18`) from there on. The how-to holds the song's timer at `0` for the whole lesson and Noa dances through it (`DanceGame::hall_dances`).
+
 Port: `minigame_actor::MinigameActor` is the record, `DanceGame::dancer_actors` the per-slot pool, `DanceGame::dancer_clip_frames` the gate's per-frame output (`dance_clip_driver_gate`). `DanceGame::attach_clip_bank` reads every descriptor clip's length from the hall's MOVE bundle (`actor_tick::clip_end_ticks` over the record's frame count and the rate's per-record step), and a bound move holds `+0x5C` and the lock until it runs out. A chart-only run has no clip lengths and falls back to the note latch.
 
 <a id="the-party-bank-bit-not-a-draw-mode"></a>
