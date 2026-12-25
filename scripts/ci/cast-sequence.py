@@ -2395,7 +2395,8 @@ def ram_effect_pool(ram: bytes) -> tuple[str, str] | None:
             children.append(":".join(map(str, (batches.index(entry), count, cursor, wait, mirror, x, y, z, vx, vy, vz))))
     for slot in range(0x20):
         m = base - RAM_BASE + 0x1010 + 0x1C * slot
-        count, flags, cursor, wait, angle, _, x, y, z, then = struct.unpack_from("<4B2H3iI", ram, m)
+        # `+0x14` is a word no retail code writes; the record pointer is `+0x18`.
+        count, flags, cursor, wait, angle, _, x, y, z, _, then = struct.unpack_from("<4B2H4iI", ram, m)
         script = then - (4 + 14 * cursor)
         if not count or script not in scripts:
             continue
@@ -2595,16 +2596,18 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env:
         env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
     # A spell film begins on the cast, a few passes past the state: its pool is
-    # the RAM's, walked the sweeps retail ran up to there. A harness seat.
-    if not a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env and (n := sweeps_to_cast(out)) is not None:
+    # the one of the image at the cast begin, or without one the state's, walked
+    # the sweeps retail ran up to there. The walk spawns nothing, where a clip
+    # that loops on the way sheds its puff (`deene_garnet_white_shield`). A
+    # harness seat.
+    if not a.physical and (pool := cast_effect_pool(out, a.cast_ram)) is not None:
+        env["LEGAIA_SEAT_EFFECT_CHILDREN"], env["LEGAIA_SEAT_EFFECT_MASTERS"] = pool
+        env["LEGAIA_FILM_POOL_SWEEPS"] = "0"
+    elif not a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env and (n := sweeps_to_cast(out)) is not None:
         if ram_children is not None:
             env["LEGAIA_SEAT_EFFECT_CHILDREN"] = ram_children
         env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
         env["LEGAIA_FILM_POOL_SWEEPS"] = str(n)
-    # ... and past rounds of play, the pool of the image at the cast begin.
-    elif not a.physical and (pool := cast_effect_pool(out, a.cast_ram)) is not None:
-        env["LEGAIA_SEAT_EFFECT_CHILDREN"], env["LEGAIA_SEAT_EFFECT_MASTERS"] = pool
-        env["LEGAIA_FILM_POOL_SWEEPS"] = "0"
     # ... and the effect-script table's parts with their program words, the
     # hit rays and sparks of a state saved inside a swing: the replay's burst
     # stands where the replay's own hit landed, on its own age. A state that

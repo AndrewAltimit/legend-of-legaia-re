@@ -1958,7 +1958,14 @@ impl PlayWindowApp {
             // decode had `battle_map02_ogre_power_charge_mid_cast`'s Ogre on
             // `(-821, -703)` where the state's reads `(-801, -681)`.
             // The strike band re-derives its pairs off the seated poses above
-            // (its attacker re-faces on them every pass), so it keeps those.
+            // (its attacker re-faces on them every pass), so it keeps those -
+            // but for `0x14` itself: the seed pass has just moved the
+            // formation, no draw has run since, and the pass that follows
+            // measures its range (`FUN_8004E2F0`) and separates the bodies
+            // (`FUN_80051078`) on the pairs of the draw before it
+            // (`battle_jou_approach_m149_06` reads its target out of reach
+            // and walks; `battle_garmel_approach_m076_08080909` pushes its
+            // target `5` units off).
             // A spell film's come off the image at its cast begin, ahead of
             // that pass's draw: a body the turn's hand-off had just put back
             // on its seat holds the pair of the draw before there, and this
@@ -1967,7 +1974,7 @@ impl PlayWindowApp {
             // `(44, -69)`).
             if seat_now
                 && let Some(pairs) = sc.seat_body_pairs.take()
-                && !(0x14..=0x20).contains(&world.battle_ctx.action_state)
+                && !(0x15..=0x20).contains(&world.battle_ctx.action_state)
             {
                 if on_gate {
                     world.seat_battle_body_pairs(&pairs);

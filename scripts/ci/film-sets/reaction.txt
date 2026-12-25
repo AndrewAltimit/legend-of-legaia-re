@@ -227,3 +227,16 @@ rugi_party_noa_1243_vs_168_m168 --physical --state battle_rugi_party_noa_1243_vs
 rugi_party_vahn_2143_vs_168_m168 --physical --state battle_rugi_party_vahn_2143_vs_168_m168 --hit-trace --strike-deal --retail-from captures/film-retail/_w89-reactions-2/rugi_party_vahn_2143_vs_168_m168/retail
 noaru_party_noa_1243_vs_179_m179 --physical --state battle_noaru_party_noa_1243_vs_179_m179 --hit-trace --strike-deal --retail-from captures/film-retail/_w89-reactions-2/noaru_party_noa_1243_vs_179_m179/retail
 noaru_party_gala_2143_vs_179_m179 --physical --state battle_noaru_party_gala_2143_vs_179_m179 --hit-trace --strike-deal --retail-from captures/film-retail/_w89-reactions-2/noaru_party_gala_2143_vs_179_m179/retail
+# Swing entries no other film plays, each on the monster's own pick. The two Koru films stand on a
+# poked round counter: her generic pick is reached only past round 4.
+map03_approach_m036_04 --physical --state battle_map03_approach_m036_04 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/map03_approach_m036_04/retail
+jou_approach_m149_06 --physical --state battle_jou_approach_m149_06 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/jou_approach_m149_06/retail
+teien_approach_m077_09 --physical --state battle_teien_approach_m077_09 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/teien_approach_m077_09/retail
+tunnelc_approach_m139_08 --physical --state battle_tunnelc_approach_m139_08 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/tunnelc_approach_m139_08/retail
+nilboa_approach_m162_070908070908 --physical --state battle_nilboa_approach_m162_070908070908 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/nilboa_approach_m162_070908070908/retail
+nilboa_approach_m163_090709 --physical --state battle_nilboa_approach_m163_090709 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/nilboa_approach_m163_090709/retail
+nilboa_approach_m164_0a0a0809070a08 --physical --state battle_nilboa_approach_m164_0a0a0809070a08 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/nilboa_approach_m164_0a0a0809070a08/retail
+nilboa_approach_m182_05 --physical --state battle_nilboa_approach_m182_05 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/nilboa_approach_m182_05/retail
+nilboa_approach_m182_06 --physical --state battle_nilboa_approach_m182_06 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/nilboa_approach_m182_06/retail
+garmel_approach_m076_08080909 --physical --state battle_garmel_approach_m076_08080909 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/garmel_approach_m076_08080909/retail
+garmel_approach_m076_0b0a --physical --state battle_garmel_approach_m076_0b0a --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/garmel_approach_m076_0b0a/retail

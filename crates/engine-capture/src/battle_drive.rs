@@ -402,6 +402,12 @@ pub struct ActionSteer {
     pub round: Option<u8>,
 }
 
+/// Koru's monster id.
+const KORU: u16 = 0xB6;
+
+/// The last round Koru's scripted switch covers (`ctx[+0x28A]`).
+const KORU_LAST_SCRIPTED_ROUND: u8 = 4;
+
 /// Where inside a state that spans many frames a capture sits.
 ///
 /// **The Done band's continuation `0x52`** holds for its own countdown
@@ -1747,6 +1753,25 @@ impl BattleDrive {
         else {
             return;
         };
+        // Koru's script casts through rounds `0..=4` and ends the fight on
+        // the last (`0x801EB568..0x801EB5A0`); only past it does the generic
+        // pick swing. A capture of her swing holds such a round, which no
+        // replay plays its way to: stand the counter there from the first
+        // prompt. A harness seat.
+        if let Some(round) = steer.round
+            && round > KORU_LAST_SCRIPTED_ROUND
+            && world.mode == SceneMode::Battle
+            && world.battle_mode() < round
+            && world
+                .actors
+                .get(usize::from(engine_seat(
+                    seat,
+                    world.party.party_count.clamp(1, 3),
+                )))
+                .is_some_and(|a| a.battle_monster_id == Some(KORU))
+        {
+            world.battle.monster_ai_state.mode_flags = round;
+        }
         // The yaw counter's half-turn coin ([`ActionSteer::yaw`]): from the
         // seed's Attack arm (`0x14`) to the capture's state. The seed pass
         // `0x0C` itself stands the counter on the fixed `0x800` rung
