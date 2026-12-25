@@ -4,6 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -39,6 +40,9 @@ impl Sample for i32 {
     }
 }
 
+/// How long [`AudioOut::recover_device`] leaves between two tries.
+const RECOVER_EVERY: Duration = Duration::from_secs(2);
+
 /// Audio output handle. Owns the cpal stream + a thread-shared SPU model.
 pub struct AudioOut {
     /// `None` for a [`Self::detached`] output: the mix core with no device
@@ -47,6 +51,8 @@ pub struct AudioOut {
     /// The device went away under the stream (Android ends one whenever the
     /// sound moves to other speakers or headphones).
     lost: Arc<AtomicBool>,
+    /// When [`Self::recover_device`] last tried to open a device.
+    tried: Mutex<Option<Instant>>,
     /// Shared SPU + resampler state. Locked once per cpal callback.
     pub(crate) state: Arc<Mutex<StreamResampler>>,
     pub device_rate: u32,
@@ -64,6 +70,7 @@ impl AudioOut {
         Ok(Self {
             stream: Mutex::new(Some(stream)),
             lost,
+            tried: Mutex::default(),
             state,
             device_rate,
             channels,
@@ -147,6 +154,41 @@ impl AudioOut {
         self.lost.load(Ordering::Relaxed)
     }
 
+    /// Go on with the default device once the one in use has gone (headphones
+    /// unplugged, a dock left), trying again every two seconds while there is
+    /// none. The mix stands still meanwhile. A host calls it once a frame;
+    /// `true` when sound is back.
+    pub fn recover_device(&self) -> bool {
+        self.recover_with(Instant::now(), || {
+            Self::open_device(&self.state, &self.lost).map(|(s, _, _)| s)
+        })
+    }
+
+    fn recover_with(&self, now: Instant, open: impl FnOnce() -> Result<cpal::Stream>) -> bool {
+        if !self.device_lost() {
+            return false;
+        }
+        let mut tried = self.tried.lock().unwrap_or_else(|e| e.into_inner());
+        if tried.is_some_and(|t| now.duration_since(t) < RECOVER_EVERY) {
+            return false;
+        }
+        *tried = Some(now);
+        let mut stream = self.stream.lock().unwrap_or_else(|e| e.into_inner());
+        *stream = None;
+        self.lost.store(false, Ordering::Relaxed);
+        match open() {
+            Ok(s) => {
+                *stream = Some(s);
+                true
+            }
+            Err(e) => {
+                log::debug!("audio: no device to go on with: {e:#}");
+                self.lost.store(true, Ordering::Relaxed);
+                false
+            }
+        }
+    }
+
     /// The same output with no device: the mix core every control method
     /// drives, and nothing pulling frames from it. For a native host that
     /// runs headless (a parity driver comparing the commands its routing
@@ -155,6 +197,7 @@ impl AudioOut {
         Self {
             stream: Mutex::new(None),
             lost: Arc::default(),
+            tried: Mutex::default(),
             state: Arc::new(Mutex::new(StreamResampler::new(device_rate))),
             device_rate,
             channels: 2,
@@ -313,4 +356,31 @@ pub(crate) fn pcm_to_silence_padded_adpcm(pcm: &[i16]) -> Vec<u8> {
     out[last] = 0x00;
     out[last + 1] = 0x01; // end flag, no repeat
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A device that went is looked for again until there is one: the first
+    /// failure does not end it, and a frame loop does not try every frame.
+    #[test]
+    fn a_lost_device_is_tried_again_until_one_opens() {
+        let out = AudioOut::detached(44_100);
+        let start = Instant::now();
+        let tries = |from: u32, to: u32| {
+            let n = std::cell::Cell::new(0);
+            for f in from..to {
+                out.recover_with(start + Duration::from_millis(u64::from(f) * 16), || {
+                    n.set(n.get() + 1);
+                    Err(anyhow!("none"))
+                });
+            }
+            n.get()
+        };
+        assert_eq!(tries(0, 600), 0, "nothing to do while the device stands");
+        out.lost.store(true, Ordering::Relaxed);
+        assert_eq!(tries(600, 1200), 5, "9.6 s of frames");
+        assert!(out.device_lost());
+    }
 }

@@ -44,11 +44,24 @@ impl PlayWindowApp {
         self.poll_pack_watch();
         self.platform_frame();
         self.desktop_frame();
+        self.keep_audio_device();
         self.poll_gamepad();
         self.run_sim_ticks(ticks);
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
         if let Some(gp) = self.gamepad.as_mut() {
             gp.set_rumble(self.session.rumble_frame());
+        }
+    }
+
+    /// Headphones unplugged or a dock left on a desktop: the sound goes on
+    /// from the device that is the default now. (A phone's own frame,
+    /// `platform_frame`, does it off the screen's state too.)
+    fn keep_audio_device(&self) {
+        if crate::platform::get().is_none()
+            && let Some(out) = self.session.audio.as_ref()
+            && out.recover_device()
+        {
+            log::info!("audio: the output changed; opened it again");
         }
     }
 
