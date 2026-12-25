@@ -29,7 +29,7 @@
 //! - **Grid Duel.** A duel at a table ([`crate::duel_stage`]): the leader
 //!   stands at the player's side, the cards and NPCs are the table's.
 
-use legaia_engine_modes::active::{ActiveMode, ModeView, seat_name_for};
+use legaia_engine_modes::active::{ActiveMode, ModeView};
 use legaia_engine_modes::cards::duel::DuelView;
 use legaia_engine_modes::cards::table::DuelTableFrame;
 use legaia_engine_modes::fixed::Vec2;
@@ -385,7 +385,7 @@ impl WorldStage {
         let frame = mode.map_frame()?.clone();
         let mut out = match mode.view() {
             ModeView::Golf(v) => {
-                let mut f = self.golf(&frame, &v, mode.local_seat);
+                let mut f = self.golf(&frame, &v, mode);
                 f.course = mode.golf_course().map(|c| stage_course(c, &frame));
                 f
             }
@@ -545,8 +545,8 @@ impl WorldStage {
         s
     }
 
-    fn golf(&mut self, frame: &MapFrame, v: &GolfView, local: usize) -> StageFrame {
-        let local = local.min(v.balls.len().saturating_sub(1));
+    fn golf(&mut self, frame: &MapFrame, v: &GolfView, mode: &ActiveMode) -> StageFrame {
+        let local = mode.local_seat.min(v.balls.len().saturating_sub(1));
         let w = |p| frame.to_world_f(p);
         let rolling_seat = match v.phase {
             GolfPhase::Rolling { seat } => Some(seat),
@@ -564,7 +564,7 @@ impl WorldStage {
                 self.raise(if seat == local {
                     what
                 } else {
-                    format!("{}: {what}", seat_name_for(seat, local))
+                    format!("{}: {what}", mode.seat_name(seat))
                 });
             }
             if self.last_strokes.iter().all(|s| s.1) && now.iter().all(|s| s.0 == 0) {

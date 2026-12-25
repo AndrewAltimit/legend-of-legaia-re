@@ -65,6 +65,10 @@ pub const MODE_HUD_BOTTOM_BAND: i32 = 186;
 /// links one bucket nearer, so the list draws in the order it is built.
 const OT_BASE: u32 = 0x2000;
 
+/// The same for a composition drawn over another one ([`Canvas::over`]): in
+/// front of every prim the other links.
+const OVER_OT_BASE: u32 = 0x40;
+
 /// Colours, RGBA bytes.
 pub(crate) mod ink {
     pub const BACKDROP: [u8; 4] = [14, 20, 30, 255];
@@ -133,11 +137,22 @@ impl Label {
 pub(crate) struct Canvas {
     pub prims: Vec<ScreenPrim>,
     pub labels: Vec<Label>,
+    over: bool,
 }
 
 impl Canvas {
+    /// A composition drawn over another screen's: its panels cover the
+    /// screen's own, whichever list comes first.
+    pub fn over() -> Self {
+        Self {
+            over: true,
+            ..Self::default()
+        }
+    }
+
     fn next_ot(&self) -> u32 {
-        OT_BASE.saturating_sub(self.prims.len() as u32).max(2)
+        let base = if self.over { OVER_OT_BASE } else { OT_BASE };
+        base.saturating_sub(self.prims.len() as u32).max(2)
     }
 
     /// A solid rect. A colour with alpha below 255 blends at half
@@ -654,6 +669,11 @@ pub(crate) fn modal(c: &mut Canvas, title: &str, body: &[&str], hint: &str) {
     let h = 34 + body.len() as i32 * LINE + LINE;
     let (w, x) = (260, (STAGE_W - 260) / 2);
     let y = (STAGE_H - h) / 2;
+    // Text draws over every panel, so what the box covers goes.
+    c.labels.retain(|l| {
+        let (left, right) = l.span().unwrap_or((l.x, l.x + 1));
+        l.y + LINE <= y || l.y >= y + h || right <= x || left >= x + w
+    });
     c.panel(x, y, w, h, ink::PANEL, ink::HIGHLIGHT);
     c.text_in(title, STAGE_W / 2, y + 4, w - 8, pen::GOLD, Align::Centre);
     for (i, line) in body.iter().enumerate() {

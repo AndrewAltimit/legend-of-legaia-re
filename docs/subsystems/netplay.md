@@ -380,6 +380,11 @@ holds no seat (a party night's players outside a Grid Duel match, a late
 joiner) watches with `ActiveMode::watching` set: no seat is "You", the duel
 prompt names whose turn it is, and the results highlight nobody.
 
+**A held-up lockstep game.** A lockstep game cannot move past a frame while a
+connected player's pad is missing. After `STALL_NOTICE_FRAMES` (45) frames
+standing still, the screen says who it waits for ("Waiting for Noa",
+`NetPlay::waiting_line`); the line goes when the game moves again.
+
 Leaving a mode (the quit prompt, or the results screen) sends
 `EndSession`; another player still mid-game is returned to the lobby with
 a notice, while one reading the results keeps them until they leave.
