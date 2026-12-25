@@ -876,6 +876,11 @@ impl Pipes {
                                     "pipelines: Ui tier built ahead in {:.1} ms",
                                     t0.elapsed().as_secs_f64() * 1e3
                                 );
+                                // No one of them is slow, all of them are: a
+                                // game started now finds them.
+                                if let Some(c) = &cache {
+                                    crate::profile::uncounted(|| c.save());
+                                }
                             }
                             // The last one built writes the cache back.
                             if let Some(n) = queue.finished() {

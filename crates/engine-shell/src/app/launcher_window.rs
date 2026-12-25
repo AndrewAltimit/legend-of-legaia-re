@@ -1107,6 +1107,9 @@ struct LauncherApp {
     mobile: mobile::MobileState,
     /// A frame reached the window since it opened (logged once).
     drawn: bool,
+    /// The next frame on the screen starts the graphics preparation: the
+    /// first, and the first after a stay in the background.
+    prepare_due: bool,
     /// Play was pressed: the window's last frame says the game is starting,
     /// and stays up until the game draws its own (a mobile screen keeps the
     /// launcher's surface for the game; a desktop launcher hides its window
@@ -1219,6 +1222,7 @@ impl LauncherApp {
             touch: Default::default(),
             mobile: Default::default(),
             drawn: false,
+            prepare_due: true,
             starting: false,
             asking: None,
             patching: None,
@@ -1910,6 +1914,7 @@ impl LauncherApp {
         // The game reads them as it starts.
         self.writer.flush();
         if crate::platform::get().is_some() {
+            self.stop_preparing();
             self.play_in_process(&info, online, resume, evl);
             return;
         }
@@ -5789,20 +5794,29 @@ impl LauncherApp {
         }
         if let Err(e) = r.render(RenderTarget::TextOnly(&overlay)) {
             log::error!("launcher render: {e:#}");
-        } else if !self.drawn {
-            self.drawn = true;
-            // The window is up and answers: what the game will need from the
-            // graphics driver can be made now.
-            if crate::platform::get().is_none()
-                && let Some(needs) = self.win.renderer().and_then(|r| r.pipeline_needs())
-            {
-                match prepare::Preparing::start(&needs) {
-                    Ok(p) => self.preparing = Some((p, 0)),
-                    Err(e) => log::warn!("launcher: {e:#}"),
-                }
+        } else {
+            if !self.drawn {
+                self.drawn = true;
+                legaia_engine_render::profile::startup("launcher: first frame");
+                log::info!("launcher: first frame drawn");
             }
-            legaia_engine_render::profile::startup("launcher: first frame");
-            log::info!("launcher: first frame drawn");
+            if std::mem::take(&mut self.prepare_due) {
+                self.start_preparing();
+            }
+        }
+    }
+
+    /// The window is up and answers: what the game will need from the
+    /// graphics driver can be made now ([`prepare`]).
+    fn start_preparing(&mut self) {
+        if self.starting || self.preparing.is_some() {
+            return;
+        }
+        if let Some(needs) = self.win.renderer().and_then(|r| r.pipeline_needs()) {
+            match prepare::Preparing::start(&needs) {
+                Ok(p) => self.preparing = Some((p, 0)),
+                Err(e) => log::warn!("launcher: {e:#}"),
+            }
         }
     }
 
@@ -5869,6 +5883,8 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn suspended(&mut self, _evl: &ActiveEventLoop) {
+        self.stop_preparing();
+        self.prepare_due = true;
         self.win.suspend();
     }
 

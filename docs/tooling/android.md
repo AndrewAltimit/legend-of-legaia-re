@@ -235,7 +235,8 @@ log and `results.json`. `compare` adds a difference picture for each pair and
 fails when more than `--limit` of the pixels differ, or when the two were not
 at the same moment of the game. A field scene differs in under 0.2% of the
 pixels, all of them on edges and texel borders, with every enhancement on or
-off; PSX mode's dither moves up to 2%. Hint lines name each host's own keys.
+off; in PSX mode up to 2%, in the single texel rows a tie can round either way.
+Hint lines name each host's own keys.
 Read the difference picture before calling a pair right or wrong. The pictures
 show game content: keep them out of commits and uploads.
 
@@ -345,16 +346,20 @@ delay it, so the renderer spreads the work out
   2D screens first (text, textured quad, screen overlay), then those of the 3D
   scene, then those only a battle draws with. The ambient-occlusion pass and the
   asset viewer's single-mesh pipelines are left to their first draw.
-- The launcher's window does not use the warm-up, because it draws only a few text
-  pipelines. The game's window shows a loading screen (the launcher's background
+- The launcher's window draws only a few text pipelines, so its renderer builds no
+  others. While it is on the screen and the cache still lacks some, a thread
+  builds the game's into the cache (`launcher_window::prepare`; the header says how
+  far it is). It stops at *Play* and in the background; the game goes on from what
+  it kept. The game's window shows a loading screen (the launcher's background
   and accent colour from the *Menu colours* palette, with a progress bar) until the
   pipelines it needs are built. The logos, title and save list wait for the 2D
   pipelines, a battle for all of them, and every other screen for the 3D scene's.
   The game does not advance behind the loading screen, so no game frame is changed
   or skipped.
 - The app sets `files/pipeline-cache/` as the folder for a `VkPipelineCache`
-  (`set_pipeline_cache_dir`). The cache is written after the warm-up and when a
-  renderer is dropped, so the second launch finds the compiled pipelines.
+  (`set_pipeline_cache_dir`). The cache is written after the 2D pipelines,
+  after every slow one, after the warm-up and when a renderer is dropped, so the
+  second launch finds the compiled pipelines.
 
 Shader modules are loaded the same way. Each is parsed and validated when the first
 pipeline that uses it is built, so the launcher loads only the text shader.
