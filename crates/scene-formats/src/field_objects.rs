@@ -825,9 +825,11 @@ pub struct WalkHeightfield {
 pub struct GroundApron {
     /// The piece's own cells, `[x0, z0, x1, z1]` inclusive.
     pub bounds: [i32; 4],
-    /// The piece's cells: each one's column and first vertex.
-    pub cells: Vec<(i32, u32)>,
+    /// The first vertex of each of the piece's cells.
+    pub cells: Vec<u32>,
     pub indices: Vec<u32>,
+    /// The first vertices of quads laid over other pieces' cells.
+    pub over: Vec<u32>,
 }
 
 /// The GP0 modulation colour every retail ground primitive carries: neutral

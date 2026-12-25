@@ -339,9 +339,19 @@ piece on for up to 24 cells, mirrored about its last cell and level with it:
 - The scene must clear to a colour. Maps shown to their edge have one near their
   ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
   halls clear to black and keep their black surround.
-- Only the piece under the camera's focus is continued, a row stops where it
+- Where that colour is near black (no channel over `16`), the piece also runs on
+  for 12 rows past its near and far ends, and the corners and notches of its
+  outline are filled, with the one-cell gaps the map leaves under its trees. A
+  cell repeats the ground nearest to it along its row or its column. A larger
+  gap inside a piece is a pit or a stream and stays. A light clear colour is a
+  sky: `suimon`'s ground keeps its horizon beside the castle.
+- The ends draw only in a shot that looks down over the whole picture (the top
+  edge falls at least `0.15` per unit forward). `retona`'s Genesis Tree is shot
+  lower, with mountains and sky behind the ground, and only its sides run on.
+- Only the piece under the camera's focus is continued, a side row stops where it
   meets another piece, and the cells draw in the ground's far bucket, under
-  everything the map draws.
+  everything the map draws. Past the walk region's box the ground crop takes the
+  neighbouring pieces away, and the ends' apron runs on over their cells there.
 - The piece's own columns past the walk region's box draw with it. The ground
   crop ends at that box, and `vozz`'s western forest has four columns outside
   it, so the apron alone stood off from the ground it continues.
@@ -351,8 +361,7 @@ piece on for up to 24 cells, mirrored about its last cell and level with it:
 Left as authored: `son`'s gaps show its dark blue clear colour between the rocks
 and read as sky; the caves of `retona` and `deene` stand in near black and read as
 darkness; `balden`'s street ends in a small black corner under a black clear
-colour. The apron runs along rows only, so the near-black strip behind the last
-row of a forest, which the 4:3 picture shows too, stays.
+colour.
 
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are

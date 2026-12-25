@@ -5,9 +5,11 @@
 //! 4:3, inside that edge. A wide view reaches past it, where the ground
 //! stopped on a straight line with the clear colour beyond. The rows of an
 //! open piece run on outward from their last cells, each one a mirror of the
-//! ground it leaves. A port addition with no retail counterpart: only a
-//! widened view draws it, and the hosts leave it out of a session held to the
-//! original game.
+//! ground it leaves. Where the scene clears to near black, the ends of the
+//! piece run on too, and the corners and gaps of its outline are filled: a
+//! lighter clear colour is the sky, whose horizon stays where the map puts it.
+//! A port addition with no retail counterpart: only a widened view draws it,
+//! and the hosts leave it out of a session held to the original game.
 //!
 //! What counts as open ground is read off the map and the scene:
 //!
@@ -18,14 +20,27 @@
 //!   its ground's (the forests' `(8, 8, 8)`), where halls and rooms stand in
 //!   plain black, which a wide view keeps.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use legaia_engine_camera::retail_cam::RetailCamGlobals;
 use legaia_scene_formats::field_objects::{GroundApron, WalkHeightfield};
 
 use crate::field_view_window::ViewCells;
 
 /// Cells a row runs on, on each side.
 pub const APRON_CELLS: i32 = 24;
+
+/// Rows a piece runs on past each of its ends.
+pub const END_ROWS: i32 = 12;
+
+/// The brightest channel of a clear colour that reads as ground in the dark
+/// rather than as sky ([`under`]).
+pub const DARK_CLEAR: u8 = 16;
+
+/// How steeply the top edge of the picture has to look down, as a slope, for
+/// the ends to be drawn. A shallower shot shows the horizon, which belongs to
+/// the map's sky and mountains.
+pub const LEAST_DIP: f32 = 0.15;
 
 /// Fewest cells of an open piece.
 pub const OPEN_CELLS: usize = 400;
@@ -40,83 +55,201 @@ type Cell = (i32, i32);
 /// Lay the aprons of every open piece of `hf` behind its own vertices. The
 /// map's vertices and indices keep their places, and the new quads are
 /// indexed by [`WalkHeightfield::aprons`] alone, so a host that never asks
-/// for them ([`under`]) draws the map as it was.
+/// for them ([`under`]) draws the map as it was. Two aprons a piece: the
+/// sides alone, then the sides with the ends and gaps.
 pub fn extend(hf: &mut WalkHeightfield) {
     // Each quad's first vertex, by cell (the builder's lowest corner first).
     let quads: HashMap<Cell, usize> = (hf.positions.as_chunks::<4>().0.iter().enumerate())
         .map(|(q, p)| (((p[0][0] / CELL) as i32, (p[0][2] / CELL) as i32), q * 4))
         .collect();
     for piece in open_pieces(&quads) {
-        let mut rows: HashMap<i32, (i32, i32)> = HashMap::new();
-        for &(col, row) in &piece {
-            let rim = rows.entry(row).or_insert((col, col));
-            *rim = (rim.0.min(col), rim.1.max(col));
-        }
-        let mut rows: Vec<_> = rows.into_iter().collect();
-        rows.sort_unstable();
-        let cols = |f: fn(i32, i32) -> i32| piece.iter().map(|c| c.0).reduce(f).unwrap_or(0);
-        let mut apron = GroundApron {
-            bounds: [
-                cols(i32::min),
-                rows[0].0,
-                cols(i32::max),
-                rows[rows.len() - 1].0,
-            ],
-            cells: (piece.iter().map(|c| (c.0, quads[c] as u32))).collect(),
-            indices: Vec::new(),
+        let laid = Piece::new(&piece, &quads);
+        let [x0, z0, x1, z1] = laid.bounds;
+        let mut sides = GroundApron {
+            bounds: laid.bounds,
+            cells: piece.iter().map(|c| quads[c] as u32).collect(),
+            ..Default::default()
         };
-        for far in [false, true] {
-            let rim_of = |&(row, (first, last)): &(i32, (i32, i32))| {
-                let col = if far { last } else { first };
-                (row, col, quads[&(col, row)])
-            };
-            // The vertex a corner line leaves the piece by: the outer one of
-            // the two rows that share it, so neighbouring rows meet.
-            let mut line: HashMap<i32, (i32, usize)> = HashMap::new();
-            for (row, col, q) in rows.iter().map(rim_of) {
-                for z in 0..2 {
-                    let e = line.entry(row + z as i32).or_insert((col, q + z * 2));
-                    if (far && col > e.0) || (!far && col < e.0) {
-                        *e = (col, q + z * 2);
-                    }
+        let mut all = sides.clone();
+        let pits = laid.pits();
+        for row in z0 - END_ROWS..=z1 + END_ROWS {
+            for col in x0 - APRON_CELLS..=x1 + APRON_CELLS {
+                let at = (col, row);
+                if laid.cells.contains_key(&at) || pits.contains(&at) {
+                    continue;
                 }
-            }
-            let step = if far { 1 } else { -1 };
-            for (row, col, rim) in rows.iter().map(rim_of) {
-                for n in 1..=APRON_CELLS {
-                    let at = (col + step * n, row);
-                    if quads.contains_key(&at) {
-                        break;
-                    }
-                    let look = (quads.get(&(col - step * (n - 1), row)).copied()).unwrap_or(rim);
-                    let base = hf.positions.len();
-                    for corner in 0..4usize {
-                        let (x, z) = (corner & 1, corner >> 1);
-                        let inner = (x == 0) == far;
-                        let edge = if n == 1 && inner {
-                            rim + z * 2 + usize::from(far)
-                        } else {
-                            line[&(row + z as i32)].1 + usize::from(far)
-                        };
-                        hf.positions.push([
-                            (at.0 + x as i32) as f32 * CELL,
-                            hf.positions[edge][1],
-                            (row + z as i32) as f32 * CELL,
-                        ]);
-                        hf.corner_tiers.push(hf.corner_tiers[edge]);
-                        let from = look + (corner ^ 1);
-                        hf.uvs.push(hf.uvs[from]);
-                        hf.tile_ids.push(hf.tile_ids[from]);
-                        hf.cba_tsb.push(hf.cba_tsb[from]);
-                        hf.colors.push(hf.colors[from]);
-                        // Under everything the map draws.
-                        hf.far_bucket.push(true);
-                    }
-                    apron.indices.extend(quad(base as u32));
+                let base = laid.lay(hf, at) as u32;
+                if quads.contains_key(&at) {
+                    all.over.push(base);
+                    continue;
+                }
+                all.indices.extend(quad(base));
+                if laid.beside(at, &quads) {
+                    sides.indices.extend(quad(base));
                 }
             }
         }
-        hf.aprons.push(apron);
+        hf.aprons.extend([sides, all]);
+    }
+}
+
+/// One open piece of ground, as its apron is laid from it.
+struct Piece {
+    /// Each cell's first vertex.
+    cells: HashMap<Cell, usize>,
+    /// `[x0, z0, x1, z1]`, inclusive.
+    bounds: [i32; 4],
+    /// Each row's cells, and each column's.
+    rows: HashMap<i32, BTreeSet<i32>>,
+    cols: HashMap<i32, BTreeSet<i32>>,
+    /// Each corner line's corners by `x`, and the vertex at each.
+    corners: HashMap<i32, BTreeMap<i32, usize>>,
+}
+
+impl Piece {
+    fn new(piece: &[Cell], quads: &HashMap<Cell, usize>) -> Self {
+        let mut rows: HashMap<i32, BTreeSet<i32>> = HashMap::new();
+        let mut cols: HashMap<i32, BTreeSet<i32>> = HashMap::new();
+        let mut corners: HashMap<i32, BTreeMap<i32, usize>> = HashMap::new();
+        let mut bounds = [i32::MAX, i32::MAX, i32::MIN, i32::MIN];
+        for &(col, row) in piece {
+            rows.entry(row).or_default().insert(col);
+            cols.entry(col).or_default().insert(row);
+            let [x0, z0, x1, z1] = bounds;
+            bounds = [x0.min(col), z0.min(row), x1.max(col), z1.max(row)];
+            for c in 0..4 {
+                let at = corners.entry(row + (c >> 1)).or_default();
+                at.insert(col + (c & 1), quads[&(col, row)] + c as usize);
+            }
+        }
+        Self {
+            cells: piece.iter().map(|c| (*c, quads[c])).collect(),
+            bounds,
+            rows,
+            cols,
+            corners,
+        }
+    }
+
+    /// The bare cells the piece closes in, but for a gap of one or two, which
+    /// is a cell the map left out under a tree: a pit or a bridged stream
+    /// keeps its bottom.
+    fn pits(&self) -> HashSet<Cell> {
+        let [x0, z0, x1, z1] = self.bounds;
+        let mut seen: HashSet<Cell> = HashSet::new();
+        let mut out = HashSet::new();
+        for start in (z0..=z1).flat_map(|z| (x0..=x1).map(move |x| (x, z))) {
+            if self.cells.contains_key(&start) || !seen.insert(start) {
+                continue;
+            }
+            let (mut gap, mut at, mut open) = (vec![start], 0, false);
+            while let Some(&(x, z)) = gap.get(at) {
+                at += 1;
+                for n in [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)] {
+                    if !(x0..=x1).contains(&n.0) || !(z0..=z1).contains(&n.1) {
+                        open = true;
+                    } else if !self.cells.contains_key(&n) && seen.insert(n) {
+                        gap.push(n);
+                    }
+                }
+            }
+            if !open && gap.len() > 2 {
+                out.extend(gap);
+            }
+        }
+        out
+    }
+
+    /// Whether `at` lies past an end of its own row, with no other ground
+    /// between.
+    fn beside(&self, at: Cell, quads: &HashMap<Cell, usize>) -> bool {
+        let ends = |row: &BTreeSet<i32>| Some((*row.first()?, *row.last()?));
+        let Some((first, last)) = self.rows.get(&at.1).and_then(ends) else {
+            return false;
+        };
+        let mut between = if at.0 < first {
+            at.0..first
+        } else {
+            last + 1..at.0 + 1
+        };
+        !(first..=last).contains(&at.0)
+            && between.len() <= APRON_CELLS as usize
+            && !between.any(|x| quads.contains_key(&(x, at.1)))
+    }
+
+    /// The ground a bare cell repeats, and which way it is mirrored: the
+    /// piece's nearest cell along its row or its column, as far inside the
+    /// edge as `at` is outside it.
+    fn look(&self, at: Cell) -> (usize, usize) {
+        let (col, row) = at;
+        // Its distance to the line's nearest cell, and the cell as deep.
+        let nearest = |lines: &HashMap<i32, BTreeSet<i32>>, line: i32, v: i32| {
+            let cells = lines.get(&line)?;
+            let (below, above) = (cells.range(..v).next_back(), cells.range(v..).next());
+            let rim = match (below, above) {
+                (Some(b), Some(a)) if a - v < v - b => *a,
+                (Some(b), _) => *b,
+                (None, a) => *a?,
+            };
+            let n = (v - rim).abs();
+            let deep = rim + (rim - v).signum() * (n - 1);
+            Some((n, if cells.contains(&deep) { deep } else { rim }))
+        };
+        let by_row = nearest(&self.rows, row, col);
+        let by_col = nearest(&self.cols, col, row);
+        match (by_row, by_col) {
+            (Some((n, _)), Some((m, z))) if m < n => (self.cells[&(col, z)], 2),
+            (Some((_, x)), _) => (self.cells[&(x, row)], 1),
+            (None, Some((_, z))) => (self.cells[&(col, z)], 2),
+            // Off a corner: the row the piece ends with, run on.
+            (None, None) => {
+                let [_, z0, _, z1] = self.bounds;
+                let inner = if row < z0 {
+                    2 * z0 - 1 - row
+                } else {
+                    2 * z1 + 1 - row
+                };
+                let (quad, flip) = self.look((col, inner.clamp(z0, z1)));
+                (quad, flip ^ 2)
+            }
+        }
+    }
+
+    /// The vertex a bare corner is level with: the nearest one of the piece on
+    /// its corner line, or on the last line past an end. One answer a corner,
+    /// so neighbouring cells meet.
+    fn level(&self, (x, z): Cell) -> usize {
+        let [_, z0, _, z1] = self.bounds;
+        let line = &self.corners[&z.clamp(z0, z1 + 1)];
+        let below = line.range(..=x).next_back();
+        let above = line.range(x..).next();
+        match (below, above) {
+            (Some(b), Some(a)) if a.0 - x < x - b.0 => *a.1,
+            (Some(b), _) => *b.1,
+            (None, Some(a)) => *a.1,
+            (None, None) => unreachable!("a corner line has a corner"),
+        }
+    }
+
+    /// Append the quad of bare cell `at`; its first vertex.
+    fn lay(&self, hf: &mut WalkHeightfield, at: Cell) -> usize {
+        let base = hf.positions.len();
+        let (look, flip) = self.look(at);
+        for corner in 0..4usize {
+            let (x, z) = (at.0 + (corner & 1) as i32, at.1 + (corner >> 1) as i32);
+            let edge = self.level((x, z));
+            hf.positions
+                .push([x as f32 * CELL, hf.positions[edge][1], z as f32 * CELL]);
+            hf.corner_tiers.push(hf.corner_tiers[edge]);
+            let from = look + (corner ^ flip);
+            hf.uvs.push(hf.uvs[from]);
+            hf.tile_ids.push(hf.tile_ids[from]);
+            hf.cba_tsb.push(hf.cba_tsb[from]);
+            hf.colors.push(hf.colors[from]);
+            // Under everything the map draws.
+            hf.far_bucket.push(true);
+        }
+        base
     }
 }
 
@@ -129,13 +262,24 @@ fn quad(b: u32) -> [u32; 6] {
 /// What apron `at` adds to the ground a frame draws: its own quads, and the
 /// piece's cells past the sides of the walk region (`cells`' box). The crop
 /// ends the ground at that box, which a 4:3 view stops short of; without
-/// those columns the apron stood off from the ground it continues.
+/// those columns the apron stood off from the ground it continues. The apron
+/// with the ends takes the cells past the box's ends too, and where it crosses
+/// another piece it draws only past the box, where the crop took that piece
+/// away.
 pub fn indices(hf: &WalkHeightfield, at: usize, cells: Option<&ViewCells>) -> Vec<u32> {
     let apron = &hf.aprons[at];
     let mut out = Vec::new();
-    if let Some([x0, _, x1, _]) = cells.map(|c| c.region.map(i32::from)) {
-        let past = apron.cells.iter().filter(|c| !(x0..x1).contains(&c.0));
-        out.extend(past.flat_map(|c| quad(c.1)));
+    if let Some([x0, z0, x1, z1]) = cells.map(|c| c.region.map(i32::from)) {
+        let past = |b: &u32| {
+            let p = hf.positions[*b as usize];
+            let (col, row) = ((p[0] / CELL) as i32, (p[2] / CELL) as i32);
+            !(x0..x1).contains(&col) || (with_ends(at) && !(z0..z1).contains(&row))
+        };
+        let own = apron.cells.iter().filter(|b| past(b));
+        out.extend(
+            own.chain(apron.over.iter().filter(|b| past(b)))
+                .flat_map(|b| quad(*b)),
+        );
     }
     out.extend_from_slice(&apron.indices);
     out
@@ -178,26 +322,36 @@ fn open_pieces(quads: &HashMap<Cell, usize>) -> Vec<Vec<Cell>> {
 }
 
 /// The apron this frame draws, as its place in [`WalkHeightfield::aprons`]:
-/// that of the piece under `focus` (world `x, z`), on a view `widened` past
-/// 4:3 of a scene that clears to a colour. The hosts append its [`indices`]
-/// to the ground's cropped list.
+/// that of the piece under the camera's focus, on a view `widened` past 4:3 of
+/// a scene that clears to a colour. Under a dark one ([`DARK_CLEAR`]) seen from
+/// above ([`LEAST_DIP`]) it takes the ends and the gaps too; a lighter one is a
+/// sky, which keeps its horizon. The hosts append its [`indices`] to the
+/// ground's cropped list.
 pub fn under(
     hf: &WalkHeightfield,
     widened: bool,
-    focus: [f32; 2],
+    camera: &RetailCamGlobals,
     clear_rgb: [u8; 3],
 ) -> Option<usize> {
     if !widened || clear_rgb == [0; 3] {
         return None;
     }
-    let (col, row) = (
-        (focus[0] / CELL).floor() as i32,
-        (focus[1] / CELL).floor() as i32,
-    );
-    hf.aprons.iter().position(|a| {
+    let [col, _, row] = camera.focus_world().map(|v| v.div_euclid(CELL as i32));
+    let sides = hf.aprons.iter().step_by(2).position(|a| {
         let [x0, z0, x1, z1] = a.bounds;
         (x0..=x1).contains(&col) && (z0..=z1).contains(&row)
-    })
+    })?;
+    let dark = clear_rgb.iter().all(|&c| c <= DARK_CLEAR);
+    // The projection's centre line stands 112 lines under the top of the frame.
+    let pitch = camera.0[0] as f32 * std::f32::consts::TAU / 4096.0;
+    let dip = pitch - (112.0 / camera.h().max(1) as f32).atan();
+    Some(2 * sides + usize::from(dark && dip.tan() >= LEAST_DIP))
+}
+
+/// Whether apron `at` is one with the ends and gaps ([`extend`] lays the sides
+/// first).
+fn with_ends(at: usize) -> bool {
+    at % 2 == 1
 }
 
 /// A ground crop's stamp with the apron it is drawn with: moves whenever
@@ -232,6 +386,12 @@ mod tests {
         hf
     }
 
+    /// A field camera at `pitch`, `H` 768, focused inside cell `(col, row)`.
+    fn looking(pitch: i32, col: i32, row: i32) -> RetailCamGlobals {
+        let at = |v: i32| -(v * 128 + 64);
+        RetailCamGlobals([pitch, 0, 0, 0, 0, 3686, at(col), 0, at(row), 768])
+    }
+
     fn block(x: std::ops::Range<i32>, z: std::ops::Range<i32>) -> Vec<Cell> {
         z.flat_map(|z| x.clone().map(move |x| (x, z))).collect()
     }
@@ -246,7 +406,7 @@ mod tests {
         extend(&mut hf);
         assert_eq!(hf.positions[..map.positions.len()], map.positions[..]);
         assert_eq!(hf.indices, map.indices, "the map's own list is untouched");
-        assert_eq!(hf.aprons.len(), 1);
+        assert_eq!(hf.aprons.len(), 2);
         assert_eq!(hf.aprons[0].bounds, [10, 0, 39, 19]);
         // Twenty-four cells west; east the same but for the rows that meet
         // the room five cells on.
@@ -254,7 +414,11 @@ mod tests {
         assert_eq!(hf.aprons[0].indices.len() / 6, 20 * n + 10 * 5 + 10 * n);
         assert_eq!(map.positions.len(), (open + 100) * 4);
         // Level with the line they leave by, and mirrored at the seam.
-        for (q, p) in hf.positions.as_chunks::<4>().0.iter().enumerate() {
+        let sides = hf.aprons[0].indices.as_chunks::<6>().0;
+        for (q, p) in (sides.iter())
+            .map(|i| i[0] as usize / 4)
+            .map(|q| (q, &hf.positions.as_chunks::<4>().0[q]))
+        {
             for v in p {
                 assert_eq!(v[1], ((v[2] / CELL) as i32 % 16) as f32);
             }
@@ -281,6 +445,49 @@ mod tests {
         assert_eq!(indices(&hf, 0, None).len(), own, "the whole map is drawn");
     }
 
+    /// Under a dark clear the ends, the notches and a one-cell gap are filled,
+    /// level with the ground they meet; an enclosed pit is not, and cells over
+    /// another piece draw only where the crop takes that piece away.
+    #[test]
+    fn the_ends_and_gaps_are_filled_and_a_pit_is_not() {
+        let mut cells = block(30..60, 20..40);
+        cells.retain(|&c| c != (35, 25) && !block(40..43, 30..32).contains(&c));
+        cells.retain(|&(x, z)| z > 21 || x > 50);
+        cells.extend(block(64..70, 20..30));
+        let map = grid(cells, |x, z| ((x * 3 + z * 5) % 16) as u8);
+        let mut hf = map.clone();
+        extend(&mut hf);
+        let all = &hf.aprons[1];
+        let at = |b: u32| {
+            let p = hf.positions[b as usize];
+            ((p[0] / CELL) as i32, (p[2] / CELL) as i32)
+        };
+        let drawn: HashSet<Cell> = all.indices.iter().step_by(6).map(|&b| at(b)).collect();
+        for c in [(35, 25), (30, 20), (45, 45), (45, 15), (10, 10), (62, 45)] {
+            assert!(drawn.contains(&c), "{c:?}");
+        }
+        assert!(!drawn.contains(&(41, 31)), "a pit keeps its bottom");
+        let over: HashSet<Cell> = all.over.iter().map(|&b| at(b)).collect();
+        assert_eq!(over, block(64..70, 20..30).into_iter().collect());
+        // One height a corner, the map's own where it has one.
+        let mut heights: HashMap<Cell, f32> = HashMap::new();
+        for p in hf.positions.iter().filter(|p| p[0] < 64.0 * CELL) {
+            let corner = ((p[0] / CELL) as i32, (p[2] / CELL) as i32);
+            assert_eq!(*heights.entry(corner).or_insert(p[1]), p[1], "{corner:?}");
+        }
+        let cells = |region: [i32; 4]| {
+            crate::field_view_window::view_cells(&legaia_engine_field::camera::FieldCullView {
+                focus_stored: [-45 * 128, -30 * 128],
+                attr_box: region.map(|v| v as _),
+                window: [-6, -6, 6, 6],
+            })
+        };
+        let own = all.indices.len();
+        assert_eq!(indices(&hf, 1, Some(&cells([30, 20, 90, 40]))).len(), own);
+        let cropped = indices(&hf, 1, Some(&cells([30, 20, 60, 40])));
+        assert_eq!(cropped.len(), own + 60 * 6);
+    }
+
     #[test]
     fn a_ragged_cave_is_not_open_ground() {
         // Passages five cells wide in a ring: large, and mostly empty inside.
@@ -299,11 +506,14 @@ mod tests {
         let mut hf = grid(cells, |_, _| 0);
         extend(&mut hf);
         let forest = [8, 8, 8];
-        let at = [45.0 * CELL, 3.0 * CELL];
-        assert_eq!(under(&hf, true, at, forest), Some(1));
+        let at = &looking(0x180, 45, 3);
+        assert_eq!(under(&hf, true, at, forest), Some(3));
+        assert_eq!(under(&hf, true, at, [168, 168, 176]), Some(2), "a sky");
+        let shallow = &looking(0xA0, 45, 3);
+        assert_eq!(under(&hf, true, shallow, forest), Some(2), "a horizon");
         assert_eq!(under(&hf, false, at, forest), None);
         assert_eq!(under(&hf, true, at, [0; 3]), None);
-        assert_eq!(under(&hf, true, [35.0 * CELL, 0.0], forest), None);
+        assert_eq!(under(&hf, true, &looking(0x180, 35, 0), forest), None);
         assert_eq!(stamp(0, None), 0);
         assert_ne!(stamp(5, Some(0)), stamp(5, Some(1)));
     }

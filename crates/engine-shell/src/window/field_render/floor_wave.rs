@@ -192,11 +192,10 @@ impl PlayWindowApp {
             return;
         };
         // Open ground past its piece of map, on a wide clean frame.
-        let g = &self.session.camera.globals.0;
         let apron = legaia_engine_scene::ground_apron::under(
             &src.hf,
             widened && !r.link_entries_active(),
-            [-g[6] as f32, -g[8] as f32],
+            &self.session.camera.globals,
             self.session.host.world.presentation.clear_rgb,
         );
         if cells.is_none() && apron.is_none() {

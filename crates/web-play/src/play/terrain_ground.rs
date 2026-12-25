@@ -267,11 +267,10 @@ impl LegaiaRuntime {
     fn ground_apron_now(&self) -> Option<usize> {
         let hf = self.field.as_ref()?.ground.as_ref()?;
         let s = self.scene_host.session()?;
-        let g = &s.camera.globals.0;
         legaia_engine_scene::ground_apron::under(
             hf,
             self.page_toggles.view_widen > 1.0 && !self.page_toggles.psx_render,
-            [-g[6] as f32, -g[8] as f32],
+            &s.camera.globals,
             s.host.world.presentation.clear_rgb,
         )
     }
