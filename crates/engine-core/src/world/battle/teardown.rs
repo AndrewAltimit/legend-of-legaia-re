@@ -330,6 +330,11 @@ impl World {
         // reset the latch so a subsequent direct `enter_battle` defaults back
         // to the field.
         self.mode = self.battle.return_mode;
+        // The pacer's step byte stays where this pass has it: neither the
+        // teardown nor the field init writes it (`World::open_on_battle_step`).
+        self.clock.carried_frame_step = (self.toggles.battle_sm_frame_cadence
+            && matches!(self.mode, SceneMode::Field | SceneMode::WorldMap))
+        .then(|| self.battle_frame_step());
         self.battle.return_mode = SceneMode::Field;
         // Reset step tracking so the post-battle position doesn't count as a
         // step on the next field tick.

@@ -2791,6 +2791,30 @@ impl World {
         (state, if band { self.casting.module_phase } else { 0 })
     }
 
+    /// Count the signal's own pass under the end state it left. The step was
+    /// taken on the action SM's half of the pass, ahead of the sequencer that
+    /// names the end (`jal 0x8004E568` at `0x800470E4`), so it was counted
+    /// under the band before it and every step of the end came a pass late:
+    /// a wipe's loss screen held step `4` a pass past the recording's `3`.
+    /// A harness seat.
+    pub(in crate::world) fn rekey_step_track_on_end(&mut self) {
+        let key = self.step_track_key();
+        let taken = self.battle.pending_frame_step.is_some();
+        let Some(track) = self.battle.retail_step_track.as_mut() else {
+            return;
+        };
+        let want = if taken {
+            track.rekey_last(key.0, key.1)
+        } else {
+            track.next_step(key.0, key.1)
+        };
+        if let Some(want) = want {
+            self.battle.pending_frame_step = Some(want);
+            self.battle.pending_frame_cost = track.last_cost();
+            self.battle.pending_frame_step_from = self.battle_frame_id();
+        }
+    }
+
     /// A film's retail step for the frame the next pass opens
     /// ([`legaia_engine_battle_loop::frame_clock::RetailStepTrack`]), the
     /// step that pass drains by and the frame it spans. It goes in as the

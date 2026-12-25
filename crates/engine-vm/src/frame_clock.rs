@@ -77,6 +77,9 @@ pub struct FrameClock {
     /// The step the last game frame resolved at its end, installed as
     /// [`Self::frame_step`] when the next one opens.
     pub next_frame_step: Option<u8>,
+    /// The step a finished battle's last frame ran at, for the first field
+    /// frame behind it (`World::open_on_battle_step`).
+    pub carried_frame_step: Option<u8>,
     /// Set to request that the next per-frame mode handler skip its frame.
     ///
     /// Retail's frame-begin pass `FUN_8001698C` returns `1` when `gp+0x3D8`
@@ -202,6 +205,7 @@ impl FrameClock {
             frame_cost: None,
             pass_wait: None,
             next_frame_step: None,
+            carried_frame_step: None,
             frame_begin_skip: false,
             frame_step_telemetry: crate::actor_tick::FrameStepTelemetry::new(),
             actor_vsync_accum: 0,

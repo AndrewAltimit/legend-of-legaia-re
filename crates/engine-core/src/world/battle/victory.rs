@@ -184,6 +184,7 @@ impl World {
             }
         }
         self.battle.victory = Some(seq);
+        self.rekey_step_track_on_end();
         // The annihilated arm's opening pass runs on past the hold's add to
         // the bark gate (`0x8004F9DC..0x8004F9F8`, then `0x8004F9FC`), so a
         // wipe whose drive word is already clear barks on its results frame,

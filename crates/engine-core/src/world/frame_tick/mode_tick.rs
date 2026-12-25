@@ -531,6 +531,7 @@ impl World {
             // opens on the step the one before resolved
             // (`FrameClock::open_costed_game_frame`).
             self.price_field_frame();
+            self.open_on_battle_step();
             if let Some(seat) = self.seated_frame {
                 self.clock.frame_step = seat.step;
                 self.clock.next_frame_step = None;

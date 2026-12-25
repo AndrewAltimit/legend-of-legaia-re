@@ -291,6 +291,7 @@ impl SceneHost {
             });
         // A capture's frame-time ring is that scene's load history.
         self.world.clock.clear_frame_cost();
+        self.world.clock.carried_frame_step = None;
         self.world.clock.frame_step = if legaia_engine_scene::scene::is_world_map_scene(name) {
             WORLD_MAP_MEASURED_FRAME_STEP
         } else {

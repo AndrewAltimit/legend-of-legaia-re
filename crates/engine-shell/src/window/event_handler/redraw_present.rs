@@ -1865,7 +1865,13 @@ impl PlayWindowApp {
                 seq.map_or_else(|| "-".to_string(), |s| format!("{:?}", s.cause)),
                 seq.and_then(|s| s.pose_id).map_or(-1, i32::from),
                 seq.map_or(-1, |s| s.pose_actor as i32),
-                w.battle.pass_step(),
+                // The field's own step once the fight is left, as the
+                // recording's column reads the one global throughout.
+                if state == 0xE9 {
+                    w.clock.frame_step
+                } else {
+                    w.battle.pass_step()
+                },
                 w.rng_state,
                 w.audio.current_bgm.map_or(-1, i32::from),
                 bgm_starts
