@@ -98,7 +98,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
 
   /* Retail GTE NCLIP winding rejection for the assembled scene pass: `mode`
    * is the native renderer's `set_backface_cull` word (0 = both sides,
-   * 2 = reject the retail back faces). The play page stages it from the
+   * 1 = reject the retail front faces, for a mirrored draw, 2 = reject the
+   * retail back faces). The play page stages it from the
    * shared `camera_view::nclip_cull_mode` kernel; every other page leaves
    * it at 0. */
   /* Stage one renderAssembled placement's NCLIP word (`p.nclip`, the frame's
@@ -134,6 +135,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   setPrimNear(params) {
     this.primNear = (params && params.length === 4)
       ? [+params[0], +params[1], +params[2], +params[3]] : [0, 0, 0, 0];
+  }
+
+  /* The stage's width in stage pixels for a `w` x `h` view (`u_gte_sat.w`,
+   * the kernel's `prim_near_reject::psx_stage_width`): the 240-line display at
+   * the view's ratio when that is wider than 4:3, `0` for the screen's own 320.
+   * PSX mode has it on the native target alone (`psxWideStage`). A clean frame
+   * draws no corner on it, but measures the polygon-size limit's spans with it:
+   * against 320 a sheet of mist beside the lens read half as wide as it is and
+   * was drawn over the picture. `viewStage` is false in VR, whose eyes are not
+   * the stage. */
+  _stageWidth(w, h) {
+    if (this.psxMode || !this.viewStage) return this.psxWideStage || 0;
+    return h > 0 && w * 3 > h * 4 ? (240 * w) / h : 0;
   }
 
   /* The GTE's register limits for the assembled scene pass under PSX mode:

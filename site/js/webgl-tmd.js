@@ -736,6 +736,8 @@ class TmdRenderer {
     this.gteSat = [0, 0, 0, 0];
     /* A widened PSX stage's width (PlayView._psxWideStage), 0 for 4:3. */
     this.psxWideStage = 0;
+    /* Whether the canvas is the game's own view (false in VR). */
+    this.viewStage = true;
     /* The single-mesh path's link order (the dance hall's frame, as the
      * native window's prim_link_order for SceneMode::Dance): under PSX mode
      * and an engine view-projection each primitive takes its corners' mean
@@ -1530,7 +1532,7 @@ class TmdRenderer {
      * and on a page that never stages one). The orbit framing has no GTE. */
     if (this.locGteSat) {
       const g = this.mvpOverride && this.gteSat ? this.gteSat : null;
-      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, this._singleLinkTotal, this.psxWideStage || 0);
+      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, this._singleLinkTotal, this._stageWidth(w, h));
     }
     if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     /* Nor does it NCLIP-reject: `u_nclip_cull` is a scene-pass word too

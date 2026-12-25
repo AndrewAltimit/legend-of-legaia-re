@@ -1205,6 +1205,7 @@ void main() {
         const psx = this.psxRender && !skipDraw && !this._movieCovers() && !(this.vr && this.vr.isActive());
         /* A widened view's stage width, for the renderer's native rules. */
         this.renderer.psxWideStage = psx ? this._psxWideStage() : 0;
+        this.renderer.viewStage = !(this.vr && this.vr.isActive());
         /* The display width follows the game (the slot machine's 640-wide
          * mode), so the canvas is re-shaped on the frame it changes. */
         if (this.psxRender && typeof this.rt.play_screen_display_width === 'function'

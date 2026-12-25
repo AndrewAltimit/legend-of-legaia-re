@@ -1297,9 +1297,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The GTE's register limits (off unless the play page staged them). */
     /* Its third word: the frame's primitive count when it draws by entry. */
     const linkTotal = this._linkFrame(placements);
-    /* Its fourth: a widened PSX stage's width (`psxWideStage`, 0 for 4:3). */
+    /* Its fourth: a widened stage's width (`_stageWidth`, 0 for 4:3). */
     if (this.locGteSat) {
-      gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, this.psxWideStage || 0);
+      gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, this._stageWidth(w, h));
     }
     /* The frame's GTE draw camera (`setGteCamera`): its focus and eye words,
      * and each draw below its whole-register clip matrix (`_stageGteDraw`). */

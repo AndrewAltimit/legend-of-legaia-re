@@ -410,8 +410,8 @@ uniform vec4 u_psx;
 uniform vec4 u_gte_sat;
 
 /* The stage's width in stage pixels (engine-render's psx_stage_w):
- * u_gte_sat.w, the frame's own width when PSX mode draws a widened view on
- * the native 240-line canvas (PlayView._psxWideStage), or the PSX screen's
+ * u_gte_sat.w, the 240-line display at a widened view's ratio
+ * (TmdRenderer._stageWidth), or the PSX screen's
  * 320 where that is 0. The snap, the native pixel centre and the corners the fragment
  * stage rebuilds its UVs and colours from all step on this grid; the GTE's
  * own arithmetic stays on the 320-wide screen it projects onto. */
@@ -2563,13 +2563,16 @@ void main() {
     if (v_far_bucket < 3.5) far_bucket_depth = 1.0 - 1.0e-6;
   }
   /* A sky copy's layer (2 the nearest, 6 the farthest: engine-render's
-   * pin_to_far_bucket_layer and FAR_BUCKET_LAYER_DEPTHS). Of two panels of
+   * pin_to_far_bucket_layer and FAR_BUCKET_LAYER_DEPTHS). The scene's log
+   * depth ends near 0.83 (w = 2^20) and the far-bucket ground starts at
+   * 0.999; the layers share the room between, as natively. Of two panels of
    * one layer the nearer stands in front, by less than a step between layers
    * at any distance: a ground copy just under the lens stays behind the
-   * scene. */
+   * scene. The bands are wide because 24 bits have to tell two panels a few
+   * units apart at a sky's distance. */
   else if (u_far_slice > 1) {
-    float layer = 8.0e-5 - 1.5e-5 * float(u_far_slice - 2);
-    far_bucket_depth = 1.0 - layer - 1.0e-2 / (max(depth_w(), 0.0) + 700.0);
+    float w = max(depth_w(), 0.0);
+    far_bucket_depth = 0.9 + 0.015 * float(u_far_slice - 2) + 0.012 * w / (w + 1.0e4);
   }
   gl_FragDepth = far_bucket_depth;
   /* Facet normal for the dynamic light, taken before any discard so the
@@ -2588,6 +2591,9 @@ void main() {
    * encodes - so the rejected half is gl_FrontFacing. */
   if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()
       && !gt4HalfEdgeOn(tsb)) discard;
+  /* Word 1 keeps the other side: a mirrored sky copy, whose reflection turned
+   * every winding round (render-kernels sky_fill::reflected_nclip). */
+  if (u_nclip_cull == 1 && !frontFacing()) discard;
   if (u_semi_pass != 1 && foldedCellCovered(primHostPoint())) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so

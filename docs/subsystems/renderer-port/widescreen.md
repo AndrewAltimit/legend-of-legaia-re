@@ -128,6 +128,12 @@ the screen primitives' native centre and the flipped scene pass of the
 320 x 240 canvas. Its pillarbox draws bars over a full-width frame, so it
 has no inset stage.
 
+A clean frame draws nothing on that grid, but its test for sheets past the
+polygon-size limit measures spans in stage pixels, so it takes the stage's
+width too, on both hosts (`psx_stage_width`, the page's
+`TmdRenderer._stageWidth`). Measured against `320`, a sheet of `dohaty`'s mist
+beside the lens read half as wide as it is and covered the picture in blocks.
+
 **Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
 only decides what is drawn widens with the view; one that feeds game state,
 rand order or the frame-cost model keeps its 4:3 answer. The draw culls take
