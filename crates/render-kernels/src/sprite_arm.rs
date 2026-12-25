@@ -53,6 +53,13 @@ pub struct ColourWord {
     /// sixteen-way quad leaf `FUN_80045BB4` makes no such test
     /// ([`Self::links_at_far_corner`]).
     pub far_corner: bool,
+    /// Mode bit `0x40` (word bit `0x40000000`): the gouraud-textured quad
+    /// leaves (`0x80045584`, `0x80045988`) run the off-screen test
+    /// `FUN_80044798` and drop a quad with every corner past one edge, as the
+    /// triangle leaves do under any word. No pixel shows it, but the dropped
+    /// packet costs the GPU nothing and leaves the draw mode alone: Scale
+    /// Lizard's rocks draw under `0x48000000`.
+    pub quads_off_screen: bool,
 }
 
 impl ColourWord {
@@ -93,6 +100,7 @@ impl ColourWord {
             split_quads: mode & 0x20 != 0,
             double_sided: mode & 0x08 != 0,
             far_corner: mode & 0x10 != 0,
+            quads_off_screen: mode & 0x40 != 0,
         }
     }
 
@@ -315,6 +323,7 @@ mod tests {
             split_quads: false,
             double_sided: false,
             far_corner: false,
+            quads_off_screen: false,
         };
         assert_eq!(c.cue([0x80, 0x40, 0xFF]), [0x40, 0x20, 0x7F]);
     }
@@ -330,6 +339,16 @@ mod tests {
         let plain = ColourWord::from_words(0x0020_2020, 0x1000);
         assert_eq!(plain.ir0, 0x1000);
         assert_eq!(plain.cue([0x80, 0x10, 0x20]), [0x20, 0x20, 0x20]);
+    }
+
+    /// Scale Lizard's rock word turns the quads' off-screen test on; a
+    /// kind-19 quad under Kemaro's floor word runs it too, a bare double-sided
+    /// word does not.
+    #[test]
+    fn the_0x40_bit_turns_the_quads_off_screen_test_on() {
+        let on = |w: u32| ColourWord::from_words(w, 0).quads_off_screen;
+        assert!(on(0x4800_0000) && on(0x6800_0000));
+        assert!(!on(0x0800_0000) && !on(0x877F_7F7F));
     }
 
     /// The raise is the dispatcher's: a node the model draw hands to a table

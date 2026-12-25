@@ -213,6 +213,13 @@ impl DrawModeWalk {
 /// bytes, `0x80048E60..0x80048E80`).
 const GHOST_ENTRIES_DEEPER: i32 = 20;
 
+/// The entries a node's or part's table base stands past the frame's: ten
+/// nearer under `+0x10 & 0x80800000` (`0x28` bytes, `FUN_8001ADA4` at
+/// `0x8001B204..0x8001B21C`).
+const fn near_entries(near_buckets: bool) -> i32 {
+    if near_buckets { -10 } else { 0 }
+}
+
 /// An eye-space point as `RTPS` leaves it: the screen pair and `SZ`.
 fn eye_corner(h: u16, e: [i32; 3]) -> (i32, i32, i32) {
     let sz = e[2].clamp(0, 0xFFFF);
@@ -437,7 +444,7 @@ pub fn frame_draw_modes(
         };
         walk.begin(PageDraw {
             rank,
-            deeper: 0,
+            deeper: near_entries(p.draw.near_buckets),
             far_corner: p.far_corner,
             abr: p.draw.colour.abr,
             replaces: p.draw.object_effect_kind != 0,
@@ -456,7 +463,7 @@ pub fn frame_draw_modes(
                 .into_iter()
                 .map(|e| eye_corner(place.gte_h(), e.map(|c| c as i32)))
                 .collect();
-            link_object(o, &corners, faces, false, walk);
+            link_object(o, &corners, faces, p.draw.colour.quads_off_screen, walk);
         }
     }
     for n in fx.kind4.into_iter().chain(fx.shadows) {
@@ -467,6 +474,7 @@ pub fn frame_draw_modes(
             rank: n
                 .seat
                 .map_or(rank, |i| battle_body_link_rank(i, BodyLink::Shadow)),
+            deeper: near_entries(n.near_buckets),
             far_corner: n.far_corner,
             ..Default::default()
         });
@@ -536,6 +544,22 @@ mod tests {
         w.link(0, 70 * 16, 0);
         assert_eq!(w.mode_before(51, 0), Some(2));
         assert_eq!(w.mode_before(71, 0), None);
+    }
+
+    /// A near-linked part (`+0x10 & 0x80800000`) stands ten entries nearer,
+    /// so its page is not in the register for a primitive on its mean's entry.
+    #[test]
+    fn a_near_linked_part_stands_ten_entries_nearer() {
+        let mut w = DrawModeWalk::default();
+        w.clear();
+        w.begin(PageDraw {
+            deeper: near_entries(true),
+            ..PageDraw::of_word(9, 0x8100_0000)
+        });
+        w.link(30 * 4, 0, 0);
+        assert_eq!(w.mode_before(20, 0), Some(1));
+        assert_eq!(w.mode_before(21, 0), None);
+        assert_eq!(near_entries(false), 0);
     }
 
     /// An untextured primitive takes the packet its own draw links next on

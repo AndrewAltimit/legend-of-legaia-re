@@ -140,9 +140,16 @@ The seated films hold no missing element. What differed was a few pixels a frame
 
 The first two and the last are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
 
-What is left has these causes, none corrected:
+`s86`, `s94`, `s99`, `s9C`, `sA0`, `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake` are identical to retail on every compared frame. The last two needed an untextured face to [carry the mode of the packet before it](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body). What is left is one or two drawn frames a film, each held for several vsyncs, none corrected:
 
-- `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake`: an untextured `G4` of a fading body drawn right after a subtracting ray blends in the ray's mode, and the port gives it the body's ([carried draw mode](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body)).
-- `noaru_songi_genocidal_cannon` and its `__B3` sibling: one pixel at `(175, 53)` or `(165, 68)` on a few frames, one blue step up. Undetermined.
-- `noa_triple_lizard`: the edge pixels of a weapon trail's bands, which draw as screen primitives and do not follow the emulator's walk.
-- `tunnelc_xain_strike__5C`: the recording kept no RAM image at its cast begin. Its sibling film that did is identical on every frame.
+| Film | Compared frames | Largest difference |
+|---|---:|---|
+| `s95` | 2 of 1184 | 288 pixels, one colour step |
+| `s9F` | 4 of 1425 | 4 pixels |
+| `noaru_songi_genocidal_cannon` | 5 of 1203 | 118 pixels |
+| `noaru_songi_pre_genocidal_cannon__B3` | 6 of 1234 | 118 pixels |
+| `jou_noa_triple_lizard_open` | 4 of 503 | 5 pixels, on the edge of a weapon trail's bands |
+
+Their causes are undetermined, but for the last: those bands draw as screen primitives and do not follow the emulator's walk. Grade `capture`.
+
+`tunnelc_xain_strike__5C` is the recording's own case: it kept no RAM image at its cast begin. Its sibling film that did is identical on every frame.

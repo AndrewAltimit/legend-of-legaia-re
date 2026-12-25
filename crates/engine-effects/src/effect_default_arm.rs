@@ -1669,6 +1669,7 @@ fn build_disc_mesh(
         split_quads: false,
         double_sided: flag_word & 0x0800_0000 != 0,
         far_corner: flag_word & 0x1000_0000 != 0,
+        quads_off_screen: flag_word & 0x4000_0000 != 0,
     };
     vram_mesh(&decode(&b), 0x1000, &colour)
 }

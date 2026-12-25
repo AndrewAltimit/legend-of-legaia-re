@@ -178,7 +178,7 @@ That is the mode of the body's own packets, and the register can hold another by
 
 So while such a body's colour word blends, `engine-scene-host::draw_mode_walk` walks the frame's textured links in table order and names the mode ahead of each untextured primitive (`BattleState::body_draw_modes`). Both hosts write it into the half's blend words after the colour word's (`battle_draws::carry_body_draw_modes`), since the word's ABR reaches a textured page and never an untextured packet. A body under the table renderer or its clip keeps one mode, and so does the clean picture, whose census runs no retail walk. Grade `capture`: the film reads pixel-identical with the walk.
 
-One frame of `map03_scale_lizard_earthquake` still differs, by 49 pixels: the walk puts an adding ray on the `G4`'s own table entry where retail draws it elsewhere.
+The walk has to drop what retail drops. Scale Lizard's rocks draw under the word `0x48000000`, whose `0x40` byte turns the quad leaves' off-screen test on (`ColourWord::quads_off_screen`), so a rock quad wholly above the screen is never linked and leaves no mode behind. A node drawn near (`+0x10 & 0x80800000`) stands ten entries nearer in the walk, as in the table (`0x8001B204..0x8001B21C`). With both, `map03_scale_lizard_earthquake` and `geremi_kabuki_rat_steal` are identical to retail on every compared frame.
 
 Songi, Tetsu, the Ogres, Spoon, Jette and Cort carry untextured groups (`4` to `20` triangles each), and so does a party form. The grey `G4`s that retail draws under the near-camera pass beside a faded Kabuki Rat are the rat's own (monster `107`, two quads). A header walk skips a body with no untextured group, and a body with one costs a `20`-triangle build a frame (about `35` µs for Songi).
 

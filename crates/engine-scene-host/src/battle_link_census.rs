@@ -1429,7 +1429,8 @@ fn count_effects(
         n += if p.draw.colour.split_quads {
             count_split_mesh(mesh, &m, faces, units, scratch)
         } else {
-            count_mesh(mesh, &m, faces, false, units, scratch)
+            let off = p.draw.colour.quads_off_screen;
+            count_mesh(mesh, &m, faces, off, units, scratch)
         };
     }
     for e in &fx.effect_models {
