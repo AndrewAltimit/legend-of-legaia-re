@@ -992,6 +992,14 @@ impl WalkFilm {
                     .as_deref()
                     .is_some_and(|ram| crate::audio_sweep::seat_sounding_score(session, ram));
                 eprintln!("walk wav: score seated on the state's position: {seated}");
+                // The voice clips and jingles are read off the disc as the
+                // window reads them: without a source every one is silent.
+                let files = std::env::var_os("LEGAIA_DISC_BIN")
+                    .zip(session.bgm.as_mut())
+                    .map_or(0, |(disc, bgm)| {
+                        bgm.set_xa_lazy_source(std::path::Path::new(&disc))
+                    });
+                eprintln!("walk wav: {files} XA files on the disc");
                 let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
                 let bytes = self.ticks as u32 * (44_100 / 60) * 4;
                 f.write_all(b"RIFF")?;

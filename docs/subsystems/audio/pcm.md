@@ -229,7 +229,9 @@ Each film gives five figures:
 
 A fight or a minigame plays by its own random draws once a button is pressed. Its cue times part from the recording's, so its Within is low while its level still agrees. Read Within on the field films and Level on the others.
 
-The `opening` film holds the same sounds as its recording at the same levels, but the engine reaches the first scene change about `2.5` s sooner and the second about `5` s sooner. Mednafen's drive and frame times are longer there than the model's, so its Within falls after the first minute.
+A film that plays through scene loads carries `follow` at the end of its line: retail reads the disc for seconds there and the engine does not, so each second is searched about the lag of the last one that fitted. `opening` is that film. The engine is `2.4` s ahead of mednafen past its first scene change and `5.4` s past its second, and past each load the two mixes agree again; the seconds that miss lie in the two changes' fades. `--verbose` prints the lag of every second.
+
+A field film reads its voice clips and jingles off the disc (`LEGAIA_DISC_BIN`), as the window does.
 
 A cue that takes a voice still sounding cuts it within one sample, and a loud one pops. Retail's recordings hold the same pops, some larger than any the engine makes, so a jump in the waveform is a fault only where retail's cue at that instant has none.
 

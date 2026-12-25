@@ -2,7 +2,8 @@
 #
 #   name, state, seconds, how the engine side plays (film: the walk film's session, child: the still's
 #   child with a pad script), the pad (`A-B:BTN` in vsyncs of the recording, B exclusive, or
-#   `BTN@FROM+EVERY` for a tap of three vsyncs)
+#   `BTN@FROM+EVERY` for a tap of three vsyncs). A `follow` at the end marks a film that plays through
+#   scene loads: the lag of each second is searched about the last one that fitted
 #
 # Record one with scripts/mednafen/play-record.py. See docs/subsystems/audio/pcm.md, "Played sound".
 house_in door_warp_rim_elm_to_mei_house 30 film 5-120:UP
@@ -25,7 +26,7 @@ baka minigame_baka_fighter 60 child CROSS@60+30
 dome minigame_muscle_dome 90 child CROSS@60+40
 # The New Game scene from its first shot, the pause menu's screens, a level-up's banner, the ending's
 # banner scene, and the whole credits: their theme loops at 195 s, so the film holds three loop points.
-opening new_game_cutscene_intro_a 180 film 1-2:L2
+opening new_game_cutscene_intro_a 180 film 1-2:L2 follow
 menu_options menu_options_town 40 film 60-64:DOWN,100-104:RIGHT,140-144:RIGHT,180-184:LEFT,220-224:DOWN,260-264:RIGHT,320-324:CIRCLE,380-384:CIRCLE,440-444:CIRCLE,500-520:UP
 menu_equip menu_equipment_town 40 film 60-64:CROSS,110-114:CROSS,160-164:DOWN,210-214:CROSS,260-264:CROSS,310-314:CIRCLE,360-364:CIRCLE,410-414:CIRCLE,460-464:CIRCLE
 levelup_banner noa_levelup_banner 60 child CROSS@200+60
