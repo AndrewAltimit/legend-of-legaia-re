@@ -21186,3 +21186,14 @@ expected_game_mode = 0x15
 expected_active_scene = "deroa"
 ram_poked = ["party HP at round prompts", "living monsters' HP cut to a fifth of its maximum at every round prompt"]
 topics = ["battle", "enemy cast", "Spoon $2", "White Shield", "deroa", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "chitei2_cort_shielded_pre_party_cast"
+film_only = "Starts a film; no still is scored from it."
+backup_fingerprint = "0c3eeb9b5d4ce70e65f46bf2df9e1848c83e58b5a22d4c4d588bbb96d3e8dd4d"
+description = "chitei2 battle: Cort (seat 3, monster id 180) stands behind his Mystic Shield at full HP and Gala (seat 2) is about to cast a summon. RETAIL disc, probe-poked: battle_chitei2_cort_guilty_cross_mid_cast played forward on PCSX-Redux to the party's next turn, where autorun_cast_sequence.lua rewrote the queued action to spell 0x8D (Mushura) on all monsters at magic level 5; saved one vsync past that write."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "chitei2"
+ram_poked = ["Gala's queued action: category 2, spell 0x8D, target 9", "Gala's spell list and spell level"]
+topics = ["battle", "party cast", "Cort", "Mystic Shield", "chitei2", "pre-cast"]
