@@ -1,12 +1,12 @@
 //! The render dispatcher's on-screen probe `FUN_8001B73C` off the disc
-//! against `field_frame_cost::actor_box_on_screen`, over random field cameras
+//! against `field_frame_cost::actor_box_probe`, over random field cameras
 //! (`FieldGteView::from_globals`, loaded into the GTE as `RT` / `TR` / `H` /
 //! `OFX` / `OFY`), actor origins around the focus and in front of and behind
-//! the eye, and cull radii `0..=40` with a few negative ones. Compared: the
+//! the eye, and cull radii `0..=40` with a few negative ones and a spawned part's `0x7F`. Compared: the
 //! probe's verdict.
 
 use crate::common::{Rng, scus_cpu};
-use legaia_engine_core::world::field_frame_cost::actor_box_on_screen;
+use legaia_engine_core::world::field_frame_cost::actor_box_probe;
 use legaia_render_kernels::gte::{FIELD_OFX, FieldGteView};
 use psx_retail_exec::{Stop, V0};
 
@@ -71,6 +71,9 @@ fn the_onscreen_probe_matches_retail() {
         ];
         let r: i16 = if rng.below(16) == 0 {
             -(rng.below(4) as i16)
+        } else if rng.below(8) == 0 {
+            // What `FUN_80021B04` writes on a part it spawns.
+            0x7F
         } else {
             rng.below(41) as i16
         };
@@ -80,7 +83,7 @@ fn the_onscreen_probe_matches_retail() {
         cpu.mem.wr16(ACTOR + 0x58, r as u16);
         assert_eq!(cpu.call(PROBE, &[ACTOR]), Stop::Returned);
         let retail = cpu.regs.r[V0] != 0;
-        let port = actor_box_on_screen(&gte, at, r);
+        let (port, _) = actor_box_probe(&gte, at, r);
         assert_eq!(
             port, retail,
             "actor {at:?} radius {r} camera {angles:?} {eye:?} {focus:?} h {h}"

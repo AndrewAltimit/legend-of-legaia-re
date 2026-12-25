@@ -501,23 +501,7 @@ pub fn walker_near_rejected(depth: i32, posed: bool, near_exempt: bool) -> bool 
     !near_exempt && depth < if posed { 0xA1 } else { 0xA0 }
 }
 
-/// The render dispatcher's on-screen probe `FUN_8001B73C` for an actor at
-/// `[x, y, z]` with cull radius `r` (`+0x58`): with `h = (r + 1) * 64`, the
-/// eight corners of the box `h` either side of its origin in X and Z, from
-/// `y` up to `y - 2h`, and the point `h` above the box's top centre (four
-/// `RTPT`s, the last re-projecting the third's three points), each in 16-bit
-/// stack words; on screen when any lands at `0..320` across (an unsigned
-/// test) and `0..=240` down.
-// PORT: FUN_8001B73C
-pub fn actor_box_on_screen(
-    g: &legaia_render_kernels::gte::FieldGteView,
-    at: [i16; 3],
-    r: i16,
-) -> bool {
-    actor_box_points(g, at, r).any(|p| p.is_none())
-}
-
-/// [`actor_box_on_screen`]'s points in the probe's own order, each its miss
+/// [`actor_box_probe`]'s points in the probe's own order, each its miss
 /// and `None` the one on screen, where the probe leaves.
 // PORT: FUN_8001B73C
 fn actor_box_points(
@@ -556,8 +540,17 @@ fn actor_box_points(
     })
 }
 
-/// [`actor_box_on_screen`]'s verdict and what the call costs
+/// The render dispatcher's on-screen probe `FUN_8001B73C` for an actor at
+/// `[x, y, z]` with cull radius `r` (`+0x58`): with `h = (r + 1) * 64`, the
+/// eight corners of the box `h` either side of its origin in X and Z, from
+/// `y` up to `y - 2h`, and the point `h` above the box's top centre (four
+/// `RTPT`s, the last re-projecting the third's three points), each in 16-bit
+/// stack words; on screen when any lands at `0..320` across (an unsigned
+/// test) and `0..=240` down.
+///
+/// The verdict, and what the call costs
 /// ([`super::field_frame_units::onscreen_probe_cycles`]).
+// PORT: FUN_8001B73C
 pub fn actor_box_probe(
     g: &legaia_render_kernels::gte::FieldGteView,
     at: [i16; 3],
