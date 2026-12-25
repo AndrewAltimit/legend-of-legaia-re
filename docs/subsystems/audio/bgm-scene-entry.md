@@ -166,6 +166,12 @@ own branch (`0x801D6B30..0x801D6B80`):
    loads from its head. A start that the entry script's install slice issues on the return loads
    here too ([the install slice](bgm-swap.md#a-door-keeps-its-music-only-behind-sub-op-6)).
 
+A fight under sound set `-1` ran on the field's own source, which the return word does not close,
+so its score plays on through the load. The poller runs behind the entry script's install slice
+and reads its last word alone: `korb3`'s slice starts `2062` and then parks, nothing is loaded, and
+Gaza's theme sounds until the field's first frame. The port drops the starts ahead of an
+install slice's last one on a held return (`keep_last_start`).
+
 The length of the load depends on the scene, so the offsets change from fight to fight and the
 order does not ([two measured returns](case-notes.md#battle-returns)).
 

@@ -1538,15 +1538,15 @@ Filmed plain, every film of each set, one build on the same recordings (image me
 
 | Set | Films | Fitted | Grounded | Identical frames | Past `.01` |
 |---|---:|---:|---:|---|---|
-| Party arts | `71` | `.9804` | `.9924` | `6281` against `4818` | `23` up, `5` down |
+| Party arts | `71` | `.9804` | `.9937` | `17395` against `12704` | `23` up, `3` down |
 | Monster strikes | `170` | `.9922` | `.9961` | `1602` against `1509` | `17` up, `1` down |
 | Enemy casts | `163` | `.9832` | `.9867` | `18679` against `17517` | `23` up, `8` down |
 | Item uses | `25` | `.9611` | `.9688` | `1495` against `1183` | `6` up |
 | Seru casts | `29` | `.9931` | `.9931` | `13031` against `13013` | none |
 
-The table was filmed with the opening blank's score left out. With it charged, Tough Love reads `1.0000` for `.9598` and no other arts film moves, so four arts films fall and the arts mean is `.9930`.
+The arts row is filmed with the opening blank's score charged, as the table prices it, over `21098` frame pairs; three films fall: Rolling Combo, Maximum Blow and Side Kick. The other rows were filmed with that score left out. Without it Tough Love reads `.9598` for `1.0000`.
 
-Of the films, `118` gain identical frames and `29` lose some. The films that fall are in [their own table](#films-that-fall-with-the-table).
+The films that fall are in [their own table](#films-that-fall-with-the-table).
 
 The battle-end films split. The two `garmel` ends read `.997` against `.986`, the three `gimard`
 ends `1.000` against `.992` and the ropeway kill `.995` for both, and `gaza2_s81_kill` falls to
