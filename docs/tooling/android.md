@@ -212,6 +212,7 @@ town, the world map, three fights and a summon.
 scripts/android/phone.py run scripts/android/suites/starter.toml
 scripts/android/phone.py --out DIR --case summon run SUITE.toml
 scripts/android/phone.py compare SUITE.toml    # desktop and phone, picture by picture
+scripts/android/phone.py compare DIR DIR       # two results folders made earlier
 scripts/android/phone.py record 20 film.mp4    # Android's own screen recorder
 ```
 

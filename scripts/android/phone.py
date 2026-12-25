@@ -11,6 +11,7 @@
     phone.py -s SERIAL run SUITE.toml   run a suite, write a results folder
     phone.py -s SERIAL record 20 a.mp4  film the screen
     phone.py -s SERIAL compare SUITE.toml   the suite here and there, compared
+    phone.py compare DIR DIR            two results folders, compared
     phone.py -s SERIAL stop             end the app
     phone.py --desktop run SUITE.toml   the same on a desktop game
 
@@ -31,6 +32,7 @@ import os
 import pathlib
 import re
 import shlex
+import signal
 import socket
 import subprocess
 import sys
@@ -46,6 +48,7 @@ from e2e import decode_png  # noqa: E402
 PACKAGE = "org.legaiaengine.app.test"
 ACTIVITY = f"{PACKAGE}/legaia.android.MainActivity"
 SOCKET = f"{PACKAGE}.control"
+MARKER = b"legaia-test-control-server"
 ENGINE = HERE.parents[1] / "target/dev-fast/legaia-engine"
 
 PAIR_HELP = """\
@@ -318,8 +321,9 @@ class Desktop:
 
     def start(self, wait=180):
         if not self.running:
-            if not pathlib.Path(self.engine).is_file():
-                raise Failed(f"no {self.engine}: cargo build -p legaia-engine-shell "
+            engine = pathlib.Path(self.engine)
+            if not engine.is_file() or MARKER not in engine.read_bytes():
+                raise Failed(f"{engine} is not a build with the server: cargo build -p legaia-engine-shell "
                              "--features test-control --profile dev-fast")
             if not self.disc:
                 raise Failed("LEGAIA_DISC_BIN names no disc")
@@ -437,8 +441,8 @@ def difference_picture(a, b):
 
 # --- Suites ------------------------------------------------------------------
 #
-# A suite is a TOML file: `[options]` set before every case, and `[[case]]`
-# tables with a `name` and `steps`. A step is one of
+# A suite is a TOML file: `[options]` and `[toggles]` set before every case,
+# and `[[case]]` tables with a `name` and `steps`. A step is one of
 #
 #   { cmd = "scene", label = "town01" }        any command and its arguments
 #     .. expect = { "battle.prompt" = true }   its answer's fields
@@ -568,6 +572,8 @@ class Runner:
                 self.c.ask("resume")
                 for name, value in suite.get("options", {}).items():
                     self.c.ask("option", name=name, value=str(value))
+                for name, on in suite.get("toggles", {}).items():
+                    self.c.ask("toggle", name=name, on=on)
                 for step in case["steps"]:
                     self.step(case["name"], step)
             except Failed as e:
@@ -598,7 +604,14 @@ def compare(a, b, out, limit):
         if not q.is_file():
             continue
         pa, pb = Picture(p.read_bytes()), Picture(q.read_bytes())
-        sa, sb = (json.loads(x.with_suffix(".json").read_text())["state"] for x in (p, q))
+        ja, jb = (json.loads(x.with_suffix(".json").read_text()) for x in (p, q))
+        sa, sb = ja["state"], jb["state"]
+        if ja["source"] == "presented" and (pa.w, pa.h) != (pb.w, pb.h):
+            # Two screens of two shapes; the off-screen shots are the ones to compare.
+            rows.append({"name": p.stem, "ok": True, "compared": False,
+                         "sizes": [[pa.w, pa.h], [pb.w, pb.h]]})
+            print(f"  --   {p.stem}: not compared, the screens differ in size")
+            continue
         d = difference(pa, pb)
         same_moment = sa["scene"] == sb["scene"] and sa["rng"] == sb["rng"]
         d.update(name=p.stem, ticks=[sa["tick"], sb["tick"]], same_moment=same_moment,
@@ -611,8 +624,8 @@ def compare(a, b, out, limit):
               + ("" if same_moment else " (not the same moment of the game)")
               + (f" sizes {d['sizes']}" if "sizes" in d else ""))
     (out / "compare.json").write_text(json.dumps(rows, indent=1))
-    if not rows:
-        raise Failed("no pictures in common")
+    if not any(r.get("compared", True) for r in rows):
+        raise Failed("no pictures to compare")
     return all(r["ok"] for r in rows)
 
 
@@ -682,6 +695,12 @@ def main(argv=None):
     desktop = args.desktop
     if desktop and args.what in ("install", "disc", "record", "screen", "compare"):
         raise Failed(f"`{args.what}` is for a phone")
+    if args.what == "compare" and len(args.rest) == 2:
+        out = results_dir(args, "compare")
+        out.mkdir(parents=True, exist_ok=True)
+        ok = compare(*map(pathlib.Path, args.rest), out, args.limit)
+        print(out)
+        return 0 if ok else 1
     if args.what == "compare":
         suite = load_suite(want(1, "-s SERIAL compare SUITE.toml")[0])
         out = results_dir(args, "compare")
@@ -754,6 +773,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Ended from outside, it still ends the desktop game it started.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
         sys.exit(main())
     except Failed as e:
