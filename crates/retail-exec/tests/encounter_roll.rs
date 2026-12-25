@@ -546,3 +546,137 @@ fn a_held_step_rolls_nothing_in_the_world() {
         "{held:?} {open} {battles}"
     );
 }
+
+/// The region reader called tick by tick as the player walks, against the
+/// port's two callers (`World::live_field_tick`, `World::live_world_map_tick`):
+/// the tile cache `+0x8E` / `+0x8F` carries from call to call, so what counts
+/// as a step depends on what every call before it stored. A parked field screen
+/// (scratch bit `0x1F800394 & 0x8000`) returns ahead of that store
+/// (`0x801D9E7C..0x801D9E80`): one tile moved under it is a step on the first
+/// call after it closes, two are a teleport.
+#[test]
+fn a_walked_run_steps_as_the_reader_steps() {
+    use legaia_engine_core::world::World;
+    use legaia_engine_core::world::field_test_drivers::FieldTestDrivers;
+    use legaia_engine_mode::mode::SceneMode;
+    differential!(prot(897, ROLL));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(897).expect("PROT 0897"));
+    let state = Rc::new(Cell::new(0u32));
+    let stream = state.clone();
+    cpu.hook(0x8005_6798, move |r, _| {
+        let next = stream.get().wrapping_mul(0x41C6_4E6D).wrapping_add(0x3039);
+        stream.set(next);
+        r.r[2] = (next >> 16) & 0x7FFF;
+    });
+    cpu.hook(0x8003_CE64, |r, _| r.r[2] = 0);
+    cpu.hook(0x8004_31D0, |r, _| r.r[2] = 0);
+    let mut rng = Rng(0x5741_4C4B);
+    let (mut screens, mut teleports) = ([0usize; 2], [0usize; 2]);
+    let (mut drains, mut battles) = ([0usize; 2], [0usize; 2]);
+    for scene in 0..3000 {
+        let overworld = scene % 2 == 1;
+        let at = usize::from(overworld);
+        let mut s = gen_scene(&mut rng);
+        if let Some(g) = s.groups.last_mut() {
+            g.0 = 0xFFFF;
+        }
+        seed_retail(&mut cpu, &s);
+        cpu.mem.wr32(PLAYER + 0x10, 0);
+        cpu.mem.wr8(SETTING, 1);
+        cpu.mem.wr16(ENTITY + 0x8A, 0);
+        let mut world = World::new();
+        world.mode = if overworld {
+            SceneMode::WorldMap
+        } else {
+            SceneMode::Field
+        };
+        let slot = world.spawn_handler_actor(Default::default()).unwrap();
+        world.player_actor_slot = Some(slot as u8);
+        let mut tracker = RegionEncounterTracker::new(port_table(&s));
+        let start = 1 + rng.below(1200) as i32;
+        tracker.set_counter(start);
+        cpu.mem.wr32(COUNTER, start as u32);
+        tracker.set_last_formation(0);
+        cpu.mem.wr8(LATCH, 0);
+        if overworld {
+            world.world_map.region_tracker = Some(tracker);
+        } else {
+            world.install_encounter_bracket();
+            world.terrain.region_tracker = Some(tracker);
+        }
+        let seed = rng.next();
+        state.set(seed);
+        world.rng_state = seed;
+        let (mut tx, mut tz) = (4 + rng.below(16) as i32, 4 + rng.below(16) as i32);
+        cpu.mem.wr8(ENTITY + 0x8E, tx as u8);
+        cpu.mem.wr8(ENTITY + 0x8F, tz as u8);
+        let mut screen = false;
+        for tick in 0..60 {
+            if tick > 0 {
+                let far = rng.below(12) == 0;
+                let reach = if far { 5 } else { 1 };
+                let mut hop = || rng.below(2 * reach + 1) as i32 - reach as i32;
+                let (dx, dz) = (hop(), hop());
+                (tx, tz) = ((tx + dx).clamp(0, 31), (tz + dz).clamp(0, 31));
+                screen = if screen {
+                    rng.below(3) != 0
+                } else {
+                    rng.below(8) == 0
+                };
+            }
+            let (x, z) = (
+                ((tx << 7) + rng.below(128) as i32) as i16,
+                ((tz << 7) + rng.below(128) as i32) as i16,
+            );
+            let cached = (
+                i32::from(cpu.mem.rd8(ENTITY + 0x8E)),
+                i32::from(cpu.mem.rd8(ENTITY + 0x8F)),
+            );
+            cpu.mem.wr32(SCRATCH_GATE, if screen { 0x8000 } else { 0 });
+            cpu.mem.wr16(PLAYER + 0x14, x as u16);
+            cpu.mem.wr16(PLAYER + 0x18, z as u16);
+            assert_eq!(cpu.call(ROLL, &[ENTITY, 1]), Stop::Returned);
+            world.actors[slot].move_state.world_x = x;
+            world.actors[slot].move_state.world_z = z;
+            let before = cpu.mem.rd32(COUNTER);
+            let fired = world.region_reader_tick(overworld, screen);
+            let what = format!(
+                "scene {scene} ({}) tick {tick}: {cached:?} to {:?}, screen {screen}",
+                if overworld { "overworld" } else { "field" },
+                (tx, tz)
+            );
+            let tracker = if overworld {
+                world.world_map.region_tracker.as_ref()
+            } else {
+                world.terrain.region_tracker.as_ref()
+            }
+            .unwrap();
+            assert_eq!(before as i32, tracker.counter(), "{what}: the counter");
+            assert_eq!(cpu.mem.rd16(ENTITY + 0x8A) != 0, fired, "{what}: fired");
+            assert_eq!(cpu.mem.rd8(LATCH), tracker.last_formation(), "{what}");
+            assert_eq!(state.get(), world.rng_state, "{what}: the draws");
+            let moved = cached != (tx, tz);
+            if screen {
+                screens[at] += usize::from(moved);
+            } else if moved && !is_region_step(cached, (tx, tz)) {
+                teleports[at] += 1;
+            }
+            drains[at] += usize::from(before as i32 != start);
+            if fired {
+                battles[at] += 1;
+                break;
+            }
+        }
+    }
+    for at in 0..2 {
+        assert!(
+            screens[at] > 1000 && teleports[at] > 1000 && drains[at] > 1000 && battles[at] > 100,
+            "{screens:?} {teleports:?} {drains:?} {battles:?}"
+        );
+    }
+}

@@ -28,6 +28,11 @@ pub trait FieldTestDrivers {
     /// Seed the kind-0 warp's timer `_DAT_8007B6B0` and post-warp pad hold
     /// `_DAT_8007B6B4`, the two encounter holds the warp owns.
     fn seed_warp_holds(&mut self, timer: i32, hold: i32);
+    /// One game tick of the region reader's caller, the field's or (with
+    /// `overworld`) the world map's, under a parked field screen when
+    /// `screen_up` (scratch bit `0x1F800394 & 0x8000`). Answers whether a
+    /// random fight is committed.
+    fn region_reader_tick(&mut self, overworld: bool, screen_up: bool) -> bool;
 }
 
 impl FieldTestDrivers for World {
@@ -45,5 +50,16 @@ impl FieldTestDrivers for World {
     fn seed_warp_holds(&mut self, timer: i32, hold: i32) {
         self.locomotion.warp.timer = timer;
         self.locomotion.warp.hold = hold;
+    }
+    fn region_reader_tick(&mut self, overworld: bool, screen_up: bool) -> bool {
+        self.clock.game_tick_fired = true;
+        self.field_vm.submode_screen.open = screen_up;
+        if overworld {
+            self.live_world_map_tick();
+            self.world_map.pending_encounter.is_some()
+        } else {
+            self.live_field_tick();
+            self.encounter_owns_player()
+        }
     }
 }
