@@ -258,6 +258,10 @@ past the outline mirrors the part before it and the two meet without a step.
   front of another, and two planes left a tile of horizon between them.
 - The outline is where most rows of the picture's edge end. A row that crosses
   the dome's lower rim ends anywhere, and is left out.
+- A dome narrows to its crown. A picture that takes the crown in, as `taiku`'s
+  first view of the Floating Castle does, has rows at its top that end sooner,
+  and the reflection leaves a notch there. One more reflection, in the plane of
+  the soonest of those ends, stands behind it.
 - The reflections draw behind the whole frame, then the unreflected shells
   behind those, each in its own far layer
   (`pin_to_far_bucket_layer`, the page's `farLayer`). The last back the panels
@@ -266,6 +270,18 @@ past the outline mirrors the part before it and the two meet without a step.
 
 Left black are the corners of
 `opdeene`'s forest shot at 21:9, where the authored floor ends in a stepped edge.
+
+**The foot of a dome sky.** `dohaty`'s opaque sky ends level with the sea, and the
+sea ends short of it. Between them the disc draws one more ring: the sky mirrored,
+fading to black, blended over what lies behind. Retail's view hides it behind the
+tower. From the *Far* camera, or past the 4:3 picture, the ring blends over the clear
+colour and read as a black band along the horizon. `sky_fill::sky_feet` puts the
+mirrored dome itself behind the ring, in the level plane the opaque faces end at.
+
+- It draws in a widened view or from a distance preset, never in PSX mode or at
+  retail's own distance and shape.
+- The eye has to stand above that plane, and the scene has to clear to a dark
+  colour. A scene that clears to a sky colour ends its picture in it on purpose.
 
 **A battle's mist ribbon.** The mist round an arena is a ring of upright panels
 that face inward. A camera backed out past the ring sees the near ones from

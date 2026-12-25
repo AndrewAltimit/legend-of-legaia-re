@@ -157,15 +157,15 @@ pub fn pin_to_far_bucket(mvp: glam::Mat4) -> glam::Mat4 {
 
 /// How many draws may overlap in the far bucket
 /// ([`pin_to_far_bucket_layer`]).
-pub const FAR_BUCKET_LAYERS: usize = 3;
+pub const FAR_BUCKET_LAYERS: usize = 5;
 
 /// The reversed depth of each layer.
-const FAR_BUCKET_LAYER_DEPTHS: [f32; FAR_BUCKET_LAYERS] = [8.0e-5, 5.0e-5, 2.0e-5];
+const FAR_BUCKET_LAYER_DEPTHS: [f32; FAR_BUCKET_LAYERS] = [8.0e-5, 6.5e-5, 5.0e-5, 3.5e-5, 2.0e-5];
 
 /// What a layer's depth gains over `w`: a panel is cut where `w` falls to it,
 /// and of two panels of one layer the nearer stands in front. At the distance
 /// of a sky it is less than the step between layers.
-const FAR_BUCKET_LAYER_NEAR: f32 = 2.0e-2;
+const FAR_BUCKET_LAYER_NEAR: f32 = 1.0e-2;
 
 /// [`pin_to_far_bucket`] for one of up to [`FAR_BUCKET_LAYERS`] draws that
 /// overlap behind the scene (`legaia_render_kernels::sky_fill::sky_backing`):
@@ -448,7 +448,8 @@ mod reverse_z_tests {
             assert!(told(reverse_z(pin_to_far_bucket(proj * view))), "{k}");
             assert!(!told(reverse_z(proj * view)), "{k}");
             // ...on each layer, and no point of one reaches the next.
-            let layers = [0, 1, 2].map(|n| reverse_z(pin_to_far_bucket_layer(proj * view, n)));
+            let layers =
+                [0, 1, 2, 3, 4].map(|n| reverse_z(pin_to_far_bucket_layer(proj * view, n)));
             assert!(layers.iter().all(|&m| told(m)), "{k}");
             let depths = layers.map(|m| {
                 let mut span = (f32::INFINITY, f32::NEG_INFINITY);
@@ -468,11 +469,8 @@ mod reverse_z_tests {
                 }
                 span
             });
-            assert!(
-                depths[0].0 > depths[1].1 && depths[1].0 > depths[2].1,
-                "{k}"
-            );
-            assert!(depths[2].0 > DEPTH_CLEAR, "{k}");
+            assert!(depths.windows(2).all(|d| d[0].0 > d[1].1), "{k}");
+            assert!(depths[4].0 > DEPTH_CLEAR, "{k}");
             // ...and the near plane cuts it before the eye.
             for m in layers {
                 // The depth row where the `w` row is zero.

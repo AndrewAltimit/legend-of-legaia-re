@@ -627,8 +627,17 @@ pub fn is_sky_mesh(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
 pub fn sky_shell(
     mesh: &legaia_tmd::mesh::VramMesh,
 ) -> Option<legaia_render_kernels::sky_fill::SkyShell> {
-    (is_sky_mesh(mesh) || is_backdrop_panel(mesh))
-        .then(|| legaia_render_kernels::sky_fill::SkyShell::new(&mesh.positions, &mesh.indices))
+    (is_sky_mesh(mesh) || is_backdrop_panel(mesh)).then(|| {
+        legaia_render_kernels::sky_fill::SkyShell::with_blended(
+            &mesh.positions,
+            &mesh.indices,
+            |v| {
+                mesh.cba_tsb
+                    .get(v)
+                    .is_some_and(|c| c[1] & legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT != 0)
+            },
+        )
+    })
 }
 
 /// Whether a mesh is one flat upright panel large enough to be a backdrop.

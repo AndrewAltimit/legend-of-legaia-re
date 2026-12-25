@@ -1230,8 +1230,9 @@
 
     /* A view wider than 4:3 continues the scene's sky past its end
      * (`field_sky_backing`, render-kernels sky_fill, the native window's
-     * placed-object pass): copies behind everything else on the frame, each
-     * in its own far layer in the engine's order. PSX mode keeps the authored
+     * field passes): copies behind everything else on the frame, each
+     * in its own far layer in the engine's order. A dome whose foot the frame
+     * sees stands on its mirror image (`field_sky_feet`). PSX mode keeps the authored
      * sky alone.
      * Guarded against a cached WASM. */
     _pushSkyBacking(rt, draws, vp) {
@@ -1241,23 +1242,31 @@
         sky = this._skySlots = { draws: this.staticDraws, slots: new Set(rt.field_sky_slots()) };
       }
       if (!sky.slots.size) return draws;
-      const skies = draws.filter((d) => d.placeIdx !== undefined && sky.slots.has(d.meshId)
-        && this.renderer.sceneMeshes.has(d.meshId));
-      if (!skies.length) return draws;
-      const models = new Float32Array(skies.length * 16);
-      skies.forEach((d, i) => models.set(
-        this.renderer._placementModel(d, this.renderer.sceneMeshes.get(d.meshId)), i * 16));
-      const copies = rt.field_sky_backing(Uint32Array.from(skies, (d) => d.meshId), models, vp);
-      const COPY = 19; /* sky_fill::SKY_COPY_FLOATS */
       const out = [];
-      for (let k = 0; k + COPY <= copies.length; k += COPY) {
-        const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
-        out.push({
-          meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
-          /* The scene's environment, as natively: the see-through fade never
-           * opens it and it takes ambient occlusion like the dome it copies. */
-          x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
-        });
+      const copy = (keep, ask) => {
+        const skies = draws.filter((d) => keep(d) && sky.slots.has(d.meshId)
+          && this.renderer.sceneMeshes.has(d.meshId));
+        if (!skies.length) return;
+        const models = new Float32Array(skies.length * 16);
+        skies.forEach((d, i) => models.set(
+          this.renderer._placementModel(d, this.renderer.sceneMeshes.get(d.meshId)), i * 16));
+        const copies = ask(Uint32Array.from(skies, (d) => d.meshId), models);
+        const COPY = 19; /* sky_fill::SKY_COPY_FLOATS */
+        for (let k = 0; k + COPY <= copies.length; k += COPY) {
+          const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
+          out.push({
+            meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
+            /* The scene's environment, as natively: the see-through fade never
+             * opens it and it takes ambient occlusion like the dome it copies. */
+            x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
+          });
+        }
+      };
+      copy((d) => d.placeIdx !== undefined, (s, m) => rt.field_sky_backing(s, m, vp));
+      /* The feet of the domes, the terrain's too (sky_fill::sky_feet). */
+      if (typeof rt.field_sky_feet === 'function') {
+        copy((d) => d.placeIdx !== undefined || d.terrainIdx !== undefined,
+          (s, m) => rt.field_sky_feet(s, m, vp));
       }
       return draws.concat(out);
     }

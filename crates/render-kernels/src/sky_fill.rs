@@ -13,6 +13,10 @@
 //! past the end is the picture before it, mirrored, and meets it without a
 //! step. A scene may hang one shell in front of another (`opurud` has two), so
 //! the end is that of all of them together and one plane reflects them all.
+//! A dome narrows to its crown, so a picture that takes in the crown (`taiku`'s
+//! first view of the Floating Castle) has rows near its top that end sooner:
+//! the reflection leaves a notch there, and one more, in the plane of the
+//! soonest of those ends, stands behind it.
 //! Both play hosts draw the copies of [`sky_backing`] behind everything
 //! else on the frame, and only on a clean frame wider than 4:3.
 
@@ -20,6 +24,11 @@ use glam::{Mat4, Vec3};
 
 /// How many heights of the picture's edge the shell's end is looked for at.
 const ROWS: usize = 17;
+
+/// How many heights past the edge's top one the crown is looked for at. A line
+/// of one height bends across the picture: the edge's top one leaves its middle
+/// open above.
+const CROWN_ROWS: usize = 8;
 
 /// Pieces a triangle edge is cut in before its height is searched: seen from
 /// close by, a long edge rises and falls again.
@@ -29,19 +38,35 @@ const EDGE_PIECES: usize = 4;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SkyShell {
     tris: Vec<[Vec3; 3]>,
+    /// The lowest `y` (world down) an opaque face reaches.
+    rim: Option<f32>,
 }
 
 impl SkyShell {
-    /// The shell of a triangle list.
+    /// The shell of a triangle list, every face opaque.
     pub fn new(positions: &[[f32; 3]], indices: &[u32]) -> Self {
+        Self::with_blended(positions, indices, |_| false)
+    }
+
+    /// The shell of a triangle list whose vertices `blended` tells apart.
+    pub fn with_blended(
+        positions: &[[f32; 3]],
+        indices: &[u32],
+        blended: impl Fn(usize) -> bool,
+    ) -> Self {
         let at = |i: u32| positions.get(i as usize).copied().map(Vec3::from_array);
-        let tris = indices
-            .as_chunks::<3>()
-            .0
+        let faces = indices.as_chunks::<3>().0;
+        let tris = faces
             .iter()
             .filter_map(|t| Some([at(t[0])?, at(t[1])?, at(t[2])?]))
             .collect();
-        Self { tris }
+        let rim = faces
+            .iter()
+            .flatten()
+            .filter(|&&i| !blended(i as usize))
+            .filter_map(|&i| Some(at(i)?.y))
+            .reduce(f32::max);
+        Self { tris, rim }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -103,9 +128,64 @@ pub fn sky_backing(skies: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<
         .collect()
 }
 
+/// The copies that stand under `domes`, the dome skies a frame draws from an
+/// eye retail's camera does not have: each mirrored in the level plane its
+/// opaque faces end at, as in still water. `dohaty`'s dome ends there above the
+/// far edge of the sea, with one ring of the mirrored picture, fading out and
+/// blended, under it. Retail's view hides all that behind the tower; from the
+/// *Far* camera, or past the 4:3 picture, the ring blends over the clear
+/// colour and reads as a black band. Nothing for a dome that ends above the
+/// eye, and none for a flat panel.
+pub fn sky_feet(domes: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<SkyCopy> {
+    let Some(eye) = Eye::of(clip) else {
+        return Vec::new();
+    };
+    domes
+        .iter()
+        .enumerate()
+        .filter_map(|(sky, (shell, model))| {
+            let corners = shell.tris.iter().flatten();
+            let (min, max) = corners.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), &p| {
+                (lo.min(p), hi.max(p))
+            });
+            let span = max - min;
+            // In the mesh's own space, where `y` points down whichever way the
+            // host's world does.
+            let rim = shell.rim?;
+            if span.x.min(span.z) < DOME_SPAN || model.inverse().transform_point3(eye.at).y >= rim {
+                return None;
+            }
+            let rim = model.transform_point3(Vec3::new(0.0, rim, 0.0)).y;
+            Some(SkyCopy {
+                sky,
+                layer: FOOT_LAYER,
+                model: reflection(Vec3::new(0.0, rim, 0.0), Vec3::Y) * *model,
+                nclip: reflected_nclip(nclip),
+            })
+        })
+        .collect()
+}
+
+/// Whether a frame draws [`sky_feet`]: its view is `widened` past 4:3 or its
+/// camera stands `distance` (over `1`) times retail's from its focus, and the
+/// scene clears to a dark `clear_rgb`, not to the colour its picture ends in.
+pub fn sky_feet_due(widened: bool, distance: f32, clear_rgb: [u8; 3]) -> bool {
+    (widened || distance > 1.0) && clear_rgb.iter().all(|&c| c <= FOOT_CLEAR_MAX)
+}
+
+/// The brightest channel of a clear colour that is a void, not a sky.
+const FOOT_CLEAR_MAX: u8 = 48;
+
+/// The least a dome spans each way; a flat backdrop spans one way only.
+const DOME_SPAN: f32 = 3000.0;
+
+/// The far layer of [`sky_feet`], behind all of [`sky_backing`]'s.
+const FOOT_LAYER: usize = 4;
+
 /// The reflections that continue `skies` past the ends they show inside the
-/// picture: none when they reach the picture's edges, at most one a side. The
-/// world's `Y` axis is the vertical.
+/// picture: none when they reach the picture's edges, else the outline's one a
+/// side, then the crown's where its rows end sooner. The world's `Y` axis is
+/// the vertical.
 fn sky_fills(skies: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<Mat4> {
     let Some(eye) = Eye::of(clip) else {
         return Vec::new();
@@ -130,15 +210,20 @@ fn sky_fills(skies: &[(&SkyShell, Mat4)], clip: &Mat4, nclip: u32) -> Vec<Mat4> 
             drawn.then_some(w)
         })
         .collect();
-    [1.0, -1.0]
-        .into_iter()
-        .filter_map(|side| {
-            let azimuth = eye.end_of(&kept, side)? * side;
-            // The plane holds the eye, the vertical and the end's direction.
-            let normal = eye.right * azimuth.cos() - eye.ahead * azimuth.sin();
-            Some(reflection(eye.at, normal))
-        })
-        .collect()
+    let ends = [1.0, -1.0].map(|side| (side, eye.end_of(&kept, side)));
+    let plane = |side: f32, bearing: f32| {
+        // The plane holds the eye, the vertical and the end's direction.
+        let azimuth = bearing * side;
+        let normal = eye.right * azimuth.cos() - eye.ahead * azimuth.sin();
+        reflection(eye.at, normal)
+    };
+    let outlines = ends
+        .iter()
+        .filter_map(|&(side, end)| Some(plane(side, end?.outline)));
+    let crowns = ends
+        .iter()
+        .filter_map(|&(side, end)| Some(plane(side, end?.crown?)));
+    outlines.chain(crowns).collect()
 }
 
 /// The reflection in the plane through `at` with the unit `normal`.
@@ -155,6 +240,16 @@ fn reflection(at: Vec3, normal: Vec3) -> Mat4 {
 
 /// How far apart, in radians, the ends of two rows of one outline lie.
 const OUTLINE_SPREAD: f32 = 0.01;
+
+/// Where a picture's sky ends on one side, as bearings toward it.
+#[derive(Clone, Copy)]
+struct SkyEnd {
+    /// The end most rows agree on.
+    outline: f32,
+    /// The soonest end of the rows at the picture's top, when they end before
+    /// the outline: the shell narrowing to its crown.
+    crown: Option<f32>,
+}
 
 /// The eye of a clip matrix, with the picture's horizontal axes.
 struct Eye {
@@ -196,11 +291,15 @@ impl Eye {
 
     /// The bearing of the faces' end on `side`, when the picture's edge there
     /// looks past it.
-    fn end_of(&self, faces: &[[Vec3; 3]], side: f32) -> Option<f32> {
-        let mut ends = [f32::NEG_INFINITY; ROWS];
-        let edge: [(f32, f32); ROWS] = std::array::from_fn(|k| {
-            let y = k as f32 / (ROWS - 1) as f32 * 2.0 - 1.0;
-            self.bearing(self.inverse * Vec3::new(side, y, 1.0), side)
+    fn end_of(&self, faces: &[[Vec3; 3]], side: f32) -> Option<SkyEnd> {
+        let mut ends = [f32::NEG_INFINITY; ROWS + CROWN_ROWS];
+        let look = |x: f32, y: f32| self.bearing(self.inverse * Vec3::new(x, y, 1.0), side);
+        let edge: [(f32, f32); ROWS] =
+            std::array::from_fn(|k| look(side, k as f32 / (ROWS - 1) as f32 * 2.0 - 1.0));
+        let (top, middle_top) = (edge[ROWS - 1].1, look(0.0, 1.0).1);
+        let rises: [f32; ROWS + CROWN_ROWS] = std::array::from_fn(|k| match k.checked_sub(ROWS) {
+            None => edge[k].1,
+            Some(n) => top + (middle_top - top) * (n + 1) as f32 / CROWN_ROWS as f32,
         });
         for face in faces {
             for i in 0..3 {
@@ -209,7 +308,7 @@ impl Eye {
                     let t = |n: usize| n as f32 / EDGE_PIECES as f32;
                     let (p, q) = (a.lerp(b, t(piece)), a.lerp(b, t(piece + 1)));
                     let (rise_p, rise_q) = (self.bearing(p, side).1, self.bearing(q, side).1);
-                    for (k, &(_, rise)) in edge.iter().enumerate() {
+                    for (k, &rise) in rises.iter().enumerate() {
                         if (rise_p <= rise) == (rise_q <= rise) {
                             continue;
                         }
@@ -231,15 +330,24 @@ impl Eye {
         // The rows whose sky ends inside the picture, having begun in it or
         // before it. A row that crosses the shell's lower rim ends at the rim,
         // anywhere in the picture; the rows of the outline agree.
+        let ends_inside = |k: usize| ends[k] < edge[k].0 && ends[k] > -edge[k].0;
         let mut inside: Vec<f32> = (0..ROWS)
-            .filter(|&k| ends[k] < edge[k].0 && ends[k] > -edge[k].0)
+            .filter(|&k| ends_inside(k))
             .map(|k| ends[k])
             .collect();
         inside.sort_by(f32::total_cmp);
-        let outline = *inside.get(inside.len() / 2)?;
+        let middle = *inside.get(inside.len() / 2)?;
         // The least of those: a plane past a row's own end would leave that
         // row open between the two.
-        inside.into_iter().find(|e| outline - e <= OUTLINE_SPREAD)
+        let outline = inside.into_iter().find(|e| middle - e <= OUTLINE_SPREAD)?;
+        // The last rows are the picture's top. A rim that crosses the rows lies
+        // at its bottom, so the run from the top down holds the crown alone.
+        let above = (ROWS..rises.len()).filter(|&k| ends[k] > 0.0 && ends[k] < outline);
+        let down = (0..ROWS)
+            .rev()
+            .take_while(|&k| ends_inside(k) && ends[k] < outline);
+        let crown = above.chain(down).map(|k| ends[k]).reduce(f32::min);
+        Some(SkyEnd { outline, crown })
     }
 }
 
@@ -254,12 +362,30 @@ pub fn sky_backing_flat(
     clip: &[f32; 16],
     nclip: u32,
 ) -> Vec<f32> {
-    let skies: Vec<(&SkyShell, Mat4)> = shells
-        .iter()
-        .zip(models.as_chunks::<16>().0)
+    let skies = placed(shells, models);
+    flat(&sky_backing(&skies, &Mat4::from_cols_array(clip), nclip))
+}
+
+/// [`sky_feet`] in the layout of [`sky_backing_flat`].
+pub fn sky_feet_flat(
+    shells: &[&SkyShell],
+    models: &[f32],
+    clip: &[f32; 16],
+    nclip: u32,
+) -> Vec<f32> {
+    let skies = placed(shells, models);
+    flat(&sky_feet(&skies, &Mat4::from_cols_array(clip), nclip))
+}
+
+fn placed<'a>(shells: &[&'a SkyShell], models: &[f32]) -> Vec<(&'a SkyShell, Mat4)> {
+    let models = models.as_chunks::<16>().0;
+    (shells.iter().zip(models))
         .map(|(&s, m)| (s, Mat4::from_cols_slice(m)))
-        .collect();
-    sky_backing(&skies, &Mat4::from_cols_array(clip), nclip)
+        .collect()
+}
+
+fn flat(copies: &[SkyCopy]) -> Vec<f32> {
+    copies
         .iter()
         .flat_map(|c| {
             [c.sky as f32, c.layer as f32, c.nclip as f32]
@@ -403,6 +529,89 @@ mod tests {
             2.4,
         );
         assert_eq!(sky_fills(&[(&shell, Mat4::IDENTITY)], &c, 0).len(), 2);
+    }
+
+    /// A sky that narrows toward the picture's top leaves no notch between
+    /// itself and its reflection.
+    #[test]
+    fn a_narrowing_crown_is_filled_to_the_top() {
+        let shell = SkyShell::new(
+            &[
+                [-2500.0, -1500.0, 0.0],
+                [2500.0, -1500.0, 0.0],
+                [-2500.0, 1000.0, 0.0],
+                [2500.0, 1000.0, 0.0],
+                [-500.0, 3000.0, 0.0],
+                [500.0, 3000.0, 0.0],
+            ],
+            &[0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4],
+        );
+        let c = clip(
+            Vec3::new(0.0, 500.0, 5000.0),
+            Vec3::new(0.0, 500.0, 0.0),
+            2.0,
+        );
+        let copies = sky_backing(&[(&shell, Mat4::IDENTITY)], &c, 0);
+        assert_eq!(copies.len(), 5);
+        for i in 0..200 {
+            for j in 0..100 {
+                let ndc = (i as f32 / 100.0 - 0.995, j as f32 / 50.0 - 0.99);
+                assert!(
+                    copies.iter().any(|k| covered(&shell, &k.model, &c, 0, ndc)),
+                    "{ndc:?} is open"
+                );
+            }
+        }
+    }
+
+    /// A dome seen from above its opaque end stands on its mirror image, its
+    /// blended ring aside, whichever way the host's world points; a panel, or
+    /// a dome over the eye, has no foot.
+    #[test]
+    fn a_dome_seen_from_above_its_rim_has_a_foot() {
+        // `dome` in a mesh's own space: `y` down, the last ring blended.
+        let sides = 20;
+        let (mut pos, mut idx) = (Vec::new(), Vec::new());
+        for s in 0..sides {
+            for (y0, y1) in [(-3000.0, 0.0), (0.0, 767.0)] {
+                let at = |s: usize, y: f32| {
+                    let a = s as f32 / sides as f32 * std::f32::consts::TAU;
+                    [a.cos() * 5000.0, y, a.sin() * 5000.0]
+                };
+                let base = pos.len() as u32;
+                pos.extend([at(s, y0), at(s + 1, y0), at(s, y1), at(s + 1, y1)]);
+                idx.extend([0, 1, 2, 1, 3, 2].map(|i| base + i));
+            }
+        }
+        let shell = SkyShell::with_blended(&pos, &idx, |v| pos[v][1] > 0.0 || v % 8 >= 4);
+        assert_eq!(shell.rim, Some(0.0));
+        let up = Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
+        let id = Mat4::IDENTITY;
+        for (model, sign) in [(id, 1.0), (up, -1.0)] {
+            let clip = |y: f32| {
+                clip(
+                    Vec3::new(0.0, y * sign, 4000.0),
+                    Vec3::new(0.0, 0.0, -4000.0),
+                    1.3,
+                )
+            };
+            let feet = sky_feet(&[(&shell, model)], &clip(-700.0), 2);
+            assert_eq!(feet.len(), 1);
+            assert_eq!((feet[0].layer, feet[0].nclip), (FOOT_LAYER, 1));
+            let top = feet[0].model.transform_point3(Vec3::new(0.0, -3000.0, 0.0));
+            assert_eq!(top.y * sign, 3000.0);
+            assert!(sky_feet(&[(&shell, model)], &clip(700.0), 2).is_empty());
+        }
+        let flat = SkyShell::new(
+            &[[-2000.0, 0.0, 0.0], [2000.0, 0.0, 0.0], [0.0, -3000.0, 0.0]],
+            &[0, 1, 2],
+        );
+        let above = clip(Vec3::new(0.0, -700.0, 4000.0), Vec3::ZERO, 1.3);
+        assert!(sky_feet(&[(&flat, id)], &above, 2).is_empty());
+        assert!(sky_feet_due(false, 1.35, [10, 12, 18]));
+        assert!(sky_feet_due(true, 1.0, [0; 3]));
+        assert!(!sky_feet_due(false, 1.0, [0; 3]));
+        assert!(!sky_feet_due(true, 1.35, [60, 56, 120]));
     }
 
     /// Two shells, one inside the other, turn in one plane: the one the wider

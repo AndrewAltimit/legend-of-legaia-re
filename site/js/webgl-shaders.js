@@ -2557,13 +2557,13 @@ void main() {
     /* A frame drawn by entry staged the entry's own depth (primMeanW). */
     if (v_far_bucket < 3.5) far_bucket_depth = 1.0 - 1.0e-6;
   }
-  /* A sky copy's layer (2 the nearest, 4 the farthest: engine-render's
+  /* A sky copy's layer (2 the nearest, 6 the farthest: engine-render's
    * pin_to_far_bucket_layer, FAR_BUCKET_LAYER_DEPTHS and
    * FAR_BUCKET_LAYER_NEAR: of two panels of one layer the nearer stands in
    * front). */
   else if (u_far_slice > 1) {
-    float layer = u_far_slice == 2 ? 8.0e-5 : u_far_slice == 3 ? 5.0e-5 : 2.0e-5;
-    far_bucket_depth = 1.0 - layer - 2.0e-2 / max(depth_w(), 2.0e-2);
+    float layer = 8.0e-5 - 1.5e-5 * float(u_far_slice - 2);
+    far_bucket_depth = 1.0 - layer - 1.0e-2 / max(depth_w(), 1.0e-2);
   }
   gl_FragDepth = far_bucket_depth;
   /* Facet normal for the dynamic light, taken before any discard so the

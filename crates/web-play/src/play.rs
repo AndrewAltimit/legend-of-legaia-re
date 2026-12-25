@@ -51,7 +51,7 @@ pub struct FieldRender {
     /// Environment-pack subset of `res.tmds` (pack-index order) - the index
     /// space the placement records select from.
     pub env_tmds: Vec<usize>,
-    /// Env slot -> the shell of a placed sky mesh, built on the first ask
+    /// Env slot -> the shell of a sky mesh, built on the first ask
     /// ([`LegaiaRuntime::field_sky_slots`]).
     pub sky_shells:
         Option<std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>>,

@@ -93,6 +93,49 @@ impl<'m> DrawCtx<'_, 'm> {
         note_layer("npcs", out.draws.len(), out.color_draws.len());
     }
 
+    /// Whether this frame draws the feet of its dome skies.
+    fn sky_feet_due(&self) -> bool {
+        !self.in_world_map
+            && legaia_render_kernels::sky_fill::sky_feet_due(
+                self.app.view_widen() > 1.0,
+                self.app.session.camera.blended_distance_scale(),
+                self.app.session.host.world.frame_clear_rgb(),
+            )
+    }
+
+    /// The foot of the dome sky `mesh_idx` drawn at `model`, if it is one
+    /// (`legaia_render_kernels::sky_fill::sky_feet`).
+    fn push_sky_foot(
+        &self,
+        draws: &mut Vec<SceneDraw<'m>>,
+        nclip_marks: &mut Vec<(usize, u32)>,
+        mesh_idx: usize,
+        model: &Mat4,
+    ) {
+        let (Some(shell), Some(mesh)) = (
+            self.app.field_sky_shells.get(&mesh_idx),
+            self.store.meshes.get(mesh_idx),
+        ) else {
+            return;
+        };
+        let nclip = legaia_engine_field::camera_frame::nclip_cull_mode(
+            self.cutscene_cam.is_some(),
+            self.app.session.frame_draw_mode(),
+        );
+        for copy in legaia_render_kernels::sky_fill::sky_feet(&[(shell, *model)], &self.cam, nclip)
+        {
+            nclip_marks.push((draws.len(), copy.nclip));
+            draws.push(SceneDraw {
+                mesh,
+                mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                    self.cam * copy.model,
+                    copy.layer,
+                ),
+                cue: None,
+            });
+        }
+    }
+
     /// The field ground (or its visible-tile crop) and the terrain tiles,
     /// textured and untextured, with camera-facing decoration cells.
     pub(super) fn push_field_terrain(
@@ -123,6 +166,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // A frame drawn by entry takes no coplanar depth lift
         // (`FieldDrawLifts::depth_draw`).
         let linked = self.r.link_entries_active();
+        let feet = !linked && self.sky_feet_due();
         use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
         use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_TERRAIN;
         // Bulk ground FIRST: the `.MAP` floor-grid
@@ -239,6 +283,9 @@ impl<'m> DrawCtx<'_, 'm> {
                         mvp: cam * model,
                         cue: None,
                     });
+                    if feet {
+                        self.push_sky_foot(draws, nclip_marks, *mesh_idx, &model);
+                    }
                 }
             }
             // Open ground runs on past the sheet the map ends it with, behind
@@ -366,6 +413,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // A wide view continues the sky past its end (`sky_fill`). A PSX-mode
         // frame drawn by entry keeps the authored sky alone.
         let widened = !linked && !self.in_world_map && app.view_widen() > 1.0;
+        let feet = !linked && self.sky_feet_due();
         let frame_nclip = legaia_engine_field::camera_frame::nclip_cull_mode(
             self.cutscene_cam.is_some(),
             app.session.frame_draw_mode(),
@@ -623,6 +671,9 @@ impl<'m> DrawCtx<'_, 'm> {
                         mvp,
                         cue: object_cue(record),
                     });
+                    if feet {
+                        self.push_sky_foot(draws, nclip_marks, *mesh_idx, model);
+                    }
                     if widened && let Some(shell) = app.field_sky_shells.get(mesh_idx) {
                         skies.push((shell, *model));
                         sky_draws.push((mesh, object_cue(record)));
