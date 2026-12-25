@@ -617,7 +617,7 @@ fn the_card_pills_slide_where_the_port_draws_them() {
             .filter(|s| s.src == SLOT1 || s.src == SLOT2)
         {
             assert_eq!(
-                (sp.color[0] * 128.0).round() as u8,
+                (sp.color[0] * sp.color[3] * 128.0).round() as u8,
                 shade,
                 "case {case}: port grey"
             );

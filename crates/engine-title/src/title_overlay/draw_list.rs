@@ -12,15 +12,12 @@
 /// and the sub-mode word was carried but never read. This is the one place
 /// that maps the word to a screen, and every host calls it.
 ///
-/// **The word does not carry the prompt / rows split.** Retail's `0x10`
-/// `AttractIdle` is a single state that draws the title card, polls
-/// `Start | L1 | Cross` and steps the menu cursor on `Up` / `Down`
-/// ([`super::PADMASK_START_L1_CROSS`] and the
-/// cursor masks beside it), and the port's title session stays on that word
-/// from the prompt through the menu - only a confirm moves it, to `0x16` or
-/// `0x18`. So "Press Start" versus "NEW GAME / CONTINUE" is a port-side
-/// phase, not a sub-mode, and [`title_text_phase`] takes it as a second
-/// argument rather than inventing a word retail does not write.
+/// Retail's `0x10` `AttractIdle` is a single state that draws the title
+/// card, polls `Start | L1 | Cross` and steps the menu cursor on `Up` /
+/// `Down` ([`super::PADMASK_START_L1_CROSS`] and the cursor masks beside
+/// it). The port's title stays on that word from the menu into its attract
+/// movie, where no rows are drawn, so [`title_text_phase`] takes whether the
+/// menu is up as a second argument.
 ///
 /// The rest of the mapping is the evidence line: the modes the port's title
 /// reaches are named, every other in-range mode is the **memory-card
@@ -31,7 +28,7 @@ pub enum TitleDrawList {
     /// Nothing of the title's own - the entry pass, the idle tail, and every
     /// out-of-range word.
     Blank,
-    /// The title card: the wordmark plus either the prompt or the menu rows
+    /// The title card: the wordmark and the menu rows
     /// (`0x10` `AttractIdle`, `0x11` `AttractDelay`, and the retail-
     /// unreachable `0x02` `TextMenu` / `0x14` `MainMenu`).
     TitleCard,
@@ -63,8 +60,8 @@ pub fn title_draw_list(submode: u8) -> TitleDrawList {
 /// The `phase` argument [`title_draws_for`] / [`title_menu_draws_for`] take,
 /// resolved from the retail sub-mode word instead of from a host's own enum.
 ///
-/// `0` draws nothing, `1` is the prompt, `2` is the menu rows - the builders'
-/// existing contract, with one selector behind it on every host.
+/// `0` and `1` (the card without its rows) draw nothing, `2` is the menu rows - the
+/// builders' contract, with one selector behind it on every host.
 /// `menu_open` is the port-side half of the split retail keeps outside the
 /// sub-mode word (see [`TitleDrawList`]).
 pub fn title_text_phase(submode: u8, menu_open: bool) -> u8 {
@@ -94,8 +91,8 @@ mod tests {
 
     #[test]
     fn the_modes_the_port_reaches_map_to_the_screens_it_draws() {
-        // A cold boot sits on 0x10 from the prompt through the menu, so the
-        // same word has to serve both phases.
+        // The menu and the attract movie share the word; only the menu has
+        // rows.
         assert_eq!(
             title_draw_list(S::AttractIdle as u8),
             TitleDrawList::TitleCard

@@ -752,6 +752,8 @@ mod tests {
         let mut s = headless_session();
         s.host.world.open_sfx_ring_tap();
         s.host.world.open_name_entry(0);
+        // The window slides in first, reading no pad.
+        s.host.world.settle_name_entry_slide();
         let up = legaia_engine_system::pad::PadButton::Up.mask();
         assert!(s.step_name_entry_frame(up));
         assert_eq!(

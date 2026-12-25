@@ -103,6 +103,10 @@ pub struct NameEntryView<'a> {
     /// so it bobs off the kind's shared timer, which the host steps with
     /// [`name_entry_hand_call`]. `(0, 0)` draws it unmoved.
     pub hand_bob: (i32, i32),
+    /// How far below its home the window stands on its slide in or out
+    /// (`engine-menus`' `NameEntrySlide::offset_y`). The line above the grid
+    /// is the machine's and does not move with it.
+    pub slide_y: i32,
 }
 
 /// The stage position the name entry hands the cursor primitive this frame,
@@ -124,13 +128,13 @@ pub fn name_entry_hand_call(view: &NameEntryView<'_>) -> Option<(i32, i32)> {
     } else if let Some((r, c)) = view.grid_cursor {
         Some((
             NAME_ENTRY_BASE.0 + c as i32 * view.grid.col_pitch - 0x10,
-            NAME_ENTRY_BASE.1 + 4 + r as i32 * NAME_ENTRY_ROW_PITCH - 2,
+            NAME_ENTRY_BASE.1 + view.slide_y + 4 + r as i32 * NAME_ENTRY_ROW_PITCH - 2,
         ))
     } else {
         view.control_cursor.map(|i| {
             (
                 NAME_ENTRY_BASE.0 + view.grid.label_xs[i.min(2)] - 0x10,
-                NAME_ENTRY_BASE.1 + view.grid.label_y - 2,
+                NAME_ENTRY_BASE.1 + view.slide_y + view.grid.label_y - 2,
             )
         })
     }
@@ -198,7 +202,7 @@ pub fn name_entry_draws_for(font: &legaia_font::Font, view: &NameEntryView<'_>) 
     // Working name (always shown; the caret only while editing).
     out.extend(text_draws_for(
         &font.layout_ascii(view.name),
-        NAME_ENTRY_NAME_PEN,
+        (NAME_ENTRY_NAME_PEN.0, NAME_ENTRY_NAME_PEN.1 + view.slide_y),
         white,
     ));
     // The caret needs room for a tenth byte too (`slti v0,v0,0x9` on the
@@ -231,7 +235,7 @@ pub fn name_entry_draws_for(font: &legaia_font::Font, view: &NameEntryView<'_>) 
                 &font.layout_ascii("_"),
                 (
                     NAME_ENTRY_NAME_PEN.0 - 4 + name_w + 6,
-                    NAME_ENTRY_NAME_PEN.1,
+                    NAME_ENTRY_NAME_PEN.1 + view.slide_y,
                 ),
                 teal,
             ));
@@ -246,7 +250,7 @@ pub fn name_entry_draws_for(font: &legaia_font::Font, view: &NameEntryView<'_>) 
                 continue;
             }
             let x = NAME_ENTRY_GRID_ORIGIN.0 + c as i32 * view.grid.col_pitch;
-            let y = NAME_ENTRY_GRID_ORIGIN.1 + r as i32 * NAME_ENTRY_ROW_PITCH;
+            let y = NAME_ENTRY_GRID_ORIGIN.1 + view.slide_y + r as i32 * NAME_ENTRY_ROW_PITCH;
             out.extend(text_draws_for(&font.layout(&[ch]), (x, y), white));
         }
     }
@@ -268,7 +272,7 @@ pub fn name_entry_draws_for(font: &legaia_font::Font, view: &NameEntryView<'_>) 
             layout,
             (
                 NAME_ENTRY_GRID_ORIGIN.0 + view.grid.label_xs[i],
-                NAME_ENTRY_BASE.1 + view.grid.label_y,
+                NAME_ENTRY_BASE.1 + view.slide_y + view.grid.label_y,
             ),
             gold,
         ));
@@ -292,11 +296,16 @@ pub fn name_entry_chrome_sprite_draws_for(
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
-    let mut out =
-        menu_window_chrome_draws_for(rects, NAME_ENTRY_GRID_WINDOW, stage_origin, stage_scale);
+    let slid = |(x, y, w, h): (i32, i32, i32, i32)| (x, y + view.slide_y, w, h);
+    let mut out = menu_window_chrome_draws_for(
+        rects,
+        slid(NAME_ENTRY_GRID_WINDOW),
+        stage_origin,
+        stage_scale,
+    );
     out.extend(menu_window_chrome_draws_for(
         rects,
-        NAME_ENTRY_NAME_WINDOW,
+        slid(NAME_ENTRY_NAME_WINDOW),
         stage_origin,
         stage_scale,
     ));

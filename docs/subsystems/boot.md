@@ -1128,14 +1128,22 @@ shared epilogue. Exported launch constants: `MASTER_GAME_MODE_FIELD_LAUNCH`,
 `engine-title::title::TitleSession` owns the title tick both hosts run. Its menu
 half steps `title_overlay::TitleMenuState`, the port of the `0x10` block, so
 both hosts get retail's cursor step + wrap, confirm mask, cue pair and attract
-countdown from one kernel. Two things around it are the port's own:
+countdown from one kernel. The session enters as retail does, on the menu rows
+under the white wash (`TitleSession::for_front_end_at`): after the logos, after a
+party wipe and after the attract movie. A screen that hands back to the title
+(a backed-out Continue, the options, the port's rules screen) finds the menu
+already up (`for_front_end_returned`).
 
-- `TitlePhase::FadeIn` / `PressStart` are port staging ahead of the menu; the
-  attract countdown runs through the prompt by the same rules.
-- The attract hand-off is opt-in per host (`TitleSession::attract_enabled`).
-  The native window plays `fmv_id 0` through its MDEC path; the browser play
-  page enters the same phase and finishes it immediately, having no STR
-  playback.
+- The cursor steps on the word the tick builds at `0x801DD3F8..0x801DD40C`: the
+  press edge OR'd with the pad pump's repeat pulse `0x8007B93C`, which fires every
+  8th vsync once a direction has been held 32. Confirm reads the edge alone.
+- In the countdown's last 16 frames the arm skips the pad, and the tail shades the
+  card by the count (`backdrop_shade`) while `_DAT_8007B910` takes `16 * count` as
+  the audio level (`0x801DDCA8`), so card and theme fade out together.
+  `TitleSession::card_shade` and `music_level`.
+- The attract hand-off is opt-in per host (`TitleSession::attract_enabled`). The
+  native window plays `fmv_id 0` through its MDEC path and the browser play page
+  through its movie lane; a page without that lane finishes it at once.
 
 A cold `TitleSession` opens on row 0. Each host records the running title's
 `row_counter` into `ModeSeat::title_row` every frame and opens every later title
@@ -1375,6 +1383,12 @@ renderer draws the caret only under shape `1`, while the name is shorter than
 nine bytes, and while the glyph under the hand (its table width plus one, or
 `0xC` on the control row) still fits the 57 px field.
 
+The window does not appear in place: it slides up from below the screen over 12
+vsyncs as the prompt opens and slides back down once Yes is taken. The machine
+reads no pad while it moves, and a press made then is held until the window is
+home. The confirmed name reaches the script on the scene's own step, after the
+window has gone.
+
 **Port.** The state machine is
 [`engine-menus::name_entry`](../../crates/engine-menus/src/name_entry.rs)
 (`NameEntry` + `NameEntryState` + `Control`; `crates/retail-exec/tests/name_entry.rs`
@@ -1512,7 +1526,7 @@ rather than blitting the full quad:
 |---|---|---|
 | `(0, 17, 256, 124)` | Orb + "Legend of Legaia" wordmark | every post-fade phase |
 | `(96, 151, 64, 10)` | `<DEMO>` | **never** - demo-build leftover |
-| `(0, 176, 254, 16)` | "PRESS START BUTTON" prompt (strip record 1) | never on the US title; the port's PressStart phase only |
+| `(0, 176, 254, 16)` | "PRESS START BUTTON" prompt (strip record 1) | never on the US title, nor in the port |
 | `(4, 195, 244, 14)` | "TM of Sony..." copyright | every post-fade phase |
 | `(8, 209, 234, 14)` | "© 1998,1999..." copyright | every post-fade phase |
 | `(0, 226, 256, 11)` | "NEW GAME CONTINUE" strip | the menu rows, sampled as two halves |
@@ -1522,9 +1536,7 @@ rather than blitting the full quad:
   and its glyphs (texel columns `66..=189`) sit centred in that 254-texel
   width, so the strip drawer's law - each record centred on `x = 0xA0` by its
   own half width - centres the text on the screen. No US title state draws
-  it (sub-mode `0x10` shows the rows at once); the port's PressStart phase
-  draws it by that law. A tighter crop at `x = 60` centred on its own
-  196-texel width stood the text 30 pixels left of centre.
+  it: sub-mode `0x10` shows the rows at once.
 - Retail never shows the prompt. In PROT 0899 the table at `0x801E50A8`
   has one reader, the strip drawer `FUN_801E2EE4` (`0x801E2F1C`), and the
   drawer has six callers, all in `FUN_801E0418`, passing records `0`, `3`,
@@ -1554,9 +1566,7 @@ The RGBA decoder is
 [`title_screen_atlas::build_atlas_from_prot_888`](../../crates/engine-title/src/title_screen_atlas.rs)
 (it reads 0890; the `888` in the name is kept for call-site stability). The
 native window uploads it as a sprite atlas and emits one `SpriteDraw` per active
-band each frame (`title_screen_sprite_draws`), with the press-start band gated
-on phase; the `atlas_present` flag on `title_draws_for` suppresses the
-font-rendered "PRESS START" so the band is not duplicated.
+band each frame (`title_screen_sprite_draws`).
 
 <a id="pad-mask-layout-important"></a>
 

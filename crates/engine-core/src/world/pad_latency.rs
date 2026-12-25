@@ -321,8 +321,8 @@ impl World {
 
     /// [`Self::screen_edge`] for a screen whose cursor reads the frame's own
     /// edge word rather than the window kernel's (`cursor_lags = false`):
-    /// the Save / Load block grid steps on the press's second vsync, as its
-    /// confirm does (a capture over `save_grid_endgame_card_conc`).
+    /// a list window, whose kernel steps inside the pass, moves on the
+    /// press's second vsync, as its confirm does.
     ///
     /// Either way L1 confirms and L2 cancels, except those in `own`, which
     /// the screen keeps for itself ([`legaia_engine_system::pad::mask_word`]).
@@ -333,6 +333,13 @@ impl World {
         } else {
             self.input.retail_screen_edge(cursor_lags, own)
         }
+    }
+
+    /// The edge word the Save / Load card screen reads
+    /// ([`legaia_engine_system::input::InputState::card_screen_edge`]).
+    pub fn card_screen_edge(&mut self, edge: u16) -> u16 {
+        let immediate = self.toggles.immediate_pad || self.input.screen_immediate();
+        self.input.card_screen_edge(edge, immediate)
     }
 }
 

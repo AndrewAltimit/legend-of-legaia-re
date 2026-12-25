@@ -698,11 +698,10 @@ fn card_save_dir(out_dir: Option<&Path>, label: &str, card: &Path) -> Result<Pat
 
 /// Pad edges that take `play-window --boot-ui` from a cold start to the
 /// title's Continue grid on the port-1 card: skip the publisher logos,
-/// `Cross` past "PRESS START BUTTON", `Down` onto CONTINUE, `Cross`, then
+/// `Down` onto CONTINUE once the menu has washed in, `Cross`, then
 /// `Cross` on the `SLOT 1` pill. The child is tick-locked, so the ticks are
 /// the same every run; each sits a beat after its screen takes input.
-pub const TITLE_CONTINUE_PRESSES: &str =
-    "100:Down,160:Cross,700:Cross,760:Down,820:Cross,900:Cross";
+pub const TITLE_CONTINUE_PRESSES: &str = "100:Down,160:Cross,760:Down,820:Cross,900:Cross";
 /// Tick the title Continue frame is taken at: the grid is up and still by
 /// then ([`TITLE_CONTINUE_PRESSES`]' last confirm plus the card check, see
 /// `pause_menu_drive::CARD_READ_SETTLE_TICKS`).
@@ -716,11 +715,10 @@ pub const CARD_CHECK_COUNT_LAG: u64 = 3;
 
 /// The title front-end screens short of the card grid, driven by the first
 /// edges of [`TITLE_CONTINUE_PRESSES`] and captured a beat before the next
-/// edge would leave the screen: the menu on NEW GAME (`700:Cross` past
-/// PRESS START), on CONTINUE (`760:Down`), and the pill row CONTINUE opens
+/// edge would leave the screen: the menu on NEW GAME, on CONTINUE (`760:Down`), and the pill row CONTINUE opens
 /// (`820:Cross`; `900:Cross` would read the card).
 pub fn title_screen_drive(screen: TitleScreen) -> (String, u64) {
-    const TO_MENU: &str = "100:Down,160:Cross,700:Cross";
+    const TO_MENU: &str = "100:Down,160:Cross";
     match screen {
         TitleScreen::Menu { row: 0 } => (TO_MENU.into(), 750),
         TitleScreen::Menu { .. } => (format!("{TO_MENU},760:Down"), 810),

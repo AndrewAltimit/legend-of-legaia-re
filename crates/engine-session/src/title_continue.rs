@@ -35,7 +35,10 @@ use legaia_engine_menus::save_screen::{
 use legaia_engine_menus::save_select::{
     SaveRack, SaveSelectSession, SelectInput, SelectOutcome, SlotSnapshot, card_block_snapshots,
 };
+use legaia_engine_system::retail_pad::RetailPadState;
 use legaia_save::emu::MountedCard;
+
+use crate::front_end::pump_repeat;
 
 /// Memory-card ports the console has: retail's save screen is `SLOT 1` /
 /// `SLOT 2` and nothing else.
@@ -98,7 +101,8 @@ pub enum ContinueStep {
     /// sounds the confirm cue, as retail's grid writes it before the cell test
     /// (`SaveScreenFlow::blip_edge`).
     Running { blip: Option<MenuBlip> },
-    /// The player backed out: the host puts the title card back up.
+    /// The player backed out and the pills have run back off the title: the
+    /// host puts its menu back up.
     BackedOut { blip: Option<MenuBlip> },
     /// A block was confirmed and read: the host lands the save and drops
     /// the screen.
@@ -126,13 +130,19 @@ pub struct ContinueScreen {
     /// `0x80` a frame from the title's `0` to `0x1000` as the Load window
     /// opens (`0x801E00C4..`), which dims the backdrop from `0x80` to `0x40`.
     preroll: i32,
-    /// Alpha channel B `0x801EF194`: up `0x100` a frame once a slot is
-    /// confirmed (the epilogue's gate, `0x801DFDC8..`), back down `0x100` a
-    /// frame on the slot picker; at `0x1000` the backdrop is not drawn.
-    alpha_b: i32,
+    /// The picked pill's timer `0x801EF194` as the backdrop reads it, at the
+    /// tick's tail: `0x100` ahead of the pill while it runs up, since the
+    /// epilogue steps it after the pill is drawn (`0x801DFDDC..0x801DFE14`);
+    /// at `0x1000` the backdrop is not drawn.
+    alpha_b: u16,
     /// The host shows a loading window over the landing
     /// ([`Self::carry_music`]).
     carries_music: bool,
+    /// The player backed out: the pills run back off the title
+    /// ([`Self::closing`]).
+    closing: bool,
+    /// The screen's own pad pump, for the cursors' auto-repeat.
+    pad: RetailPadState,
 }
 
 impl ContinueScreen {
@@ -145,6 +155,8 @@ impl ContinueScreen {
             preroll: 0,
             alpha_b: 0,
             carries_music: false,
+            closing: false,
+            pad: RetailPadState::default(),
         }
         .with_pill_preroll()
     }
@@ -183,7 +195,7 @@ impl ContinueScreen {
     /// screen's pre-roll and alpha channel B, the entry word raised and the
     /// attract countdown held (the Load window does not run it down).
     pub fn title_backdrop_shade(&self) -> Option<u8> {
-        legaia_engine_title::title_overlay::backdrop_shade(1, 16, self.preroll, self.alpha_b)
+        legaia_engine_title::title_overlay::backdrop_shade(1, 16, self.preroll, self.alpha_b.into())
     }
 
     /// The live audio level the screen stores this frame, or `None` while it
@@ -217,19 +229,35 @@ impl ContinueScreen {
         self.carries_music
     }
 
-    /// One frame of the backdrop's two ramps, at a frame step of one.
-    fn step_backdrop(&mut self) {
+    /// The player backed out and the pills are running back off the title:
+    /// sub-mode `0x10` takes the pre-roll down `0x80` a frame, drawing the
+    /// two pills alone over the brightening card and reading no button, before
+    /// its menu is live (`0x801DDB30..0x801DDB74`).
+    pub fn closing(&self) -> bool {
+        self.closing
+    }
+
+    /// One frame of the way back to the title; `true` once it is done.
+    ///
+    /// PORT: FUN_801DD35C (the pre-roll's run back, `0x801DDB30..0x801DDB74`)
+    fn step_closing(&mut self) -> bool {
+        self.preroll -= 0x80;
+        self.flow.run_pills_back(self.preroll.max(0));
+        self.preroll < 0
+    }
+
+    /// One frame of the pre-roll, at a frame step of one.
+    fn step_preroll(&mut self) {
         self.preroll = (self.preroll + 0x80).min(0x1000);
         self.flow.set_pill_preroll(self.preroll);
-        self.alpha_b = if self.select.phase().shows_title_backdrop() {
-            (self.alpha_b - 0x100).max(0)
-        } else {
-            (self.alpha_b + 0x100).min(0x1000)
-        };
     }
 
     /// Step the screen one frame on `edge`, the frame's just-pressed pad
-    /// bits, over the host's `ports`.
+    /// bits, and `held`, the pad word itself, over the host's `ports`.
+    ///
+    /// The pill row and the block grid read the title tick's cursor word, the
+    /// press with the pad pump's repeat pulse (`0x801DD3F8..0x801DD40C`), so
+    /// a held direction walks them.
     ///
     /// The order: a refusal notice owns the pad while it is up (the edge
     /// that dismisses it drives nothing behind it); then the card read the
@@ -240,13 +268,50 @@ impl ContinueScreen {
     /// its card; a block that will not read raises the `CardReadFailed`
     /// notice over a fresh screen instead of closing on nothing.
     // REF: FUN_801DDCCC
-    pub fn step(&mut self, edge: u16, ports: CardPorts<'_>) -> ContinueStep {
+    pub fn step(&mut self, edge: u16, held: u16, ports: CardPorts<'_>) -> ContinueStep {
+        let repeat = pump_repeat(&mut self.pad, held);
+        if self.closing {
+            return if self.step_closing() {
+                ContinueStep::BackedOut { blip: None }
+            } else {
+                ContinueStep::Running { blip: None }
+            };
+        }
         // The card screen's own tests are `0x44` and `0x21` (`0x801DEAAC`,
         // `0x801DEC84`): L1 confirms and L2 cancels here too.
-        let edge = legaia_engine_system::pad::mask_word(edge, edge, 0);
+        let mut edge = legaia_engine_system::pad::mask_word(edge, edge | repeat, 0);
+        // Mode `0x18` runs the pre-roll up and reads no pad; the pill row's
+        // mode `0x14` takes over from its end (`0x801DDD94..0x801DDDD8`).
+        if self.preroll < 0x1000 {
+            edge = 0;
+        }
+        self.sync_ports(ports);
+        let on_pills = self.select.phase().shows_title_backdrop();
         let step = self.step_screen(edge, ports);
-        self.step_backdrop();
+        let ahead = if on_pills || self.select.backing_out() {
+            0
+        } else {
+            0x100
+        };
+        self.alpha_b = (self.select.slide_anim_t() + ahead).min(0x1000);
+        if !self.closing {
+            self.step_preroll();
+        }
         step
+    }
+
+    /// Take up a card put in or pulled while the screen is up (the page's
+    /// rack is open to the player all along).
+    fn sync_ports(&mut self, ports: CardPorts<'_>) {
+        for (i, card) in ports.iter().enumerate() {
+            let port = i as u8;
+            if self.select.port_mounted(port) == Some(card.is_some()) {
+                continue;
+            }
+            self.select
+                .set_port(card_port_snapshot(port, card.map(|c| c.label.as_str())));
+            self.flow.forget_blocks(port);
+        }
     }
 
     fn step_screen(&mut self, edge: u16, ports: CardPorts<'_>) -> ContinueStep {
@@ -260,13 +325,16 @@ impl ContinueScreen {
         let edge = self.flow.before_tick(&mut self.select, edge);
         // Inside the save screen Start is an ordinary edge, not a close.
         let blip = menu_edge_blip(self.flow.blip_edge(edge), false);
+        let pill = self.select.current_slot();
         let _ = self.select.tick(SelectInput::from_pad_edge(edge));
         let Some(outcome) = self.select.outcome() else {
             return ContinueStep::Running { blip };
         };
         if !matches!(outcome, SelectOutcome::Loaded(_)) {
             // Cancelled is the only other outcome a Load screen reaches.
-            return ContinueStep::BackedOut { blip };
+            self.closing = true;
+            self.flow.close_pills(pill);
+            return ContinueStep::Running { blip };
         }
         let read = self
             .flow
@@ -343,21 +411,74 @@ mod tests {
         );
     }
 
+    /// Circle on the pills runs them back off the title over 33 frames, the
+    /// card brightening behind them, and only then hands the title back: a
+    /// retail film of it holds the menu's own card from the 32nd frame on.
     #[test]
-    fn circle_on_the_pills_backs_out() {
+    fn circle_on_the_pills_runs_them_back_off_the_title() {
         let card = blank_card();
         let ports = [Some(&card), None];
         let mut screen = ContinueScreen::open(ports);
-        assert!(screen.shows_title_backdrop());
-        match screen.step(CIRCLE, ports) {
-            ContinueStep::BackedOut { blip } => assert_eq!(blip, Some(MenuBlip::Cancel)),
-            other => panic!("expected a back-out, got {other:?}"),
+        for _ in 0..40 {
+            screen.step(0, 0, ports);
         }
+        match screen.step(CIRCLE, CIRCLE, ports) {
+            ContinueStep::Running { blip } => assert_eq!(blip, Some(MenuBlip::Cancel)),
+            other => panic!("expected the way out, got {other:?}"),
+        }
+        assert!(screen.closing());
+        let mut shades = vec![];
+        loop {
+            // No button is read on the way out.
+            match screen.step(CROSS, CROSS, ports) {
+                ContinueStep::Running { blip: None } => {}
+                ContinueStep::BackedOut { blip: None } => break,
+                other => panic!("{other:?}"),
+            }
+            let m = screen.flow().overlay_model(screen.session()).unwrap();
+            assert_eq!((m.title, m.pill_cursor), ("", None));
+            assert_eq!(m.pills, [0, 1]);
+            shades.push(screen.title_backdrop_shade().unwrap());
+        }
+        assert_eq!(shades.len(), 32);
+        assert_eq!((shades[0], shades[31]), (0x42, 0x80));
+    }
+
+    /// A port with no card in it is checked like any other and says so; a
+    /// card put in while the line is up is read at once.
+    #[test]
+    fn an_empty_port_says_no_card_is_inserted() {
+        use legaia_engine_menus::save_screen::CardNotice;
+        let card = blank_card();
+        let mut screen = ContinueScreen::open([None, None]);
+        let none = [None, None];
+        for _ in 0..40 {
+            screen.step(0, 0, none);
+        }
+        screen.step(CROSS, CROSS, none);
+        let mut checked = 0;
+        while screen.flow().card_notice(screen.session()).is_none() {
+            screen.step(0, 0, none);
+            checked += 1;
+            assert!(checked < 600);
+        }
+        assert_eq!(
+            screen.flow().card_notice(screen.session()),
+            Some(CardNotice::NoCard)
+        );
+        let m = screen.flow().overlay_model(screen.session()).unwrap();
+        assert!(m.preview.is_none(), "no grid under it");
+        let one = [Some(&card), None];
+        screen.step(0, 0, one);
+        assert!(matches!(
+            screen.session().phase(),
+            SelectPhase::NowChecking { slot: 0, .. }
+        ));
     }
 
     /// The title art behind the slot pills fades from the title's `0x80` to
-    /// the rest level `0x40` over 32 frames, then to black over 16 once a
-    /// slot is confirmed (the `save_select_idle` state's ramp words).
+    /// the rest level `0x40` over 32 frames, then to black over 16 from the
+    /// frame after a slot is confirmed (the `save_select_idle` state's ramp words).
     #[test]
     fn the_backdrop_dims_in_then_goes_to_black_on_a_confirm() {
         let card = blank_card();
@@ -365,18 +486,18 @@ mod tests {
         let mut screen = ContinueScreen::open(ports);
         assert_eq!(screen.title_backdrop_shade(), Some(0x80));
         for _ in 0..32 {
-            screen.step(0, ports);
+            screen.step(0, 0, ports);
         }
         assert_eq!(screen.title_backdrop_shade(), Some(0x40));
-        screen.step(CROSS, ports);
+        screen.step(CROSS, CROSS, ports);
         assert!(!screen.session().phase().shows_title_backdrop());
         let mut frames = 1;
         while screen.title_backdrop_shade().is_some() {
-            screen.step(0, ports);
+            screen.step(0, 0, ports);
             frames += 1;
-            assert!(frames <= 16, "the fade outlasts alpha B's ramp");
+            assert!(frames <= 17, "the fade outlasts alpha B's ramp");
         }
-        assert_eq!(frames, 16);
+        assert_eq!(frames, 17);
     }
 
     /// A confirm on a blank card never loads: it puts the notice over the
@@ -390,7 +511,7 @@ mod tests {
         let (mut noticed, mut dismissed) = (false, false);
         for f in 0..400u32 {
             let edge = if f % 4 == 0 { CROSS } else { 0 };
-            match screen.step(edge, ports) {
+            match screen.step(edge, edge, ports) {
                 ContinueStep::Running { .. } => {}
                 other => panic!("frame {f}: {other:?}"),
             }

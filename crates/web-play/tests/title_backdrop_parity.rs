@@ -79,15 +79,13 @@ fn the_title_continue_save_select_draws_retails_title_strips() {
         "the live card is not the backdrop"
     );
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(START); // PressStart -> MainMenu, cursor on New Game
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040); // Down: onto Continue
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -99,7 +97,7 @@ fn the_title_continue_save_select_draws_retails_title_strips() {
     // CONTINUE lit: five strips, sprite for sprite, once the window's
     // 32-frame dim-in has run.
     for _ in 0..32 {
-        rt.boot_continue_step(0);
+        rt.boot_continue_step(0, 0);
     }
     let v = backdrop(&rt);
     assert_eq!(
@@ -150,12 +148,13 @@ fn the_title_continue_save_select_draws_retails_title_strips() {
     );
 
     // Backing out closes the Continue screen, and the backdrop goes with it.
-    for _ in 0..8 {
+    // The pills run back off the title for 32 frames first.
+    for _ in 0..24 {
         if !rt.boot_continue_is_open() {
             break;
         }
-        rt.boot_continue_step(0);
-        rt.boot_continue_step(CIRCLE);
+        rt.boot_continue_step(0, 0);
+        rt.boot_continue_step(CIRCLE, 0);
     }
     assert!(
         !rt.boot_continue_is_open(),
@@ -185,27 +184,17 @@ fn a_reopened_title_keeps_the_row_the_last_one_held() {
         .expect("insert card into port 1");
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(START);
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040); // Down: onto Continue
-    rt.boot_title_step(0);
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
+    rt.boot_title_step(0, 0);
     rt.boot_title_close();
 
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(START);
-    let mut outcome = String::new();
-    for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
-        if !outcome.is_empty() {
-            break;
-        }
-    }
+    let outcome = rt.boot_title_step(START, 0);
     assert_eq!(outcome, "continue", "the reopened title opened on CONTINUE");
     eprintln!("[ran] title row memory");
 }
@@ -231,15 +220,13 @@ fn the_title_continue_pills_fade_in_and_the_hand_waits() {
         .expect("insert card into port 1");
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(START);
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040);
+    rt.boot_title_step(0x0040, 0);
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -252,12 +239,14 @@ fn the_title_continue_pills_fade_in_and_the_hand_waits() {
             .as_array()
             .expect("sprites")
             .iter()
-            .map(|s| s["color"][0].as_f64().unwrap_or(1.0))
+            // The grey is the texels' share times how far the pill covers
+            // the screen behind it.
+            .map(|s| s["color"][0].as_f64().unwrap_or(1.0) * s["color"][3].as_f64().unwrap_or(1.0))
             .collect()
     };
     let mut frames = Vec::new();
     for _ in 0..40 {
-        rt.boot_continue_step(0);
+        rt.boot_continue_step(0, 0);
         frames.push(greys(&rt));
     }
     // The pills are the quads below full grey; the hand is the one quad

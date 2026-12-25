@@ -818,15 +818,13 @@ fn a_backed_out_title_continue_returns_to_the_title() {
     );
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(0x0008); // Start: PressStart -> MainMenu, cursor on New Game
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040); // Down: onto Continue
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -834,11 +832,11 @@ fn a_backed_out_title_continue_returns_to_the_title() {
     assert_eq!(outcome, "continue", "Cross on the Continue row hands off");
     assert!(rt.boot_continue_is_open(), "the save-select is up");
     assert!(!rt.play_menu_is_open(), "no pause menu stands under it");
-    // Circle backs out of the port pick.
+    // Circle backs out of the port pick, once the screen's fade is in; the
+    // pills run back before the screen closes.
     let mut step = String::new();
-    for _ in 0..8 {
-        rt.boot_continue_step(0);
-        step = rt.boot_continue_step(CIRCLE);
+    for i in 0..120 {
+        step = rt.boot_continue_step(if i == 40 { CIRCLE } else { 0 }, 0);
         if !step.is_empty() {
             break;
         }
@@ -880,15 +878,13 @@ fn a_cold_title_continue_loads_a_save_off_the_card() {
     );
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(0x0008); // Start: PressStart -> MainMenu, cursor on New Game
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040); // Down: onto Continue
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -901,22 +897,25 @@ fn a_cold_title_continue_loads_a_save_off_the_card() {
     );
     assert_eq!(outcome, "continue", "Cross on the Continue row hands off");
     assert!(rt.boot_continue_is_open(), "the Load screen is up");
-    assert_eq!(rt.boot_continue_step(CROSS), ""); // SLOT 1
+    for _ in 0..40 {
+        rt.boot_continue_step(0, 0); // the fade in reads no pad
+    }
+    assert_eq!(rt.boot_continue_step(CROSS, 0), ""); // SLOT 1
     for _ in 0..CARD_CHECK_FRAMES {
-        rt.boot_continue_step(0);
+        rt.boot_continue_step(0, 0);
     }
-    rt.boot_continue_step(CROSS); // block 1 -> "Do you wish to load?"
+    rt.boot_continue_step(CROSS, 0); // block 1 -> "Do you wish to load?"
     for _ in 0..16 {
-        rt.boot_continue_step(0); // the question's box slides in
+        rt.boot_continue_step(0, 0); // the question's box slides in
     }
-    rt.boot_continue_step(LEFT);
-    let mut step = rt.boot_continue_step(CROSS);
+    rt.boot_continue_step(LEFT, 0);
+    let mut step = rt.boot_continue_step(CROSS, 0);
     // The read beat and its result line, with no input.
     for _ in 0..300 {
         if !step.is_empty() {
             break;
         }
-        step = rt.boot_continue_step(0);
+        step = rt.boot_continue_step(0, 0);
     }
     assert_eq!(step, "loaded", "the Load read its block");
     assert!(!rt.boot_continue_is_open(), "the screen closed");

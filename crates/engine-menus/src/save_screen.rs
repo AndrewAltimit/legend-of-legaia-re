@@ -182,14 +182,19 @@ pub struct SaveScreenFlow {
     grid_refused: bool,
     /// This frame's press put a [`CardNotice`] away ([`Self::blip_edge`]).
     notice_dismissed: bool,
+    /// The notice this frame's press put away: the frame still draws its box.
+    dismissed_notice: Option<CardNotice>,
     /// This frame's press makes no sound ([`Self::blip_edge`]).
     silent_press: bool,
+    /// The title's Continue is closing: the pill the hand was on, and whether
+    /// the pills already stand alone ([`Self::close_pills`]).
+    closing: Option<(u8, bool)>,
 }
 
 /// What a card with nothing to show for the screen's direction says over its
 /// grid, until a button puts the player back on the pills.
 ///
-/// REF: FUN_801DD35C (sub-modes `0x0C` / `0x0D`, `0x801DE680..0x801DE794`)
+/// REF: FUN_801DD35C (sub-modes `0x08`, `0x801DE4A4..0x801DE634`, and `0x0C` / `0x0D`, `0x801DE680..0x801DE794`)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardNotice {
     /// A Load off a card with no Legend of Legaia save (`0x0C`).
@@ -197,6 +202,9 @@ pub enum CardNotice {
     /// A Save onto a card with neither a save of the game's nor a free block
     /// (`0x0D`).
     NoRoom,
+    /// Nothing in the port, in either direction (`0x08`). No grid stands
+    /// behind this one.
+    NoCard,
 }
 
 impl CardNotice {
@@ -205,6 +213,7 @@ impl CardNotice {
         match self {
             Self::NoData => ("No Legend of Legaia data on this MEMORY CARD", 0x6A),
             Self::NoRoom => ("Not enough free blocks on MEMORY CARD", 0x64),
+            Self::NoCard => ("No MEMORY CARD inserted", 0x6A),
         }
     }
 }
@@ -340,9 +349,36 @@ impl SaveScreenFlow {
         }
     }
 
+    /// Forget what was read off `port`, if anything: its card changed.
+    pub fn forget_blocks(&mut self, port: u8) {
+        if self.read_port() == Some(port) {
+            self.blocks = None;
+        }
+        self.io = CardIoMachine::new();
+        self.io_poll = 0;
+        self.io_result = 0;
+    }
+
+    /// The player backed out of the title's Continue with the hand on pill
+    /// `slot`: this frame still draws the pill row, and from the first
+    /// [`Self::run_pills_back`] the two pills draw alone.
+    pub fn close_pills(&mut self, slot: u8) {
+        self.closing = Some((slot, false));
+    }
+
+    /// A frame of the pills' run back off the title
+    /// ([`Self::close_pills`]).
+    pub fn run_pills_back(&mut self, preroll: i32) {
+        self.set_pill_preroll(preroll);
+        if let Some((_, alone)) = self.closing.as_mut() {
+            *alone = true;
+        }
+    }
+
     /// Forget the cached read and park the cursor. Called on the way into a
     /// fresh screen so a second visit does not draw the previous card.
     pub fn reset(&mut self) {
+        self.closing = None;
         self.grid_cursor = 0;
         self.drawn_cursor = 0;
         self.blocks = None;
@@ -500,6 +536,7 @@ impl SaveScreenFlow {
     pub fn before_tick(&mut self, session: &mut SaveSelectSession, edge: u16) -> u16 {
         self.grid_refused = false;
         self.notice_dismissed = false;
+        self.dismissed_notice = None;
         self.silent_press = false;
         self.drawn_cursor = self.grid_cursor;
         // Sub-mode `0x14`'s store of the pre-roll (`0x801DDF54`), from the
@@ -600,11 +637,12 @@ impl SaveScreenFlow {
                 0
             };
         }
-        if self.card_notice(session).is_some() {
+        if let Some(notice) = self.card_notice(session) {
             // The grid is not walked under a notice, and any of its buttons
             // leaves for the pills (sub-mode `0x14`).
             self.notice_dismissed = edge & NOTICE_BUTTONS != 0;
             return if self.notice_dismissed {
+                self.dismissed_notice = Some(notice);
                 PadButton::Circle.mask()
             } else {
                 0
@@ -628,7 +666,9 @@ impl SaveScreenFlow {
                 self.drawn_cursor = 0;
                 // The card under check, once lifted, sets the block scan's
                 // length: retail's scan walks the card's Legaia saves.
-                if let Some((p, blocks)) = self.blocks.as_ref()
+                if !mounted {
+                    session.set_card_missing();
+                } else if let Some((p, blocks)) = self.blocks.as_ref()
                     && *p == port
                 {
                     let saves: Vec<bool> = blocks.iter().map(|b| b.present).collect();
@@ -710,8 +750,13 @@ impl SaveScreenFlow {
         if !session.card_slots_mode()
             || session.backing_out()
             || !matches!(session.phase(), SelectPhase::SlotPreview { .. })
-            || self.read_port() != Some(session.current_slot())
         {
+            return None;
+        }
+        if session.card_missing() {
+            return Some(CardNotice::NoCard);
+        }
+        if self.read_port() != Some(session.current_slot()) {
             return None;
         }
         let blocks = self.blocks();
@@ -778,12 +823,17 @@ impl SaveScreenFlow {
     /// coordinates - `Some` on every frame until the host answers through
     /// [`Self::finish_save_request`]. Retail writes while "Saving to MEMORY
     /// CARD" is up and only then shows the result, so the host moves the
-    /// bytes here, not on the outcome.
+    /// bytes here, not on the outcome. The panel has to be home first: until
+    /// then the grid and the question still show, fading, under it, and a
+    /// grid re-read off the written card would change both on screen.
     pub fn save_request(&self, session: &SaveSelectSession) -> Option<SaveCommit> {
-        (session.card_slots_mode() && session.awaiting_commit_report()).then(|| SaveCommit {
-            port: session.current_slot(),
-            cell: self.grid_cursor,
-            kind: SaveCommitKind::Save,
+        let landed = crate::save_select::commit_slide_t(session.committing_elapsed()) >= 0x1000;
+        (session.card_slots_mode() && session.awaiting_commit_report() && landed).then(|| {
+            SaveCommit {
+                port: session.current_slot(),
+                cell: self.grid_cursor,
+                kind: SaveCommitKind::Save,
+            }
         })
     }
 
@@ -1076,7 +1126,16 @@ impl SaveScreenFlow {
         if !session.drawn() {
             return None;
         }
-        let phase = session.phase();
+        // The title's menu drains the pre-roll with the two pills alone over
+        // its card: no header tab, no hand (`0x801DFD18..0x801DFD84` skips
+        // both in sub-mode `0x10`, whose own arm draws mode 2).
+        let closing = self.closing;
+        let phase = match closing {
+            Some((cursor, _)) => SelectPhase::Browsing { cursor },
+            None => session.phase(),
+        };
+        let current = closing.map_or_else(|| session.current_slot(), |(slot, _)| slot);
+        let alone = closing.is_some_and(|(_, alone)| alone);
         let cursor = match phase {
             SelectPhase::Browsing { cursor } => cursor as usize,
             SelectPhase::NowChecking { slot, .. }
@@ -1088,7 +1147,14 @@ impl SaveScreenFlow {
         };
         let layout = crate::save_select::phase_layout(phase);
         let ports = session.slots().len().min(2) as u8;
-        let pills = if layout.single_pill {
+        // The frame that commits a port still draws the browsing row: the
+        // row's drawer branches on the slide timer, which first steps after
+        // it (`0x801DFD78`, `0x801DFDE4`).
+        let committing_pill = session.card_slots_mode()
+            && matches!(phase, SelectPhase::NowChecking { .. })
+            && session.slide_anim_t() == 0;
+        let single_pill = layout.single_pill && !committing_pill;
+        let pills = if single_pill {
             vec![session.current_slot()]
         } else {
             (0..ports).collect()
@@ -1096,8 +1162,9 @@ impl SaveScreenFlow {
         // The hand waits for the pills' fade to finish (`0x801E1DE0..
         // 0x801E1DE8`: the cursor draw only at a pre-roll of `0x1000`).
         let faded_in = self.pill_preroll.is_none_or(|p| p == 0x1000);
-        let pill_cursor = (layout.pill_cursor && ports > 0 && faded_in)
-            .then(|| (session.current_slot() as usize).min(1));
+        let pill_cursor =
+            ((layout.pill_cursor || committing_pill) && ports > 0 && faded_in && !alone)
+                .then(|| (current as usize).min(1));
         // Under the "Now checking" dialog the grid and the empty info panel
         // come up once the card answers, and every cell the block scan has
         // not stamped yet draws the `USED` frame (record 5): the class array
@@ -1105,7 +1172,10 @@ impl SaveScreenFlow {
         // check's 235th frame shows fifteen `USED` cells.
         let checking = matches!(phase, SelectPhase::NowChecking { .. });
         let notice = self.card_notice(session);
-        let preview = (layout.preview || (checking && session.card_answered())).then(|| {
+        // An empty port has neither grid nor panel to show.
+        let preview = ((layout.preview && !session.card_missing())
+            || (checking && session.card_answered()))
+        .then(|| {
             let (blocks, mut cell) = self.preview(session);
             if session.card_slots_mode() {
                 cell = self.drawn_cursor;
@@ -1213,15 +1283,17 @@ impl SaveScreenFlow {
                 fade_t: session.result_fade_t(),
             }
         });
-        let banner = banner.or(notice.map(|n| {
+        let banner = banner.or(notice.or(self.dismissed_notice).map(|n| {
             let (line, line_y) = n.line();
             SaveBanner {
                 lines: (line, ""),
                 note: "",
                 line_y,
                 work: false,
-                // Landed: the box does not slide.
-                slide_t: crate::save_select::SLIDE_ANIM_FULL,
+                // Landed: the box does not slide. It is no panel over a
+                // blacked frame either, so the write panel's timer is down
+                // and what is behind it keeps drawing.
+                slide_t: 0,
                 x_t: crate::save_select::SLIDE_ANIM_FULL,
                 progress_t: 0,
                 fade_t: 0,
@@ -1229,11 +1301,12 @@ impl SaveScreenFlow {
         }));
         Some(SaveOverlayModel {
             title: match session.mode() {
+                _ if alone => "",
                 SaveSelectMode::Load => "Load",
                 SaveSelectMode::Save => "Save",
             },
             cursor,
-            single_pill: layout.single_pill,
+            single_pill,
             pills,
             pill_cursor,
             pill_shade: self.pill_preroll.map_or(0x80, save_pill_shade),
@@ -1774,6 +1847,20 @@ mod tests {
         }
     }
 
+    /// The write is asked for on the frame its panel is home, not before: the
+    /// question under it keeps its words and the grid its cells as they fade.
+    fn land_write_panel(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+        for _ in 0..0x20 {
+            if flow.save_request(s).is_some() {
+                assert!(flow.overlay_model(s).unwrap().banner.unwrap().slide_t >= 0x1000);
+                return;
+            }
+            let edge = flow.before_tick(s, 0);
+            s.tick(SelectInput::from_pad_edge(edge));
+        }
+        panic!("no write is asked for");
+    }
+
     /// Step a raised confirm to Yes, confirm it, and run the write / read
     /// beat and the result line out to the outcome - one `before_tick` per
     /// frame, the way a host drives it.
@@ -1878,7 +1965,7 @@ mod tests {
                 s.now_checking_frames() + 1 + crate::save_select::card_scan_frames(SLOT_GRID_CELLS);
             run_beat(&mut flow, &mut s, beat);
             answer_yes(&mut flow, &mut s);
-            assert!(flow.save_request(&s).is_some(), "a write is asked for");
+            land_write_panel(&mut flow, &mut s);
             assert!(!flow.blocks()[0].present, "cell 0 starts empty");
             flow.save_written_pending_store(&s);
             assert_eq!(flow.pending_read(&s), Some(0), "the grid re-reads now");

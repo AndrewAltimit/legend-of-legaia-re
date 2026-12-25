@@ -3220,7 +3220,10 @@ div.play-vis-head { cursor: default; }
     const padMaskOf = window.legaiaPadMaskOf || ((keys) => {
       let m = 0; for (const k of keys) m |= (PAD && PAD[k]) || 0; return m;
     });
-    try { runtime.boot_title_start(); } catch (e) { console.warn('boot title', e); then('new_game'); return; }
+    /* A failed load hands back to a title that is already up. */
+    const back = !!(how && how.noLogos);
+    try { if (back) runtime.boot_title_return(); else runtime.boot_title_start(); }
+    catch (e) { console.warn('boot title', e); then('new_game'); return; }
     if (!runtime.boot_title_is_active()) { then('new_game'); return; }   /* no disc art path */
     /* Publisher logos: the boot stage AHEAD of the title card (PROT 0895's own
      * sequencer - SCEA, Contrail, PROKION, each with its own fade). The engine
@@ -3231,10 +3234,8 @@ div.play-vis-head { cursor: default; }
     /* The title a party wipe lands on plays none: retail's wipe arm goes to
      * CARD INIT and the title tick, not back through the boot sequencer, and
      * the engine has just opened that title on its menu rows under the white
-     * entry wash (`FrontEnd::title_after_wipe`). Starting the logos here put
-     * them over it, and the title that followed them was the boot's own:
-     * Press Start, no wash. The native window's `reopen_title_after_wipe`
-     * opens the title alone. */
+     * entry wash (`FrontEnd::title_entry`). The native window's
+     * `reopen_title_after_wipe` opens the title alone too. */
     /* Nor does the title a failed load comes back to. */
     let logos = false;
     if (!afterWipe && !(how && how.noLogos)) {
@@ -3281,10 +3282,7 @@ div.play-vis-head { cursor: default; }
         }
       } catch (e) { console.warn('title bgm', e); }
     };
-    /* The post-wipe title opens on its rows, with no Press Start to give. */
-    const TITLE_PROMPT = afterWipe
-      ? 'Up/Down to choose, Z to confirm.'
-      : 'Press Start (Enter). Up/Down to choose, Z to confirm.';
+    const TITLE_PROMPT = 'Up/Down to choose, Z to confirm.';
     if (!logos) startTitleBgm();
     showStage();
     if (!view && window.legaiaFrontEndShape) {
@@ -3719,10 +3717,10 @@ div.play-vis-head { cursor: default; }
         /* Options closed, or Continue backed out without loading: retail
          * returns to the title card. */
         handoff = '';
-        try { runtime.boot_title_start(); } catch (e) { return finish('new_game'); }
+        try { runtime.boot_title_return(); } catch (e) { return finish('new_game'); }
         screenChanged = true;
         closeGate('seen');
-        statusEl.textContent = 'Press Start (Enter). Up/Down to choose, Z to confirm.';
+        statusEl.textContent = TITLE_PROMPT;
       };
       if (handoff === 'rules') {
         /* The New Game rules screen (`play_run_rules_step` /
@@ -3782,7 +3780,7 @@ div.play-vis-head { cursor: default; }
         }
         let step = '';
         for (let i = 0; i < ticks && !step; i++) {
-          try { step = runtime.boot_continue_step(i === 0 ? edge : 0); } catch (e) { return finish('new_game'); }
+          try { step = runtime.boot_continue_step(i === 0 ? edge : 0, heldWord); } catch (e) { return finish('new_game'); }
         }
         let md = null;
         try { md = JSON.parse(runtime.boot_continue_draws_json(menuCanvas.width, menuCanvas.height)); }
@@ -3822,7 +3820,7 @@ div.play-vis-head { cursor: default; }
       let outcome = '';
       {
         try {
-          for (let i = 0; i < ticks && !outcome; i++) outcome = runtime.boot_title_step(i === 0 ? edge : 0);
+          for (let i = 0; i < ticks && !outcome; i++) outcome = runtime.boot_title_step(i === 0 ? edge : 0, heldWord);
         } catch (e) { return finish('new_game'); }
       }
       /* Draw the card: black backdrop, title bands, then any text stand-in. */
@@ -3993,7 +3991,7 @@ div.play-vis-head { cursor: default; }
    * readout that did not change must not cost that. */
   /* The key hint on the picture. The status line says the same above the
    * stage, which the page has scrolled past once the picture is in view: a
-   * first-time player on PRESS START BUTTON had no key named anywhere on
+   * first-time player on the title had no key named anywhere on
    * screen. Keys are the bound ones, or the controller's buttons once one was
    * pressed last. The walking line is for the first steps of a visit and goes
    * after `WALK_HINT_MS` of showing. */

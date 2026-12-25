@@ -1014,9 +1014,8 @@ to nothing.
 
 The front of the native `--boot-ui` chain (publisher logos -> title ->
 save-select -> field). "New game" boots the retail title card off the disc's own
-art: `LegaiaRuntime::boot_title_*` drives the engine's `TitleSession` (FadeIn ->
-PressStart -> MainMenu) and serves the title-TIM bands (wordmark, Press Start,
-NEW GAME / CONTINUE, copyright) as sprite quads off `title_screen_atlas`
+art: `LegaiaRuntime::boot_title_*` drives the engine's `TitleSession` and
+serves the title-TIM bands (wordmark, NEW GAME / CONTINUE, copyright) as sprite quads off `title_screen_atlas`
 (PROT 0888), blitted onto the same overlay canvas the pause menu uses, over
 black. `site/js/play-atlas-blitter.js` exposes the `AtlasBlitter`; the page's small boot
 controller runs before any scene exists, feeds the title edge-triggered pad

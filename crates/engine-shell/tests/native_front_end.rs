@@ -311,7 +311,8 @@ fn boot_ui_continue_is_reachable_on_the_arrows_with_no_save() {
         frames += 1;
         assert!(frames < 4000, "the title menu never opened");
     }
-    for _ in 0..4 {
+    // Retail reads no input until the menu's white wash is spent, 32 frames in.
+    for _ in 0..40 {
         w.display_frame(0, 1);
     }
     assert_eq!(phase(&w), Some(TitlePhase::MainMenu { cursor: 0 }));

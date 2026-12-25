@@ -26,8 +26,6 @@ pub struct TitleBandState {
     /// tail computes (`legaia_engine_title::title_overlay::backdrop_shade`),
     /// or `None` for the title's own level.
     pub dim: Option<u8>,
-    /// Draw the "PRESS START BUTTON" band (its own phase only).
-    pub press_start: bool,
     /// `(cursor row, has focus)` when the NEW GAME / CONTINUE rows draw.
     /// `has_focus == false` draws both rows dim. The backdrop (`dim`) reads
     /// only the cursor: retail keeps the title's cursor row lit behind the
@@ -36,18 +34,16 @@ pub struct TitleBandState {
 }
 
 impl TitleBandState {
-    /// The live title card at full brightness with neither prompt nor rows.
+    /// The live title card at full brightness without its rows.
     pub fn card(alpha: f32) -> Self {
         Self {
             alpha,
             dim: None,
-            press_start: false,
             menu: None,
         }
     }
 
-    /// The save-screen backdrop at brightness `shade`: no prompt, CONTINUE
-    /// lit.
+    /// The save-screen backdrop at brightness `shade`, CONTINUE lit.
     ///
     /// The Load window opens from the title's CONTINUE row, so the title
     /// cursor `_DAT_8007B820` reads `1` whenever retail draws this backdrop
@@ -57,7 +53,6 @@ impl TitleBandState {
         Self {
             alpha: 1.0,
             dim: Some(shade),
-            press_start: false,
             menu: Some((1, true)),
         }
     }
@@ -126,24 +121,6 @@ pub fn title_band_sprites(
         scale,
     ));
 
-    // The prompt phase is the port's own: retail's sub-mode `0x10` is one state
-    // and draws the rows straight away. The prompt stands where those rows are
-    // about to, since at the band's position in the TIM it would land on the
-    // TM line ([`title_strip_rows`]' `0xBE`). It is retail's own record 1 of
-    // the strip table, centred by the strip drawer's law like every other
-    // strip: the glyphs sit centred in that 254-wide record, so a tighter
-    // crop centred on its own width would stand off the screen's centre.
-    if state.press_start {
-        let ps = TITLE_STRIP_RECORDS[1];
-        let x = TITLE_STRIP_CENTRE_X - (ps.2 >> 1) as i32;
-        let y = (0xA0 + 0xAE) / 2 - (ps.3 >> 1) as i32;
-        out.push(SpriteDraw {
-            dst: (sx0 + x * si, sy0 + y * si, ps.2 * scale, ps.3 * scale),
-            src: ps,
-            color,
-        });
-    }
-
     // The rows and the two copyright lines stand where the menu overlay's
     // title drawer puts them ([`title_strip_rows`]): the live title card's
     // `title_menu_idle` frame holds them at exactly the backdrop's centres,
@@ -191,8 +168,8 @@ pub fn title_band_sprites(
 /// there byte for byte, so the atlas both hosts already build from PROT 0890
 /// is the page these rects address.
 ///
-/// `0` wordmark, `1` PRESS START BUTTON (in the table, not drawn by the
-/// backdrop), `2` the TM line, `3` NEW GAME, `4` CONTINUE, `5` the copyright
+/// `0` wordmark, `1` PRESS START BUTTON (in the table, never drawn by the
+/// title tick), `2` the TM line, `3` NEW GAME, `4` CONTINUE, `5` the copyright
 /// line.
 pub const TITLE_STRIP_RECORDS: [(u32, u32, u32, u32); 6] = [
     (0, 0, 254, 148),
@@ -357,31 +334,6 @@ pub fn title_strip_sprites(
 
 #[cfg(test)]
 mod tests {
-    /// The prompt must clear the two copyright lines and the wordmark's rows:
-    /// at the band's own TIM position it printed over the TM line.
-    #[test]
-    fn press_start_clears_the_copyright_lines() {
-        let mut st = TitleBandState::card(1.0);
-        st.press_start = true;
-        let out = title_band_sprites(st, (0, 0), 1);
-        let band = TITLE_STRIP_RECORDS[1];
-        let prompt = out
-            .iter()
-            .find(|d| d.src == band)
-            .expect("the prompt draws");
-        let bottom = prompt.dst.1 + prompt.dst.3 as i32;
-        for line in out
-            .iter()
-            .filter(|d| d.src == TITLE_STRIP_RECORDS[2] || d.src == TITLE_STRIP_RECORDS[5])
-        {
-            assert!(
-                bottom <= line.dst.1,
-                "prompt bottom {bottom} over {:?}",
-                line.dst
-            );
-        }
-    }
-
     use super::*;
 
     #[test]
@@ -390,15 +342,6 @@ mod tests {
         // Two backdrop halves + two copyright lines, nothing else.
         assert_eq!(out.len(), 4);
         assert_eq!(out[0].src.2 + out[1].src.2, 256);
-    }
-
-    #[test]
-    fn press_start_and_menu_rows_are_their_own_bands() {
-        let mut st = TitleBandState::card(1.0);
-        st.press_start = true;
-        st.menu = Some((0, true));
-        let out = title_band_sprites(st, (0, 0), 1);
-        assert_eq!(out.len(), 4 + 1 + 2);
     }
 
     #[test]
@@ -459,40 +402,6 @@ mod tests {
         assert_eq!(title_strip_modulation(0xFF), 0xFE);
     }
 
-    /// The prompt is retail's record 1 and stands centred on the stage at
-    /// every scale and origin: the glyphs are centred in that record, so its
-    /// centre is the text's. A tighter crop (`x = 60`, `w = 196`) centred on
-    /// its own width put the text 30 stage pixels left of centre.
-    #[test]
-    fn press_start_is_record_one_centred_on_the_stage() {
-        assert_eq!(
-            legaia_ui_formats::title_pak::TITLE_BAND_PRESS_START,
-            TITLE_STRIP_RECORDS[1]
-        );
-        let mut st = TitleBandState::card(1.0);
-        st.press_start = true;
-        for (origin, scale) in [((0, 0), 1), ((0, 0), 3), ((160, 0), 3), ((37, 11), 4)] {
-            let out = title_band_sprites(st, origin, scale);
-            let p = out
-                .iter()
-                .find(|d| d.src == TITLE_STRIP_RECORDS[1])
-                .expect("the prompt draws");
-            let centre_x2 = 2 * p.dst.0 + p.dst.2 as i32;
-            let stage_centre_x2 = 2 * (origin.0 + TITLE_STRIP_CENTRE_X * scale as i32);
-            assert_eq!(
-                centre_x2, stage_centre_x2,
-                "origin {origin:?} scale {scale}"
-            );
-            // It shares the TM and copyright lines' left edge, as one record
-            // of the same table drawn by the same law.
-            let tm = out
-                .iter()
-                .find(|d| d.src == TITLE_STRIP_RECORDS[2])
-                .expect("the TM line draws");
-            assert_eq!(p.dst.0, tm.dst.0);
-        }
-    }
-
     #[test]
     fn the_cursor_row_swaps_the_half_bright_row() {
         let ng = title_strip_rows(false);
@@ -522,7 +431,6 @@ mod tests {
         records[4] = (0, 240, 112, 14);
         let state = TitleBandState {
             alpha: 1.0,
-            press_start: false,
             menu: Some((0, true)),
             dim: None,
         };

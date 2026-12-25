@@ -110,6 +110,7 @@ pub fn name_entry_view<'a>(
         char_index: entry.char_index,
         line: entry.line as u8,
         hand_bob: (0, 0),
+        slide_y: entry.slide.offset_y(),
     }
 }
 

@@ -861,11 +861,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             let scenes: Vec<String> = scenes.split(',').map(str::to_string).collect();
             crate::window::cmd_entry_bench(&extracted_root, &scenes, repeat)
         }
-        Cmd::Title {
-            script,
-            no_save,
-            fade_frames,
-        } => cmd_title(&script, no_save, fade_frames),
+        Cmd::Title { script, no_save } => cmd_title(&script, no_save),
         Cmd::SaveSelect {
             mode,
             slots,

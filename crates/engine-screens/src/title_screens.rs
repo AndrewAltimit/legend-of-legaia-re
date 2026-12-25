@@ -7,27 +7,25 @@ use legaia_engine_title::title::{TitlePhase, TitleSession};
 use legaia_engine_ui::{SpriteDraw, TitleBandState};
 
 /// Which title-TIM bands the card draws this frame, and how bright: the
-/// fade-in ramps the whole card's alpha, `PressStart` raises the prompt band,
-/// `MainMenu` the two rows with the cursor's bright. `None` once the session
-/// is `Done`.
+/// NEW GAME / CONTINUE rows with the cursor's bright, at the card's own
+/// level or, over the last frames before the attract movie, at the tick's
+/// falling shade ([`TitleSession::card_shade`]). `None` once the session is
+/// `Done`.
 pub fn title_band_state(session: &TitleSession) -> Option<TitleBandState> {
-    let alpha = match session.phase() {
+    let mut st = TitleBandState::card(1.0);
+    match session.phase() {
         TitlePhase::Done(_) => return None,
-        TitlePhase::FadeIn { frames_remaining } => {
-            let total = session.fade_in_frames.max(1) as f32;
-            1.0 - (frames_remaining as f32 / total).clamp(0.0, 1.0)
+        TitlePhase::MainMenu { cursor } => {
+            st.menu = Some((cursor, true));
+            let shade = session.card_shade();
+            st.dim = (shade < 0x80).then_some(shade);
         }
-        _ => 1.0,
-    };
-    let mut st = TitleBandState::card(alpha);
-    st.press_start = matches!(session.phase(), TitlePhase::PressStart { .. });
-    if let TitlePhase::MainMenu { cursor } = session.phase() {
-        st.menu = Some((cursor, true));
+        TitlePhase::Attract { .. } => {}
     }
     Some(st)
 }
 
-/// The entry wash of a title a party wipe landed on, this frame: the title
+/// The entry wash of a title, this frame: the title
 /// tick's additive white quad over the whole card
 /// (`FUN_80024EE4(0, 1, level * 0x10101)`), or `None` once the level is
 /// spent ([`TitleSession::entry_wash_level`]).

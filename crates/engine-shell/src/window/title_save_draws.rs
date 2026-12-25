@@ -377,12 +377,9 @@ impl PlayWindowApp {
     /// Build the [`legaia_engine_ui::SpriteDraw`] list for the
     /// title-screen quad. Composes the retail title screen by drawing
     /// per-band sub-rects of the PROT 0888 title TIM: orb + wordmark
-    /// always, "PRESS START BUTTON" only during the PressStart phase,
-    /// and the two copyright lines in every post-fade phase. The
-    /// `<DEMO>` band and the small "NEW GAME CONTINUE" footer band are
-    /// intentionally skipped - the former is a demo-build leftover
-    /// retail never draws, the latter is replaced by larger
-    /// font-rendered menu labels (see [`Self::boot_ui_draws`]).
+    /// and the two copyright lines always, the NEW GAME / CONTINUE halves
+    /// of the footer band for the menu. The `<DEMO>` and "PRESS START
+    /// BUTTON" bands are never drawn, as in retail.
     ///
     /// Each band is positioned at its source `y` within a centred,
     /// integer-scaled 256×256 stage. Returns an empty vec when
@@ -504,7 +501,7 @@ mod title_backdrop_tests {
         let mut screen = legaia_engine_session::ContinueScreen::open([None, None]);
         // The window's 32-frame dim-in from the title's level.
         for _ in 0..32 {
-            screen.step(0, [None, None]);
+            screen.step(0, 0, [None, None]);
         }
         let state = boot_title_band_state(&BootUiState::Continue(screen))
             .expect("the save-select keeps the title behind it");

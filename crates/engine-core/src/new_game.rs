@@ -353,6 +353,7 @@ mod tests {
         world.begin_new_game();
         world.seed_starting_party(&StartingParty::from_members(vec![vahn()]));
         world.open_name_entry(0);
+        world.settle_name_entry_slide();
         world.party.name_entry.as_mut().unwrap().cursor = 0;
         let mut prev = 0u16;
         let mut cursors = Vec::new();
@@ -376,6 +377,53 @@ mod tests {
             prev = pad;
         }
         assert_eq!(world.party.name_entry.as_ref().unwrap().name, "VahnE");
+    }
+
+    /// The window rises from below the screen, takes no pad on the way, and
+    /// slides out behind the commit. The retail mode runs the confirm on the
+    /// scene's step: the offsets are the ones a PCSX-Redux film of `town01`
+    /// (step 2) shows a vsync at a time.
+    #[test]
+    fn the_naming_window_slides_in_and_out() {
+        use legaia_engine_system::input::PadButton;
+        let (cross, up) = (PadButton::Cross.mask(), PadButton::Up.mask());
+        let mut world = World::new();
+        world.begin_new_game();
+        world.seed_starting_party(&StartingParty::from_members(vec![vahn()]));
+        world.toggles.immediate_pad = false;
+        world.set_frame_step_floor(2);
+        world.open_name_entry(0);
+        let y = |w: &World| {
+            w.party
+                .name_entry
+                .as_ref()
+                .map_or(-1, |e| e.slide.offset_y())
+        };
+        let mut rise = vec![y(&world)];
+        let tick = |w: &mut World, pad: u16| {
+            w.input.pump_held(pad);
+            w.step_name_entry_frame(0);
+            y(w)
+        };
+        for _ in 0..12 {
+            rise.push(tick(&mut world, cross));
+        }
+        assert_eq!(rise, [118, 118, 94, 83, 71, 59, 47, 36, 24, 12, 0, 0, 0]);
+        // The Cross held through the slide is spent: the grid is still up.
+        for pad in [0, 0, 0, cross, cross, 0, 0, 0, up, up, up, 0, 0, 0] {
+            tick(&mut world, pad);
+        }
+        assert!(world.party.name_entry.as_ref().unwrap().confirm_yes);
+        let fall: Vec<i32> = [cross, cross, cross, 0]
+            .into_iter()
+            .chain([0; 16])
+            .map(|p| tick(&mut world, p))
+            .skip_while(|&o| o == 0)
+            .take(11)
+            .collect();
+        assert_eq!(fall, [23, 23, 47, 47, 70, 70, 94, 94, 117, 117, -1]);
+        assert!(!world.name_entry_active());
+        assert_eq!(world.clock.frame_step_floor, 2);
     }
 
     #[test]

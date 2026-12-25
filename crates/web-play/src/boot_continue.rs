@@ -48,17 +48,17 @@ impl LegaiaRuntime {
     }
 
     /// Step the title's Continue screen one frame on an edge-triggered PSX
-    /// pad word. Returns `""` while it runs, `"loaded"` once a save was read
+    /// pad word and the word held. Returns `""` while it runs, `"loaded"` once a save was read
     /// off a card (parked for [`Self::play_resume_save`]; the screen is
     /// closed), or `"back"` when the player backed out (the screen is
     /// closed and the page reopens the title). The screen's menu blip fires
     /// here, off the edge its refusal notice and block grid let through.
-    pub fn boot_continue_step(&mut self, edge: u16) -> String {
+    pub fn boot_continue_step(&mut self, edge: u16, held: u16) -> String {
         let ports = [self.cards[0].as_ref(), self.cards[1].as_ref()];
         let Some(screen) = self.boot_continue.as_mut() else {
             return String::new();
         };
-        let step = screen.step(edge, ports);
+        let step = screen.step(edge, held, ports);
         // The Load's `LaunchFade` stores the live audio level each frame (the
         // native window's Continue arm does the same); the landing's scene
         // load rests it.
@@ -176,13 +176,19 @@ mod tests {
             legaia_engine_menus::save_select::SaveSelectMode::Load,
             "the Load screen"
         );
-        // Circle on the pill row backs out and blips the cancel.
+        // The pills fade in first, reading no pad.
         let cues = rt.sfx.menu_cue_requests;
-        assert_eq!(
-            rt.boot_continue_step(legaia_engine_system::input::PadButton::Circle.mask()),
-            "back"
-        );
-        assert!(!rt.boot_continue_is_open());
+        let circle = legaia_engine_system::input::PadButton::Circle.mask();
+        for _ in 0..32 {
+            assert_eq!(rt.boot_continue_step(circle, 0), "");
+        }
+        assert_eq!(rt.sfx.menu_cue_requests, cues, "the fade reads no pad");
+        // Circle on the pill row backs out and blips the cancel.
+        assert_eq!(rt.boot_continue_step(circle, 0), "");
         assert_eq!(rt.sfx.menu_cue_requests, cues + 1, "the back-out blips");
+        // The pills run back off before the title answers again.
+        let frames = (1..60).find(|_| rt.boot_continue_step(0, 0) == "back");
+        assert_eq!(frames, Some(33));
+        assert!(!rt.boot_continue_is_open());
     }
 }

@@ -40,11 +40,6 @@ fn build_world_with_party() -> World {
 #[test]
 fn title_session_advances_to_new_game() {
     let mut t = TitleSession::without_save_data();
-    t.skip_fade_in();
-    t.tick(TitleInput {
-        start: true,
-        ..Default::default()
-    });
     // Cursor at 0 (NewGame, since Continue is disabled).
     let _ = t.tick(TitleInput {
         cross: true,
@@ -207,11 +202,6 @@ fn cutscene_str_routing_resolves_op_scenes_to_mv_files() {
 fn full_loop_title_then_encounter_then_battle_then_save_then_load() {
     // 1. Title screen → New Game.
     let mut t = TitleSession::without_save_data();
-    t.skip_fade_in();
-    t.tick(TitleInput {
-        start: true,
-        ..Default::default()
-    });
     t.tick(TitleInput {
         cross: true,
         ..Default::default()

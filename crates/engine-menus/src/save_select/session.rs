@@ -91,6 +91,9 @@ pub struct SaveSelectSession {
     /// (retail clears it in `FUN_801E3294`'s state 0) and advanced by
     /// [`card_status_poll`] on every frame of the beat.
     pub(super) card_poll_counter: u16,
+    /// The port under check has no card in it: the check ends in sub-mode
+    /// `0x08`'s line with no grid behind it ([`Self::card_missing`]).
+    pub(super) card_missing: bool,
 }
 
 /// What a save screen's pill row addresses - and the one thing that decides
@@ -193,6 +196,7 @@ impl SaveSelectSession {
             card_slots_mode: false,
             card_events: [false; CARD_STATUS_EVENTS],
             card_poll_counter: 0,
+            card_missing: false,
         }
     }
 
@@ -351,6 +355,55 @@ impl SaveSelectSession {
     /// the grace is out.
     pub fn set_card_scan(&mut self, walk_frames: u16) {
         self.card_scan_saves = Some(walk_frames);
+    }
+
+    /// The port under check has no card in it: its check runs the grace out
+    /// and stops on "No MEMORY CARD inserted".
+    pub fn set_card_missing(&mut self) {
+        self.card_missing = true;
+    }
+
+    /// Whether the last check found no card in the port. Nothing slides in
+    /// behind the line that says so: the card-text timer runs down instead.
+    ///
+    /// PORT: FUN_801DD35C (sub-mode `0x08`, `0x801DE4A4..0x801DE634`)
+    pub fn card_missing(&self) -> bool {
+        self.card_missing
+    }
+
+    /// Whether the rack has a card in `port`; `None` off the pill row's end.
+    pub fn port_mounted(&self, port: u8) -> Option<bool> {
+        self.slots.get(usize::from(port)).map(|s| s.present)
+    }
+
+    /// A card went into or came out of a port while the screen is up. Pulled
+    /// from under its own grid, the screen stops on the no-card line; put in
+    /// while that line is up, it is checked at once (`0x801DE5AC..0x801DE5D8`
+    /// stores `0x07`).
+    pub fn set_port(&mut self, pill: SlotSnapshot) {
+        let (port, present) = (pill.slot, pill.present);
+        if let Some(slot) = self.slots.get_mut(usize::from(port)) {
+            *slot = pill;
+        }
+        if port != self.current_slot() || self.backing_out {
+            return;
+        }
+        match self.phase {
+            SelectPhase::SlotPreview { slot } if present && self.card_missing => {
+                self.card_poll_counter = 0;
+                self.phase = SelectPhase::NowChecking {
+                    slot,
+                    frames_remaining: self.begin_card_check(),
+                };
+            }
+            SelectPhase::SlotPreview { slot } | SelectPhase::ConfirmOverwrite { slot, .. }
+                if !present =>
+            {
+                self.card_missing = true;
+                self.phase = SelectPhase::SlotPreview { slot };
+            }
+            _ => {}
+        }
     }
 
     /// Whether the card under check has answered: the host read it and the
@@ -598,8 +651,11 @@ impl SaveSelectSession {
                 if self.slide_anim_t > SLIDE_ANIM_FULL {
                     self.slide_anim_t = SLIDE_ANIM_FULL;
                 }
-                self.info_panel_slide_anim_t =
-                    self.info_panel_slide_anim_t.saturating_add(SLIDE_ANIM_RATE);
+                self.info_panel_slide_anim_t = if self.card_missing {
+                    self.info_panel_slide_anim_t.saturating_sub(SLIDE_ANIM_RATE)
+                } else {
+                    self.info_panel_slide_anim_t.saturating_add(SLIDE_ANIM_RATE)
+                };
                 if self.info_panel_slide_anim_t > SLIDE_ANIM_FULL {
                     self.info_panel_slide_anim_t = SLIDE_ANIM_FULL;
                 }
@@ -644,10 +700,10 @@ impl SaveSelectSession {
                 None => return,
             };
             match (self.mode, snap.present) {
-                (SaveSelectMode::Load, false) => {
+                (SaveSelectMode::Load, false) if !self.card_slots_mode => {
                     events.push(SelectEvent::InvalidConfirm);
                 }
-                (SaveSelectMode::Load, true) => {
+                (SaveSelectMode::Load, _) => {
                     // Retail: pressing X on a non-empty slot opens the
                     // "Now checking. Do not remove MEMORY CARD" dialog
                     // for ~2 seconds, then transitions to the slot
@@ -665,8 +721,9 @@ impl SaveSelectSession {
                 // it crosses the same "Now checking" card-read beat Load
                 // does and lands in SlotPreview for the host to draw the
                 // card's block grid. `present` here means "a card is in
-                // this slot" - an empty slot is nothing to save into.
-                (SaveSelectMode::Save, true) if self.card_slots_mode => {
+                // this slot"; retail checks an empty one like any other, in
+                // either direction, and says there is no card in it.
+                (SaveSelectMode::Save, _) if self.card_slots_mode => {
                     // Retail clears `DAT_801EF17C` in `FUN_801E3294`'s
                     // state 0, on the way into the poll.
                     self.card_poll_counter = 0;
@@ -675,9 +732,6 @@ impl SaveSelectSession {
                         frames_remaining: self.begin_card_check(),
                     };
                     events.push(SelectEvent::EnteredNowChecking { slot: cursor });
-                }
-                (SaveSelectMode::Save, false) if self.card_slots_mode => {
-                    events.push(SelectEvent::InvalidConfirm);
                 }
                 (SaveSelectMode::Save, true) => {
                     self.phase = SelectPhase::ConfirmOverwrite {
@@ -736,6 +790,7 @@ impl SaveSelectSession {
         self.check_elapsed = 0;
         self.card_scan_saves = None;
         self.scan_elapsed = None;
+        self.card_missing = false;
         grace
     }
 

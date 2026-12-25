@@ -1849,16 +1849,13 @@ pub(crate) enum Cmd {
     #[command(display_order = 32)]
     Title {
         /// Pre-seeded input sequence, one character per tick. `s` = start,
-        /// `c` = cross, `o` = circle, `U`/`D` = up/down. All other chars
-        /// advance one tick with no input.
-        #[arg(long, default_value = "ssDc")]
+        /// `c` = cross, `U`/`D` = up/down. All other chars advance one tick
+        /// with no input.
+        #[arg(long, default_value = ".Dc")]
         script: String,
         /// Treat the session as having no save data (Continue disabled).
         #[arg(long, default_value_t = false)]
         no_save: bool,
-        /// Frames to spend in the fade-in phase before accepting input.
-        #[arg(long, default_value_t = 4)]
-        fade_frames: u16,
     },
     /// Drive a synthetic save-select session.
     #[command(display_order = 33)]

@@ -391,10 +391,10 @@ impl PlayWindowApp {
     }
 
     /// The title a party wipe lands on: retail's own entry, the menu
-    /// washing in from white
-    /// (`TitleSession::for_front_end_after_wipe`), under the title theme.
+    /// washing in from white (`TitleSession::for_front_end_at`), under the
+    /// title theme.
     pub(super) fn reopen_title_after_wipe(&mut self) {
-        self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_after_wipe());
+        self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_entry());
         self.start_title_bgm();
         self.close_gate(GateRule::Seen);
     }
@@ -453,6 +453,7 @@ impl PlayWindowApp {
         // be bound later.
         let pending_key = self.pending_key_name.take();
         let last_pad = self.last_pad;
+        let pad_held = self.pad;
         let mut start_attract: Option<i16> = None;
         // A New Game or a card load the front end confirmed: it runs once the
         // match has released `self.boot_ui`, behind the loading window when
@@ -502,7 +503,13 @@ impl PlayWindowApp {
                     live: cutscene_live,
                     aborted: false,
                 };
-                let step = front_end.step(&mut self.session.mode_seat, pressed, &mut lane);
+                let step =
+                    front_end.step(&mut self.session.mode_seat, pressed, pad_held, &mut lane);
+                // The theme fades with the card ahead of the attract movie.
+                let level = front_end.music_level();
+                if let Some(bgm) = self.session.bgm.as_mut() {
+                    bgm.front_end_level_frame(level);
+                }
                 match step {
                     FrontEndStep::TitleOpened(_) => {
                         self.start_title_bgm();
@@ -606,7 +613,7 @@ impl PlayWindowApp {
                 use legaia_engine_session::ContinueStep;
                 let ports = [self.port1_card.as_ref(), self.card.as_ref()];
                 screen.carry_music(carry_music);
-                let step = screen.step(raw_pressed, ports);
+                let step = screen.step(raw_pressed, pad_held, ports);
                 // The Load's `LaunchFade` stores the live audio level each
                 // frame: the title theme swells, then fades out.
                 let level = screen.music_level();
@@ -1026,16 +1033,14 @@ impl PlayWindowApp {
                 // word `state[+0x204]`, not this host's enum: both hosts ask
                 // `title_text_phase` about `TitleSession::retail_submode`, so
                 // one table decides it (see `ui::title_draw_list`). The
-                // session's phase is still what supplies the *cursor row* and
-                // the blink, which the sub-mode word does not carry.
+                // session's phase is still what supplies the *cursor row*,
+                // which the sub-mode word does not carry.
                 let (menu_open, cursor) = match s.phase() {
                     TitlePhase::MainMenu { cursor } => (true, cursor),
                     // The attract movie owns the screen; the window
                     // renders its frames, not the title's text.
                     TitlePhase::Attract { .. } => return Vec::new(),
                     TitlePhase::Done(_) => return Vec::new(),
-                    TitlePhase::FadeIn { .. } => return Vec::new(),
-                    TitlePhase::PressStart { .. } => (false, 0),
                 };
                 let phase_id = legaia_engine_title::title_overlay::title_text_phase(
                     s.retail_submode(),
@@ -1046,49 +1051,11 @@ impl PlayWindowApp {
                 // sampling NEW GAME / CONTINUE sub-rects from the
                 // title TIM directly (retail-faithful). Suppress
                 // the dialog-font fallback for phase 2 so the rows
-                // aren't double-drawn. Earlier phases (fade /
-                // press-start) still use the dialog font for their
-                // prompt text.
+                // aren't double-drawn.
                 if phase_id == 2 && self.title_screen.is_some() {
                     return Vec::new();
                 }
-                let blink_on = match s.phase() {
-                    TitlePhase::PressStart { blink_phase } => blink_phase < s.blink_period / 2,
-                    _ => true,
-                };
-                // When the PROT 0888 title atlas is loaded, anchor the
-                // menu text to the same centred + integer-scaled 256×256
-                // stage `title_screen_sprite_draws` uses, so the menu
-                // sits between the wordmark band (ends at src y=140)
-                // and the press-start / copyright bands (start at src
-                // y=178). Without an atlas we keep the legacy
-                // (96, 100) pen so the no-disc fallback still renders.
-                let atlas_present = self.title_screen.is_some();
-                let pen = if atlas_present {
-                    let atlas_w: u32 = 256;
-                    let atlas_h: u32 = 256;
-                    let scale = (surface_w / atlas_w.max(1))
-                        .min(surface_h / atlas_h.max(1))
-                        .clamp(1, legaia_engine_ui::BOOT_UI_STAGE_MAX_SCALE)
-                        as i32;
-                    let stage_x0 = (surface_w as i32 - (atlas_w as i32) * scale) / 2;
-                    let stage_y0 = (surface_h as i32 - (atlas_h as i32) * scale) / 2;
-                    // src-y=148 sits between the wordmark and the
-                    // press-start/copyright bands; src-x=104 centres
-                    // a ~6-glyph menu row inside the 256-wide stage.
-                    (stage_x0 + 104 * scale, stage_y0 + 148 * scale)
-                } else {
-                    (96, 100)
-                };
-                legaia_engine_ui::title_draws_for(
-                    &self.font,
-                    phase_id,
-                    cursor,
-                    s.continue_enabled,
-                    blink_on,
-                    atlas_present,
-                    pen,
-                )
+                legaia_engine_ui::title_draws_for(&self.font, phase_id, cursor, (96, 100))
             }
             BootUiState::Continue(c) => {
                 // The whole screen's text half - the mode's title word and

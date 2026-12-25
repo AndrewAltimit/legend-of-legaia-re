@@ -48,7 +48,7 @@ pub enum TickOwner {
     /// host steps it, and the world does not tick.
     HostScreen,
     /// The naming prompt took the tick and has been stepped on its edge
-    /// (`step_name_entry_frame`). `true` = the name committed this tick.
+    /// (`step_name_entry_frame`). `true` = the prompt closed this tick, its name committed.
     NameEntry(bool),
     /// Retail's prologue intro skip (`FUN_801D1344`): a held Select during
     /// the opening chain, once its fade to black has run, handed off to the

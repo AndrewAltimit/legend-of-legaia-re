@@ -2,23 +2,10 @@ use crate::*;
 
 /// Build [`TextDraw`]s for the title screen.
 ///
-/// Phase argument controls which UI is rendered:
-/// - `phase` = 0: fade-in (no text - engines fade the screen to black);
-/// - `phase` = 1: "Press START" prompt (centered roughly mid-screen);
-/// - `phase` = 2: main menu (New Game / Continue / Options stacked).
-///
-/// `cursor` is ignored for phases 0/1 and selects the highlighted row
-/// (0..=2) in phase 2. `continue_enabled = false` dims the Continue row.
-/// `blink_on` toggles the prompt visibility on phase 1 every blink_period
-/// frames; engines drive this from the title session's blink phase.
-///
-/// When the engine has uploaded the PROT 0888 title TIM atlas, pass
-/// `atlas_present = true` to suppress the font-rendered "PRESS START"
-/// prompt (phase 1) - the TIM's own "PRESS START BUTTON" band is drawn
-/// in its place by the sprite layer. The menu rows (phase 2) are
-/// still rendered via font because retail uses larger font glyphs
-/// there too, not the tiny "NEW GAME CONTINUE" band at the bottom of
-/// the TIM.
+/// `phase` is `legaia_engine_title::title_overlay::title_text_phase`'s
+/// answer: `2` draws the NEW GAME / CONTINUE rows with `cursor`'s bright,
+/// anything else nothing. A host draws them only when neither the title TIM
+/// nor the menu-glyph atlas resolved.
 ///
 /// A natural anchor for a 320×240 surface is `pen = (96, 100)` - the
 /// renderer offsets each line from this top-left.
@@ -26,42 +13,27 @@ pub fn title_draws_for(
     font: &legaia_font::Font,
     phase: u8,
     cursor: u8,
-    continue_enabled: bool,
-    blink_on: bool,
-    atlas_present: bool,
     pen: (i32, i32),
 ) -> Vec<TextDraw> {
     const LINE_H: i32 = 16;
     let white: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
     let dim: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
-    let gold: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
 
     let mut out = Vec::new();
 
-    match phase {
-        0 => {}
-        1 if blink_on && !atlas_present => {
-            let l = font.layout_ascii("PRESS START");
-            out.extend(text_draws_for(&l, pen, white));
+    if phase == 2 {
+        // Retail title menu carries only two rows; Options lives in
+        // the in-game field menu. Color is the selection indicator
+        // (selected = white, unselected = dim) - no arrow / cursor
+        // mark in retail.
+        let rows = ["NEW GAME", "CONTINUE"];
+        for (i, label) in rows.iter().enumerate() {
+            let row_y = pen.1 + i as i32 * LINE_H;
+            let selected = i as u8 == cursor;
+            let color = if selected { white } else { dim };
+            let l = font.layout_ascii(label);
+            out.extend(text_draws_for(&l, (pen.0, row_y), color));
         }
-        1 => {}
-        2 => {
-            // Retail title menu carries only two rows; Options lives in
-            // the in-game field menu. Color is the selection indicator
-            // (selected = white, unselected = dim) - no arrow / cursor
-            // mark in retail. The disabled-Continue row reads the same
-            // as a non-highlighted row.
-            let _ = (gold, continue_enabled);
-            let rows = ["NEW GAME", "CONTINUE"];
-            for (i, label) in rows.iter().enumerate() {
-                let row_y = pen.1 + i as i32 * LINE_H;
-                let selected = i as u8 == cursor;
-                let color = if selected { white } else { dim };
-                let l = font.layout_ascii(label);
-                out.extend(text_draws_for(&l, (pen.0, row_y), color));
-            }
-        }
-        _ => {}
     }
     out
 }

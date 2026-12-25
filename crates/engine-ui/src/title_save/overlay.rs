@@ -47,7 +47,7 @@ pub struct SaveSelectOverlayView<'a> {
     /// The disc's own wording of the screen's fixed lines; the strings of
     /// this view are the USA disc's. `None` draws those.
     pub text: Option<&'a legaia_game_tables::save_text::SaveScreenText>,
-    /// The header tab's word (`Load` / `Save`).
+    /// The header tab's word (`Load` / `Save`); empty draws no tab.
     pub title: &'a str,
     pub rows: &'a [SaveSelectRow<'a>],
     /// The row the text cursor sits on.
@@ -342,6 +342,10 @@ pub fn save_select_overlay_draws(
             stage_origin,
             stage_scale,
         ));
+        if view.title.is_empty() {
+            out.sprites
+                .retain(|s| s.src == rects.slot1 || s.src == rects.slot2);
+        }
         // The browsing row only: with the slide timer running, mode 2 takes
         // the committed pill's path at full grey (`0x801E1DD4`).
         let grey = if view.single_pill {
@@ -351,9 +355,16 @@ pub fn save_select_overlay_draws(
         };
         for s in &mut out.sprites[start..] {
             if s.src == rects.slot1 || s.src == rects.slot2 {
+                // Retail takes the pill's silhouette off the screen behind
+                // and adds its texels, both at the grey, so an early pill
+                // shows the art through. The art is no brighter than half
+                // white, so it is gone by half the ramp: a cover of twice
+                // the grey, the texels at the grey.
+                let cover = (2.0 * grey).min(1.0);
                 for c in &mut s.color[..3] {
-                    *c *= grey;
+                    *c *= if cover > 0.0 { grey / cover } else { 0.0 };
                 }
+                s.color[3] *= cover;
             }
         }
         if view.location_tab.is_some() {

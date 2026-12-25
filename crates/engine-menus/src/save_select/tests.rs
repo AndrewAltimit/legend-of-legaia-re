@@ -622,18 +622,18 @@ fn card_slots_save_crosses_now_checking_then_previews() {
 }
 
 #[test]
-fn card_slots_save_on_empty_slot_is_an_invalid_blip() {
-    // `present == false` means "no card in this slot" here - there is
-    // nothing to save into, so it must blip rather than report Saved
-    // (the flat model's empty-slot behaviour).
+fn card_slots_save_on_empty_slot_checks_the_port() {
+    // `present == false` means "no card in this slot" here: retail checks the
+    // port like any other rather than report Saved (the flat model's
+    // empty-slot behaviour).
     let mut s = SaveSelectSession::new(SaveSelectMode::Save, slots(&[false, false]));
     s.set_card_slots_mode(true);
     let events = s.tick(SelectInput {
         cross: true,
         ..Default::default()
     });
-    assert!(events.contains(&SelectEvent::InvalidConfirm));
-    assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+    assert!(events.contains(&SelectEvent::EnteredNowChecking { slot: 0 }));
+    assert!(matches!(s.phase(), SelectPhase::NowChecking { .. }));
     assert!(s.outcome().is_none(), "must not commit a save");
 }
 

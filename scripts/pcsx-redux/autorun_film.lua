@@ -9,6 +9,7 @@
 --
 -- Env:
 --   LEGAIA_SSTATE      save state (or --scenario on the runner)
+--   LEGAIA_NO_SSTATE   `1`: no state, film a cold boot (with LEGAIA_FASTBOOT=1)
 --   LEGAIA_FRAMES      vsyncs to film after load (default 1200)
 --   LEGAIA_PAD_SCRIPT  comma-separated `V:BTN` (tap, held 4 vsyncs) or
 --                      `A-B:BTN` (held from vsync A to B), vsyncs counted
@@ -32,6 +33,10 @@
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
 
+-- A cold boot (LEGAIA_NO_SSTATE=1) films from the console's reset.
+if probe.getenv("LEGAIA_NO_SSTATE", "") == "1" then
+    probe.sstate.load = function() return true end
+end
 local SSTATE = probe.getenv("LEGAIA_SSTATE", "")
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 1200)
 local EVERY = probe.getenv_num("LEGAIA_SHOT_EVERY", 4)

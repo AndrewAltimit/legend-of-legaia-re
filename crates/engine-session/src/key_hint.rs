@@ -2,7 +2,7 @@
 //! its walking line, written down once.
 //!
 //! A first-time player who walks into Rim Elm has no key named anywhere on
-//! screen: retail's own prompts stop at the title's PRESS START BUTTON. The
+//! screen: retail names none past the title. The
 //! play page drew a walking line for the first steps of a visit and the
 //! native window drew none, so the two hosts disagreed on what a new player
 //! is told. Both now ask [`key_hint`] which hint the frame calls for, and

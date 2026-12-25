@@ -4,9 +4,9 @@
 //!
 //! This is the front of the `--boot-ui` chain the native `play-window` runs
 //! (publisher logos -> title -> save-select -> field). The play page enters it
-//! from the "New game" button: [`TitleSession`] drives FadeIn -> PressStart ->
-//! MainMenu, and the page blits the title-TIM bands (wordmark, Press Start,
-//! NEW GAME / CONTINUE rows, copyright lines) onto the same overlay canvas the
+//! from the "New game" button: [`TitleSession`] washes in on the
+//! NEW GAME / CONTINUE menu, and the page blits the title-TIM bands (wordmark,
+//! rows, copyright lines) onto the same overlay canvas the
 //! pause menu uses, over black. Picking New Game hands control back to the page,
 //! which seeds the retail new-game defaults and enters the opening scene.
 //!
@@ -23,9 +23,8 @@
 //! is what its BGM director and its save flow wait on - not the seat.
 //!
 //! **All three rows are live.** Every title opens through
-//! `TitleSession::for_front_end` with a fresh scan of the memory-card rack
-//! (this host's save store) - the constructor and the rescan-per-open rule
-//! the native window shares - and Continue / Options route to the retail
+//! the session's two constructors, as the native window's does
+//! (`FrontEnd::title_entry` washing in, `FrontEnd::title` handed back to), and Continue / Options route to the retail
 //! save-select and options screens through the pause menu's own rows
 //! ([`LegaiaRuntime::play_menu_open_row`]) rather than through a second copy
 //! of either screen. A confirmed Continue resumes through `play_resume_save`
@@ -194,7 +193,7 @@ impl LegaiaRuntime {
         crate::console_log(&format!(
             "boot title: the {row} row would not open on this world; returning to the title"
         ));
-        self.open_front_end_title();
+        self.open_front_end_title(false);
         String::new()
     }
 
@@ -213,17 +212,16 @@ impl LegaiaRuntime {
         }
     }
 
-    /// Put the title card up through the session's one constructor
-    /// ([`FrontEnd::title`]), or, for the title a party wipe lands on,
-    /// through [`FrontEnd::title_after_wipe`]: the menu washing in from
-    /// white, the native window's `reopen_title_after_wipe`.
-    fn open_front_end_title(&mut self) {
+    /// Put the title card up: `entry` as retail enters it
+    /// ([`FrontEnd::title_entry`], the menu washing in from white), else as a
+    /// screen over it hands back to it ([`FrontEnd::title`]).
+    fn open_front_end_title(&mut self, entry: bool) {
         if let Some(host) = self.scene_host.host_mut() {
             host.world.hold_title_rand();
         }
         let seat = self.scene_host.seat();
-        self.boot_front_end = Some(if std::mem::take(&mut self.title_after_wipe) {
-            FrontEnd::title_after_wipe(seat)
+        self.boot_front_end = Some(if entry {
+            FrontEnd::title_entry(seat)
         } else {
             FrontEnd::title(seat)
         });
@@ -239,16 +237,21 @@ impl LegaiaRuntime {
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
-    /// Start the boot title screen. No-op with no disc loaded. The fade-in is
-    /// skipped so the card shows immediately.
-    ///
-    /// **Continue is enabled off a live save scan**, through the
-    /// `TitleSession::for_front_end` constructor the native window opens its
-    /// titles with. The browser's save store is the memory-card rack
-    /// ([`crate::cards`]) - the same rack the pause menu's Load / Save rows
-    /// write through - so the scan is "does any inserted card hold a readable
-    /// block".
+    /// Start the boot title screen as retail enters it: the NEW GAME /
+    /// CONTINUE menu coming up out of white, after the logos and after a
+    /// party wipe alike. No-op with no disc loaded.
     pub fn boot_title_start(&mut self) {
+        self.boot_title_open(true);
+    }
+
+    /// Put the title back up behind a screen it handed off to: the options,
+    /// the rules screen, a backed-out Continue, a load that failed. The menu
+    /// is there at once, on the row it was on.
+    pub fn boot_title_return(&mut self) {
+        self.boot_title_open(false);
+    }
+
+    fn boot_title_open(&mut self, entry: bool) {
         if self.scene_host.host().is_none() {
             return;
         }
@@ -256,10 +259,7 @@ impl LegaiaRuntime {
         let _ = self.ensure_menu_assets();
         self.ensure_title_atlas();
         self.ensure_menu_glyph_atlas();
-        // The front-end constructor both hosts open every title through
-        // (fresh rack scan, attract armed - the movie plays through the FMV
-        // lane, see `boot_title_step`).
-        self.open_front_end_title();
+        self.open_front_end_title(entry);
         self.boot_title_attract_skips = 0;
     }
 
@@ -299,12 +299,13 @@ impl LegaiaRuntime {
         self.title_atlas.is_some()
     }
 
-    /// Advance the title one frame with an edge-triggered PSX pad word. Returns
+    /// Advance the title one frame with an edge-triggered PSX pad word and
+    /// the word held (a held direction steps the cursor again). Returns
     /// `""` while the title runs, or the chosen outcome once the player
     /// confirms: `"new_game"`, `"continue"`, or `"options"`. The caller acts on
     /// the outcome (seed + enter the opening scene for New Game) and the title
     /// clears itself.
-    pub fn boot_title_step(&mut self, edge: u16) -> String {
+    pub fn boot_title_step(&mut self, edge: u16, held: u16) -> String {
         // The session's one front end steps the title: the tick, the row
         // counter onto the seat, the attract hand-off and its skip edge
         // (`legaia_engine_session::front_end`), the native window's step
@@ -322,8 +323,13 @@ impl LegaiaRuntime {
             fmv: &mut self.fmv,
             ended: None,
         };
-        let step = front_end.step(self.scene_host.seat_mut(), edge, &mut lane);
+        let step = front_end.step(self.scene_host.seat_mut(), edge, held, &mut lane);
         let ended = lane.ended;
+        // The theme fades with the card ahead of the attract movie.
+        let level = front_end.music_level();
+        if let Some(d) = self.scene_host.director_mut() {
+            d.front_end_level_frame(level);
+        }
         match step {
             FrontEndStep::AttractStart(fmv_id) => {
                 self.fmv_arm(fmv_id, crate::play_fmv::FmvOrigin::Attract);
@@ -470,6 +476,7 @@ impl LegaiaRuntime {
         }
         let step = front_end.step(
             self.scene_host.seat_mut(),
+            edge,
             edge,
             &mut legaia_engine_session::NoMovieLane,
         );
@@ -710,22 +717,13 @@ impl LegaiaRuntime {
             );
             // The menu rows are the glyph layer's job whenever that atlas
             // resolved; the font only ever stands in for a row nothing else
-            // can draw. (The Press Start prompt has no glyph-atlas form, so
-            // phase 1 always falls to the font here.)
+            // can draw.
             let phase = if phase == 2 && !glyphs.is_empty() {
                 0
             } else {
                 phase
             };
-            // The duty is HALF the session's own period, not a literal:
-            // `blink_phase` is `(phase + 1) % blink_period` and the period is
-            // 30, so a literal 30 made this predicate a tautology and the
-            // prompt never blinked on this host.
-            let blink_on = matches!(
-                session.phase(),
-                TitlePhase::PressStart { blink_phase } if blink_phase < session.blink_period / 2
-            );
-            let mut d = ui::title_draws_for(font, phase, cursor, false, blink_on, false, (96, 96));
+            let mut d = ui::title_draws_for(font, phase, cursor, (96, 96));
             ui::scale_stage_text_draws(&mut d, origin, scale);
             texts.extend(d);
         }
@@ -734,7 +732,7 @@ impl LegaiaRuntime {
             "sprites": sprites.iter().map(quad_json).collect::<Vec<_>>(),
             "glyphs": glyphs.iter().map(quad_json).collect::<Vec<_>>(),
             "texts": texts.iter().map(quad_json).collect::<Vec<_>>(),
-            // The entry wash of a title a party wipe landed on: the white
+            // The entry wash: the white
             // level of one additive full-screen quad over the whole card
             // (`title_screens::title_entry_wash_prim` on the native window),
             // `0` when none is up.
@@ -791,7 +789,7 @@ impl LegaiaRuntime {
         legaia_engine_screens::title_screens::title_menu_glyph_draws(session, surface_w, surface_h)
     }
 
-    /// Compose the title-TIM bands (wordmark, Press Start, NEW GAME /
+    /// Compose the title-TIM bands (wordmark, NEW GAME /
     /// CONTINUE, copyright lines) into surface-pixel sprite quads.
     ///
     /// The composition itself is the shared `ui::title_band_sprites` kernel

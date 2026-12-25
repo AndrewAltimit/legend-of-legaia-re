@@ -631,7 +631,7 @@ Every frame up to `442` is black. `mode_entry_init::party_wipe_hold_vsyncs` buil
 
 The title screen fades in with its menu open. The stager seeds the wash level `_DAT_8007BAB4` with `0x100` (`0x8002579C`). The title tick's head draws it each frame, clamped to `0xFF`, as one additive white quad over the whole card (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and sub-mode `0x11` `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`) and reads no button; the frame that finds it spent stores `0x10` `AttractIdle` and re-arms the attract countdown.
 
-The NEW GAME / CONTINUE rows therefore appear out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_after_wipe` (the menu phase with the wash, no Press Start prompt in front of it), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
+The NEW GAME / CONTINUE rows therefore appear out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_at` (the menu under the wash, the entry every title but a returned one takes), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
 
 The MAIN INIT gate folds into `World::finish_battle`. Its party-wipe arm mirrors the `FUN_8003AEB0` block:
 

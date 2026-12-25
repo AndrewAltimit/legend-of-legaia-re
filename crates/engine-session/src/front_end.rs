@@ -29,33 +29,42 @@
 
 use legaia_engine_mode::mode::{GameMode, ModeSeat};
 use legaia_engine_system::input::PadButton;
+use legaia_engine_system::retail_pad::RetailPadState;
 use legaia_engine_title::publisher_logos::PublisherLogosSession;
 use legaia_engine_title::title::{TitleEvent, TitleInput, TitleOutcome, TitlePhase, TitleSession};
 
-/// The title's pad decode off a just-pressed PSX pad word. Its confirm test
-/// is `0x844` (`0x801DDC04`): Start, Cross or L1.
-pub fn title_input(edge: u16) -> TitleInput {
-    let hit = |b: PadButton| edge & b.mask() != 0;
+/// The title's pad decode off a frame's just-pressed word, the word held and
+/// the pad pump's auto-repeat pulse. Its confirm test is `0x844`
+/// (`0x801DDC04`): Start, Cross or L1, off the press alone; the cursor reads
+/// the press and the pulse together (`0x801DD3F8..0x801DD40C`).
+pub fn title_input(edge: u16, held: u16, repeat: u16) -> TitleInput {
+    let hit = |w: u16, b: PadButton| w & b.mask() != 0;
     TitleInput {
-        up: hit(PadButton::Up),
-        down: hit(PadButton::Down),
+        up: hit(edge | repeat, PadButton::Up),
+        down: hit(edge | repeat, PadButton::Down),
         cross: edge & legaia_engine_system::pad::CONFIRM_MASK != 0,
-        start: hit(PadButton::Start),
-        circle: hit(PadButton::Circle),
+        start: hit(edge, PadButton::Start),
+        held: (edge | held) != 0,
     }
+}
+
+/// The four directions of the engine pad word.
+const DIRECTIONS: u16 = PadButton::Up.mask()
+    | PadButton::Down.mask()
+    | PadButton::Left.mask()
+    | PadButton::Right.mask();
+
+/// The directions of the pad pump's repeat pulse `_DAT_8007B93C` after one
+/// frame of `held` ([`RetailPadState::repeat_pulse`]): a direction held for
+/// 32 vsyncs steps the title's cursors again, then every 8.
+pub(crate) fn pump_repeat(pad: &mut RetailPadState, held: u16) -> u16 {
+    pad.pump_raw(held, 1);
+    pad.repeat_pulse as u16 & DIRECTIONS
 }
 
 /// Whether `edge` skips the publisher logos: Start or Cross.
 pub fn logos_skip_edge(edge: u16) -> bool {
     edge & (PadButton::Start.mask() | PadButton::Cross.mask()) != 0
-}
-
-/// A title session as a shipped front end opens one
-/// ([`TitleSession::for_front_end_at`]): every row live, the menu on the
-/// seat's row counter (`_DAT_8007B820`, which retail never resets), the
-/// attract countdown armed.
-pub fn open_title(seat: &ModeSeat) -> TitleSession {
-    TitleSession::for_front_end_at(seat.title_row())
 }
 
 /// The movie lane a host plays the title's attract movie on.
@@ -110,6 +119,8 @@ pub enum FrontEndStep {
 #[derive(Debug, Clone)]
 pub struct FrontEnd {
     screen: FrontEndScreen,
+    /// The front end's own pad pump, for the cursor's auto-repeat.
+    pad: RetailPadState,
 }
 
 impl FrontEnd {
@@ -119,37 +130,46 @@ impl FrontEnd {
         if has_logos {
             Self::logos()
         } else {
-            Self::title(seat)
+            Self::title_entry(seat)
         }
     }
 
     /// The front end on its publisher-logo stage.
     pub fn logos() -> Self {
-        Self {
-            screen: FrontEndScreen::Logos(PublisherLogosSession::after_read_init(
+        Self::on(FrontEndScreen::Logos(
+            PublisherLogosSession::after_read_init(
                 &legaia_engine_title::publisher_logos::read_init(
                     legaia_engine_title::publisher_logos::ReadInitFlags::RETAIL,
                 ),
-            )),
+            ),
+        ))
+    }
+
+    fn on(screen: FrontEndScreen) -> Self {
+        Self {
+            screen,
+            pad: RetailPadState::default(),
         }
     }
 
-    /// The front end on its title card ([`open_title`]): a cold boot with no
-    /// logos, a return from Options or a backed-out Continue, the post-wipe
-    /// title.
+    /// The front end on the title a screen over it hands back to
+    /// ([`TitleSession::for_front_end_returned`]): the options, the rules
+    /// screen, a backed-out Continue. The menu is up, on the seat's row
+    /// counter (`_DAT_8007B820`, which retail never resets).
     pub fn title(seat: &ModeSeat) -> Self {
-        Self {
-            screen: FrontEndScreen::Title(open_title(seat)),
-        }
+        Self::on(FrontEndScreen::Title(TitleSession::for_front_end_returned(
+            seat.title_row(),
+        )))
     }
 
-    /// The front end on the title a party wipe lands on
-    /// ([`TitleSession::for_front_end_after_wipe`]): the menu, washing in
-    /// from white, on the seat's row counter.
-    pub fn title_after_wipe(seat: &ModeSeat) -> Self {
-        Self {
-            screen: FrontEndScreen::Title(TitleSession::for_front_end_after_wipe(seat.title_row())),
-        }
+    /// The front end on the title as retail enters it
+    /// ([`TitleSession::for_front_end_at`]): the menu washing in from white,
+    /// on the seat's row counter. A cold boot with no logos and a party wipe
+    /// land here.
+    pub fn title_entry(seat: &ModeSeat) -> Self {
+        Self::on(FrontEndScreen::Title(TitleSession::for_front_end_at(
+            seat.title_row(),
+        )))
     }
 
     /// The current screen.
@@ -195,8 +215,15 @@ impl FrontEnd {
         self.title_session().and_then(TitleSession::outcome)
     }
 
+    /// The live audio level the title stored this frame
+    /// ([`TitleSession::music_level`]): the theme's fade ahead of the attract
+    /// movie. A host hands it to `AudioDirector::front_end_level_frame`.
+    pub fn music_level(&self) -> Option<u8> {
+        self.title_session().and_then(TitleSession::music_level)
+    }
+
     /// Step the front end one retail frame on `edge`, the frame's
-    /// just-pressed pad bits.
+    /// just-pressed pad bits, and `held`, the pad word itself.
     ///
     /// `lane` is asked only while the attract movie plays.
     ///
@@ -211,8 +238,10 @@ impl FrontEnd {
         &mut self,
         seat: &mut ModeSeat,
         edge: u16,
+        held: u16,
         lane: &mut dyn AttractLane,
     ) -> FrontEndStep {
+        let repeat = pump_repeat(&mut self.pad, held);
         match &mut self.screen {
             FrontEndScreen::Logos(logos) => {
                 if logos_skip_edge(edge) {
@@ -231,14 +260,15 @@ impl FrontEnd {
                          opening the title"
                     );
                 }
-                self.screen = FrontEndScreen::Title(open_title(seat));
+                self.screen =
+                    FrontEndScreen::Title(TitleSession::for_front_end_at(seat.title_row()));
                 FrontEndStep::TitleOpened(mode)
             }
             FrontEndScreen::Title(title) => {
                 if let Some(step) = service_attract(title, edge, lane) {
                     return step;
                 }
-                let events = title.tick(title_input(edge));
+                let events = title.tick(title_input(edge, held, repeat));
                 seat.set_title_row(title.row_counter());
                 for ev in &events {
                     log_title_event(*ev, title.retail_submode());
@@ -263,9 +293,10 @@ impl<S: legaia_engine_audio::AudioSink> crate::BootSession<S> {
         &mut self,
         front_end: &mut FrontEnd,
         edge: u16,
+        held: u16,
         lane: &mut dyn AttractLane,
     ) -> FrontEndStep {
-        front_end.step(&mut self.mode_seat, edge, lane)
+        front_end.step(&mut self.mode_seat, edge, held, lane)
     }
 
     /// The title card on this session's seat ([`FrontEnd::title`]).
@@ -274,9 +305,9 @@ impl<S: legaia_engine_audio::AudioSink> crate::BootSession<S> {
     }
 
     /// The title a party wipe lands on, on this session's seat
-    /// ([`FrontEnd::title_after_wipe`]).
-    pub fn front_end_title_after_wipe(&self) -> FrontEnd {
-        FrontEnd::title_after_wipe(&self.mode_seat)
+    /// ([`FrontEnd::title_entry`]).
+    pub fn front_end_title_entry(&self) -> FrontEnd {
+        FrontEnd::title_entry(&self.mode_seat)
     }
 
     /// Score the title card: the global-pool title theme
@@ -284,7 +315,13 @@ impl<S: legaia_engine_audio::AudioSink> crate::BootSession<S> {
     /// director suppresses a same-id restart, so re-opening the title from
     /// Options or a backed-out Continue never drops the playhead. `false`
     /// when the bank or the director is missing (the title stays silent).
+    ///
+    /// The live audio level goes back to the configured one first: the title
+    /// left it at silence as the attract movie took over.
     pub fn start_title_bgm(&mut self) -> bool {
+        if let Some(d) = self.bgm.as_mut() {
+            d.rest_audio_level();
+        }
         self.start_global_bgm(legaia_engine_system::music_labels::TITLE_THEME_BGM_ID)
     }
 }
@@ -380,7 +417,7 @@ mod tests {
         mut stop: impl FnMut(&FrontEndStep) -> bool,
     ) -> Option<FrontEndStep> {
         for f in 0..limit {
-            let step = fe.step(seat, pad(f), &mut NoMovieLane);
+            let step = fe.step(seat, pad(f), pad(f), &mut NoMovieLane);
             if stop(&step) {
                 return Some(step);
             }
@@ -427,7 +464,7 @@ mod tests {
     fn a_wipes_title_opens_on_the_menu_and_washes_in() {
         let mut seat = ModeSeat::new_at_boot();
         seat.set_title_row(1);
-        let mut fe = FrontEnd::title_after_wipe(&seat);
+        let mut fe = FrontEnd::title_entry(&seat);
         let title = fe.title_session().expect("the title card");
         assert_eq!(title.phase(), TitlePhase::MainMenu { cursor: 1 });
         assert_eq!(title.entry_wash_level(), Some(0xFF));
@@ -442,25 +479,59 @@ mod tests {
         assert_eq!(picked, None, "no button is read under the wash");
         assert_eq!(fe.title_session().unwrap().entry_wash_level(), None);
         assert_eq!(
-            fe.step(&mut seat, CROSS, &mut NoMovieLane),
+            fe.step(&mut seat, CROSS, CROSS, &mut NoMovieLane),
             FrontEndStep::Picked(TitleOutcome::Continue)
         );
     }
 
-    /// Alternate Start and Cross until the title resolves: New Game is row 0.
+    /// The logos hand over to the same entry: the menu, up out of white.
     #[test]
-    fn title_new_game_off_start_then_cross() {
+    fn the_logos_hand_over_to_the_menu_under_the_wash() {
+        let mut seat = ModeSeat::new_at_boot();
+        let mut fe = FrontEnd::logos();
+        while fe.title_session().is_none() {
+            fe.step(&mut seat, START, START, &mut NoMovieLane);
+        }
+        let title = fe.title_session().unwrap();
+        assert_eq!(title.phase(), TitlePhase::MainMenu { cursor: 0 });
+        assert_eq!(title.entry_wash_level(), Some(0xFF));
+    }
+
+    /// Down held: the press steps, then the pad pump's pulse steps again once
+    /// the direction has been held 32 vsyncs, and every 8 after. A held Cross
+    /// never repeats.
+    #[test]
+    fn a_held_direction_steps_the_title_cursor_again() {
+        let mut seat = ModeSeat::new_at_boot();
+        let mut fe = FrontEnd::title(&seat);
+        let mut moved = vec![];
+        let mut row = 0;
+        for f in 0..64u32 {
+            fe.step(
+                &mut seat,
+                if f == 0 { DOWN } else { 0 },
+                DOWN,
+                &mut NoMovieLane,
+            );
+            if seat.title_row() != row {
+                row = seat.title_row();
+                moved.push(f);
+            }
+        }
+        assert_eq!(moved, [0, 32, 40, 48, 56]);
+        assert!(!title_input(0, CROSS, 0).cross);
+    }
+
+    /// Start takes the row the cursor is on: New Game is row 0.
+    #[test]
+    fn title_new_game_off_start() {
         let mut seat = ModeSeat::new_at_boot();
         let mut fe = FrontEnd::title(&seat);
         let picked = drive(
             &mut fe,
             &mut seat,
             2_000,
-            |f| match f % 8 {
-                0 => START,
-                4 => CROSS,
-                _ => 0,
-            },
+            |f| if f == 4 { START } else { 0 },
             |s| matches!(s, FrontEndStep::Picked(_)),
         );
         assert_eq!(picked, Some(FrontEndStep::Picked(TitleOutcome::NewGame)));
@@ -472,27 +543,10 @@ mod tests {
     fn title_continue_carries_the_row_to_the_seat() {
         let mut seat = ModeSeat::new_at_boot();
         let mut fe = FrontEnd::title(&seat);
-        let mut menu_open = false;
-        let mut pressed_down = false;
         let mut picked = None;
-        for f in 0..2_000u32 {
-            let pad = if !menu_open {
-                if f % 8 == 0 { START } else { 0 }
-            } else if !pressed_down {
-                pressed_down = true;
-                DOWN
-            } else if f % 8 == 0 {
-                CROSS
-            } else {
-                0
-            };
-            let step = fe.step(&mut seat, pad, &mut NoMovieLane);
-            if let Some(TitlePhase::MainMenu { .. }) = fe.title_session().map(|t| t.phase()) {
-                menu_open = true;
-            }
-            if let FrontEndStep::Picked(o) = step {
+        for pad in [0, DOWN, 0, CROSS] {
+            if let FrontEndStep::Picked(o) = fe.step(&mut seat, pad, pad, &mut NoMovieLane) {
                 picked = Some(o);
-                break;
             }
         }
         assert_eq!(picked, Some(TitleOutcome::Continue));
@@ -544,7 +598,7 @@ mod tests {
         };
         let mut started = None;
         for f in 0..10_000u32 {
-            match fe.step(&mut seat, 0, &mut lane) {
+            match fe.step(&mut seat, 0, 0, &mut lane) {
                 FrontEndStep::AttractStart(id) => {
                     started = Some((f, id));
                     break;
@@ -557,7 +611,7 @@ mod tests {
         assert_eq!(id, legaia_engine_title::title_overlay::ATTRACT_FMV_ID);
         let mut playing = 0;
         loop {
-            match fe.step(&mut seat, 0, &mut lane) {
+            match fe.step(&mut seat, 0, 0, &mut lane) {
                 FrontEndStep::AttractPlaying => playing += 1,
                 FrontEndStep::AttractEnded => break,
                 other => panic!("unexpected {other:?}"),
@@ -576,15 +630,15 @@ mod tests {
             skipped: false,
         };
         while !matches!(
-            fe.step(&mut seat, 0, &mut lane),
+            fe.step(&mut seat, 0, 0, &mut lane),
             FrontEndStep::AttractStart(_)
         ) {}
         assert_eq!(
-            fe.step(&mut seat, 0, &mut lane),
+            fe.step(&mut seat, 0, 0, &mut lane),
             FrontEndStep::AttractPlaying
         );
         assert_eq!(
-            fe.step(&mut seat, CROSS, &mut lane),
+            fe.step(&mut seat, CROSS, CROSS, &mut lane),
             FrontEndStep::AttractEnded
         );
         assert!(lane.skipped);
@@ -597,9 +651,9 @@ mod pad_tests {
 
     #[test]
     fn the_title_confirms_on_start_cross_and_l1() {
-        assert!(title_input(PadButton::L1.mask()).cross);
-        assert!(title_input(PadButton::Cross.mask()).cross);
-        assert!(title_input(PadButton::Start.mask()).start);
-        assert!(!title_input(PadButton::L2.mask()).cross);
+        assert!(title_input(PadButton::L1.mask(), 0, 0).cross);
+        assert!(title_input(PadButton::Cross.mask(), 0, 0).cross);
+        assert!(title_input(PadButton::Start.mask(), 0, 0).start);
+        assert!(!title_input(PadButton::L2.mask(), 0, 0).cross);
     }
 }

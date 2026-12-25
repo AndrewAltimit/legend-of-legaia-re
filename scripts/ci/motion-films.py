@@ -97,6 +97,8 @@ def record(film, out, iso):
         # A copy: a film may write a save.
         shutil.copyfile(REPO / "saves/library/cards" / film["card"], tmp / "memcard1.mcd")
         env["LEGAIA_MCD1"] = str(tmp / "memcard1.mcd")
+    if film.get("nocard"):
+        env["LEGAIA_MCD1_INSERTED"] = "false"
     lua = "autorun_field_walk_film.lua"
     if film["kind"] != "walk":
         spec = minigame().SETS[film["kind"]]

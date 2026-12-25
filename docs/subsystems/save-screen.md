@@ -638,7 +638,8 @@ base-plus-displacement access in any image (`find-address-word-refs.py --prot`,
 (`COMMIT_WORK_FRAMES`, then `COMMIT_RESULT_FRAMES` = 90; a Load holds
 `COMMIT_LOAD_WORK_FRAMES`). A Save's beat holds on its last write frame until
 the host has written: `SaveScreenFlow::save_request` hands each host the rack
-cell while the panel is up and `finish_save_request` reports the real outcome
+cell once the panel is home (writing under the sliding panel would re-read the
+grid, and the overwrite question behind it would change its text) and `finish_save_request` reports the real outcome
 (a failure returns to the grid) and drops the port's block cache, so the grid
 re-reads the card. A Load's block was read for the grid already; a block whose
 sum fails (`SlotSnapshot::damaged`) answers the beat with
@@ -1754,8 +1755,10 @@ Port: `save_select::interpolate_anim` is the lerp and
 `SaveSelectSession::slide_anim_t()` the timer for modes 0 and 2, which the
 port runs off one timer. The pill composite interpolates
 `(136, 96) -> (24, 40)` (mode 2 with the `-24` shift applied to the start)
-for either card; the port draws each pill once, so the at-rest double pass is
-not modelled. `save_slide::the_card_pills_slide_where_the_port_draws_them`
+for either card. At rest retail draws each pill twice, subtracting its silhouette
+and adding its texels, both at the pre-roll's grey: at full grey that is the pill
+itself, and while the grey ramps the title shows through. The port draws one quad
+that covers twice as fast as it brightens. `save_slide::the_card_pills_slide_where_the_port_draws_them`
 holds the pill quads to retail's packets;
 `now_checking_{panel,text}_draws_for` take the mode-0 `x` offset and
 `confirm_dialog_{panel,text}_draws_for` the mode-3 `y` offset.
@@ -1895,22 +1898,26 @@ The linear seed both are re-derived from on entry (`_DAT_8007B7CC`, divided by
 `0xB7CC` displacement has three references in every extracted image, all in
 this tick.
 
-#### The two card notices
+#### The card notices
 
 A block scan that counts no save ends on a notice instead of the grid's own
-input (`FUN_801DD35C`). Both stand over the grid, whose cells all draw dim and
+input (`FUN_801DD35C`). They stand over the grid, whose cells all draw dim and
 without the hand while one is up (`0x801E0798..0x801E07C4`), and the info panel under
-it is empty:
+it is empty. A port that never answers ends its grace on a third, over neither:
 
 | Sub-mode | When | Line | `y` |
 |---|---|---|---|
 | `0x0C` (`0x801DE680`) | a Load off a card with no Legend of Legaia save | "No Legend of Legaia data on this MEMORY CARD" | `0x6A` |
 | `0x0D` (`0x801DE728`) | a Save onto a card with no save of the game's and no free block | "Not enough free blocks on MEMORY CARD" | `0x64` |
+| `0x08` (`0x801DE4A4`) | no card answers, in either direction | "No MEMORY CARD inserted" | `0x6A` |
 
 The line is centred at `x = 0xA0` in a box 13 pixels per two bytes wide, as the
 commit's result line is. A face button, `L1` or `L2` (mask `0xF5` on the packed
 edge word) queues the confirm cue `0x20` and goes to sub-mode `0x14`, the card
-ports. Port: `save_screen::CardNotice` and `SaveScreenFlow::card_notice`.
+ports. The frame that takes the press still draws the box. Under `0x08` a card put
+in starts the check again (sub-mode `0x07`). An unformatted card has its own lines
+(`0x0A`, `0x0F`); neither port host mounts one. Port: `save_screen::CardNotice` and
+`SaveScreenFlow::card_notice`, `SaveSelectSession::set_card_missing`.
 
 Port of the caption selector: `save_select::{SlotContent, SlotInfoMode}` +
 `engine-ui::slot_info_caption_draws_for`; `SlotInfoMode::for_grid_cell` is the

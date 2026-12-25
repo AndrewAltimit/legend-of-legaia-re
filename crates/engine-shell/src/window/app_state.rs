@@ -311,9 +311,8 @@ pub(in crate::window) fn startup_hint_line(cross: &str, circle: &str) -> String 
     format!("{cross}: confirm  {circle}: back  F12: settings  Esc: quit")
 }
 
-/// [`startup_hint_line`] over the title, which asks for a button by name
-/// (PRESS START BUTTON) that no key is called: the key Start is on comes
-/// first. The title has nothing to back out of, so Circle gives Start its
+/// [`startup_hint_line`] over the title, whose menu takes Start as it takes
+/// Cross: the key Start is on comes first. The title has nothing to back out of, so Circle gives Start its
 /// room, and a first Esc says to press it again
 /// ([`QUIT_CONFIRM_WINDOW`]), so the line names one press.
 pub(in crate::window) fn title_hint_line(start: &str, cross: &str) -> String {

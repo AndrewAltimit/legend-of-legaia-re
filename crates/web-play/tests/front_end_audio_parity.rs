@@ -24,7 +24,6 @@
 use legaia_engine_menus::save_select::SelectPhase;
 use legaia_web_play::runtime::LegaiaRuntime;
 
-const START: u16 = 0x0008;
 const DOWN: u16 = 0x0040;
 const LEFT: u16 = 0x0080;
 const CROSS: u16 = 0x4000;
@@ -136,15 +135,13 @@ fn the_page_continue_load_swells_fades_and_rests_the_level() {
     assert!(rt.play_title_bgm(), "the title theme starts on the page");
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(START);
-    rt.boot_title_step(0);
-    rt.boot_title_step(DOWN);
+    rt.boot_title_step(DOWN, 0);
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -170,7 +167,7 @@ fn the_page_continue_load_swells_fades_and_rests_the_level() {
             Some(SelectPhase::NowChecking { .. }) => 0,
             _ => CROSS,
         };
-        step = rt.boot_continue_step(pad);
+        step = rt.boot_continue_step(pad, 0);
         if let Some(d) = rt.scene_host.director() {
             applied.push(d.duck_applied());
         }

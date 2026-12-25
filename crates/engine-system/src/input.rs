@@ -245,6 +245,12 @@ impl InputState {
         ));
     }
 
+    /// The host's held word `vsyncs` pumps ago (`0` this one), as far back as
+    /// the history goes: what a screen on frames longer than a vsync samples.
+    pub fn screen_held_back(&self, vsyncs: usize) -> u16 {
+        self.screen_held[vsyncs.min(self.screen_held.len() - 1)]
+    }
+
     /// The edge word a menu-overlay screen reads on this tick under the
     /// retail pad pipeline, with the window kernel's cursor auto-repeat
     /// folded in.
@@ -281,6 +287,23 @@ impl InputState {
         let cursor = ((h[3] & !h[4]) | self.screen_repeat_prev) & SCREEN_CURSOR_BITS;
         self.screen_repeat_prev = repeat;
         face | crate::pad::mask_word(0, cursor, own)
+    }
+
+    /// The memory-card screen's edge word: the frame's own edge with the pad
+    /// pump's repeat pulse ([`crate::retail_pad::RetailPadState::repeat_pulse`])
+    /// folded in, so a direction held 32 vsyncs walks the pills and the block
+    /// grid every 8th (`0x801DD3F8..0x801DD40C`). `immediate` reads `edge`,
+    /// the host's just-pressed word; otherwise the pad pipeline's, as
+    /// [`Self::retail_screen_edge`] does.
+    // REF: FUN_801DD35C
+    pub fn card_screen_edge(&mut self, edge: u16, immediate: bool) -> u16 {
+        // The lists' own repeat is dropped, not kept for the next screen.
+        self.screen_repeat_now = 0;
+        self.retail.take_menu_repeat();
+        let h = self.screen_held;
+        let edge = if immediate { edge } else { h[2] & !h[3] };
+        let pulse = self.retail.repeat_pulse as u16 & 0x00F0;
+        crate::pad::mask_word(edge, edge | pulse, 0)
     }
 
     /// Run the retail pump for a tick no [`Self::set_pad`] is made on: a
@@ -882,6 +905,24 @@ mod tests {
     /// The controller table rides in the same file as the keys: a rebind
     /// round-trips, and a file written before it existed loads the default
     /// controller layout under its own keys.
+    /// A direction held on the card screen steps on the press, then on the
+    /// pump's pulse: nothing for 32 vsyncs, every 8th after.
+    #[test]
+    fn the_card_screen_repeats_on_the_pumps_pulse() {
+        let down = PadButton::Down.mask();
+        let mut input = InputState::new();
+        let mut fired = Vec::new();
+        for f in 0..64 {
+            input.pump_held(down);
+            if input.card_screen_edge(if f == 0 { down } else { 0 }, true) != 0 {
+                fired.push(f);
+            }
+        }
+        assert_eq!(fired[0], 0);
+        assert!((31..40).contains(&fired[1]), "{fired:?}");
+        assert!(fired[1..].windows(2).all(|w| w[1] - w[0] == 8), "{fired:?}");
+    }
+
     #[test]
     fn the_controller_table_is_saved_with_the_keys() {
         use crate::gamepad::{ButtonSpace, GamepadMapping};

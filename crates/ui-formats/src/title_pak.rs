@@ -742,7 +742,7 @@ pub const OVERLAY_LOAD_SLOT_GRID_ROWS: u32 = 3;
 
 /// Source sub-rect, in atlas pixels `(x, y, w, h)`, of the orb +
 /// "Legend of Legaia" wordmark band inside the 256×256 title TIM.
-/// Always drawn in PressStart and MainMenu phases - matches retail.
+/// Drawn on every frame of the title.
 pub const TITLE_BAND_WORDMARK: (u32, u32, u32, u32) = (0, 17, 256, 124);
 
 /// Source sub-rect of the `<DEMO>` band. **Demo-only** - retail builds

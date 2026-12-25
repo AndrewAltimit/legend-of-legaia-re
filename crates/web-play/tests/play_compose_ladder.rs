@@ -391,8 +391,10 @@ fn rung1_title(rt: &mut LegaiaRuntime) -> Result<(), String> {
     let _ = rt.boot_title_atlas_dims();
     let _ = rt.boot_title_glyph_atlas_rgba();
     let _ = rt.boot_title_glyph_atlas_dims();
-    // Start edge: PressStart -> MainMenu.
-    let _ = rt.boot_title_step(PadButton::Start.mask());
+    // Run the entry wash out: the menu takes the pad.
+    for _ in 0..60 {
+        let _ = rt.boot_title_step(0, 0);
+    }
     let draws = json(&rt.boot_title_draws_json(W, H));
     if draws["active"] != true {
         return Err(format!("title draws inactive at the main menu: {draws}"));
@@ -403,9 +405,9 @@ fn rung1_title(rt: &mut LegaiaRuntime) -> Result<(), String> {
         return Err("title main menu drew neither art bands nor glyph rows".into());
     }
     // Walk the menu rows (rendered each step) without confirming one.
-    let _ = rt.boot_title_step(PadButton::Down.mask());
+    let _ = rt.boot_title_step(PadButton::Down.mask(), 0);
     let _ = rt.boot_title_draws_json(W, H);
-    let _ = rt.boot_title_step(PadButton::Up.mask());
+    let _ = rt.boot_title_step(PadButton::Up.mask(), 0);
     let _ = rt.boot_title_draws_json(W, H);
     rt.boot_title_close();
     Ok(())

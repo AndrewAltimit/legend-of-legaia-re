@@ -204,8 +204,14 @@ pub(crate) fn new_game_to_free_roam(w: &mut HeadlessPlayWindow, log: &mut PadLog
         let pad = if world.name_entry_active() {
             // One press every eighth frame: the call after the Select press
             // reads no pad (`FUN_801F03F0`), so a press on the next frame is
-            // lost and the prompt's Cross lands on No.
-            if f % 8 != 0 {
+            // lost and the prompt's Cross lands on No. The window reads none
+            // while it slides in or out either.
+            let still = world
+                .party
+                .name_entry
+                .as_ref()
+                .is_some_and(|e| e.takes_input());
+            if f % 8 != 0 || !still {
                 0
             } else {
                 let p = [PadButton::Cross, PadButton::Up, PadButton::Cross]
@@ -456,8 +462,14 @@ fn page_new_game_reaches_free_roam() {
         let pad = if world.name_entry_active() {
             // One press every eighth frame: the call after the Select press
             // reads no pad (`FUN_801F03F0`), so a press on the next frame is
-            // lost and the prompt's Cross lands on No.
-            if f % 8 != 0 {
+            // lost and the prompt's Cross lands on No. The window reads none
+            // while it slides in or out either.
+            let still = world
+                .party
+                .name_entry
+                .as_ref()
+                .is_some_and(|e| e.takes_input());
+            if f % 8 != 0 || !still {
                 0
             } else {
                 let p = [PadButton::Cross, PadButton::Up, PadButton::Cross]

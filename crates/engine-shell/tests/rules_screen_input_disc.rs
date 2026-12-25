@@ -121,27 +121,16 @@ fn the_front_ends_screens_wait_for_the_2d_pipelines_only_or_skip() {
     idle(&mut w, DECISION_QUIET_TICKS);
     w.display_frame(PadButton::Circle.mask(), 1);
     // The title again, and down to Options.
-    for row in [START, DOWN, DOWN, CROSS] {
+    for row in [DOWN, DOWN, CROSS] {
         idle(&mut w, 8);
         while !w
             .front_end()
             .and_then(|f| f.title_session())
-            .is_some_and(|t| {
-                matches!(
-                    t.phase(),
-                    TitlePhase::PressStart { .. } | TitlePhase::MainMenu { .. }
-                )
-            })
+            .is_some_and(|t| matches!(t.phase(), TitlePhase::MainMenu { .. }))
         {
             idle(&mut w, 1);
         }
-        let in_menu = w
-            .front_end()
-            .and_then(|f| f.title_session())
-            .is_some_and(|t| matches!(t.phase(), TitlePhase::MainMenu { .. }));
-        if row != START || !in_menu {
-            w.display_frame(row, 1);
-        }
+        w.display_frame(row, 1);
     }
     assert!(w.front_end().is_none(), "Options is up");
     assert!(w.waits_for_2d_only(), "the title's Options");

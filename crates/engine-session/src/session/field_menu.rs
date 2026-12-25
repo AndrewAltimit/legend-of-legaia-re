@@ -658,6 +658,9 @@ fn menu_edge(
     sub: Option<&FieldMenuSubsession>,
 ) -> u16 {
     use legaia_engine_system::pad::PadButton;
+    if matches!(sub, Some(FieldMenuSubsession::Save(_))) {
+        return world.card_screen_edge(edge);
+    }
     let l1 = PadButton::L1.mask();
     let own = match sub {
         Some(FieldMenuSubsession::Config(s)) if s.key_rebind().is_some() => {
@@ -672,11 +675,11 @@ fn menu_edge(
 
 /// Whether the open pause-menu screen's cursor reads the window kernel's word
 /// a frame late: the pickers do (`FUN_801D688C` runs ahead of the kernel's
-/// pass). The Save / Load grid reads the frame's own edge, and so does a list
-/// window, whose kernel `FUN_80032A44` steps inside that pass.
+/// pass). A list window's cursor reads the frame's own edge: its kernel
+/// `FUN_80032A44` steps inside that pass. (The Save / Load screen reads
+/// another word, `World::card_screen_edge`.)
 fn cursor_lags(sub: Option<&FieldMenuSubsession>) -> bool {
     !sub.is_some_and(|s| {
-        matches!(s, FieldMenuSubsession::Save(_))
-            || legaia_engine_menu_runtime::field_menu_dispatch::kernel_list_row(s).is_some()
+        legaia_engine_menu_runtime::field_menu_dispatch::kernel_list_row(s).is_some()
     })
 }

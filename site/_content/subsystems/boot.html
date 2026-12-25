@@ -172,7 +172,7 @@
   <h3>Restoring the previous image</h3>
   <p>The minigame and map-display modes save what they overwrite, either the scene name or the first <code>0x4000</code> bytes of the field image, and restore it on exit. This is how leaving a minigame returns the player to the same room.</p>
   <h3>Party wipe and game over</h3>
-  <p>A party wipe returns to the title menu. The screen stays black through the loads, then the NEW GAME / CONTINUE rows fade in from white without a Press Start prompt. The separate game-over overlay, 0902, has an INIT handler, but no retail code path stores its mode number.</p>
+  <p>A party wipe returns to the title menu. The screen stays black through the loads, then the NEW GAME / CONTINUE rows fade in from white, as they do after the logos. The separate game-over overlay, 0902, has an INIT handler, but no retail code path stores its mode number.</p>
   <p>Per-mode handler addresses and what each loads: <a href="boot-internals.html#mode-table">internals</a>. How an image is identified and extracted from the disc: <a href="../tooling/static-overlay-pipeline.html">static overlay pipeline</a>.</p>
 </section>
 
@@ -192,12 +192,12 @@
 
 <section class="doc-section" id="title-overlay-state">
   <h2>The title screen</h2>
-  <p>The title screen runs as a spawned actor under the <code>CARD</code> mode pair, whose INIT handler loads PROT 0899. It shares that overlay with the pause menu and the save screen. Its per-frame routine, <code>FUN_801DD35C</code>, is a 25-way switch over sub-modes that cover the Press Start wait, the two-row NEW GAME / CONTINUE menu, the memory-card manager, the start of the game, and the attract countdown.</p>
+  <p>The title screen runs as a spawned actor under the <code>CARD</code> mode pair, whose INIT handler loads PROT 0899. It shares that overlay with the pause menu and the save screen. Its per-frame routine, <code>FUN_801DD35C</code>, is a 25-way switch over sub-modes that cover the two-row NEW GAME / CONTINUE menu, the memory-card manager, the start of the game, and the attract countdown.</p>
   <h3>Attract movie</h3>
-  <p>A countdown starting at <code>0x8000</code> runs while the title waits for input. When it underflows, the game switches to movie mode, plays <code>MV1.STR</code> (<a href="cutscene.html">cutscene</a>) and returns to the title. Input restarts the countdown only while more than <code>0x10</code> frames are left. The input block is skipped in the last few frames, so holding a button does not delay the movie further.</p>
+  <p>A countdown starting at <code>0x8000</code> runs while the title waits for input. When it underflows, the game switches to movie mode, plays <code>MV1.STR</code> (<a href="cutscene.html">cutscene</a>) and returns to the title. Input restarts the countdown only while more than <code>0x10</code> frames are left. The input block is skipped in the last few frames, so holding a button does not delay the movie further, and the title and its music fade out together over them.</p>
   <h3>New Game and Continue</h3>
   <p>New Game fades out, then writes mode 2 and the scene name <code>opdeene</code>. Continue goes through the memory-card load first and then writes the same mode.</p>
-  <p>The menu has no arrow cursor. Its two rows are part of the title sheet, and the selected row is drawn brighter than the other.</p>
+  <p>The menu has no arrow cursor. Its two rows are part of the title sheet, and the selected row is drawn brighter than the other. The sheet&rsquo;s PRESS START BUTTON label is never drawn: the menu itself comes up out of white.</p>
   <p>On the US build the menu opens on New Game even when the card holds a save. Startup moves the selection to Continue only if its card scan finds a save, and the scan compares filenames with the prefix <code>BISCUS-94254PRO-</code>, whereas US saves begin <code>BASCUS-</code>. The selection is not reset later, so a title screen reached after a party wipe or a cancelled Continue opens on the row last used. The port behaves the same way in the native window and on the browser play page.</p>
   <p>The state struct, the countdown instruction and the packed pad mask are on <a href="boot-internals.html#title-tick">internals</a>.</p>
   <h3 id="title-overlay-source">Location on disc</h3>

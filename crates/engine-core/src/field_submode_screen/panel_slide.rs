@@ -126,7 +126,7 @@ impl PanelRepeat {
     /// The word this pass's handler reads. Retail's reads what the walk of
     /// the pass before left, so a cursor step lands a pass behind the confirm;
     /// `lags = false` hands over this pass's own.
-    pub(super) fn pass(&mut self, edge: u32, held: u32, frame_delta: u8, lags: bool) -> u32 {
+    pub(crate) fn pass(&mut self, edge: u32, held: u32, frame_delta: u8, lags: bool) -> u32 {
         let last = self.word;
         let new = self.walk(edge, held, frame_delta);
         if lags { last } else { new }

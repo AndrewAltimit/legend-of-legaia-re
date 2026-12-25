@@ -306,6 +306,101 @@ pub struct NameEntry {
     /// ([`legaia_ui_formats::name_entry_grid`]): the NA tables unless the
     /// host installed another build's ([`Self::with_grid`]).
     pub grid: legaia_ui_formats::name_entry_grid::NameEntryGrid,
+    /// Where the window stands on its way in or out ([`NameEntrySlide`]).
+    pub slide: NameEntrySlide,
+    /// The host vsyncs left before the screen's next frame opens, and how
+    /// long the frame before it ran. Retail's frames run one vsync while the
+    /// grid takes input and the scene's own step under the confirm.
+    pub frame: NameEntryFrame,
+}
+
+/// The slide of the naming window. Its panel record (`13` of the table at
+/// `0x801F2B98`) parks it at `y = 240` and brings it home to `99` over
+/// twelve frame steps; the close carries it back.
+///
+/// REF: FUN_801E9B3C, FUN_800357FC, FUN_80031AE4
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum NameEntrySlide {
+    /// The window stands at its home.
+    #[default]
+    Home,
+    /// Rising, this many vsyncs in.
+    Opening(i32),
+    /// Leaving, this many vsyncs in.
+    Closing(i32),
+}
+
+/// Vsyncs the window slides for (record `+0x14`).
+pub const NAME_ENTRY_SLIDE_FRAMES: i32 = 0xC;
+/// How far below its home the window parks (`0xF0 - 0x63`).
+pub const NAME_ENTRY_PARK_DY: i32 = 0xF0 - 0x63;
+
+impl NameEntrySlide {
+    /// How far below its home the window is drawn. The walk divides the way
+    /// gone and truncates, so the two ways round apart.
+    pub fn offset_y(self) -> i32 {
+        let gone = |t: i32| NAME_ENTRY_PARK_DY * t / NAME_ENTRY_SLIDE_FRAMES;
+        match self {
+            Self::Home => 0,
+            Self::Opening(t) => NAME_ENTRY_PARK_DY - gone(t),
+            Self::Closing(t) => gone(t),
+        }
+    }
+
+    /// One walk of the window list over a frame of `vsyncs`; `true` when a
+    /// close ran out and the window is gone.
+    fn walk(&mut self, vsyncs: i32) -> bool {
+        match self {
+            Self::Home => false,
+            Self::Opening(t) => {
+                *t += vsyncs;
+                if *t >= NAME_ENTRY_SLIDE_FRAMES {
+                    *self = Self::Home;
+                }
+                false
+            }
+            Self::Closing(t) => {
+                *t += vsyncs;
+                *t >= NAME_ENTRY_SLIDE_FRAMES
+            }
+        }
+    }
+}
+
+/// The naming screen's frame clock and the pad words it reads.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct NameEntryFrame {
+    /// Host vsyncs before the next frame opens.
+    pub wait: u8,
+    /// The vsyncs the frame before ran for.
+    pub last: u8,
+    /// The held word the frame before read.
+    pub held: u16,
+    /// The frame's step is the scene's own: the confirm's call writes the
+    /// saved floor back (`0x801F09A0`) and nothing lowers it to one vsync
+    /// again until the grid's state runs (`0x801F0488`).
+    pub scene_step: bool,
+}
+
+impl Default for NameEntryFrame {
+    fn default() -> Self {
+        Self {
+            wait: 0,
+            last: 1,
+            held: 0xFFFF,
+            scene_step: false,
+        }
+    }
+}
+
+/// What one frame of the naming screen did ([`NameEntry::step_frame`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct NameEntryStep {
+    pub cue: Option<NameEntryCue>,
+    /// The player confirmed the name on this frame.
+    pub committed: bool,
+    /// The window has left the screen: the script goes on.
+    pub closed: bool,
 }
 
 impl NameEntry {
@@ -328,6 +423,8 @@ impl NameEntry {
             confirm_yes: false,
             arming: false,
             line: NameEntryLine::Editing,
+            slide: NameEntrySlide::Home,
+            frame: NameEntryFrame::default(),
             confirm_shape: false,
             saved_frame_step_floor: None,
             glyph_widths: None,
@@ -439,6 +536,42 @@ impl NameEntry {
         (None, idx)
     }
 
+    /// Open the window on its park and give the opening frame's `vsyncs` to
+    /// its slide. The line above the grid stays hidden until it is home.
+    pub fn open_window(&mut self, vsyncs: u8) {
+        self.slide = NameEntrySlide::Opening(0);
+        self.slide.walk(i32::from(vsyncs));
+        self.line = NameEntryLine::Hidden;
+        self.frame.last = vsyncs.max(1);
+        self.frame.wait = vsyncs.max(1) - 1;
+    }
+
+    /// Whether the machine reads the pad: not while the window moves (the
+    /// latch `_DAT_8007BB80`, tested at `0x801F0510..0x801F051C`).
+    pub fn takes_input(&self) -> bool {
+        self.slide == NameEntrySlide::Home
+    }
+
+    /// One frame of the screen, `vsyncs` after the one before: the machine,
+    /// then the walk of the window. After the commit the close tick starts
+    /// the window back on the next frame and the screen ends when it is out
+    /// (`0x801F09C0..0x801F09E8`, `0x801F20FC..0x801F2110`).
+    pub fn step_frame(&mut self, input: NameEntryInput, vsyncs: u8) -> NameEntryStep {
+        let mut out = NameEntryStep::default();
+        if self.state == NameEntryState::Done {
+            if self.takes_input() {
+                self.slide = NameEntrySlide::Closing(0);
+            }
+        } else if self.takes_input() {
+            out.cue = self.step(input);
+            out.committed = self.state == NameEntryState::Done;
+        } else {
+            self.line = NameEntryLine::Hidden;
+        }
+        out.closed = self.slide.walk(i32::from(vsyncs));
+        out
+    }
+
     /// Advance the SM by one input frame; the cue the frame queues, if any.
     pub fn step(&mut self, input: NameEntryInput) -> Option<NameEntryCue> {
         match self.state {
@@ -508,6 +641,7 @@ impl NameEntry {
     /// exclusive and tested in this order: cancel, Start, confirm, d-pad.
     fn step_editing(&mut self, input: NameEntryInput) -> Option<NameEntryCue> {
         self.line = NameEntryLine::Editing;
+        self.frame.scene_step = false;
         // A cursor on a separator backs up a row (`0x801F0494..0x801F04D4`).
         while self.cursor < self.grid.char_cells()
             && self.cursor >= self.grid.cols
@@ -587,6 +721,7 @@ impl NameEntry {
             return None;
         }
         self.line = NameEntryLine::Confirm;
+        self.frame.scene_step = true;
         if input.confirm {
             // Either way out skips the prompt's draws (`0x801F09E4`,
             // `0x801F0A00`).
