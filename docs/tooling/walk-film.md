@@ -1362,6 +1362,21 @@ stops at `B7 0F 87 02` (`0x20D`): it aims a walk at object `15`, that state hold
 the dispatcher returns the same PC for a target it cannot find (`0x801DE8B4..0x801DE8DC`), so the talk
 never ends. The engine skips the op and finishes the talk.
 
+### Which core a talk is recorded on
+
+The recorder arms a Lua breakpoint, so the talks run on PCSX-Redux's interpreter with the debugger hook, where the cutscene and walk films run on the recompiler ([emulator core](#emulator-core-of-the-state-and-of-the-film)).
+The port's frame price is calibrated on the recompiler films, so a talk in a scene near a threshold can step another way than retail with no term of the price wrong:
+
+| Talk | Retail's ring | Retail's code on the interpreter's clock | Port |
+|---|---|---|---|
+| `rayman_field_door_hop:27` | `529..534`, step `3` | `514..530` (`509..513` on the recompiler's) | `507`, step `2` |
+| `geremi_field_door_hop:36` | `493..507`, `534` at its peak | - | `495` |
+
+Two more differences come from the state. `koin1_field_route_walk`'s ring reads about `503` where its frames cost `455..468` once the film runs: retail replaces the ring in sixteen frames and steps `2` from vsync `56`, and the anchored port keeps the old level. Without the anchor `:23`, `:24` and `:25` agree. Over the whole set the anchor still helps more talks than it hurts, so it stays.
+`conc3_mist_night_free_displayed` steps `3` for sixteen frames in retail because its first frame after the load measures `513`; the port prices it `500`, and the two frames behind it within `2`.
+
+A recording made before the recorder waited for the pad controller's entry can hold a smaller region than its poke names, since the ground pass wrote the old corner back. `vozz_field_card_boot:11` is one: retail draws the smaller region at step `4` in it, the engine the whole map at `5`. Recorded again, retail takes step `5` as well and the talk agrees. Grade `capture`.
+
 ### Walkers with the player in their way
 
 [`npc-blocks.py`](../../scripts/ci/npc-blocks.py) stands the player in front of a placement that
