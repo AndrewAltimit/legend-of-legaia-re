@@ -222,6 +222,13 @@ pub(crate) fn cmd_randomize(args: RandomizeArgs) -> Result<()> {
     output::write_outputs(&args, seed, &original, &patched, manifest, relayout_sectors)
 }
 
+/// `buf` filled from `image` at `at`: an error where the image ends first.
+fn read_at(image: &[u8], at: u64, buf: &mut [u8]) -> std::io::Result<()> {
+    let from = image.get(at as usize..).and_then(|b| b.get(..buf.len()));
+    buf.copy_from_slice(from.ok_or(std::io::ErrorKind::UnexpectedEof)?);
+    Ok(())
+}
+
 /// Apply a PPF or xdelta patch to a copy of the disc and confirm the result
 /// still parses.
 pub(crate) fn cmd_verify(
@@ -251,10 +258,9 @@ pub(crate) fn cmd_verify(
         "xdelta patch".to_string()
     } else {
         let parsed = ppf::parse_ppf(&bytes)?;
-        let fit = parsed.fits(image.len() as u64, |at, buf| {
-            buf.copy_from_slice(&image[at as usize..][..buf.len()]);
-            Ok(())
-        })?;
+        let fit = parsed
+            .fits(image.len() as u64, |at, buf| read_at(&image, at, buf))
+            .context("read the disc image")?;
         match fit {
             ppf::Fit::Yes => {}
             ppf::Fit::No if !allow_region_mismatch => {
@@ -289,4 +295,22 @@ pub(crate) fn cmd_verify(
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_at;
+    use legaia_disc_patch::ppf;
+
+    /// A PPF with a validation block, over an image that ends before it.
+    #[test]
+    fn a_disc_cut_short_is_an_error() {
+        let mut patch = ppf::write_ppf3("t", &[]);
+        patch[0x39] = 1;
+        patch.extend([0; 1024]);
+        let image = [0u8; 0x9400];
+        let parsed = ppf::parse_ppf(&patch).unwrap();
+        let fit = parsed.fits(image.len() as u64, |at, buf| read_at(&image, at, buf));
+        assert_eq!(fit.unwrap_err().kind(), std::io::ErrorKind::UnexpectedEof);
+    }
 }
