@@ -649,6 +649,39 @@ pub fn sky_band_prims(sprites: &[crate::world_map_sky::SkySprite]) -> Vec<Screen
     out
 }
 
+/// The sky band's last texel row carried down to stage row `bottom`, under
+/// every sprite that ends above it. For a camera pulled back past retail's,
+/// from which the terrain's far edge can stand below the band's foot. Depth
+/// tested as the band is, so it shows only where nothing else drew.
+pub fn sky_band_foot_prims(
+    sprites: &[crate::world_map_sky::SkySprite],
+    bottom: i16,
+) -> Vec<ScreenPrim> {
+    let mut out = Vec::new();
+    for s in sprites {
+        let foot = s.y.saturating_add(s.h);
+        if foot >= bottom || s.h <= 0 {
+            continue;
+        }
+        let row = crate::world_map_sky::SkySprite {
+            y: foot,
+            v: s.v.wrapping_add((s.h - 1) as u8),
+            h: 1,
+            ..*s
+        };
+        for mut prim in sky_band_prims(&[row]) {
+            if let ScreenPrim::Textured(q) = &mut prim {
+                q.xy[2].1 = bottom;
+                q.xy[3].1 = bottom;
+                q.uv[2].1 = row.v;
+                q.uv[3].1 = row.v;
+            }
+            out.push(prim);
+        }
+    }
+    out
+}
+
 /// The **screen-effect push** the field overlay's colour-tween actor emits
 /// once per frame - retail's `FUN_80024EE4(layer, blend, packed)` call, in
 /// retail's own argument order.
@@ -3194,6 +3227,17 @@ mod tests {
         // A sprite whose edge fits a `u8` stays one quad.
         let first = SkySprite { v: 60, ..s };
         assert_eq!(sky_band_prims(&[first]).len(), 1);
+        // The foot carries the last row on, and nothing where the band
+        // already reaches.
+        let end = s.y + s.h;
+        assert!(sky_band_foot_prims(&[s], end).is_empty());
+        for p in sky_band_foot_prims(&[s], end + 40) {
+            let ScreenPrim::Textured(q) = p else {
+                panic!("a textured quad")
+            };
+            assert_eq!((q.xy[0].1, q.xy[2].1), (end, end + 40));
+            assert!(q.uv.iter().all(|c| c.1 == 255));
+        }
     }
     /// A fill run out to one display edge (the darkness mask's side fill)
     /// reaches the widened frame's edge on that side; its inner edge, and a

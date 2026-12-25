@@ -27,7 +27,8 @@ use legaia_engine_mode::mode::SceneMode;
 use legaia_render_kernels::afterimage::AfterimageQuad;
 use legaia_render_kernels::gte::PartCameraPose;
 use legaia_render_kernels::screen_prim::{
-    ScreenPrim, drop_shadow_prim, fog_puff_prim, light_pool_prims, sky_band_prims,
+    ScreenPrim, drop_shadow_prim, fog_puff_prim, light_pool_prims, sky_band_foot_prims,
+    sky_band_prims,
 };
 
 /// A scene box, `(min, max)` in retail world units.
@@ -377,12 +378,18 @@ impl<'a> HostView<'a> {
         if !self.world.shows_overworld() {
             return Vec::new();
         }
-        sky_band_prims(&crate::world_map_sky::sky_band_spanning(
+        let band = crate::world_map_sky::sky_band_spanning(
             self.world,
             self.camera,
             &self.follow_frame(),
             extra,
-        ))
+        );
+        let mut prims = sky_band_prims(&band);
+        if self.camera.blended_distance_scale() > 1.0 {
+            // The ground's far edge can stand below the band from there.
+            prims.extend(sky_band_foot_prims(&band, 240));
+        }
+        prims
     }
 }
 

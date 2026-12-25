@@ -12,6 +12,10 @@
 //! reads the live camera globals, which is the pose the port keeps in
 //! [`Camera::globals`]. The top-view debug camera has no retail pose behind
 //! it and draws no band.
+//!
+//! Under a distance preset the band hangs off the pulled-back eye, the one the
+//! terrain draws from. Off the retail eye it stood ten rows high at `Far`, and a
+//! line of the clear colour opened between `map03`'s sea and its sky.
 
 use legaia_render_kernels::world_map_sky::{SKY_DIM_FLAG, SkySprite, sky_band_sprites_spanning};
 
@@ -42,5 +46,41 @@ pub fn sky_band_spanning(
         FieldCameraFrame::Venue(_) if world.pack_mode_on_overworld() => {}
         _ => return Vec::new(),
     }
-    sky_band_sprites_spanning(&cam.globals.0, world.system_flag_test(SKY_DIM_FLAG), extra)
+    let mut globals = cam.globals.0;
+    let preset = cam.blended_distance_scale();
+    if preset != 1.0 {
+        // The depth the terrain draws at (`frame_step::scripted_view_led`).
+        globals[5] = (globals[5] as f32 * preset).round() as i32;
+    }
+    sky_band_sprites_spanning(&globals, world.system_flag_test(SKY_DIM_FLAG), extra)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use legaia_engine_camera::camera_distance::CameraDistance;
+
+    #[test]
+    fn the_band_follows_the_pulled_back_eye() {
+        let mut world = World::default();
+        world.mode = legaia_engine_mode::mode::SceneMode::WorldMap;
+        let mut cam = Camera::new();
+        cam.globals.0 = [360, 0, 0, -71, 536, 9139, -7616, 0, 0, 368];
+        let frame = FieldCameraFrame::Cutscene(legaia_engine_camera::psx_camera::FieldCameraView {
+            focus: [0.0; 3],
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            h: 368.0,
+            tr_eye: [0.0; 3],
+        });
+        // The rows the band ends on: a sprite clipped at the top is shorter.
+        let foot = |cam: &Camera| {
+            let band = sky_band(&world, cam, &frame);
+            band.iter().map(|s| s.y + s.h).max().expect("a band")
+        };
+        assert_eq!(foot(&cam), 68, "retail's own row");
+        cam.distance = CameraDistance::Far;
+        assert_eq!(foot(&cam), 78);
+    }
 }

@@ -304,6 +304,15 @@ outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last
 four cells outward for 24 more, so the sea runs on. The mesh takes the extra
 cells when the scene loads, unless the session is held to the original game.
 
+**The overworld's sky under a distance preset.** Retail's sky band is 128 rows hung
+off the horizon point of the camera, and the terrain covers its foot. The *Far* and
+*Farther* camera draw the terrain from an eye pulled back in depth, so the band hangs
+off that eye too (`world_map_sky::sky_band_spanning`). Off retail's own eye it stood ten
+rows high at *Far*, and a line of the clear colour ran between `map03`'s sea and sky.
+From *Farther* the map's edge stands lower than the band reaches at all, so its last row
+carries on down behind the terrain (`screen_prim::sky_band_foot_prims`). At retail's
+distance neither applies.
+
 **Open ground past a town.** Some maps end their open ground with flat sheets
 laid off the floor grid: Rim Elm's grass east of its wall is one sheet of
 `512 x 1792` units, and the river town (`bubu1`, `bubu2`) backs its south bank
