@@ -749,7 +749,7 @@ reason = "The step itself is one pair of shared calls on both hosts (`legaia_eng
 [[frame_content]]
 native = "tick_minigame_extras"
 web = "tick_minigame_ui"
-native_only = ["carry_walked_in_cells", "chrome_frame", "entry_bytes", "frame", "from_venue", "glyph_u", "has_assets", "hud_vram_rects", "parse_sprite_table", "restore_dance_ambient", "set_assets", "stage_dance_ambient", "stage_dance_hud_vram", "step_dance_ambient", "still_sheet_rgba", "venue_stager_bytes", "walk_heightfield", "winner"]
+native_only = ["carry_walked_in_cells", "chrome_frame", "entry_bytes", "frame", "from_venue", "glyph_u", "has_assets", "hud_vram_rects", "muscle_hub_between_legs", "parse_sprite_table", "restore_dance_ambient", "set_assets", "stage_dance_ambient", "stage_dance_hud_vram", "step_dance_ambient", "still_sheet_rgba", "venue_stager_bytes", "walk_heightfield", "winner"]
 web_only = ["apply", "course", "last_result", "of_mode", "opponent_roster", "phase", "prot_dat_raw_bytes", "round", "with_system_ui"]
 reason = """
 Everything the step does to the world or the audio director is a session step
@@ -781,7 +781,9 @@ the page installs the same assets in its `play_mg_dance_scene_frame` export.
 `hud_vram_rects` / `stage_dance_hud_vram` are the window's dance HUD page
 residency; the page stages the same rects through `sync_dance_hud_residency`.
 `parse_sprite_table` / `still_sheet_rgba` are the Muscle Dome hub assets and
-ringside still, which the page loads in its `play_mg_muscle_hub_*` exports.
+ringside still, loaded while a leg is open or the hub stands between two legs
+(`muscle_hub_between_legs`); the page loads them on demand in its
+`play_mg_muscle_hub_*` exports.
 `chrome_frame` / `glyph_u`: the window resolves each Baka chrome glyph draw's
 stamped cell rect here and carries it beside the draw; the browser hosts
 consume the same chrome frame in their draw exports.
