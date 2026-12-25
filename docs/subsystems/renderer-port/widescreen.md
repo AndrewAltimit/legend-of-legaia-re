@@ -344,11 +344,15 @@ piece on for up to 24 cells, mirrored about its last cell and level with it:
   for 12 rows past its near and far ends, and the corners and notches of its
   outline are filled, with the one-cell gaps the map leaves under its trees. A
   cell repeats the ground nearest to it along its row or its column. A larger
-  gap inside a piece is a pit or a stream and stays. A light clear colour is a
-  sky: `suimon`'s ground keeps its horizon beside the castle.
+  gap inside a piece is a pit or a stream and stays. Under a light clear colour
+  the ground keeps its horizon, as `suimon`'s does beside the castle.
 - The ends draw only in a shot that looks down over the whole picture (the top
   edge falls at least `0.15` per unit forward). `retona`'s Genesis Tree is shot
   lower, with mountains and sky behind the ground, and only its sides run on.
+- A clear colour with its blue at least 24 over its red is a sky, and the ground
+  ends in it. The Sky Gardens (`teien`, `edteien`) are 400 cells of
+  lawn behind a wall; carried on, the lawn stood out over the wall as a shelf of grass
+  in the air.
 - Only the piece under the camera's focus is continued, a side row stops where it
   meets another piece, and the cells draw in the ground's far bucket, under
   everything the map draws. Past the walk region's box the ground crop takes the

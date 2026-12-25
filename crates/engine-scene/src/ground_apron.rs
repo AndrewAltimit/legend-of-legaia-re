@@ -18,7 +18,9 @@
 //!   of that size, and a cave's passages leave most of theirs empty;
 //! - the scene clears to a colour. A map shown to its edge is given one near
 //!   its ground's (the forests' `(8, 8, 8)`), where halls and rooms stand in
-//!   plain black, which a wide view keeps.
+//!   plain black, which a wide view keeps. A colour with the blue well over
+//!   the red ([`SKY_BLUE`]) is a sky: the ground ends in it, as the Sky
+//!   Gardens' lawn does behind its wall, and nothing runs on.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -47,6 +49,11 @@ pub const OPEN_CELLS: usize = 400;
 
 /// Least share of its bounding rectangle an open piece fills, in percent.
 pub const OPEN_FILL: usize = 60;
+
+/// The least a clear colour's blue stands over its red to be a sky. The
+/// Sky Gardens' night has it `88` over, `doman`'s sky `56`; the haze over
+/// `bubu2`'s river has `20`, `suimon`'s `8`.
+pub const SKY_BLUE: u8 = 24;
 
 const CELL: f32 = 128.0;
 
@@ -323,17 +330,18 @@ fn open_pieces(quads: &HashMap<Cell, usize>) -> Vec<Vec<Cell>> {
 
 /// The apron this frame draws, as its place in [`WalkHeightfield::aprons`]:
 /// that of the piece under the camera's focus, on a view `widened` past 4:3 of
-/// a scene that clears to a colour. Under a dark one ([`DARK_CLEAR`]) seen from
-/// above ([`LEAST_DIP`]) it takes the ends and the gaps too; a lighter one is a
-/// sky, which keeps its horizon. The hosts append its [`indices`] to the
-/// ground's cropped list.
+/// a scene that clears to a ground's colour. Under a dark one ([`DARK_CLEAR`]) seen from
+/// above ([`LEAST_DIP`]) it takes the ends and the gaps too; a lighter one keeps
+/// its horizon, and a blue one ([`SKY_BLUE`]) ends the ground. The hosts
+/// append its [`indices`] to the ground's cropped list.
 pub fn under(
     hf: &WalkHeightfield,
     widened: bool,
     camera: &RetailCamGlobals,
     clear_rgb: [u8; 3],
 ) -> Option<usize> {
-    if !widened || clear_rgb == [0; 3] {
+    let [red, _, blue] = clear_rgb;
+    if !widened || clear_rgb == [0; 3] || blue.saturating_sub(red) >= SKY_BLUE {
         return None;
     }
     let [col, _, row] = camera.focus_world().map(|v| v.div_euclid(CELL as i32));
@@ -508,11 +516,13 @@ mod tests {
         let forest = [8, 8, 8];
         let at = &looking(0x180, 45, 3);
         assert_eq!(under(&hf, true, at, forest), Some(3));
-        assert_eq!(under(&hf, true, at, [168, 168, 176]), Some(2), "a sky");
+        assert_eq!(under(&hf, true, at, [168, 168, 176]), Some(2), "a haze");
         let shallow = &looking(0xA0, 45, 3);
         assert_eq!(under(&hf, true, shallow, forest), Some(2), "a horizon");
         assert_eq!(under(&hf, false, at, forest), None);
         assert_eq!(under(&hf, true, at, [0; 3]), None);
+        // The credits' garden (`edteien`).
+        assert_eq!(under(&hf, true, at, [128, 128, 255]), None);
         assert_eq!(under(&hf, true, &looking(0x180, 35, 0), forest), None);
         assert_eq!(stamp(0, None), 0);
         assert_ne!(stamp(5, Some(0)), stamp(5, Some(1)));
