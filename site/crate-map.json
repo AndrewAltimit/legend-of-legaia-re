@@ -2528,6 +2528,7 @@
     "field_occlusion",
     "field_view_window",
     "fog_ground",
+    "ground_apron",
     "ground_sheet",
     "man_census",
     "mesh_memo",
@@ -4584,7 +4585,8 @@
     "frame_runner",
     "ledger",
     "memcard",
-    "pcsx_state"
+    "pcsx_state",
+    "recompiler_clock"
    ],
    "band": "top",
    "track": "tooling",
