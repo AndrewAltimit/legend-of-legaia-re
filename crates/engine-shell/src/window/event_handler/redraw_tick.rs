@@ -1219,6 +1219,30 @@ impl PlayWindowApp {
                 );
             }
         }
+        // A seeded party cast waits for the round's prompt, and an ambush
+        // plays a round ahead of it. A caster that round felled stands up on
+        // the capture's bars, or the cast never begins
+        // (`battle_deene_approach_m167_07070607060606`: Noa at `638` HP under
+        // Lapis's first strike). A harness seat.
+        if let Some(sc) = self.screenshot.as_ref()
+            && !sc.battle_bars.is_empty()
+        {
+            let world = &mut self.session.host.world;
+            let felled = world.battle.inflight_seed.as_ref().is_some_and(|seed| {
+                seed.caster < world.party.party_count
+                    && world
+                        .actors
+                        .get(usize::from(seed.caster))
+                        .is_some_and(|a| a.battle.hp == 0)
+            });
+            if felled
+                && world.mode == SceneMode::Battle
+                && world.battle.flow
+                    == legaia_engine_battle_menus::battle_flow::BattleFlowState::TurnPrompt
+            {
+                legaia_engine_capture::bar_seeds::revive_felled_seats(world, &sc.battle_bars);
+            }
+        }
         // A film that opens on a granted flee re-seats the party's bars on
         // the replay's grant (`legaia_engine_capture::bar_seeds::reseat_party_bars`):
         // the grant test is the recorder's (`0x65` with the roll's outcome up).
