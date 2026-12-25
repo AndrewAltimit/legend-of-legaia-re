@@ -1012,15 +1012,20 @@ def flee_seats(pairs: Path) -> str | None:
     return ",".join(seats) or None
 
 
-def state_body_pairs(out: Path) -> str | None:
+def state_body_pairs(out: Path, at_cast: bytes = b"") -> str | None:
     """Every body's pair `+0x3C` / `+0x40` in the state's own RAM, on engine
     slots, for a `--physical` film's `LEGAIA_SEAT_BODY_PAIRS`. The draw
     callback's pose decode stores the pair a pass behind the pose, and the
     replay's decode of its own pose stood elsewhere: a capture module's arm
     frames its shot on the caster's pair as the state holds it
     (`battle_map02_ogre_power_charge_mid_cast`: `(-801, -681)` where the
-    replay's read `(-821, -703)`). A harness seat."""
-    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    replay's read `(-821, -703)`). For a spell film the image is the one its
+    recording kept at the cast begin (`at_cast`): a body the camera leaves
+    undrawn from before the begin holds the pair it last drew with, and what
+    targets it polls that one (`battle_tunnelb_approach_m024_07`'s Mush Mush
+    aims at a Noa undrawn since her last turn, `142` units off her seat, and
+    slides back out of range of her). A harness seat."""
+    ram = at_cast or state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
 
@@ -1262,13 +1267,15 @@ def state_target_ring(out: Path) -> str | None:
     return ",".join(str(b if b < 3 else 255) for b in ram[at:at + 4])
 
 
-def state_turn_keys(out: Path) -> str | None:
+def state_turn_keys(out: Path, at_cast: bytes = b"") -> str | None:
     """The seven pool seats' initiative keys `+0x16C` in the state's own RAM, for
     a `--physical` film's `LEGAIA_DIAG_FILM_TURN_KEYS`: the Done band's re-pick at
     state `0x50` (`FUN_801DABA4`) takes the highest one left and draws a tie, and
     a monster's pick then draws some `25` words where a member's draws none. A
+    spell film reads them off its image at the cast begin (`at_cast`), where they
+    also say whether the cast closes the round, which the Done band holds for. A
     harness seat."""
-    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    ram = at_cast or state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
     keys = []
@@ -2832,6 +2839,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         if (bodies := retail_begin_body_cursors(out, party)):
             env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
+    if not a.physical and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
+        if (pairs := state_body_pairs(out, ram)):
+            env["LEGAIA_SEAT_BODY_PAIRS"] = pairs
+        if (keys := state_turn_keys(out, ram)):
+            env["LEGAIA_DIAG_FILM_TURN_KEYS"] = keys
     if a.physical and (left := retail_first_pass_left(out)):
         env["LEGAIA_DIAG_CAST_SEQ_PASS_LEFT"] = left
         if (ring := env.get("LEGAIA_FILM_COST_RING")) and (held := ring_without_gate_pass(ring, left)):

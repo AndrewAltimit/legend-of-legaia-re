@@ -808,13 +808,15 @@ impl World {
     /// PROT 0903 shows the difference: its arm 11 retargets the creature
     /// onto seat `0` (`sb zero,0x1dd(s3)` at `0x801F75F0`) beside the
     /// caster, and from then on retail's creature stands, its walk clip
-    /// looping in place, where the engine's walked on out of the frame.
+    /// looping in place, where the engine's walked on out of the frame. The
+    /// law takes the creature's record size here as in the arm's own poll
+    /// ([`Self::creature_size_class`]).
     fn root_motion_range(&self, slot: usize, target: u8) -> u16 {
         if self.casting.summon_actor_slot.map(usize::from) == Some(slot) {
             let a = &self.actors[slot];
             return self.creature_range_metric(
                 (a.move_state.world_x, a.move_state.world_z),
-                0,
+                self.creature_size_class(),
                 target,
             );
         }

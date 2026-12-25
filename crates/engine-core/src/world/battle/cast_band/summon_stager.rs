@@ -171,6 +171,31 @@ impl World {
                 == legaia_engine_cast::cast_module_ticks::CHOREOGRAPHY_DONE_PHASE
             && self.module_tick_opens_pass()
             && self.module_tick_closes_pass();
+        // A directed walk arm turns the creature onto the **victim** and polls
+        // the range `FUN_8004E2F0(7, victim)` at its head, on the pass that
+        // runs the arm (PROT 0903's arm 11, `0x801F73A4..0x801F7418`). The
+        // pass whose arm 10 stages the walk clip does neither: the creature's
+        // first root step goes along the heading it was seated on.
+        let walk_victim = self
+            .cast_module_for(st.spell_id)
+            .and_then(legaia_engine_cast::cast_module_camera::module_profile)
+            .and_then(|p| p.walk_arm)
+            .and_then(|w| {
+                let target = self.actors.get(usize::from(st.caster))?;
+                let v = target.battle.active_target;
+                let live = self.actors.get(usize::from(v)).is_some_and(|a| a.active);
+                live.then_some((w, v))
+            });
+        if let Some((arm, victim)) = walk_victim
+            && st.phase == SummonPhase::Approach
+            && self.casting.module_phase >= arm
+            && let Some(slot) = self
+                .casting
+                .summon_actor_slot
+                .filter(|&s| self.actors.get(s as usize).is_some_and(|a| a.active))
+        {
+            st.walked = self.summon_walk_to_victim(slot, victim);
+        }
         let run = self.summon_module_pass(st.caster, st.spell_id, st.walked);
         // A module whose arms are paced by their own countdown
         // (`legaia_engine_cast::cast_module_camera`) owns the band's length the way retail's
@@ -427,23 +452,16 @@ impl World {
                     .casting
                     .summon_actor_slot
                     .filter(|&s| self.actors.get(s as usize).is_some_and(|a| a.active));
-                // A directed module walks its creature in its own walk arm,
-                // not after the engine's idle count.
+                // A directed module walks its creature in its own walk arm
+                // (ahead of the module's tick, above), not after the engine's
+                // idle count. The engine's fixed goal stands in only where no
+                // module walks.
                 let may_walk = match profile {
                     Some(p) => p.walk_arm.is_some_and(|w| module_phase >= w),
                     None => st.frames > SUMMON_IDLE_FRAMES,
                 };
-                // A directed walk arm walks the creature onto the **victim**
-                // and holds on the range poll `FUN_8004E2F0(7, victim)`
-                // (PROT 0903's arm 11, `bne v0,zero` at `0x801F7418`); the
-                // engine's fixed goal stands in only where no module walks.
-                let victim = profile
-                    .filter(|p| p.walk_arm.is_some())
-                    .map(|_| self.actors.get(st.caster as usize))
-                    .and_then(|c| c.map(|c| c.battle.active_target))
-                    .filter(|&v| self.actors.get(usize::from(v)).is_some_and(|a| a.active));
-                let walked = match (seat, victim) {
-                    (Some(slot), Some(v)) => may_walk && self.summon_walk_to_victim(slot, v),
+                let walked = match (seat, walk_victim.filter(|_| profile.is_some())) {
+                    (Some(_), Some(_)) => st.walked,
                     (Some(slot), None) => may_walk && self.summon_walk_step(slot as usize, st.goal),
                     (None, _) => {
                         self.casting.summon_seat_owed.is_none()
