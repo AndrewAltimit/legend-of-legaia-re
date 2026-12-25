@@ -457,6 +457,13 @@ impl TitleSession {
         }
     }
 
+    /// A frame of the attract movie: the title does not run under it and
+    /// stores no level. The silence it stored as the movie took over would
+    /// otherwise still stand when the theme starts again.
+    pub fn attract_frame(&mut self) {
+        self.level = None;
+    }
+
     /// Return from the attract movie to the title, the way retail does:
     /// the front-end re-enters through `Init` with the entry word at
     /// `2`, which still takes the `0x11` -> `0x10` arm, so the title comes

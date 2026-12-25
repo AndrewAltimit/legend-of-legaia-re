@@ -3,7 +3,11 @@
 //! test, so the window's movie drain has to ask for the attract id itself:
 //! it asked only the world, which never knows that movie, and the attract
 //! played its full ninety seconds whatever the player pressed.
+//!
+//! And the title is heard again behind it: the theme starts over at the level
+//! it plays at, not at the silence it faded to ahead of the movie.
 
+use legaia_engine_audio::AudioSink as _;
 use legaia_engine_shell::window::HeadlessPlayWindow;
 use legaia_engine_system::input::PadButton;
 
@@ -45,4 +49,11 @@ fn cross_ends_the_attract_movie() {
         w.ticks(0, 1);
     }
     assert!(!playing(&w), "Cross did not end the attract movie");
+    let mut loud = 0;
+    for _ in 0..180 {
+        w.ticks(0, 1);
+        let out = w.session().audio.as_ref().expect("audio");
+        loud += out.with_core(|s| (0..735).filter(|_| s.next_frame() != (0, 0)).count());
+    }
+    assert!(loud > 60 * 735, "the title stays silent: {loud}");
 }

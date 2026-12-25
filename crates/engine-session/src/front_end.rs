@@ -353,6 +353,7 @@ fn service_attract(
     if !title.attract_playing() {
         return None;
     }
+    title.attract_frame();
     let fmv_id = match title.phase() {
         TitlePhase::Attract { fmv_id, .. } => fmv_id,
         _ => legaia_engine_title::title_overlay::ATTRACT_FMV_ID,
@@ -456,6 +457,27 @@ mod tests {
             |s| matches!(s, FrontEndStep::TitleOpened(_)),
         );
         assert!(opened.is_some(), "the logo sequencer ends on its own");
+    }
+
+    /// The title stores silence as the movie takes over and no level under or
+    /// after it: the window starts the theme again ahead of the step that
+    /// ends the attract, and that step's level is the last word.
+    #[test]
+    fn no_level_is_stored_under_the_attract_movie() {
+        let mut seat = ModeSeat::new_at_boot();
+        let mut fe = FrontEnd::title(&seat);
+        let armed = drive(
+            &mut fe,
+            &mut seat,
+            40_000,
+            |_| 0,
+            |s| matches!(s, FrontEndStep::AttractStart(_)),
+        );
+        assert!(armed.is_some());
+        assert_eq!(fe.music_level(), Some(0));
+        let step = fe.step(&mut seat, 0, 0, &mut NoMovieLane);
+        assert_eq!(step, FrontEndStep::AttractEnded);
+        assert_eq!(fe.music_level(), None);
     }
 
     /// A wipe's title opens on the menu under its wash, on the seat's row,
