@@ -127,6 +127,11 @@ impl HudPresent {
             let Some(words) = self.cur[1].steps(&self.prev[1], key) else {
                 continue;
             };
+            // Runs drawn edge to edge go by one step: the layout's rounding
+            // sets their own a pixel apart, which would open a seam.
+            let one = |s: At| *(plates.iter().find(|p| near(**p, s))).unwrap_or(&s);
+            let [plates, words] =
+                [&plates, &words].map(|l| l.iter().map(|&s| one(s)).collect::<Vec<_>>());
             let apart =
                 !plates.is_empty() && words.iter().any(|w| !plates.iter().any(|p| near(*p, *w)));
             let jumps = plates.iter().chain(&words).any(|s| {
@@ -220,6 +225,27 @@ mod tests {
             shown(&mut h, 2, 0.5, HD, &[(5, 300, 304), (3, 130, 134)]),
             [(300, 304), (115, 119)]
         );
+    }
+
+    /// Two halves of a plate whose own steps the layout rounded a pixel apart
+    /// stay edge to edge.
+    #[test]
+    fn a_plate_in_two_runs_opens_no_seam() {
+        let quad = |x| TextDraw {
+            dst: (x, 40, 8, 8),
+            src: (0, 0, 8, 8),
+            color: [1.0; 4],
+        };
+        let runs = [StackRun::new(1, true, 0..1), StackRun::new(1, true, 1..2)];
+        let mut h = HudPresent::default();
+        let mut pass = |n, lag, at: [i32; 2]| {
+            let mut s = at.map(quad);
+            h.draw(Some(n), lag, HD, (&mut s, &runs), (&mut [], &[]));
+            s[1].dst.0 - s[0].dst.0
+        };
+        pass(1, 1.0, [100, 109]);
+        assert_eq!(pass(2, 1.0, [130, 138]), 8);
+        assert_eq!(pass(2, 0.5, [130, 138]), 8);
     }
 
     /// A piece re-seated across the screen lands, and so does one whose words

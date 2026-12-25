@@ -61,21 +61,25 @@ fn a_scene_picked_in_a_minigame_leaves_it() {
     }
 }
 
-/// A scene no door seats the party in takes the engine's own cold seat, as the
-/// native window does: the page moves nobody. `juui1` is the case that parted,
-/// its tunnel nowhere on the page's picture.
+/// A scene no door seats the party in takes the engine's own seat, cold or
+/// from its table, as the native window does: the page moves nobody. `juui1`
+/// is the case that parted, its tunnel nowhere on the page's picture.
 #[test]
-fn a_cold_seat_is_the_engines_own() {
+fn a_seat_without_a_door_is_the_engines_own() {
     let Some(mut rt) = loaded_runtime() else {
         eprintln!("LEGAIA_DISC_BIN unset - skipping");
         return;
     };
-    rt.enter_field("juui1").expect("juui1");
-    let host = &rt.debug_session().unwrap().host;
-    let Some(PickerSeat::ColdFallback { seat, .. }) = host.picker_seat().cloned() else {
-        panic!("juui1 is a cold seat: {:?}", host.picker_seat());
-    };
-    let slot = host.world.player_actor_slot.expect("a lead") as usize;
-    let m = &host.world.actors[slot].move_state;
-    assert_eq!((m.world_x, m.world_z), seat);
+    for (scene, cold) in [("town0b", true), ("urudre1", true), ("juui1", false)] {
+        rt.enter_field(scene).expect(scene);
+        let host = &rt.debug_session().unwrap().host;
+        let seat = match host.picker_seat() {
+            Some(PickerSeat::ColdFallback { seat, .. }) if cold => *seat,
+            Some(PickerSeat::Override { seat, .. }) if !cold => *seat,
+            other => panic!("{scene}: {other:?}"),
+        };
+        let slot = host.world.player_actor_slot.expect("a lead") as usize;
+        let m = &host.world.actors[slot].move_state;
+        assert_eq!((m.world_x, m.world_z), seat, "{scene}");
+    }
 }
