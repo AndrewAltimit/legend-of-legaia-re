@@ -2,13 +2,13 @@
 
 One area of the [falsified RE readings](../re-do-not-re-walk.md) register: what each reading claimed, why it looked right, and what is true instead.
 
-Slot A begins at `0x801CE818`; a "function" printed below it belongs to no runtime image.
+Slot A begins at `0x801CE818`; a "function" printed below it is not in any runtime image.
 
 ## Threads
 
 **The reading.** An undocumented address in the `0x801C0164`..`0x801CE000` band is an
 overlay-resident function awaiting a doc entry. Overlay code is usually described as living "at
-`0x801C0000+`", and dumps in that band disassemble cleanly, carry function-shaped prologues and
+`0x801C0000+`", and dumps in that band disassemble cleanly, have function-shaped prologues and
 epilogues, and are filed under `overlay_<label>_801c....txt` names.
 
 **Why it is wrong.** Every occupant of the slot-A overlay window bases at `0x801CE818` and every
@@ -35,5 +35,5 @@ The same failure extends above `0x801CE818`, where the printed address lies insi
 span and cannot be rejected on range alone. There, resolve the dump's bytes to an image and offset,
 and separately ask whether the printed VA is a `jr ra`-preceded boundary in any image. A VA that is
 only ever a `j` or branch target is an intra-function label, not a port site. A printed address is
-evidence about the import; which image, which offset and whether it is a function at all are
+evidence about the import; which image, which offset and whether it is a function are
 answered from the extracted image at its mapped base.

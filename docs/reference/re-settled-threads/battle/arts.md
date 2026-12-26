@@ -29,7 +29,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What restricts a special battle's commands (`0x8007BAC0`)? | resolved | `disassembly` | Bit `0x100` bars Item, `0x200` bars magic, course = `((word - 1) & 0xFF) >> 4`. **Two** writer families: SCUS battle init keys on the first enemy monster id (`0x800519DC`; `0x8005200C` under mode `0xC`/`0x15`), and the **arena** seeds it: `FUN_801CEA6C` stores `0x101` / `0x111` / `0x321` over a zero at `0x801CEBA0` / `0x801CEBB4` / `0x801CEBC8` on story flags `0x536` / `0x537` / `0x538`, last match winning - so a seeded visit bars Item on every course and magic on the top one. 13 stores over 84 images, 5 clearing. Five readers gate on non-zero; `0x100` also gates the award arms `0x801E7978` / `0x801E7B40`. |
 | How does a learned skill enter the displayed list? | resolved (ordered insert, not head insert) | `disassembly` | Both list writers insert in **ascending** order: the party-slot learned-Arts list at `+0x74D` (selector `0x0B`) and the displayed-skill list at `+0x186` (arm `0x80041FB4`); a head insert would reverse both displays. |
 | How does the battle AP gauge fill, and what does a level-9 heal do to it? | resolved (`+8` per action, `+32` for Spirit **instead**, damage taken, and a level-9 light heal **doubles** it) | `disassembly` | Actor `+0x170`. State `0x50` of `FUN_801E295C` (`0x801E5D60..`) subtracts the art cost, then adds the accumulator `+0x224 = 8` (`0x20` for a Spirit action), capped at 100; the defender of a hit gains `max(1, damage * 100 / maxHP)`; and cure tier `4` of Vera / Orb / Spoon (`sll` at `0x801F7F2C` / `0x801F7E18` / `0x801F839C`) doubles each cured seat's gauge under the same cap. The attacker's own hit credits it nothing. First reported by the_rabidsquirel (retail save-state testing; [every writer](../../../subsystems/battle-formulas.md#the-battle-ap-gauge---every-writer)). |
-| What does an arts book write, and to whom? | resolved (the **class** picks the character, the **tier** is the art id) | `disassembly` | `FUN_800402F4`'s arm at `0x80041FB4` turns the class into a roster slot with `addiu v1,v1,-0xb` at `0x80041FC0`, so classes `11`/`12`/`13` are Vahn / Noa / Gala and the ally the player picked is never read; the tier byte is stored verbatim as the learned id by `sb s6,0x74e(a0)` at `0x80042064`, into the sorted position the loop above it opens. The nine book records carry Fire and Thunder `I`/`II`/`III` = `3`/`2`/`1` and Wind = `5`/`4`/`1`: a per-character art-id space, not a book level. [`item-effect-table.md`](../../../formats/item-effect-table.md#arts-books-class-111213-the-tier-is-an-art-id) |
+| What does an arts book write, and to whom? | resolved (the **class** picks the character, the **tier** is the art id) | `disassembly` | `FUN_800402F4`'s arm at `0x80041FB4` turns the class into a roster slot with `addiu v1,v1,-0xb` at `0x80041FC0`, so classes `11`/`12`/`13` are Vahn / Noa / Gala and the ally the player picked is never read; the tier byte is stored verbatim as the learned id by `sb s6,0x74e(a0)` at `0x80042064`, into the sorted position the loop above it opens. The nine book records have Fire and Thunder `I`/`II`/`III` = `3`/`2`/`1` and Wind = `5`/`4`/`1`: a per-character art-id space, not a book level. [`item-effect-table.md`](../../../formats/item-effect-table.md#arts-books-class-111213-the-tier-is-an-art-id) |
 | What is the `!= 4` term in the battle selectable scans? | resolved (a **seat**, not an action state) | `disassembly` | `DAT_8007BD10` is the per-slot roster character id: `FUN_801DA34C` indexes it and subtracts one to reach a character record (`0x801DA37C..0x801DA3B0`). `4` is the AI-companion seat, so the scans exclude a seat the player does not command; no "removed / done" action state `4` exists ([falsified](../../re-do-not-re-walk.md#battle--arts--level-up)). |
 | What is the auto-command string pair at record `+0x1A7` / `+0x1B7`? | resolved (a staged queue and its backup) | `disassembly` | Gated on `DAT_8007BD04`; the band is chosen by `sltu(+0x156, +0x154)`. The primary leg falls back to `+0x77F` when its head is empty; the secondary zero-fills with **no** fallback (`beq` at `0x801DA4CC` into `0x801DA51C`). The write-back overwrites exactly one band and is guarded on `+0x14C != 0` and `+0x1DE == 3`. The `0x5C8` save-window delta corroborates the pair (`0x76F - 0x5C8 = 0x1A7`; the patcher's performed-Super mask `+0x75D` lands at record `+0x195`). |
 | When does the commit log glide off the ring? | resolved (on a member leaving or returning, never at round start) | `disassembly` | The flow SM's tail table at `0x801CE948` runs `FUN_801D5778`'s copy loops for steps `5`, `7`, `9`, `0x2A` and `0x30` (slide out, mode 0) and `0x2B`, `0x31` and `8` (slide in, mode 1); Begin (`0x24` / `0x29`) just exits. The glide is linear in `FUN_801D9BBC` over `ctx[+0x1C]`, set to `0x10` at `0x801D8904`. Engine: `battle_commit_log::LogLaunch`. |
@@ -45,7 +45,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 ### Super / Miracle Arts trigger chain
 
-*Status:* resolved - matcher, tables, builder chain and runtime effect all pinned. Evidence:
+*Status:* resolved - matcher, tables, builder chain and runtime effect all identified. Evidence:
 `disassembly` + `capture`.
 
 - **Preseed.** `FUN_801DA34C` copies the saved chain from the char record `+0x76F` / `+0x77F` verbatim
@@ -55,7 +55,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
   art constants and applies the Miracle replacement inline, then delegates the Super find →
   tail-replace to `FUN_801EF9E4`. Miracle-before-Super is structural.
 - **Super tables.** Keyed on `(actor slot, char index)`: find cells `[len][bytes]` at
-  `0x801F6524 + char*65 + row*13`, replace at `0x801F65E8 + char*80 + row*16`, first match wins.
+  `0x801F6524 + char*65 + row*13`, replace at `0x801F65E8 + char*80 + row*16`, the first match is used.
 - **Queue.** Exactly 16 bytes, `actor[+0x1DF..+0x1EE]`; `+0x1EF..` is neighbouring data.
 - **Verification.** The resident find / replace tables match `crates/art/src/{miracle,super_art}.rs`
   byte-exact. The probe `scripts/pcsx-redux/autorun_super_art_queue_inject.lua` breakpoints
@@ -90,7 +90,7 @@ arts themselves: the queue builder does not compact a matched arrow run down to 
   end tokenizes to four arts and never triggers.
 - **Derived inputs.** Every retail Super's pattern derives to a unique shortest input of 7..=9
   arrows (`legaia_art::tokenize::derive_super_input`). The walkthrough agrees on fourteen; its
-  six-arrow Dragon Fangs never performs Swan Driver, so the curated entry carries the seven-arrow
+  six-arrow Dragon Fangs never performs Swan Driver, so the curated entry has the seven-arrow
   form.
 - **Downstream.** `--show-super-arts` draws each Super Art's real arrow string (sixty bytes for all
   fifteen, not the ~330 of concatenated chain strings).
@@ -115,14 +115,14 @@ Port: [`legaia_art::tokenize`](../../../../crates/art/src/tokenize.rs). Owning p
 |---|---|---|---|
 | `0x8004BBE8..0x8004BC10` | `s0 + 0xD0*c - 0xCF0` | `record + 0x10` | the art's display-name pointer (`sw` into `0x8007634C`/`0x80076344`) |
 | `0x8004BC60..0x8004BC80` | `s0 + 0xD0*c - 0xCDC` | `record + 0x24` | the per-strike power bytes |
-| `0x8004BCA0..0x8004BCC4` | `s0 + 0xD0*c - 0xCF6` | `record + 0x0A` | a byte handed to `FUN_8002B28C` |
+| `0x8004BCA0..0x8004BCC4` | `s0 + 0xD0*c - 0xCF6` | `record + 0x0A` | a byte passed to `FUN_8002B28C` |
 
 - `0xD0 * 0x10 = 0xD00`, so each constant is `0xD00 - field_offset`: the array is indexed from
   constant `0x10` and `s0` is the base of record `0x10` itself.
 - The `+0x10` name and `+0x24` power offsets are the same ones `super_art_power` edits off the decoded
   `record0`, so the runtime base and the file-side `art_block_base` are one address in two spaces.
 - `--show-super-arts` chases the name through this chain; its planner re-proves it per disc by
-  requiring all fifteen Super Art records to carry their own names at `+0x10` before writing.
+  requiring all fifteen Super Art records to have their own names at `+0x10` before writing.
 
 ### Character-record HP/MP/AP pair order
 
@@ -140,10 +140,10 @@ Port: [`legaia_art::tokenize`](../../../../crates/art/src/tokenize.rs). Owning p
 - **Walk-regen** `FUN_801D0B90` bumps `+0x106`, clamping at `+0x104`.
 - **The aggregator** rewrites `+0x104` per frame from base stats plus %-passives, which current HP
   cannot be.
-- **GameShark "Infinite HP"** codes pin `+0x106` at every character stride.
+- **GameShark "Infinite HP"** codes hold `+0x106` at every character stride.
 - A fresh save cannot distinguish the orders, because `cur == max` at seed.
 
-Port: `legaia_save::HpMpSp` and every consumer carry the `(max, cur)` order; the status AP gauge reads
+Port: `legaia_save::HpMpSp` and every consumer have the `(max, cur)` order; the status AP gauge reads
 the AP current at `+0x10E`.
 
 <a id="the-miracle-marker-is-an-equipment-byte"></a>

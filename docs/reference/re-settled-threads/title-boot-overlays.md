@@ -7,8 +7,8 @@ The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) a
 This area covers what happens between power-on and the first playable scene - the boot logos, the
 title screen and the New Game opening - and the code overlays the game pages into RAM on top of the
 executable. Most game logic is in those overlays, and several of them share one load address, so
-knowing which disc entry an overlay is, where it links, and what loads it is the footing every other
-subsystem's function addresses stand on. The entries below also settle the build-mode and debug
+the function addresses of every other subsystem depend on knowing which disc entry an overlay is, where it links,
+and what loads it. The entries below also cover the build-mode and debug
 flags, the Muscle Dome's place inside the battle engine, and the bounds of the item bag.
 
 ## Detailed write-ups
@@ -49,7 +49,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 |---|---|---|---|
 | Why is a scene load after a movie longer than the same load without one? | resolved (the overlay and pack reads a movie evicts) | `disassembly` + `capture` | The movie player takes the overlay band and the player pack's buffer. The load that follows reads the field overlay and the player pack again (`0x8007B9C4` is `0` after a movie and `1` on a plain reload), so `town01`'s load runs `399` vsyncs after its movie against `299` ([doors out of a movie](../../subsystems/cutscene/credits-hold.md#a-door-on-a-seeking-drive)). |
 | Which routine uploads the system-UI TIMs ahead of extraction entry 0? | resolved (`FUN_801CECD0` in `init.pak`, PROT 0895) | `disassembly` + `capture` | The TIMs are raw TOC entry 0 (CDNAME `init_data`). Arm 2 of the boot asset-load state machine calls `FUN_8003EB98(0, buf, 1)` (`clear a0` at `0x801CEDA8`, `jal` at `0x801CEEF8`; dev twin `h:\prot\field\init\init.pak`) and arm 3 uploads each `TIM_LIST` member through `FUN_800198E0`. Raw entry 1 (`gameover_data`) is the GAME OVER overlay's load (PROT 0902, `FUN_8003EB98(1, ..)` at `0x801CE94C`), and 98 retail states hold none of its CLUT. [boot.md](../../subsystems/boot.md#the-loader-fun_801cecd0) |
-| Do `MOV15.STR` and `MV1A.STR` ship on the disc? | resolved (no - path strings only) | `capture` | `\DATA\MOV15.STR;1` and `\MOV\MV1A.STR;1` sit in the STR overlay (PROT 0970) beside the six numbered movies and are selected only by the dev dispatch slots 9 / 10, the only slots choosing the STRv2 / v3 decoder. The disc's `MOV` directory holds `MV1.STR`..`MV6.STR` and there is no `DATA` directory ([cutscene.md](../../subsystems/cutscene.md)). `MOV15` is the 15 fps test file; `MV1A` an alternate cut of MV1. |
+| Do `MOV15.STR` and `MV1A.STR` ship on the disc? | resolved (no - path strings only) | `capture` | `\DATA\MOV15.STR;1` and `\MOV\MV1A.STR;1` are in the STR overlay (PROT 0970) beside the six numbered movies and are selected only by the dev dispatch slots 9 / 10, the only slots choosing the STRv2 / v3 decoder. The disc's `MOV` directory holds `MV1.STR`..`MV6.STR` and there is no `DATA` directory ([cutscene.md](../../subsystems/cutscene.md)). `MOV15` is the 15 fps test file; `MV1A` an alternate cut of MV1. |
 | What does `FUN_801E0418` draw, and which entry uploads its page at VRAM `(512, 256)`? | resolved (the title's own strips; PROT 0890) | `capture` + `disassembly` | It redraws the title TIM's strips behind the Load window when that window is opened from the title: records 0/3/4/2/5 of the descriptor table at `0x801E50A8` (wordmark, NEW GAME, CONTINUE, TM line, copyright) centred at `(0xA0, 0x50/0xA0/0xAE/0xBE/0xCC)`, the row the title cursor `_DAT_8007B820` is not on at half brightness, gated on `_DAT_8007BB00`. The page is the title TIM in PROT 0890 at `0x14228`: in `save_select_idle` all 256 VRAM rows of the page and the CLUT row are byte-equal to it. Ported and live: `engine-ui::title_strip_rows`. [`save-screen.md`](../../subsystems/save-screen.md). |
 | How many rows does retail's title menu have? | resolved (two) | `disassembly` | The title tick wraps its row counter with `andi v1,v1,0x1` at `0x801DDC00` and the confirm arm branches on row 0 against everything else (`overlay_title_801dd6b8.txt`), so no title route yields Options; retail reaches Options from the pause menu ([`host-drift.md`](../../tooling/host-drift/decisions-input-menus.md#the-boot-options-screen-is-the-pause-menus-on-both-hosts)). |
 | How does a slot-B module hand a spawn call its record? | resolved (three shapes beyond an adjacent pair) | `disassembly` | The pair can complete in the `jal`'s delay slot, the pointer can arrive through a saved-register copy formed up to 256 words back, and `switch` arms can each load `$a2` in the delay slot of a `j` to one shared call (PROT 0912's `lui s4,0x8020` at `0x801F6C38`; PROT 0957's shared `jal 0x80050ED4` at `0x801F7F08`). The delay-slot shape accounts for 52 of the 97 spawn calls an adjacent-pair-only resolver sends out of the image into a neighbour's records ([`slot-b-module-layout.md`](../../formats/slot-b-module-layout.md#resolving-the-pointer-a-spawn-call-is-handed)). |
@@ -64,7 +64,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Which mode does the retail title screen run under? | resolved (**card** mode `0x17`, not `0x10`) | `disassembly` | The front end is a chain of six mode stores, each written by the handler that hands off, not by a table's `next` field: `0x8001D5B8` -> `0x10`, `0x801CEC94` -> `0x11`, `0x801CF4D4` -> `0x16`, `0x80025974` -> `0x17`, `0x801DFC00` -> `0x02`, `0x80025E50` -> `0x03`. Mode `0x10` is one frame of logo INIT; the alternate arm at `0x801CF4E4` is the dev CONFIG route on the entry word. `0x80025974` is `li v0,0x17` + `sh v0,-0x47c4(at)` at `0x8002596C`; `0x801CEC94` is the `sh` in a `jal` delay slot. See [`boot.md`](../../subsystems/boot.md). |
 | What reads the title entry word `_DAT_8007BB00`? | resolved (two readers, both real) | `disassembly` | `0x801CF4B0` in the boot image and `0x801DD97C` in the title overlay. The port's counterpart is `mode_entry_init::ENTRY_WORD_ADDR`. |
 | What does a mode-change edge clear? | resolved (**four** gp words, not three) | `disassembly` | The edge at `0x800161F4` clears `0x8007B938` alongside the words at `gp+0x538` and `gp+0x55C`; `gp+0x564` and `gp+0x494` are mode *copies*, not cleared state. |
-| `_DAT_8007B8C2` - how many writers? | resolved (exactly one) | `disassembly` | `main()` at `0x80015F08` (`sh v0,0x5aa(gp)`), confirmed across 70 access sites in 84 images. The build-mode selector is set once at startup and never re-written, which is what makes the dev/retail fork in `FUN_8001F87C` a load-time decision. |
+| `_DAT_8007B8C2` - how many writers? | resolved (exactly one) | `disassembly` | `main()` at `0x80015F08` (`sh v0,0x5aa(gp)`), confirmed across 70 access sites in 84 images. The build-mode selector is set once at startup and never re-written, which makes the dev/retail fork in `FUN_8001F87C` a load-time decision. |
 | `_DAT_8007B8C2` polarity, and its writer | resolved (`!= 0` is retail, `== 0` is dev) | `disassembly` + `capture` | [details ↓](#_dat_8007b8c2-polarity-and-its-writer) |
 | Actor-VM (`FUN_801D6628`) program source - which carrier, what selects one | resolved (menu-overlay-resident program table) | `disassembly` | The interpreted programs are data in PROT 0899's own data segment (file `0x16260..0x16740`), one per `jal FUN_801D6628` caller via `lui`+`addiu` (or a forwarded register); byte 1 of each instruction indexes the window descriptor table at `0x801E4738`, making the VM the menu's window-widget choreographer. No per-scene carrier exists - resolution is per-boot. Spec [window-script.md](../../formats/window-script.md); scanner `legaia_game_tables::widget_script::scan`; engine wiring `engine-menus::menu_widget`. Sprite-VM readings: [re-do-not-re-walk.md](../re-do-not-re-walk.md#menus--ui). |
 | `title.pak` PROT entry | resolved | `capture` | [details ↓](#titlepak-prot-entry) |
@@ -81,7 +81,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | SCUS recomp gap - render/GTE + boot/init clusters | resolved (aliases + libgte residue + dev tooling; `main()` documented) | `disassembly` | [details ↓](#scus-recomp-gap---rendergte--bootinit-clusters) |
 | Options/menu overlay PROT entry | resolved (RAM-verified; PROT 0899 @ `0x801CE818`) | `capture` | The options/pause/inventory-equipment-status menu overlay is **PROT 0899**, not 0896: `FUN_801CF650`'s signature byte-matches PROT 0899 file `0xe38`, and the `.text`+`.rodata` prefix is byte-identical across six menu-open saves. It is the VA-alias sibling of the field overlay 0897 in slot A - the menu overlay replaces the field overlay at the base. |
 | PROT 0896 (`bat_back_dat`) identity | resolved | `capture` | The unique ~`0x9000`-byte head is the **vestigial Japanese-build field-menu / config / status overlay** - the debug-string sibling of the English retail menu overlay PROT 0899 (same `~0x801D0000` window-renderer VA family, a `"FWIN ERR %d"` printf at file `0x3D4`, `0x414`-byte char-record indexing). 0899 ships the English label set with zero `FWIN`; a signature scan finds 0896 resident in **0** of 140 states (control: English "Battle Voices" resident in 10), so the USA build never loads it. [details ↓](#prot-0896-bat_back_dat-identity) |
-| Slot-A scene-overlay family beyond field/battle/menu | resolved (in the static map) | `disassembly` | The rest of the slot-A (`0x801CE818`) VA-alias family is read from the disc: **0970 cutscene_str** (STR/MDEC FMV, modes 26/27) and the minigame overlays **0972 fishing / 0975 slot_machine / 0976 baka_fighter / 0980 dance** (the mode-24 `0x3E` door-warp sub-id slots 0/3/4/6), each cross-checked by a documented function landing on a prologue at the base. Found with `asset overlay scan` + the leading dev string. "slot_machine = 0973 @ `0x801CA818`" is a phantom base: that image sits in 0973's over-read tail, and the canonical entry 0975 recovers `0x801CE818` and is the one the warp streams. |
+| Slot-A scene-overlay family beyond field/battle/menu | resolved (in the static map) | `disassembly` | The rest of the slot-A (`0x801CE818`) VA-alias family is read from the disc: **0970 cutscene_str** (STR/MDEC FMV, modes 26/27) and the minigame overlays **0972 fishing / 0975 slot_machine / 0976 baka_fighter / 0980 dance** (the mode-24 `0x3E` door-warp sub-id slots 0/3/4/6), each cross-checked by a documented function landing on a prologue at the base. Found with `asset overlay scan` + the leading dev string. "slot_machine = 0973 @ `0x801CA818`" is a phantom base: that image is in 0973's over-read tail, and the canonical entry 0975 recovers `0x801CE818` and is the one the warp streams. |
 | "world-map / save / shop" overlay PROT entries | resolved (not separate entries) | `disassembly` | The world-map / overworld controller `FUN_801E76D4` is in the **field overlay 0897** (base+0x18EBC), and the save-slot dispatcher `FUN_801DC6B4` + the shop/buy session are in the **menu overlay 0899** (save at base+0xDE9C) - each function's instruction signature byte-matches only that one entry (`asset overlay find-sig`; the 32-byte window from `lui v0,0x8008` at `0x801E76D4` and from `lui a0,0x801E` at `0x801DC6B4` occurs in no other PROT entry). So "world-map", "save", and "shop" are *subsystems* of existing slot-A overlays, not separate PROT entries; recorded in the 0897 / 0899 map notes. |
 | PROT 0977 / 0978 extraction + the dump re-key | resolved | `disassembly` | [details ↓](#prot-0977--0978-extraction--the-dump-re-key) |
 | Slot-B capture-module band `0935..0966` per-entry identity | resolved (statically derived, capture-corroborated) | `disassembly` | [details ↓](#slot-b-capture-module-band-09350966-per-entry-identity) |
@@ -94,14 +94,14 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | `0x80010390` - the SCUS word that looked like a lead on 0968 | resolved: it is the slot-B overlay destination pointer, shared by every slot-B entry | `disassembly` | [details ↓](#0x80010390-is-the-slot-b-overlay-destination-pointer) |
 | Who registers the MDECin DMA callback wrapper `FUN_801CFE98`? | resolved (nobody - linked libpress residue; retail hooks only the MDEC-out twin) | `disassembly` (the residue reading `inference`) | Zero references in eight forms over 1234 images (SCUS, 31 based overlays, every raw PROT entry). Its twin `0x801CFEBC` - the same nine instructions with channel 1 (the two differ only in the `jal 0x8005FDE8` delay slot, `clear a0` at `0x801CFEA8` against `li a0,1` at `0x801CFECC`) - is what PROT 0970 calls, at `0x801CF524` (clear) and `0x801CF9C4` (install). See [`cutscene.md`](../../subsystems/cutscene.md). |
 | PROT 0895 (`init.pak`) identity + base | resolved (slot A `0x801CE818`; mode 16's whole body is its `FUN_801CE9C0`) | `disassembly` | Base recovered from the image's own `jal` graph (8 votes, 22/25 pointer resolution, 7 string anchors); `0x801CE9C0` is a clean `addiu sp,sp,-0x230` entry at file `+0x1A8`, 784 bytes, building the four logo primitive records and storing mode `0x11` at `0x801CEC94`; the code region closes byte-exactly at `+0x216C` (20 functions) ahead of the first TIM at `+0x21C4`. SCUS `FUN_8002612C` (mode 16) is a frame, that `jal`, and an epilogue. |
-| Does anything draw the `init.pak` WARNING screen? | resolved-negative (the TIM is uploaded and never drawn) | `disassembly` + `capture` | PROT 0895 uploads the health-warning TIM to VRAM `(704, 0)` and gives it descriptor `1` of the six-record sprite table at `0x801F369C`, but none of the five `FUN_801CFBB8` call sites in that image passes id `1`, nothing else on the disc references the table, and a boot capture never draws from that page. The USA build loads the screen and skips it. See [`boot.md`](../../subsystems/boot.md#the-health-warning-is-never-drawn). |
+| Does anything draw the `init.pak` WARNING screen? | resolved-negative (the TIM is uploaded and never drawn) | `disassembly` + `capture` | PROT 0895 uploads the health-warning TIM to VRAM `(704, 0)` and gives it descriptor `1` of the six-record sprite table at `0x801F369C`, but none of the five `FUN_801CFBB8` call sites in that image passes id `1`, there is no other reference to the table on the disc, and a boot capture never draws from that page. The USA build loads the screen and skips it. See [`boot.md`](../../subsystems/boot.md#the-health-warning-is-never-drawn). |
 | Which title sub-mode does a cold boot show - `0x02` or `0x10`? | resolved (`0x10`, always) | `disassembly` + `capture` | [details ↓](#a-cold-boot-always-shows-title-sub-mode-0x10) |
 | Where does `fmv_id 5`'s trigger op live? | resolved (`taiku`'s streamed MAN, `P2[28]`; every FMV trigger sits in partition 2, none in partition 1) | `capture` (disc census, `asset field-op-census --only '4C E2' --context`) | Entry 0373 is a DATA_FIELD stream whose type-3 chunk is an uncompressed MAN; at `P2[28]` `+0x20` it reads `4C E2 05 00 00 00`, after a BGM op and raising flag `0x55A`, then parks. The census counts nine clean `4C E2` across nine scenes and none elsewhere, so the raw-sweep hits in `koin1b`, `level_up`, `card_data` and the VAB entries are not script. Page: [`str-fmv-table.md`](../../formats/str-fmv-table.md#per-scene-trigger-assignment-disc-sourced). |
 | How the slot-B module pager turns a request into a PROT entry | resolved (`extraction entry = a0 + 895`, with no upper bound) | `disassembly` | `FUN_8003EC70` adds a constant `895` to its argument and pages that extraction entry into slot B; nothing clamps the top of the range. Its site at `0x8005269C` passes `_DAT_8007B64A + 71`, so selector byte values `2` and `3` reach PROT `0968` and `0969` while `0` skips the load entirely. The selector's writers are in [`battle.md`](../../subsystems/battle.md#stage-overlay-dispatch-the-0x47-loader-band); the one for `2` is [below](#prot-0968---the-cort-battle-stage-overlay). |
 | Where does PROT 0896 link? | resolved (`0x801D4DF0` - and it calls no entry of this disc's executable) | `disassembly` | `recover_base` reports it on ten corroborating targets of eleven distinct internal `jal` targets; all 218 internal `j` instructions land inside the file there and none does at `0x801C5818` or `0x801C0000`; ten of the eleven `jal` targets land on an `addiu sp, sp, -X` prologue; and three runs of consecutive in-image VA words resolve every word, one of them holding the base itself. Of its 322 calls into the SCUS range, **zero** land on a `SCUS_942.54` function entry, where `0897` scores 1203 of 1307 and `0899` 793 of 884 - so no USA loader reaches it and no residency capture is owed. [details ↓](#prot-0896-bat_back_dat-identity) |
 | What is PROT 0970's run above its one-shot init flag? | resolved (two **MDEC command packets**, then the register-pointer block) | `disassembly` | `0x801D0D58` holds the quant packet header `0x40000001`, with the luma and chroma matrices at `0x801D0D5C` / `0x801D0D9C`; `0x801D0DDC` holds the IDCT packet header `0x60000000` and a static IDCT matrix. `0x801D0E60..0x801D0E9B` is fifteen hardware-register pointers (`0x1F801080..0x1F8010B8` DMA channels 0-2, `0x1F801820` / `0x1F801824` MDEC0 / MDEC1, `0x1F8010F0` DPCR). Neither uninitialised data nor code; claimed off `legaia_game_tables::fmv_dispatch::MDEC_*_PACKET_VA`. |
 | What does PROT 0970's `FUN_801CFCDC` do? | resolved (the MDEC **quant table upload** - not an output-rect stager) | `disassembly` | It copies sixteen words from `a0[0..0x40]` to `0x801D0D5C` and sixteen from `a0[0x40..0x80]` to `0x801D0D9C`, then calls `FUN_801CFFDC(pkt, 0x20)` twice - the quant packet `0x801D0D58` (`0x801CFD48`) and the static IDCT packet `0x801D0DDC` (`0x801CFD58`); only the quant packet is written. `FUN_801CFFDC` ORs `0x88` into DPCR, programs DMA0 (`MADR = pkt + 4`, `BCR = (n >> 5) << 16 \| 0x20`), writes the packet header to MDEC0 through the pointer at `0x801D0E90`, and starts DMA0 with `CHCR 0x01000201`. [`cutscene.md`](../../subsystems/cutscene.md) |
-| What is PROT 0899's 3,552-byte zero run at file `0x1EB28`? | resolved (inter-asset fill, not uninitialised data) | `disassembly` | It sits between the save-menu atlas's end and the save-slot icon sheet at `0x1F908` (`0x801ED340..0x801EE120` at the slot-A base), and no instruction in any image forms an address inside it (`find-gp-relative-refs.py --prot`, zero hits). An overlay's `.bss` is named by its own operands; this run is named by none. |
+| What is PROT 0899's 3,552-byte zero run at file `0x1EB28`? | resolved (inter-asset fill, not uninitialised data) | `disassembly` | It is between the save-menu atlas's end and the save-slot icon sheet at `0x1F908` (`0x801ED340..0x801EE120` at the slot-A base), and no instruction in any image forms an address inside it (`find-gp-relative-refs.py --prot`, zero hits). An overlay's `.bss` is named by its own operands; this run is named by none. |
 | What are PROT 0899's options-screen tables? | resolved (four, each bound to a consumer) | `disassembly` | The display layout `0x801E4404` (ten `[u16 row_id, u16 advance]`), the string-pointer table `0x801E442C`, the row-node list `0x801E44B8` (eight-byte nodes, zero-terminated - `lw` / `bnez` at `0x801D2A0C`) and the casino prize table `0x801E4518` (`0x60`-byte blocks of eight-byte rows). All four are formed by `lui`/`addiu` pairs in the options row renderer and the prize-exchange session. [`field-menu.md`](../../subsystems/field-menu.md#options-screen) |
 | Where does PROT 0901's own content end? | resolved (file `0x252A`, donor PROT 0900) | `disassembly` | 0901's code ends at `jr ra` on file `0x24DC` (`0x801F8EB4`), and the run from `0x252A` opens mid-routine on 0900's epilogue of the routine at `0x801F8E6C` (its prologue at 0900 file `0x2494`); only 0900 references it. That is the packer-buffer inheritance shape; a cut at `0x26B0` is not the boundary, and 0900 / 0901 are not shifted copies of each other (an entry-size over-read artifact). |
 
@@ -156,7 +156,7 @@ sets the word non-zero and every `_DAT_8007B98C != 0` gate reads debug mode acti
 - **Sole `sw` writer:** the shared menu/title/save-init routine (`overlay_menu_801de234` /
   `overlay_title_801ddccc`, internal offset `0x4158`). It clears the word, so the gate does not
   survive scene initialisation and has to be held asserted for a session.
-- **Not BIOS-zeroed:** the PS-X EXE header carries `b_addr = 0, b_size = 0`, so no BSS is cleared
+- **Not BIOS-zeroed:** the PS-X EXE header has `b_addr = 0, b_size = 0`, so no BSS is cleared
   for this executable; the same holds for
   [`_DAT_8007B8C2`](#_dat_8007b8c2-polarity-and-its-writer).
 - **Runtime (static recomp):** asserting the word and pulsing `SELECT + △` on controller
@@ -210,7 +210,7 @@ palette-space collapse, not a depth cue.
   landing mid-tween re-seeds every axis from the live pose. One curve applies to all ten axes -
   mode 1 is linear on pitch/yaw too (three independent beats, one a 2000+-frame yaw dolly) - and
   the `town01` arrival H glide (`P2[3] +0x00C4`, `apply` 600, H 412 → 512) is mode 4 ease-in-out
-  (`op0 0x13 >> 2`; disc pin `town01_arrival_camera`). Eye-back depth is offset-trio slot 5,
+  (`op0 0x13 >> 2`; disc test `town01_arrival_camera`). Eye-back depth is offset-trio slot 5,
   `0x800840B8` (no separate eye-distance scalar); the op-`0x45` params map to the camera globals
   and the rotation build is `FUN_800172C0` -> `FUN_80026988`.
 - **Timing.** Record durations count retail display frames (op `0x4A` and the mover both
@@ -251,7 +251,7 @@ Owning page: [`cutscene.md`](../../subsystems/cutscene.md#in-engine-3d-opening-t
 
 ### Overlay-loader index offset of 2
 
-*Status:* resolved - slot A reconciled; per-spell slot-B identity capture-pinned for every block
+*Status:* resolved - slot A reconciled; per-spell slot-B identity confirmed by capture for every block
 (player, evolved, flutes, enemy). Evidence: `capture` + `disassembly`.
 
 The overlay loaders (`FUN_8003EBE4` / `FUN_8003EC70` → `FUN_8003E8A8(param + 0x381)`) resolve
@@ -266,7 +266,7 @@ mode 0, the seven `0x3E` minigame slots, efect-test 0979 = mode 8.
 **Slot B per-spell stagers.** The player span `0x81..=0xA0` is one unbroken linear run:
 `loader id = spell - 0x79`, `extraction = loader id + 895 = 903 + (spell - 0x81)`.
 
-| Spell ids | Loader ids | Extraction | What | Pin |
+| Spell ids | Loader ids | Extraction | What | Evidence |
 |---|---|---|---|---|
 | `0x81..=0x8B` | `0x08..0x12` | 903..=913 | base Seru summons (0907 = Nighto) | one mid-cast state per spell |
 | `0x8C..0x95` | `0x13..0x1C` | 914..923 | evolved Seru: Gola Gola 914, Mushura 915, Aluru 916, Barra 917, Kemaro 918, Spoon 919, Slippery 920, Iota 921, Puera 922, Gilium 923 | eight by mid-cast states (`evolved_summon_binding`); `0x90` / `0x91` by injected casts |
@@ -314,7 +314,7 @@ is a mode of the battle engine. `asset overlay find-sig` of the controller prolo
 (`legaia_minigame_formats::muscle_dome::verify_resident`); the Duckstation `overlay_muscle_dome.bin` capture
 is that overlay's slot.
 
-**Port.** `OVERLAY_PROT_BASE` carries the extraction-space `0x37F` (the host chain
+**Port.** `OVERLAY_PROT_BASE` has the extraction-space `0x37F` (the host chain
 `prot_one_shot_load` → `entry_start_lba_retail` consumes extraction indices; its `toc` array starts
 at raw dword 2), with a unit test documenting the raw-vs-extraction shift.
 `engine-effects::summon::summon_stager_prot_entry` maps spell id to stager entry.
@@ -426,7 +426,7 @@ CDNAME label is `xxx_dat` (a dev placeholder) across the cluster and identifies 
 | 0968 | the evolved-Cort battle's stage overlay, battle-stage id `2` - [details ↓](#prot-0968---the-cort-battle-stage-overlay) |
 | 0969 | the STR-path table the STR-mode init pages (`FUN_8003EC70(0x4A)`; [`boot.md`](../../subsystems/boot.md)), and Cort's form-transition module |
 
-Per-spell pins for 0903..0934:
+Per-spell evidence for 0903..0934:
 [the loader-index section](#overlay-loader-index-off-by-2---remaining-ripple).
 
 **0969's battle-side load** uses the same gate as 0968's. At `0x801E6D04` the battle SM reads
@@ -482,7 +482,7 @@ sb    v0, -0x49b6(at)   ; *(u8 *)0x8007B64A = 2 - the battle-stage id
 ```
 
 - Formation id `0xB5` is monster-archive id 181, Cort's evolved second form (HP 65535). The
-  first-form fight is a separate formation headed `0xB4` (id 180, HP 50000); both carry the
+  first-form fight is a separate formation headed `0xB4` (id 180, HP 50000); both have the
   display name "Cort" (`asset monster-archive --id 181` on PROT 867).
 - So stage id `2` → param `0x49` → extraction 968. The same byte against the same constant pages
   0969 mid-battle when a Cort form's HP reaches zero.
@@ -494,7 +494,7 @@ sb    v0, -0x49b6(at)   ; *(u8 *)0x8007B64A = 2 - the battle-stage id
   `0x8007BC4C = 0x49`, entry 968 100% byte-resident at `0x801F69D8` over its `0xA28` extent,
   formation head `*(u8 *)0x8007BD0C = 0xB5`. Script
   [`check-0968-residency.py`](../../../scripts/mednafen/check-0968-residency.py). It is the same
-  observation pair that pins 0967 for the Tetsu tutorial.
+  observation pair that identifies 0967 for the Tetsu tutorial.
 - The bracketing field states `cort_evolved_approach_cutscene` / `cort_evolved_pre_battle` show
   the co-resident library 0900 at 100% with tracker `0x05`, so the page-in is the battle load.
 - The six `cort_*_mid_cast` mednafen states read formation head `0xB4` (four first-form) or `0xB5`
@@ -542,9 +542,9 @@ Owning page: [`battle.md`](../../subsystems/battle.md#stage-overlay-dispatch-the
 *Status:* resolved - both entries are in the static overlay map and every `overlay_0977_*` /
 `overlay_0978_*` dump resolves. Evidence: `disassembly`.
 
-The static map ([`static-overlays.toml`](../../../crates/asset/data/static-overlays.toml)) carries
+The static map ([`static-overlays.toml`](../../../crates/asset/data/static-overlays.toml)) has
 **0977** (`arena_init`, the Muscle Dome door/init slot-A overlay at `0x801CE818`, anchor
-`FUN_801D0F60`) and **0978** (`field_back_read`, slot B `0x801F69D8`, pinned by the SCUS
+`FUN_801D0F60`) and **0978** (`field_back_read`, slot B `0x801F69D8`, identified by the SCUS
 `FUN_80025358` state-2 call into `FUN_801F6B24`); `asset overlay verify` reproduces both
 fingerprints from the disc. With those images indexed, `check-dump-base-integrity.py` classifies
 all 22 dumps in the two families and none is `NOT_FOUND`:
@@ -586,12 +586,12 @@ module is **extraction entry `935 + record[+1]`**. Enumerating the `'c'`-class r
 complete map: the sub-id space covers `0935..=0966` exactly, with no orphan entry.
 
 - Parser `legaia_game_tables::spell_names::capture_class_records` / `capture_module_prot`; the
-  disc-gated `spell_names_real` test asserts band coverage and every independently pinned leg
-  (capture-pinned boss stagers 938 / 940 / 944 / 961 / 962 / 966; playtest-pinned
-  Delilas / Xain modules 952 / 953 / 958 / 959 / 960).
+  disc-gated `spell_names_real` test asserts band coverage and every independently confirmed entry
+  (boss stagers from captures 938 / 940 / 944 / 961 / 962 / 966; from
+  playtests Delilas / Xain modules 952 / 953 / 958 / 959 / 960).
 - Shape census: every band entry resolves its `lui 0x801F/0x8020; addiu` self-pointers in-file at
   the slot-B link base, spawns through `FUN_80021B04` / the `FUN_80050ED4` pool wrapper, and
-  carries damage-wrapper `jal`s where the
+  has damage-wrapper `jal`s where the
   [battle-formulas wrapper census](../../subsystems/battle-formulas.md) puts them.
 - **0957** = the Death Game / Thunder Storm module; its head strings
   `Dies/Puera/Both/Damage/Recover` are Death Game's roulette outcome labels, not a summon-effect
@@ -656,7 +656,7 @@ boot; the non-zero arm of every reader is the path a retail disc can service.
   fseek / fread / fclose; the `path_opener` label is Ghidra's, not evidence.
 - **Capture:** the halfword reads `1` in 60 of 60 Mednafen save states - field, battle,
   world-map, stock and randomized discs.
-- **Not zero-initialised:** the PS-X EXE header carries `b_addr = 0, b_size = 0`, so the BIOS
+- **Not zero-initialised:** the PS-X EXE header has `b_addr = 0, b_size = 0`, so the BIOS
   clears no BSS for this executable.
 
 The store and three of the reads are gp-relative, so a sweep for only the absolute `lui 0x8008` /
@@ -671,14 +671,14 @@ The store and three of the reads are gp-relative, so a sweep for only the absolu
 The range is inventory slots `>= 72` of `&DAT_80085958`. No consumer treats a key-item byte as an
 unguarded index, and no instruction on the disc names an address inside the band.
 
-**Indexing is bounded by construction.** Readers use the id byte as an index into 256-entry,
+**Indexing cannot go out of bounds.** Readers use the id byte as an index into 256-entry,
 12-byte-stride item tables: an `lbu` yields `0..255`, so the maximum offset is 3060 against a
 3072-byte table. The only signed `lb` reads (`0x8004250C`, `0x80042510`, in `FUN_800423E0`) are a
 compaction move immediately re-stored via `sb`, with no index use.
 
 **The enumeration is closed by three structural facts.**
 
-- The array sits `0xA640` above `gp` and ends at `gp + 0xA840`, so no `imm(gp)` instruction can
+- The array is `0xA640` above `gp` and ends at `gp + 0xA840`, so no `imm(gp)` instruction can
   address any byte of it.
 - Neither `0x80085958` nor the block base `0x80084140` occurs as a literal 32-bit word anywhere
   in SCUS or the 1233 PROT entries, so no pointer table offers an indirect route.
@@ -712,7 +712,7 @@ the new-game seed's slot 0 (`0x80034B10` / `0x80034B18`).
   the range amplifies to game-state corruption, not a native chain step
   ([reachability](#full-window-item-add-oob-reachability)).
 - `lb $reg,0x5aXX($zero)` "hits" in overlay dumps are mis-decoded data tables: 117 occurrences
-  across 74 files, and SCUS's 7 sit at `0x80010AE4..0x80010AFC` as a stride-`0x10` progression - a
+  across 74 files, and SCUS's 7 are at `0x80010AE4..0x80010AFC` as a stride-`0x10` progression - a
   pointer table, not code.
 
 Owning page: [`inventory.md`](../../subsystems/inventory.md).
@@ -744,7 +744,7 @@ PROT entries, both confirmed by fingerprinting a title-phase RAM snapshot (the
 `disassembly` + disc bytes.
 
 The title screen runs under the `CARD` mode pair. The mode table's 28 x 24-byte records at
-`0x8007078C` carry fourteen even/odd name pairs - `CONFIG / MAIN / MONSTER / TMD / EFECT / TEST /
+`0x8007078C` have fourteen even/odd name pairs - `CONFIG / MAIN / MONSTER / TMD / EFECT / TEST /
 MAPDSIP / MAP / READ / GAME OVER / BATTLE / CARD / OTHER / STR` - and none says "title".
 
 **Chain from `main()` to the title tick**
@@ -769,7 +769,7 @@ not ([`boot.md`](../../subsystems/boot.md)).
   NEW GAME → field).
 - `overlay_801dd35c.txt` is a different routine: the 436-byte `FUN_801DD310` from PROT 0897, a VA
   alias.
-- The engine carries two ports of the routine (`menu.rs`, `title_overlay.rs`):
+- The engine has two ports of the routine (`menu.rs`, `title_overlay.rs`):
   [`vm-inventory.md`](../../subsystems/vm-inventory.md#one-function-two-ports).
 
 ### XP-table source + reader
@@ -794,7 +794,7 @@ is the closed form `delta(n) = ⌊n²/4⌋ + 1`.
   byte-identically.
 - **Capture:** library-wide record sampling (`+0x0` XP / `+0x4` next threshold / `+0x130` level
   at `0x80084708 + slot×0x414`) matches through L37 including the Noa / Gala ± corrections (New
-  Game 121 / 102 / 140; L99 carries 0). The Status menu (`FUN_801D33D8`) draws `+0x0` / `+0x4`
+  Game 121 / 102 / 140; L99 has 0). The Status menu (`FUN_801D33D8`) draws `+0x0` / `+0x4`
   verbatim.
 
 Owning page: [`level-up.md`](../../subsystems/level-up.md#xp-table).
@@ -847,8 +847,8 @@ overlay - the debug-string sibling of the English retail menu overlay PROT 0899.
   `0x801D81C0..0x801DC700` (the window / screen renderers) - the VA family of 0899's
   `0x801D33D8` status renderer and `0x801DC6B4` save SM. Also a large byte-map-like data block
   (rows of gradually shifting byte values).
-- 0899 carries the English versions of the identical label set and zero `FWIN`.
-- From file `+0x9000` an over-read footprint carries the field overlay's bytes; they are not
+- 0899 has the English versions of the identical label set and zero `FWIN`.
+- From file `+0x9000` an over-read footprint has the field overlay's bytes; they are not
   0896's.
 
 **Link base `0x801D4DF0`**
@@ -861,7 +861,7 @@ overlay - the debug-string sibling of the English retail menu overlay PROT 0899.
 - It reconciles the corpus's two phantom import programs: the function printed at `0x801C6534`
   and at `0x801C0D1C` is one function at file `+0xD1C`.
 - `0x801C5818` (60 `jal` votes) is an over-read artifact: the field overlay's self-consistent code
-  at `0x801CE818` fixes a whole-footprint recovery to `0x801CE818 − 0x9000` by construction. A
+  at `0x801CE818` fixes a whole-footprint recovery to `0x801CE818 − 0x9000`. A
   `lui`-pair resolution ratio is one-sided and is not a base test
   ([falsified](../re-do-not-re-walk.md#measurement-readings)).
 
@@ -968,7 +968,7 @@ link residue, since the render paths issue COP2 inline. All ignore-listed; table
   ramp pool's own actor template (see the Animation area).
 - `0x80056208` is not a libgpu-band bridge: it is a battle side-band tick (three submodes off
   `DAT_8007B64A`) at a PsyQ-adjacent address, ported in `engine-render`.
-- `0x8002149C` and `0x80059E10` both carry full disassembly.
+- `0x8002149C` and `0x80059E10` both have full disassembly.
 - The PsyQ sound-driver cluster is tracked under Audio.
 
 ### Full-window item-add OOB reachability
@@ -998,7 +998,7 @@ call sites cannot drive it there in normal play.
 | Window | Installed when | Verdict |
 |---|---|---|
 | `[0,256)` | any party of `>= 2` (live-verified at 3 members) | unreachable: the merge pass keys on the id byte (`andi a3,t0,0xff` @ `0x800421F4`), so each non-zero id occupies at most one slot and `0` is the empty sentinel; at most 255 distinct ids fill 256 slots, a hole always remains |
-| `[0,128)` / `[128,256)` | a single playable member with story flag 20 clear | not capacity-bounded: the static item-name table `0x80074368` carries 250 non-empty names over 256 ids (blank: `0x00`, `0x12`, `0x1A`, `0x52`, `0xB9`, `0xFD`), so 128 distinct live ids is arithmetically possible. The bound is how much of that population a lone character can obtain - a progress bound, unmeasured (the `inference`) |
+| `[0,128)` / `[128,256)` | a single playable member with story flag 20 clear | not capacity-bounded: the static item-name table `0x80074368` has 250 non-empty names over 256 ids (blank: `0x00`, `0x12`, `0x1A`, `0x52`, `0xB9`, `0xFD`), so 128 distinct live ids is arithmetically possible. The bound is how much of that population a lone character can obtain - a progress bound, unmeasured (the `inference`) |
 
 - Cast module PROT 0954 (Fatal Decision) reads the whole array with no window and no live-count
   clamp (`rand & 0xFF` over 256 slots).
@@ -1036,7 +1036,7 @@ corrected-extent images, and each rival reading is excluded by the same comparis
   `- 0x1F7E8`) and tagged `base=0x801C5818` (prints are 0896's own bytes at
   `printed - 0x801C5818`). Every addressed dump resolves under exactly one program, and the
   header-tag partition agrees with the byte partition dump for dump. The same function printed by
-  both programs pins the pair: file `+0x5C90` at `0x801C5C90` / `0x801CB4A8`, file `+0xD1C` at
+  both programs confirms the pair: file `+0x5C90` at `0x801C5C90` / `0x801CB4A8`, file `+0xD1C` at
   `0x801C0D1C` / `0x801C6534`.
 - **`0x801FD4C0`:** its dump starts at printed `0x801FD150` and is the battle image's
   `FUN_801E6968`; the printed VA is that body's interior at 0898 VA `0x801E6CD8`, not the field

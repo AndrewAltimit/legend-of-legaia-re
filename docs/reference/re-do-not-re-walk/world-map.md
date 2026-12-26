@@ -24,7 +24,7 @@ Readings that need more room than a table cell. Every other reading is a row und
 | A kingdom scene reaches `ClutWalkAnim::Ocean` | falsified (it is the arm for a bundle whose slot-5 CLUT-walk table fails to parse) | Plausible: the arm is named for the ocean and is on the kingdom path. All three retail kingdoms ship a slot-5 table and install the CLUT walker; only a modified or damaged disc reaches the fallback. |
 | Slot-4 → cluster-A converter site | falsified | There is no converter. The cluster-A pool (`DAT_8007C018`) is filled only by `FUN_80026B4C`, reached only from `FUN_8001f05c` case `0x02` (TMD pack) and case `0x09` (bare TMD). Slot 4's type byte is `0x05`, whose case only allocates the MOVE buffer `_DAT_8007B888`. The kingdom's `DAT_8007C018` entries are the scene's own type-`0x02` TMD pack(s), installed by the `FUN_80020224` descriptor walk. |
 | World-map outline / coastline reading | falsified | Visual inspection and the slot-4 record semantics refute the "outlines / coastline wireframe" reading, and the "small object-local 3D meshes" one: slot 4 is the scene's animation bank (below). Treat any "kingdom border lines" claim with suspicion. |
-| Walk-view decoration layer = walk-bit (`0x1000`) cells plus a `FLAG_MESH_DRAWN` test | falsified (the gate is `0x2000` alone) | Plausible: every tree / prop cell carries both bits, and the one family a walk-bit sweep wrongly admits (record 408, a wall down every river) lacks flag `0x2`, so a flag test appears to fix it. The resident kernel (`FUN_801F69D8`, PROT 0901, `andi 0x2000` at `0x801F6ECC`) tests only the draw bit, never `+0x12 & 0x2`; the big enterable mountains sit on cells with `0x2000` and no `0x1000` (the mesh is the ground there), so a walk-bit sweep draws every tree and drops every mountain ([world-map.md](../../subsystems/world-map/terrain-placing.md)). |
+| Walk-view decoration layer = walk-bit (`0x1000`) cells plus a `FLAG_MESH_DRAWN` test | falsified (the gate is `0x2000` alone) | Plausible: every tree / prop cell has both bits, and the one family a walk-bit sweep wrongly admits (record 408, a wall down every river) lacks flag `0x2`, so a flag test appears to fix it. The resident kernel (`FUN_801F69D8`, PROT 0901, `andi 0x2000` at `0x801F6ECC`) tests only the draw bit, never `+0x12 & 0x2`; the big enterable mountains are on cells with `0x2000` and no `0x1000` (the mesh is the ground there), so a walk-bit sweep draws every tree and drops every mountain ([world-map.md](../../subsystems/world-map/terrain-placing.md)). |
 | `FUN_80024E08` performs the `0xF0` model-id split | falsified (the split is in its callers) | Plausible: the resolver is the routine that turns a model id into a pool pointer, so the id space's one discontinuity looks like its business. It does no splitting. Two callers do - `0x800393B8`, and `0x8003A2DC` inside the placement installer `FUN_8003A1E4` - each picking `DAT_8007B824` or the scene base `DAT_8007B6F8` before the call. |
 | `FUN_80026B4C` is the TMD pointer table's only writer | falsified (PROT 0976 writes it directly) | Plausible: every install path goes through the registrar, so "only writer" and "only installer" agree wherever an install happens. `0x801CF1E0` in PROT 0976 stores a zero into a slot without it, so a liveness rule that enumerates the registrar's calls misses a cleared slot. |
 
@@ -46,7 +46,7 @@ What is true: there is no stream. `_DAT_8007B888` (the type-`0x05` buffer)
 has six references image-wide, none in a render path; the entry's field
 boundaries fall on nibbles (three 12-bit translations, three 8-bit angles);
 `attr` is the Y / Z rotation, read every frame; and the capture's return
-addresses sit inside the animated-mesh renderer `FUN_8001B964`, not a prim
+addresses are inside the animated-mesh renderer `FUN_8001B964`, not a prim
 handler. See
 [`re-settled-threads.md`](../re-settled-threads/world-map.md#kingdom-slot-4---per-record-semantic).
 
@@ -62,7 +62,7 @@ the presumed consumer was the kingdom bundles' slot-4 "landmark meshes". Slot
 all four handlers over two kingdom overworlds, a field scene and a battle
 return zero while the overworld's real handlers (PROT 0901's eight
 replacements) fire in the same run. A kingdom overworld never enters the SCUS
-prim-dispatch family at all. See
+prim-dispatch family. See
 [`re-settled-threads.md`](../re-settled-threads/battle.md).
 
 <a id="op-4c-12-is-the-scene-entry-screen-fade"></a>

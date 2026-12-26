@@ -6,9 +6,8 @@ The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) a
 
 This area covers what happens while the player walks a town, dungeon or cutscene scene: movement,
 collision, warps and doors; the scene scripts, walk-on triggers and story flags that drive a scene; the
-field camera, fog and ambient animation; the pause menu, shops and inns; and the minigames the field
-hosts. Each row is a question about retail behaviour with its answer, the evidence that answer rests
-on, and the port code and reference page that carry the detail. Check here before re-opening a field
+field camera, fog and ambient animation; the pause menu, shops and inns; and the minigames that run
+in the field. Each row is a question about retail behaviour with its answer, the evidence for it, and the port code and reference page that have the detail. Check here before re-opening a field
 question, or when a behaviour of the port needs its retail justification.
 
 ## Pages

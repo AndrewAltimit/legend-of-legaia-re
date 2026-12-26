@@ -23,14 +23,14 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What starts the hunters' return in Rim Elm, and why does stepping out after the measuring not? | resolved (Tetsu's talk after the spar) | `disassembly` + `capture` | `town01` `P2[6]` runs only once `0x227` (the measuring, `P2[5]`) and `0x20B` (the spar) are up; its one spawner is Tetsu's talk (`P1[10]` `44 5F`), and only with `0x20C`, which the spar's return raises when `0x227` was already set. `v0_1_pre_battle_tetsu` is outside the house with `0x227` set and `0x22E` clear. Page: [`cutscene.md`](../../../subsystems/cutscene/case-notes.md#rim-elm-event-order). |
 | Does a Tetsu spar fought before the measuring stop the hunters' return in retail? | resolved (yes, for good) | `disassembly` + `capture` | The spar's return raises `0x20C` only with `0x227` up, `0x20C` has no other writer on the disc, and the return's one spawner waits on it. From `s5_tetsu_battle` (a human route, `0x227` clear) the fight's end leaves `0x20C` clear. Page: [`field-sequence-breaks.md`](../../glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring). |
 | Does a later keikoku variant MAN replace `P2[7]`'s pushback? | resolved (no - the inner doorway is a story wall on every visit) | `capture` (disc census) | The Ravine ships one MAN carrier, its bundle MAN (no streaming variant). `P2[7]` has no header gate and dispatches on its own flags: `0x142` (Mt. Rikuroa post-Caruban) splits it into before / after halves, each counting visits on a one-shot trio (`0x2BB..=0x2BD`, `0x2BE..=0x2C0`, set nowhere else on the disc). Every arm's dialogue names another goal and ends in the player's compass walk back, and the `map01` portals close on `0x193`, so no enterable flag state passes the band. Disc-derived: the test `keikoku_inner_doorway_record_has_no_variant_and_no_foreign_writer` decodes every carrier and runs green against the disc. |
-| Why does `kor5`'s `0x619` read set on entry and clear after the chain? | resolved (a spawn-section write) | `disassembly` + `capture` | `P1[2]`'s `SET 0x619` sits between its leading `0x25` and first `0x21`, so `FUN_8003A1E4` runs it at every MAN-loading entry; `FUN_801D6704` passes `loader mask & 4` to `FUN_8003AEB0`, which skips the spawn loop (`0x8003B8A0`) on a same-scene reload, so the post-battle reloads never re-set it after `P2[4]` clears it ([`script-vm.md`](../../../subsystems/script-vm.md)). |
-| Does P2[5] write `kor5`'s `0x436` organically? | resolved (yes) | `capture` (synthetic: two trigger-tile pokes, Gaza's HP held at `1`) | From `kor5_post_43a_checkpoint`, P1[0] spawns P2[5] on the battle's reload and it sets `0x436` at `+0xD0D` through `FUN_8003CE08` (`ra 0x801E3598`) 3,336 vsyncs after `0x464` clears; P2[8] then sets `0x6C4` on its first `(32, 86)` crossing (`kor5_post_436_organic`). Caveat: the capture ran without a staged disc copy, so it carries the [patched-disc caveat](../../../tooling/pcsx-redux-automation.md). |
+| Why does `kor5`'s `0x619` read set on entry and clear after the chain? | resolved (a spawn-section write) | `disassembly` + `capture` | `P1[2]`'s `SET 0x619` is between its leading `0x25` and first `0x21`, so `FUN_8003A1E4` runs it at every MAN-loading entry; `FUN_801D6704` passes `loader mask & 4` to `FUN_8003AEB0`, which skips the spawn loop (`0x8003B8A0`) on a same-scene reload, so the post-battle reloads never re-set it after `P2[4]` clears it ([`script-vm.md`](../../../subsystems/script-vm.md)). |
+| Does P2[5] write `kor5`'s `0x436` organically? | resolved (yes) | `capture` (synthetic: two trigger-tile pokes, Gaza's HP held at `1`) | From `kor5_post_43a_checkpoint`, P1[0] spawns P2[5] on the battle's reload and it sets `0x436` at `+0xD0D` through `FUN_8003CE08` (`ra 0x801E3598`) 3,336 vsyncs after `0x464` clears; P2[8] then sets `0x6C4` on its first `(32, 86)` crossing (`kor5_post_436_organic`). Caveat: the capture ran without a staged disc copy, so it has the [patched-disc caveat](../../../tooling/pcsx-redux-automation.md). |
 | Which flags do the retock / doman / nilboa entries write? | resolved (per-scene entry families) | `capture` | Each from a pre-entry card-boot state, every write through the field VM's SET (`0x801E3598`) / CLEAR (`0x801E35C0`) arms: retock SETs `0x493`, `0x01F`, `0x52A` and clears `0x19B..0x1AA` and `0x527..0x52E`; doman SETs `0x49C`, `0x01F`, `0x6E7`; nilboa SETs `0x014`, `0x499`, `0x01F`, `0x52A`. retock's `0x502` is not an entry write - its one non-debug writer is spawned from Eliza's talk loop, which `0x33B` (set in `jagaroom`) unhides (`inference` from the card saves). |
 | Which records write the `kor5` tail, `doman` and `son` flags? | resolved (with `kor5`'s `0x436` input poked) | `capture` | `kor5`: P2[3] `0x43A` -> P2[4] `0x464` and battle 165 -> reload, P1[0] clears `0x464` and spawns P2[5] -> P2[8] writes `0x6C4` at `+0x75` (tile `(32,86)`, `C1 {0x6C4}`, `C2 {0x436}`). `doman`: P2[4] on tiles `(67,108..110)` writes `0x3FB` at `+0x98D`, organically from `korb2` across the world map by tile poke. `son`: the arrival seat fires P2[5] (`0x60D`); P2[3] `(18,85)` sets `0x3A6`, P2[4] `(24,76)` sets `0x3A7`; the entry clears `0x3A6..0x3A8` on every visit, so they are per-visit latches. |
-| Overworld / town entrance story-flag gating | resolved | `capture` | An entrance's unlock is its own partition-2 record's C1/C2 gate (`FUN_8003BDE0`; C1 = one-shot latch, C2 = requires-all) against the system-flag bank `_DAT_80085758`. Ops `0x50/0x60/0x70` (SET/CLEAR/TEST) carry `idx = ((opcode & 0x8F) << 8) \| operand` (raw flag number). Disc-pinned via `man-scripts --system-flag-census`: map01 keikoku portals `C1=[0x193]` (setter `vozz` P1[7], the only `0x193` SET disc-wide, byte-pinned by `chapter1_hub_depth_oracle.rs`), mist walls `P2[34..36] C1=[0x482]`, town01 dinner chain `P2[4]`→550→`P2[5]`→551; the dinner does not re-fire. See [world-map.md](../../../subsystems/world-map.md) + [field-locomotion.md](../../../subsystems/field-locomotion.md). |
-| Retail-vs-engine NPC + story-flag state parity across the capture library | resolved (breadth oracle) | `capture` | The sweep oracle `crates/parity/tests/field_npc_state_parity_disc.rs` compares every catalogued field-mode library capture against a cold engine entry with the capture's `DAT_80085758` bank seeded byte-for-byte: park/place visibility, seat position within the patrol-locality bound, heading (diagnostic), post-entry flag neutrality. Divergences are classified in-test (`KNOWN_DIVERGENCES`); the dominant class is capture-mid-beat dynamics - a mid-visit choreography re-arranged NPCs after retail's own entry, while the engine reproduces the FRESH-entry arrangement (cross-pinned by sibling captures, e.g. rikuroa `pre_caruban`). |
-| Writer of the Rim Elm opening flag (`549`) | resolved (a self-latching script SET) | `capture` | **town01 `P2[3]` itself**, one site: a plain `52 25` SET at body `+0x3` in the very record its C1 gates (the rikuroa-`P2[50]`/`0x142` self-latch shape). Runtime: a reader-watch from `s2_rimelm_town01` sees the SET at `ra 0x801E3598`, script-PC `+0xF`. Static: the walk reaches it only when the preceding `4C ED` op carries its width - without it the walk desyncs one byte short. Not a second site in a `gameover_data` "dev copy": that is town01's own MAN seen through a neighbouring block's window. See [script-vm.md](../../../subsystems/script-vm.md); anchor `flag_549_writer_is_the_rim_elm_p2_3_self_latch`. |
-| Mid-visit NPC re-arrangement beats (dolk2 market crowd; garmel pre-Zeto staging) | resolved | `disassembly` + `capture` | dolk2: the swap is `P2[11]`, spawned by the `.MAP` fallback walk-on-trigger rows (C1=[`0x27C`], C2=[`0x142`]) - eight `CC <crowd> E3 <day>` seats (op `4C` nE sub-3, `0x801E3108`) put P1[53..60] on the day cohort's tiles and `A3` parks the day cohort at `(127,127)`. garmel: the Zeto stager `P2[12]` materializes P1[3]/P1[4] beside the player (n3 sub-7 player-coord copy `0x801E0FB0`); post-battle re-entries run `P1[0]`'s flag-consume arms. See [script-vm.md](../../../subsystems/script-vm/flag-actor-lists.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging); pinned by `engine-scene/tests/man_midvisit_rearrangement_disc.rs`. |
+| Overworld / town entrance story-flag gating | resolved | `capture` | An entrance's unlock is its own partition-2 record's C1/C2 gate (`FUN_8003BDE0`; C1 = one-shot latch, C2 = requires-all) against the system-flag bank `_DAT_80085758`. Ops `0x50/0x60/0x70` (SET/CLEAR/TEST) have `idx = ((opcode & 0x8F) << 8) \| operand` (raw flag number). Confirmed on the disc with `man-scripts --system-flag-census`: map01 keikoku portals `C1=[0x193]` (setter `vozz` P1[7], the only `0x193` SET disc-wide, byte-checked by `chapter1_hub_depth_oracle.rs`), mist walls `P2[34..36] C1=[0x482]`, town01 dinner chain `P2[4]`→550→`P2[5]`→551; the dinner does not re-fire. See [world-map.md](../../../subsystems/world-map.md) + [field-locomotion.md](../../../subsystems/field-locomotion.md). |
+| Retail-vs-engine NPC + story-flag state parity across the capture library | resolved (breadth oracle) | `capture` | The sweep oracle `crates/parity/tests/field_npc_state_parity_disc.rs` compares every catalogued field-mode library capture against a cold engine entry with the capture's `DAT_80085758` bank seeded byte-for-byte: park/place visibility, seat position within the patrol-locality bound, heading (diagnostic), post-entry flag neutrality. Divergences are classified in-test (`KNOWN_DIVERGENCES`); the dominant class is capture-mid-beat dynamics - a mid-visit choreography re-arranged NPCs after retail's own entry, while the engine reproduces the FRESH-entry arrangement (cross-checked with sibling captures, e.g. rikuroa `pre_caruban`). |
+| Writer of the Rim Elm opening flag (`549`) | resolved (a self-latching script SET) | `capture` | **town01 `P2[3]` itself**, one site: a plain `52 25` SET at body `+0x3` in the very record its C1 gates (the rikuroa-`P2[50]`/`0x142` self-latch shape). Runtime: a reader-watch from `s2_rimelm_town01` sees the SET at `ra 0x801E3598`, script-PC `+0xF`. Static: the walk reaches it only when the preceding `4C ED` op has its width - without it the walk desyncs one byte short. Not a second site in a `gameover_data` "dev copy": that is town01's own MAN seen through a neighbouring block's window. See [script-vm.md](../../../subsystems/script-vm.md); anchor `flag_549_writer_is_the_rim_elm_p2_3_self_latch`. |
+| Mid-visit NPC re-arrangement beats (dolk2 market crowd; garmel pre-Zeto staging) | resolved | `disassembly` + `capture` | dolk2: the swap is `P2[11]`, spawned by the `.MAP` fallback walk-on-trigger rows (C1=[`0x27C`], C2=[`0x142`]) - eight `CC <crowd> E3 <day>` seats (op `4C` nE sub-3, `0x801E3108`) put P1[53..60] on the day cohort's tiles and `A3` parks the day cohort at `(127,127)`. garmel: the Zeto stager `P2[12]` materializes P1[3]/P1[4] beside the player (n3 sub-7 player-coord copy `0x801E0FB0`); post-battle re-entries run `P1[0]`'s flag-consume arms. See [script-vm.md](../../../subsystems/script-vm/flag-actor-lists.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging); checked by `engine-scene/tests/man_midvisit_rearrangement_disc.rs`. |
 | Region story-flag gate families (record-header C1/C2 gates) | resolved (structure, play order by milestone brackets, the two undecided orders unobservable) | `capture` + `disassembly` | [details ↓](#region-story-flag-gate-families) |
 | Who reads `0455_urudre1`'s descriptor 0? | resolved (nobody - it is a switched-off duplicate) | `disassembly` | The descriptor's type byte is `0x0A`, a pure-flag arm the walk never dereferences (`FUN_8001F05C`'s table `0x80010638` entry `0x0A` is `0x8001F574`: it ORs `0xA00` into the return word and leaves), and its payload is SHA-256-identical to the first 343,480 bytes of the live copy the scene actually loads. It is an authoring leftover holding a valid pack, not a slot with an unfound consumer. The three towns' reserved descriptor-0 payloads hash alike for the same reason. |
 | Does retail's cold entry into `conc` clear flag `0x6DE`? | resolved (yes, twice - and the flag is a live **position predicate**) | `capture` | A single-flag write watch from the memory-card load screen sees the scene load clear it from `P1[1]`'s spawn prologue (`+0x10`) and the `P1[0]` entry script (`+0x18`) - `ra 0x801E35C0`, the field overlay's CLEAR site - and then `P1[0]`'s per-frame body SET it every other frame from `+0x10B` (`ra 0x801E3598`) behind `CD F8 0A 0E 33 48` at `+0x100`, for as long as the player is outside tiles `10..=51` x `14..=72`. Poking the player inside stops it (60 SETs before, 0 in 280 ticks after). The card-boot save is at `(17, 97)`. [Flag bank](../../../subsystems/script-vm/flag-bank.md#a-system-flag-can-be-a-live-position-test-not-progress) |
@@ -43,9 +43,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 ### Region story-flag gate families
 
-*Status:* resolved as structure across the chapter-2/3 regions. Play order is capture-confirmed for `retona`, `dohaty`, `taiku`, the Sebucus spine, `korb3`, the `kor5` chain head and the `map03` hub latch; in-bracket order is pinned by disassembly for `rayman`, `bubu2`, retock and deroa's `0x46D`; the two orders no gate decides are unobservable (see [the play-order residual](#the-play-order-residual)).
+*Status:* resolved as structure across the chapter-2/3 regions. Play order is capture-confirmed for `retona`, `dohaty`, `taiku`, the Sebucus spine, `korb3`, the `kor5` chain head and the `map03` hub latch; in-bracket order comes from disassembly for `rayman`, `bubu2`, retock and deroa's `0x46D`; the two orders no gate decides are unobservable (see [the play-order residual](#the-play-order-residual)).
 
-Every field scene's MAN carries one **partition-2 record** per cutscene or story beat. Each record's
+Every field scene's MAN has one **partition-2 record** per cutscene or story beat. Each record's
 *header* holds two flag lists the spawn evaluator `FUN_8003BDE0` checks before running it:
 
 - **C1**, one-shot: the record is suppressed once any listed flag is set.
@@ -55,7 +55,7 @@ Regional progression is expressed almost entirely through these header gates. Th
 `0x50` / `0x60` / `0x70` opcodes, so the inline flag census (`man-scripts --system-flag-census`) cannot
 see them, and a flag read only by a header gate looks write-only there.
 `legaia_engine_field::man_field_scripts::partition2_record_gates` decodes them; the anchor tests named
-below pin each region's exact lists.
+below check each region's exact lists.
 
 **Self-latches.** A record that both sets a flag and lists it as its own C1 gate.
 
@@ -105,7 +105,7 @@ Sebucus detail:
 - **`stone`** partition-0 walk-on scripts latch a local band: `P0[2]` -> `0x32B`, `P0[3]` -> `0x32A`,
   `P0[4]` -> `0x32D`, `P0[5]` -> `0x32C` (`+0xB7F`, then `SpawnRecord 0x1E`).
 - **`0x32C` is a write-only latch; no reader exists.** Every census read (about 50 scenes) is the
-  ASCII `s,` bigram in dialogue, and no C1 / C2 list in the pinned regions carries it. A word-aligned
+  ASCII `s,` bigram in dialogue, and no C1 / C2 list in the documented regions has it. A word-aligned
   scan of `SCUS_942.54` plus all 15 static overlay images (`crates/asset/data/static-overlays.toml`)
   finds no immediate `0x32C` load into any register, no access to the flag byte `0x800857BD` under any
   viable `lui` / `addiu` encoding, and no constant `0x32C` argument at any flag-helper call site
@@ -166,7 +166,7 @@ cross-scene successor gated on `0x370`; `nilboa2` is the `0xF`-gated variant car
   TimeSpace..." briefing branch) - the self-latch shape. The record's other three `53 70` occurrences
   are "Time**Sp**ace Bomb" prose aliases.
 - `0x370` readers: the `doman` `P1[3..=18]` clean head TESTs (arc-gate dispatch chain, alias-immune
-  operands). Pinned by
+  operands). Checked by
   `man_variant_carrier_census_disc.rs::flag_0x370_writer_is_the_doman_p1_15_usha_latch`; a live
   organic SET (the poll auto-snapshots flag 880) confirms play order.
 
@@ -175,7 +175,7 @@ cross-scene successor gated on `0x370`; `nilboa2` is the `0xF`-gated variant car
 - `map03` is a router with no gated records. Ungated hub state exists as inline latches:
   `map03 P2[15]` SETs `0x378` (`+0x9E`, between a 180-frame camera hold and the particle emitters),
   read back by `doman` and `map03` itself.
-- `bubu2`: a small requires-all chain. `bubu1` carries no field MAN.
+- `bubu2`: a small requires-all chain. `bubu1` has no field MAN.
 - `son` and `deroa`: sparse one-shots; `deroa` leads to the underground `chitei2`. `son`'s NPC records
   use the per-NPC one-shot head (`P1[14]`: `Test 0x62E` -> skip / `Set 0x62E` at `+0x52`) and branch
   on taiku's `0x382`.
@@ -204,7 +204,7 @@ cross-scene successor gated on `0x370`; `nilboa2` is the `0xF`-gated variant car
   doors (`3E 69` / `3E 68`), `koin3` the dance doors (`3E 6A`), and `koin1 P2[9]` (C2=[`0x50A`]) is the
   returned-victorious beat.
 - **`0x5D6` is a script self-latch.** `koin4 P1[15]` sets the flag it gates on: behind the "If you
-  have money" line sit `48` (a one-byte no-op) and `55 D6`, and its `P2[3]` twin carries the same
+  have money" line are `48` (a one-byte no-op) and `55 D6`, and its `P2[3]` twin has the same
   block. The bytes to search for are `55 D6`, not `D6 05`, and a walk that stops at a record's first
   text segment misses the site. The native-space sweep
   (`scripts/asset-investigation/flag_helper_call_sweep.py`, the move-VM ext flag sub-ops, the
@@ -220,7 +220,7 @@ cross-scene successor gated on `0x370`; `nilboa2` is the `0xF`-gated variant car
 - Pivot pair `0x3E1` / `0x3E5`: `conc2 P2[12]` SETs `0x3E1`, the flag `deroa` C2-gates the `chitei2`
   descent on (the cross-region bridge). `conc3` self-latches `0x3E5` (`P2[10]`) and SETs `0x3F9`
   (ungated `P2[9]`); `conc P2[10]` chains on both.
-- `conc` / `concnow` carry `r1..rN` **soldier rows**, all C1-gated on the low flag `0x007`, which is
+- `conc` / `concnow` have `r1..rN` **soldier rows**, all C1-gated on the low flag `0x007`, which is
   SET by `concnow P0[34]` + `conc2 P0[21]` (a "soldiers disperse" beat).
 - `conc` has eleven doors on `0x6DE`, armed by the entry script's player-position BBoxTest run (the
   same mechanic as kor's `0x612`). All four carriers' entry scripts (`conc` / `conc2` / `conc3` /
@@ -290,7 +290,7 @@ order. Counting only story SET sites (clean, not a prose alias, not a developer 
   (C2 `0x200`). Each link has one writer and each writer requires the link before.
 - **`bubu2`: `0x609` then `0x3D3`, one beat.** Once `0x608` is set (the bracket before), the live
   writer is `P2[0]` (C1 `0x3D3`, C2 `0x608`), which SETs `0x609` and `0x3D3` on adjacent instructions
-  (body `+0x1E` / `+0x20`). `P2[2]` carries `0x608` in its C1 and `P2[3]` is retired by `P2[0]`'s
+  (body `+0x1E` / `+0x20`). `P2[2]` has `0x608` in its C1 and `P2[3]` is retired by `P2[0]`'s
   `0x609`.
 - **retock: `0x502` before `0x33B`.** `0x502`'s writer is `retock P2[33]` (C1 `0x502`, C2 `0x357`),
   spawned only by Eliza's talk dispatch `P1[31]`, which tests `0x33B` first and diverts to her
@@ -299,12 +299,12 @@ order. Counting only story SET sites (clean, not a prose alias, not a developer 
   when it spawns), and nothing there waits on `0x502`. A play that latches `0x33B` first can never
   write `0x502`; the Dohati save holds both. Full chain: `0x357 -> 0x63C -> 0x502 -> 0x33B -> 0x34F`
   (`jagaroom P2[9]`, C2 `0x33B`).
-- **deroa: `0x3E1` before `0x46D`.** `P2[4]` (C1 `0x46D`, C2 `0x3E1`); `P2[5]` / `P2[6]` carry only
+- **deroa: `0x3E1` before `0x46D`.** `P2[4]` (C1 `0x46D`, C2 `0x3E1`); `P2[5]` / `P2[6]` have only
   their own latch.
 - `retock P1[1]` / `retockin P1[1]` also write `0x33B`, `0x502` and `0x357`, but as developer
   flag-menu arms (flag-op runs ending in a `JmpRel` back to the picker), not story writers.
 
-Pinned by `man_variant_carrier_census_disc.rs::region_gate_in_bracket_write_order`.
+Checked by `man_variant_carrier_census_disc.rs::region_gate_in_bracket_write_order`.
 
 #### The play-order residual
 
@@ -350,9 +350,9 @@ the play between them (`region_gate_card_brackets`, save-library gated).
 
 **Two in-bracket orders are not script facts,** and neither is observable:
 
-- **doman's `0x3FB` against bubu2's pair.** `doman P2[4]` carries only its own C1 latch, so the order
+- **doman's `0x3FB` against bubu2's pair.** `doman P2[4]` has only its own C1 latch, so the order
   is the route the player takes between the two scenes.
-- **deroa's `0x46E` / `0x46F` against `0x46D`.** `P2[5]` and `P2[6]` carry only their own C1 latch and
+- **deroa's `0x46E` / `0x46F` against `0x46D`.** `P2[5]` and `P2[6]` have only their own C1 latch and
   no op `0x44` in deroa spawns them, so a walk-on tile does and the order is where the player walks.
 - Every reader of the three flags reads that one flag alone. `0x3FB` has no field-VM `TEST` anywhere;
   its only C1 holders are its writer `doman P2[4]` and the two ending epilogues `edbalden` / `eddoman`
@@ -361,9 +361,9 @@ the play between them (`region_gate_card_brackets`, save-library gated).
   camera-region query at the player's tile) and an idle loop.
 - `0x46F`'s two readers are deroa's scene objects: `P0[0]` parks its object at `MoveTo 7F 7F` when the
   flag is set, and `P0[5]` takes `[4C 42]` target `-600` when it is set and `-1500` when it is clear.
-- No record lists any of the three in a C2 gate, and the SCUS and overlay images carry no literal call
-  of the flag helpers `FUN_8003CE08` / `_CE34` / `_CE64` with these ids. Each flag's value is pinned by
-  the milestone saves on both sides of the bracket. Pinned by
+- No record lists any of the three in a C2 gate, and the SCUS and overlay images have no literal call
+  of the flag helpers `FUN_8003CE08` / `_CE34` / `_CE64` with these ids. Each flag's value is confirmed by
+  the milestone saves on both sides of the bracket. Checked by
   `region_gate_unordered_flags_have_no_joint_reader`.
 
 **Measuring a spoke's arrival without a walk.** A walk-on door is an exact tile match in the `.MAP`

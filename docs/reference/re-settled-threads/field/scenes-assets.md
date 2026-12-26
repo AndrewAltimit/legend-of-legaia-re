@@ -30,9 +30,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 |---|---|---|---|
 | town0e's morph-record installer | resolved (partition-1 placement 29) | `disassembly` | The install is the ordinary `0x34` sub-3 arg 0 (stager record 1), carried by **partition-1 placement 29** - a full placed actor with dialogue - as that record's second instruction, ahead of its `SysFlag.Test 0x1A` park/seat branch. A census keyed on script *shape* misses it; the entry-slice rule in the next row finds it. The pre-run loop (`0x8003B8BC..0x8003B8EC`) covers every placement `1..count-1` unfiltered, gated on a MAN having been dispatched in the load (`0x801D6D98` tests the MAN arm's `ori s4,s4,4`), which town0e's bundle carries. [details](../../../subsystems/field-ambient-fx.md#town0es-installer-is-a-placed-actor-not-an-effect-actor) |
 | Scene bundle type-7 slot content (VDF) | resolved | `disassembly` | The scene's vertex-morph delta pack (61 bundles populated; jou = 17 sub-entries), installed at `DAT_8007B7DC` by dispatcher case 7 (`0x8001F440`), each sub-entry appended to the pointer table `0x80083E58` by `FUN_8001FBCC` (loop `0x8001F484..A8`), which the morph stager `FUN_8001C604` indexes (`0x8001C6DC..F0`). Parser `legaia_scene_formats::scene_vdf`; format in [`field-ambient-fx.md`](../../../subsystems/field-ambient-fx.md#mechanism-3---strip-cycling-and-vertex-morphs). |
-| VDF morph render substitution - what draws the staged vertices, and what arms the lanes | resolved | `disassembly` | Per drawn group of a part whose flags carry op-`0x0A`'s bit `0x1000`, `FUN_8001ADA4` (`0x8001B424..`) calls `FUN_8001C604` (scratch copy + weighted-delta blend + group vertex-pointer retarget) and restores the pointer after the draw. Arming = op-`0x0A` **mesh** stager parts in the ambient tree (`pack slot = model_sel - 5`; rikuroa 69/70 behind flags `0x281`/`0x282`, town0e 10/11, jagaroom 20/21); weights ramp via `FUN_80020740` steered by op-`0x32` envelope flags. jou arms nothing at entry (cutscene op `0x1F` only). Ported to all three render surfaces; details in [`field-ambient-fx.md`](../../../subsystems/field-ambient-fx.md#the-vdf-vertex-morph-chain). |
+| VDF morph render substitution - what draws the staged vertices, and what arms the lanes | resolved | `disassembly` | Per drawn group of a part whose flags have op-`0x0A`'s bit `0x1000`, `FUN_8001ADA4` (`0x8001B424..`) calls `FUN_8001C604` (scratch copy + weighted-delta blend + group vertex-pointer retarget) and restores the pointer after the draw. Arming = op-`0x0A` **mesh** stager parts in the ambient tree (`pack slot = model_sel - 5`; rikuroa 69/70 behind flags `0x281`/`0x282`, town0e 10/11, jagaroom 20/21); weights ramp via `FUN_80020740` steered by op-`0x32` envelope flags. jou arms nothing at entry (cutscene op `0x1F` only). Ported to all three render surfaces; details in [`field-ambient-fx.md`](../../../subsystems/field-ambient-fx.md#the-vdf-vertex-morph-chain). |
 | game_mode 0x03 = field/town gameplay | resolved | `capture` | [details ↓](#game_mode-0x03--fieldtown-gameplay) |
-| Scene prescript: field-VM event scripts vs move-VM stagers (dual consumer) | resolved | `capture` | **Single consumer.** The op-`0x34` sub-3 operand census across every scene MAN shows every prescript record is a **move-VM stager**: partition-1 effect-actor records stage the ambience on entry (record 0 = the master ambient record in 62 scenes), partition-2 cutscene timelines install the per-shot ids. Id space = record index (the RAM `[u16 count][u16 offsets]` relocation at `_DAT_8007b8d0`, live-pinned vs the file bundle). No retail path runs a prescript record through the field VM. See [scene-bundles](../../../formats/scene-bundles.md) § consumer census. |
+| Scene prescript: field-VM event scripts vs move-VM stagers (dual consumer) | resolved | `capture` | **Single consumer.** The op-`0x34` sub-3 operand census across every scene MAN shows every prescript record is a **move-VM stager**: partition-1 effect-actor records stage the ambience on entry (record 0 = the master ambient record in 62 scenes), partition-2 cutscene timelines install the per-shot ids. Id space = record index (the RAM `[u16 count][u16 offsets]` relocation at `_DAT_8007b8d0`, confirmed live against the file bundle). No retail path runs a prescript record through the field VM. See [scene-bundles](../../../formats/scene-bundles.md) § consumer census. |
 | Engine VRAM byte-exactness for town01 | resolved (major source); minor residue | `capture` | [details ↓](#engine-vram-byte-exactness-for-town01) |
 | CLUT row 510 population (env meshes' `(64,510)` CBA) | resolved (boot-resident system-UI strip band); residue = the exact boot walker call site | `capture` | [details ↓](#clut-row-510-population-boot-resident-system-ui-strip-band) |
 | Scene-transition (`0x3F` door) destination indexing | resolved | `capture` | [details ↓](#scene-transition-0x3f-door-destination-indexing) |
@@ -49,10 +49,10 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What is the `scene_asset_table` header's `+0x04` word? | resolved (sum of the descriptors' decompressed sizes; never read) | `disassembly` | Equals `Σ descriptor.size` in all 105 containers of the family on the disc and exceeds the carrying entry in every one; `FUN_80020224` reads `+0x00` (`lw s3,0x0(s4)` at `0x80020288`) and steps descriptors from `+0x08`, and a corpus sweep for loads off `*(0x8007B85C)` finds offset `0` only. |
 | How does a scene bundle reach `_DAT_8007B85C`? | resolved (whole-sector block copy) | `disassembly` | `FUN_8003D26C(*(0x8007B85C), *(0x8007B8C4), sectors << 6)` at `0x801D6918` (32 B per iteration = `sectors * 0x800`), into the `0x62C00` arena `FUN_8001E1B4` allocates at `0x8001E28C`. |
 | What consumes the "field-pack" entries? | resolved (the scene texture pack at block `+4`) | `disassembly` | `FUN_800255B8` builds the path by mode (`tim.dat` `0x0A`, `move.mdt` `0x0F`, `<scene>.pac` `0x14`) and loads into `*(0x8007B85C)`; `FUN_8002541C` walks a bare pack into `FUN_800198E0` (mode `0x0A`) or the chunk chain into `FUN_8001F05C` (mode `0x14`). Not a format of its own - see [`field-pack.md`](../../../formats/field-pack.md). |
-| What do the asset-table `Flag(0x0A / 0x0F / 0x14)` descriptors do? | resolved (they are the streamed-file loader's mode argument) | `disassembly` | `FUN_8001F05C` returns `(case << 8)` for those types (`0x8001F574` / `0x8001F60C` / `0x8001F658`), `FUN_80020224` ORs the returns, and `0x801D6BF8` shifts right by 8 before `jal FUN_8002541C`. Corpus: 28 blocks `Flag(0x14)` carry a DATA_FIELD stream at `+4`, 4 `Flag(0x0A)` a bare pack, 64 without a flag a pochi filler. |
+| What do the asset-table `Flag(0x0A / 0x0F / 0x14)` descriptors do? | resolved (they are the streamed-file loader's mode argument) | `disassembly` | `FUN_8001F05C` returns `(case << 8)` for those types (`0x8001F574` / `0x8001F60C` / `0x8001F658`), `FUN_80020224` ORs the returns, and `0x801D6BF8` shifts right by 8 before `jal FUN_8002541C`. Corpus: 28 blocks `Flag(0x14)` have a DATA_FIELD stream at `+4`, 4 `Flag(0x0A)` a bare pack, 64 without a flag a pochi filler. |
 | Which prescript copy does `FUN_800252EC` install from - the sister entry or the `.PCH` `+0x800` copy? | resolved (the next PROT entry, through the `efect.dat` window; there is no split) | `disassembly` | `FUN_800252EC` reads its `[count][offsets]` table from `_DAT_8007B8D0` (`0x800252F4`), which the field asset loader sets to `*(0x1F8003EC) + 0x12800` at `0x8001F864` - one sector past the `.PCH`, so the `.PCH` window at `+0x12000` is never the source. Writers of `gp+0x5B8`: `0x8001F864`, `0x8001FAC8` (the `bse.dat` battle buffer), `0x801CF018` (0975), `0x801CEEFC` (0977). |
 | Is the resident scene-name string an input to the loader? | resolved (no - it is the loader's output) | `capture` | Overwriting `0x8007050C` leaves it reading the replacement for the rest of the run while the game loads the original scene anyway; a capture that reads a scene name out of RAM is reading what the loader said, not what it will do. |
-| What does `edbylon` select when the tile query misses? | resolved (nothing selects - the block is **held** from an earlier tile) | `disassembly` + `capture` | The ending-vignette state is on tile `(94, 43)`, outside the attribute box `[77, 34, 104, 50]`, and all three of the scene's section-3 records are kind `0` with anchors outside it, so no record covers the tile (12,655 of 16,384 tiles select record `#0`). The scene's one `[4C 38]` site (arm `0x801E1048`, `jal 0x801DE3E0` at `0x801E1068`) is the only query, so the block survives from wherever the player last crossed a queried tile; a query run there would miss and install the fixed zone-miss set (`0x801DE408..0x801DE464`). |
+| What does `edbylon` select when the tile query misses? | resolved (nothing selects - the block is **held** from an earlier tile) | `disassembly` + `capture` | The ending-vignette state is on tile `(94, 43)`, outside the attribute box `[77, 34, 104, 50]`, and all three of the scene's section-3 records are kind `0` with anchors outside it, so no record covers the tile (12,655 of 16,384 tiles select record `#0`). The scene's one `[4C 38]` site (arm `0x801E1048`, `jal 0x801DE3E0` at `0x801E1068`) is the only query, so the block stays as it was when the player last crossed a queried tile; a query run there would miss and install the fixed zone-miss set (`0x801DE408..0x801DE464`). |
 | Does retail walk the morph block with one record pitch? | resolved (**three**, and they agree only on a one-record block) | `disassembly` | The spawner's size sum steps `0xC` (`0x801D78D0..0x801D7900`), its rest-pose copy `n_vert * 8` (`0x801D792C..0x801D799C`), and the apply pass `FUN_8002174C` `n_vert * 0x60` (`0x800217B4`, `0x80021860`). Every block the disc ships is one record naming TMD object `0`, so the disagreement is unobservable - a different claim from the pitches being equal. [`script-vm-menuctrl.md`](../../../subsystems/script-vm-menuctrl.md#three-record-pitches-over-one-morph-block) |
 | Which disc entries carry a `MOVE2` clip bank? | resolved (PROT 1206..=1219, the Baka Fighter's ladder fighters) | `disassembly` + disc census | No scene bundle has a type-`0x0B` descriptor; each fighter entry is a TIM, a TMD2 and a MOVE2 chunk ([`mdt.md`](../../../formats/mdt.md)). |
 
@@ -64,7 +64,7 @@ The chapter-1 reachable set is the BFS closure of `town01` over each scene's own
 destinations. It is 27 scenes, it ends at exactly one kingdom boundary (`jiji -> map02`), and it holds
 the whole Drake kingdom past the Ravine: the boss chain, the four-deep Drake Castle interior, the Uru
 Mais rooms. All 27 load their assets, parse their MAN, enter in `Field` / `WorldMap`, settle their
-entry script, carry a door, and can be walked out by pad alone.
+entry script, have a door, and can be walked out by pad alone.
 
 - The closure is a reachability partition over `0x3F` only. Scenes reached by the sibling `0x3E` door
   warp (a scene-type selector, not a name) are outside it.
@@ -78,13 +78,13 @@ recovering destination-table pass, and the `.MAP` gate-1 trigger -> partition-2 
 |---|---|---|
 | op, table and walk-on trigger | 22 of 27 | all three decoders |
 | op behind text pages, trigger in the `.PCH` sidecar | `uru`, `urudre1`, `urudre2`, `urudre3` | all three decoders, plus the sidecar for the trigger; the clean walk crosses the inline `0x1F` text kilobytes ahead of the `0x3F` because a text segment is one decoded stride |
-| FMV hand-off, trigger in the `.PCH` sidecar | `jouine` | no `0x3F` at all - the exit is `4C E2 08` (FMV 8 -> `town0e`), on the FMV dispatch table |
+| FMV hand-off, trigger in the `.PCH` sidecar | `jouine` | no `0x3F` - the exit is `4C E2 08` (FMV 8 -> `town0e`), on the FMV dispatch table |
 
 Probe limits that read as "sealed" on the bottom two rows:
 
-- The walk-on sweep stops at 48 deduped gate-1 tiles; `uru` carries 118 with its exit band at
-  positions 63..66, `urudre2` carries 186.
-- The 24-tick post-step budget cannot run a record that spends 300+ frames in explicit waits or, for
+- The walk-on sweep stops at 48 deduped gate-1 tiles; `uru` has 118 with its exit band at
+  positions 63..66, `urudre2` has 186.
+- The 24-tick post-step budget cannot run a record that uses 300+ frames in explicit waits or, for
   `jouine`, a 6.8 KB boss cutscene.
 - The `.MAP` gate-1 join is half the join: these exits are carried by the scene's `.PCH` trigger
   sidecar, which the fallback read of `FUN_801D5630` reaches.
@@ -100,7 +100,7 @@ cross-checked against the capture library's main RAM and all nine enter in-engin
 
 *Status:* resolved - grade `disassembly` + `capture` (the `uru` exit fired live).
 
-All five scenes carry a walk-on exit, and every exit band is in the scene's `.PCH` sidecar
+All five scenes have a walk-on exit, and every exit band is in the scene's `.PCH` sidecar
 ([`scene-v12-table.md`](../../../formats/scene-v12-table.md)), not its `.MAP`; only `urudre2`'s is doubled
 into the `.MAP`.
 
@@ -113,7 +113,7 @@ into the `.MAP`.
 | `urudre3` | `P2[0]` | `(51, 90)` | `0x3F` at `0x02461` | `uru` `(0x40, 0x40)` |
 | `jouine` | `P2[16]` | `(17, 17..19)`, `.PCH` rows 3..5 | `4C E2 08` at `0x03E90` | `town0e` via FMV 8 |
 
-- `uru` also carries the three dream entrances (`P2[29]` -> `urudre1`, `P2[33]` -> `urudre2`,
+- `uru` also has the three dream entrances (`P2[29]` -> `urudre1`, `P2[33]` -> `urudre2`,
   `P2[31]` -> `urudre3`), all `.PCH`-only and ungated.
 - The four `0x3F` records share one byte-exact tail: `B1 F8 13` (set flag 19),
   `34 05 FF FF FF 41 00` (white fade), the `0x3F`, then the `26 FF FF` / `21` / `26 FE FF` park pair.
@@ -121,7 +121,7 @@ into the `.MAP`.
   (`0689_jouine` -> `fmv_id 8` -> `MV6.STR` -> `town0e`, door `0x2E5`), mapped by the engine's
   `fmv_post_play_handoff`. It cannot be pad-probed from the catalogued state, which is already inside
   `P2[16]` running the evolved-Cort fight.
-- **Live pin.** From `uru_field_run` (tile `(38, 6)`), holding the pad toward `(38, 5)` fires
+- **Live check.** From `uru_field_run` (tile `(38, 6)`), holding the pad toward `(38, 5)` fires
   `FUN_8003BDE0(36, 5, 42, 1)` and then `FUN_8001FD44("MAP03")` with `ra = 0x801DEB1C` (the field VM's
   `0x3F` arm); probe `scripts/pcsx-redux/autorun_uru_exit_probe.lua`. The row `(36, 5, 42, 1)` exists
   only in the `.PCH`; `uru`'s `.MAP` gate-1 records are `[1, 3, 43]`.
@@ -143,7 +143,7 @@ ISO identifiers are upper case.
   `FUN_800608F0`, the ISO file open.
 - 40+ distinct upper-case destination names appear across the 99 scene MANs (`MAP01/02/03`, `KOR*`,
   `DREAM`, `RETOCK*`, `ROPEWAY`, `NILBOA`, the `ED*` ending chain), every one a CDNAME label. The disc
-  carries **no** mixed-case `0x3F` name run.
+  has **no** mixed-case `0x3F` name run.
 - `legaia_scene_formats::field_disasm::clean_scene_name` accepts a uniformly-cased 3..=12-byte alphanumeric
   label and folds it. With the fold the `town01` closure is 68 scenes with 20 kingdom-boundary edges.
 
@@ -159,7 +159,7 @@ Retail bounds the descriptor count nowhere: `FUN_80020224` reads `+0x00` (`lw s3
 - The count-5 tuple is `(TimList, Man, Move, Anm, Flag(0x14))` - the canonical seven minus `Tmd` and
   `Vdf`.
 - Census of every PROT entry parsing as this table: 1 / 2 / 10 / 4 / 8 / 80 entries at counts
-  1 / 3 / 4 / 5 / 6 / 7. Of the sub-6 set only two carry a MAN.
+  1 / 3 / 4 / 5 / 6 / 7. Of the sub-6 set only two have a MAN.
 - The detector admits `count >= 4` gated on a type-3 descriptor, which reclassifies exactly those two
   entries.
 
@@ -183,7 +183,7 @@ always finishes before a transition.
 
 ### Field `.MAP` PROT resolution
 
-*Status:* resolved (census-pinned; engine resolver corrected)
+*Status:* resolved (confirmed by census; engine resolver corrected)
 
 A scene's field `.MAP` is its retail block's **first entry** - extraction index `define - 2`, because
 CDNAME defines are raw-TOC indices shifted `+2` from the extraction frame
@@ -206,7 +206,7 @@ converts windows to the retail frame, so `Scene::field_map_index` is the block's
 - `town0c`'s `.MAP` is PROT 0019, byte-identical to `town01`'s (0001 / 0010). PROT 0028 is `izumi`'s
   (`define 30 - 2`), not `town0c`'s.
 - **The footprint is corroboration, never the resolver.** 111 entries are exactly `0x12000` bytes and
-  only 101 are maps. Five of the ten others sit inside named scene blocks (`dolk+5`, `dolk2+5`,
+  only 101 are maps. Five of the ten others are inside named scene blocks (`dolk+5`, `dolk2+5`,
   `taiku+9`, `taiku+10`, `rugi+7`) and are `scene_tmd_stream` entries (`[u32 size]` then the
   `0x80000002` TMD magic), so a footprint scan within a block can land on a mesh stream.
 
@@ -220,14 +220,14 @@ Owning page:
 `_DAT_8007B83C = 0x03` is the in-town / on-field gameplay mode, and the in-field pause menu runs
 under mode `0x17` (23, the CARD pair).
 
-- **Captures.** `v0_1_pre_battle_tetsu` (Vahn walking in Rim Elm / `town01`) and the runtime-pinned
+- **Captures.** `v0_1_pre_battle_tetsu` (Vahn walking in Rim Elm / `town01`) and the runtime-confirmed
   free-movement controller on `map03` both hold `0x03`. All six menu-open library captures
   (equipment / status / options, field `map01` + town `town01`) hold `0x17`.
 - **Handler map.** The index -> handler / param / name map is read off the disc by
   [`legaia_game_tables::mode_table`](../../../../crates/game-tables/src/mode_table.rs) (`asset mode-table`;
   disc-gated `mode_table_real`). Field / town is modes 2 / 3 MAIN; `MAPDSIP` (12 / 13) is the
   **world-map display** mode, not the field. 12 of the 14 per-frame modes share the generic per-frame
-  handler `0x80025EEC`; only mode 13 (world map) and mode 23 (memory card) carry their own.
+  handler `0x80025EEC`; only mode 13 (world map) and mode 23 (memory card) have their own.
 - **Next-mode field.** The retail `+0x0A` field is `ModeEntry::next_mode`: `-1` = self-managed, `0` =
   fall back to mode 0. The word `0xFFFF0000` is `-1` over a zero low half, not a sentinel.
 - **Port.** `legaia_engine_mode::mode::GameMode::scene_mode()` maps `MainMode (3) -> SceneMode::Field`;
@@ -269,7 +269,7 @@ passes byte-exact on every static pixel it uploads.
   region uploaded by the battle / character targeted-CLUT pass, which the field pre-pass excludes by
   design, plus about 2.5k words of UI residue.
 
-"Stable across same-scene captures" is not the same as static in two capture-pinned cases:
+"Stable across same-scene captures" is not the same as static in two cases confirmed by capture:
 
 - The extraction-0874 §2 texture band is **global, history-dependent** state. Row 271 holds a 3-word
   F-variant in some lineages (`(853,271)`: `0xFFFF` words) and the disc bytes (`0x3333`) in others, and
@@ -304,7 +304,7 @@ The chain, each link byte-verified against live RAM and the disc:
 - Checked against the listing: the spawn loop `0x801D6C8C..0x801D6CD4`, the seeds in `FUN_80024CFC`
   (`0x80024D58..0x80024D64`) and the emit arm `0x8001B664..0x8001B700`.
 - The field overlay's script-driven CLUT-cell family (`FUN_801E4C58` / `FUN_801E4794`) is not the
-  emitter. It carries only the **row-498 park one-shots / fades** (`map01`'s eight `4C 61` ops;
+  emitter. It has only the **row-498 park one-shots / fades** (`map01`'s eight `4C 61` ops;
   `scene_clut_cell_fx`, disc-gated `map01_clut_fx_disc`). At overworld idle row 498 is a *source*
   strip for the `(32,508)` / `(48,500)` walkers; the `map01`-only row-508 "mirror" is slot-5 entry 6
   copying from the script-parked row-498 cells.
@@ -324,15 +324,15 @@ Owning page: [`world-map.md`](../../../subsystems/world-map.md) "Ocean animation
 
 ### `init_data` UI-tile pages and the `map03` texture column
 
-*Status:* the keikoku oracle drift is resolved (residency class pinned); the map03 texture divergence is resolved - the "engine fails to upload PROT 0392" premise is **falsified**, the current pre-pass does write the real terrain
+*Status:* the keikoku oracle drift is resolved (residency class identified); the map03 texture divergence is resolved - the "engine fails to upload PROT 0392" premise is **falsified**, the current pre-pass does write the real terrain
 
-`init_data` (PROT 0) carries two 64-word x 256 UI-tile TIMs at fb `(704, 0)` / `(704, 256)`, and
+`init_data` (PROT 0) has two 64-word x 256 UI-tile TIMs at fb `(704, 0)` / `(704, 256)`, and
 those rects are **journey-dependent residency**, not stable shared texture.
 
 - Overworld transit leaves kingdom-bundle content over parts of the rect: every Drake-stage capture
   (`keikoku`, the field-menu states) holds the same kingdom bytes at `(704, 256)` where the boot-fresh
   `town01` states hold the disc tiles.
-- Town scenes mask this because their own scene TIM overwrites the slot; `keikoku` carries none.
+- Town scenes mask this because their own scene TIM overwrites the slot; `keikoku` has none.
 - The parity oracle pools captures across all scenes against
   `scene::block_image_rects(index, "init_data")`, the same cross-scene treatment as the befect band.
 
@@ -353,7 +353,7 @@ The `map03` terrain rect is `map03`'s own content, and the engine pre-pass write
 
 ### Contents of CLUT row 510
 
-*Status:* resolved (source + upload semantics + retail residency pinned; engine pre-pass uploads the bundle - `legaia_ui_formats::system_ui_bundle`); residue = the exact boot-time walker call site only
+*Status:* resolved (source + upload semantics + retail residency confirmed; engine pre-pass uploads the bundle - `legaia_ui_formats::system_ui_bundle`); residue = the exact boot-time walker call site only
 
 CLUT rows 510 / 511 are the **flat-strip CLUT band of the boot-resident system-UI TIM bundle**, so the
 prims that sample them are validly textured in retail. The prims in question: `town01` env-pack slots
@@ -362,7 +362,7 @@ TIM uploads row 510.
 
 - **Source.** The `prot::timpack` at **raw PROT TOC entry 0** (LBA words `toc[0]=3` / `toc[1]=55`
   precede `init_data`'s 121 - indexed, just below the extraction space; CDNAME's
-  `#define init_data 0` names this block). A second single-TIM pack sits at raw entry 1.
+  `#define init_data 0` names this block). A second single-TIM pack is at raw entry 1.
 - **Upload semantics.** The per-TIM uploader `FUN_800198E0` uploads every TIM CLUT block as a
   `w*h x 1` strip at the declared origin (`ghidra/scripts/funcs/800198e0.txt`). The atlas at
   `PROT.DAT[0x11218]` (declared CLUT `(0,510,16,16)`, image `(960,256)` 64x256) lands as the 256-entry
@@ -394,7 +394,7 @@ Owning page:
 
 *Status:* resolved
 
-A field scene reaches another through the field-VM **`0x3F` named-scene-change** op, which carries the
+A field scene reaches another through the field-VM **`0x3F` named-scene-change** op, which has the
 destination scene name inline and is selected by partition-2 slot, never by absolute reference.
 
 - **Dispatch trace** (`autorun_door_dispatch_trace.lua` on `drake_castle_to_worldmap`): the `0x3F` ops
@@ -408,8 +408,8 @@ destination scene name inline and is selected by partition-2 slot, never by abso
   partition-table + section-offset + intra-record-jump-delta + descriptor-size fixup, implemented in
   `legaia_scene_formats::man_edit` and shipped as the door randomizer
   ([`man-relocation.md`](../../../formats/man-relocation.md)).
-- **The `0x3E` door warp** (7-id `map_id`) is SCUS-resident end to end: `FUN_80025980` (mode-24 OTHER
-  INIT entry), `FUN_80026018` (exit). It carries no destination name; the sub-id selects a minigame
+- **The `0x3E` door warp** (7-id `map_id`) is entirely in SCUS: `FUN_80025980` (mode-24 OTHER
+  INIT entry), `FUN_80026018` (exit). It has no destination name; the sub-id selects a minigame
   overlay (extraction PROT 972..977, 980 via the loader math `param + 0x37F`). Its name handling is a
   backup / restore (an eight-byte copy at `0x800259B4`, the define at `0x800259BC` / `0x800259FC`; the
   loader call is `0x80025A1C..0x80025A30`) of the *current* scene name (`0x80084548` <-> `0x8007BAE8`, plus `_DAT_80084540` <->
@@ -441,7 +441,7 @@ Rim Elm opening cutscene, through a field-VM `MoveImage` op.
 - **Live catch.** At `ra = 0x801E1B8C` the stamp reproduces the s3 anchor band byte-exact
   (`autorun_s2s3_atlas_stamp.lua`). The parked alternate frame differs from the boot cell at exactly
   the three halfwords.
-- **Lifetime.** The `0x225` C1 gate fires once per game, so every post-opening save carries the
+- **Lifetime.** The `0x225` C1 gate fires once per game, so every post-opening save has the
   variant; the first battle effect-texture re-upload restores the disc bytes. A freshly booted game
   does not hold it: the title screen is all-zero and the mode-2 field-entry load uploads the disc
   bytes.
