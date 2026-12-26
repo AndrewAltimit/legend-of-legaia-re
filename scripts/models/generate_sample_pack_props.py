@@ -183,6 +183,9 @@ WATER = ((200, 240, 255), (40, 110, 200))
 WOOD = ((176, 124, 72), (92, 58, 30))
 DARK_WOOD = ((120, 82, 48), (58, 36, 20))
 APPLE = ((236, 80, 50), (140, 30, 20))
+ROOT = ((134, 112, 78), (66, 50, 36))
+GREEN_ROOT = ((112, 132, 82), (48, 66, 44))
+RINGS = ((206, 188, 150), (120, 98, 70))
 PEAR = ((214, 210, 90), (120, 130, 40))
 
 
@@ -576,8 +579,108 @@ def piling(out):
     write_glb(out, m, img, "piling")
 
 
+def tube(m, path, band, n=6):
+    """A bent round limb along `path` (each `(x, y, z, radius)`), closed at
+    its last point by whatever radius that has."""
+    sections = []
+    for i, (x, y, z, r) in enumerate(path):
+        a, b = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
+        d = [b[k] - a[k] for k in range(3)]
+        ln = math.sqrt(sum(c * c for c in d)) or 1.0
+        d = [c / ln for c in d]
+        # Two axes across the limb: one level, one square to it.
+        flat = math.hypot(d[0], d[2]) or 1.0
+        u = [-d[2] / flat, 0.0, d[0] / flat]
+        v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]
+        sections.append([[(x, y, z)[k] + r * (math.cos(2 * math.pi * j / n) * u[k] + math.sin(2 * math.pi * j / n) * v[k])
+                          for k in range(3)] for j in range(n + 1)])
+    loft(m, sections, band, both=True)
+
+
+def warden_stone(out):
+    """1F: the Warden's Stone. A stepped plinth, a leaning monolith cut from
+    a root (its rings left showing on the slanted crown), a seam of light
+    down both its broad faces and living roots coming up round its foot."""
+    img, b = strip([STONE, DARK_STONE, ROOT, GLOW_BLUE, RINGS], 131, w=64, stripes=0.18)
+    m = Mesh()
+    m.prism(8, 0.98, 0.92, 0.0, 0.10, b[1], twist=math.pi / 8, cap=b[0])
+    m.prism(8, 0.74, 0.70, 0.10, 0.22, b[1], twist=math.pi / 8, cap=b[0])
+    # The monolith: rings of eight points, broad in X, narrowing and leaning
+    # a little to one side; the crown is cut at a slant.
+    outline = [(-1.0, -0.45), (-0.62, -1.0), (0.62, -1.0), (1.0, -0.45),
+               (1.0, 0.45), (0.62, 1.0), (-0.62, 1.0), (-1.0, 0.45)]
+    levels = [(0.22, 0.46, 0.27, 0.0, 0.0), (0.62, 0.41, 0.24, 0.02, 0.0),
+              (1.12, 0.36, 0.21, 0.04, 0.0), (1.52, 0.30, 0.18, 0.05, 0.10)]
+    rings = []
+    for (y, rx, rz, lean, slant) in levels:
+        ring = [[lean + rx * ox, y + slant * ox, rz * oz] for (ox, oz) in outline]
+        rings.append(ring + [ring[0]])
+    for i in range(3):
+        for k in range(8):
+            # Wound like `prism`: the outside faces out.
+            m.quad(rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k + 1], b[0])
+    top = rings[-1]
+    c = [0.05, 1.52, 0.0]
+    for k in range(8):
+        m.tri(c, top[k + 1], top[k], [0.5, b[4][0]], [0.0, b[4][1]], [1.0, b[4][1]])
+    # The seam of light and two short cuts across it, on both broad faces.
+    for side in (-1.0, 1.0):
+        def at(x, y, side=side):
+            t = (y - 0.22) / 1.3
+            return [0.05 * t + x, y, side * (0.27 - 0.09 * t + 0.012)]
+        for (x0, y0, x1, y1, w) in ((-0.03, 0.42, 0.02, 0.86, 0.030), (0.02, 0.86, -0.02, 1.36, 0.024),
+                                    (-0.17, 0.98, 0.17, 1.06, 0.020), (-0.14, 0.62, 0.15, 0.70, 0.020)):
+            if abs(x1 - x0) < 0.1:
+                f = [at(x0 - w, y0), at(x0 + w, y0), at(x1 + w, y1), at(x1 - w, y1)]
+            else:
+                f = [at(x0, y0 - w), at(x1, y1 - w), at(x1, y1 + w), at(x0, y0 + w)]
+            m.quad(*f, b[3], both=True)
+    # Roots: out of the flagstones, over the plinth and up the stone.
+    for (a, r0, h, turn) in ((0.35, 0.10, 0.92, 0.55), (1.45, 0.07, 0.55, -0.5), (2.6, 0.11, 1.10, 0.4),
+                             (3.7, 0.08, 0.66, 0.6), (4.75, 0.07, 0.50, -0.45), (5.7, 0.09, 0.80, -0.5)):
+        path = []
+        for (reach, y, r) in ((1.16, -0.03, r0 * 0.55), (0.98, 0.13, r0 * 0.8), (0.76, 0.27, r0),
+                              (0.52, 0.34 + h * 0.2, r0 * 0.9), (0.40, 0.34 + h * 0.6, r0 * 0.6),
+                              (0.33, 0.34 + h, r0 * 0.12)):
+            t = a + turn * (1.16 - reach)
+            path.append((reach * math.cos(t), y, reach * math.sin(t) * (0.62 + 0.38 * min(1.0, reach)), r))
+        tube(m, path, b[2])
+    write_glb(out, m, img, "warden_stone")
+
+
+def root_column(out):
+    """The Genesis root: a living root climbing out of the dark, two thinner
+    ones wound round it, all three curling over at their tips. Its origin is
+    the floor it passes; it runs 1200 units down and rises 170 above."""
+    img, b = strip([ROOT, GREEN_ROOT, GLOW_GREEN], 137, w=64, stripes=0.35)
+    m = Mesh()
+    n = 13
+
+    def climb(r0, r1, orbit, turns, phase, top, band):
+        path = []
+        for i in range(n):
+            t = i / (n - 1)
+            y = -12.0 + (top + 12.0) * t
+            a = phase + turns * 2 * math.pi * t
+            o = orbit * (1.0 - 0.35 * t)
+            wander = 0.10 * math.sin(5.1 * t + phase)
+            path.append((o * math.cos(a) + wander, y, o * math.sin(a), r0 + (r1 - r0) * t))
+        # The tip: over to one side and down to a point.
+        x, y, z, r = path[-1]
+        for (d, up, k) in ((0.14, 0.24, 0.72), (0.38, 0.34, 0.42), (0.58, 0.22, 0.12)):
+            path.append((x + d * math.cos(phase), y + up, z + d * math.sin(phase), r * k))
+        tube(m, path, band, n=7)
+
+    climb(0.60, 0.30, 0.04, 0.0, 0.4, 1.35, b[0])
+    climb(0.22, 0.13, 0.62, 2.2, 2.3, 1.0, b[1])
+    climb(0.18, 0.10, 0.64, 1.9, 4.6, 0.55, b[1])
+    write_glb(out, m, img, "root_column")
+
+
 def main(out_dir):
     os.makedirs(out_dir, exist_ok=True)
+    root_column(os.path.join(out_dir, "root_column.glb"))
+    warden_stone(os.path.join(out_dir, "warden_stone.glb"))
     tower_bell(os.path.join(out_dir, "tower_bell.glb"))
     piling(os.path.join(out_dir, "piling.glb"))
     sundial(os.path.join(out_dir, "sundial.glb"))

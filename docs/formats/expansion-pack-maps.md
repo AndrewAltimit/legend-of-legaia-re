@@ -992,7 +992,9 @@ patch, a stain, a rune - built when the map loads
 windings so that it is visible from both sides. A rectangle shows the whole span of cells;
 a polygon shows the span's inscribed circle. Its texture is in the base scene's VRAM. A
 decal can also cover the top of a mesh: the Atrium's pillars have octagonal stone decals
-on top.
+on top. A brush paints a walled tile only when its `on` names that tile's character. With
+`density = 1.0`, `jitter = 0` and `offset` at the wall's height, one brush covers the top
+of every wall built from a mesh that has no top face.
 
 The Sky Gardens Tower's pillars are an example of why: their top faces are
 authored as untextured `G4` primitives with colour `[0, 0, 0]` (the tower's pillars run
@@ -1228,6 +1230,9 @@ scroller, [`field-ambient-fx.md`](../subsystems/field-ambient-fx.md)).
 
 ```toml
 [fog]
+strength = 0.35                             # 0..=1; 1 is the pool's own sheets
+color = [225, 235, 255]                     # 255 a channel is the pool's own grey
+count = 0                                   # most wisps alive; 0 is the pool's own 24, at most 72
 regions = [{ rect = [1, 1, 13, 3], angle = 90.0, spread = 40.0, speed = 18 }]
 ```
 
@@ -1240,6 +1245,11 @@ of the retail fog pool: they drift at `speed` toward `angle` (degrees,
 `0` = `+Z`) within `spread`, and both hosts draw them through
 `World::fog_render_step`. The fog uses the world's random stream, as in retail, so a map
 with fog has different (but still deterministic) rolls from the same map without it.
+
+The sheets are additive and lie over one another, so a small region keeps
+all its wisps in the same place and burns out to white bands. `strength` and
+`color` scale each wisp's packet colour as it is drawn (`MapFog::shade`) and
+leave the drift alone; around `0.3` reads as mist over a dark floor.
 
 ## Surround
 

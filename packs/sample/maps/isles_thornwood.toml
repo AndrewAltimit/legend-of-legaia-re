@@ -378,8 +378,8 @@ solid = true
 [[decor]]
 mesh = { scene = "uru", object = 34 }
 tile = [54, 23]
-offset = [45, -34, 41]
-rotation = [0.0, 90.0, 0.0]
+offset = [-20, -34, 41]
+rotation = [0.0, 270.0, 0.0]
 scale = 1.5
 
 [[props]]
@@ -632,7 +632,7 @@ light = { color = [255, 170, 90], radius = 420, height = 60, flicker = 0.35, per
 id = "court_stone_0_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 24]
-rotation = [0.0, 95.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -640,7 +640,7 @@ solid = true
 id = "court_stone_0_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 24]
-rotation = [0.0, 101.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -648,7 +648,7 @@ solid = true
 id = "court_stone_1_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 28]
-rotation = [0.0, 128.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -656,7 +656,7 @@ solid = true
 id = "court_stone_1_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 28]
-rotation = [0.0, 134.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -664,7 +664,7 @@ solid = true
 id = "court_stone_2_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 36]
-rotation = [0.0, 161.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -672,7 +672,7 @@ solid = true
 id = "court_stone_2_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 36]
-rotation = [0.0, 167.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -680,7 +680,7 @@ solid = true
 id = "court_stone_3_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 40]
-rotation = [0.0, 194.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -688,7 +688,7 @@ solid = true
 id = "court_stone_3_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 40]
-rotation = [0.0, 200.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
 
@@ -935,20 +935,32 @@ meshes = [
   { mesh = { object = 41 }, weight = 1, scale = [1.0, 1.4] },
 ]
 
-[[scatter]]
+# Fallen stone lies where it fell: along the foot of the court's walls, the
+# paving itself clear.
+[[edges]]
 id = "ruin_rubble"
-rect = [89, 11, 107, 47]
-on = "qQ,"
-density = 0.14
+mesh = { scene = "uru", object = 30 }
+walls = "#"
+on = ","
+every = 5
+inset = 46
+jitter = 40
+yaw_jitter = 180.0
+scale_range = [0.7, 1.2]
 seed = 4304
-jitter = 50
-yaw = [0.0, 360.0]
-scale = [0.4, 0.8]
-meshes = [
-  { mesh = { object = 22 }, weight = 2, scale = [0.35, 0.55] },
-  { mesh = { scene = "uru", object = 30 }, weight = 2, scale = [0.8, 1.3] },
-  { mesh = { scene = "town01", object = 41 }, weight = 1, scale = [0.25, 0.4] },
-]
+
+[[edges]]
+id = "ruin_shards"
+mesh = { object = 22 }
+walls = "#"
+on = ","
+every = 5
+phase = 2
+inset = 40
+jitter = 40
+yaw_jitter = 180.0
+scale_range = [0.35, 0.5]
+seed = 4311
 
 [[scatter]]
 id = "ruin_pillars"
@@ -957,8 +969,8 @@ on = "o"
 density = 1.0
 seed = 4305
 jitter = 0
-yaw = [0.0, 30.0]
-scale = [0.3, 0.4]
+yaw = [0.0, 0.0]
+scale = [0.36, 0.36]
 meshes = [
   { mesh = { scene = "town01", object = 7 }, weight = 1 },
   { mesh = { scene = "town01", object = 10 }, weight = 1 },
@@ -1000,15 +1012,11 @@ yaw_jitter = 10.0
 scale_range = [0.7, 1.1]
 seed = 4306
 
-[[decals]]
-cell = { tpage = 11, clut = 32515, tile = 33 }
-span = 2
-tile = [98, 32]
-offset = [0, 3, 0]
-size = [520, 520]
-sides = 16
-color = [130, 130, 130]
-yaw = [0.0, 0.0]
+[[decor]]
+mesh = { scene = "rugi", object = 12 }
+tile = [97, 32]
+offset = [128, 3, 0]
+scale = 2.6
 
 # Ash under the hermit's fire.
 [[decals]]
@@ -1020,20 +1028,6 @@ size = [170, 170]
 sides = 10
 color = [60, 56, 52]
 yaw = [0.0, 0.0]
-
-# Moss on the shrine's turf.
-[[decals]]
-cell = { tpage = 12, clut = 32590, tile = 13 }
-rect = [50, 15, 62, 26]
-density = 0.25
-seed = 4317
-size = [80, 80]
-size_jitter = 0.4
-sides = 9
-offset = [0, 2, 0]
-jitter = 40
-yaw = [0.0, 360.0]
-color = [100, 104, 92]
 
 [[emitters]]
 kind = "leaves"
@@ -1163,11 +1157,11 @@ materials = [
   { name = "moss", chars = "t", lift = 26, roughness = 14, tint = [112, 120, 100], cells = [
     { tpage = 12, clut = 32590, tile = 3 }, { tpage = 12, clut = 32590, tile = 4 }, { tpage = 12, clut = 32590, tile = 5 }, { tpage = 12, clut = 32590, tile = 7 }, { tpage = 12, clut = 32590, tile = 11 }, { tpage = 12, clut = 32590, tile = 13 }, { tpage = 12, clut = 32590, tile = 15 }, { tpage = 12, clut = 32590, tile = 18 }, { tpage = 12, clut = 32590, tile = 19 }, { tpage = 12, clut = 32590, tile = 27 }, { tpage = 12, clut = 32590, tile = 35 }, { tpage = 12, clut = 32590, tile = 43 }, { tpage = 12, clut = 32590, tile = 44 }, { tpage = 12, clut = 32590, tile = 45 },
   ] },
-  { name = "court stone", chars = "q=v", rotate = false, tint = [128, 124, 132], cells = [
-    { tpage = 11, clut = 32512, tile = 0 }, { tpage = 11, clut = 32512, tile = 1 }, { tpage = 11, clut = 32512, tile = 2 }, { tpage = 11, clut = 32512, tile = 8 }, { tpage = 11, clut = 32512, tile = 9 }, { tpage = 11, clut = 32512, tile = 10 }, { tpage = 11, clut = 32512, tile = 16 }, { tpage = 11, clut = 32512, tile = 17 }, { tpage = 11, clut = 32512, tile = 18 }, { tpage = 11, clut = 32512, tile = 24 }, { tpage = 11, clut = 32512, tile = 25 }, { tpage = 11, clut = 32512, tile = 26 }, { tpage = 11, clut = 32512, tile = 32 }, { tpage = 11, clut = 32512, tile = 33 }, { tpage = 11, clut = 32512, tile = 40 }, { tpage = 11, clut = 32512, tile = 41 }, { tpage = 11, clut = 32512, tile = 48 }, { tpage = 11, clut = 32512, tile = 49 }, { tpage = 11, clut = 32512, tile = 56 }, { tpage = 11, clut = 32512, tile = 57 },
+  { name = "court stone", chars = "q=v", from = "town01", rotate = false, tint = [96, 100, 92], cells = [
+    { tpage = 26, clut = 31366, tile = 37 }, { tpage = 26, clut = 31366, tile = 38 }, { tpage = 26, clut = 31370, tile = 20 },
   ] },
-  { name = "inner court", chars = "Qo", rotate = false, tint = [140, 132, 128], cells = [
-    { tpage = 11, clut = 32513, tile = 0 }, { tpage = 11, clut = 32513, tile = 1 }, { tpage = 11, clut = 32513, tile = 2 }, { tpage = 11, clut = 32513, tile = 8 }, { tpage = 11, clut = 32513, tile = 9 }, { tpage = 11, clut = 32513, tile = 10 }, { tpage = 11, clut = 32513, tile = 16 }, { tpage = 11, clut = 32513, tile = 17 }, { tpage = 11, clut = 32513, tile = 18 }, { tpage = 11, clut = 32513, tile = 24 }, { tpage = 11, clut = 32513, tile = 25 }, { tpage = 11, clut = 32513, tile = 26 }, { tpage = 11, clut = 32513, tile = 32 }, { tpage = 11, clut = 32513, tile = 33 }, { tpage = 11, clut = 32513, tile = 40 }, { tpage = 11, clut = 32513, tile = 41 }, { tpage = 11, clut = 32513, tile = 48 }, { tpage = 11, clut = 32513, tile = 49 }, { tpage = 11, clut = 32513, tile = 56 }, { tpage = 11, clut = 32513, tile = 57 },
+  { name = "inner court", chars = "Qo", from = "town01", rotate = false, tint = [124, 126, 128], cells = [
+    { tpage = 26, clut = 31366, tile = 45 }, { tpage = 26, clut = 31366, tile = 46 }, { tpage = 26, clut = 31366, tile = 53 },
   ] },
   { name = "ruin footing", chars = "#", tint = [110, 106, 118], cells = [
     { tpage = 11, clut = 32512, tile = 27 }, { tpage = 11, clut = 32512, tile = 28 }, { tpage = 11, clut = 32512, tile = 29 }, { tpage = 11, clut = 32512, tile = 30 }, { tpage = 11, clut = 32512, tile = 31 }, { tpage = 11, clut = 32512, tile = 36 }, { tpage = 11, clut = 32512, tile = 37 }, { tpage = 11, clut = 32512, tile = 38 }, { tpage = 11, clut = 32512, tile = 39 },
@@ -1188,6 +1182,13 @@ water = { level = -130, from = "town01", cells = [{ tpage = 9, clut = 31880, til
 # horizon, so the far edge of the wide view is sky, not the clear colour.
 sky = { tpage = 25, clut = 32194, rect = [0, 64, 127, 127], radius = 20, span = [-4000, 4000], repeat = 10, color = [120, 128, 120] }
 
+# The great trees' leaf is the villages' bright one; under this wood's roof
+# it is the same deep green as the fern and the fir.
+[[materials]]
+kind = "tint"
+clut = 31682
+color = [70, 96, 84]
+
 [lighting]
 mood = "dusk"
 lamps = [
@@ -1197,6 +1198,9 @@ lamps = [
   { id = "well_glow", tile = [19, 46], offset = [0, 40, 0], color = [120, 230, 200], radius = 700, breathe = 0.3, breathe_period = 300 },
   { id = "shrine", tile = [56, 20], offset = [0, 240, 0], color = [190, 210, 255], radius = 900 },
   { id = "camp_fire", tile = [75, 38], offset = [0, 60, -20], color = [255, 150, 70], radius = 760, flicker = 0.35, period = 9 },
+  # The open sky over the court, on the paving between the pillars.
+  { id = "court_n", tile = [98, 22], offset = [0, 300, 0], color = [170, 190, 230], radius = 1000 },
+  { id = "court_s", tile = [98, 41], offset = [0, 300, 0], color = [170, 190, 230], radius = 1000 },
   # Rootlight: a breathing green over each shrub on the Genesis root.
   { id = "rootlight_0", tile = [6, 38], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 240 },
   { id = "rootlight_1", tile = [15, 31], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 260 },
@@ -1266,6 +1270,8 @@ motes = 10
 seed = 4
 
 [fog]
+strength = 0.3
+color = [220, 240, 225]
 regions = [
   { rect = [16, 18, 34, 32], angle = 0.0, spread = 50.0, speed = 6 },
   { rect = [36, 26, 48, 40], angle = 180.0, spread = 40.0, speed = 8 },

@@ -11,6 +11,12 @@
 //! re-entered) would derive them all again; a [`MeshMemo`] keeps the
 //! products of the last two builds by content instead, so an unchanged mesh
 //! is derived once. A hit hands back the value a fresh derivation makes.
+//!
+//! A pack map prepared ahead of its entry derives its products on the
+//! preload's worker inside [`warming`] ([`crate::expansion_map::warm`]):
+//! those wait in the memo for the build that wants them, however many
+//! others run first, and nothing a build of the scene on screen holds is
+//! dropped for them.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -52,6 +58,71 @@ impl ContentKey {
         Self::of(&[v.as_bytes(), v.written_bytes()])
     }
 
+    /// The key of a mesh and of the VRAM its prims can sample: per texture
+    /// page and palette, the texels of the box round every UV the mesh holds
+    /// there, and the palette's entries, with their written marks. A
+    /// derivation gated on whether and how opaquely the mesh's prims draw
+    /// reads nothing else, so a word that changes elsewhere - a palette
+    /// cycler's, or what a scene before left where this one writes nothing -
+    /// leaves the key as it was.
+    pub fn of_mesh_in_vram(tmd: &legaia_tmd::Tmd, raw: &[u8], v: &psx_tim::Vram) -> Self {
+        // `(tsb page and depth bits, cba) -> [u0, v0, u1, v1]`.
+        let mut boxes: std::collections::BTreeMap<(u16, u16), [u8; 4]> = Default::default();
+        let _ = legaia_tmd::mesh::tmd_to_vram_mesh_filtered(tmd, raw, |cba, tsb, uvs| {
+            let b = boxes
+                .entry((tsb & 0x19F, cba & 0x7FFF))
+                .or_insert([u8::MAX, u8::MAX, 0, 0]);
+            for &(x, y) in uvs {
+                *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+            }
+            false
+        });
+        let (pixels, written) = (v.as_bytes(), v.written_bytes());
+        const W: usize = 1024;
+        const H: usize = 512;
+        let mut rows: Vec<&[u8]> = Vec::new();
+        // One row's words and their marks, the marks as whole bitmap bytes.
+        let row = |rows: &mut Vec<_>, x: usize, y: usize, w: usize| {
+            if x >= W || y >= H || w == 0 {
+                return;
+            }
+            let (a, b) = (y * W + x, y * W + (x + w).min(W));
+            rows.push(&pixels[a * 2..b * 2]);
+            rows.push(&written[a / 8..b.div_ceil(8)]);
+        };
+        for (&(tsb, cba), &[u0, v0, u1, v1]) in &boxes {
+            let shift = match (tsb >> 7) & 3 {
+                0 => 2,
+                1 => 1,
+                _ => 0,
+            };
+            let (px, py) = (
+                usize::from(tsb & 0xF) * 64,
+                usize::from((tsb >> 4) & 1) * 256,
+            );
+            let (x0, x1) = (usize::from(u0) >> shift, usize::from(u1) >> shift);
+            for y in v0..=v1 {
+                row(
+                    &mut rows,
+                    px + x0,
+                    py + usize::from(y),
+                    (x1 + 1).saturating_sub(x0),
+                );
+            }
+            let entries = match shift {
+                2 => 16,
+                1 => 256,
+                _ => 0,
+            };
+            let (cx, cy) = (
+                usize::from(cba & 0x3F) * 16,
+                usize::from((cba >> 6) & 0x1FF),
+            );
+            row(&mut rows, cx, cy, entries);
+        }
+        Self::pair(Self::of_bytes(raw), Self::of(&rows))
+    }
+
     /// The key of a TMD's bytes.
     pub fn of_bytes(raw: &[u8]) -> Self {
         Self::of(&[raw])
@@ -75,9 +146,38 @@ impl ContentKey {
     }
 }
 
+thread_local! {
+    /// The [`warming`] under way on this thread, as [`Entry::build`] marks
+    /// its products: `0` for none.
+    static WARMING: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The warmings started so far.
+static WARMINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Run `f` with every [`MeshMemo`] product it makes on this thread kept for
+/// a build to come: [`MeshMemo::begin_build`] does nothing inside, and what
+/// `f` puts stays until a build uses it (then it ages as that build's own)
+/// or the budget needs the room, the oldest warming's going first.
+pub fn warming<R>(f: impl FnOnce() -> R) -> R {
+    struct Reset(u64);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            WARMING.set(self.0);
+        }
+    }
+    let n = WARMINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let _reset = Reset(WARMING.replace(WARM + n));
+    f()
+}
+
+/// [`Entry::build`] of a product made by [`warming`] and not used yet: this
+/// plus the warming's number, past any count of builds.
+const WARM: u64 = 1 << 63;
+
 struct Entry<V> {
     value: Arc<V>,
-    /// The build that last used it.
+    /// The build that last used it, or the warming that made it ([`WARM`]).
     build: u64,
     bytes: usize,
 }
@@ -117,6 +217,9 @@ impl<V> MeshMemo<V> {
 
     /// Start a build: what neither this build nor the last one used goes.
     pub fn begin_build(&self) {
+        if WARMING.get() != 0 {
+            return;
+        }
         self.with(|m| {
             m.build += 1;
             let keep = m.build - 1;
@@ -130,7 +233,9 @@ impl<V> MeshMemo<V> {
         self.with(|m| {
             let build = m.build;
             m.map.get_mut(key).map(|e| {
-                e.build = build;
+                if WARMING.get() == 0 {
+                    e.build = build;
+                }
                 e.value.clone()
             })
         })
@@ -138,7 +243,18 @@ impl<V> MeshMemo<V> {
 
     /// Keep `value` (about `bytes` bytes) for `key`.
     pub fn put(&self, key: ContentKey, value: Arc<V>, bytes: usize) {
+        let warm = WARMING.get();
         self.with(|m| {
+            // What waits unused makes the room, the oldest warming's first,
+            // and never a build's own.
+            while warm != 0 && m.bytes + bytes > self.budget {
+                let oldest = m.map.values().map(|e| e.build);
+                let Some(oldest) = oldest.filter(|b| (WARM..warm).contains(b)).min() else {
+                    return;
+                };
+                m.map.retain(|_, e| e.build != oldest);
+                m.bytes = m.map.values().map(|e| e.bytes).sum();
+            }
             if m.bytes + bytes > self.budget {
                 let build = m.build;
                 m.map.retain(|_, e| e.build == build);
@@ -147,7 +263,7 @@ impl<V> MeshMemo<V> {
             if m.bytes + bytes > self.budget {
                 return;
             }
-            let build = m.build;
+            let build = if warm != 0 { warm } else { m.build };
             if let Some(old) = m.map.insert(
                 key,
                 Entry {
@@ -230,5 +346,38 @@ mod tests {
         assert!(m.get(&k(5)).is_none());
         let made = m.get_or(k(6), || (6, 1));
         assert_eq!(*made, 6);
+    }
+
+    #[test]
+    fn a_warmed_product_waits_for_its_build_and_then_ages() {
+        let m: MeshMemo<u32> = MeshMemo::new(100);
+        let k = |n: u8| ContentKey::of_bytes(&[n]);
+        m.begin_build();
+        m.put(k(1), Arc::new(1), 10);
+        warming(|| {
+            m.begin_build();
+            m.begin_build();
+            m.put(k(2), Arc::new(2), 10);
+            assert_eq!(m.get(&k(2)).as_deref(), Some(&2));
+        });
+        // The scene's own product was not aged by the warming's builds.
+        m.begin_build();
+        assert!(m.get(&k(1)).is_some());
+        for _ in 0..4 {
+            m.begin_build();
+        }
+        assert!(m.get(&k(1)).is_none());
+        // The warmed one waited; used, it ages like any other.
+        assert!(m.get(&k(2)).is_some());
+        m.begin_build();
+        m.begin_build();
+        assert!(m.get(&k(2)).is_none());
+        // Warming past the budget costs the waiting products, not a build's.
+        m.put(k(3), Arc::new(3), 60);
+        warming(|| m.put(k(4), Arc::new(4), 30));
+        warming(|| m.put(k(5), Arc::new(5), 30));
+        assert!(m.get(&k(3)).is_some());
+        assert!(m.get(&k(4)).is_none());
+        assert!(m.get(&k(5)).is_some());
     }
 }

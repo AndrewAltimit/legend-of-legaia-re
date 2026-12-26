@@ -1259,6 +1259,8 @@ lamps = [
 
 # Mist round the spring in the mushroom grotto.
 [fog]
+strength = 0.3
+color = [200, 225, 255]
 regions = [
   { rect = [56, 23, 66, 30], angle = 90.0, spread = 50.0, speed = 5 },
 ]

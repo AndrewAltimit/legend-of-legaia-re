@@ -289,15 +289,15 @@ offset = [0, 0, 20]
 rotation = [0.0, 30.0, 0.0]
 scale = 1.1
 
-# Above the landing, an old boat turned keel-up on the sand for a shelter,
-# and a fire pit the fishers sit round: a ring of stones on its ash, two
+# Above the landing, an old boat heeled over on the sand, long out of the
+# water, and a fire pit the fishers sit round: a ring of stones on its ash, two
 # driftwood logs for benches.
 [[props]]
-id = "upturned_boat"
+id = "old_boat"
 mesh = { asset = "models/rowboat.glb" }
 tile = [9, 17]
-offset = [0, 56, 0]
-rotation = [180.0, 20.0, 0.0]
+offset = [0, 6, 0]
+rotation = [0.0, 62.0, 14.0]
 scale = 1.0
 solid = true
 
@@ -871,6 +871,8 @@ lamps = [
 ]
 
 [fog]
+strength = 0.3
+color = [235, 240, 255]
 regions = [
   { rect = [2, 24, 62, 32], angle = 0.0, spread = 30.0, speed = 10 },
 ]

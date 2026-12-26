@@ -356,7 +356,9 @@ pub struct DecalDef {
     pub rect: Option<TileRect>,
     pub density: f32,
     pub seed: u64,
-    /// Legend characters a brush paints on; empty is every floor tile.
+    /// Legend characters a brush paints on; empty is every floor tile. A
+    /// solid tile is painted only when it is named here: with `offset` at a
+    /// wall's height that is a cap on its top.
     pub on: String,
     /// Offset from the tile centre, world units `[x, y, z]` (`y` up); a
     /// brush jitters `x` / `z` by up to `jitter`.
@@ -1766,9 +1768,13 @@ impl crate::map::MapDef {
             for row in r0..=r1 {
                 for col in c0..=c1 {
                     let (c, r) = (usize::from(col), usize::from(row));
-                    let open = grid.get(c, r).is_some_and(|t| !t.void && t.walls != 0xF);
-                    let on =
-                        d.on.is_empty() || grid.char_at(c, r).is_some_and(|ch| d.on.contains(ch));
+                    let named = grid.char_at(c, r).is_some_and(|ch| d.on.contains(ch));
+                    let on = d.on.is_empty() || named;
+                    // A solid tile is painted only by a brush that names it:
+                    // the top of a wall.
+                    let open = grid
+                        .get(c, r)
+                        .is_some_and(|t| !t.void && (t.walls != 0xF || named));
                     if !open || !on || clear.contains(&[col, row]) {
                         continue;
                     }

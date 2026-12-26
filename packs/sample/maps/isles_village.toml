@@ -83,7 +83,7 @@ rows = [
 "m" = { label = "market square", ground = { kind = "texture", tpage = 12, clut = 32004, tile = 20 } }
 "p" = { label = "village green", height = 1, ground = { kind = "texture", tpage = 12, clut = 32004, tile = 20 } }
 "y" = { label = "yard", ground = { kind = "texture", tpage = 12, clut = 32006, tile = 12 } }
-"h" = { label = "hedge", walls = "all", ground = { kind = "texture", tpage = 12, clut = 32001, tile = 9 }, wall = { kind = "box", height = 56, tpage = 12, clut = 32001, tile = 9 } }
+"h" = { label = "hedge", walls = "all", ground = { kind = "texture", tpage = 12, clut = 32001, tile = 9 }, wall = { kind = "box", height = 56, tpage = 23, clut = 31682, tile = 18 } }
 "," = { label = "shingle", ground = { kind = "texture", tpage = 12, clut = 32004, tile = 13 } }
 "~" = { label = "bay", walls = "all", height = 3, ground = { kind = "texture", tpage = 9, clut = 31880, tile = 56 } }
 "j" = { label = "jetty", height = 1, ground = { kind = "texture", tpage = 27, clut = 32128, tile = 9 } }
@@ -1258,36 +1258,6 @@ meshes = [
   { mesh = { scene = "vell", object = 12 }, weight = 1, scale = [0.35, 0.5] },
 ]
 
-# The hedges: leafy bushes along every hedge tile.
-[[scatter]]
-id = "hedge_leaves"
-rect = [0, 0, 63, 38]
-on = "h"
-density = 1.0
-seed = 4207
-jitter = 24
-yaw = [0.0, 360.0]
-scale = [0.08, 0.11]
-keep_clear = false
-meshes = [{ mesh = { scene = "town01", object = 88 }, weight = 1 }]
-
-# Ferns grow in the long grass only: the short
-# grass along the lanes and round the houses stays clean.
-[[scatter]]
-id = "meadow_flowers"
-rect = [1, 2, 62, 37]
-on = "G"
-density = 0.1
-seed = 4203
-jitter = 50
-yaw = [0.0, 360.0]
-scale = [0.8, 1.3]
-keep_clear = true
-meshes = [
-  { mesh = { scene = "vell", object = 41 }, weight = 4 },
-  { mesh = { scene = "town01", object = 89 }, weight = 1, scale = [0.3, 0.45] },
-]
-
 # Potted flowers stand along the inside of each yard's hedge, not out in
 # the meadow.
 [[edges]]
@@ -1370,6 +1340,12 @@ dx = 1
 dy = 0
 period = 8
 
+# Leaf at dusk: the trees' and hedges' bright noon green taken down.
+[[materials]]
+kind = "tint"
+clut = 31682
+color = [100, 116, 96]
+
 [lighting]
 mood = "dusk"
 lamps = [
@@ -1403,7 +1379,10 @@ max_step = 44
 skirt = 12
 seed = 4220
 variation = 0.24
-blend = 0.6
+blend = 0.8
+soften = 0.35
+detail = 4
+detail_reach = 1
 sun = [210.0, 34.0]
 shading = 0.55
 shapes = [
@@ -1843,6 +1822,7 @@ scale = 0.34
 [[decor]]
 mesh = { asset = "models/rowboat.glb" }
 tile = [21, 46]
+hangs = true
 offset = [0, 34, 0]
 rotation = [0.0, 10.0, 0.0]
 scale = 1.0
@@ -1850,6 +1830,7 @@ scale = 1.0
 [[decor]]
 mesh = { asset = "models/rowboat.glb" }
 tile = [39, 44]
+hangs = true
 offset = [0, 34, 0]
 rotation = [0.0, 80.0, 0.0]
 scale = 1.0

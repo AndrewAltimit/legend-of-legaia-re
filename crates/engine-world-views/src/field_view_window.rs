@@ -391,6 +391,26 @@ pub fn field_view_cells_under(
     field_cells_grown_by(world, draw_mode, framing, widened_window, wide_window)
 }
 
+/// `window` grown for a map whose ground falls `drop` world units under its
+/// floor ([`legaia_expansion_format::map::MapDef::deepest_drop`]). The window
+/// is authored for a frame full of floor: the follow camera looks down, so a
+/// surface under the floor fills the same part of the frame from tiles
+/// further ahead and wider, by about its depth ahead and half of it to each
+/// side. Cropped at the floor's window, the water under a causeway ends on a
+/// straight line with nothing behind it. The near edge holds: what stands
+/// there is between the lens and the player. `0` is the window as it stands,
+/// which is every retail scene.
+fn window_over_drop(window: [i8; 4], drop: i32) -> [i8; 4] {
+    if drop <= 0 {
+        return window;
+    }
+    let ahead = (drop + 127) / 128;
+    let side = (drop + 255) / 256;
+    let add = |v: i8, d: i32| (i32::from(v) + d).clamp(-127, 127) as i8;
+    let [x0, z0, x1, z1] = window;
+    [add(x0, -side), z0, add(x1, side), add(z1, ahead)]
+}
+
 /// [`field_view_cells_under`] with the rule a [`CropFraming::Widened`] view
 /// grows the window by.
 fn field_cells_grown_by(
@@ -421,16 +441,24 @@ fn field_cells_grown_by(
     }
     let cells_of =
         |window| view_cells(&legaia_engine_field::camera::FieldCullView { window, ..*view });
+    // An expansion-pack map's drop shows from tiles past the ones retail's
+    // window holds.
+    let drop = world
+        .expansion
+        .map
+        .as_ref()
+        .map_or(0, |m| m.def.deepest_drop());
+    let base = window_over_drop(view.window, drop);
     let window = match framing {
-        CropFraming::Retail => view.window,
-        CropFraming::Widened(scale) => grow(view.window, scale),
+        CropFraming::Retail => base,
+        CropFraming::Widened(scale) => grow(base, scale),
         CropFraming::Wide {
             preset,
             widen,
             yaw,
             eye,
         } => {
-            let inner = grow(view.window, preset);
+            let inner = grow(base, preset);
             let wide = grow_wide(inner, widen, yaw);
             return Some(ViewCells {
                 column: eye.map(|eye| WideColumn::new(&cells_of(inner), eye)),
@@ -740,6 +768,21 @@ mod tests {
             attr_box: [20, 77, 44, 108],
             window: [-8, -6, 8, 12],
         }
+    }
+
+    /// Over a drop the window reaches further ahead and to the sides, by the
+    /// drop's depth, and its near edge holds; a map with no drop - every
+    /// retail scene - keeps the window it was given.
+    #[test]
+    fn a_drop_opens_the_window_ahead_and_not_behind() {
+        let w = [-8, -6, 8, 12];
+        assert_eq!(window_over_drop(w, 0), w);
+        assert_eq!(window_over_drop(w, -40), w);
+        assert_eq!(window_over_drop(w, 1040), [-13, -6, 13, 21]);
+        assert_eq!(
+            window_over_drop([-120, -6, 120, 120], 4096)[2..],
+            [127, 127]
+        );
     }
 
     /// A widened follow view keeps the long panels; a shot a script stages

@@ -1001,6 +1001,24 @@ impl MapDef {
         }
     }
 
+    /// How far below height `0` the map draws at its deepest, world units:
+    /// the surround's drop and its regions', and a terrain's water. `0` for a
+    /// map with nothing under its floor. A host that crops a scene to the
+    /// tiles near the camera reads it: seen from above, ground this far down
+    /// shows from further ahead than the floor beside it.
+    pub fn deepest_drop(&self) -> i32 {
+        let surround = self
+            .surround
+            .iter()
+            .flat_map(|s| std::iter::once(s.depth).chain(s.regions.iter().map(|r| r.depth)));
+        let water = self
+            .terrain
+            .iter()
+            .filter_map(|t| t.water.as_ref())
+            .map(|w| -w.level as i32);
+        surround.map(i32::from).chain(water).fold(0, i32::max)
+    }
+
     /// The floor-tier ladder as 16 heights (up positive), or `None` when the
     /// map takes the base scene's. A ground motion's rungs hold their rest
     /// heights.

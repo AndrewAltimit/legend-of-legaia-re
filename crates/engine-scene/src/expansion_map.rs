@@ -56,6 +56,7 @@ pub mod surround;
 pub mod terrain;
 pub mod tmd_ops;
 pub mod vram_alloc;
+pub mod warm;
 
 use detail::{LibMesh, MeshLibrary, VramPatch};
 
@@ -636,7 +637,15 @@ pub fn build_field_image(
             .library
             .and_then(|l| l.terrain_vram.as_ref())
             .map(|v| &*v.0);
-        for (tile, raw) in terrain::tile_meshes(def, grid, s, foam, stp, vram)? {
+        let made = base
+            .library
+            .and_then(|l| l.terrain_tiles.as_ref())
+            .and_then(|t| t.finished(grid.width * grid.height));
+        let tiles = match made {
+            Some(t) => t.to_vec(),
+            None => terrain::tile_meshes(def, grid, s, foam, stp, vram)?,
+        };
+        for (tile, raw) in tiles {
             cell_items.push(Item {
                 tile,
                 src: ItemSrc::Raw(raw),

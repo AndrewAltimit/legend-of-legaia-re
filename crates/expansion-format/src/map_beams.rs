@@ -47,7 +47,8 @@ pub enum BeamProfile {
     /// little toward the foot, where it pools on the floor.
     #[default]
     Fall,
-    /// A glow from below: brightest at the foot, fading out upward.
+    /// A glow from below: brightest just over the foot, fading out upward
+    /// and, over its lowest fifth, down to nothing.
     Rise,
 }
 
@@ -194,8 +195,10 @@ impl BeamDef {
         match self.profile {
             BeamProfile::Fall => smoothstep(0.0, 0.35, a) * (1.0 - 0.35 * a),
             BeamProfile::Rise => {
+                // The foot hangs in the air over a drop: it comes in over the
+                // lowest fifth instead of ending on a line.
                 let up = 1.0 - a;
-                (1.0 - up).powf(1.6) * smoothstep(1.0, 0.92, up)
+                a.powf(1.6) * smoothstep(0.0, 0.22, up)
             }
         }
     }
@@ -364,7 +367,8 @@ pool = false
             profile: BeamProfile::Rise,
             ..BeamDef::default()
         };
-        assert!(rise.profile_at(1.0) > 0.9);
+        assert_eq!(rise.profile_at(1.0), 0.0, "no line at the foot");
+        assert!(rise.profile_at(0.8) > 0.6, "brightest just over it");
         assert!(rise.profile_at(0.2) < 0.2);
         assert_eq!(rise.profile_at(0.0), 0.0);
     }

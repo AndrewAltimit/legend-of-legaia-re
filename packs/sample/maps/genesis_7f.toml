@@ -102,7 +102,7 @@ rows = [
 ":" = { label = "sanctum floor", height = 1, ground = { kind = "texture", tpage = 8, clut = 30976, tile = 2 } }
 "A" = { label = "the heart", height = 2, ground = { kind = "texture", tpage = 8, clut = 30849, tile = 18 } }
 "," = { label = "boardwalk", ground = { kind = "texture", tpage = 8, clut = 30915, tile = 54 } }
-"r" = { label = "rest alcove", ground = { kind = "texture", tpage = 8, clut = 30850, tile = 4 } }
+"r" = { label = "rest alcove", ground = { kind = "texture", tpage = 10, clut = 31235, tile = 34 } }
 # Echo shrines and the sanctum's obelisk bases: solid.
 "s" = { label = "echo shrine", walls = "all", wall = { kind = "box", height = 40, tpage = 8, clut = 30849, tile = 42 } }
 "o" = { label = "obelisk base", height = 1, walls = "all", ground = { kind = "texture", tpage = 8, clut = 30976, tile = 2 } }
@@ -306,28 +306,28 @@ id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [14, 1]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 11 }
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
 id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 1]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 13 }
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
 id = "brazier_stair_up_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [14, 31]
 solid = true
-light = { color = [255, 150, 70], radius = 520, height = 140, flicker = 0.35, period = 9 }
+light = { color = [255, 150, 70], radius = 600, height = 250, flicker = 0.35, period = 9 }
 
 [[props]]
 id = "brazier_stair_up_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 31]
 solid = true
-light = { color = [255, 150, 70], radius = 520, height = 140, flicker = 0.35, period = 12 }
+light = { color = [255, 150, 70], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 # ---------------------------------------------------------------------------
 # On the water: paper lanterns set afloat for the drowned, drifting slowly
@@ -654,6 +654,8 @@ dy = 1
 period = 20
 
 [fog]
+strength = 0.3
+color = [215, 225, 255]
 regions = [{ rect = [8, 13, 24, 25], angle = 0.0, spread = 180.0, speed = 6 }]
 
 # Sound: inside the sanctum the floor's music gives way to the tower's echo,

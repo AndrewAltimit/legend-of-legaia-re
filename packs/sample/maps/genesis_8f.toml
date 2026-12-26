@@ -196,7 +196,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [10, 28]
 scale = 1.2
 solid = true
-light = { color = [255, 130, 50], radius = 640, height = 140, flicker = 0.4, period = 9 }
+light = { color = [255, 130, 50], radius = 720, height = 300, flicker = 0.4, period = 9 }
 
 [[props]]
 id = "brazier_dais_e"
@@ -204,35 +204,35 @@ mesh = { asset = "models/brazier.glb" }
 tile = [20, 28]
 scale = 1.2
 solid = true
-light = { color = [255, 130, 50], radius = 640, height = 140, flicker = 0.4, period = 11 }
+light = { color = [255, 130, 50], radius = 720, height = 300, flicker = 0.4, period = 11 }
 
 [[props]]
 id = "brazier_door_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [12, 9]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 10 }
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
 id = "brazier_door_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 9]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 12 }
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
 id = "brazier_stair_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 1]
 solid = true
-light = { color = [255, 140, 60], radius = 460, height = 140, flicker = 0.35, period = 13 }
+light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
 id = "brazier_stair_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [17, 1]
 solid = true
-light = { color = [255, 140, 60], radius = 460, height = 140, flicker = 0.35, period = 8 }
+light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 8 }
 
 # Two pairs of braziers stand at the carpet's edges on the bridge, the
 # only light between the door and the throne.
@@ -241,28 +241,28 @@ id = "brazier_bridge_nw"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 15]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 10 }
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
 id = "brazier_bridge_ne"
 mesh = { asset = "models/brazier.glb" }
 tile = [17, 15]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 12 }
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
 id = "brazier_bridge_sw"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 23]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 11 }
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
 id = "brazier_bridge_se"
 mesh = { asset = "models/brazier.glb" }
 tile = [17, 23]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 13 }
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 13 }
 
 # The tower's great bell (`assets/models/tower_bell.glb`) in its timber
 # yoke on the pier behind the throne, silent since the sealing. A cold
@@ -352,14 +352,14 @@ id = "gallery_brazier_n"
 mesh = { asset = "models/brazier.glb" }
 tile = [28, 15]
 solid = true
-light = { color = [255, 130, 50], radius = 520, height = 140, flicker = 0.5, period = 7 }
+light = { color = [255, 130, 50], radius = 600, height = 250, flicker = 0.5, period = 7 }
 
 [[props]]
 id = "gallery_brazier_s"
 mesh = { asset = "models/brazier.glb" }
 tile = [28, 22]
 solid = true
-light = { color = [255, 130, 50], radius = 520, height = 140, flicker = 0.5, period = 9 }
+light = { color = [255, 130, 50], radius = 600, height = 250, flicker = 0.5, period = 9 }
 
 # Lanterns hang down the narthex, two to a side of the nave's door.
 [[props]]
@@ -518,6 +518,8 @@ sides = 6
 jitter = 40
 
 [fog]
+strength = 0.3
+color = [215, 215, 255]
 regions = [
   { rect = [25, 14, 29, 23], angle = 270.0, spread = 50.0, speed = 22 },
 ]

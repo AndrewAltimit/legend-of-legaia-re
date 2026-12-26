@@ -350,7 +350,7 @@ semi = false                                       # blend with the floor</code>
     </tbody>
   </table>
   <p>A decal is built when the map loads (<code>expansion_map::decal_tmd</code>) and baked into its tile's cell like any decoration, with both windings so that it is visible from both sides. A rectangle shows the whole span of cells; a polygon shows the span's inscribed circle. Its texture is in the base scene's VRAM.</p>
-  <p>A decal can also cover the top of a mesh: the sample pack's Atrium pillars have octagonal stone decals on top.</p>
+  <p>A decal can also cover the top of a mesh: the sample pack's Atrium pillars have octagonal stone decals on top. A brush paints a walled tile only when its <code>on</code> names that tile's character. With <code>density = 1.0</code>, <code>jitter = 0</code> and <code>offset</code> at the wall's height, one brush covers the top of every wall built from a mesh that has no top face.</p>
   <p>The Sky Gardens Tower's pillars need one. Their top faces are untextured <code>G4</code> primitives with colour <code>[0, 0, 0]</code>, because in the tower the pillars go up into a dark ceiling and the retail camera never shows their tops. From the far camera they look like black discs. This is in the mesh and is not a drawing error; a decal on top hides it.</p>
   <p>On a terrain map a decal drapes over the slope (<a href="expansion-pack-map-terrain.html#drawing-the-terrain">drawing the terrain</a>).</p>
 </section>

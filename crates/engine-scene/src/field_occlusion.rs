@@ -425,14 +425,13 @@ impl FieldOccluders {
         use std::sync::Arc;
         type Tris = (Vec<[f32; 3]>, Vec<u32>);
         OCCLUDER_MEMO.begin_build();
-        let vram_key = ContentKey::of_vram(&res.vram);
         let mut cache: HashMap<usize, Option<Arc<Tris>>> = HashMap::new();
         let mut out = Self::default();
         for (list, draws) in draw_lists.iter().enumerate() {
             for d in *draws {
                 let mesh = cache.entry(d.res_tmd).or_insert_with(|| {
                     let rt = res.tmds.get(d.res_tmd)?;
-                    let key = ContentKey::pair(ContentKey::of_bytes(&rt.raw), vram_key);
+                    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
                     Some(OCCLUDER_MEMO.get_or(key, || {
                         let t = occluder_triangles(rt, &res.vram);
                         let bytes = t.0.len() * 12 + t.1.len() * 4;

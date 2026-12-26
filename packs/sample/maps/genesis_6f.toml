@@ -44,9 +44,9 @@ backdrop = { tpage = 8, clut = 30979, tile = 27, height = 1152, distance = 2, sh
 # camera's view over the decks' rims.
 [[surround.regions]]
 rect = [11, 5, 23, 35]
-depth = 640
-shade = 56
-fade = 10
+depth = 520
+shade = 112
+fade = 40
 
 # The vault overhead: the lever's lamp hang on chains from it. The follow camera
 # looks down from under it, so only the chains show, rising out of the
@@ -384,21 +384,21 @@ id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [15, 1]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 10 }
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
 id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [19, 1]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 12 }
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
 id = "brazier_stair_up"
 mesh = { asset = "models/brazier.glb" }
 tile = [27, 35]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 11 }
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[emitters]]
 kind = "embers"

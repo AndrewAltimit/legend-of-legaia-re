@@ -96,14 +96,14 @@ rows = [
 ":" = { label = "gallery", height = 2, ground = { kind = "texture", tpage = 10, clut = 32070, tile = 48 } }
 "e" = { label = "gallery ledge", height = 2, walls = "all", wall = { kind = "box", height = 40, tpage = 24, clut = 32258, tile = 28 } }
 "b" = { label = "gallery ledge (colonnade side)", height = 1, walls = "all", wall = { kind = "box", height = 40, tpage = 24, clut = 32258, tile = 28 } }
-"D" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"d" = { label = "stair down (east)", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"," = { label = "colonnade", height = 1, ground = { kind = "texture", tpage = 5, clut = 30785, tile = 33 } }
-"U" = { label = "stair up", height = 1, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"c" = { label = "column", height = 1, walls = "all", ground = { kind = "texture", tpage = 5, clut = 30785, tile = 33 } }
+"D" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"d" = { label = "stair down (east)", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"," = { label = "colonnade", height = 1, ground = { kind = "texture", tpage = 10, clut = 32192, tile = 51 } }
+"U" = { label = "stair up", height = 1, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"c" = { label = "column", height = 1, walls = "all", ground = { kind = "texture", tpage = 10, clut = 32192, tile = 51 } }
 "f" = { label = "court rim", height = 1, walls = "all", wall = { kind = "box", height = 32, tpage = 9, clut = 32196, tile = 41 } }
 "h" = { label = "court rim (court side)", walls = "all", wall = { kind = "box", height = 32, tpage = 9, clut = 32196, tile = 41 } }
-"u" = { label = "court steps", height = 1, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
+"u" = { label = "court steps", height = 1, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
 "." = { label = "sunken court", ground = { kind = "texture", tpage = 10, clut = 32070, tile = 40 } }
 "w" = { label = "court pool", walls = "all", ground = { kind = "texture", tpage = 9, clut = 32206, tile = 3 } }
 # The moss over the sleeping Colossus: a low mound, examined from the court.
@@ -112,8 +112,8 @@ rows = [
 "a" = { label = "archive walk", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
 "k" = { label = "cloister", height = 1, ground = { kind = "texture", tpage = 9, clut = 32198, tile = 28 } }
 "p" = { label = "cloister pool", height = 1, walls = "all", ground = { kind = "texture", tpage = 9, clut = 32206, tile = 3 } }
-">" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"<" = { label = "stair up", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
+">" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"<" = { label = "stair up", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
 
 [[spawns]]
 id = "from_below"
@@ -272,34 +272,30 @@ tile = [33, 25]
 # the end of the spine, a pale lamp at its head.
 [[decor]]
 id = "root_trunk_nw"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [2, 15]
-offset = [-24, -1152, -24]
-scale = 1.7
+offset = [-24, 0, -24]
 rotation = [0.0, 20.0, 0.0]
 
 [[decor]]
 id = "root_trunk_ne"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [6, 15]
-offset = [24, -1152, -24]
-scale = 1.6
+offset = [24, 0, -24]
 rotation = [0.0, 110.0, 0.0]
 
 [[decor]]
 id = "root_trunk_sw"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [2, 21]
-offset = [-24, -1152, 24]
-scale = 1.65
+offset = [-24, 0, 24]
 rotation = [0.0, 200.0, 0.0]
 
 [[decor]]
 id = "root_trunk_se"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [6, 21]
-offset = [24, -1152, 24]
-scale = 1.75
+offset = [24, 0, 24]
 rotation = [0.0, 290.0, 0.0]
 
 [[props]]
@@ -596,6 +592,8 @@ with_lighting = true
 seed = 411
 
 [fog]
+strength = 0.3
+color = [215, 255, 225]
 regions = [{ rect = [18, 14, 30, 26], angle = 0.0, spread = 180.0, speed = 8 }]
 
 [[audio.ambient]]
