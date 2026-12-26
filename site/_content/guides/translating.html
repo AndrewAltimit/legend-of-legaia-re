@@ -137,7 +137,7 @@
   </ul>
   <h3 id="screen-room">Width on the screen</h3>
   <p>The game does not wrap text. A row of dialog ends only where you put a <code>|</code> or where a new line starts, and a row that is too wide runs past the edge of the box. A very long item name runs into the quantity column of the item list.</p>
-  <p>Approximate widths in the game's font: a dialog row holds about 244 pixels (three rows per box), an item name in the pause menu or a shop about 104. Narrow letters (<code>i</code>, <code>l</code>) take far less room than wide ones (<code>M</code>, <code>W</code>), so the number of characters is only a guide. The full table is in <a href="../formats/dialog-font.html#line-width-and-wrapping">line width and wrapping</a>.</p>
+  <p>Approximate widths in the game's font: a dialog row fits about 244 pixels (three rows per box), an item name in the pause menu or a shop about 104. Narrow letters (<code>i</code>, <code>l</code>) take far less room than wide ones (<code>M</code>, <code>W</code>), so the number of characters is only a guide. The full table is in <a href="../formats/dialog-font.html#line-width-and-wrapping">line width and wrapping</a>.</p>
   <p>The <a href="#workbench">workbench</a> measures each line as you type and draws it in the game's font. From the command line, <code>legaia-patcher translate space --input DISC.bin --pack my_pack.yaml</code> reports a whole pack's room.</p>
   <p>The reference has the rules for each section under <a href="../tooling/translation.html#budgets">budgets</a>.</p>
 </section>
@@ -165,7 +165,7 @@
       <tr><td><code>translation not encodable: 0xNN is not a 2-byte opcode</code></td><td>a <code>{xx:yy}</code> token with the wrong first byte</td><td>copy the token exactly from <code>source:</code></td></tr>
       <tr><td><code>pack source doesn't encode (corrupted pack?)</code></td><td>the <code>source:</code> field was changed</td><td>restore it, or re-export</td></tr>
       <tr><th colspan="3">Not on this disc (wrong image or conflicting patch)</th></tr>
-      <tr><td><code>disc bytes don't match the pack source</code></td><td>the disc does not hold the expected text</td><td>use a clean, unpatched USA disc</td></tr>
+      <tr><td><code>disc bytes don't match the pack source</code></td><td>the disc does not contain the expected text</td><td>use a clean, unpatched USA disc</td></tr>
       <tr><td><code>this disc's text is N bytes but the pack expects M - the pack was not built for this image</code></td><td>the same, for a shareable pack</td><td>use a clean, unpatched USA disc</td></tr>
       <tr><th colspan="3">Other</th></tr>
       <tr><td><code>PROT entry N: M other line(s) of this scene no longer sit where the pack expects them</code></td><td>the disc was already patched, so the scene moved</td><td>import onto a fresh copy of the original disc</td></tr>
@@ -228,7 +228,7 @@
 <section class="doc-section" id="glossary">
   <h2>Glossary</h2>
   <dl class="kv">
-    <dt>Language pack</dt><dd>the YAML file holding the text and your translations</dd>
+    <dt>Language pack</dt><dd>the YAML file with the text and your translations</dd>
     <dt>Working pack</dt><dd>a pack with the English <code>source:</code> text; for your own use only</dd>
     <dt>Shareable pack</dt><dd>only your translations and keys; safe to share (also called a distributable pack)</dd>
     <dt>Key</dt><dd>where a piece of text lives on the disc, such as <code>man:4:0x210</code></dd>

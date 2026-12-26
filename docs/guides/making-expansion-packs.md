@@ -32,8 +32,8 @@ checks, plays and exports the pack. You need a disc image and a browser.
    the fight. The pages are grouped into areas (*Build*, *Story*, *Battle*,
    *Items & cards*, *Modes & music*, *Pack settings*), and each page edits one
    file. The button beside *Save .lxpack* shows the result of the checks
-   (*Pack checks out*) and opens the list of problems. The list also says what
-   is worth filling in before you share the pack: a description, authors, a
+   (*Pack checks out*) and opens the list of problems. The list also suggests
+   what to fill in before you share the pack: a description, authors, a
    licence and a cover, under *Pack settings*, *Pack details*.
 2. **Place objects, paint the map and add a character.** A map opens in
    *Place objects*, with the 3D view above a palette of pictures of your disc's
@@ -49,7 +49,7 @@ checks, plays and exports the pack. You need a disc image and a browser.
    which a quest's talk objective refers to). The *NPCs* mode of the 3D view
    places the same characters. *Story*, *Dialogue* edits the line and shows the
    length of each text-box row.
-3. **Write a quest.** The *Quests* page, under *Story*, holds the template's
+3. **Write a quest.** The *Quests* page, under *Story*, contains the template's
    quest: an objective (win `first_fight`), a reward (100 gold) and whether it
    starts by itself. Add a talk objective on `harbor_master` to make the player
    speak to your NPC first.
@@ -187,15 +187,15 @@ is misspelt. How the presets use the rules is in
 | `join` | group | `overlap` | How draws join into elements: `overlap` (over half the smaller quad) or `touch` (sharing an edge) |
 | `fit_height` | group | `false` | Drop the group's scale on a screen not tall enough for it |
 | `fit_width` | group | `false` | Drop the group's scale on a screen not wide enough for the whole 320-pixel stage at it |
-| `rules` | group | none | The ordered rules; an element takes the first whose region holds its centre |
+| `rules` | group | none | The rules, in order. The first rule whose region contains an element's centre applies to it |
 | `name` | rule | empty | A name for diagnostics |
 | `region` | rule | the whole picture and past it | `[x, y, w, h]` an element's centre must fall in |
-| `min_size` | rule | `[0, 0]` | The smallest element `[w, h]` the rule claims |
+| `min_size` | rule | `[0, 0]` | The smallest element `[w, h]` the rule applies to |
 | `h`, `v` | rule | `centre`, `middle` | The anchor: `left` / `centre` / `right`, `top` / `middle` / `bottom` |
 | `pull` | rule | `1` | How far a `left` / `right` rule moves toward the screen edge, as a fraction of the extra width |
 | `pull_unscaled` | rule | `pull` | The pull while the screen has no room for the rule's scale |
 | `offset` | rule | `[0, 0]` | A shift after the pull, in 320x240 pixels |
-| `snap` | rule | none | Stand the elements this many pixels from the top or bottom edge (with `v = "top"` / `"bottom"`) |
+| `snap` | rule | none | Place the elements this many pixels from the top or bottom edge (with `v = "top"` / `"bottom"`) |
 | `scale` | rule | `1` | Scale about the anchor |
 | `keep` | rule | none | `[x, y, w, h]` kept inside the screen in place of what is drawn, for windows that slide in pieces |
 | `fit` | rule | `false` | Draw at the original scale where the kept box does not fit the screen's height at `scale` |
@@ -236,9 +236,9 @@ without a window. It builds the same `.lxpack`.
 
 ## Limits and common mistakes
 
-- A fight can hold only one version of each base monster. A pack monster uses
-  its base monster's id, so a formation cannot hold a pack variant beside the
-  original it is based on.
+- A fight can include only one version of each base monster. A pack monster uses its base
+  monster's id, so a formation cannot include both a pack variant and the original it is
+  based on.
 - A battle has four monster positions. More enemies arrive in
   [waves](../formats/expansion-pack-battle.md#waves).
 - Tile heights are set at tile corners, so a raised block of tiles slopes down

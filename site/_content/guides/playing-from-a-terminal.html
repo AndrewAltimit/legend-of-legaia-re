@@ -52,7 +52,7 @@
       <tr><td><code>--no-dynamic-lighting</code></td><td><kbd>I</kbd></td><td>Enhanced lighting off</td></tr>
       <tr><td><code>--no-dyn-shadows</code></td><td><kbd>Y</kbd></td><td>Shadows from the enhanced lights off</td></tr>
       <tr><td><code>--no-occlusion-fade</code></td><td><kbd>F4</kbd></td><td>See-through walls off</td></tr>
-      <tr><td><code>--no-volumetric-fog</code></td><td><kbd>F9</kbd></td><td>Holds ground fog off</td></tr>
+      <tr><td><code>--no-volumetric-fog</code></td><td><kbd>F9</kbd></td><td>Ground fog off</td></tr>
       <tr><td><code>--no-ssao</code></td><td><kbd>Home</kbd></td><td>Ambient occlusion off</td></tr>
       <tr><td><code>--temporal-aa</code></td><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing</td></tr>
       <tr><td><code>--no-audio</code></td><td><kbd>F2</kbd></td><td>Sound off</td></tr>
@@ -123,7 +123,7 @@
   <p>Raising a level leaves the current HP and MP as they are. Add <code>--cheat-restore</code> to fill them.</p>
 
   <h3 id="debug-flags">Debug options</h3>
-  <p>These options set up a state that a save would otherwise have to contain. They are for testing, not for normal play.</p>
+  <p>These options set up a situation that you would otherwise need a save for. They are for testing, not for normal play.</p>
   <h4 id="learn-spell"><code>--learn-spell &lt;ID&gt;</code></h4>
   <p>Adds a spell at level 1 to the start of the lead character's list. The id is decimal or <code>0x</code> hexadecimal, and the player's Seru magic is <code>0x81..=0x8B</code> (<a href="../formats/spell-table.html">spell table</a>). You can repeat the option. In battle, Magic does not accept a spell that the character has not learned, so a new party needs this before it can cast. Use it with <code>--seed-party</code>:</p>
 <pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
@@ -230,7 +230,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     </tbody>
   </table>
   </div>
-  <p>Each entry's format is detected and its first viewable part is shown. The step keys pass over the entries with nothing to show, which are about two in three; a typed number opens any of them. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
+  <p>Each entry's format is detected and its first viewable part is shown. The step keys skip the entries with nothing to show, which are about two in three. A typed number opens any entry. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
   <p>On a graphics driver that builds its shaders slowly, the first <code>field</code>, <code>world</code> or <code>battle-scene</code> demo shows <em>Preparing graphics</em> and a percentage. The viewer shares the game's shader cache, so a machine that has played the game skips most of the wait.</p>
   <h3 id="asset-viewer-double-click">Starting it with a double-click</h3>
   <p>Without arguments, <code>asset-viewer</code> opens <code>extracted/PROT.DAT</code> in the current folder or beside the program. If there is none, it explains how to make one and suggests <code>legaia-explorer</code>. After a double-click this is a dialog, where <em>Choose folder...</em> selects the extracted folder and <em>Legaia Explorer</em> starts Explorer. The window opens where it last closed, on the entry it showed; <code>--start 0</code> on the <code>prot</code> command begins at the first.</p>
@@ -250,7 +250,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
 <pre><code>./asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT     # every opcode, per scene
 ./asset field-op-census extracted/PROT --only '4C E2' --context          # one op (here: FMV triggers), in place
 ./asset field-disasm file &lt;extracted-script-body&gt;                        # walk one raw script linearly</code></pre>
-  <p>The scripts are LZS-compressed inside the scene's MAN sub-asset, which is why a raw script has to be extracted first.</p>
+  <p>The scripts are LZS-compressed inside the scene's MAN sub-asset, so you have to extract a raw script first.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../subsystems/script-vm.html">Field VM</a>
@@ -276,7 +276,7 @@ python3 -m http.server -d site</code></div>
     <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable, and wears the Ra-Seru the story has reached there (<code>World::fit_picker_ra_seru</code>). The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
     <li>A panic on any of the game's threads, such as the audio mixer or the controller reader, ends the process, so that the launcher can report it.</li>
     <li>Settings files are written to a temporary file that then replaces the old one, so a crash during a write does not damage them.</li>
-    <li>The port's own keys are read before the controller keys. That is why they cannot be assigned to a button.</li>
-    <li>Sound effects use the cue ids of the original, at the point where the original writes them to its sound ring, from the executable's descriptor table and the resident program bank.</li>
+    <li>The port's own keys are read before the controller keys, so they cannot be assigned to a button.</li>
+    <li>Sound effects use the cue ids of the original and start at the point where the original writes them to its sound ring. They come from the executable's descriptor table and the resident program bank.</li>
   </ul>
 </section>

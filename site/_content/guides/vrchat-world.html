@@ -63,10 +63,10 @@
     <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td><code>--scene NAME</code></td><td>One CDNAME scene; repeat for several.</td></tr>
-      <tr><td><code>--all-scenes</code></td><td>Every scene that assembles; failures are reported and skipped.</td></tr>
+      <tr><td><code>--all-scenes</code></td><td>Every scene that can be exported. Scenes that fail are reported and skipped.</td></tr>
       <tr><td><code>--items</code></td><td>Every equipment item under <code>items/</code> (works without <code>--scene</code>).</td></tr>
       <tr><td><code>--party</code></td><td>Vahn, Noa and Gala's field forms under <code>party/</code>, with a manifest shaped like a scene's so the builder places them like villagers.</td></tr>
-      <tr><td><code>--include-sky</code></td><td>Keep the sky-backdrop shells as horizon dressing.</td></tr>
+      <tr><td><code>--include-sky</code></td><td>Keep the sky backdrop around the horizon.</td></tr>
       <tr><td><code>--no-npcs</code> / <code>--no-props</code></td><td>Skip the villager or prop glbs.</td></tr>
     </tbody>
   </table>
@@ -104,7 +104,7 @@
 <section class="doc-section" id="descriptor">
   <h2>Testing and uploading</h2>
   <ol class="steps">
-    <li><b>Add the descriptor</b><span>Drop the SDK's <code>VRCWorld</code> prefab into the scene if the template didn't already.</span></li>
+    <li><b>Add the descriptor</b><span>Drop the SDK's <code>VRCWorld</code> prefab into the scene if the template has not added it.</span></li>
     <li><b>Set the spawn</b><span>In the <strong>VRC Scene Descriptor</strong>'s <strong>Spawns</strong> list, drag <code>Legaia_town01/LegaiaSpawn</code> into element 0. Players face the marker's +Z.</span></li>
     <li><b>Remove the grid floor</b><span>Delete the template's <code>GridFloor</code> (or sink it far below as a fall catch) so that it does not cover the world's own floor.</span></li>
     <li><b>Build &amp; Test</b><span><strong>VRChat SDK &gt; Show Control Panel &gt; Build &amp; Test</strong>, or ClientSim.</span></li>
@@ -171,7 +171,7 @@
     <li><strong>Ambient audio beds</strong> adds quiet generated sounds under the music: wind and surf, birds and leaves by day, and crickets at night. They continue when the music is muted.</li>
     <li><strong>Villagers wander</strong> makes every villager with dialogue walk around. They avoid buildings, stay on the floor, and turn before they walk.</li>
   </ul>
-  <p>Lighting, sky and fog are settings of the Unity scene, so the last world you apply them to decides them. Turning the options off does not undo them; reset them under <em>Window &gt; Rendering &gt; Lighting</em>. Grass and real-time shadows are suitable for PC worlds. For Quest, reduce the density and the shadow strength.</p>
+  <p>Lighting, sky and fog are settings of the Unity scene, so the last world you apply them to sets them for the whole scene. Turning the options off does not undo them; reset them under <em>Window &gt; Rendering &gt; Lighting</em>. Grass and real-time shadows are suitable for PC worlds. For Quest, reduce the density and the shadow strength.</p>
 </section>
 
 <section class="doc-section" id="troubleshooting">

@@ -1,8 +1,9 @@
 # The launcher
 
 The launcher is the window that opens when you double-click *Legend of
-Legaia*. It finds your disc image, holds the settings, keys and mods, lists
-your saves, and starts the game.
+Legaia*. You use it to choose your disc image, change the settings, keys and
+mods, pick a save, and
+start the game.
 
 ## What you can do in it
 
@@ -11,7 +12,7 @@ your saves, and starts the game.
 | Button | Does |
 |---|---|
 | *Play* | [Starts the game](#starting-the-game) at its title screen |
-| *Resume game* and *Title screen* | Take the place of *Play* once you have [quit a game](#going-on-where-you-quit), after a game [stopped with an error](troubleshooting.md#continue-where-you-were), or when a session file is waiting. The first goes on with that game, the second opens the title and keeps it |
+| *Resume game* and *Title screen* | Take the place of *Play* once you have [quit a game](#continuing-where-you-quit), after a game [stopped with an error](troubleshooting.md#continue-where-you-were), or when a session file is waiting. The first continues that game. The second opens the title screen and keeps that game for later |
 | *Play online* | Starts the game at the [multiplayer screen](playing-online.md) |
 | *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
 | *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |
@@ -23,15 +24,14 @@ your saves, and starts the game.
 | *Quit* | Closes the launcher |
 
 *Options*, *Mods*, *Controls* and *Recent* change what is on the right, and a
-gold bar marks the one on show.
+gold bar marks the one that is open.
 
 ### Finding a setting
 
-Type a word, such as *volume*, and the list shows only the settings it names,
-or those whose help mentions it. `Esc` shows every setting again.
+Type a word, such as *volume*, and the list shows only the settings with that word in
+their name or help text. `Esc` shows every setting again.
 
-You can also type what is wrong. The list then shows the settings that bear on
-it:
+You can also type a problem. The list then shows the settings that affect it:
 
 | Type | Lists |
 |---|---|
@@ -44,7 +44,7 @@ it:
 | *controller* | *Stick dead zone* and the movement settings |
 | *difficulty* | Enemy strength and attacks, experience and gold |
 
-For keys, languages and saves, it names the page that has them.
+If you search for keys, languages or saves, the list tells you which page to open.
 
 A grey setting has no effect at the moment, and its help says why. With *Look
 and feel* on *Original*, most settings stay as in the original game and cannot
@@ -146,8 +146,9 @@ disc on this computer...* on the *Recent* page.
   and Circle or `Esc` closes it.
 - Disc images are checked as they are listed. *In use* is the current disc,
   *Wrong disc* is another release, and *Not usable* is a damaged or incomplete
-  copy or no PlayStation image; the help box says which. A `.chd`, `.pbp` or `.ecm` shows too, and choosing it says why it
-  cannot be used.
+  copy or no PlayStation image; the help box says which. The list also includes
+  `.chd`, `.pbp` and `.ecm` files. If you choose one, the finder says
+  why it cannot be used.
 
 The finder also opens for memory cards (`.mcr` / `.mcd` / `.srm` / `.gme` /
 `.mcs`) and expansion packs (`.lxpack` / `pack.toml`) when you use a
@@ -178,22 +179,23 @@ the launcher closes too. If the game stops with an error, the launcher comes
 back and says why
 ([troubleshooting](troubleshooting.md#the-game-stopped-with-an-error-or-crashed)).
 
-### Going on where you quit
+### Continuing where you quit
 
-When you quit during a game, it is kept as it is. The next time, the launcher
+When you quit during a game, the launcher keeps a copy of it. The next time, the launcher
 shows *Resume game* in place of *Play*, with the place and how long ago you
-quit, and starts there without the title screen. A quit during a fight or a
-cutscene goes on from shortly before it. The quit prompt says which: *The
+quit, and starts there without the title screen. If you quit during a fight or a
+cutscene, the game continues from shortly before it. The quit prompt says which:
+*The
 launcher's Resume game goes on from here*, or *What you have not saved will be
 lost* when nothing is kept.
 
 This does not replace saving. The copy is `left-off.lgsf` in the saves folder,
-and the next quit replaces it when that game went on from it. If it is a
+and the next quit replaces it if you were continuing the same game. If it is a
 different game, for example another save you loaded, the one that was there
 moves to the *Continue* page as a *Kept game* instead. `Delete` on *Resume
-game* also moves it there. The saves folder holds up to 20 kept games. After
-that, the one kept longest ago is deleted for the next, and the launcher says
-so once there are 20.
+game* also moves it there. The saves folder keeps up to 20 of these games. After
+that, each new one replaces the
+oldest, and the launcher warns you when there are 20.
 
 *Back to title* on the `F12` Tools page and leaving an online room by quitting
 keep the game in the same way.
@@ -207,15 +209,15 @@ launcher (from Legaia Explorer or a terminal, for example).
 The first time on a computer, or after a graphics driver update, the graphics
 have to be prepared, which can take half a minute. The launcher does this while
 it is open and shows *Preparing graphics* with a percentage at the top right.
-You can press *Play* at any time: the game goes on from there behind the logos
-and the title, and shows a loading bar if you start a game or meet the first
-battle before it is done.
+You can press *Play* at any time. The game finishes the work during the logos and the
+title, and shows a loading bar if you start a game or reach the first battle before it is
+done.
 
 Starting a New Game shows a small *Loading* window until the opening is ready,
 with the title music still playing. A save shows one too when its scene takes
 long enough to notice.
 
-### When the game could not save
+### If the saves folder cannot be written to
 
 *Play* first checks that the saves folder can be written to. If it cannot (the
 disk is full, or the folder is read-only), the help box says which folder it is
@@ -245,7 +247,8 @@ the remembered size. Changing *Aspect* reshapes the window if you have not
 dragged, maximized or made it fullscreen.
 
 The launcher draws in whole steps (2x in its 960x720 window) so that it stays
-sharp. A window slightly too short for a step keeps the step and uses a
+sharp. If the window is slightly too short for a step, the launcher keeps the
+step and uses a
 slimmer header. A window under two steps, such as 640x480, uses a step of 3/2,
 4/3 or 5/4. A taller window shows more options, and a wider one widens both
 columns, up to a 16:9 layout.

@@ -233,7 +233,7 @@ The game does not wrap text. A row of dialog ends only where you put a `|` or
 where a new line starts, and a row that is too wide runs past the edge of the
 box. A very long item name runs into the quantity column of the item list.
 
-Approximate widths in the game's font: a dialog row holds about 244 pixels
+Approximate widths in the game's font: a dialog row fits about 244 pixels
 (three rows per box), an item name in the pause menu or a shop about 104.
 Narrow letters (`i`, `l`) take far less room than wide ones (`M`, `W`), so the
 number of characters is only a guide. The full table is in [line width and
@@ -273,7 +273,7 @@ and in the `reason` column of the CSV file. `N` and `M` stand for numbers.
 | `translation not encodable: 0xNN is not a 2-byte opcode` | a `{xx:yy}` token with the wrong first byte | copy the token exactly from `source:` |
 | `pack source doesn't encode (corrupted pack?)` | the `source:` field was changed | restore it, or re-export |
 | **Not on this disc (wrong image or conflicting patch)** |  |  |
-| `disc bytes don't match the pack source` | the disc does not hold the expected text | use a clean, unpatched USA disc |
+| `disc bytes don't match the pack source` | the disc does not contain the expected text | use a clean, unpatched USA disc |
 | `this disc's text is N bytes but the pack expects M - the pack was not built for this image` | the same, for a shareable pack | use a clean, unpatched USA disc |
 | **Other** |  |  |
 | `PROT entry N: M other line(s) of this scene no longer sit where the pack expects them` | the disc was already patched, so the scene moved | import onto a fresh copy of the original disc |
@@ -362,7 +362,7 @@ characters that the font does not have are reported.
 
 ## Glossary
 
-- Language pack: the YAML file holding the text and your translations
+- Language pack: the YAML file with the text and your translations
 - Working pack: a pack with the English `source:` text; for your own use only
 - Shareable pack: only your translations and keys; safe to share (also called
   a distributable pack)

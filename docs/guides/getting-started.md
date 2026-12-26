@@ -238,7 +238,7 @@ convert-dir`, as [Extracting assets](extracting-assets.md) describes.
 ## Programs in the archive
 
 Except for Legaia Explorer, these are in the `command-line-tools` folder. Each
-one answers `--help` and `--version`, and each subcommand has its own help
+one accepts `--help` and `--version`, and each subcommand has its own help
 (for example `./asset monster-archive --help`). In a source build the same
 programs are in `target/release/` after `cargo build --release`, so replace
 `./tool` with `./target/release/tool`.

@@ -19,7 +19,7 @@
     <figcaption>The new pack on its map. The top row is the pack bar, the second the areas, the third what the mouse does in the view.</figcaption>
   </figure>
   <p>The pages are grouped into areas: <em>Build</em> (the maps), <em>Story</em>, <em>Battle</em>, <em>Items &amp; cards</em>, <em>Modes &amp; music</em> and <em>Pack settings</em>. Each page edits one file, and its <em>?</em> links to the format reference for that file.</p>
-  <p>The button beside <em>Save .lxpack</em> shows the result of the checks (<em>Pack checks out</em>) and opens the list of problems. The list also says what is worth filling in before you share the pack: a description, authors, a licence and a cover. You do that under <em>Pack settings</em>, <em>Pack details</em>.</p>
+  <p>The button beside <em>Save .lxpack</em> shows the result of the checks (<em>Pack checks out</em>) and opens the list of problems. The list also suggests what to fill in before you share the pack: a description, authors, a licence and a cover. You do that under <em>Pack settings</em>, <em>Pack details</em>.</p>
 
   <h3 id="first-map">2. Place objects, paint the map and add a character</h3>
   <p>A map opens in <em>Place objects</em>, with the 3D view above a palette of pictures of your disc's objects, sorted by category, with a search box. Click a picture, and a ghost of the object follows the pointer.</p>
@@ -36,7 +36,7 @@
   </figure>
 
   <h3 id="first-quest">3. Write a quest</h3>
-  <p>The <em>Quests</em> page, under <em>Story</em>, holds the template's quest: an objective (win <code>first_fight</code>), a reward (100 gold) and whether it starts by itself. Add a talk objective on <code>harbor_master</code> to make the player speak to your NPC first.</p>
+  <p>The <em>Quests</em> page, under <em>Story</em>, contains the template's quest: an objective (win <code>first_fight</code>), a reward (100 gold) and whether it starts by itself. Add a talk objective on <code>harbor_master</code> to make the player speak to your NPC first.</p>
   <figure class="screenshot">
     <img src="../img/guides/expansion/05-quest.png" width="701" height="734" alt="The Objectives and Rewards of the template's quest: the objective Win the first fight, of the kind defeat_formation on first_fight, a button to add another, and a reward of 100 gold" loading="lazy">
     <figcaption>The quest's objective and reward. The pickers list the ids the pack defines.</figcaption>
@@ -77,7 +77,7 @@
     <img src="../img/guides/expansion/10-packbar.png" width="1480" height="174" alt="The pack bar after a download: Harbor Tales, version 0.1.0, autosaved, with Undo, Redo, Pack checks out, Save .lxpack, Play pack, Play this map, Live, Files, Share, Keys and Disc and pack" loading="lazy">
     <figcaption>The pack bar on the other areas: the checks, the download, the two ways to play, the TOML files and Share.</figcaption>
   </figure>
-  <p><em>Save .lxpack</em> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the pack file. This one is under 2&nbsp;KB, because it holds no game data. Anyone with their own disc can drop it on the play page or the launcher, pick it with <em>Install another pack</em> in the Mods panel, or pass it to the native port with <code>--expansion</code>.</p>
+  <p><em>Save .lxpack</em> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the pack file. This one is under 2&nbsp;KB, because it contains no game data. Anyone with their own disc can drop it on the play page or the launcher, pick it with <em>Install another pack</em> in the Mods panel, or pass it to the native port with <code>--expansion</code>.</p>
   <p><em>Share</em> sets a cover image, compares the pack with an older <code>.lxpack</code> to write a changelog and raise the version, downloads the editable sources as a zip, and adds the pack to the play page's library. <em>Files</em> opens the <em>Pack files</em> page, which downloads each TOML file separately, for a pack kept as a folder. <a href="contributing-mods.html">Contributing mods</a> is the checklist for sharing a pack.</p>
   <figure class="screenshot">
     <img src="../img/guides/expansion/11-files.png" width="1079" height="1394" alt="The Pack files page listing battle.toml, cards.toml, dialog.toml, maps/first_map.toml, pack.toml and quests.toml with their sizes, the map file open on its text: its name, floor heights and base scene town01" loading="lazy">
@@ -98,7 +98,7 @@
   <h3 id="workbench-maps">Maps</h3>
   <ul class="bullets">
     <li>The tile painter, under <em>Map settings</em>, paints tiles and places spawns, exits, trigger and encounter zones, props and NPCs. <em>Heights</em> shows which cells the floor slopes across.</li>
-    <li>The <em>Detail layer</em> under the painter adds decorations, scatter brushes, edge runs, decals, animated materials, lights, fog and particles. Each has a list form, and its tile fields can be picked on the canvas.</li>
+    <li>The <em>Detail layer</em> under the painter adds decorations, scatter brushes, edge runs, decals, animated materials, lights, fog and particles. Each has a form with a list, and you can click the canvas to fill in its tile fields.</li>
     <li>For an outdoor map, the <em>Terrain</em> box and the <em>Sculpt</em> tool (<kbd>K</kbd>) shape hills, ridges, level pads and a shoreline (<a href="../formats/expansion-pack-map-terrain.html#terrain">terrain</a>).</li>
   </ul>
   <h3 id="workbench-3d">3D view</h3>
@@ -211,15 +211,15 @@ formations = [{ formation = "ogre_pack", weight = 1 }]</code></pre>
       <tr><td><code>join</code></td><td>group</td><td><code>overlap</code></td><td>How draws join into elements: <code>overlap</code> (over half the smaller quad) or <code>touch</code> (sharing an edge)</td></tr>
       <tr><td><code>fit_height</code></td><td>group</td><td><code>false</code></td><td>Drop the group's scale on a screen not tall enough for it</td></tr>
       <tr><td><code>fit_width</code></td><td>group</td><td><code>false</code></td><td>Drop the group's scale on a screen not wide enough for the whole 320-pixel stage at it</td></tr>
-      <tr><td><code>rules</code></td><td>group</td><td>none</td><td>The ordered rules; an element takes the first whose region holds its centre</td></tr>
+      <tr><td><code>rules</code></td><td>group</td><td>none</td><td>The rules, in order. The first rule whose region contains an element's centre applies to it</td></tr>
       <tr><td><code>name</code></td><td>rule</td><td>empty</td><td>A name for diagnostics</td></tr>
       <tr><td><code>region</code></td><td>rule</td><td>the whole picture and past it</td><td><code>[x, y, w, h]</code> an element's centre must fall in</td></tr>
-      <tr><td><code>min_size</code></td><td>rule</td><td><code>[0, 0]</code></td><td>The smallest element <code>[w, h]</code> the rule claims</td></tr>
+      <tr><td><code>min_size</code></td><td>rule</td><td><code>[0, 0]</code></td><td>The smallest element <code>[w, h]</code> the rule applies to</td></tr>
       <tr><td><code>h</code>, <code>v</code></td><td>rule</td><td><code>centre</code>, <code>middle</code></td><td>The anchor: <code>left</code> / <code>centre</code> / <code>right</code>, <code>top</code> / <code>middle</code> / <code>bottom</code></td></tr>
       <tr><td><code>pull</code></td><td>rule</td><td><code>1</code></td><td>How far a <code>left</code> / <code>right</code> rule moves toward the screen edge, as a fraction of the extra width</td></tr>
       <tr><td><code>pull_unscaled</code></td><td>rule</td><td><code>pull</code></td><td>The pull while the screen has no room for the rule's scale</td></tr>
       <tr><td><code>offset</code></td><td>rule</td><td><code>[0, 0]</code></td><td>A shift after the pull, in 320&times;240 pixels</td></tr>
-      <tr><td><code>snap</code></td><td>rule</td><td>none</td><td>Stand the elements this many pixels from the top or bottom edge (with <code>v = "top"</code> / <code>"bottom"</code>)</td></tr>
+      <tr><td><code>snap</code></td><td>rule</td><td>none</td><td>Place the elements this many pixels from the top or bottom edge (with <code>v = "top"</code> / <code>"bottom"</code>)</td></tr>
       <tr><td><code>scale</code></td><td>rule</td><td><code>1</code></td><td>Scale about the anchor</td></tr>
       <tr><td><code>keep</code></td><td>rule</td><td>none</td><td><code>[x, y, w, h]</code> kept inside the screen in place of what is drawn, for windows that slide in pieces</td></tr>
       <tr><td><code>fit</code></td><td>rule</td><td><code>false</code></td><td>Draw at the original scale where the kept box does not fit the screen's height at <code>scale</code></td></tr>
@@ -254,7 +254,7 @@ asset expansion diff old.lxpack my-pack.lxpack [--changelog] [--json]   # what c
 <section class="doc-section" id="tips" data-doc="limits-and-common-mistakes">
   <h2>Limits and common mistakes</h2>
   <ul class="bullets">
-    <li>A fight can hold only one version of each base monster. A pack monster uses its base monster's id, so a formation cannot hold a pack variant beside the original it is based on (<a href="../formats/expansion-pack-battle.html">battles</a>).</li>
+    <li>A fight can include only one version of each base monster. A pack monster uses its base monster's id, so a formation cannot include both a pack variant and the original it is based on (<a href="../formats/expansion-pack-battle.html">battles</a>).</li>
     <li>A battle has four monster positions. More enemies arrive in <a href="../formats/expansion-pack-battle.html#waves">waves</a>.</li>
     <li>Tile heights are set at tile corners, so a raised block of tiles slopes down along its high-X and high-Z edges. The workbench's <em>Heights</em> overlay shows where (<a href="../formats/expansion-pack-maps.html#the-tile-layer">tiers</a>).</li>
     <li>An NPC's model is one of the base scene's characters. If the base scene has none, the checks report it on the NPC.</li>

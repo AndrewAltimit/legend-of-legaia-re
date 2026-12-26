@@ -35,7 +35,7 @@ example mods:
 | `event` | [`packs/examples/harbor-quest`](../../packs/examples/harbor-quest/README.md) | A map, an NPC, a quest offered in a scripted talk, an ambush, a reward, a warp |
 | `party` | [`packs/examples/delilas-road`](../../packs/examples/delilas-road/README.md) | Playing as the Delilas siblings (`party.toml`), with a quest of its own |
 | `tuning` | [`packs/examples/hard-mode`](../../packs/examples/hard-mode/README.md) | A harder game in one `progression.toml` |
-| `minimal` | - | A manifest and nothing else |
+| `minimal` | - | Only a manifest |
 
 Each example has a cover image, `assets/cover.png`, named by `cover` in its
 `pack.toml`. A new project starts with its template's cover; replace it with
@@ -60,8 +60,8 @@ schema/, build/      generated: JSON Schemas, built bundles
 ```
 
 The files in the pack layout go into the bundle unchanged. The files marked
-source only are never included, so a shared `.lxpack` holds only the data that
-the [format](../formats/expansion-pack.md) defines, and no scripts. The [sharing
+source only are never included, so a shared `.lxpack` contains only the data that the
+[format](../formats/expansion-pack.md) defines, and no scripts. The [sharing
 checks](../formats/expansion-pack.md#sharing-and-trust) are the same as for any
 pack.
 
@@ -97,7 +97,7 @@ not, unless you pass `--strict`.
 Without `--disc`, the tool only checks that each disc number is in range
 (monster `1..=186`, PROT entry `0..=1232`). With `--disc`, it looks each one up
 on the disc with the same code the workbench uses: the scene must exist, the
-placement must be there and the monster record must hold data.
+placement must be there and the monster record must contain data.
 
 ### Checking a set of packs
 

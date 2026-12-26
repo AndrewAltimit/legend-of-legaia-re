@@ -46,7 +46,7 @@
 
 <section class="doc-section" id="controls">
   <h2>Controls</h2>
-  <p>The game is played with the buttons of a PlayStation controller. A keyboard key or a button on your own controller stands for each one.</p>
+  <p>The game is played with the buttons of a PlayStation controller. Each one has a keyboard key and a button on your own controller.</p>
 
   <figure class="diagram dg-has-alt" id="controller-figure">
     <svg viewBox="0 0 860 412" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A PlayStation controller with each button named, its key in the desktop version and what it does. L2, key 1: goes back, as Circle. L1, key Q: the map, on the world map. D-pad, arrow keys: walk, move the cursor. Select, Right Shift: hold to skip the opening. Start, Enter or Space: pause menu. R2, key 2: used by some packs and minigames. R1, key W: hold to run. Triangle, key A: pause menu. Circle, key S: go back. Cross, key Z: talk, confirm; hold to run. Square, key X: hold to run.">
@@ -111,7 +111,7 @@
   <p id="key-hints">A line at the bottom of the picture names the useful keys for the first twelve seconds, on the title, while you can skip the opening, when you first walk and when a long cast begins. It shows the keys you have set, or the buttons of your controller if you used that last.</p>
 
   <h3 id="controller">Controller</h3>
-  <p>Plug in a controller at any time. The desktop game shows <em>Controller connected</em>. A browser notices the controller only after you press a button on it. The buttons work by position, whatever is printed on them:</p>
+  <p>Plug in a controller at any time. The desktop game shows <em>Controller connected</em>. A browser notices the controller only after you press a button on it. The buttons work by position and not by their label:</p>
   <div class="table-wrap">
   <table class="compact narrow">
     <thead><tr><th>On your controller</th><th>PlayStation button</th></tr></thead>
@@ -125,7 +125,7 @@
   </div>
   <ul class="bullets">
     <li>The <em>Stick dead zone</em> option sets how far you push the stick before it counts, 50% by default.</li>
-    <li>The game has one player, so every connected controller moves the same character. Online, each player uses their own computer.</li>
+    <li>The game is for one player, so every connected controller moves the same character. Online, each player uses their own computer.</li>
     <li>On the desktop, a controller also works in the launcher, the settings panel and Legaia Explorer. On the play page it works in the game, but not for the page's own boxes and file buttons.</li>
     <li>The <em>Controls</em> card on the play page and the last line of the launcher's <em>Controls</em> page name the connected controller (<em>No controller yet: plug one in.</em> if there is none).</li>
   </ul>
@@ -283,7 +283,7 @@
     <dt><code>launcher.toml</code></dt><dd>The chosen disc, the recent discs and cards (<code>recent_discs</code>, <code>card</code>, <code>recent_cards</code>), and the settings that take effect when the game starts.</dd>
     <dt><code>window-placement.toml</code></dt><dd>The position and size of the windows (<code>game_size</code>).</dd>
   </dl>
-  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It is safe to delete; the next start builds it again.</p>
+  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. You can delete this folder. The next start builds it again.</p>
   <h4 id="portable-mode">Portable mode</h4>
   <p>To keep everything in the game's own folder, put an empty text file named <code>portable.txt</code> beside <em>Legend of Legaia</em>, then start the game again. The launcher, the game and Legaia Explorer then write only to a <code>portable-data</code> folder there.</p>
   <details class="disclosure">
@@ -291,7 +291,7 @@
     <div class="disclosure-body">
   <div class="table-wrap">
   <table class="compact">
-    <thead><tr><th>In <code>portable-data</code></th><th>What it holds</th></tr></thead>
+    <thead><tr><th>In <code>portable-data</code></th><th>Contents</th></tr></thead>
     <tbody>
       <tr><td><code>legaia-engine</code></td><td>Settings, saves, keys, options, installed packs, patched discs, the game's log</td></tr>
       <tr><td><code>legaia-explorer</code></td><td>Explorer's settings</td></tr>
@@ -301,7 +301,7 @@
   </table>
   </div>
   <ul class="bullets">
-    <li>Saves you already have stay where they are, and the launcher says where. To go on with them, copy the old <code>saves</code> folder into the folder that <em>Saves folder</em> opens.</li>
+    <li>Saves you already have stay where they are, and the launcher says where. To keep using them, copy the old <code>saves</code> folder into the folder that <em>Saves folder</em> opens.</li>
     <li>The folder can move to another drive or computer. A disc image or pack inside it is found again.</li>
     <li>An update keeps <code>portable.txt</code> and <code>portable-data</code>. If you download a new release by hand, copy both into the new folder.</li>
     <li>The folder must be one you can write to, so not <code>Program Files</code>. If it is not, the game says so and stops; it does not fall back to your user folders.</li>
@@ -373,7 +373,7 @@
   </table>
   </div>
   <ul class="bullets">
-    <li>A spell still gains at most one level per cast, whatever <em>Magic growth</em> is.</li>
+    <li>A spell still gains at most one level per cast at any <em>Magic growth</em> setting.</li>
     <li>Two of the same accessory have the effect of one, as in the original.</li>
     <li>The original game has no fourth or fifth accessory slot. The save stores those accessories in the bag, so the original game and the save editor show them there, and the port puts them back on when it loads the save.</li>
   </ul>

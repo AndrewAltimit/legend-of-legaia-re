@@ -58,8 +58,8 @@ The French, German, Italian and Spanish discs also play, experimentally
 
 ## Controls
 
-The game is played with the buttons of a PlayStation controller. A keyboard
-key or a button on your own controller stands for each one.
+The game is played with the buttons of a PlayStation controller. Each one has a
+keyboard key and a button on your own controller.
 
 ### Keyboard
 
@@ -90,7 +90,7 @@ your controller if you used that last.
 
 Plug in a controller at any time. The desktop game shows *Controller
 connected*. A browser notices the controller only after you press a button on
-it. The buttons work by position, whatever is printed on them:
+it. The buttons work by position and not by their label:
 
 | On your controller | PlayStation button |
 |---|---|
@@ -101,8 +101,8 @@ it. The buttons work by position, whatever is printed on them:
 
 - The *Stick dead zone* option sets how far you push the stick before it
   counts, 50% by default.
-- The game has one player, so every connected controller moves the same
-  character. Online, each player uses their own computer.
+- The game is for one player, so every connected controller moves the same character.
+  Online, each player uses their own computer.
 - On the desktop, a controller also works in the launcher, the settings panel
   and Legaia Explorer. On the play page it works in the game, but not for the
   page's own boxes and file buttons.
@@ -248,7 +248,7 @@ contains the scene and the time, such as `legaia-town01-1762750000.png`.
 
 On the field, in a battle or on the title, press `Esc` twice within three
 seconds. The first press shows *Press Esc again to quit*, and whether the game
-is [kept for the next time](launcher.md#going-on-where-you-quit). The window's
+is [kept for the next time](launcher.md#continuing-where-you-quit). The window's
 close button and `Alt`+`F4` also ask first.
 
 To return to the launcher instead, press `Esc` and then `Backspace`, or use
@@ -350,8 +350,8 @@ is for making backups and for changing where the files go.
 
 The game also keeps its compiled shaders in `legaia-engine/pipeline-cache`
 under your cache folder (`~/.cache` on Linux, `%LOCALAPPDATA%` on Windows,
-`~/Library/Caches` on macOS), so a start after the first loads faster. It is
-safe to delete; the next start builds it again.
+`~/Library/Caches` on macOS), so a start after the first loads faster. You can
+delete this folder. The next start builds it again.
 
 #### Portable mode
 
@@ -360,7 +360,7 @@ To keep everything in the game's own folder, put an empty text file named
 launcher, the game and Legaia Explorer then write only to a `portable-data`
 folder there.
 
-| In `portable-data` | What it holds |
+| In `portable-data` | Contents |
 |---|---|
 | `legaia-engine` | Settings, saves, keys, options, installed packs, patched discs, the game's log |
 | `legaia-explorer` | Explorer's settings |
@@ -368,7 +368,7 @@ folder there.
 | `cache` | Compiled shaders; safe to delete |
 
 - Saves you already have stay where they are, and the launcher says where. To
-  go on with them, copy the old `saves` folder into the folder that *Saves
+  keep using them, copy the old `saves` folder into the folder that *Saves
   folder* opens.
 - The folder can move to another drive or computer. A disc image or pack
   inside it is found again.
@@ -462,7 +462,7 @@ change at any time. With *No enhancements* on, NEW GAME skips this screen.
 | AP when hit | AP gained for losing a full HP bar; below 0 it drains | -200 to 200 | 100 |
 | Arts power | The damage of the party's Tactical Arts | x0.1 to x5 | x1 |
 
-- A spell still gains at most one level per cast, whatever *Magic growth* is.
+- A spell still gains at most one level per cast at any *Magic growth* setting.
 - Two of the same accessory have the effect of one, as in the original.
 - The original game has no fourth or fifth accessory slot. The save stores
   those accessories in the bag, so the original game and the save editor show

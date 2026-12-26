@@ -174,9 +174,9 @@ for this visit only, and you choose it again the next time.
 
 A link of the form `play.html?pack=<address of an .lxpack>` offers that pack
 when the page opens. The page names the site the pack comes from and installs
-it only if you agree. Some sites do not let other pages read their files. In
-that case the page says so, and you can download the file and drop it on the
-page instead.
+it only if you agree. Some sites do not let other pages read their files. If so,
+the page tells you, and you can
+download the file and drop it on the page instead.
 
 <a id="translations-and-texture-packs"></a>
 

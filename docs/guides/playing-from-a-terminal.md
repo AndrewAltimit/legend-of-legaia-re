@@ -60,7 +60,7 @@ These start the game with a setting that a
 | `--no-dynamic-lighting` | `I` | Enhanced lighting off |
 | `--no-dyn-shadows` | `Y` | Shadows from the enhanced lights off |
 | `--no-occlusion-fade` | `F4` | See-through walls off |
-| `--no-volumetric-fog` | `F9` | Holds ground fog off |
+| `--no-volumetric-fog` | `F9` | Ground fog off |
 | `--no-ssao` | `Home` | Ambient occlusion off |
 | `--temporal-aa` | `Insert` | Temporal anti-aliasing |
 | `--no-audio` | `F2` | Sound off |
@@ -184,7 +184,7 @@ Raising a level leaves the current HP and MP as they are. Add
 
 ### Debug options
 
-These options set up a state that a save would otherwise have to contain. They
+These options set up a situation that you would otherwise need a save for. They
 are for testing, not for normal play.
 
 #### `--learn-spell <ID>`
@@ -352,8 +352,9 @@ extraction writes it, and `font-extract --disc` makes it again.
 | `Esc` | Quit |
 
 Each entry's format is detected and its first viewable part is shown. The step
-keys pass over the entries with nothing to show, which are about two in three;
-a typed number opens any of them. Entry names come from the `CDNAME.TXT` beside
+keys skip the entries with nothing to show, which are about two in three. A
+typed
+number opens any entry. Entry names come from the `CDNAME.TXT` beside
 `PROT.DAT`, or from `--cdname`. `tmd`
 and `stage` use the same keys when you give them a folder, and a typed number
 is the position shown in the title.
@@ -395,8 +396,8 @@ operation in every scene, or with `--only` shows one operation in place.
 ./asset field-disasm file <extracted-script-body>                        # walk one raw script linearly
 ```
 
-The scripts are LZS-compressed inside the scene's MAN sub-asset, which is why
-a raw script has to be extracted first.
+The scripts are LZS-compressed inside the scene's MAN sub-asset, so you have to extract a
+raw script first.
 
 ## Running the browser version locally
 
@@ -441,8 +442,8 @@ has the background.
   controller reader, ends the process, so that the launcher can report it.
 - Settings files are written to a temporary file that then replaces the old
   one, so a crash during a write does not damage them.
-- The port's own keys are read before the controller keys. That is why they
-  cannot be assigned to a button.
-- Sound effects use the cue ids of the original, at the point where the
-  original writes them to its sound ring, from the executable's descriptor
-  table and the resident program bank.
+- The port's own keys are read before the controller keys, so they cannot be assigned to a
+  button.
+- Sound effects use the cue ids of the original and start at the point where the original
+  writes them to its sound ring. They come from the executable's descriptor table and the
+  resident program bank.
