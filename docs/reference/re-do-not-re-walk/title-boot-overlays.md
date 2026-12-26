@@ -73,8 +73,7 @@ sub-mode lets a global timer fire.
 other arm reaches the shared epilogue without touching it.
 
 **What is true.** That extent is sub-mode `0x10` `AttractIdle` alone. The
-preceding sub-mode `0x11` spends a different accumulator (`_DAT_8007BAB4`) and
-hands to `0x10`, so in a capture the two look like one timer.
+preceding sub-mode `0x11` uses a different accumulator (`_DAT_8007BAB4`) and passes to `0x10`, so in a capture the two look like one timer.
 
 <a id="there-is-exactly-one-master-mode-2-writer-at-0x801dfc00"></a>
 

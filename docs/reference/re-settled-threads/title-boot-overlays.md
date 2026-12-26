@@ -587,8 +587,8 @@ complete map: the sub-id space covers `0935..=0966` exactly, with no orphan entr
 
 - Parser `legaia_game_tables::spell_names::capture_class_records` / `capture_module_prot`; the
   disc-gated `spell_names_real` test asserts band coverage and every independently confirmed entry
-  (boss stagers from captures 938 / 940 / 944 / 961 / 962 / 966; from
-  playtests Delilas / Xain modules 952 / 953 / 958 / 959 / 960).
+  (boss stagers 938 / 940 / 944 / 961 / 962 / 966 from captures; Delilas
+  / Xain modules 952 / 953 / 958 / 959 / 960 from playtests).
 - Shape census: every band entry resolves its `lui 0x801F/0x8020; addiu` self-pointers in-file at
   the slot-B link base, spawns through `FUN_80021B04` / the `FUN_80050ED4` pool wrapper, and
   has damage-wrapper `jal`s where the
