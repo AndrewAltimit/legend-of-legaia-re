@@ -547,8 +547,8 @@ retail roster, and a NEW GAME reseeds it.
 A port enhancement with no retail counterpart: a window in the menu's style, on
 black, that says *Loading* while a scene is entered from the title. Both play
 hosts show the same one (`engine-screens::load_window`, state and draws). It names
-the place when the save carries a name, shows a bar while the renderer's pipelines
-are being counted in, and a moving mark otherwise.
+the place when the save contains a name, shows a bar while the renderer's
+pipelines are being built, and a moving mark otherwise.
 
 - **When it opens.** At once for a New Game. For any other entry, only when the host
   expects the load to take `SHOW_FROM_MS` (500 ms) or longer: the renderer is not
@@ -559,8 +559,8 @@ are being counted in, and a moving mark otherwise.
   starts sooner than it does behind retail's black.
 - **Music.** The title theme plays on under the window and fades with it. The scene's
   own music commands wait until then
-  (`BootSession::begin_carried_load` / `release_carried_load`), so one track sounds
-  at a time.
+  (`BootSession::begin_carried_load` / `release_carried_load`), so only one
+  track plays at a time.
 - **Slow drivers.** The window draws the entered scene once into a target nobody sees
   before it goes (`draw_scene_unseen`), so a driver that compiles at a pipeline's first
   draw does it there and not on the game's first frame. Where frames have stood still for
@@ -1390,8 +1390,8 @@ nine bytes, and while the glyph under the hand (its table width plus one, or
 
 The window does not appear in place: it slides up from below the screen over 12
 vsyncs as the prompt opens and slides back down once Yes is taken. The machine
-reads no pad while it moves, and a press made then is held until the window is
-home. The confirmed name reaches the script on the scene's own step, after the
+reads no pad while it moves, and a press made then is kept until the window is
+in place. The confirmed name reaches the script on the scene's own step, after the
 window has gone.
 
 **Port.** The state machine is

@@ -35,7 +35,7 @@ Four kinds of row vary between fights. The backdrop TMD's size comes from the st
 
 The address of a monster block depends only on the number of seated party members, the formation's ids and the blocks' `+0x08` costs. The allocator carves each block from the top of the one free node, so the blocks stack downward from a fixed end. The first ends at `0x800B9A50` with one party member seated and `0xA8` lower for each further seated member (`0x800B9900` with three), and each later block ends one 12-byte header below the last one's payload. 145 seat placements across 86 retail battle states match this.
 
-The address matters because it decides the byte a four-slot event list reads ([monster-animation.md](../formats/monster-animation.md#event-frame-list-entry-0x100x13)). `legaia_actor_formats::monster_archive::monster_block_bases` computes it.
+The address matters because it determines the byte a four-slot event list reads ([monster-animation.md](../formats/monster-animation.md#event-frame-list-entry-0x100x13)). `legaia_actor_formats::monster_archive::monster_block_bases` computes it.
 
 ### Formations against the budget
 
