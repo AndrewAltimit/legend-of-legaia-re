@@ -249,7 +249,7 @@
        * the disc as well. */
       if ((party || installed) && line(party) !== line(installed)
         && !window.confirm(party
-          ? `${line(party)}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`
+          ? `${line(party)}: this loads the disc again with that party and ends the game in progress (export a save first to keep it). Load it?`
           /* The question the card's Disable asks when the last pack goes. */
           : 'Put the original party back? The disc loads again and the game in progress ends (export a save first to keep it).')) {
         api.status('Not loaded: the party would have changed.');
@@ -354,7 +354,7 @@
         const name = byId[id] ? byId[id].name : id;
         out.push({ text: enabled.includes(id)
           ? `Builds on ${name} ${u.installed}, which loads before it.`
-          : `Builds on ${name} ${u.installed}: turn it on too, or this pack is refused.` });
+          : `Builds on ${name} ${u.installed}: turn it on too, or this pack cannot be loaded.` });
       }
       /* Clashes by target: the set refused last, or the overrides the set
        * that is on plays with. */
@@ -507,7 +507,7 @@
             el('div', { class: 'play-lib-name' }, b.name),
             el('div', { class: 'play-lib-by' }, b.by + onLabel(b.id))),
           el('div', { class: 'play-lib-actions' },
-            ...(isOn ? onButtons(b.id, b.name) : [el('button', { type: 'button', title: `Turn on ${b.name} (experimental, incomplete), served by this site, beside any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => playBuiltin(b.id) }, 'Enable')]))));
+            ...(isOn ? onButtons(b.id, b.name) : [el('button', { type: 'button', title: `Turn on ${b.name} (experimental, incomplete), from this site, together with any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => playBuiltin(b.id) }, 'Enable')]))));
       }
       if (!packs.length) {
         mount.append(el('div', { class: 'play-lib-empty' }, 'No packs installed in this browser yet.'));
@@ -530,14 +530,14 @@
             el('div', { class: 'play-lib-name' }, p.name, ' ', el('span', { class: 'play-lib-ver' }, p.version)),
             el('div', { class: 'play-lib-by' }, (by ? by.slice(4) : p.id) + onLabel(p.id))),
           el('div', { class: 'play-lib-actions' },
-            ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} beside any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, 'Enable')]),
+            ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} together with any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, 'Enable')]),
             el('button', { type: 'button', title: `Remove ${p.name} from this browser (your saves keep its progress)`, onclick: () => drop(p.id, p.name) }, 'Remove')));
         const lines = depLines(lastReport[p.id], byId, p.id);
         if (p.party && p.party.line) {
           const dropped = isOn && setReport && (setReport.warnings || []).some((w) => w.startsWith('only one party applies') && w.endsWith(`replaces ${p.id}'s`));
           lines.unshift({ warn: dropped, text: dropped
             ? `${p.party.line} - not applied: a later pack's party is.`
-            : `${p.party.line}. Loading it re-installs the disc, so the party applies from the start.` });
+            : `${p.party.line}. Loading it loads the disc again, so the party is there from the start.` });
         }
         if (lines.length) {
           row.append(el('div', { class: 'play-lib-deps' }, ...lines.map((l) =>
@@ -613,7 +613,7 @@
       } else if (r && r.busy) {
         /* The notice says it waits, so it does: tried again until the
          * field is back (the window's BUSY_RETRY). */
-        if (!retry) notice('Reload pack: waits for the fight, screen or cutscene');
+        if (!retry) notice('Reload pack: waiting for the fight, screen or cutscene to end');
         reloadRetry = setTimeout(() => { reloadActive(live, true); }, 750);
       } else {
         notice(`Reload pack refused: ${((r && r.errors) || []).slice(0, 1).join('')}`.slice(0, 56));
@@ -642,7 +642,7 @@
       memBytes[s.id] = bytes;
       const ok = await put(recordFor(bytes, s, cover(bytes)));
       if (ok === null && !window.indexedDB) {
-        api.status('This browser keeps no storage here, so the pack is loaded but not installed.', true);
+        api.status('This browser does not store data for this site, so the pack is loaded but not installed.', true);
       }
       const ids = enabled.includes(s.id) ? enabled.slice() : enabled.concat([s.id]);
       const loaded = { ok: await loadSet(ids, ids.length > 1 ? null : from) };

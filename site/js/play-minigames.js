@@ -1065,7 +1065,7 @@
           + `<button type="button" data-key="7" style="${btnCss}">No</button>`);
       }
     } else if (!data) {
-      h.push('<div>The exchange pages did not decode from this disc.</div>');
+      h.push('<div>The exchange pages could not be read from this disc.</div>');
     } else {
       h.push(`<div style="margin-bottom:6px"><b>${data.points}</b> points</div>`);
       h.push('<table style="width:100%;border-collapse:collapse">');

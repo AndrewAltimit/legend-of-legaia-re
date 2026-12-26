@@ -1166,7 +1166,7 @@ void main() {
         const p = this._edPose(o);
         const oc = Math.floor(p.x / u) - m.origin[0], or = Math.floor(p.z / u) - m.origin[1];
         if (pl.kind === 'prop' && o.kind === 'props') {
-          if (oc === c && or === r) return 'another prop holds the tile';
+          if (oc === c && or === r) return 'another prop is on the tile';
           if (pl.solid === false || o.solid === false) continue;
           const b = this._edBox(o);
           const q = Math.round((((b.yaw * 180 / Math.PI) % 180) + 180) % 180 / 90) % 2 === 1;

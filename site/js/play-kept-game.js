@@ -299,7 +299,7 @@
       const when = new Date(kept.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
       text.textContent = `Your last game was interrupted${kept.place ? ` at ${kept.place}` : ''} (${when}).`;
       row.append(text,
-        button('Continue it', 'Go on from the last copy this browser kept of it', () => goOn(id)),
+        button('Continue it', 'Continue from the last copy this browser kept', () => goOn(id)),
         button('Discard', 'Delete the kept copy. Saves on the memory card are not touched.', () => {
           clear(id);
           refresh();

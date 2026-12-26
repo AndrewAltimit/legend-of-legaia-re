@@ -26,7 +26,7 @@
     const positions = viewer.field_npc_mesh_positions();
     const indices = viewer.field_npc_mesh_indices();
     if (!positions.length || !indices.length) {
-      out.why = 'this actor\'s model has no drawable primitives';
+      out.why = 'this character\'s model has nothing to draw';
       return out;
     }
     /* Every NPC in a scene samples the same field VRAM the map does. */

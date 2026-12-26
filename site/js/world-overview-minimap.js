@@ -179,7 +179,7 @@
       if (!state) return;
       const data = state.data;
       if (!data || !data.ground) {
-        message(w, h, pal, state.hint || ['Load a disc image to plot', state.title]);
+        message(w, h, pal, state.hint || ['Load a disc image to see the map', state.title]);
         return;
       }
 

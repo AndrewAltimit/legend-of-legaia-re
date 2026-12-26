@@ -30,7 +30,7 @@
     ['archive', 'Archive header', 'PROT / DMY header and TOC'],
     ['iso',     'ISO9660 + padding', 'system area, directory extents, unclaimed sectors'],
     ['filler',  'Filler', 'empty placeholder slots, zero-filled and constant entries'],
-    ['unknown', 'Unidentified', 'no named detector claims these bytes yet'],
+    ['unknown', 'Unidentified', 'no check recognises these bytes yet'],
   ];
   const FAMILY_LABEL = Object.fromEntries(FAMILIES.map(f => [f[0], f[1]]));
 
@@ -153,7 +153,7 @@
       node(fileNode.id + '/t:' + t.lba, fileNode, {
         name: ar.path + ' tail', kind: 'head', lba: base + t.lba, rel: t.lba,
         sectors: t.sectors, family: t.family, cls: t.class, doc: fileNode.doc,
-        what: 'Sectors past the last TOC entry - no TOC row addresses them',
+        what: 'Sectors after the last TOC entry, which no TOC row points to',
       });
     }
   }

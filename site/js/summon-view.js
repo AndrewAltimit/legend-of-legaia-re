@@ -114,7 +114,7 @@
       const prog = LoadProgress.create(this.els.status);
       try {
         const buf = await prog.read(file, `Reading ${file.name}`);
-        prog.indeterminate('Initialising the summon decoder…');
+        prog.indeterminate('Starting the summon decoder…');
         const mod = await LegaiaWasm.load();
         if (typeof mod.LegaiaSummons !== 'function') {
           prog.fail('This build of the viewer has no summon support.');
@@ -131,7 +131,7 @@
         await prog.paint();
         const cat = JSON.parse(this.api.catalog());
         if (!cat.ok) {
-          prog.fail(cat.why || 'summon.dat did not decode from this image.');
+          prog.fail(cat.why || 'summon.dat could not be read from this disc image.');
           return;
         }
         this.casts = cat.casts;
@@ -194,10 +194,10 @@
       const btn = document.querySelector(`.summon-card[data-spell="${spellId}"]`);
       if (btn) btn.classList.add('summon-card-playing');
       if (!st.ok) {
-        this.els.now.textContent = `${hex2(spellId)}: ${st.why || 'did not decode'}`;
+        this.els.now.textContent = `${hex2(spellId)}: ${st.why || 'could not be read'}`;
         this.els.note.textContent = '';
         if (this.els.glbBtn) this.els.glbBtn.disabled = true;
-        if (this.stage) this.stage.clear(`${hex2(spellId)} did not decode on this disc.`);
+        if (this.stage) this.stage.clear(`${hex2(spellId)} could not be read from this disc.`);
         return;
       }
       /* A decoded cast is on the page - the .glb download can act on it. */
@@ -229,7 +229,7 @@
            * legaiaWebgl2Failure) before throwing. Say so here too rather than
            * leaving a blank canvas and an uncaught error on every card click. */
           this.els.now.textContent = err && err.noWebgl2
-            ? 'This browser has no WebGL2 - the summon models cannot draw.'
+            ? 'This browser has no WebGL2 - the summon models cannot be drawn.'
             : `Renderer failed: ${(err && err.message) || err}`;
           this.els.note.textContent = '';
           console.error(err);
@@ -261,7 +261,7 @@
       /* Id 0x98's module (PROT 0926) is a stub with no tick arm in retail
        * (docs/subsystems/cast-module.md): nothing would play. */
       if (NO_CAST_MODULE.has(this.currentId)) {
-        this.stage.clear('This cast has no module in the game - its slot is a stub with no tick arm, so a battle would show nothing.');
+        this.stage.clear('The game has no animation code for this spell, so a battle would show nothing.');
         return;
       }
       const target = (this.state && this.state.element === 'light') ? '0' : '3';
@@ -327,7 +327,7 @@
         const cv = document.createElement('canvas');
         cv.width = w; cv.height = h;
         cv.className = 'summon-fx-page';
-        cv.title = `cast FX texture page ${i + 1} - ${w}x${h}, 4bpp through its CLUT row`;
+        cv.title = `effect texture page ${i + 1} - ${w}x${h}, 4bpp, with its own palette`;
         const ctx = cv.getContext('2d');
         ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
         host.appendChild(cv);
@@ -382,7 +382,7 @@
       this.view.setPlaying(true);
       const dropped = clips.length - seq.length;
       const note = `${total} keyframes across ${seq.length} phase${seq.length === 1 ? '' : 's'}`
-        + (dropped > 0 ? ` (${dropped} phase${dropped === 1 ? '' : 's'} not in the timeline - play them on their own)` : '');
+        + (dropped > 0 ? ` (${dropped} phase${dropped === 1 ? '' : 's'} not included: play them separately)` : '');
       this._label('whole cast', note);
       this._markClip('all');
     }
@@ -487,7 +487,7 @@
       const mp = st.mp != null ? `, ${st.mp} MP` : '';
       this.els.now.textContent = `${name}${attack} (${st.element}${mp}) - ${what}`;
       const body = st.bespoke
-        ? 'bespoke summon body from the group\'s raw slot'
+        ? 'a model used only for this summon, from the group\'s raw slot'
         : (st.creature != null ? `battle_data creature ${st.creature}` : 'reused body');
       this.els.note.textContent = `spell ${hex2(this.currentId)}, summon.dat slot ${st.actor_slot}; ${body}; ${note}`;
     }

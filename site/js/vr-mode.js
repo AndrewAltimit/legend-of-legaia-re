@@ -243,7 +243,7 @@
       if (gen !== probeGen || settled) return;
       settled = true;
       setProbe('timeout', 'XR device check timed out - the browser exposes '
-        + 'WebXR but no runtime answered. Start SteamVR (or your headset’s '
+        + 'WebXR but got no reply from a VR runtime. Start SteamVR (or your headset’s '
         + 'OpenXR runtime), then press the VR button to re-check.');
     }, PROBE_TIMEOUT_MS);
     xr.isSessionSupported('immersive-vr').then(
@@ -435,7 +435,7 @@
         if (this.session) { this.end(); return; }
         if (probe.status === 'supported') {
           if (!this.ready) {
-            showNote('The scene is still loading - the VR button arms as soon '
+            showNote('The scene is still loading - you can use the VR button as soon '
               + 'as it is on screen.');
             return;
           }
@@ -496,7 +496,7 @@
       b.classList.remove('is-wait', 'is-unavailable');
       if (this.session) {
         b.textContent = 'Exit VR';
-        b.title = 'Leave the VR session.';
+        b.title = 'Leave VR.';
       } else if (probe.status === 'supported') {
         b.textContent = 'Enter VR';
         if (this.ready) {

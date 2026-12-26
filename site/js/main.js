@@ -379,8 +379,8 @@
     p.style.cssText = 'margin:.35rem 0';
     p.textContent =
       'Every 3D view here (asset viewer, minigames, the playable port, the '
-      + 'world overview) needs WebGL2, and this browser is not providing it. '
-      + 'This is a browser or graphics-driver condition, not a fault in the '
+      + 'world overview) needs WebGL2, and this browser does not provide it. '
+      + 'The cause is the browser or the graphics driver, and not the '
       + 'page - nothing on the site is broken, and reloading will not help '
       + 'until the browser can create a WebGL2 context again.';
     box.appendChild(p);

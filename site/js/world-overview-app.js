@@ -490,8 +490,8 @@
     if (!$mistStatus) return;
     if (!mist) {
       $mistStatus.textContent = mistSheet
-        ? 'Mist: load a kingdom in the assembled view to read its fog regions.'
-        : 'Mist: fog sheet art not read from the disc (PROT 0874 missing).';
+        ? 'Mist: open a kingdom\'s 3D scene to read its fog regions.'
+        : 'Mist: the cloud pictures could not be read from the disc (PROT 0874 missing).';
       return;
     }
     const st = mist.stats();
@@ -604,11 +604,11 @@
     ctx.fillRect(0, 0, fresh.width, fresh.height);
     ctx.fillStyle = '#888'; ctx.font = '14px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('Load a disc image above to render this kingdom\'s assembled scene.', fresh.width / 2, fresh.height / 2 - 8);
+    ctx.fillText('Load a disc image above to render this kingdom\'s scene.', fresh.width / 2, fresh.height / 2 - 8);
     ctx.fillStyle = '#666';
-    ctx.fillText('No save state required.', fresh.width / 2, fresh.height / 2 + 14);
+    ctx.fillText('You do not need a save state.', fresh.width / 2, fresh.height / 2 + 14);
     $meshLabel.textContent = `${KINGDOM_PROT[currentKingdom].cdname} - waiting for disc`;
-    $meshInfo.textContent = 'Load a disc image above to see the kingdom\'s landmark TMDs assembled in 3D.';
+    $meshInfo.textContent = 'Load a disc image above to see the kingdom\'s landmarks in 3D.';
   }
 
   /* ---------- Load disc + WASM ----------- */
@@ -629,7 +629,7 @@
       const bytes = prog
         ? await prog.read(f, `Reading ${f.name}`)
         : new Uint8Array(await f.arrayBuffer());
-      if (prog) prog.indeterminate('Initialising WASM decoder…');
+      if (prog) prog.indeterminate('Starting the decoder…');
       if (!wasmMod) {
         wasmMod = await LegaiaWasm.load();
       }
@@ -1425,8 +1425,8 @@
     const title = KINGDOM_PROT[currentKingdom].label;
     const data = minimapData[currentKingdom] || null;
     const hint = viewer
-      ? ['Open the assembled scene to plot', title]
-      : ['Load a disc image to plot', title];
+      ? ['Open the 3D scene to see the map', title]
+      : ['Load a disc image to see the map', title];
     const drawn = minimap.show(currentKingdom, title, data, hint);
     renderMinimapLegend(data, drawn.labelsDrawn);
   }
@@ -1443,8 +1443,8 @@
         const rows = [];
         const hidden = data.labels.length - labelsDrawn;
         rows.push(`<li><span class="wo-key wo-key-place"></span>named places: ${data.labels.length}` +
-          (data.hasLabels ? '' : ' (this site bundle predates the label reader)') +
-          (hidden > 0 ? ` (${hidden} unlabelled - hover it)` : '') + '</li>');
+          (data.hasLabels ? '' : ' (this version of the site cannot read the names)') +
+          (hidden > 0 ? ` (${hidden} without a label: hover over them)` : '') + '</li>');
         if (data.hasLayers) {
           rows.push(`<li title="Objects the game spawns on the map: gates, towers, bridges, rail."><span class="wo-key wo-key-object"></span>placed objects: ${objects}</li>`);
           rows.push(`<li title="Trees, mountain groups and small props."><span class="wo-key wo-key-deco"></span>decorations: ${data.stamps.length - objects}</li>`);
@@ -1457,7 +1457,7 @@
         if (scripted) omitted.push(`${scripted} script-positioned actor${scripted === 1 ? '' : 's'}`);
         if (data.suppressed) omitted.push(`${data.suppressed} script-managed stamp${data.suppressed === 1 ? '' : 's'}`);
         if (omitted.length) {
-          rows.push(`<li class="wo-key-note">not plotted, no fixed position: ${omitted.join(', ')}</li>`);
+          rows.push(`<li class="wo-key-note">not shown, no fixed position: ${omitted.join(', ')}</li>`);
         }
         $legend.innerHTML = rows.join('');
       }

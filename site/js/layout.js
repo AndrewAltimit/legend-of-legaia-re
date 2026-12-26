@@ -1492,15 +1492,15 @@ function wireDiscChip() {
       chip.classList.add('loaded');
       chip.classList.remove('empty');
       txt.textContent = meta.name;
-      chip.title = meta.name + ' is cached in this browser and feeds every page. Click to swap discs. Nothing is uploaded.';
+      chip.title = meta.name + ' is cached in this browser and used on every page. Click to change the disc. Nothing is uploaded.';
       /* The label text is hidden on a small phone, leaving only the status
          dot - so the accessible name has to be stated, not inferred. */
-      chip.setAttribute('aria-label', 'Disc loaded: ' + meta.name + '. Click to swap discs.');
+      chip.setAttribute('aria-label', 'Disc loaded: ' + meta.name + '. Click to change the disc.');
     } else {
       chip.classList.add('empty');
       chip.classList.remove('loaded');
       txt.textContent = 'Insert disc image (.bin)';
-      chip.title = 'Pick your Legend of Legaia .bin once - it is cached locally and every page reads from it. Nothing is uploaded.';
+      chip.title = 'Pick your Legend of Legaia .bin once. This browser keeps it and every page uses it. Nothing is uploaded.';
       chip.setAttribute('aria-label', 'No disc loaded. Click to insert a disc image (.bin).');
     }
     /* The home page's prominent disc slot mirrors the same state. */
@@ -1511,7 +1511,7 @@ function wireDiscChip() {
       const browse = slot.querySelector('.browse');
       if (meta && meta.name) {
         if (line) line.innerHTML = '<b>' + meta.name + '</b> is in the drive.' +
-          '<span class="sub">Cached in this browser - every page below reads from it. Nothing is uploaded.</span>';
+          '<span class="sub">It is kept in this browser and every page below uses it. Nothing is uploaded.</span>';
         if (browse) browse.textContent = 'Swap disc';
         /* Identity card (js/disc-info.js, home page only): what the cached
            image actually is - serial, region, build, PROT layout. */

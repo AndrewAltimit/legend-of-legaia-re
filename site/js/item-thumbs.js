@@ -77,7 +77,7 @@
         canvas.getContext('2d').putImageData(new ImageData(entry.pixels, entry.size, entry.size), 0, 0);
         return true;
       }
-      canvas.title = 'this piece did not assemble on its own';
+      canvas.title = 'this piece could not be shown separately';
       return false;
     }
 
