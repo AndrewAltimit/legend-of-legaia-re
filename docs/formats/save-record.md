@@ -10,16 +10,14 @@ contiguously in main RAM at `0x80084708 + slot * 0x414`:
 | 2 | `0x80084F30` | Gala |
 | 3 | `0x80085344` | Terra (New Game template's 4th roster entry; never a savable battle-party member) |
 
-The display name sits at record offset `+0x2A7` (9 bytes, NUL-padded),
-bounded by the summon-stash table at `+0x2B0`. A name may fill all nine
+The display name is at record offset `+0x2A7` (9 bytes, NUL-padded), followed by the summon-stash table at `+0x2B0`. A name may fill all nine
 bytes: the naming screen accepts up to nine glyphs (`0x801F05F8`) and
 writes the terminator after the last one, which for a nine-glyph name is
 `+0x2B0` ([`boot.md`](../subsystems/boot.md)).
 
 Slot 3's `0x414` bytes end where the fourth flag bank begins
 (`0x80085344 + 0x414 = 0x80085758`); the item bag starts further up, at
-`0x80085958`. Neither overlaps the record. The cheat database's "story-flag"
-window starts at `0x80085600`, which is slot 3 `+0x2BC` , inside Terra's
+`0x80085958`. The record does not overlap them. The "story-flag" range in the cheat database starts at `0x80085600`, which is slot 3 `+0x2BC` , inside Terra's
 record rather than the flag bank (see
 [`memory-map.md`](../reference/memory-map.md)).
 
@@ -30,8 +28,7 @@ at `block + 0x86F + n*0x414`. See
 [`docs/subsystems/save-screen.md`](../subsystems/save-screen.md)
 for the wrapper around it.
 
-All four are
-populated from the New Game template on. The present party is the member
+All four are filled from the New Game template. The current party is given by the member
 count at `0x80084594` and the roster-id list at `0x80084598` (SC `+0x454` /
 `+0x458`) - see
 [what a card load restores](../subsystems/save-screen.md#what-a-card-load-restores).
@@ -79,7 +76,7 @@ Field offsets are pinned by a fusion of three sources:
                                            ; FUN_80042558; not all bytes named)
 +0x0F4  u8[16]   ability_bits             ; OR'd into 0x80074358 by the
                                            ; stat aggregator FUN_80042558
-+0x104  u16 LE   hp_max_live              ; effective max, aggregator-rebuilt
++0x104  u16 LE   hp_max_live              ; maximum in use, computed by the aggregator
 +0x106  u16 LE   hp_curr_live             ; "Infinite HP" cheat target; walk-
                                            ; regen bumps it clamping at +0x104
 +0x108  u16 LE   mp_max_live              ; (each pair is (max, cur) - see
@@ -176,7 +173,7 @@ unaligned) and `+5` (the level).
 | 3 | `0x75` | `0x9D` |
 | 4 | `0x76` | `0x99` |
 
-Both directions run inside the stat aggregator `FUN_80042558`. Its grant scan
+The stat aggregator `FUN_80042558` does both the granting and the removing. Its grant scan
 (`0x80042714..0x80042890`) walks the eight equipment bytes and, for a granting
 item whose spell is not listed, calls `FUN_800432BC`, which inserts the spell at
 the head of the list with the slot's counter and level (`lbu` at
@@ -191,8 +188,7 @@ scan stops at `0x9D`, so those are never parked.
 
 The slot count is taken from the code, because the record does not state a size:
 both routines take the slot as an unchecked byte, and the only callers found are
-the two scans, which pass the constants `0..4`. So `+0x2B0..+0x313` is the extent
-retail touches, and the `legaia_save` accessor `summon_stash_slot()` takes the same
+the two scans, which pass the constants `0..4`. So retail uses only `+0x2B0..+0x313`, and the `legaia_save` accessor `summon_stash_slot()` takes the same
 five (`SUMMON_STASH_SLOTS`).
 
 ## The two auto command strings (`+0x1A7` / `+0x1B7`)
@@ -215,18 +211,11 @@ gauge takes the primary band, everything else the secondary one. So a combo
 recorded while the gauge was topped up is not replayed into a turn that
 cannot pay for it.
 
-The two reads are **not symmetric**, and a port that treats them as if they
-were replays the wrong string. The primary read copies `+0x1A7` when its head
-byte is non-zero and falls back to `+0x1B7` otherwise; the secondary read
-takes `+0x1B7` and zero-fills on an empty head, with no fallback to `+0x1A7`
-(the empty-head branch at `0x801DA4CC` lands on the zero-fill loop). The
-write-back has no fallback at all: one band is overwritten per call, and only
-for a live actor (`+0x14C != 0`) whose action category is the attack/arts band
-(`+0x1DE == 3`).
+The two reads have **different rules** for an empty string. Reading the first string copies `+0x1A7` if its first byte is non-zero, and `+0x1B7` otherwise; reading the second string takes `+0x1B7`. If its first byte is zero, the queue is filled with zeros and `+0x1A7` is not used (the branch at `0x801DA4CC` goes to the zero-fill loop). Writing back changes only the selected string, and only for a living actor (`+0x14C != 0`) whose action category is attack / arts (`+0x1DE == 3`).
 
 `legaia_save` exposes them as `CharacterRecord::auto_command_string` /
 `set_auto_command_string` over an `AutoCommandBand` that `for_gauge` selects,
-and `engine-core` runs both leaves from the live battle flow - see
+and `engine-core` calls both routines during a battle - see
 [battle-action-queue.md](../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
 
 <a id="the-battle-records-words"></a>
@@ -234,7 +223,7 @@ and `engine-core` runs both leaves from the live battle flow - see
 ## Battle records
 
 The records page `FUN_801ED710` prints four per-character `u32` words, capped at
-999 on screen only. Retail addresses them off the save block `0x80084140`, so
+999 on screen only. Retail computes their addresses from the save block `0x80084140`, so
 each displacement there is the record offset plus `0x5C8`. Each has its writers
 in battle code, and the port (`legaia_save::BattleRecords`) writes them where
 they do.
@@ -273,7 +262,7 @@ The mapping from cheat description to record offset is:
 | `Has all Arts` | `0x8008488D..0x8008489A` | `+0x185..+0x192` | displayed_skill_count + ids |
 | `Best Equipment` | `0x8008489E` / `0x800848A0` / `0x800848A2` | `+0x196` / `+0x198` / `+0x19A` | armor / weapon / leg gear |
 | `Activate Meta at Lv9` | `0x800848A1` | `+0x199` | ra_seru_item_id (value `0x09`, the final form; triggers the Meta grant) |
-| `Activate Terra at Lv9` / `Activate Ozma at Lv9` | `0x80084CB4` / `0x800850C9` | Noa `+0x198` / Gala `+0x199` | the Ra-Seru byte, but the values written (`0x12`, `0x1B`) are an unnamed item gap and the Ra-Seru Blade, not the final forms `0x11` / `0x19`, so neither reaches the grant scan |
+| `Activate Terra at Lv9` / `Activate Ozma at Lv9` | `0x80084CB4` / `0x800850C9` | Noa `+0x198` / Gala `+0x199` | the Ra-Seru byte, but the values written (`0x12`, `0x1B`) are an id without a name and the Ra-Seru Blade. They are not the final forms `0x11` / `0x19`, so no spell is granted |
 | `Accessory 1 Modifier` | `0x800848A3` | `+0x19B` | accessory_1_id |
 | `Max Exp` | `0x80084708` / `0x8008470A` | `+0x000` / `+0x002` | xp_cumulative (combined u32) |
 
@@ -308,7 +297,7 @@ and mirrored at `engine-battle-vm::status_effects::display_flags`.
 ### `+0x130`: displayed level
 
 The status screen reads `+0x130` as "LV" and the `Level 99` GameShark cheat sets it
-to `0x63` (99). **Boot-confirmed via the starting-level randomizer**: a New Game
+to `0x63` (99). **Confirmed by booting a disc with the starting-level option**: a New Game
 record with level-10 cumulative experience (`+0x0`), level-10 stats, and the correct
 next-level threshold (`+0x4`) but `+0x130 == 1` still displays **LV 1**, and setting
 `+0x130 = 10` makes it display **LV 10** - so the shown level is read from `+0x130`
@@ -319,9 +308,7 @@ event (the captured `engine_battle::levelup::observations::{noa,gala}_4_level_ju
 bumped it by one across a four-level grant, so it can momentarily lag the XP-derived
 level after a rare multi-level jump), but for single-level play and the new-game seed
 it equals the level. `+0x130` is not a "Magic Rank", and the adjacent `+0x131`
-is not a magic-rank byte either. `+0x131` is written once on the whole disc - the new-game seed's
-`sb $v0, 0x6f9($s0)` at `0x800561C8`, sharing its `li $v0, 0x1` with the `+0x130`
-store two instructions later - and read nowhere. A displacement sweep over
+is not a magic-rank byte either. Only one instruction on the disc writes `+0x131`, `sb $v0, 0x6f9($s0)` at `0x800561C8` in the new-game setup, with the same `li $v0, 0x1` as the `+0x130` store after it. Nothing reads it. A displacement sweep over
 `SCUS_942.54` and 80 based overlay images for any `lb`/`lbu`/`sb` at `0x131`
 (record-relative) or at `0x6f9`/`0xb0d`/`0xf21`/`0x1335` (the four slots'
 displacements off the `0x80084140` block the menu overlay addresses records
@@ -331,7 +318,7 @@ through) returns that single store, and no halfword or word access spans
 Monsters Defeated word ([below](#battle-records)). The runtime accessor
 `legaia_save::CharacterRecord::magic_rank()` reads this byte, so it is in fact the
 level byte under a legacy name, and `level()` / `set_level()` read and write the
-same byte. `+0x100` is not a level cell: it is word 3 of the ability bitfield
+same byte. `+0x100` is not a level: it is word 3 of the ability bitfield
 `+0xF4..+0x103`, which the stat aggregator `FUN_80042558` zeroes (the four
 `sw zero` at `0x800425EC..0x800425F8`, the last one `sw zero,0x100(s0)`) and rebuilds
 from equipment ([`accessory-passive-table.md`](accessory-passive-table.md)), so a
@@ -370,8 +357,7 @@ character prompt substitutes `record[+0x13D + sel]` - the `sel`-th entry of the
 list `+0x13C` counts - which is what identifies that prompt as a magic-side one
 ([`field-menu.md`](../subsystems/field-menu.md)). "Activating" the spell list
 therefore sets its length to 36 entries, and the menu then shows whatever ids
-`+0x13D..` already held. Treat `+0x13C` as a count when writing it: a value past
-the real id run displays uninitialised slots rather than granting spells.
+`+0x13D..` already held. Treat `+0x13C` as a count when writing it: with a value larger than the real number of ids, the menu shows uninitialised slots and no new spells are learned.
 
 <a id="0x161-is-the-per-spell-level-array-parallel-to-the-ids-at-0x13d"></a>
 
@@ -380,9 +366,8 @@ the real id run displays uninitialised slots rather than granting spells.
 `+0x161 + i` is the level of the spell whose id is at `+0x13D + i`, with the u32 counter at
 `+0x08 + i * 4` as the third parallel array. The insert routine `FUN_800432BC` writes all three at
 index 0 (`sb t3,0x13d(t0)` at `0x80043378`, `sb t1,0x161(t0)` at `0x8004337C`, `sw t2,0x8(t0)` at
-`0x80043380`) after shifting all three up by one, and `FUN_80042DBC` compacts all three together.
-Summons are ordinary entries of this list (ids `0x99..0xA0`), which is why the GameShark
-`All Summons Level 9` code, stamping `0x09` across `+0x161..`, raises them: it raises every listed
+`0x80043380`) after shifting all three up by one, and `FUN_80042DBC` removes an entry from all three.
+Summons are ordinary entries of this list (ids `0x99..0xA0`), so the GameShark `All Summons Level 9` code, which writes `0x09` to `+0x161..`, raises them: it raises every listed
 spell. There is no separate per-summon-id level array
 ([battle.md](../subsystems/battle.md#the-three-parallel-spell-arrays)). The `legaia_save`
 accessor `summon_levels()` reads the first 16 bytes of this array.
