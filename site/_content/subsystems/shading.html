@@ -63,7 +63,7 @@
   </figure>
   <ol class="steps">
     <li><b>Index</b><span>The GPU fetches the texel's index from the texture page.</span></li>
-    <li><b>Palette</b><span>16 halfwords at VRAM <code>((CBA &amp; 0x3F) &times; 16, CBA &gt;&gt; 6)</code>, whatever the last upload stored there.</span></li>
+    <li><b>Palette</b><span>16 halfwords at VRAM <code>((CBA &amp; 0x3F) &times; 16, CBA &gt;&gt; 6)</code>, with the contents that the last upload stored there.</span></li>
     <li><b>Transparency</b><span>A <code>0x0000</code> entry skips the texel, opaque primitive or not.</span></li>
     <li><b>Colour word</b><span>One per primitive (flat) or per corner (gouraud), baked by the artists.</span></li>
     <li><b>Depth cue</b><span><code>c + (far &minus; c) &times; IR0 / 4096</code>; unfogged field scenes use <code>IR0 = 0</code>.</span></li>

@@ -154,7 +154,7 @@
   <ul class="bullets">
     <li>With Mei's position and heading, <code>town0d_house_interior</code> / <code>town0d_house_free</code> read <code>1.000</code> on <code>npcs</code>, <code>facing</code> and <code>image</code>. The engine also reaches that position itself (<code>engine-scene-host</code>'s <code>town0d_mei_arrival_seat_disc</code>).</li>
     <li>A load past <code>garmel</code>'s cutscene hides the two members facing their spawn's <code>0</code> (<code>chapter2_garmel_pre_songi</code>'s flats <code>27</code> / <code>28</code>). Every later un-park in <code>garmel</code> is a <code>4C 51</code> seat, which writes its own heading.</li>
-    <li>The dance lesson runs over the suspended hall, which is why Noa stays on the leg's landing. The endpoint of a leg is copied only for a placement that its record head spawns off the map. One that the entry puts on the map walks there on its own (<code>bylon</code> <code>P2[14]</code>, <code>geremi</code> <code>P2[1]</code>), and copying the position would cut that walk short.</li>
+    <li>The dance lesson runs while the hall is suspended, so Noa stays where the leg ended. The endpoint of a leg is copied only for a placement that its record head spawns off the map. One that the entry puts on the map walks there on its own (<code>bylon</code> <code>P2[14]</code>, <code>geremi</code> <code>P2[1]</code>), and copying the position would cut that walk short.</li>
   </ul>
   <h4 id="placement-headings">Placement headings</h4>
     <p>The last turn of such a cutscene is copied if the card load already puts the placement on retail&rsquo;s position (<code>retail_compare::scripted_heading_seats</code>, <code>World::seed_placement_heading</code>, the image child's <code>LEGAIA_SEAT_HEADINGS</code>):</p>
@@ -351,7 +351,7 @@
     <tbody>
       <tr><td>casino</td><td><code>1.000</code></td></tr>
       <tr><td>dance hall</td><td><code>0.942</code></td></tr>
-      <tr><td><code>baka_fighter_entry_pretransition</code> (its hue rows sit out long waits)</td><td><code>1.000</code></td></tr>
+      <tr><td><code>baka_fighter_entry_pretransition</code> (its hue rows wait for long periods)</td><td><code>1.000</code></td></tr>
       <tr><td><code>rugi_field_card_boot</code> (retail)</td><td><code>1.000</code></td></tr>
     </tbody>
   </table>

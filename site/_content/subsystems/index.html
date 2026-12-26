@@ -141,7 +141,7 @@
   <p>The game shipped without symbols, so these pages name a routine by its RAM address: <a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_8002735C</code></a> is the function that starts at <code>0x8002735C</code>. The code is stored in two places.</p>
   <ul class="bullets">
     <li><strong>The main executable</strong>, <a href="../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, holds about half of the runtime and is always in memory: boot, disc reads, the asset router, two of the bytecode VMs, the audio and rendering libraries.</li>
-    <li><strong><a href="../reference/glossary.html#t-overlay">Overlays</a></strong> hold the rest. An overlay is a block of code streamed from the disc into a shared window of RAM when a mode starts. Each one is an entry of the disc's main archive, <a href="../reference/glossary.html#t-prot-dat"><code>PROT.DAT</code></a>, which is why the figure names them by PROT entry number.</li>
+    <li><strong><a href="../reference/glossary.html#t-overlay">Overlays</a></strong> hold the rest. An overlay is a block of code streamed from the disc into a shared window of RAM when a mode starts. Each one is an entry of the disc's main archive, <a href="../reference/glossary.html#t-prot-dat"><code>PROT.DAT</code></a>, so the figure names them by PROT entry number.</li>
   </ul>
   <p>The main window, slot A, holds one overlay at a time. The world map, save, shop and level-up screens are not separate overlays; they are parts of the field, menu and battle overlays.</p>
   <figure class="diagram">
@@ -536,7 +536,7 @@
     </li>
     <li><a href="browser-host.html">Browser host</a><p>What the WebAssembly bundle exports: the play runtime over the native session, the viewer pages, and how two hosts are kept in step.</p>
     </li>
-    <li><a href="gameplay-tweaks.html">Gameplay tweaks</a><p>Which disc-patcher features the engine runs itself as switches, which the port avoids by construction, and which stay disc content.</p>
+    <li><a href="gameplay-tweaks.html">Gameplay tweaks</a><p>Which disc-patcher features the engine runs itself as switches, which repair defects that cannot occur in the port, and which stay disc content.</p>
     </li>
     <li><a href="run-rules.html">Run rules</a><p>Difficulty presets, New Game+, ironman, an in-engine randomizer and Boss Rush, picked on the New Game rules screen.</p>
     </li>

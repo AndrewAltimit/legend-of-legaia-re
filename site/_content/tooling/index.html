@@ -411,7 +411,7 @@
 
 <section class="doc-section" id="quick-pipeline">
   <h2>Disc-gated tests</h2>
-  <p>Tests that read a real disc run only when <code>LEGAIA_DISC_BIN</code> is set. Without it they skip and pass, which is how CI runs. Source builds put the programs under <code>target/release/</code>.</p>
+  <p>Tests that read a real disc run only when <code>LEGAIA_DISC_BIN</code> is set. Without it they skip and pass. CI runs without it. Source builds put the programs under <code>target/release/</code>.</p>
   <div class="cli"><code>LEGAIA_DISC_BIN="/path/to/Legend of Legaia (USA).bin" cargo test --workspace</code></div>
   <div class="see-also">
     <span class="see-also-label">Reference</span>

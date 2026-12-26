@@ -151,7 +151,7 @@
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier E</a> (rodata-gap code) code hook. A record has only one drop slot, so a second drop needs new code: the battle-end reward routine jumps to an added routine after it gives the normal drop. The injected routine rolls <code>rand() % 100 &lt; chance</code> with the battle RNG, picks an id from an embedded equipment table, adds it, replays the two displaced instructions and returns. It runs once per battle.</p>
     <p>Equipment ids are recovered by <strong>name</strong>: the curated <a href="../reference/gamedata.html">gamedata</a> weapon / armor / accessory names are matched case-insensitively against the disc's own item-name table, so no Sony bytes ship.</p>
-    <p>The chance is the same for every battle and every monster, and each piece in the table is equally likely, whatever its price. The piece goes straight into the bag; the victory screen does not name it.</p>
+    <p>The chance is the same for every battle and every monster, and each piece in the table is equally likely, regardless of price. The piece goes straight into the bag; the victory screen does not name it.</p>
   </div></details>
 </section>
 
@@ -671,7 +671,7 @@
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>--shiny-seru</td><td>toggle</td><td>Arena feature: exclusive with the Super Arts list / pack, the AP override and oscillating AP; with the Delilas Challenge it is skipped with a note (the challenge keeps the space), which is why no preset turns it on. Applies to Seru captured after patching.</td></tr>
+      <tr><td>--shiny-seru</td><td>toggle</td><td>Arena feature: exclusive with the Super Arts list / pack, the AP override and oscillating AP; with the Delilas Challenge it is skipped with a note (the challenge keeps the space), so no preset turns it on. Applies to Seru captured after patching.</td></tr>
       <tr><td>--shiny-pct</td><td>percent, default 2</td><td>Per-battle chance on the frontmost capturable enemy.</td></tr>
     </tbody>
   </table>

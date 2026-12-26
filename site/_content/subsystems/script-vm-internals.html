@@ -412,7 +412,7 @@ switch (*pbVar43 &amp; 0x7f) {
   <h2>Addresses and terms</h2>
   <dl class="kv">
     <dt>Dispatcher</dt><dd><code>FUN_801DE840(buffer, pc, ctx)</code> in PROT 0897 (the field <a href="../reference/glossary.html#t-overlay">overlay</a>, entry 897 of the disc's main archive), returns the new PC. Dump <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</dd>
-    <dt>Three exits</dt><dd><strong>Advance</strong> (add the op's width), <strong>halt at PC</strong> (return the PC unchanged, so the op re-runs next frame, which is how every wait works), <strong>halt-acquire</strong> (freeze another actor by setting its halt bit and parking its resume pointer).</dd>
+    <dt>Three exits</dt><dd><strong>Advance</strong> (add the op's width), <strong>halt at PC</strong> (return the PC unchanged, so the op re-runs next frame; every wait works this way), <strong>halt-acquire</strong> (freeze another actor by setting its halt bit and parking its resume pointer).</dd>
     <dt>PC</dt><dd>A signed 16-bit halfword at <code>ctx+0x9E</code>: every relative jump is <code>(base + delta) mod 0x10000</code>, so <code>0xFFFE</code> is "back 2".</dd>
     <dt>In the port</dt><dd><code>engine-vm::field</code> (<code>step.rs</code> per opcode), <code>engine-vm::field::dispatch_leaves</code> (the pure leaf helpers), <code>legaia_scene_formats::field_disasm</code> (widths for every opcode and every <code>0x4C</code> nibble).</dd>
   </dl>

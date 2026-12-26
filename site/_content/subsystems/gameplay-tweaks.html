@@ -177,7 +177,7 @@
     <li><strong>Code hooks do not.</strong> The engine runs its own Rust ports of the routines a hook patches, so a hook&rsquo;s behaviour exists in the port only when the port implements it.</li>
   </ul>
   <figure class="diagram">
-    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A patcher feature is either a data edit or a code hook. A data edit is bytes in PROT.DAT or SCUS_942.54; the engine parses those bytes, so a patched disc plays patched in the port too: class c, patcher only. A code hook is MIPS spliced into the executable or an overlay, which the engine never runs. Either the defect the hook repairs lives in a structure the port does not have, class a, avoided by construction; or the port implements the behaviour itself, class b, an engine switch carried in GameplayTweaks, applied to WorldToggles, and pinned to retail in retail-faithful mode.">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A patcher feature is either a data edit or a code hook. A data edit is bytes in PROT.DAT or SCUS_942.54; the engine parses those bytes, so a patched disc plays patched in the port too: class c, patcher only. A code hook is MIPS spliced into the executable or an overlay, which the engine never runs. Either the defect the hook repairs lives in a structure the port does not have, class a, cannot occur in the port; or the port implements the behaviour itself, class b, an engine switch carried in GameplayTweaks, applied to WorldToggles, and pinned to retail in retail-faithful mode.">
       <defs><marker id="gt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node-accent" x="20" y="137" width="150" height="56" rx="5"/>
       <text class="dg-label" x="95" y="161">Patcher feature</text><text class="dg-sub" x="95" y="179">proved on retail</text>
@@ -191,7 +191,7 @@
       <text class="dg-label" x="660" y="64">(c) Patcher only</text><text class="dg-sub" x="660" y="82">a patched disc plays patched in the port</text>
       <path class="dg-edge" d="M410 68 L458 68" marker-end="url(#gt-arrow)"/>
       <rect class="dg-node" x="460" y="150" width="400" height="56" rx="5"/>
-      <text class="dg-label" x="660" y="174">(a) Avoided by construction</text><text class="dg-sub" x="660" y="192">the defect lives in a structure the port does not have</text>
+      <text class="dg-label" x="660" y="174">(a) Cannot occur in the port</text><text class="dg-sub" x="660" y="192">the defect lives in a structure the port does not have</text>
       <rect class="dg-node-accent" x="460" y="234" width="400" height="76" rx="5"/>
       <text class="dg-label" x="660" y="258">(b) Engine switch</text><text class="dg-sub" x="660" y="276">GameplayTweaks &#8594; WorldToggles</text>
       <text class="dg-sub" x="660" y="296">pinned to retail in retail-faithful mode</text>
@@ -206,7 +206,7 @@
   <h2>Three classes of patcher feature</h2>
   <p>Every patcher feature is in one of three classes:</p>
   <ul class="bullets">
-    <li><strong>(a) Avoided by construction.</strong> A retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.</li>
+    <li><strong>(a) Cannot occur in the port.</strong> A retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.</li>
     <li><strong>(b) Engine switch.</strong> A fix or a gameplay option that belongs in the engine. Class (b) is either <strong>carried</strong> (a switch <a href="#switches">below</a>) or <strong>open</strong> (ranked at the <a href="#open">end</a>).</li>
     <li><strong>(c) Patcher only.</strong> Disc-content randomizers, content mods and per-record edits. Their output is a disc, the engine plays it as data, and an engine switch would be a second implementation of the same edit.</li>
   </ul>

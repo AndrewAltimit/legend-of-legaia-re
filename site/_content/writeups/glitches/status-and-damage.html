@@ -301,7 +301,7 @@
   <p>Levelled <a href="../../reference/glossary.html#t-seru">Seru</a> magic (the summons the party casts) has a side effect that depends on its element: fire lowers ATK, earth lowers DEF, thunder lowers INT. There is no boss-immunity flag for these. Bosses resist them because two unrelated pieces of code interact.</p>
   <p>The first is a rule for scripted fights: lower a stat only if it is still at its original value. The code checks that by comparing the monster's live <em>base</em> stat with the number in its disc record. A successful debuff changes the base, so each debuff works once per boss fight.</p>
   <p>The second is the USA difficulty boost. When a scripted fight loads, the USA executable raises ATK, defence and INT above the record values, and writes the raised numbers into the base as well. From the first frame the base no longer equals the record, so the debuff code decides the stat was already lowered and shows <em>No effect</em>.</p>
-  <p>Speed and MP are not boosted, which is why those two side effects still work on bosses.</p>
+  <p>Speed and MP are not boosted, so those two side effects still work on bosses.</p>
   <p><b>The boost is in the USA executable only.</b> The Japanese (<code>SCPS_100.59</code>) and French (<code>SCES_019.44</code>) loaders go from the stat copy straight to the next piece of work, and both have the same base-versus-record check in the debuff code.</p>
   <p>On those discs a boss starts with base equal to record, so the first attack-down, defence-down or intelligence-down works, and a second one of the same kind is refused. The code is read in all three builds; the on-screen result on the other two discs has not been watched in a running game.</p>
   <h4>Step by step</h4>

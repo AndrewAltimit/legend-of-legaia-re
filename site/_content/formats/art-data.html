@@ -257,7 +257,7 @@
 
   <h3 id="art-anim-data">Art Anim Data</h3>
   <p>The art record's <code>anim_index</code> byte selects the animation record played when the art fires, indexing a per-character animation table. Slot <code>0</code> is always Spirit and slot <code>3</code> always Art Starter; some slots are holes. Most records reference one anim slot; a few (Hurricane Kick on Noa) use the <code>anim_extra</code> bytes to chain into a continuation slot.</p>
-  <p>The schema places <code>anim_index</code> at record offset <code>+16</code>, which is where the confirmed layout has the name field - see the <a href="#fixed-prefix">prefix note</a>. API: <code>legaia_art::art_anim_name(character, anim_index)</code>.</p>
+  <p>The schema places <code>anim_index</code> at record offset <code>+16</code>, but the confirmed layout has the name field there - see the <a href="#fixed-prefix">prefix note</a>. API: <code>legaia_art::art_anim_name(character, anim_index)</code>.</p>
   <details class="disclosure">
     <summary>Table: animation slot &rarr; art, per character</summary>
     <div class="disclosure-body">

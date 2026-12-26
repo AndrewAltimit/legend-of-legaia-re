@@ -215,7 +215,7 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
     <dt>Class 0: the rectangular 9-slice window</dt>
     <dd>It reads eight quads from <code>0x80073A00 + tileset * 0x20</code> in the order top-left, top-right, bottom-left, bottom-right, top, bottom, left, right. Tile-set 0 is the gold border: 4x4 corners and 24x4 / 4x24 edges cut from one 32x32 patch at texels <code>(160, 0)</code>.</dd>
   </dl>
-  <p>A cap pair is the last two quads of a frame set, which is why <code>0x80073A60</code> sits three tile-sets into the pool.</p>
+  <p>A cap pair is the last two quads of a frame set, so <code>0x80073A60</code> is three tile-sets into the pool.</p>
 
   <h3 id="the-status-element-badge-sheet">Status badges</h3>
   <p>Each party member's roster panel shows one status marker, chosen by a priority ladder (<a href="battle-hud-chrome.html#the-status-element">the status element</a>). The nine ids that ladder emits, <code>0x18..=0x20</code>, are 48x16 cells in a two-column block on the system-UI sheet, each with its own row-511 sub-palette. The art is a word tag:</p>

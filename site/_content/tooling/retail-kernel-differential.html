@@ -373,7 +373,7 @@ fn the_port_arctan_table_is_the_retail_one() {
     <ul class="bullets">
       <li><strong>Code the interpreter does not support.</strong> In a differential test, a <code>syscall</code>, a COP0 operation other than a register move or <code>rfe</code>, or an undefined GTE command stops the run. An arm that needs one is a <code>cannot-drive</code> scope row.</li>
       <li><strong>Whether every tag is on the kernel that was run.</strong> Coverage is counted per address, so another <code>PORT:</code> tag with the same address may be on a different Rust function.</li>
-      <li><strong>Arms the inputs never reach.</strong> A passing test proves nothing about a branch it did not take, which is what branch coverage counts.</li>
+      <li><strong>Arms the inputs never reach.</strong> A passing test proves nothing about a branch it did not take. Branch coverage counts those.</li>
       <li><strong>Writes that the test does not compare, and different calls that it replaces with the same stub.</strong> An arm can be reached and still be unchecked. The checked-arms measurement counts these, and neither figure fails a commit.</li>
       <li><strong>The exact path through a jump table.</strong> The walk cannot resolve a <code>jr</code> through a register, so in a routine with one it counts every branch from entry to epilogue.</li>
       <li><strong>The real hardware.</strong> The interpreter's GTE is checked against the hardware documentation and against the emulator's GTE, which is a second implementation of the same documentation.</li>

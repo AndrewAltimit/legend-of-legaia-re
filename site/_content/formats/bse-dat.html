@@ -203,7 +203,7 @@
   <p>Entry 888's table ends at <code>0x94C</code> (<code>4 + 297*8</code>), well before the entry does. The remaining 1,716 bytes are <strong>PsyQ <code>VagAtr</code> tone rows</strong>, the 32-byte per-tone attribute records of a VAB sound bank. They are left over from the file that occupied this part of the disc before <code>bse.dat</code> was written over its start, and are not part of the bank. They are byte-identical to a neighbouring entry's tone table at the same file offsets, and nothing in them indexes the bank above.</p>
 
   <h3 id="residue-grid">Row grid</h3>
-  <p>Every row start is <code>≡ 4 (mod 0x20)</code>, which is where a VAB laid out from file offset 4 puts its tone table: <code>0x04</code> + <code>0x20</code> header + <code>0x800</code> program table = <code>0x824</code>. The fields are at the <code>VagAtr</code> offsets:</p>
+  <p>Every row start is <code>≡ 4 (mod 0x20)</code>. A VAB laid out from file offset 4 puts its tone table at the same alignment: <code>0x04</code> + <code>0x20</code> header + <code>0x800</code> program table = <code>0x824</code>. The fields are at the <code>VagAtr</code> offsets:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Row offset</th><th><code>VagAtr</code> field</th><th>What the residue rows hold</th></tr></thead>
     <tbody>

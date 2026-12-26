@@ -124,7 +124,7 @@
       <li>the boss specials' <code>0x66</code> / <code>0x46</code> would be ally-side, so the engine would aim Mystic Circle at Cort himself, while retail's capture has <code>+0x1DD = 8</code>;</li>
       <li>Horn's <code>0x24</code> and the buffs' <code>0x04</code> would be enemy-side.</li>
     </ul>
-    <p>Horn's byte follows the rule: <code>0x24</code> is all allies, which is what the revive does (<code>horn_summon_mid_cast</code> has <code>+0x1DD = 8</code> for a party caster).</p>
+    <p>Horn's byte follows the rule: <code>0x24</code> is all allies, and the revive does affect all allies (<code>horn_summon_mid_cast</code> has <code>+0x1DD = 8</code> for a party caster).</p>
   </aside>
   <h3 id="target-pickers">Code that chooses the target</h3>
   <p>For monsters, <code>FUN_801E9FD4</code> loads the byte and branches on <code>andi 0x60</code> at <code>0x801EA5A4</code>. Its result goes to the actor's target byte <code>+0x1DD</code>:</p>

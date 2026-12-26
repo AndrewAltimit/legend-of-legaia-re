@@ -21,11 +21,11 @@
     </tbody>
   </table>
   </div>
-  <p>Arm 3's <code>0x801F7820</code> is not recovered by the static spawn scan (its <code>lui</code> / <code>addiu</code> pair is split across the arm), which is why the director names the records.</p>
+  <p>Arm 3's <code>0x801F7820</code> is not recovered by the static spawn scan (its <code>lui</code> / <code>addiu</code> pair is split across the arm), so the director names the records.</p>
 
   <h3 id="fire-rings-and-tunnel">Fire rings and tunnel</h3>
   <ul>
-    <li><p>Arm 3 makes its three calls after storing the creature's plane pair and facing and before <code>sh 0x200,0x36(s3)</code> (<code>0x801F6E48</code>), so the rings are at the height the installer gave the seat, which is the caster's height, the floor (<code>SpawnAnchor::CreatureBeforeHeight</code>).</p><p>If they were created under the floor with the creature, they would be hidden. They start flat (<code>0x801F7820</code>), rise into a wall (<code>0x801F7870</code>, height rate <code>-0x20</code>) and flare (<code>0x801F78C4</code>); the arm-4 and arm-6 shots are low and inside the walls, which is why phases 5 and 6 show an orange tunnel.</p><p>The tunnel records of arm 6 are not yet alive then: a retail capture of the cast at 18 and 58 vsyncs into arm 6 shows only the rings.</p></li>
+    <li><p>Arm 3 makes its three calls after storing the creature's plane pair and facing and before <code>sh 0x200,0x36(s3)</code> (<code>0x801F6E48</code>), so the rings are at the height the installer gave the seat, which is the caster's height, the floor (<code>SpawnAnchor::CreatureBeforeHeight</code>).</p><p>If they were created under the floor with the creature, they would be hidden. They start flat (<code>0x801F7820</code>), rise into a wall (<code>0x801F7870</code>, height rate <code>-0x20</code>) and flare (<code>0x801F78C4</code>); the arm-4 and arm-6 shots are low and inside the walls, so phases 5 and 6 show an orange tunnel.</p><p>The tunnel records of arm 6 are not yet alive then: a retail capture of the cast at 18 and 58 vsyncs into arm 6 shows only the rings.</p></li>
     <li>No module code stops the tunnel; its three programs end by themselves (<code>0x09</code> waits, a <code>0x0D</code> depth-cue fade-out, then <code>0x08</code>).</li>
   </ul>
 

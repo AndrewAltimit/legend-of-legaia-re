@@ -58,7 +58,7 @@ moves = [
     </svg>
     <figcaption>The course of the fight. In this script the phases depend on the monster's HP. The enrage depends on the round and applies on top of the current phase. The last stand stops the first blow that would kill.</figcaption>
   </figure>
-  <div class="dg-alt-narrow"><ul class="bullets"><li>100 to 50 % HP, phase 1: swing 0 three times in four, or spell <code>0x25</code> with a two-turn cooldown.</li><li>Below 50 %, phase 2: a line, attack ×1.3, and a Pyre Wisp joins. Its moves are a double swing at the member with the lowest HP, or spell <code>0x46</code>, announced a turn ahead.</li><li>From round 15, whatever the HP: the enrage, attack &times;1.25.</li><li>The first lethal blow leaves it at 1 HP.</li></ul></div>
+  <div class="dg-alt-narrow"><ul class="bullets"><li>100 to 50 % HP, phase 1: swing 0 three times in four, or spell <code>0x25</code> with a two-turn cooldown.</li><li>Below 50 %, phase 2: a line, attack ×1.3, and a Pyre Wisp joins. Its moves are a double swing at the member with the lowest HP, or spell <code>0x46</code>, announced a turn ahead.</li><li>From round 15, at any HP: the enrage, attack &times;1.25.</li><li>The first lethal blow leaves it at 1 HP.</li></ul></div>
   <p>The lines are names from the pack&rsquo;s <a href="expansion-pack-quests.html#dialogtoml"><code>dialog.toml</code></a>. A pack monster without a script keeps its base monster&rsquo;s AI, and so does one whose script lists no phases; a fight with no scripted monster does not use the script runtime.</p>
 </section>
 

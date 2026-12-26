@@ -277,7 +277,7 @@
   <p>The <a href="../reference/glossary.html">glossary</a> has the full list.</p>
   <dl class="kv terms">
     <dt>Save state</dt><dd>An emulator's snapshot of the running retail game: its RAM and its video memory (VRAM). The project keeps a library of them.</dd>
-    <dt>Kernel</dt><dd>A Rust function that contains one of the game&rsquo;s rules and nothing else, so a test can call it directly beside the retail routine it ports.</dd>
+    <dt>Kernel</dt><dd>A Rust function that contains only one of the game&rsquo;s rules, so a test can call it directly beside the retail routine it ports.</dd>
     <dt>R3000</dt><dd>The PlayStation's CPU. The interpreter executes retail's machine code directly.</dd>
     <dt>Vsync</dt><dd>One refresh of the display. Recordings take one row per vsync.</dd>
     <dt>libsnd, SPU</dt><dd>Sony's sound library, which the game links, and the PlayStation's sound chip.</dd>

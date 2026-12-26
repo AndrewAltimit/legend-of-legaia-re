@@ -987,7 +987,7 @@
     <summary><a id="fishing-cadence-recogniser"></a><h3 id="cadence-recogniser">Cadence recogniser</h3><p class="knob-what"><code>FUN_801D3DB4</code> compares the ring of recent presses with the templates.</p></summary>
     <div class="knob-body">
   <p>It differed from the port in four ways. It skips one slot that does not match between two steps, uses the template's window as a budget over visited slots, matches within nine frames rather than ten, and does not write the last-button latch on a match.</p>
-  <p>In the waiting arm of <code>FUN_801D26CC</code> (<code>0x801D3198..0x801D382C</code>) the recogniser is called only from inside the band body, so its ring does not change while the band is held. The port ran it every frame. The strike draw is taken every frame, held or not, and with a short line the countdown continues below zero.</p>
+  <p>In the waiting arm of <code>FUN_801D26CC</code> (<code>0x801D3198..0x801D382C</code>) the recogniser is called only from inside the band body, so its ring does not change while the band is held. The port ran it every frame. The strike draw is taken every frame, whether or not the band is held, and with a short line the countdown continues below zero.</p>
     </div>
   </details>
   <details class="knob">

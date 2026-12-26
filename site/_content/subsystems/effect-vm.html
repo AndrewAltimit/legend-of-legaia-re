@@ -440,7 +440,7 @@
   <ul class="bullets">
     <li><strong>In battle the walker runs at the start of drawing</strong>, as in retail&rsquo;s draw tick. It runs after the frame driver&rsquo;s discarded <code>rand()</code> word and the draws of the state machines and the module, and before the puffs of the burning bodies. If it ran at the start of the tick, its mirror draws would be taken too early. A watch on the seed word in Viguro&rsquo;s film shows the order driver, ribbons, the walker&rsquo;s mirrors, then the puffs.</li>
     <li><strong>Two differences in the port</strong> have no visible effect. The read past the end of an animation is skipped, and a master field that retail never writes is reused as an age counter for render fades.</li>
-    <li><strong>Debug spawns</strong> (the <code>F5</code> key in <code>play-window</code>) live outside the pool, so the walker never sees them.</li>
+    <li><strong>Debug spawns</strong> (the <code>F5</code> key in <code>play-window</code>) live outside the pool, so the walker does not process them.</li>
     <li><strong>A faint effect is usually faint in retail too</strong> (see <a href="#render">drawing</a>). Differencing two frames with the billboard draw suppressed (<code>LEGAIA_DIAG_NOFX=1</code>) shows that the sprites are drawn; <code>LEGAIA_DIAG_FX=1</code> logs each live sprite&rsquo;s position, size, page, CLUT and VRAM residency.</li>
   </ul>
 </section>

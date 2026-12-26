@@ -931,7 +931,7 @@
     <summary><h3 id="camera-relative-rotation">Camera-relative rotation</h3><p class="knob-what"><code>FUN_8001CF50</code> builds its axis factors from the truncated sine LUT (<code>FUN_800461A4</code> / <code>FUN_8004629C</code> / <code>FUN_8004638C</code>) and post-multiplies through MVMVA.</p></summary>
     <div class="knob-body">
   <p>The port built them from rounded <code>f32</code> trigonometry, which misses the LUT on three angles in four; the composed rotation was off on three cases in four, by up to four units of 4.12. <code>camera_view_rotation</code> quantises the hosts' radians back to the 12-bit angle and builds from the LUT (<code>GteMat3::rot_x_psx</code> and its siblings), and matches.</p>
-  <p>The routine's <code>0x400</code> arm leaves the node at the base block times its <code>+0x14</code>, which is where <code>camera_relative_part</code> puts it under any host camera.</p>
+  <p>The routine's <code>0x400</code> arm leaves the node at the base block times its <code>+0x14</code>. <code>camera_relative_part</code> puts it at the same place under any host camera.</p>
     </div>
   </details>
   <details class="knob">

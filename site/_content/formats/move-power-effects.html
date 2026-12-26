@@ -25,7 +25,7 @@
   </table></div>
   <ul class="bullets">
     <li>No retail flight list has a byte in <code>0x64..=0x7F</code>. The only flash is in record 3's landing list (<code>0x28, 0x64, 0x9D</code>).</li>
-    <li>The ribbon code reads all four bytes, whatever their order, so a list of four <code>0xFF</code> (records <code>0x11</code>, <code>0x18</code>, <code>0x1F</code>, <code>0x28</code>) draws four ribbons a frame, from caster to target.</li>
+    <li>The ribbon code reads all four bytes in any order, so a list of four <code>0xFF</code> (records <code>0x11</code>, <code>0x18</code>, <code>0x1F</code>, <code>0x28</code>) draws four ribbons a frame, from caster to target.</li>
     <li>Ids <code>0x0A</code>, <code>0x2D</code> and <code>0x2E</code> also store the effect's handle in <code>ctx+0x1028</code> and set the per-frame movement at <code>ctx+0x1184</code>, so the effect follows the actor.</li>
     <li>On the 2D path, <code>FUN_801DFDF8</code> treats two ids specially: pack1 <code>0x04</code> → <code>0x801F5D90</code> and <code>0x13</code> → <code>0x801F5CF8</code>. These are move-VM programs that trigger a burst, not pack1 scripts.</li>
   </ul>

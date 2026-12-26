@@ -157,7 +157,7 @@
   <ul class="bullets">
     <li>a known template word (<code>8004da00</code> &rarr; exactly one hit at SCUS <code>0x800767FC</code>, classified <code>template-field</code>; <code>--expect-scus</code> reports this as a pass/fail exit status);</li>
     <li>a known call target (<code>800195a8</code> &rarr; <code>jal</code> sites across SCUS and five overlays, no word hits);</li>
-    <li>a known branch target (<code>80051308</code> &rarr; one <code>BR</code> site and nothing else);</li>
+    <li>a known branch target (<code>80051308</code> &rarr; only one <code>BR</code> site);</li>
     <li>a known dispatch table (<code>--range</code> over the menu overlay's sub-screen pointer array at <code>0x801E4F40</code> finds the one place that builds its address).</li>
   </ul>
 </section>

@@ -164,7 +164,7 @@
     <dt id="t-dump">Dump</dt><dd>Code or memory written out to a file for reading.
       <ul>
         <li>A <strong>function dump</strong> is the text file a Ghidra script writes for one retail function: its size, its disassembly and Ghidra's decompiled C. Dumps are stored in <code>ghidra/scripts/funcs/</code>, named <code>&lt;addr&gt;.txt</code> for the executable and <code>overlay_&lt;label&gt;_&lt;addr&gt;.txt</code> for an overlay. They derive from the game's code, so they are never committed, and pages cite them by path. <a href="../tooling/ghidra.html">More</a></li>
-        <li id="t-ram-dump">A <strong>RAM dump</strong> is the emulated console's memory saved to a file, which is how a loaded overlay is captured. <a href="../tooling/overlay-capture.html">More</a></li>
+        <li id="t-ram-dump">A <strong>RAM dump</strong> is the emulated console's memory saved to a file. A loaded overlay is captured this way. <a href="../tooling/overlay-capture.html">More</a></li>
       </ul></dd>
     <dt id="t-corpus">Corpus</dt><dd>A complete collection that something is measured against. The retail-compare corpus is every catalogued scenario whose save state is in the library, each one a state the engine is scored on; the dump corpus is the set of Ghidra function dumps under <code>ghidra/scripts/funcs/</code>. <a href="../tooling/retail-compare.html#corpus">More</a></dd>
     <dt id="t-sidecar">Sidecar</dt><dd>A per-scene file the field loader stages beside the scene's main bundle: the map (<code>.MAP</code>), the walk-on trigger table (<code>.PCH</code>) and <code>efect.dat</code>. <a href="../subsystems/asset-loader.html">More</a></dd>
@@ -206,7 +206,7 @@
     <dt id="t-arena">Arena, rodata gap, annex</dt><dd>The spare space the patcher hosts new code and data in. None of it is read by the retail game.
       <ul>
         <li id="t-rodata-gap">The <strong>rodata gap</strong> is 1024 bytes of preserved padding in the executable's read-only data, at <code>0x8007AB38</code>.</li>
-        <li>The <strong>arena</strong> is four small regions of the executable, 652 bytes together. Each is zero on the disc, stays zero across battle states, lies outside every known table, and was never read under a <a href="#t-read-watchpoint">read-watchpoint</a> on a live battle, which is what <em>verified-dead</em> means. The space is small, so the larger features that need it cannot be combined. <a href="../tooling/randomizer-code-hooks.html#arena">More</a></li>
+        <li>The <strong>arena</strong> is four small regions of the executable, 652 bytes together. <em>Verified-dead</em> means that the region is zero on the disc, stays zero across battle states, lies outside every known table, and was never read under a <a href="#t-read-watchpoint">read-watchpoint</a> on a live battle. The space is small, so the larger features that need it cannot be combined. <a href="../tooling/randomizer-code-hooks.html#arena">More</a></li>
         <li id="t-annex">The <strong>annex</strong> is <code>DMY.DAT</code>, an 18,000-sector file at the end of the disc that no retail code path loads. The patcher stores data there that does not fit in its normal place. <a href="../formats/battle-data-pack-items.html#parking-the-records-in-dmydat">More</a></li>
       </ul>
       <p>An unrelated use: the Muscle Dome's fighting ring is also called the arena.</p></dd>

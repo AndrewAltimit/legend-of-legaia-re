@@ -391,7 +391,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
     <p>The <code>super_queue_replace_*</code> captures are that pass: yaw <code>3205</code> walking to <code>4062</code>, the <code>0x800</code> rung's endpoint. Walked back both passes along the seed's table, the eye was at depth <code>1965</code>, closer than any pose in the seed's ease. One pass back it is at <code>2457</code>, and the frames score higher.</p>
 
   <h3 id="img-drive-walk-entry">Walks that began inside the display lag</h3>
-    <p>The walk-in bodies store the yaw counter's <code>0x200</code> rung on arm 0 and frame case 6 there on a style arm 0 rolls (<code>ctx[+0xD] = rand() % 4</code>); every later <code>0x70</code> pass stores <code>1</code> and frames half a turn round. If a capture's counter is within one step of <code>0x200</code>, the capture is one pass past arm 0, and its frame on screen was drawn on the band entry's table. The walk back undoes the RAM's pass correctly. It then continues along the half-turned table, although arm 0's table may have framed the other side.</p>
+    <p>The walk-in bodies store the yaw counter's <code>0x200</code> rung on arm 0 and frame case 6 there on a style arm 0 rolls (<code>ctx[+0xD] = rand() % 4</code>); every later <code>0x70</code> pass stores <code>1</code> and frames from the opposite side. If a capture's counter is within one step of <code>0x200</code>, the capture is one pass past arm 0, and its frame on screen was drawn on the band entry's table. The walk back undoes the RAM's pass correctly. It then continues along the half-turned table, although arm 0's table may have framed the other side.</p>
   <details class="disclosure">
     <summary>Measured on <code>tunnelc_xain_pre_bloody_horns</code></summary>
     <div class="disclosure-body">
@@ -436,7 +436,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <h3 id="casters-and-targets">Casters and targets</h3>
   <a id="a-casters-heading-on-a-cast-on-itself"></a>
   <h4 id="caster-heading-on-a-self-targeted-cast">Caster heading on a self-targeted cast</h4>
-    <p>The cast begin skips its facing store for a self target (<code>beq v0,t2</code> at <code>0x801E4350</code>). A monster that casts on itself keeps the heading that its last turn left, and its module frames from it. The seed puts the caster on the capture's heading (<code>RetailBattle::seeded_facing</code>). Example: <code>battle_nilboa_neo_grude_power_up_mid_cast</code> has heading <code>0</code> on the Power Up shot's yaw <code>0x800 - facing</code>, where the replay's heading is <code>2048</code> and the shot is half a turn round.</p>
+    <p>The cast begin skips its facing store for a self target (<code>beq v0,t2</code> at <code>0x801E4350</code>). A monster that casts on itself keeps the heading that its last turn left, and its module frames from it. The seed puts the caster on the capture's heading (<code>RetailBattle::seeded_facing</code>). Example: <code>battle_nilboa_neo_grude_power_up_mid_cast</code> has heading <code>0</code> on the Power Up shot's yaw <code>0x800 - facing</code>, where the replay's heading is <code>2048</code> and the shot is from the opposite side.</p>
   <details class="disclosure">
     <summary>In detail: Target heading during a cast; Caster position during a cast</summary>
     <div class="disclosure-body">

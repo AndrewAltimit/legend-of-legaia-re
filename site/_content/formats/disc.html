@@ -98,7 +98,7 @@
   <ul class="bullets">
     <li><code>RawDisc::read_sector(lba)</code> returns only the 2048-byte user-data slice.</li>
     <li><code>read_user_data(lba, count, buf)</code> reads a contiguous run of sectors the same way.</li>
-    <li><code>read_raw_sector(lba)</code> returns all 2352 bytes, which is what the XA demuxer needs.</li>
+    <li><code>read_raw_sector(lba)</code> returns all 2352 bytes, as the XA demuxer needs.</li>
   </ul>
 <pre><code>const SECTOR_SIZE: usize = 2352;
 const USER_DATA_OFFSET: usize = 24;

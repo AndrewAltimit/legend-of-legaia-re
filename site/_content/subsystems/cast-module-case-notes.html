@@ -60,7 +60,7 @@
   <p>Kemaro's dive arm fades the wash out only during the last eighth of its countdown, so retail plays the dive over the full blue wash. The decoder that reads the modules' presentation calls includes this test. Without it, the wash disappears a few frames into the arm and the sky is dark and warm where retail's is lavender.</p>
 
   <h3>Ozma</h3>
-  <p>The first frame after the subtractive wash ends is cleared, which is how Ozma&rsquo;s arm 25 rays fade on black. The port&rsquo;s native target keeps its frame during such arms by reading <a href="renderer-port.html#frame-persist">a ring of presented frames</a> two battle frames back. A target that clears every frame does not draw the wash, because it would only darken the current frame.</p>
+  <p>The first frame after the subtractive wash ends is cleared, so Ozma&rsquo;s arm 25 rays fade on black. The port&rsquo;s native target keeps its frame during such arms by reading <a href="renderer-port.html#frame-persist">a ring of presented frames</a> two battle frames back. A target that clears every frame does not draw the wash, because it would only darken the current frame.</p>
 
   <h3>Thunder Storm</h3>
   <p>Gilium's Thunder Storm enters arm 4 through <code>bne v0,zero,0x801F7048</code> with <code>lui a0,0x20</code> in the delay slot. The arm then ORs <code>0x2020</code> into <code>a0</code>, which gives the wash colour <code>0x202020</code>. The first half of the colour is therefore set outside the arm. With the correct colour, the ribbons of successive passes add up to the white cloud seen in retail, and the arm scores <code>.84</code> on the three Gilium films, against <code>.58</code> when each frame was cleared.</p>

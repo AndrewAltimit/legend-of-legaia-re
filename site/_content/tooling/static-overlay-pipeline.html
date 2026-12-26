@@ -200,7 +200,7 @@
   <ul class="bullets">
     <li><strong>An overlay image is one entry.</strong> <code>Archive::read_entry</code> returns <code>[entry start, next entry start)</code> (see <a href="../formats/prot.html">prot</a>), so an extracted image ends where the overlay ends.</li>
     <li><strong>The method works only for clean copies.</strong> If an overlay's on-disc bytes do not match the image in RAM, it is relocated or built at run time. Mark it <code>ineligible</code> and use a dynamic capture.</li>
-    <li><strong>The fingerprint covers the whole entry and nothing else.</strong> It changes if and only if the entry's own bytes change. Sector padding only adds some harmless noise to the disassembly.</li>
+    <li><strong>The fingerprint covers exactly the whole entry.</strong> It changes if and only if the entry's own bytes change. Sector padding only adds some harmless noise to the disassembly.</li>
   </ul>
   <p class="hint">Some older function dumps and (entry, offset) coordinates come from an image that was read past the end of its entry. They can show a real routine at a wrong address. Work out the address again from the entry and do not rely on the printed VA (<a href="../formats/prot.html">PROT.DAT</a>).</p>
 </section>

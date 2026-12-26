@@ -169,7 +169,7 @@
 <h4>The port</h4>
 <p>The <a href="../../reference/glossary.html#t-port">port</a> (this project's Rust engine) draws Ultimate Rave on the same literal X = 100, so the caption stays where <a href="../../reference/glossary.html#t-retail">retail</a> (the shipped game) puts it. The rule it follows for every summon caption is under <a href="#port-captions">what the port draws</a> in the next section.</p>
 <h4>Verifying it</h4>
-<p>Break on <code>0x801F751C</code> during a Lippian Flute cast (it only runs on the failed roll): <code>a2 = 0x801F69D8</code>, <code>a3 = 0x64</code>. Or log <code>a2</code> / <code>a3</code> at <code>0x8003541C</code> for the whole cast: three hits with X = 126, 119 and 100, which is what the injected cast logged. Changing the halfword at <code>0x801F7508</code> from <code>0x0064</code> to <code>0x0079</code> before that phase runs centres the caption.</p>
+<p>Break on <code>0x801F751C</code> during a Lippian Flute cast (it only runs on the failed roll): <code>a2 = 0x801F69D8</code>, <code>a3 = 0x64</code>. Or log <code>a2</code> / <code>a3</code> at <code>0x8003541C</code> for the whole cast: the injected cast logged three hits, with X = 126, 119 and 100. Changing the halfword at <code>0x801F7508</code> from <code>0x0064</code> to <code>0x0079</code> before that phase runs centres the caption.</p>
 <p>On the Japanese disc the equivalent check is a breakpoint on the register call after <code>0x801FA900</code>; that build was read, not run.</p>
 </div>
 </details>

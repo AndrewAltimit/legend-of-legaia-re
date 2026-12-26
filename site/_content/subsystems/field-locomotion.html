@@ -204,7 +204,7 @@
   <ul class="bullets">
     <li>The two nibbles are read with different coordinates. The collision probe maps world to sub-cell with a bias (Z floored then +2, X rounded up then &minus;1), which moves the half-tile-centred player onto the forward tile. The floor sampler uses plain indexing. Reading the whole byte as a wall mask would make every raised tile a wall.</li>
     <li>The grid wraps. The row and the column are masked to 7 bits, so a Z past the last row reads a real row.</li>
-    <li>Other actors block too. Before the wall probes, three wider probes test them: a static prop blocks within &plusmn;80 units of its footprint, and a moving NPC within &plusmn;40 of its live position. A hit links the pair, which is how a door's touch script starts on contact.</li>
+    <li>Other actors block too. Before the wall probes, three wider probes test them: a static prop blocks within &plusmn;80 units of its footprint, and a moving NPC within &plusmn;40 of its live position. A hit links the pair, and a door's touch script starts on that contact.</li>
     <li>Every placed actor counts unless its script sets the pass-through bit (<code>31 00</code>), or unless it is culled. The visibility cull is recomputed every tick, so an actor outside its region box or the camera&rsquo;s tile window does not block.</li>
     <li>A script can set the pass-through bit on another object with <code>B1 &lt;object&gt; 00</code>, for example to open a door from a switch.</li>
     <li>Story progress can be gated by walls alone. Scripts change the grid, and some passages stay closed only because their tiles are still marked as wall.</li>

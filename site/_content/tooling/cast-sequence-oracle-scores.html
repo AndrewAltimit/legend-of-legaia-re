@@ -29,7 +29,7 @@
       <text x="669" y="96" class="dg-edge-label" text-anchor="middle">the rest</text>
       <rect x="20" y="120" width="820" height="62" rx="4" class="dg-group"/>
       <text x="430" y="146" class="dg-label">score = 2 &times; matched / (retail cues + engine cues)</text>
-      <text x="430" y="166" class="dg-sub">a separate id score compares the two multisets of ids, whatever the time</text>
+      <text x="430" y="166" class="dg-sub">a separate id score compares the two multisets of ids and ignores the times</text>
     </svg>
     <figcaption>A retail cue is converted to engine time in the same way as a frame: its segment, and the same offset into the aligned engine segment. The tolerance is a command-line option.</figcaption>
   </figure>
@@ -38,7 +38,7 @@
     <li><b>Matched</b><span>the nearest unmatched engine cue of the same id within 6 ticks</span></li>
     <li><b>Timing miss</b><span>a second pass: the same id within 120 ticks</span></li>
     <li><b>Missing or extra</b><span>what is left on one side only</span></li>
-    <li><b>Score</b><span>2 &times; matched / (retail cues + engine cues); a separate id score compares the two multisets of ids, whatever the time</span></li>
+    <li><b>Score</b><span>2 &times; matched / (retail cues + engine cues); a separate id score compares the two multisets of ids and ignores the times</span></li>
   </ol>
   <p>To find the source of a missing cue, use the second probe mode. It sets breakpoints on the routines that create cues, the battle router and the dispatcher, and logs the caller of each.</p>
   <h3 id="sound-blind-spot">Limit of the sampler</h3>
