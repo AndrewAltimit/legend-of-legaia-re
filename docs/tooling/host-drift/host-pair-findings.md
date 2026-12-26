@@ -117,7 +117,7 @@ differed.
 | Placed actors are drawn in one mode only | The window uploads and draws the MAN's placed actors on the overworld too, culled by the ground's window (`ground_view_cells_under`) |
 | World state is written by one host's draw code | The battle mesh build's NPC bindings and summon placement are session steps (`battle_stage`) |
 | A body's pieces use float positions | A shattering battle body's shards are placed by the object's own registers (`shatter_corners_placed`), as a whole body's corners are |
-| The party figure is hidden on one host only | For the overworld's party figure under a cutscene timeline, both hosts call `World::overworld_hides_lead` |
+| The party figure is hidden on one host only | During an overworld cutscene both hosts draw the party figure unless the script hides it (`World::player_hidden`) |
 | Data tables are installed on one kind of entry only | The equipment records, the steal table and the joining members' records install on an overworld entry too (`enter_world_map_live`) |
 | A Y-up matrix is applied to a Y-down point | The party readout and passive badges project through `y_down_vp` |
 | A control actor draws a scene mesh on one host | The MAN loader places its submode driver and scene actor at the top of the pool before the pre-bind of slot `K` to scene TMD `K`. On a pack past 62 TMDs both therefore got a scene mesh, and the window drew it at the origin: `town01`'s palisade under `P2[4]`'s opening shot (`34%` of the picture). The pre-bind now leaves such a slot unbound (`init_scene_animations`), and a handler actor draws only a model that a spawn gave it (`World::actor_slot_drawn`); the page never drew either |
