@@ -36,6 +36,7 @@ pub mod quest_challenge;
 pub mod quest_save;
 pub mod save_compat;
 pub mod spells;
+pub mod stage_walls;
 pub mod toast;
 
 use std::sync::Arc;
@@ -59,6 +60,9 @@ pub struct ExpansionState {
     /// The game-mode seat while a mode screen owns the frame
     /// (`SceneMode::Expansion`).
     pub mode_seat: Option<Box<modes::PackModeSeat>>,
+    /// The kinds of game whose rules have been shown since the pack was
+    /// loaded ([`modes::PackModeSeat::briefing`]).
+    pub briefed: Vec<legaia_engine_modes::active::ModeKind>,
     /// A party night played alone, while one runs (its rounds play on
     /// [`Self::mode_seat`]).
     pub party: Option<Box<party::LocalNight>>,

@@ -294,6 +294,11 @@ impl Board<'_> {
 }
 
 impl DuelSession {
+    /// The duel's setup.
+    pub fn config(&self) -> &DuelConfig {
+        &self.cfg
+    }
+
     /// Hand `seat` to `kind` from the next tick on: a networked table
     /// seats its players as humans and gives a dropped player's seat to the
     /// AI. Out-of-range seats are ignored.

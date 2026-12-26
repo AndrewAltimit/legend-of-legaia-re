@@ -14,6 +14,8 @@ use legaia_engine_system::pad::PadButton;
 
 fn field_world() -> World {
     let mut w = World::new();
+    // The rules card is `the_rules_stand_before_the_first_game_of_a_kind`'s.
+    w.expansion.briefed = ModeKind::ALL.to_vec();
     w.mode = SceneMode::Field;
     w.minigames.casino_coins = 1000;
     w

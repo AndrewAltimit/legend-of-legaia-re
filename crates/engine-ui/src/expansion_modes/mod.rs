@@ -278,6 +278,8 @@ pub enum ModeScreen<'a> {
         /// Recent event lines, newest last.
         log: &'a [String],
         quit_prompt: bool,
+        /// The rules are up before the first frame of play.
+        briefing: bool,
     },
     /// A golf round or race played in the world on its pack map: the field
     /// draws under it, so this is only the HUD - the hole and scorecard or
@@ -287,6 +289,8 @@ pub enum ModeScreen<'a> {
         mode: &'a ActiveMode,
         log: &'a [String],
         quit_prompt: bool,
+        /// The rules are up before the first frame of play.
+        briefing: bool,
         /// The stage's banner ("Birdie!", "Lap 2", the countdown).
         banner: Option<&'a str>,
         /// A duel table's reaction shot is up: the HUD steps aside.
@@ -363,6 +367,7 @@ pub fn seat_screen(seat: &PackModeSeat) -> ModeScreen<'_> {
                 mode,
                 log: &seat.log,
                 quit_prompt: *quit_prompt,
+                briefing: seat.briefing,
                 banner: seat.stage_frame.as_ref().and_then(|f| f.banner.as_deref()),
                 outro: seat
                     .stage_frame
@@ -375,6 +380,7 @@ pub fn seat_screen(seat: &PackModeSeat) -> ModeScreen<'_> {
             mode,
             log: &seat.log,
             quit_prompt: *quit_prompt,
+            briefing: seat.briefing,
         },
         ModeStage::Results {
             name,
@@ -464,6 +470,7 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
             mode,
             log,
             quit_prompt,
+            briefing,
             banner,
             outro,
         } => {
@@ -483,14 +490,7 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
                     stage_banner_at(&mut c, text, (top_band + 4).max(STAGE_BANNER_Y))
                 }
             }
-            if quit_prompt {
-                modal(
-                    &mut c,
-                    "Leave this game?",
-                    &["Nothing is won by leaving early."],
-                    "Cross: leave    Circle: keep playing",
-                );
-            }
+            rules_card(&mut c, mode, briefing, quit_prompt);
         }
         ModeScreen::Picker {
             heading,
@@ -502,6 +502,7 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
             mode,
             log,
             quit_prompt,
+            briefing,
         } => {
             header(&mut c, &mode.name, mode.kind().label());
             match mode.view() {
@@ -511,14 +512,7 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
                 ModeView::Race(v) => race::draw(&mut c, mode, &v, log),
                 ModeView::PropHunt(v) => hunt::draw(&mut c, mode, &v, log),
             }
-            if quit_prompt {
-                modal(
-                    &mut c,
-                    "Leave this game?",
-                    &["Nothing is won by leaving early."],
-                    "Cross: leave    Circle: keep playing",
-                );
-            }
+            rules_card(&mut c, mode, briefing, quit_prompt);
         }
         ModeScreen::Results {
             over_world: true,
@@ -554,13 +548,20 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
     c
 }
 
+/// The room a label needs in the dialog font, stage pixels: a little over
+/// its average advance. For sizing a box by its words; the text layer still
+/// measures and cuts what does not fit.
+pub(crate) fn text_room(text: &str) -> i32 {
+    text.chars().count() as i32 * 7
+}
+
 /// The title bar: the instance name and the mode kind.
 pub(crate) fn header(c: &mut Canvas, name: &str, kind: &str) {
     c.rect(0, 0, STAGE_W, 16, ink::BAR);
     c.rect(0, 16, STAGE_W, 1, ink::PANEL_EDGE);
-    // The kind's box first: a mode kind is a short word, the name takes
-    // the rest of the bar.
-    let kind_w = 90;
+    // The right side's box first (a mode kind, or a screen's gold and
+    // count), as wide as its words; the name takes the rest of the bar.
+    let kind_w = text_room(kind).clamp(90, 190);
     c.text_in(
         name,
         6,
@@ -663,15 +664,45 @@ pub(crate) fn log_box(c: &mut Canvas, x: i32, y: i32, w: i32, lines: usize, log:
     }
 }
 
+/// The rules over the game: before the first frame of play (`briefing`),
+/// and with the way out while it is paused (`paused`).
+fn rules_card(c: &mut Canvas, mode: &ActiveMode, briefing: bool, paused: bool) {
+    if !briefing && !paused {
+        return;
+    }
+    let mut body: Vec<String> = (mode.rules().iter())
+        .map(|l| crate::prompt_words::prompt_words(l))
+        .collect();
+    let hint = if briefing {
+        body.push(crate::prompt_words::prompt_words(
+            "Start: pause, read this again, or leave.",
+        ));
+        "Cross: play"
+    } else {
+        body.push("Nothing is won by leaving early.".into());
+        "Cross: leave    Circle: keep playing"
+    };
+    let body: Vec<&str> = body.iter().map(String::as_str).collect();
+    let title = if briefing {
+        format!("How to play: {}", mode.kind().label())
+    } else {
+        "Paused - leave this game?".to_string()
+    };
+    modal(c, &title, &body, hint);
+}
+
 /// A centred dialog over a shade.
 pub(crate) fn modal(c: &mut Canvas, title: &str, body: &[&str], hint: &str) {
     c.rect(0, 0, STAGE_W, STAGE_H, ink::SHADE);
     let h = 34 + body.len() as i32 * LINE + LINE;
-    let (w, x) = (260, (STAGE_W - 260) / 2);
+    let (w, x) = (304, (STAGE_W - 304) / 2);
     let y = (STAGE_H - h) / 2;
     // Text draws over every panel, so what the box covers goes.
     c.labels.retain(|l| {
-        let (left, right) = l.span().unwrap_or((l.x, l.x + 1));
+        let (left, right) = l.span().unwrap_or(match l.align {
+            Align::Right => (l.x - 1, l.x),
+            _ => (l.x, l.x + 1),
+        });
         l.y + LINE <= y || l.y >= y + h || right <= x || left >= x + w
     });
     c.panel(x, y, w, h, ink::PANEL, ink::HIGHLIGHT);
@@ -787,12 +818,14 @@ fn results(
 ) {
     header(c, name, kind.label());
     let (x, w) = (40, 240);
-    let title = if !completed {
-        "Left early"
-    } else if rows.iter().any(|p| p.seat == me && p.place == 1) {
-        "You win!"
-    } else {
-        "Game over"
+    let mine = rows.iter().find(|p| p.seat == me).map(|p| p.place);
+    let title = match mine {
+        _ if !completed => "Left early".to_string(),
+        Some(1) if rows.iter().filter(|p| p.place == 1).count() > 1 => "A draw".to_string(),
+        Some(1) => "You win!".to_string(),
+        Some(2) if rows.len() == 2 => "You lose".to_string(),
+        Some(p) => format!("You came {}", place_label(p)),
+        None => "Game over".to_string(),
     };
     c.text_centre(title, STAGE_W / 2, 26, pen::GOLD);
     let y0 = 46;
@@ -828,7 +861,12 @@ fn results(
     }
     let gy = y0 + h + 10;
     if granted.is_empty() {
-        c.text_centre("Nothing won", STAGE_W / 2, gy, pen::DIM);
+        let line = if completed && mine == Some(1) {
+            "No prize in this game."
+        } else {
+            "Nothing won"
+        };
+        c.text_centre(line, STAGE_W / 2, gy, pen::DIM);
     } else {
         c.text_centre("Won", STAGE_W / 2, gy, pen::GOLD);
         for (i, g) in granted.iter().enumerate() {

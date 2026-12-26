@@ -16,6 +16,7 @@ fn strings(mode: &ActiveMode, quit: bool) -> Vec<String> {
         mode,
         log: &["Hand 1".to_string()],
         quit_prompt: quit,
+        briefing: false,
     })
 }
 
@@ -104,6 +105,7 @@ fn poker_table_shows_the_menu_board_and_seats() {
         mode: &m,
         log: &[],
         quit_prompt: false,
+        briefing: false,
     });
     on_stage(&prims);
     // Two hole cards and five board slots at least.
@@ -117,14 +119,12 @@ fn duel_board_shows_both_hands_and_the_score() {
     for needle in ["You", "Rival", "5"] {
         assert!(has(&s, needle), "`{needle}` missing from {s:?}");
     }
-    assert!(
-        has(&s, "Choose a card") || has(&s, "Rival is thinking"),
-        "{s:?}"
-    );
+    assert!(has(&s, "Choose a card") || has(&s, "Rival's turn"), "{s:?}");
     let prims = mode_screen_prims(&ModeScreen::Playing {
         mode: &m,
         log: &[],
         quit_prompt: false,
+        briefing: false,
     });
     on_stage(&prims);
     // Every hand card is a face from the duel's card page.
@@ -149,6 +149,7 @@ fn golf_course_draws_its_tiles_and_scorecard() {
         mode: &m,
         log: &[],
         quit_prompt: false,
+        briefing: false,
     });
     on_stage(&prims);
     // The first hole is 12 x 3 tiles: every tile is a rect.
@@ -170,7 +171,37 @@ fn race_and_hunt_draw_their_debug_views() {
             mode: m,
             log: &[],
             quit_prompt: false,
+            briefing: false,
         }));
+    }
+}
+
+/// Before its first game, and again while it is paused, every kind says how
+/// it is played, in lines the card has room for.
+#[test]
+fn every_kind_explains_itself() {
+    let (modes, _) = builtin_sections();
+    for e in entries(modes) {
+        let m = build(&e.id);
+        let rules = m.rules();
+        assert!(rules.len() >= 3, "{}", e.id);
+        for line in &rules {
+            let n = line.chars().count();
+            assert!(n <= legaia_engine_modes::active::RULE_CHARS, "{n}: {line}");
+        }
+        for (briefing, quit_prompt) in [(true, false), (false, true)] {
+            let screen = ModeScreen::Playing {
+                mode: &m,
+                log: &[],
+                quit_prompt,
+                briefing,
+            };
+            let s = mode_screen_strings(&screen);
+            for line in &rules {
+                assert!(has(&s, line), "{line}: {s:?}");
+            }
+            on_stage(&mode_screen_prims(&screen));
+        }
     }
 }
 
@@ -178,7 +209,7 @@ fn race_and_hunt_draw_their_debug_views() {
 fn quit_prompt_and_results_read() {
     let m = build("builtin-golf");
     let s = strings(&m, true);
-    assert!(has(&s, "Leave this game?"));
+    assert!(has(&s, "leave this game?"));
     let rows = [
         Placement {
             seat: 1,
@@ -205,7 +236,7 @@ fn quit_prompt_and_results_read() {
         banner: None,
         names: &[],
     });
-    for needle in ["Game over", "1st", "2nd", "7 strokes", "+40 coins"] {
+    for needle in ["You lose", "1st", "2nd", "7 strokes", "+40 coins"] {
         assert!(has(&s, needle), "`{needle}` missing from {s:?}");
     }
 }
@@ -218,6 +249,7 @@ fn texts_lay_out_through_the_font() {
         mode: &m,
         log: &[],
         quit_prompt: false,
+        briefing: false,
     };
     let draws = mode_screen_texts(&font, &screen);
     assert!(!draws.is_empty());
@@ -236,6 +268,7 @@ fn a_networked_player_reads_their_own_seat_as_you() {
         mode: &m,
         log: &[],
         quit_prompt: false,
+        briefing: false,
     });
     // Seat 1 is "You" along the near edge, so seat 0 sits on the far rail.
     assert!(has(&s, "Seat 1"), "{s:?}");
@@ -298,6 +331,7 @@ fn in_world_frames_named(id: &str, long: bool) -> Vec<Canvas> {
                     mode: &m,
                     log: &log,
                     quit_prompt: false,
+                    briefing: false,
                     banner: b,
                     outro: false,
                 }));
@@ -446,6 +480,7 @@ fn a_poker_plate_keeps_the_stack_and_bet_on_their_own_rows() {
             mode: &m,
             log: &[],
             quit_prompt: false,
+            briefing: false,
             banner: None,
             outro: false,
         });
@@ -552,6 +587,7 @@ fn a_bubble_stands_in_front_of_the_game() {
             mode: &build(id),
             log: &[],
             quit_prompt: false,
+            briefing: false,
         }));
         assert!(bubble.iter().max() < game.iter().min(), "{id}");
     }

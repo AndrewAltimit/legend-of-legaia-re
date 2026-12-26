@@ -41,6 +41,9 @@ use crate::mode_stage::{StageFrame, WorldStage};
 /// Log lines the playing stage keeps.
 pub const LOG_LINES: usize = 4;
 
+/// How long a finished game's results stay up whatever is pressed, frames.
+pub const RESULTS_HOLD: u32 = 40;
+
 /// Which instance list the seat offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModeSource {
@@ -93,6 +96,13 @@ pub struct PackModeSeat {
     /// quit prompt closing), withheld from it until released - so the Cross
     /// that picked a mode is not also its first move.
     pub held_over: u16,
+    /// The rules are up before the first frame of play; the session waits
+    /// under them. The world raises it the first time a kind is played.
+    pub briefing: bool,
+    /// Frames a finished game's results still ignore the pad
+    /// ([`RESULTS_HOLD`]): the last press of the game is not also the one
+    /// that closes them.
+    pub results_hold: u32,
     /// A netplay driver advances the session; the seat does not tick it.
     pub networked: bool,
     /// The pack's maps, which a golf course or race played on a map is
@@ -184,6 +194,8 @@ impl PackModeSeat {
             hidden_props: None,
             return_place: None,
             networked: false,
+            briefing: false,
+            results_hold: 0,
         }
     }
 
@@ -214,6 +226,8 @@ impl PackModeSeat {
             hidden_props: None,
             return_place: None,
             networked: false,
+            briefing: false,
+            results_hold: 0,
         }
     }
 
@@ -323,6 +337,16 @@ impl PackModeSeat {
                 SeatStep::Stay
             }
             ModeStage::Playing { mode, quit_prompt } => {
+                if self.briefing {
+                    if pressed(PadButton::Cross)
+                        || pressed(PadButton::Circle)
+                        || pressed(PadButton::Start)
+                    {
+                        self.briefing = false;
+                        self.held_over = u16::MAX;
+                    }
+                    return SeatStep::Stay;
+                }
                 if *quit_prompt {
                     if pressed(PadButton::Cross) {
                         self.world_stage.note_final(mode);
@@ -375,12 +399,13 @@ impl PackModeSeat {
                 let rows = settlement.results.placements.clone();
                 let mode_id = mode.id.clone();
                 self.world_stage.note_final(mode);
+                self.results_hold = RESULTS_HOLD;
                 self.seat_names = seat_names(mode);
                 self.stage = ModeStage::Results {
                     name: mode.name.clone(),
                     kind: mode.kind(),
                     rows,
-                    granted: granted_lines(&settlement.results.rewards),
+                    granted: granted_lines(&settlement.results.rewards, cards),
                     completed: true,
                     local_seat: mode.viewer_seat(),
                     seat_names: mode.seat_names.clone(),
@@ -394,6 +419,10 @@ impl PackModeSeat {
                 // A duel table's reaction shot plays out before the card
                 // takes the pad.
                 if self.world_stage.holds_results() {
+                    return SeatStep::Stay;
+                }
+                if self.results_hold > 0 {
+                    self.results_hold -= 1;
                     return SeatStep::Stay;
                 }
                 if pressed(PadButton::Cross)
@@ -421,8 +450,12 @@ pub fn seat_names(mode: &ActiveMode) -> Vec<String> {
     (0..n).map(|s| mode.seat_name(s)).collect()
 }
 
-/// Seat 0's rewards as result-screen lines.
-pub fn granted_lines(rewards: &[Reward]) -> Vec<String> {
+/// Seat 0's rewards as result-screen lines, cards and boosters by the names
+/// `cards` gives them.
+pub fn granted_lines(rewards: &[Reward], cards: &CardSection) -> Vec<String> {
+    let named = |name: Option<&String>, id: &String| {
+        name.filter(|n| !n.trim().is_empty()).unwrap_or(id).clone()
+    };
     rewards
         .iter()
         .filter_map(|r| match r {
@@ -437,8 +470,14 @@ pub fn granted_lines(rewards: &[Reward]) -> Vec<String> {
                 };
                 Some(format!("{amount:+} {unit}"))
             }
-            Reward::Booster { seat: 0, booster } => Some(format!("Booster: {booster}")),
-            Reward::Card { seat: 0, card } => Some(format!("Card: {card}")),
+            Reward::Booster { seat: 0, booster } => Some(format!(
+                "Booster: {}",
+                named(cards.booster(booster).map(|b| &b.name), booster)
+            )),
+            Reward::Card { seat: 0, card } => Some(format!(
+                "Card: {}",
+                named(cards.card(card).map(|c| &c.name), card)
+            )),
             _ => None,
         })
         .collect()
@@ -525,7 +564,10 @@ mod tests {
                 booster: "b".into(),
             },
         ];
-        assert_eq!(granted_lines(&r), vec!["+120 coins", "Booster: b"]);
+        assert_eq!(
+            granted_lines(&r, &CardSection::default()),
+            vec!["+120 coins", "Booster: b"]
+        );
         assert_eq!(pending_cards("m", &r).len(), 1);
     }
 }

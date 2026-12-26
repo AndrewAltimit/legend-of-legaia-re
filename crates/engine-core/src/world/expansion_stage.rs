@@ -413,6 +413,13 @@ impl World {
             else {
                 return;
             };
+            if seat.world_stage.walls.is_none()
+                && let Some(m) = &self.expansion.map
+            {
+                seat.world_stage.walls = Some(std::sync::Arc::new(
+                    legaia_engine_expansion::stage_walls::StageWalls::of(&m.def, &m.grid),
+                ));
+            }
             seat.stage_frame = seat.world_stage.step(mode);
             let mode_id = mode.id.clone();
             if seat.hidden_props.is_none() {

@@ -281,8 +281,10 @@ impl SceneHost {
             self.world.retire_map_install_tail();
         }
         // The place-name banner: the loader's balloon, carrying the map's
-        // display name where a retail scene's MAN carries its own.
+        // display name where a retail scene's MAN carries its own. A game
+        // played on the map has its HUD on that row.
         if !self.quiet_expansion_arrivals
+            && self.world.mode != legaia_engine_mode::mode::SceneMode::Expansion
             && let Some(banner) =
                 crate::place_name_banner::man_load_banner(def.name.as_bytes(), true)
         {

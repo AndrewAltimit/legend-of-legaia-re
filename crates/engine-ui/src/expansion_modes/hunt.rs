@@ -2,16 +2,27 @@
 //! (for a hider, or once found) the hiders, plus the round panel. A
 //! functional view; prop hunt moves into real scenes later.
 //!
+//! While the hiders hide, a hunting player sees an empty room: who walked
+//! where is what the hunt is about. A taunt rings on the map for everyone, and
+//! the prop a hunter's next check would touch is marked.
+//!
 //! A hidden hider draws exactly like a decoy of its prop while the player
 //! hunts - telling them apart is the game.
 
 use legaia_engine_modes::active::ActiveMode;
-use legaia_engine_modes::prop_hunt::{HuntPhase, HuntView, Role};
+use legaia_engine_modes::prop_hunt::{HuntPhase, HuntView, INSPECT_REACH, Role, TAUNT_COOLDOWN};
 
-use super::{Canvas, Fit, STAGE_W, footer, fx, ink, pen, seat_color};
+use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, pen, seat_color};
 
 const VIEW: (i32, i32, i32, i32) = (6, 20, 224, 200);
 const PANEL_X: i32 = 236;
+
+/// How long a taunt rings on the map, frames.
+const TAUNT_RING_FRAMES: u32 = 90;
+
+fn pen_rgba(p: [f32; 4]) -> [u8; 4] {
+    p.map(|c| (c * 255.0) as u8)
+}
 
 fn prop_color(prop: usize) -> [u8; 4] {
     const C: [[u8; 4]; 4] = [
@@ -59,13 +70,21 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &HuntView, log: &[Strin
             [20, 16, 12, 255],
         );
     };
-    for d in &v.decoys {
-        prop_box(c, d.prop, fx(d.pos.x), fx(d.pos.y));
-    }
     let mine = mode.local_seat;
     let me = v.avatars.get(mine);
     let i_hunt = me.is_some_and(|a| a.role == Role::Hunter);
+    let blind = i_hunt
+        && !mode.watching
+        && matches!(v.phase, HuntPhase::Choose { .. } | HuntPhase::Hide { .. });
+    if !blind {
+        for d in &v.decoys {
+            prop_box(c, d.prop, fx(d.pos.x), fx(d.pos.y));
+        }
+    }
     for (seat, a) in v.avatars.iter().enumerate() {
+        if blind && a.role == Role::Hider {
+            continue;
+        }
         let (x, y) = (fx(a.pos.x), fx(a.pos.y));
         let (xi, yi) = fit.at_i(x, y);
         match a.role {
@@ -97,6 +116,44 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &HuntView, log: &[Strin
         }
     }
 
+    if matches!(v.phase, HuntPhase::Hunt { .. }) {
+        // Where a taunt was just heard.
+        for a in v.avatars.iter().filter(|a| a.role == Role::Hider && !a.out) {
+            let age = TAUNT_COOLDOWN.saturating_sub(a.taunt_cooldown);
+            if a.taunt_cooldown > 0 && age < TAUNT_RING_FRAMES {
+                let (x, y) = fit.at_i(fx(a.pos.x), fx(a.pos.y));
+                let r = 6 + (age / 6 % 10) as i32;
+                c.outline(x - r, y - r, 2 * r + 1, 2 * r + 1, [255, 120, 90, 255]);
+            }
+        }
+        // The prop a hunter's check would touch.
+        if let Some(me) = me.filter(|a| i_hunt && !a.out) {
+            let hiders = v
+                .avatars
+                .iter()
+                .filter(|a| a.role == Role::Hider && !a.out)
+                .map(|a| (a.prop, a.pos));
+            let near = (v.decoys.iter().map(|d| (d.prop, d.pos)))
+                .chain(hiders)
+                .filter_map(|(prop, pos)| {
+                    let r = radii.get(prop).copied().unwrap_or(12) as f32;
+                    let d = (fx(pos.x) - fx(me.pos.x)).hypot(fx(pos.y) - fx(me.pos.y));
+                    (d <= r + INSPECT_REACH as f32).then_some((d, r, pos))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((_, r, pos)) = near {
+                let (x, y) = fit.at_i(fx(pos.x), fx(pos.y));
+                let r = (r * fit.scale()).round().max(2.0) as i32 + 2;
+                c.outline(x - r, y - r, 2 * r, 2 * r, pen_rgba(pen::GREEN));
+            }
+        }
+    }
+    if blind {
+        let (x, y) = (VIEW.0 + VIEW.2 / 2, VIEW.1 + 30);
+        c.text_centre("The hiders are hiding.", x, y, pen::GOLD);
+        c.text_centre("You hunt when the count is out.", x, y + 14, pen::WHITE);
+    }
+
     // The panel.
     let (px, pw) = (PANEL_X, STAGE_W - PANEL_X - 4);
     c.panel(px, 20, pw, 200, ink::PANEL, ink::PANEL_EDGE);
@@ -124,7 +181,7 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &HuntView, log: &[Strin
         let y = 83 + seat as i32 * 14;
         let ink = if a.out { pen::DIM } else { pen::WHITE };
         c.dot(px + 7, y + 7, 2, seat_color(seat));
-        c.text(mode.seat_name(seat), px + 13, y, ink);
+        c.text_in(mode.seat_name(seat), px + 13, y, pw - 42, ink, Align::Left);
         c.text_right(a.score.to_string(), px + pw - 4, y, ink);
     }
     if let Some(last) = log.last() {
@@ -134,6 +191,8 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &HuntView, log: &[Strin
         c,
         match v.phase {
             HuntPhase::Choose { .. } => "Left/Right: prop   Cross: choose",
+            _ if me.is_some_and(|a| a.out) => "You are out. The round plays on.",
+            _ if blind => "Wait for the hunt to start.",
             _ if i_hunt => "D-pad: move   Cross: inspect",
             _ => "D-pad: move   Triangle: taunt",
         },

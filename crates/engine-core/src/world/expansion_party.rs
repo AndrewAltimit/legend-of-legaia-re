@@ -291,8 +291,18 @@ impl World {
         } else {
             lp.seat_keys = (0..players as PlayerKey).collect();
         }
+        // The round's boards call its seats what the standings do.
+        mode.seat_names = (lp.seat_keys.iter())
+            .map(|key| {
+                (lp.night.players.iter())
+                    .find(|p| p.key == *key)
+                    .map(|p| p.name.clone())
+                    .unwrap_or_default()
+            })
+            .collect();
         let source = self.mode_sections().0;
-        let seat = PackModeSeat::playing(lp.return_mode, source, mode).with_maps(maps);
+        let mut seat = PackModeSeat::playing(lp.return_mode, source, mode).with_maps(maps);
+        self.brief_pack_mode(&mut seat);
         self.expansion.mode_seat = Some(Box::new(seat));
         self.remember_pack_mode_player();
     }

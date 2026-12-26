@@ -125,11 +125,24 @@ impl World {
         let maps = self.pack_mode_maps();
         let (source, modes, cards) = self.mode_sections();
         let mode = ActiveMode::build_with_maps(modes, cards, &maps, id, seed, &opts)?;
-        let seat = PackModeSeat::playing(return_mode, source, mode).with_maps(maps);
+        let mut seat = PackModeSeat::playing(return_mode, source, mode).with_maps(maps);
+        self.brief_pack_mode(&mut seat);
         self.expansion.mode_seat = Some(Box::new(seat));
         self.remember_pack_mode_player();
         self.mode = SceneMode::Expansion;
         Ok(())
+    }
+
+    /// Put the rules up over `seat`'s session the first time its kind of
+    /// game is played.
+    pub(in crate::world) fn brief_pack_mode(&mut self, seat: &mut PackModeSeat) {
+        let Some(kind) = seat.active().map(ActiveMode::kind) else {
+            return;
+        };
+        if !self.expansion.briefed.contains(&kind) {
+            self.expansion.briefed.push(kind);
+            seat.briefing = true;
+        }
     }
 
     /// Close the seat and restore the suspended mode. A session still
@@ -220,11 +233,19 @@ impl World {
             }
             _ => BuildOptions::default(),
         };
+        let picking = seat.active().is_none();
         let step = {
             let (_, modes, cards) = self.mode_sections();
             seat.step(pad, prev, modes, cards, &opts, seed, &mut rng)
         };
-        self.stage_pack_mode(&mut seat);
+        if picking {
+            self.brief_pack_mode(&mut seat);
+        }
+        // Under the rules the stage stands on its first frame, so its
+        // opening shot plays once they are read.
+        if !(seat.briefing && seat.stage_frame.is_some()) {
+            self.stage_pack_mode(&mut seat);
+        }
         match step {
             SeatStep::Stay => self.expansion.mode_seat = Some(seat),
             SeatStep::Leave => {
@@ -284,7 +305,7 @@ impl World {
                 card: c.clone(),
             }));
         }
-        let lines = legaia_engine_expansion::modes::granted_lines(&rewards);
+        let lines = legaia_engine_expansion::modes::granted_lines(&rewards, self.mode_sections().2);
         self.grant_pack_mode_rewards(night_id, &rewards);
         if won {
             self.expansion_mode_won(night_id);

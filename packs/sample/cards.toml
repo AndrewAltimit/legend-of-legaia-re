@@ -665,6 +665,28 @@ source = { kind = "mode", id = "tower-high-table" }
 booster = "hollow-court"
 chance_percent = 30
 
+# The Rest's lighter games pay in starters, so a win is never for nothing.
+[[rewards]]
+source = { kind = "mode", id = "tower-green" }
+booster = "genesis-starter"
+
+[[rewards]]
+source = { kind = "mode", id = "windmill-links" }
+booster = "genesis-starter"
+
+[[rewards]]
+source = { kind = "mode", id = "sol-ring" }
+booster = "genesis-starter"
+
+[[rewards]]
+source = { kind = "mode", id = "storehouse" }
+booster = "genesis-starter"
+
+[[rewards]]
+source = { kind = "mode", id = "drake-circuit" }
+booster = "genesis-starter"
+count = 2
+
 [[rewards]]
 source = { kind = "mode", id = "spiral-circuit" }
 booster = "mistborn"

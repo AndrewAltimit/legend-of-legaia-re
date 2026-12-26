@@ -17,7 +17,7 @@ use legaia_engine_expansion::map::ActiveMap;
 use legaia_engine_expansion::mode_stage::LeaderClip;
 use legaia_engine_expansion::modes::ModeStage;
 use legaia_engine_mode::mode::SceneMode;
-use legaia_engine_modes::active::ModeView;
+use legaia_engine_modes::active::{ModeKind, ModeView};
 use legaia_engine_modes::golf::GolfPhase;
 use legaia_engine_modes::map_frame::MAP_TILE;
 use legaia_engine_scene::expansion_map::{BaseInputs, build_field_map_image, floor_lut};
@@ -38,6 +38,8 @@ fn links_pack() -> Arc<ExpansionPack> {
 /// the player off every map (the mode then draws top-down).
 fn links_world(map_id: &str, on_map: bool) -> World {
     let mut w = World::new();
+    // The rules card is `the_rules_stand_before_the_first_game_of_a_kind`'s.
+    w.expansion.briefed = ModeKind::ALL.to_vec();
     w.mode = SceneMode::Field;
     w.spawn_actor(0).active = true;
     w.install_field_player(0);
@@ -249,7 +251,9 @@ fn a_scripted_round_plays_to_completion_in_the_world() {
         .unwrap()
         .player_return
         .unwrap();
-    frame(&mut w, 0);
+    for _ in 0..=legaia_engine_expansion::modes::RESULTS_HOLD {
+        frame(&mut w, 0);
+    }
     frame(&mut w, CROSS);
     assert_eq!(w.mode, SceneMode::Field);
     let a = &w.actors[0].move_state;

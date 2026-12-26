@@ -161,12 +161,12 @@ pub(super) fn hud(c: &mut Canvas, mode: &ActiveMode, v: &GolfView, log: &[String
         _ => None,
     };
     let plate = [10, 14, 24, 190];
-    c.panel(4, 4, 150, 32, plate, ink::PANEL_EDGE);
+    c.panel(4, 4, 156, 32, plate, ink::PANEL_EDGE);
     c.text_in(
         format!("Hole {}/{holes}  Par {}", v.hole + 1, v.par),
         8,
         5,
-        142,
+        148,
         pen::GOLD,
         Align::Left,
     );
@@ -174,10 +174,10 @@ pub(super) fn hud(c: &mut Canvas, mode: &ActiveMode, v: &GolfView, log: &[String
         let b = &v.balls[seat];
         c.dot(10, 26, 2, seat_color(seat));
         c.text_in(
-            format!("{} - stroke {}", mode.seat_name(seat), b.strokes + 1),
-            16,
+            format!("{}: shot {}", mode.seat_name(seat), b.strokes + 1),
+            15,
             19,
-            134,
+            143,
             pen::WHITE,
             Align::Left,
         );
@@ -185,8 +185,8 @@ pub(super) fn hud(c: &mut Canvas, mode: &ActiveMode, v: &GolfView, log: &[String
     // The scorecard: this hole's strokes and the running total per seat.
     // The name column and the strokes column side by side, each in its own
     // box, so a long seat name is cut short of the count.
-    let (x, w) = (196, 120);
-    const COUNT_W: i32 = 40;
+    let (x, w) = (164, 152);
+    const COUNT_W: i32 = 46;
     let h = 6 + v.balls.len() as i32 * 14;
     c.panel(x, 4, w, h, plate, ink::PANEL_EDGE);
     for (seat, b) in v.balls.iter().enumerate() {
@@ -281,7 +281,7 @@ fn scorecard(c: &mut Canvas, mode: &ActiveMode, v: &GolfView) {
             pen::WHITE
         };
         c.dot(x + 6, y + 7, 2, seat_color(seat));
-        c.text(mode.seat_name(seat), x + 12, y, ink);
+        c.text_in(mode.seat_name(seat), x + 12, y, w - 42, ink, Align::Left);
         let s = if b.done {
             format!("{} in", b.strokes)
         } else {
@@ -294,7 +294,8 @@ fn scorecard(c: &mut Canvas, mode: &ActiveMode, v: &GolfView) {
     for (seat, card) in v.scorecard.iter().enumerate() {
         let y = ty + 14 + seat as i32 * 14;
         let total: u32 = card.iter().flatten().map(|&s| u32::from(s)).sum();
-        c.text(mode.seat_name(seat), x + 12, y, pen::WHITE);
+        let name = mode.seat_name(seat);
+        c.text_in(name, x + 12, y, w - 42, pen::WHITE, Align::Left);
         c.text_right(total.to_string(), x + w - 4, y, pen::WHITE);
     }
 }

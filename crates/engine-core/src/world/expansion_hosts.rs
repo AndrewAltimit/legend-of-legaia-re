@@ -174,9 +174,18 @@ impl World {
         ))
     }
 
-    /// The quest toast on screen, if any.
+    /// The quest toast on screen, if any. A toast waits, its time
+    /// stopped, while a dialogue box or a game's screen covers its row.
     pub fn expansion_toast(&self) -> Option<&str> {
+        if self.quest_toast_waits() {
+            return None;
+        }
         self.expansion.toasts.current()
+    }
+
+    /// Whether something else holds the quest toast's row.
+    pub(in crate::world) fn quest_toast_waits(&self) -> bool {
+        self.dialogue_owns_input() || self.mode == SceneMode::Expansion
     }
 
     /// The id of the pack a loaded save's expansion block belongs to when

@@ -239,7 +239,8 @@ impl Course {
     ///
     /// The hole is the map's tile grid inside [`GolfHole::area`] (the whole
     /// map without one), one golf tile per map tile at [`GOLF_UNIT`] world
-    /// units a mode unit: a tile with any wall quarter is a wall, a void
+    /// units a mode unit: a tile with any wall quarter is a wall, so is one
+    /// a solid prop stands on (the ball bounces off a statue), a void
     /// tile is out of bounds, and everything outside the area is out of
     /// bounds too. An open tile plays as its legend character's surface
     /// ([`map_surface`]). Heights are the rank of each tier's floor height
@@ -271,11 +272,17 @@ impl Course {
         if c1 < c0 || r1 < r0 || c1 >= grid.width || r1 >= grid.height {
             return Err(CourseError::OffArea);
         }
+        let prop_stands = |c: usize, r: usize| {
+            def.props
+                .iter()
+                .any(|p| p.solid && p.top.is_none() && p.tile.map(usize::from) == [c, r])
+        };
         let inside = |t: [u16; 2]| {
             let (c, r) = (usize::from(t[0]), usize::from(t[1]));
             (c0..=c1).contains(&c)
                 && (r0..=r1).contains(&r)
                 && grid.get(c, r).is_some_and(|t| !t.void && t.walls == 0)
+                && !prop_stands(c, r)
         };
         if !inside(tee) || !inside(cup) {
             return Err(CourseError::OffArea);
@@ -317,7 +324,7 @@ impl Course {
                     });
                 let surface = if t.void {
                     Surface::OutOfBounds
-                } else if t.walls != 0 {
+                } else if t.walls != 0 || prop_stands(c, r) {
                     Surface::Wall
                 } else {
                     let ch = grid.char_at(c, r).unwrap_or(' ');

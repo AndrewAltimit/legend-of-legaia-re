@@ -6,7 +6,7 @@
 //! seat offers the built-in practice set.
 
 use legaia_engine_core::world::World;
-use legaia_engine_expansion::modes::{ModeStage, PendingCardReward};
+use legaia_engine_expansion::modes::{ModeStage, PendingCardReward, RESULTS_HOLD};
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_modes::active::ModeKind;
 use legaia_engine_system::pad::PadButton;
@@ -15,6 +15,8 @@ const CROSS: u16 = PadButton::Cross as u16;
 
 fn field_world() -> World {
     let mut w = World::new();
+    // The rules card is `the_rules_stand_before_the_first_game_of_a_kind`'s.
+    w.expansion.briefed = ModeKind::ALL.to_vec();
     w.mode = SceneMode::Field;
     w.minigames.casino_coins = 1000;
     w.party.money = 500;
@@ -71,7 +73,12 @@ fn play_out(
         unreachable!()
     };
     assert!(completed);
-    frame(w, 0);
+    // The game's last press does not close its results.
+    press(w, CROSS);
+    assert!(in_results(w), "the results stand a moment");
+    for _ in 0..RESULTS_HOLD {
+        frame(w, 0);
+    }
     press(w, CROSS);
     assert_eq!(w.mode, SceneMode::Field, "leaving restores the field");
     assert!(w.expansion.mode_seat.is_none());
@@ -223,4 +230,34 @@ fn an_unknown_instance_leaves_the_world_alone() {
     assert!(w.enter_pack_mode("no-such-mode").is_err());
     assert_eq!(w.mode, SceneMode::Field);
     assert!(w.expansion.mode_seat.is_none());
+}
+
+#[test]
+fn the_rules_stand_before_the_first_game_of_a_kind() {
+    let hash = |w: &World| {
+        let seat = w.expansion.mode_seat.as_deref().unwrap();
+        (seat.briefing, seat.active().unwrap().state_hash())
+    };
+    let mut w = field_world();
+    w.expansion.briefed.clear();
+    w.enter_pack_mode("builtin-golf").unwrap();
+    let (up, start) = hash(&w);
+    assert!(up, "the rules are up");
+    for _ in 0..200 {
+        frame(&mut w, 0);
+    }
+    assert_eq!(hash(&w), (true, start), "the game waits under them");
+    for _ in 0..5 {
+        frame(&mut w, PadButton::Left.mask());
+    }
+    assert_eq!(hash(&w), (true, start), "and takes no aim");
+    press(&mut w, CROSS);
+    for _ in 0..5 {
+        frame(&mut w, PadButton::Left.mask());
+    }
+    let (up, now) = hash(&w);
+    assert!(!up && now != start, "a press starts it");
+    w.exit_pack_mode();
+    w.enter_pack_mode("builtin-golf").unwrap();
+    assert!(!hash(&w).0, "the second game of the kind starts at once");
 }

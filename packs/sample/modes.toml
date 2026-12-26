@@ -68,6 +68,7 @@ spectators = [{ npc = "duel_onlooker_a", cheer = 25, slump = 22 }, { npc = "duel
 [[golf]]
 id = "windmill-links"
 name = "Windmill Links"
+rivals = ["Wenna"]
 location = { kind = "scene", name = "town01" }
 
 [[golf.holes]]
@@ -141,13 +142,15 @@ pickups = [
 [[prop_hunt]]
 id = "storehouse"
 name = "Storehouse"
+rivals = ["Brin", "Harl", "Ysel"]
 players = 4
 hunters = 1
 rounds = 4
 bounds = [0, 0, 960, 640]
 blockers = [[300, 200, 420, 440], [600, 100, 700, 200]]
-hide_frames = 1800
-round_frames = 10800
+# Ten seconds to hide and ninety to be found keep a round moving.
+hide_frames = 600
+round_frames = 5400
 hunter_health = 100
 miss_penalty = 10
 ai_tier = "regular"
@@ -248,6 +251,7 @@ spectators = [{ npc = "duel_regular" }, { npc = "duel_watcher", cheer = 25, slum
 [[golf]]
 id = "genesis-links"
 name = "The Genesis Links"
+rivals = ["Odalric"]
 location = { kind = "scene", name = "teien" }
 
 # 1 - Atrium Approach: straight in, with a bunker either side of the green.
@@ -398,6 +402,7 @@ pickups = [
 [[prop_hunt]]
 id = "old-vault"
 name = "The Old Vault"
+rivals = ["Mirela", "Old Tobin", "Sable", "Ivo", "Hask"]
 location = { kind = "scene", name = "korb3" }
 players = 6
 hunters = 2
@@ -408,8 +413,8 @@ blockers = [
   [1020, 160, 1080, 220], [1020, 420, 1080, 480], [1020, 680, 1080, 740],
   [560, 360, 720, 540],
 ]
-hide_frames = 1500
-round_frames = 9000
+hide_frames = 720
+round_frames = 6000
 hunter_health = 100
 miss_penalty = 15
 ai_tier = "expert"
@@ -438,19 +443,21 @@ decoys = [
 # In-world courses: the map's own tiles are the course or track
 # (docs/subsystems/expansion-modes.md#in-world-golf-and-racing).
 
-# One hole across the 1F dais, tee at its south-west corner, cup at the
-# north-east, the Warden's Stone in between.
+# One hole across the 1F atrium, corner to corner: up over the dais and down
+# the far side, with the Warden's Stone on the straight line. The ball comes
+# back off the Stone, the pillars and the walls.
 [[golf]]
 id = "tower-green"
 name = "Tower Green"
+rivals = ["Mirela"]
 map = "genesis_1f"
 spawn = "dais"
 
 [[golf.holes]]
 par = 3
-tee = [5, 8]
-cup = [9, 4]
-area = [5, 4, 9, 8]
+tee = [3, 10]
+cup = [11, 2]
+area = [0, 0, 14, 12]
 
 # Three laps of the 1F arena floor, round the dais between the pillars: the
 # tower's own warm-up circuit, a power-up on each side.
@@ -475,7 +482,7 @@ pickups = [
 
 
 # --- Tower Game Night ---------------------------------------------------------
-# The Gambler's Rest's party night: six short rounds of the tower's own
+# The Gambler's Rest's party night: seven short rounds of the tower's own
 # games, scored by placement. Played alone from the 5F games-room table
 # (against the keeper and two regulars), or hosted for a room of friends
 # from the room screen. Last place picks the next game; the final round

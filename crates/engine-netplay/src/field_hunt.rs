@@ -157,6 +157,7 @@ pub fn arena(props: &[FieldProp], around: &[[i32; 3]], players: u8) -> Option<Pr
         hide_frames: 20 * 60,
         round_frames: 120 * 60,
         hunter_health: 100,
+        rivals: Vec::new(),
         miss_penalty: 20,
         ai_tier: AiTier::Regular,
     })

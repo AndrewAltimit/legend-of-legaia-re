@@ -194,11 +194,13 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &RaceView, log: &[Strin
     for (i, &seat) in v.standings.iter().enumerate().take(5) {
         let y = 118 + i as i32 * 14;
         c.dot(px + 7, y + 7, 2, seat_color(seat));
-        c.text(
+        c.text_in(
             mode.seat_name(seat),
             px + 13,
             y,
+            pw - 17,
             if seat == mine { pen::GOLD } else { pen::WHITE },
+            Align::Left,
         );
     }
     if let Some(last) = log.last() {

@@ -319,6 +319,9 @@ pub struct WorldStage {
     trails: Vec<Vec<[f32; 2]>>,
     /// Each seat's hop arc while it is in the air.
     hops: Vec<Option<Vec<[f32; 3]>>>,
+    /// The walls of the map the session is played on, which the shots see
+    /// over; `None` off a pack map.
+    pub walls: Option<std::sync::Arc<crate::stage_walls::StageWalls>>,
     /// A duel table's memory.
     pub duel: DuelStage,
     /// A poker table's memory.
@@ -532,6 +535,14 @@ impl WorldStage {
         self.banner = Some((text, BANNER_FRAMES));
     }
 
+    /// `target` turned down until no wall hides `seen` (a ball, a racer).
+    fn over_walls(&self, target: StageShot, seen: [f32; 2]) -> StageShot {
+        let pitch = self.walls.as_ref().map_or(target.pitch, |w| {
+            w.clear_pitch(seen, target.yaw, target.pitch, target.distance)
+        });
+        StageShot { pitch, ..target }
+    }
+
     /// Ease the camera toward `target`; the first frame cuts.
     fn shoot(&mut self, target: StageShot) -> StageShot {
         let s = match self.shot {
@@ -684,6 +695,11 @@ impl WorldStage {
 
         // The camera: behind the ball to play down its aim; following the
         // rolling ball along the shot's line; on the cup between holes.
+        let seen = match (v.phase, v.rolling) {
+            (GolfPhase::Rolling { .. }, Some(r)) => w(r.pos),
+            (GolfPhase::Aim { seat } | GolfPhase::Power { seat, .. }, _) => w(v.balls[seat].pos),
+            _ => cup,
+        };
         let target = match (v.phase, v.rolling) {
             (GolfPhase::Rolling { seat }, Some(r)) => StageShot {
                 focus: w(r.pos),
@@ -707,7 +723,7 @@ impl WorldStage {
                 lift: 0.0,
             },
         };
-        let shot = self.shoot(target);
+        let shot = self.shoot(self.over_walls(target, seen));
         StageFrame {
             frame: frame.clone(),
             leader: Some(leader),
@@ -848,7 +864,8 @@ impl WorldStage {
                 lift: 0.0,
             },
         };
-        let shot = self.shoot(target);
+        let seen = v.racers.get(local).map_or(target.focus, |r| w(r.pos));
+        let shot = self.shoot(self.over_walls(target, seen));
         StageFrame {
             frame: frame.clone(),
             leader,
