@@ -175,13 +175,13 @@ Most scans on this page read one actor halfword. The bits are pinned individuall
 | `0x0400` | Numb (guard disabled) | PROT 0955's Kiss of Death miss arm only (`ori v0,v0,0x400` at `0x801F8CFC`) |
 | `0x0800` | Sleep | status applier |
 | `0x1000` | Curse | curse applier, 1/4 |
-| `0x2000` / `0x4000` / `0x8000` | unused: no applier in the dumped corpus | - |
+| `0x2000` / `0x4000` / `0x8000` | unused: no dumped routine sets them | - |
 
-Three masks are read as units:
+Three masks are used:
 
 - `0xF84` gates a slot out of the selectable scans (Stone, the delegation group, Numb, Sleep).
 - `0x0F80` is what taking damage clears.
-- `0x0404` is the whole-actor inert test.
+- `0x0404` tests whether the actor cannot move.
 
 There is **no KO bit**. A dead actor is one whose `+0x14C` is zero, so every reader tests the liveness halfword together with this word.
 
@@ -706,7 +706,7 @@ Port: kernels in `engine-effects::action_effect_script`; the spawns come back as
 
 #### `FUN_801E09F8` - cast-effect census + projectile flight / impact
 
-This function counts the live cast effects and flies the projectiles, once each frame (0898 image at base `0x801CE818`; `overlay_battle_action_801e09f8.txt`). Its one caller is the battle draw tick `FUN_800480D8` (`jal 0x801E09F8` at `0x80048130`), in the once-a-frame preamble the first drawn body runs. Both jobs therefore follow every node's tick of the pass: the action SM reads the census one pass later, and a landing's reaction commits on the victim's next node tick.
+This function counts the live cast effects and flies the projectiles, once each frame (0898 image at base `0x801CE818`; `overlay_battle_action_801e09f8.txt`). Its one caller is the battle draw tick `FUN_800480D8` (`jal 0x801E09F8` at `0x80048130`), in the once-a-frame preamble the first drawn body runs. Both jobs therefore follow every node's tick of the pass: the action SM reads the census one pass later, and the reaction to an impact commits on the victim's next node tick.
 
 **(1) Census** (`0x801E0A44..0x801E0BF0`). It recomputes from scratch the outstanding-effect fields the magic / summon exit states poll:
 

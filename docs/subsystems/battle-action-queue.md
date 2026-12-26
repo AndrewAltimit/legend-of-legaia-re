@@ -10,7 +10,7 @@ The port builds byte-identical queues (`legaia_art::tokenize` plus the byte appl
 |---|---|
 | Queue | `actor[+0x1DF..+0x1F2]`, 16-byte build window (`ACTION_QUEUE_CAP`) inside a 19-byte stream |
 | Strike cursor | `ctx[+0x15]` (`0xFF` = parked) |
-| Category | `actor[+0x1DE]` (`3` = Attack, which is also every Tactical Art) |
+| Category | `actor[+0x1DE]` (`3` = Attack, which includes every Tactical Art) |
 | Queue builder | `FUN_801EED1C` (PROT 0898 file `+0x20504`), called at action-seed state `0x0C` (`0x801E2C7C`) |
 | Learn-on-use check | `FUN_801EFBFC` |
 | Super applier | `FUN_801EF9E4` (file `+0x211CC`) |
@@ -28,7 +28,7 @@ The port builds byte-identical queues (`legaia_art::tokenize` plus the byte appl
 | `0x00` | Terminator (the magic band uses `0xFF`) |
 | `0x0C` / `0x0D` / `0x0E` / `0x0F` | Direction swing: Left / Right / Down (low) / Up (high). Written as `0x0B + dir_code` |
 | `0x19` | Art starter - the art is already known |
-| `0x1A` | `SpecialStarter` - art learned on this use; also the starter the Super applier stamps |
+| `0x1A` | `SpecialStarter` - art learned on this use; the Super applier also writes this starter |
 | `0x1B..0x1E` | Art constants of the Miracle Art and the three Hyper Arts (art ordinals `0..=3`) |
 | `0x1F..` | Art constants of the ordinary arts. Art ordinal `n` is constant `0x1B + n`; art-animation bank record `k` is constant `0x10 + k` |
 | `0x8C..0x8F` | On-disc Miracle rows only: direction bytes with bit 7 set, cleared by the builder's MSB sweep |

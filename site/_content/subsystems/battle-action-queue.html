@@ -54,10 +54,10 @@
   <table>
     <thead><tr><th>Byte</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>0x00</code></td><td>terminator (the magic band uses <code>0xFF</code>)</td></tr>
+      <tr><td><code>0x00</code></td><td>terminator (magic actions use <code>0xFF</code>)</td></tr>
       <tr><td><code>0x0C</code> / <code>0x0D</code> / <code>0x0E</code> / <code>0x0F</code></td><td>direction swing: Left / Right / Down (low) / Up (high) - written as <code>0x0B + direction</code></td></tr>
       <tr><td><code>0x19</code></td><td>art starter, art already known</td></tr>
-      <tr><td><code>0x1A</code></td><td>art starter, art learned on this use; also the starter the Super applier stamps</td></tr>
+      <tr><td><code>0x1A</code></td><td>art starter, art learned on this use; the Super applier also writes this starter</td></tr>
       <tr><td><code>0x1B..0x1E</code></td><td>the Miracle Art and the three Hyper Arts</td></tr>
       <tr><td><code>0x1F..</code></td><td>ordinary arts: art ordinal <code>n</code> is constant <code>0x1B + n</code></td></tr>
       <tr><td><code>0x8C..0x8F</code></td><td>on-disc Miracle rows only: direction bytes with bit 7 set, cleared by the builder</td></tr>
@@ -69,7 +69,7 @@
 
 <section class="doc-section" id="art" data-doc-sub="a-tactical-art-is-an-ordinary-attack-band-action,the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4">
   <h2>Art recognition</h2>
-  <p>On a match the builder overwrites only the <em>last</em> matched arrow with a starter and <em>inserts</em> the art constant after it, shifting the tail right by one. It does not collapse the combo into one constant. Every arrow before the last stays in the stream and still plays as its own swing, so a three-arrow art is two swings plus the art.</p>
+  <p>On a match the builder overwrites only the <em>last</em> matched arrow with a starter and <em>inserts</em> the art constant after it, shifting the tail right by one. Every arrow before the last stays in the stream and still plays as a separate swing, so a three-arrow art is two swings plus the art.</p>
   <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queue rewrite for a three-arrow art: the entered stream holds three direction bytes and a terminator. After the builder runs, the first two direction bytes are unchanged, the third is overwritten with the starter 0x19 or 0x1A, and the art constant is inserted after it, pushing the terminator one slot right.">
       <defs><marker id="baq-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -95,10 +95,10 @@
   </figure>
 
   <h3 id="hyper-arts-are-the-exception-their-arrows-collapse">Hyper Arts</h3>
-  <p>A Hyper Art collapses its arrows when the Ra-Seru marker is set. The builder walks the character's art records in groups, and the first four groups (the Miracle Art and the three Hyper Arts) take a separate arm:</p>
+  <p>A Hyper Art replaces all its arrows when the Ra-Seru marker is set. The builder goes through the character's art records in groups, and handles the first four groups (the Miracle Art and the three Hyper Arts) separately:</p>
   <ul class="bullets">
     <li><strong>With the marker set,</strong> the run of matched arrows becomes <code>0x1A</code> and the art constant, and the rest of the queue moves down behind them. Gala's Lightning Storm (Right, Right, Up, Left) reads <code>1A 1D</code>.</li>
-    <li><strong>Without the marker,</strong> that arm writes nothing and the arrows stay plain swings.</li>
+    <li><strong>Without the marker,</strong> nothing is written and the arrows stay plain swings.</li>
   </ul>
   <p>The groups are counted per record group, not per constant: Noa's Hurricane Kick spans three records, so her Vulture Blade and Frost Breath are her second and third Hyper Arts.</p>
 
@@ -106,10 +106,10 @@
   <p>After the per-art commits the builder runs two trigger passes, Miracle and Super, with a clean-up step between them:</p>
   <ol class="seq">
     <li><strong>Miracle.</strong> If the input equals the character's Miracle command string, and the Ra-Seru marker is set, the whole queue is replaced with the Miracle row.</li>
-    <li><strong>MSB clear + reorder.</strong> Bit 7 is swept off the on-disc direction bytes; marked starters are reordered.</li>
+    <li><strong>MSB clear + reorder.</strong> Bit 7 is cleared on the on-disc direction bytes, and marked starters are reordered.</li>
     <li><strong>Super.</strong> <code>FUN_801EF9E4</code> matches each Super &ldquo;find&rdquo; pattern against the tail of the queue and replaces it with a tail ending in the finisher constant.</li>
   </ol>
-  <p>A Super triggers only when the last art of its pattern is the last action in the queue and every participating art paid its AP. The Miracle, Super find and Super replace tables are resident in the battle overlay.</p>
+  <p>A Super triggers only when the last art of its pattern is the last action in the queue and every participating art paid its AP. The Miracle, Super find and Super replace tables are part of the battle overlay.</p>
 </section>
 
 <section class="doc-section" id="consume">
@@ -127,31 +127,31 @@
   </aside>
 
   <h3 id="the-total-lands-once">Applying the total</h3>
-  <p>Every admitted hit adds to the target's combo word and its HP-bar word. Live HP is written by one arm, normally only when the strike cursor is parked and this is the clip's last listed beat. There are two exceptions:</p>
+  <p>Every admitted hit adds to the target's combo word and its HP-bar word. Live HP is written in one place, normally only when the strike cursor is parked and this is the last hit listed for the clip. There are two exceptions:</p>
   <ul class="bullets">
     <li><strong>No remaining hit can connect.</strong> A look-ahead over the action's remaining hits finds none whose height class can reach the target's size class (the limb-versus-height "Miss" rule), so the total is applied now.</li>
     <li><strong>Attack ×2.</strong> With the War God Icon's passive, the first action of the pair never applies its total. The total carries into the second.</li>
   </ul>
 
   <h3>Attack ×2 second pass</h3>
-  <p>The refill loop at the end of the strike loop is the War God Icon's second pass; it has no part in Miracle Arts. It rewinds the strike cursor and replays the whole stream once, demoting to <code>0x19</code> every starter whose build mark reads exactly <code>1</code>.</p>
-  <p>The test must be for <code>1</code> exactly. The Super applier writes mark <code>4</code> on the starters it stamps, so the second pass leaves a Super's starter alone and performs the Super again. A looser test would turn it into a plain swing.</p>
+  <p>The refill loop at the end of the strike loop runs the War God Icon's second pass and is not used by Miracle Arts. It resets the strike cursor and replays the whole stream once, changing to <code>0x19</code> every starter whose build mark is <code>1</code>.</p>
+  <p>The test must accept only <code>1</code>. The Super applier gives its starters mark <code>4</code>, so the second pass does not change a Super's starter and performs the Super again. A test that also accepted <code>4</code> would turn it into a plain swing.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Porting note</p>
     <p>The marks cannot be recovered from the finished queue bytes, because both starters read <code>0x1A</code>.</p>
   </aside>
 
   <h3 id="why-only-arts-get-an-attack-camera">Attack camera</h3>
-  <p>The per-art attack camera dispatches on the latch byte <code>+0x1DB</code>, for values <code>0x1A..=0x2D</code>. The clip commit ends with an unconditional copy of the staged byte into that latch. An action whose stream carries only direction swings never puts a value in that range there, so it never gets an art camera.</p>
+  <p>The per-art attack camera dispatches on the latch byte <code>+0x1DB</code>, for values <code>0x1A..=0x2D</code>. The clip commit ends with an unconditional copy of the staged byte into that latch. An action with only direction swings never stores a value in that range, so it never gets an art camera.</p>
   <p>The tracks themselves are on the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a> page.</p>
 </section>
 
 <section class="doc-section" id="sources">
   <h2>Queue sources</h2>
-  <p>A queue can also be filled without the player's arrows, from three other sources.</p>
+  <p>There are three other ways to fill a queue, without the player's arrows.</p>
   <ul class="bullets">
     <li><strong>The saved chain.</strong> Before the gauge opens, <code>FUN_801DA34C</code> preseeds the queue from one of the character's two saved 16-byte arts-input strings (character record <code>+0x76F</code> / <code>+0x77F</code>). The slot pick has two branches: one prefers the first string and falls back to the second, the other reads only the second. After an arts action <code>FUN_801DA59C</code> writes the queue back, and the next preseed replays it.</li>
-    <li><strong>No input at all.</strong> One arm of the builder produces a whole attack queue itself. It is selected when the character in the slot is roster id 4, the AI-driven guest. It flips a coin to act at all and picks a living monster. Against a target of size class 2 it writes a single low swing, otherwise two random Left / Right swings.</li>
+    <li><strong>No input at all.</strong> One branch of the builder generates a whole attack queue. It is used when the character in the slot is roster id 4, the AI-driven guest. A random draw with even odds decides whether it acts, and it picks a living monster. Against a target of size class 2 it writes a single low swing, otherwise two random Left / Right swings.</li>
     <li><strong>A monster.</strong> Action-entry indices from the <a href="battle-round-loop.html#ai">AI picker</a>.</li>
   </ul>
 </section>
@@ -179,7 +179,7 @@
   <dl class="kv">
     <dt>Queue</dt><dd>Actor <code>+0x1DF..+0x1F2</code>: a 16-byte build window inside a 19-byte stream</dd>
     <dt>Strike cursor</dt><dd><code>ctx[+0x15]</code>, a <a href="../reference/glossary.html#t-battle-context-ctx">battle-context</a> byte (<code>0xFF</code> = parked)</dd>
-    <dt>Category</dt><dd>Actor <code>+0x1DE</code>; <code>3</code> = Attack, which is also every Tactical Art</dd>
+    <dt>Category</dt><dd>Actor <code>+0x1DE</code>; <code>3</code> = Attack, which includes every Tactical Art</dd>
     <dt>Builder</dt><dd><code>FUN_801EED1C</code> (PROT 0898), called at the action-seed state <code>0x0C</code></dd>
     <dt>Super applier</dt><dd><code>FUN_801EF9E4</code></dd>
     <dt>Damage</dt><dd><code>FUN_801EC3E4</code>, called from the <em>animation</em> tick <code>FUN_80047430</code> once per hit event</dd>
