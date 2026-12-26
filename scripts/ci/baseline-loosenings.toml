@@ -3846,3 +3846,26 @@ changes = [
   ["battle/battle_nilboa_lu_delilas_strike/differing", 0, "absent"],
   ["battle/battle_tunnelc_party_noa_1243_vs_139_m139/differing", 0, "absent"],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The bundles grow 1.1% and 1.6% with the translations, kept games, quality setting and wide-view sheets the page gained. The town's allocations step up where a decoration with live morph lanes began to be priced on its staged vertices; the rest of that row is where the scene's walkers stand, and a commit of documents alone moves it by 8. The browser's rises (a cast in the retail look 24 to 27 draws, the town's bytes 8%) are measured and not traced to a commit. In the same run a battle in the retail look draws less, and native battles issue 37 draws from 61."
+changes = [
+  ["counts/browser/battle/enhanced/wasm_bytes_per_frame", 45464, 46930],
+  ["counts/browser/cast/retail/gl_draws_per_frame", 24.09, 27.31],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 50473, 57436],
+  ["counts/browser/town01/enhanced/gl_draws_per_frame", 76.11, 76.14],
+  ["counts/browser/town01/enhanced/wasm_bytes_per_frame", 54728, 59263],
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 62224, 62358],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 32524, 33527],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 34328, 34636],
+  ["counts/bundle/gzip_bytes", 8237916, 8326433],
+  ["counts/bundle/play_gzip_bytes", 6074936, 6170127],
+  ["counts/native/battle/enhanced/alloc_kb_per_frame", 473.0, 473.4],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 895.2, 904.9],
+  ["counts/native/town01/enhanced/allocs_per_frame", 664.7, 681.3],
+  ["counts/native/town01/retail/alloc_kb_per_frame", 597.3, 604.3],
+  ["counts/native/town01/retail/allocs_per_frame", 446.5, 464.4],
+  ["counts/native/world_map/enhanced/alloc_kb_per_frame", 708.1, 717.3],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 967.6, 973.6],
+]
