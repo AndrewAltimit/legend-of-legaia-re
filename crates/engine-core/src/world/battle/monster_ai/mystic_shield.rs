@@ -258,9 +258,14 @@ impl World {
         if !visible {
             return;
         }
-        let a = &self.actors[seat];
+        let a = &mut self.actors[seat];
         if a.battle.hp > a.battle.max_hp >> 1 {
             return;
+        }
+        for (off, clip) in [(0x1EF, 3u8), (0x1F0, 2), (0x1F1, 4), (0x1F2, 5)] {
+            if let Some(p) = a.battle.params.get_mut(off - 0x1DF) {
+                *p = clip;
+            }
         }
         // The burst on the sphere, then the sphere retired.
         let sphere_pose = self
