@@ -149,7 +149,7 @@ Stage id 1 is set by a one-shot flag. After an installed encounter record is com
 
 The id therefore does not depend on the formation, the scene or the monster. The setter is disc data: a disc-wide field-VM flag census finds exactly one site writing flag `0x19`, town01's Tetsu sparring record, where `50 19` (op `0x5x` SET) sits two ops before that record's `3E FF` battle-entry op. No script tests the flag; the entity SM is the only reader. In the tutorial states the loader-B current-id tracker `gp+0x934` (`0x8007BC4C`) holds `0x48` (extraction 967) and `_DAT_8007BD0C` reads `0x4F` (Tetsu's archive id).
 
-Stage id 3 is written during the battle. The code is in the Lost Grail Final Heal sweep `FUN_801E6968`, which cleanup state `0x50` of the action state machine runs (`overlay_battle_action_801e6968.txt`). It loads the overlay itself in the same frame (`jal 0x8003EC70` at `0x801E6D14` with `a0 = 0x4A = 3 + 0x47`), increments the context phase counter `ctx[+0x26]`, forces the state byte `ctx[+0x07] = 0xFD`, and zeroes the dead seat's `+0x21C` / `+0x225`.
+Stage id 3 is written during the battle. The code is in the Lost Grail Final Heal sweep `FUN_801E6968`, which cleanup state `0x50` of the action state machine runs (`overlay_battle_action_801e6968.txt`). It loads the overlay itself in the same frame (`jal 0x8003EC70` at `0x801E6D14` with `a0 = 0x4A = 3 + 0x47`), increments `ctx[+0x26]` (the level-up banner's element id, here only made non-zero), forces the state byte `ctx[+0x07] = 0xFD`, and zeroes the dead seat's `+0x21C` / `+0x225`.
 
 The Cort fight therefore uses two stage overlays, and the second loads once the first form's HP is zero. The byte pattern of the store occurs in PROT 0898 only, at file offset `0x18510`; older `overlay_0897` dumps without a base tag print it at the wrong address `0x801FD514` (`+0x167E8` high). The 0968 / 0969 identifications are recorded in [`re-settled-threads.md`](../reference/re-settled-threads.md).
 
@@ -178,7 +178,7 @@ The battle context holds the state shared by the menu, the action state machine 
 | `+0x14..+0x17` | u8 x 4 | Per-action parameters (target slot, sub-action; meaning varies with `+0x07`). |
 | `+0x18..+0x1B` | u8 x 4 | More action parameters (direction / element at `+0x18`, turn cursor at `+0x1A`). |
 | `+0x1D` | u8 | Action context flag: `0x03` for summon and capture, else `0x00`. |
-| `+0x26` | u8 | Phase counter (bumped by the boss transition; the level-up banner tail). |
+| `+0x26` | u8 | UI element id of the level-up banner (`0x65`), or `0`. The boss transition increments it, which only makes it non-zero. |
 | `+0x29..+0x2D` | string | Active spell / move icon glyph (`0xCE 0x14 0x20` then the name). |
 | `+0xA9..+0xEC` | text | Battle dialog buffer (the win banner and its item names). |
 | `+0x269` | u8 | Captured Seru id, written by the capture roll. |

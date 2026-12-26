@@ -94,7 +94,7 @@ A per-body occlusion cull (drop a body the eye-to-player segment pierces) does n
 even in exact segment-vs-AABB form. Placement boxes are axis-aligned over whole terrain
 tiles, walls and buildings, so the segment sweeps through a neighbour's box and makes it
 blink out. Both hosts handle a wall between lens and player per fragment with the
-[camera-occlusion fade](enhanced-lighting.md#camera-occlusion-fade-see-through-walls-opt-in-enhancement).
+[camera-occlusion fade](../renderer-port/enhancements-lighting.md#camera-occlusion-fade-enhancement-not-retail).
 
 <a id="a-cutscene-scenes-stub-meshes"></a>
 
@@ -308,7 +308,9 @@ stages it with `Renderer::set_prim_near_reject`, the play page with
 An actor that draws ten buckets nearer (`+0x10 & 0x80800000`) has a higher floor on the
 field. `FUN_8001ADA4` lowers the ordering-table base by `0x28` for its draw
 (`0x8001B204..0x8001B21C`), and the leaf links at `base + (OTZ & 0xFFFC)`
-(`0x80043D74..0x80043D78`), so a primitive under `OTZ = 0x28` goes into a slot in front
+(`0x80043D74..0x80043D78`). `0x28` is in bytes, ten four-byte entries. (The battle body
+draw reads bit `0x800000` the other way and links [twenty entries
+farther](../renderer-port/link-order.md#an-arts-ghost-links-farther).) A field primitive under `OTZ = 0x28` goes into a slot in front
 of the table's first. The packet is built, and `DrawOTag` never reaches it. The Muscle
 Dome's arena shows this. The ring's fence has the bit, and on the winner's shot one of
 its panels is beside the lens at `OTZ = 25`. The RAM image has that packet at slot

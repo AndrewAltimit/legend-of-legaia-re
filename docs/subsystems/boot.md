@@ -673,7 +673,8 @@ What the seat provides:
   transition is not delivered again as the first input of the mode it opened.
   The port clears the same edges through `InputState::clear_edges`. (Two stores
   in that block, `gp+0x564` and `gp+0x494`, are copies of the new mode rather
-  than clears; a fourth clear at `0x8007B938` sits beside the three.)
+  than clears. The block clears two more words: `gp+0x3D8`, the frame-begin-skip flag,
+  and `0x8007B938`.)
 - The clear happens on `enter` only. Retail clears the pad words and the *next*
   loop pass polls the pad fresh, so the clear only discards input for the mode
   being left. The port's hosts publish a pad word immediately *before* each

@@ -732,6 +732,7 @@ and waits where retail's does. This raised `facing` from `.958`..`.992` to `1` a
 `flags` from `.997` to `1` on four epilogue captures.
 
 A latch that is not set in the state is removed from the list, because the straight-line
-walk also passes sets on branches that the record jumped over. For example, `P2[5]`
-reaches `+0x8B` by `26 04 00` at `+0x86`, past `55 F5` at `+0x89`, which is the target
-of the Triangle test `42 01 0B` at `+0x81`.
+walk also passes sets on branches that the record jumped over. For example, the
+Triangle test `42 01 0B 05 00` at `P2[5]` `+0x81` branches to `+0x89`, where `55 F5` sets a
+latch. A record whose test fails runs on to `26 04 00` at `+0x86`, which jumps to `+0x8B`,
+past that set.

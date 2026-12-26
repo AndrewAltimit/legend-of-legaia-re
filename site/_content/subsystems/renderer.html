@@ -181,7 +181,7 @@
 
 <section class="doc-section" id="view-matrix" data-doc-sub="the-field-view-matrix">
   <h2>Camera transform</h2>
-  <p>Once a frame, <code>FUN_800172C0</code> converts the field camera's globals into the GTE's rotation and translation registers. It is the last call of the field controller, and every minigame <a href="../reference/glossary.html#t-overlay">overlay</a> and the world-map renderer call it too. It builds the light matrix first, then the view:</p>
+  <p>In each field frame, usually two or three times, <code>FUN_800172C0</code> converts the field camera's globals into the GTE's rotation and translation registers. It is the last call of the field controller, and every minigame <a href="../reference/glossary.html#t-overlay">overlay</a> and the world-map renderer call it too. It builds the light matrix first, then the view:</p>
   <pre class="formula">screen = proj(H) * ( S * Rot(pitch, yaw, roll) * (v - focus) + tr_eye )</pre>
   <ul class="bullets">
     <li><code>S</code> is a per-mode uniform scale held in a base matrix at <code>0x8007BF10</code>. A town uses 6&times; (GTE <code>4096</code> is 1.0). The eye offset <code>tr_eye</code> is in unscaled units, so a renderer that draws geometry at 1&times; reproduces the frame by dividing the eye trio by <code>S</code>: the perspective divide is invariant under a uniform scale of the eye-space vector.</li>

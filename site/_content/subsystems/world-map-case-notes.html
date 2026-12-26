@@ -48,7 +48,7 @@
 
 <section class="doc-section" id="sidecar-doors">
   <h2>Doors in the sidecar table</h2>
-  <p>Five scenes have every door in the <code>.PCH</code> sidecar: Uru Mais (<code>uru</code>), its three dream rooms (<code>urudre1..3</code>) and <code>jouine</code>, the deepest Drake Castle room.</p>
+  <p>Five scenes have doors in the <code>.PCH</code> sidecar: Uru Mais (<code>uru</code>), its three dream rooms (<code>urudre1..3</code>) and <code>jouine</code>, the deepest Drake Castle room. For four of them the <code>.MAP</code> holds no exit at all. <code>urudre2</code> has one exit tile in each table: (26, 14) in the <code>.MAP</code> and (24, 13) in the sidecar.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Scene</th><th>Exit record</th><th>Walk-on band</th><th>Ends with</th><th>Leads to</th></tr></thead>
@@ -62,7 +62,7 @@
     </tbody>
   </table>
   </div>
-  <p><code>uru</code> connects the other rooms and has six sidecar doors: the two in the table plus one dream entrance per room at tiles (110..112, 35), (10..12, 98) and (80..82, 99). Each of the three entrances is in a separate wing behind a door object that stays solid until flag <code>0x3FC</code> is set by the voice event, which needs Dr. Usha's conversation and Mrs. Usha's quiz. Touching the opened door moves the party into its wing.</p>
+  <p><code>uru</code> connects the other rooms and has five sidecar doors: the two in the table plus one dream entrance per room at tiles (110..112, 35), (10..12, 98) and (80..82, 99). Each of the three entrances is in a separate wing behind a door object that stays solid until flag <code>0x3FC</code> is set by the voice event, which needs Dr. Usha's conversation and Mrs. Usha's quiz. Touching the opened door moves the party into its wing.</p>
   <p><code>jouine</code> contains no named scene change. Its record starts a movie, and the movie player selects the next scene. What a decoder has to do to find these exits is on <a href="world-map-internals.html#sidecar-instruments">internals</a>.</p>
 </section>
 

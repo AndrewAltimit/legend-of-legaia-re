@@ -1084,8 +1084,9 @@ Its monster resolution is **unbounded** - `0x8004AF08` indexes the record's
 spell-entry offsets by the staged clip, with no count test. The routine also does three jobs that
 the name "anim commit" does not suggest, each read from the instructions.
 
-*Arts banner selector.* It holds every writer of `ctx[+0x28B]`. The four
-`sb ...,0x28b` sites on the disc are `0x8004ADDC` (adds `4` to a live non-zero
+*Arts banner selector.* It holds every store that sets `ctx[+0x28B]`. (The disc's fifth
+`sb ...,0x28b`, `0x801E263C` in the banner's reader `FUN_801E2524`, clears it.) The four are
+`0x8004ADDC` (adds `4` to a live non-zero
 selector for the matching seat) and, in the `actor[+0x1DA] == 0x1A`
 SpecialStarter arm, `0x8004B774` (`3`, when `ctx[+0x28D + slot]` is set),
 `0x8004B80C` and `0x8004B87C` (`2`). They are not alternatives: `0x8004B774`

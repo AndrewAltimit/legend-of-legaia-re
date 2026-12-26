@@ -155,3 +155,6 @@ is not drawn and its halo would float over the clear colour. A glow pass costs o
 vertex upload and one draw.
 
 <a id="camera-occlusion-fade-see-through-walls-opt-in-enhancement"></a>
+
+The camera-occlusion fade is described with [the port's
+renderer](../renderer-port/enhancements-lighting.md#camera-occlusion-fade-enhancement-not-retail).

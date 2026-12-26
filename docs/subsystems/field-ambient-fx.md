@@ -1569,8 +1569,8 @@ continent emitter was read off the PROT 0901 image based at `0x801F69D8`.
   with `LEGAIA_POOL_WATCH=1`) sees exactly the table's stores: the seven
   sentinel stores at `0x8001E338..0x8001E364` in mode `0x02`, then `+0x1C` at
   `0x801D6D7C` about eighty vsyncs later. Read across ten library states
-  (field, battle, world map and minigame), the six sentinels at `+0x04..+0x18`
-  are the same six pool slots every time (`0x80083D7C` down to `0x80083944`,
+  (field, battle, world map and minigame), six of the seven sentinels, those at
+  `+0x04..+0x18`, are the same six pool slots every time (`0x80083D7C` down to `0x80083944`,
   `0xD8` apart), `+0x1C` is `0x80083794` in every field state and
   `0x800830D4` in the battle, world-map and minigame ones, and every live
   free-stack entry lands on a slot boundary.

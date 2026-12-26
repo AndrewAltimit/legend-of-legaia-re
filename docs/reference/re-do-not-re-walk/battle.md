@@ -399,7 +399,8 @@ its target. There is no visual offset. See
 form change, so it counts boss phases. `ctx[+0xD]` has "no port field and no reader".
 
 **Why it is wrong.** The code at `0x801E61B4` that reads `ctx[+0x26]` passes it as a UI element
-id, and the only value ever assigned to it is `0x65`, the level-up banner. `ctx[+0xD]` has three
+id, and the only constant ever stored in it besides `0` is `0x65`, the level-up banner. The
+increment at `0x801E6D3C` only makes the byte non-zero, which selects the longer hold. `ctx[+0xD]` has three
 readers inside `FUN_801D5854`.
 
 **What is true.** `ctx[+0x26]` is a UI element id, and `ctx[+0xD]` selects a camera angle variant

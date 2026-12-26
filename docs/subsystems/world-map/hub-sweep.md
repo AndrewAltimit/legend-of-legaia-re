@@ -75,8 +75,8 @@ drives the remaining legs:
   exit records (`P2[0]` gate-0 trigger `(8, 89)`, `P2[1]` gate-1 band `(93..94, 96)`).
   Nine of 18 `P2` records are gated. Six are one-shots that set their own flag. The
   other three run in order: `P2[13]` (C1 `0x15E` / C2 `0x15D`) -> `P2[14]` (C1 `0x169` /
-  C2 `0x15E`) -> `P2[15]` (C1 `[0x13, 0x142]` / C2 `0x169`; it stops replaying once the
-  Zeto flag sets). Ungated `P2[16]` sets `0x15D`, the flag that starts the sequence.
+  C2 `0x15E`) -> `P2[15]` (C1 `[0x13, 0x142]` / C2 `0x169`; it stops replaying once
+  `0x142`, the flag set after the Caruban fight, is set). Ungated `P2[16]` sets `0x15D`, the flag that starts the sequence.
 - **`vell`** has a single exit, `P2[10]` (band `(88..92, 7)`). `P2[11]` is a one-shot
   gated on its own flag, C1=[`0x2AF`]. `P2[7]` has `C1=[0x63A, 0x7]`, byte-identical to
   `vozz` `P2[7]`'s gate; `0x63A` is written only late in the game, so the gate passes
@@ -97,8 +97,9 @@ drives the remaining legs:
 
 ## Exits in the `.PCH` sidecar
 
-Five scenes keep their exits in a **second** trigger table, so a decoder that reads only the
-`.MAP` sees them as one-way. `uru`, `urudre1`, `urudre2`, `urudre3` and `jouine` each carry a
+Five scenes keep exits in a **second** trigger table. A decoder that reads only the `.MAP`
+sees `uru`, `urudre1`, `urudre3` and `jouine` as one-way, and finds only one of the two exit
+tiles of `urudre2`. `uru`, `urudre1`, `urudre2`, `urudre3` and `jouine` each carry a
 walk-on exit band in the scene's [`.PCH` sidecar](../../formats/scene-v12-table.md), a one-sector
 file with the same four-kind header shape. The `.PCH` is the next PROT entry after the `.MAP`, and
 the loader stages it at `+0x12000` inside the `0x28`-sector window it reads from the `.MAP`'s LBA.
@@ -116,10 +117,10 @@ The per-tile lookup searches it whenever the map's own table misses
 
 ### `uru` and the dream scenes
 
-`uru` is the hub and has six doors. They include the `MAP03` exit, the story-gated FMV
-record (`C2=[0x36F]`), and three dream entrances: `P2[29]` `(110..112, 35)` to
+`uru` is the hub and has five records that leave the scene: the `MAP03` exit, the story-gated
+FMV record (`C2=[0x36F]`), and three dream entrances: `P2[29]` `(110..112, 35)` to
 `urudre1`, `P2[33]` `(10..12, 98)` to `urudre2`, `P2[31]` `(80..82, 99)` to `urudre3`.
-All six bands are in the `.PCH` only; `uru`'s exit band is `.PCH` records 23..26,
+All five bands are in the `.PCH` only; `uru`'s exit band is `.PCH` records 23..26,
 `jouine`'s is records 3..5.
 
 No dream band can be walked to from the hub. Each is in a wing the hub reaches only through a door

@@ -139,14 +139,14 @@ The placement's camera words are retail's (the matrix and translation the scratc
 saves at `0x1F8003C8` in `battle_retona_viguro_lv2_thunder_break_mid_cast`), and the
 projector's arithmetic reproduces every corner of a recorded ribbon run
 (`FUN_801E1D98`'s `FUN_800195A8` calls). A plain ring goes through the same chain: in a
-RAM image inside Theeder's arm 9 (`captures/film-retail/_w81-s5d/s82_arm9_ram`), `443`
+RAM image inside Theeder's arm 9 (`s82_arm9_ram`, under `captures/film-retail/`), `443`
 of the `448` corners of its `112` ray packets are on the pixel `ActorGtePlace::node`'s
 chain divides to. Grade `disassembly` + `capture`.
 
 A camera-relative node (`+0x52 & 0x780`) takes the chain through `FUN_8001CF50`'s matrix
 (`0x8001B374..0x8001B3A4`): the camera without the flagged axes, scaled by `0x6000`
 where the battle's base matrix is `4x`, and the same twice-floored translation. A RAM
-image inside arm 7 of Zenoir's cast (`captures/film-retail/_w81-s5d/s86_arm7_ram`,
+image inside arm 7 of Zenoir's cast (`s86_arm7_ram`, under `captures/film-retail/`,
 retail vsync `1101`) has two flashes and sixteen rays at `+0x52 = 0x380`. The newest
 finished table is the pass before the one in flight, so the nodes are taken back one
 tick by their own channel rates and drawn under that pass's camera. All `404` corners of

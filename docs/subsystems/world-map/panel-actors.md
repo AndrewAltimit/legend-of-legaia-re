@@ -89,12 +89,13 @@ and blocks the floor list's input until they stop (`0x801EF18C..0x801EF198`).
 
 ### Writes to game state
 
-Two of the actors write game state. `FUN_801EE90C`'s confirm case is a
+One panel actor and one phase of the travel-art actors write game state. `FUN_801EE90C`'s confirm case is a
 **full party HP/MP restore**: save-block stores `+0x6CC -> +0x6CE` and
 `+0x6D0 -> +0x6D2`, which rebase (less the `0x5C8` block-to-record distance) onto record
 `+0x104 -> +0x106` and `+0x108 -> +0x10A`, i.e. `hp_max -> hp_cur` and
-`mp_max -> mp_cur` in `legaia_save`. The travel art's resolve phase warps the party to
-the tile stored for the current map. The engine records that tile on every frame with no
+`mp_max -> mp_cur` in `legaia_save`. The resolve phase of the travel-art
+actors (Riremito `FUN_801EE094` and Rula `FUN_801EE328`, on the [sub-panels
+page](panel-subpanels.md)) warps the party to the tile stored for the current map. The engine records that tile on every frame with no
 panel actor active, so opening the screen freezes the return point.
 
 <a id="fun_801d0d38---the-field-party-hud"></a>

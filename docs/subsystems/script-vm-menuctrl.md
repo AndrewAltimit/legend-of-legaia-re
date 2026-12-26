@@ -1130,7 +1130,8 @@ bound model word) and `src[+0x68]`, and writes `dst[+0x54] = rate`,
 The clone's tick is the descriptor's `+0x08` word, `FUN_801D820C`:
 `+0x78 += (i16)+0x54 * DAT_1F800393` each frame; at `0x1000` it sets `+0x78` to `0xFFF`
 and raises the retire bit `+0x10 |= 8`. The rate therefore sets the clone's lifetime
-(`0x199` is about ten vsyncs). `+0x74` is the modulation colour that the sprite / widget
+(`0x199` takes eleven steps: ten reach `4090`, just short of `0x1000`, which is eleven vsyncs at
+frame step `1`). `+0x74` is the modulation colour that the sprite / widget
 family reads as packed RGB (`FUN_801F7A9C` draws from it, `FUN_801F8004` writes it; see
 [`move-vm.md`](move-vm.md)).
 
@@ -1746,8 +1747,8 @@ frame.
 | Bit `0x02000000` | Bit `0x01000000` | Path |
 |---|---|---|
 | clear | clear | write/ramp `_DAT_801C6EA4 + 0x4A` |
-| clear | set | player-relative: write/ramp `value + player_anchor[+0x16]` into `+0x4A` |
-| set | (ignored) | delta: write/ramp both the target slot **and** the delta global `_DAT_8007BCAC` |
+| clear | set | player-relative: write/ramp `value` into `_DAT_8007BCAC` **and** `value + player_anchor[+0x16]` into `+0x4A` (`0x801E153C..0x801E15E4`) |
+| set | (ignored) | delta: write/ramp `value` into `+0x4A` **and** `value - player_anchor[+0x16]` into `_DAT_8007BCAC` (`0x801E1498..0x801E152C`) |
 
 Every path advances 6 bytes. In the cutscene-dialogue overlay's copy of the dispatcher
 (`overlay_cutscene_dialogue_801de840.txt`, at the `_DAT_1f800394 & 0x1000000` test) the
@@ -1871,8 +1872,8 @@ placed object's Y
 | Op | What it does |
 |---|---|
 | `4C 9E` | Installs all sixteen rungs: `-words[i]` into `0x1F80035C + i*2`. Its loop (`0x801E24F8..0x801E2538`) also stores each raw word into the MAN-header ladder at `*(_DAT_8007B898) + 2`, the copy that the camera composer `FUN_801DAB90` uses for its floor sample, so an installed ladder moves the follow camera. |
-| `4C 90..92` | Makes one rung oscillate via `FUN_801DDE34` (live rungs only, so the camera does not follow). |
-| `4C 9F` | Retires every oscillator: `func_0x8003CF40(_DAT_8007C34C, &LAB_801DA930)`, then PC += 2. This removes the oscillators and does not wait. |
+| `4C 90..92` | Calls `FUN_801DDE34`, which spawns an oscillator actor for one rung. The actor's tick is `FUN_801DA930`; it writes the live rung only, so the camera does not follow. |
+| `4C 9F` | Retires every oscillator, found by its tick: `func_0x8003CF40(_DAT_8007C34C, FUN_801DA930)`, then PC += 2. This removes the oscillators and does not wait. |
 
 `jou`'s scene-entry script is a clear example. `P1[0]` installs the linear ramp
 `i * 0x20` with `4C 9E`, removes old oscillators with `4C 9F` and installs a second

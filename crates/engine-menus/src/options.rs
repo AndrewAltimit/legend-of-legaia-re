@@ -34,7 +34,7 @@
 //! 50 functions, `FUN_801C6C78` among them. That head is a **Japanese-build**
 //! options menu, and it is not what the USA build runs:
 //!
-//! - a signature scan finds PROT 0896 resident in **0 of 140** save states;
+//! - a signature scan finds PROT 0896 resident in none of the save states;
 //! - its widely-cited base `0x801C5818` is an over-read artifact - the entry's
 //!   footprint runs into its neighbour, so everything from file offset
 //!   `0x9000` on is the *field* overlay's bytes, which is what fixes the

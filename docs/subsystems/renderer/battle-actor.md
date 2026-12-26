@@ -16,8 +16,11 @@ frame - monsters, the party, and a player Seru summon's parts. It:
    `actor+0x7A` is set (with the 12-byte row `0x8007BE60 + actor+0x6D * 12`),
    else the dispatcher `FUN_80043390`.
 
-An actor whose `+0x10` carries bit `0x00800000` draws every object `0x50`
-ordering-table buckets deeper. The function row is
+An actor whose `+0x10` has bit `0x00800000` set draws every object twenty
+ordering-table buckets deeper: the draw adds `0x50` bytes, twenty four-byte entries, to the
+table base (`0x80048E60..0x80048E80`). The field's draw routines read the same bit the other
+way and link the actor [ten buckets
+nearer](../renderer-port/link-order.md#an-arts-ghost-links-farther). The function row is
 [`80048A08` in the battle function table](../../reference/functions/battle.md#80048a08);
 see `ghidra/scripts/funcs/80048a08.txt`.
 

@@ -2,8 +2,9 @@
 
 Part of [the renderer](../renderer.md): where `TR` comes from, the rotation's precision and camera-relative nodes.
 
-Once a frame, **`FUN_800172C0`** turns the field camera's ten globals into GTE control
-registers. The field per-frame controller `FUN_801D1344` calls it at the end of its tail
+**`FUN_800172C0`** turns the field camera's ten globals into GTE control registers. It runs
+per field frame and not per vsync, usually [two or three times in a
+frame](../cutscene/timeline-model.md#what-a-build-census-actually-measures). The field per-frame controller `FUN_801D1344` calls it at the end of its tail
 (`0x801D1854`), and every minigame overlay and the world-map renderer call it too. There
 are four `jal` sites in `SCUS_942.54` and thirteen across the based overlay images:
 field `0897` (three), fishing `0972` (four), world-map renderer `0901` (two), monster

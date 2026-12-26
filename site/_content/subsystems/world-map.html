@@ -238,7 +238,7 @@
   <p>For example, <code>dolk</code> and <code>dolk2</code> share one trigger and arrival tile on Drake's map, and flag <code>0x142</code> selects the interior before or after the boss. All of Drake's entrances are listed on <a href="world-map-case-notes.html#drake-entrances">case notes</a>, and the exits of each town are on the <a href="history-world-map.html">chapter-1 hub sweep</a>.</p>
   <p>NPCs, signposts and the two fishing signboards on the map are partition-1 placement records. The action button runs the record of the placement in front of the player through the same conversation code as in a town. A signboard checks the lake, the rod and the lure and asks for confirmation before it opens the fishing minigame.</p>
   <h3 id="sidecar">Sidecar trigger table</h3>
-  <p>Every scene has two walk-on trigger tables: one inside the <code>.MAP</code>, and a one-sector <code>.PCH</code> sidecar loaded just after it in memory and searched second. Five scenes have all their doors in the sidecar (<a href="world-map-case-notes.html#sidecar-doors">list</a>), so a tool that reads only the <code>.MAP</code> finds no exits in them.</p>
+  <p>Every scene has two walk-on trigger tables: one inside the <code>.MAP</code>, and a one-sector <code>.PCH</code> sidecar loaded just after it in memory and searched second. Four scenes have all their doors in the sidecar, so a tool that reads only the <code>.MAP</code> finds no exits in them, and a fifth has one door tile in each table (<a href="world-map-case-notes.html#sidecar-doors">list</a>).</p>
 </section>
 
 <section class="doc-section" id="terrain" data-doc="terrain-and-geometry">

@@ -226,8 +226,8 @@ pub struct ProgramActor {
     /// `+0x72` - the player's speed multiplier, parked here while a program
     /// holds the player at zero.
     pub saved_speed: u16,
-    /// `+0x16` - the player's terrain-conform angle at lift start, kept as the
-    /// arrival test of the wind-down leg.
+    /// `+0x16` - the player's height at lift start, kept as the arrival test
+    /// of the wind-down leg.
     pub angle: i16,
     /// `+0x10` - flag word (the retire bit lands here).
     pub flags: u32,

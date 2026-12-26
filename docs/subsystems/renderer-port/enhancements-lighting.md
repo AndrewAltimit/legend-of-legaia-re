@@ -11,7 +11,8 @@ a staged `LightingMood` (`set_lighting_mood`), adds the staged point lights
 (`set_scene_lights`), draws emissive-tagged prims (TSB / blend bit 13) at the mood's
 emissive gain, and composites the staged glow sprites (`set_glow_sprites`: additive
 halos + light shafts, the `glow_pipeline`). **Off by default in the renderer, and off is
-retail**: the field path has no runtime light source (see `psx_light` above), so the
+retail**: the field path has no runtime light source (see `psx_light` under [PSX
+rendering](psx-rendering.md)), so the
 WGSL helper (`dyn_light`) returns the input colour at once when the uniform enable is
 zero, and the disabled path is pixel-identical to the faithful render. `play-window`
 turns it on from the persisted `enhanced_lighting` option (`I` toggles, `F8` cycles the
@@ -76,6 +77,8 @@ occluder cull (see `docs/subsystems/renderer.md`). The browser play page has the
 version (`occl_keep`/`occl_bayer` in `site/js/webgl-shaders.js`, with the constants
 mirrored there; keep them in step with this module).
 
+## Texture-window register
+
 `Renderer::set_texture_window(mask_x, mask_y, off_x, off_y)` maps to GP0(0xE2) "Texture
 Window setting": four 5-bit values in 8-pixel steps that clamp / wrap texture-coordinate
 sampling to a smaller window inside the texture page. The default, all-zero, is a no-op.
@@ -85,7 +88,10 @@ texture-page lookup. Retail Legaia leaves the register at zero almost everywhere
 API exists mainly so that LoadImage / DMA-to-VRAM trace work can replay the register
 state faithfully.
 
-Toggle is global - apply once per frame before submitting draws.
+The setting is global: apply it once per frame, before the draws are submitted. The same
+register is described with the [VRAM passes](../renderer/vram-passes.md#texture-window-register).
+
+## Battle move streak
 
 The [`afterimage`](../../../crates/render-kernels/src/afterimage.rs) module (wgpu-free, in `legaia-render-kernels`) ports the battle move-FX
 streak draw (`FUN_801e1ab0`): `build_afterimage_quad` assembles one
