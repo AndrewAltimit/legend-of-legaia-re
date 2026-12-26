@@ -119,6 +119,17 @@ if command -v python3 >/dev/null 2>&1 && [[ -f "scripts/ci/check-md-links.py" ]]
     fi
 fi
 
+# Plain-wording gate: a short list of phrases that readers found off-putting,
+# over the staged docs, crate READMEs and site fragments. Rewrite the sentence;
+# docs/tooling/doc-density.md has the list.
+if command -v python3 >/dev/null 2>&1 && [[ -f "scripts/ci/check-plain-phrases.py" ]]; then
+    printf '[pre-commit] plain-wording check\n'
+    if ! python3 scripts/ci/check-plain-phrases.py --staged --quiet; then
+        printf '[pre-commit] wording to rewrite above -- see docs/tooling/doc-density.md (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)\n' >&2
+        exit 1
+    fi
+fi
+
 # Crate README module-list gate. A README that lists its crate's modules (or
 # tests) must name each `pub mod` of src/lib.rs and each tests/*.rs; a module
 # added without its row fails here. Whole-corpus, but it takes well under a

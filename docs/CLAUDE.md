@@ -32,6 +32,7 @@ Write like a technical report by a senior engineer.
 - Name the function, field or behaviour and say what happens, when and by how much. Avoid drama, personification, riddles, nicknames, "not X but Y" contrasts used for effect, and closing one-liners.
 - Define project vocabulary (pass, record, glide, arc) on first use in a page, or use the ordinary word.
 - The same applies to figure captions and labels.
+- `scripts/ci/check-plain-phrases.py` fails on a list of phrases such as `, which is why`, `, whatever the` and `by construction` ([the list](tooling/doc-density.md#sibling-gate-plain-wording)). A page can pass and still read badly: read the sentence aloud, and write what you would tell a colleague who has not seen the code.
 
 | Instead of | Write |
 |---|---|
@@ -42,6 +43,7 @@ Write like a technical report by a senior engineer.
 ## Gates that bite here
 
 - `scripts/ci/check-doc-density.py` (>800-char lines, >150-word cells) and `scripts/ci/check-md-links.py` (relative links + `#anchors`): [`tooling/doc-density.md`](tooling/doc-density.md).
+- `scripts/ci/check-plain-phrases.py`: wording to avoid, also in `site/_content/` and the strings of `site/_gen.py`: [`tooling/doc-density.md`](tooling/doc-density.md#sibling-gate-plain-wording).
 - `scripts/ci/check-site-doc-mirrors.py`: some pages (the open / settled / falsified registers among them) have `site/_content/` mirrors that must claim every `##` heading and live row. Renaming a heading there breaks the mirror.
 - `scripts/ci/check-register-address-cites.py` on the reference registers.
 - `scripts/ci/check-readme-modules.py`: a crate README that lists its modules must name every `pub mod` of its `src/lib.rs` (and every `tests/*.rs` if it lists those).

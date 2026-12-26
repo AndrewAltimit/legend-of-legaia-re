@@ -123,6 +123,7 @@ why = "docs pages: density, links, register cites, and the site build with its m
 paths = ["docs/**", "**/README.md", "**/CLAUDE.md"]
 gates = [
     "python3 scripts/ci/check-doc-density.py",
+    "python3 scripts/ci/check-plain-phrases.py",
     "python3 scripts/ci/check-md-links.py",
     "python3 scripts/ci/check-register-address-cites.py",
     "python3 site/_gen.py && python3 scripts/ci/check-site-doc-mirrors.py",
@@ -135,6 +136,7 @@ paths = ["site/**"]
 gates = [
     "python3 site/_gen.py",
     "python3 scripts/ci/check-site-links.py",
+    "python3 scripts/ci/check-plain-phrases.py",
     "python3 scripts/ci/check-site-shared-helpers.py",
 ]
 

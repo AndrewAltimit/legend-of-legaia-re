@@ -103,6 +103,13 @@ jobs:
       - name: Doc legibility density
         run: python3 scripts/ci/check-doc-density.py
 
+      # Phrases that readers found off-putting; the list and the usual
+      # rewrites are in docs/tooling/doc-density.md.
+      - name: Plain wording
+        run: |
+          python3 scripts/ci/test_check_plain_phrases.py
+          python3 scripts/ci/check-plain-phrases.py
+
       - name: Doc links + heading anchors
         run: python3 scripts/ci/check-md-links.py
 

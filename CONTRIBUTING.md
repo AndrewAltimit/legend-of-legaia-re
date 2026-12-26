@@ -71,7 +71,7 @@ The hook is scoped to what you staged, so a docs-only commit doesn't pay for a c
 
 | Staged | Gates |
 |---|---|
-| any docs | `check-doc-density.py --staged` (legibility linter), `check-md-links.py --staged` (intra-repo links + heading anchors) |
+| any docs | `check-doc-density.py --staged` (legibility linter), `check-md-links.py --staged` (intra-repo links + heading anchors), `check-plain-phrases.py --staged` (wording to avoid; also the site fragments) |
 | `site/` | internal links + anchors, CSS cascade order, the JS syntax / case-fold / play-page state checks, generated-page freshness |
 | `scripts/vrc-diorama/` | `codegen.py --check` (generated register drift) |
 | every commit | baseline loosening, shell observer traps, integration-test declarations, crate layering, crate-map freshness, the disc-coverage / byte-accounting / dump-integrity / port-catalog / differential-coverage / port-provenance ratchets (each self-skips when its gitignored input is absent), landing-page metric freshness and the retail-compare baseline lists |
@@ -82,17 +82,20 @@ Two things to know: a `cargo fmt` failure is **auto-fixed** - the hook runs `car
 
 Set `LEGAIA_SKIP_PRECOMMIT=1` to bypass in an emergency.
 
-Two gates cover the docs, and both scope to `docs/**/*.md`, each `crates/*/README.md`, the crate index `crates/README.md`, every subtree `CLAUDE.md`, and the top-level `*.md` (this file, `README.md`, `CLAUDE.md`).
+Three gates cover the docs. The first two scope to `docs/**/*.md`, each `crates/*/README.md`, the crate index `crates/README.md`, every subtree `CLAUDE.md`, and the top-level `*.md` (this file, `README.md`, `CLAUDE.md`).
 
 [`check-doc-density.py`](scripts/ci/check-doc-density.py) caps lines at 800 characters and table cells at 150 words. These are backstops against unreadable walls of text, **not targets to write up to** - prose that lands at 799 characters was written for the linter rather than for a reader.
 
 [`check-md-links.py`](scripts/ci/check-md-links.py) resolves every relative link and `#anchor` against the file it points at. It exists because a dead fragment renders as a jump to the top of the page instead of an error, so broken anchors survive review indefinitely. When a link and a heading disagree, **fix the link**: the heading is an anchor target that other pages - and the site's hand-mirrored HTML - already point at.
+
+[`check-plain-phrases.py`](scripts/ci/check-plain-phrases.py) fails on a short list of phrases that readers found off-putting, in `docs/`, `README.md`, the crate READMEs and the site's own text. Rewrite the sentence rather than swapping one word; the list and the usual rewrites are in [`docs/tooling/doc-density.md`](docs/tooling/doc-density.md#sibling-gate-plain-wording).
 
 Audit the whole corpus with:
 
 ```bash
 python3 scripts/ci/check-doc-density.py
 python3 scripts/ci/check-md-links.py
+python3 scripts/ci/check-plain-phrases.py
 ```
 
 ## Disc-gated tests

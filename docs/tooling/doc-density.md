@@ -147,6 +147,60 @@ python3 scripts/ci/check-readme-modules.py              # the gate
 python3 scripts/ci/check-readme-modules.py --advisory   # report, exit 0
 ```
 
+## Sibling gate: plain wording
+
+`scripts/ci/check-plain-phrases.py` fails on a short list of phrases that
+readers of the docs found off-putting. It reads `docs/`, `README.md`, the crate
+READMEs, `site/_content/` and the string literals of the site generator
+(`site/_gen.py`, `site/_registers.py`, `site/_scores.py`). The case registers
+(`docs/reference/re-*`) are not in its scope.
+
+| Phrase | Write instead |
+|---|---|
+| `load-bearing` | why it matters, or what depends on it |
+| `is the worked case` | "is an example" |
+| `end to end` in a heading | the topic of the section |
+| `is the register of` | what the page or table lists |
+| `the game as it shipped` | the retail disc, the original game, no pack loaded |
+| `, whatever the ...` | "for any ...", "regardless of ..." |
+| `and nothing else` at the end of a clause | "only", earlier in the sentence |
+| `, which is why` / `how` / `what` / `where` | "so ...", or a new sentence with the consequence |
+| `answers nothing` | what does not happen: returns `None`, draws nothing |
+| `held or not` | "including held passes" |
+| `fails soft` | what happens when it fails |
+| `by construction` | the reason, or "always" / "cannot" |
+| `never asks` / `sees` / `knows`, said of code | what the code does not read, test or receive |
+| `half a turn round` | "from the opposite side", or the angle |
+| `is what makes` / `carries` / `picks` | "X makes Y" |
+| `sits out` | "does not run during", "skips" |
+
+Rewrite the sentence instead of exchanging the words. The phrase usually marks a
+clause that was added for effect, and often the clause can go.
+
+Code blocks, code spans, quoted text, comments and link targets are exempt. A
+phrase that wraps over a line break is found. "And nothing else runs" and "a
+player never sees" are plain statements and pass.
+
+A sentence that needs a listed phrase takes a waiver with a reason, on its own
+line or the line above. A waiver without a reason, or one that matches nothing,
+is an error. In the generator the waiver is a `#` comment.
+
+```html
+<!-- plain-phrases: allow <id> - <reason> -->
+```
+
+```bash
+python3 scripts/ci/check-plain-phrases.py            # every page
+python3 scripts/ci/check-plain-phrases.py --staged   # what the hook runs
+python3 scripts/ci/check-plain-phrases.py --counts   # hits per phrase
+```
+
+To add a phrase, add a `Phrase` with its replacement to the script and a sample
+sentence to `test_check_plain_phrases.py`, then fix the existing hits. There is
+no baseline of old offenders. A phrase with many good uses can have the level
+`warn`, which prints and does not fail. The check runs in the Repo Gates job and
+in the pre-commit hook.
+
 ## Advisory: cited names that no longer exist
 
 `scripts/ci/check-doc-claims.py` lists the cheap, mechanical class of doc rot: a
