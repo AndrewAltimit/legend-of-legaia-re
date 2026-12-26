@@ -13,7 +13,7 @@ trigger tiles are not entrances at all.
 ### Flags on the record
 
 `enter_world_map_scene` runs each trigger site's `P2` record through `partition2_record_gates` +
-`World::p2_record_gates_pass` and installs a portal only when the gate passes. This is retail
+`World::p2_record_gates_pass` and installs a portal only when the conditions are met. This is retail
 `FUN_8003BDE0`: C1 blocks the spawn if ANY listed flag is set, C2 requires ALL set. Most Drake
 entrances carry empty gates; the Ravine (`keikoku`) portals carry `C1=[0x193]`. The portal set is
 rebuilt each time the overworld loads, so a flag set during a dungeon run takes effect on the next

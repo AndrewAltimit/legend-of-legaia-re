@@ -109,13 +109,11 @@ that cue is in [`world-overview-viewer.md`](../world-overview-viewer.md#distance
 
 ### Comparison with the port
 
-`retail-exec`'s `world_map_prim_leaves` runs all eight leaves through `FUN_80043390` with the
-overworld bit up and the GTE seeded, and compares every linked packet with the kernels behind the
-hosts' PSX-mode mesh stages:
+`retail-exec`'s `world_map_prim_leaves` runs all eight leaves through `FUN_80043390` with the overworld bit set and the GTE initialised, and compares every linked packet with the kernels used by the hosts' PSX-mode mesh stages:
 
 - **Curvature.** Each corner's `SY` is bent by the entry its own `SZ` indexes
   (`curvature_closed_form`).
-- **Colour.** Every packet colour is cued at the GTE's precision (`dpcs_channel`; `DPCT` on the
+- **Colour.** The depth cue is applied to every packet colour at the GTE's precision (`dpcs_channel`; `DPCT` on the
   gouraud corners, `DPCS` on the first). The level is loaded into `IR0` unclamped: `0x1000` under
   a non-zero mode byte is `0x1001`, one unit past the far colour on a channel above it.
 - **Near and off-screen tests.** The near reject uses the unbent `AVSZ` or, under the word's
@@ -127,15 +125,12 @@ hosts' PSX-mode mesh stages:
   `<= 0` (`bltz` / `bgtz` at `0x801F8740` / `0x801F8774`), so an edge-on first half keeps a
   kind-19 quad and drops the others.
 
-**Winding in the hosts.** On the bent corners about one random primitive in twenty reads its
-winding the other way, so a host that culled the triangle it rasterises would drop or keep a
-different few. The hosts test the unbent corners instead. Under the world-map object pass's
+**Winding in the hosts.** With the bent corners, about one random primitive in twenty has the opposite winding, so a host that culled the triangle it rasterises would drop or keep the wrong ones. The hosts test the unbent corners instead. Under the world-map object pass's
 `NCLIP` (`camera_frame::world_map_object_nclip`, the native window's world-map draw marks and the
 play page's `play_world_map_object_nclip`) and an overworld bend, the vertex stage projects each
 corner without the bend (`overworld_unbent_winding` in `engine-render`'s mesh shaders,
 `overworldUnbentWinding` on the play page), rejects a triangle that faces away and a quad whose
-halves (`[0,1,2]`, `[1,3,2]`) both do, and tells the fragment stage to keep the rest whatever
-their bent winding. An edge-on half is left to the rasteriser's winding.
+halves (`[0,1,2]`, `[1,3,2]`) both do, and tells the fragment stage to keep the rest regardless of their bent winding. For an edge-on half the rasteriser's winding decides.
 
 **Ground cells.** `FUN_801F89B8` draws the ground and has rules of its own
 (`overworld_ground_link`):

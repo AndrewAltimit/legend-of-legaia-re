@@ -97,7 +97,7 @@ between the frame prologue `FUN_8001698C` and the render tick `FUN_80016444(0)`;
 |---|---|---|
 | `0` | `0x801CE8B0` | Seeds the fade timer `0x801CF778` with `4`. |
 | `1` | `0x801CE8D8` | Stages the survey camera, flattens the curvature table (`FUN_800271A8(0, 0)`), clamps the camera, spawns the player's map pointer. |
-| `2` | `0x801CE9C4` | Counts the timer down; below zero it seats the camera over the player and enters mode `0x32`. |
+| `2` | `0x801CE9C4` | Counts the timer down; below zero it places the camera over the player and enters mode `0x32`. |
 | `0x32` | (past the table) | Interactive. No arm runs; the tail does everything. |
 | `3` | `0x801CEA74` | Counts the timer up; at `5` it restores the walk camera, the tile window and the curvature table. |
 | `4` | `0x801CEB98` | Kills the pointer and spawns the walk frame's fade-in, `FUN_801D58F0(2, 0xFFFFFF, 0, 0, 8, 0)`. |

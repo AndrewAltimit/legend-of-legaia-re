@@ -324,7 +324,7 @@ coordinates, ids and counts only: the MAN actor records' developer labels
 `extract-world-placements.py` does not emit them. Without a disc the canvas
 shows a prompt instead of a plot.
 
-**Only partition 1 is a placement.** The kingdom MAN's header counts are its
+**Only partition 1 contains placements.** The kingdom MAN's header counts are its
 three record partitions, and `FUN_8003AEB0` runs the placement walker over
 partition-1 records `1..N1` alone ([`world-map.md`](world-map/scenes.md#entity--actor-placement-table)):
 8 / 7 / 19 records for `map01` / `map02` / `map03`. Partition 2 is the scene's
