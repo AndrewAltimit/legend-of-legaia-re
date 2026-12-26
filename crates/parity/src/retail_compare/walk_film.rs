@@ -949,11 +949,21 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops,p_dec,p_ground,p_actor,p_fog,p_tick,p_saved,p_event"
                 )?;
                 Some(w)
             }
             None => None,
+        };
+        // `LEGAIA_RC_WALK_COST=features`: every count of each priced frame, one
+        // line a tick (`engine.features.txt`).
+        let mut features = match std::env::var("LEGAIA_RC_WALK_COST") {
+            Ok(v) if v == "features" => {
+                let mut p = self.out.clone();
+                p.set_extension("features.txt");
+                Some(std::io::BufWriter::new(std::fs::File::create(&p)?))
+            }
+            _ => None,
         };
         session.host.world.open_sfx_ring_tap();
         // The field party HUD a play host ticks, seated on the state's own
@@ -1296,7 +1306,7 @@ impl WalkFilm {
                 )?;
                 // What else the tick pass's price is made of, so its classes
                 // can be set against `retail-exec actor-ticks`' one by one.
-                writeln!(
+                write!(
                     w,
                     ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     world
@@ -1326,6 +1336,22 @@ impl WalkFilm {
                     f.player_walk_cycles.unwrap_or_default(),
                     f.cycler_vm_ops,
                 )?;
+                // The newest price's own passes in cycles: the counts above
+                // are read after the tick, which has spent the frame's
+                // one-off work.
+                let p = world.field_cost_last_priced.unwrap_or_default();
+                let [dec, ground, actor, fog, tick, saved] =
+                    legaia_engine_core::world::field_frame_units::derived_field_frame_cycles(&p);
+                writeln!(
+                    w,
+                    ",{dec},{ground},{actor},{fog},{tick},{saved},{}",
+                    p.event_cycles
+                )?;
+                if let Some(d) = features.as_mut()
+                    && !world.clock.game_tick_fired
+                {
+                    writeln!(d, "{t} {p:?}")?;
+                }
             }
             if session.host.world.active_scene_label != n0_scene {
                 n0 = partition0(session);

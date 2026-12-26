@@ -1640,8 +1640,17 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     derived_field_frame_split(f).0
 }
 
-/// [`derived_field_frame_parts`] and the whole frame's time in hblanks x 100.
-fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
+/// The price's passes in cycles on the interpreter's clock, in the order of
+/// [`derived_field_frame_parts`], and last the cycles PCSX-Redux's recompiler
+/// leaves off them ([`recompiler_saved_cycles`]): the figures a comparison with
+/// `retail-exec frame-cost` reads.
+pub fn derived_field_frame_cycles(f: &FieldFrameFeatures) -> [i64; 6] {
+    derived_field_frame_split(f).2
+}
+
+/// [`derived_field_frame_parts`], the whole frame's time in hblanks x 100 and
+/// [`derived_field_frame_cycles`].
+fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]) {
     // On a kingdom overworld every mesh primitive the actor passes and the
     // sweep draw goes through PROT 0901's leaf bank.
     let kinds = |k: &[u32; 12], w: &[i64; 12]| -> i64 {
@@ -1917,6 +1926,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
     let fog = n(f.fog_walked) * FOG_RECORD_CYCLES
         + n(f.fog_kept) * (FOG_KEPT_CYCLES + if f.overworld { FOG_BEND_CYCLES } else { 0 })
         + (2 * n(f.fog_walked) - n(f.fog_kept)).max(0) * FOG_CULLED_CYCLES;
+    let fog = f.fog_walk_cycles.map_or(fog, i64::from);
     let tick = if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
         TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
     } else if let (Some(_), walk) = (f.tick_path_cycles, f.player_walk_cycles) {
@@ -2102,7 +2112,17 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
         hb(tick) + ((ticked >> 10) + OTHER_HBLANKS) as i32,
         (total_x100 / 100) as i32,
     ];
-    (parts, total_x100)
+    // The cyclers' terms are in 1/1024 hblank and run inside the tick passes.
+    let uploads = ticked * CYCLES_PER_HBLANK_X100 / 102_400;
+    let split = [
+        decoration,
+        ground,
+        actors,
+        fog,
+        tick + uploads,
+        recompiler_saved_cycles(f),
+    ];
+    (parts, total_x100, split)
 }
 
 #[cfg(test)]

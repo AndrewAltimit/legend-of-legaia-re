@@ -105,6 +105,22 @@ use legaia_render_kernels::gte::{FieldGteView, GteMat3};
 /// Pool capacity - `pool[+2]`, `addiu a2,zero,0x50` at `0x801D7374`.
 pub const FOG_POOL_SLOTS: usize = 0x50;
 
+/// The pool walk's blocks ([`FogPool::walk_cycles`]): the wrapper and its
+/// calls, a slot, what a live one adds round its call, the record routine's
+/// entry (`0x8003F3FC..0x8003F470` with the light-matrix load `FUN_8003D1A4`)
+/// and epilogue, the straight run of a sheet inside the window up to its first
+/// player-box test (`0x8003F4D0..0x8003F668` less the grey's branches, with
+/// `FUN_8003D344` and `FUN_8003D1A4`), the two halves' set-up
+/// (`0x8003F730..0x8003F7EC` with `FUN_8003F838`), and the free
+/// (`0x8003F7F0..0x8003F808` with `FUN_8001FA68`).
+const FOG_WALK_FIXED_CYCLES: u32 = 75 + 2 * 72 + 126 + 2 * 44;
+const FOG_SLOT_CYCLES: u32 = 15;
+const FOG_LIVE_SLOT_CYCLES: u32 = 14;
+const FOG_RECORD_ENTRY_CYCLES: u32 = 73 + 44 + 30;
+const FOG_INSIDE_CYCLES: u32 = 32 + 23 + 44 + 5 + 163;
+const FOG_HALVES_CYCLES: u32 = 103 + 28 + 9;
+const FOG_FREE_CYCLES: u32 = 15 + 19 + 2;
+
 /// Live-particle cap the spawner tests the pool population against
 /// (`_DAT_8007BCA8 < _DAT_8007BCB0`) in an ordinary field scene - see
 /// [`fog_cap_for_man`] for who writes it.
@@ -609,6 +625,12 @@ pub struct FogPool {
     /// frame's price counts.
     pub walked: u16,
     pub kept_halves: u16,
+    /// The cycles the last walk's path takes on PCSX-Redux's interpreter scale
+    /// (`2` an instruction and `1` a data access), counted off the listings of
+    /// `FUN_8003F348`, `FUN_8003F3FC` and what they call: a free slot, a sheet
+    /// off the window or too old, the player's box, and each half by its exit
+    /// ([`emit_half_counted`]).
+    pub walk_cycles: u32,
     /// `_DAT_1F800394 & 1` - the overworld bit. Set on every non-battle
     /// kingdom-overworld state in the save library and clear on every other
     /// state; the spawner's world-map arm keys on it (see [`Self::spawn`]).
@@ -790,6 +812,7 @@ impl FogPool {
             live: 0,
             walked: 0,
             kept_halves: 0,
+            walk_cycles: 0,
             regions: Vec::new(),
             gate: false,
             spawn_cycles: 0,
@@ -830,6 +853,7 @@ impl FogPool {
         self.live = 0;
         self.walked = 0;
         self.kept_halves = 0;
+        self.walk_cycles = 0;
         self.pending_dt = 0;
         self.last_dt = 0;
         self.quads.clear();
@@ -1088,6 +1112,11 @@ impl FogPool {
         self.beside_quads.clear();
         let mut live = 0u16;
         (self.walked, self.kept_halves) = (0, 0);
+        // The wrapper's straight path (`75`), the GTE push and pop
+        // `FUN_8005B268` / `FUN_8005B308` (`72` each), the turn `FUN_800461A4`
+        // (`126`) between the light-matrix load and store (`44` each), and
+        // every slot's `15`-cycle iteration.
+        let mut cycles = FOG_WALK_FIXED_CYCLES + self.records.len() as u32 * FOG_SLOT_CYCLES;
         let dt = i32::from(env.dt);
         let [wx0, wz0, wx1, wz1] = env.window.map(|b| i32::from(b) << 7);
         for i in 0..self.records.len() {
@@ -1096,12 +1125,21 @@ impl FogPool {
                 continue;
             }
             self.walked += 1;
+            cycles += FOG_LIVE_SLOT_CYCLES + FOG_RECORD_ENTRY_CYCLES;
             // 0x8003F440..0x8003F4C8: pre-update position against the box.
             let sx = rec.x >> 4;
             let sz = rec.z >> 4;
             let sy = i32::from(rec.y) - env.y_offset;
-            let inside = sx >= wx0 && sx < wx1 && sz >= wz0 && sz < wz1;
+            let tests = [sx < wx0, sx >= wx1, sz < wz0, sz >= wz1];
+            let inside = !tests.contains(&true);
             let mut alive = inside;
+            // The four window tests, each `15` past the first; a failing one
+            // clears the byte and leaves by the free at `0x8003F7F0`.
+            let failed = tests.iter().position(|&t| t).unwrap_or(3) as u32;
+            cycles += failed * 15;
+            if !inside {
+                cycles += 5 + 9 + FOG_FREE_CYCLES;
+            }
             let mut rgb = [0u8; 3];
             if alive {
                 // 0x8003F4F4..0x8003F5DC: brightness, then the tinted grey.
@@ -1109,6 +1147,14 @@ impl FogPool {
                     Some(c) => rgb = c,
                     None => alive = false,
                 }
+                cycles += FOG_INSIDE_CYCLES
+                    + match rec.age {
+                        ..=0xC00 => 14,
+                        0xC01..0x1000 => 22,
+                        // `0x8003F534` clears the byte of a sheet past its
+                        // last grey, and its negative grey is clamped.
+                        0x1000.. => 29,
+                    };
                 // 0x8003F5E0..0x8003F648: drift + age.
                 rec.x += i32::from(rec.vx) * dt;
                 rec.z += i32::from(rec.vz) * dt;
@@ -1118,18 +1164,29 @@ impl FogPool {
                 // three times more while the d-pad is held.
                 let [px, py, pz] = env.player;
                 let [bx, by, bz] = FOG_PLAYER_BOX;
-                if sx - bx < px
-                    && px < sx + bx
-                    && sz - bz < pz
-                    && pz < sz + bz
-                    && sy - by < py
-                    && py < sy + by
-                {
+                // Its six comparisons in retail's order, each with the block
+                // it opens.
+                let box_tests = [
+                    (sx - bx < px, 6),
+                    (px < sx + bx, 11),
+                    (sz - bz < pz, 6),
+                    (pz < sz + bz, 11),
+                    (sy - by < py, 6),
+                    (py < sy + by, 30),
+                ];
+                cycles += box_tests
+                    .iter()
+                    .take_while(|(inside, _)| *inside)
+                    .map(|(_, c)| c)
+                    .sum::<u32>();
+                if box_tests.iter().all(|(inside, _)| *inside) {
                     age += step;
                     if env.dpad_held {
                         age += step * 3;
+                        cycles += 23;
                     }
                 }
+                cycles += 18 + if alive { 0 } else { FOG_FREE_CYCLES };
                 rec.age = age as u16;
             }
             if alive {
@@ -1138,8 +1195,14 @@ impl FogPool {
                 let hw = FogParticle::half_width(rec.age, rec.rate);
                 let p = [sx, sy, sz];
                 let ow = self.overworld.then_some(self.curve_bias);
-                let (l_alive, l_quad) = emit_half(view, p, -2 * hw, 0, FOG_LEFT_UV_ROW, rgb, ow);
-                let (r_alive, r_quad) = emit_half(view, p, 0, 2 * hw, FOG_RIGHT_UV_ROW, rgb, ow);
+                let (l_alive, l_quad, l_cycles) =
+                    emit_half_counted(view, p, -2 * hw, 0, FOG_LEFT_UV_ROW, rgb, ow, 0);
+                let (r_alive, r_quad, r_cycles) =
+                    emit_half_counted(view, p, 0, 2 * hw, FOG_RIGHT_UV_ROW, rgb, ow, 0);
+                cycles += FOG_HALVES_CYCLES + l_cycles + r_cycles;
+                if !l_alive && !r_alive {
+                    cycles += FOG_FREE_CYCLES;
+                }
                 self.quads.extend(l_quad);
                 self.quads.extend(r_quad);
                 alive = l_alive || r_alive;
@@ -1174,6 +1237,7 @@ impl FogPool {
             }
         }
         self.live = live;
+        self.walk_cycles = cycles;
         self.step_margin(view, env);
         &self.quads
     }
@@ -1324,6 +1388,26 @@ pub fn emit_half_in_view(
     curve_bias: Option<i16>,
     extra: i32,
 ) -> (bool, Option<FogQuad>) {
+    let (kept, quad, _) = emit_half_counted(view, p, dx0, dx1, row, rgb, curve_bias, extra);
+    (kept, quad)
+}
+
+/// [`emit_half_in_view`] with the cycles `FUN_8003F86C`'s path takes on
+/// PCSX-Redux's interpreter scale (`2` an instruction and `1` a data access),
+/// each block of the listing counted once.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_half_counted(
+    view: &FogView,
+    p: [i32; 3],
+    dx0: i32,
+    dx1: i32,
+    row: usize,
+    rgb: [u8; 3],
+    curve_bias: Option<i16>,
+    extra: i32,
+) -> (bool, Option<FogQuad>, u32) {
+    // The register restore either way out (`0x8003FA6C` / `0x8003FA94`).
+    const EXIT: u32 = 28;
     let overworld = curve_bias.is_some();
     // The two corners before the overworld's curvature term, and `SZ`.
     let (x0, mut y0, x1, mut y1, sz) = match view.gte.as_ref() {
@@ -1339,7 +1423,7 @@ pub fn emit_half_in_view(
         }
         None => {
             let Some((sx, sy, w)) = view.project_f(p) else {
-                return (false, None);
+                return (false, None, 111 + EXIT);
             };
             let k = view.h / w;
             let px = |v: f32| (v.round() as i32).clamp(-1024, 1023);
@@ -1354,9 +1438,7 @@ pub fn emit_half_in_view(
         }
     };
     // 0x8003F958..0x8003F984: the overworld near cull and OT bias.
-    if overworld && sz < FOG_OVERWORLD_NEAR_Z {
-        return (false, None);
-    }
+    let near = overworld && sz < FOG_OVERWORLD_NEAR_Z;
     let bucket_z = if overworld {
         sz - FOG_OVERWORLD_OT_BIAS
     } else {
@@ -1373,30 +1455,55 @@ pub fn emit_half_in_view(
         y1 = i32::from((y1 + nudge) as i16);
     }
     // 0x8003F91C..0x8003F954: both left of -8, or both at/right of 0x148.
-    if x0 + 8 + extra <= 0 && x1 + 8 + extra <= 0 {
-        return (false, None);
+    let mut cycles = 111;
+    if x0 + 8 + extra <= 0 {
+        cycles += 4;
+        if x1 + 8 + extra <= 0 {
+            return (false, None, cycles + 4 + EXIT);
+        }
     }
-    if x0 >= 0x148 + extra && x1 >= 0x148 + extra {
-        return (false, None);
+    cycles += 8;
+    if x0 >= 0x148 + extra {
+        cycles += 4;
+        if x1 >= 0x148 + extra {
+            return (false, None, cycles + 4 + EXIT);
+        }
     }
+    cycles += 11 + if overworld { 13 } else { 0 };
+    if near {
+        return (false, None, cycles + EXIT);
+    }
+    cycles += 10 + if overworld { 17 } else { 0 };
     // 0x8003F9A4..0x8003F9D0: both above the top, or both below 0x190.
-    if y0 <= 0 && y1 < 0 {
-        return (false, None);
+    if y0 <= 0 {
+        cycles += 4;
+        if y1 < 0 {
+            return (false, None, cycles + EXIT);
+        }
     }
-    if y0 >= 0x190 && y1 > 0x190 {
-        return (false, None);
+    cycles += 6;
+    if y0 >= 0x190 {
+        cycles += 4;
+        if y1 > 0x190 {
+            return (false, None, cycles + EXIT);
+        }
     }
+    cycles += 6;
     // 0x8003F9D4..0x8003F9E4: below the visible 240 rows - kept, not drawn.
-    if y0 >= 0xF0 && y1 > 0xF0 {
-        return (true, None);
+    if y0 >= 0xF0 {
+        cycles += 4;
+        if y1 > 0xF0 {
+            return (true, None, cycles + EXIT);
+        }
     }
+    cycles += 45;
     // 0x8003FA08..0x8003FA30: NCLIP over `SXY0` / `SXY1` as the RTPT left
     // them and `SXY2 = (x1, y0)` written with the curvature term in, so on
     // the overworld the third corner alone is bent: `(x0 - x1) * (y1 - y0)`
     // over the raw `y1` and the bent `y0`.
     let mac0 = (x0 - x1) * (y1_raw - y0);
     if (mac0 >> 2) + FOG_NCLIP_TOLERANCE <= 0 {
-        return (false, None);
+        return (false, None, cycles + EXIT);
     }
     let words = FOG_UV_ROWS[row];
     let uv = words.map(|w| ((w & 0xFF) as u8, ((w >> 8) & 0xFF) as u8));
@@ -1438,6 +1545,7 @@ pub fn emit_half_in_view(
                 curve_bias,
             }),
         }),
+        cycles + 30 + EXIT,
     )
 }
 

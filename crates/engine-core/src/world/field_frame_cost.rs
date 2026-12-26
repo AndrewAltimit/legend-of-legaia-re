@@ -675,6 +675,9 @@ pub struct FieldFrameFeatures {
     /// (`FUN_8003F86C` past its screen cull), each a `POLY_FT4` the GPU
     /// fills.
     pub fog_quads: u32,
+    /// The fog walk's own path (`FogPool::walk_cycles`), under
+    /// [`WorldToggles::field_cost_counted_paths`](super::WorldToggles::field_cost_counted_paths).
+    pub fog_walk_cycles: Option<u32>,
     /// The records the last fog walk visited and the half-sheets it kept
     /// (`FogPool::walked`, `FogPool::kept_halves`).
     pub fog_walked: u32,
@@ -1553,6 +1556,7 @@ impl World {
             f.cycler_zero_texels,
             f.cycler_grey_texels,
         ) = self.field_cost_open_cyclers;
+        self.field_cost_last_priced = Some(f);
         let x100 = self.field_price_x100(&f) + i64::from(self.field_cost_offset) * 100;
         self.field_cost_exact_x100 = x100;
         let cost = (x100 / 100) as i32;
@@ -3480,6 +3484,10 @@ impl World {
         if fog_walks {
             f.fog_walked = u32::from(self.fog.walked);
             f.fog_kept = u32::from(self.fog.kept_halves);
+            f.fog_walk_cycles = self
+                .toggles
+                .field_cost_counted_paths
+                .then_some(self.fog.walk_cycles);
         }
         f.fog_quads = if fog_walks {
             self.fog.quads.len() as u32

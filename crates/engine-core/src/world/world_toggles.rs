@@ -1091,6 +1091,11 @@ pub struct WorldToggles {
     /// session takes `LEGAIA_FIELD_COST_MOTION_PROGRAMS=0` / `=1` over the
     /// default.
     pub field_cost_motion_programs: bool,
+    /// Price the passes whose routines are counted block by block off the
+    /// listing at the path each call takes, in place of a mean a unit: the fog
+    /// walk (`FogPool::walk_cycles`). A session takes
+    /// `LEGAIA_FIELD_COST_COUNTED_PATHS=0` / `=1` over the default.
+    pub field_cost_counted_paths: bool,
     /// Under [`Self::field_cost_sprite_near`], price a move-VM sprite part by
     /// the path it takes - its on-screen probe over the spawner's cull radius
     /// `0x7F` and its quad's leaf - rather than at a drawn part's mean, and
@@ -1703,6 +1708,7 @@ impl WorldToggles {
             field_cost_other_measured: false,
             field_cost_recompiler_core: false,
             field_cost_motion_programs: false,
+            field_cost_counted_paths: false,
             field_cost_sprite_paths: false,
             field_cost_wall_from_return: true,
             world_map_frame_cost: true,

@@ -770,6 +770,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_MOTION_PROGRAMS",
             &mut toggles.field_cost_motion_programs,
         ),
+        // The passes counted block by block
+        // (`WorldToggles::field_cost_counted_paths`).
+        (
+            "LEGAIA_FIELD_COST_COUNTED_PATHS",
+            &mut toggles.field_cost_counted_paths,
+        ),
         // A sprite part priced by its probe and leaf
         // (`WorldToggles::field_cost_sprite_paths`).
         (
