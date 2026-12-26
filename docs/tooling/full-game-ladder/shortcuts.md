@@ -3,7 +3,8 @@
 Part of [the full-game ladder](../full-game-ladder.md): what the hand does without the pad, and
 how it is counted.
 
-A **shortcut** is a world write by the pad hand that a player can make only through the pad: a
+A **shortcut** is a direct change of the world by the pad hand, where a player would have to
+use the pad: a
 placement beside a prop, a facing set by hand, a teleport back to where the player stood, an
 option set without its screen. Any of them could hide a defect that only the hosts show, so each
 is named and counted (`full_game_ladder/shortcuts.rs`), and part C prints the tally per stretch

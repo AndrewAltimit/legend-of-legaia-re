@@ -3,14 +3,14 @@
 Part of [the full-game ladder](../full-game-ladder.md): when the hand presses a button, and how it
 answers pickers.
 
-The hand has to press as a player on a real host would, or the ladder would pass where a player is
-stuck. Both passes follow the rules below.
+The hand has to press buttons as a player on a real host does. Otherwise the ladder could pass
+where a player gets stuck. Both passes follow the rules below.
 
 ## When a press is sent
 
 - **Every press goes through the hosts' pad gate** (`HostPad::host_pad`, on
-  `BootSession::world_holds_field_pad`). The play window and the browser page give the field a
-  neutral pad while a narration crawl or a title card is up (`BootSession::claim_tick`), and so
+  `BootSession::world_holds_field_pad`). The play window and the browser page send no buttons
+  to the field while a narration crawl or a title card is shown (`BootSession::claim_tick`), and so
   does the hand, so a screen that takes the pad on a real host stalls the ladder too. One is the
   card left up over Gala's waking box in `uru` `P2[36]`
   ([cutscene.md](../../subsystems/cutscene/narration.md#inline-narration-format)): the run parks
@@ -22,8 +22,8 @@ stuck. Both passes follow the rules below.
   `TickOwner::PrologueSkip`). The hand never holds Select and presses no Cross while the hand-off
   is armed, so the chain runs at the narration's own pace. `LEGAIA_FGL_SKIP_OPENING=1` lets the
   presses through, and the gate takes the hand-off on the first Cross.
-- **Scripted sequences** get Cross for 2 ticks in every 16 (press 2, release 14), and no press
-  while no script holds the frame. A Cross then would start a talk: from a seat on `rayman`'s
+- **Scripted sequences** get Cross for 2 ticks in every 16 (press 2, release 14), and nothing
+  while no script is running. A Cross then would start a talk: from a seat on `rayman`'s
   `tunnelb` door beside the gate guard, it opens his talk on the frame on which the walk-on band
   is due.
 - **The naming prompt's Yes/No confirm** gets Up first, because it opens on No.
@@ -43,8 +43,8 @@ stuck. Both passes follow the rules below.
   changes the screen
   ([field-menu.md](../../subsystems/field-menu/submenus.md#the-window-slide-input-lock)). The
   headless session runs that lock as the play hosts do.
-- **An all-party restorative** (Healing Bloom, Magic Fruit) is confirmed on its party-wide
-  confirm, which picks no row.
+- **An all-party restorative** (Healing Bloom, Magic Fruit) is confirmed with its party-wide
+  prompt, where no row is selected.
 - **A talk between boxes** gets no Cross. Nothing reads a confirm while a talk runs its ops, and
   in the retail-faithful mode (`WorldToggles::immediate_pad` off) a press reaches the field a
   frame late. A Cross pressed while Tetsu's spar (`town01` P1[10]) runs the `21` past its

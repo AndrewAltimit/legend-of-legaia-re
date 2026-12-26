@@ -71,8 +71,8 @@ member that it planned for.
 ## Solid NPCs
 
 The ladder arms `npcs.solid` in every session, as both play hosts do (`LEGAIA_FGL_SOLID_NPCS=0`
-disarms it). A body then stops the walk as it stops a player, and the pad hand has to go round it
-or be let past by the story.
+disarms it). A body then stops the walk as it stops a player, and the pad hand has to go round
+it or wait until the story moves it.
 
 ### Planning with bodies
 
@@ -99,8 +99,8 @@ or be let past by the story.
 
 ### Following a route past bodies
 
-- **A person is walked round.** A press held against an NPC plans again from where the body stands
-  instead of tapping the action button. In the mist `town0b`'s villagers answer a tap with a
+- **People.** The hand walks round people. When it is blocked by an NPC, it plans again from
+  there and does not press the action button. In the mist `town0b`'s villagers answer a tap with a
   fight. A door still gets its tap, and a committed teleport-maze route is dropped along with the
   path.
 - **A bystander explains a stall only for a while.** The lean test asks whether a body stops the
@@ -143,9 +143,9 @@ or be let past by the story.
   NPC, and leans in from there. The same holds with `npcs.solid` off, where bodies overlap and the
   probe still finds the nearer one.
 
-### Bodies that are story gates
+### NPCs that block the way for the story
 
-Some bodies close a way until the story moves them, and then the ladder should find no route.
+Some NPCs block a way until the story moves them, and the ladder should then find no route.
 `deene` P1[4] and P1[5] stand in the only way to the rest of the town until the `0x6C6` branch
 moves them, and `kor`'s guard dogs hold the `korb2` doorway until `0x40A` ([required
 errands](story-waits.md#an-errand-the-story-waits-on)). A milestone whose seeded route would need

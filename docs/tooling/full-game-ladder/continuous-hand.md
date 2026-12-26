@@ -2,7 +2,7 @@
 
 Part of [the full-game ladder](../full-game-ladder.md): the continuous hand's choices: chests, MP, aim, bag, running, options and clocks.
 
-The continuous hand is the pad tier's hand plus what a player who means to finish the game does
+The continuous hand is the pad tier's hand, and it also does what a player normally does
 between fights: shopping, equipment, rest and training. The segmented passes do none of this.
 
 ## The upkeep pass

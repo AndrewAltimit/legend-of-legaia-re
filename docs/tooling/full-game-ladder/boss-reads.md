@@ -9,7 +9,7 @@ against a timed finisher, then the bosses that need a rule of their own.
 
 ## Guarding
 
-A foe that winds up is guarded against on the turn its blow lands. A capture-class charge body
+If an enemy charges for a turn before an attack, the hand guards on the turn of the attack. A capture-class charge body
 (Xain's Bull Charge, PROT 0953) sets its caster's ability latch (`0x801C8FE0`) and deals no
 damage, and the next cast through the body is the party-wide Terio Punch (power `0x274`), about
 900 on each member of a party in the 800s.

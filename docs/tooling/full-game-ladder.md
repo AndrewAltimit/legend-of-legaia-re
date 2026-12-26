@@ -77,10 +77,9 @@ The topic pages under `docs/tooling/full-game-ladder/`:
 | [Route notes](full-game-ladder/route-notes.md) | Split parties, pickers and staged fights, Sol Tower and Nivora. |
 | [Overworld and dungeon joins](full-game-ladder/route-joins.md) | The overworld and dungeon joins. |
 
-The pages call the test code that decides which buttons to press *the hand*. A
-scene's script records live in **partitions**, written `P0[n]` (placed props and
-doors), `P1[n]` (NPC and entry records) and `P2[n]` (walk-on and spawned
-records). A **walk-on band** is a run of tiles that starts a `P2` record when
+The pages call the test code that decides which buttons to press *the hand*. A scene's script
+records are in partitions: `P0[n]` has placed props and doors, `P1[n]` NPC and entry records,
+`P2[n]` walk-on and spawned records. A **walk-on band** is a run of tiles that starts a `P2` record when
 stepped on. A **story flag** is one bit of the system-flag bank, written
 `0x227`. Op `0x3F` is the field VM's scene change.
 
@@ -92,23 +91,23 @@ stepped on. A **story flag** is one bit of the system-flag bank, written
 |---|---|
 | [`critical_path_replay`](../../crates/engine-shell/tests/critical_path_replay.rs) | How far a pad run gets along the chapter-1 route, with no seating. |
 | `chapter1_frontier_ladder` (parity) | Which chapter-1 scenes load, run their scripts, can be walked and can be left. |
-| chapter-2 / chapter-3 / boss spine oracles | Whether the pinned gates of one arc sequence through the engine. |
-| This ladder | How far each stretch of the **whole** story gets from a real save there, and how far a cold New Game gets without help. |
+| chapter-2 / chapter-3 / boss spine oracles | Whether the engine goes through the known gates of one story arc in the right order. |
+| This ladder | How far each segment of the *whole* story gets from a real save, and how far a New Game gets without help. |
 
 The chapter ladders check their part of the story in more detail. This one covers
 the whole story, and a stall here shows where to use the detailed ones.
 
 ## Segments and tiers
 
-One pad run cannot cross the game, so the ladder is **segmented**: segment `i`
-seeds the engine at milestone `i` and asks how far it gets toward milestone
-`i + 1`. Segment 0 is seeded by `BootSession::start_new_game` - the cold
-opening, not a save. Tiers are cumulative:
+A single run with the pad cannot cover the whole game, so the ladder is **segmented**: segment
+`i` seeds the engine at milestone `i` and measures how far it gets toward
+milestone `i + 1`. Segment 0 starts with `BootSession::start_new_game`, a New Game, and not
+with a save. Tiers are cumulative:
 
 | # | Tier | Cleared when |
 |---|---|---|
 | 1 | `loads` | The seeded save lands in its milestone's scene, Field or WorldMap. |
-| 2 | `enters` | The entry script settles: the pad comes back, or the script leaves the scene itself. |
+| 2 | `enters` | The entry script finishes: the player gets control, or the script leaves the scene. |
 | 3 | `progresses` | The next milestone is reached by **seated** traversal plus the beats pass. |
 | 4 | `pad` | The next milestone is reached with pad input only. |
 
@@ -120,9 +119,8 @@ Tier 3 and tier 4 are two separate passes over the same route. The seated pass
 scene graph; the pad pass ([below](full-game-ladder/pad-tier.md)) repeats it
 from a fresh seed as a player would, which also tests movement.
 
-The **headline** is how many milestones a cold New Game reaches contiguously
-at `progresses` and at `pad` - the count of leading segments that each cleared
-the tier - plus the tier sum over all segments.
+The **headline** is how many milestones in a row from New Game are reached at `progresses` and
+at `pad` - the count of leading segments that each cleared the tier - plus the tier sum over all segments.
 
 ## Seeding
 
@@ -147,5 +145,5 @@ snapshot, as a card load does.
 
 `BootSession::tick` routes the naming prompt's pad edges to
 `World::step_name_entry_frame` and drains the per-tick queues, as both play hosts
-do, so a headless driver that only ticks crosses the opening's op `0x49`.
+do, so a headless test that only calls it gets through the opening's op `0x49`.
 

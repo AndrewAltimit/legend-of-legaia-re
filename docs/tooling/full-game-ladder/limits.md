@@ -35,10 +35,10 @@ Part of [the full-game ladder](../full-game-ladder.md): what the ladder's tiers 
   the graph does not model it (`map01`'s P1[0] spawns the P2[31] / P2[32] flights on `0x2C3` /
   `0x2C5`; `station`'s spawns the P2[23] crossing to `map03` on `0x36B`). Op `0x3E` with
   `op0 >= 100` is the minigame door-warp and not a transport.
-- Waypoints are set by hand in the spine from the anchors' flag differences. A stretch whose
-  retail path left no flag that the census can place has none.
-- The chapter-1 anchors come from several sessions, some with cheat-seeded parties, so each seeds
-  its segment as that session was and not as one playthrough.
+- Waypoints are set by hand in the spine from the anchors' flag differences. A stretch has
+  none if the retail path set no flag that the census can locate.
+- The chapter-1 anchors come from several sessions, some with cheat-seeded parties, so they do
+  not form one playthrough.
 - A card save whose scene is off the route between two milestones (the endgame card's last save,
   on `deene`) anchors no milestone.
 

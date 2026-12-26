@@ -52,7 +52,7 @@ consecutive milestones exists in the disc's scene graph. It prints that route wi
 | Arrow | Hop |
 |---|---|
 | `>` | A `0x3F` scene change a walk-on `.MAP` band reaches. |
-| `=>` | A `0x3F` only a talk, touch or scripted record carries. |
+| `=>` | A `0x3F` that is only in a talk, touch or scripted record. |
 | `~fmv~>` | An FMV hand-off (`4C E2 id`) from a walk-on record; the destination is retail's post-play dispatch (`FUN_801CEA3C`). |
 | `~fmv=>` | An FMV hand-off from a record no walk-on band reaches. |
 

@@ -5,7 +5,7 @@ Part of [the full-game ladder](../full-game-ladder.md): the pad tier's walk plan
 The pad tier plays the route from a fresh seed with random encounters on, with pad input only,
 through the same waypoints and beats as the seated tier. It plans with an A* search over the
 collision lattice (`World::field_dir_blocked` and the actor boxes) and follows the plan with a
-walker that inverts the live camera remap (a shortened `critical_path_replay` walker).
+walker that converts map directions to pad directions for the current camera (a shortened `critical_path_replay` walker).
 
 The separate parts of a field map are joined by doors, hops, pads and lifts, since a town's house
 interiors are in the same map as its street. The planner turns each into an edge:

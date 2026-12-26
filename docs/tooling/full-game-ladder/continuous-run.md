@@ -3,17 +3,16 @@
 Part of [the full-game ladder](../full-game-ladder.md): what a cold New Game run exercises, its budget, the carried-state diff and later starts.
 
 Every seeded segment starts from the retail save taken at its milestone, with the party, bag and
-gold that a retail player had there. That tests each stretch's doors and scripts. It does not show
-whether the engine's own run would arrive there able to clear it.
+gold that a retail player had there. That tests each stretch's doors and scripts. It does not
+show whether a party from the engine's own run would be strong enough there.
 
 Part C (`part_c_continuous_run`,
 [`full_game_ladder/continuous.rs`](../../../crates/engine-shell/tests/full_game_ladder/continuous.rs))
 tests that. It starts one session with `start_new_game` and plays the pad pass toward each
 milestone in turn, without seeding again:
 
-- The story state comes from the engine from the first frame. The next anchor's flags still steer
-  the beats pass, as knowledge of the route, but nothing of an anchor's party or bag reaches the
-  session.
+- The story state comes from the engine from the first frame. The next anchor's flags are used
+  only to choose the route in the beats pass. Nothing from an anchor's party or bag is used.
 - At each milestone the run takes the engine's own save (`World::save_full`). After a party wipe
   it reloads that save, as a player would, with the pad tier's guard retry and twice its reload
   allowance (a boss-door stretch counts its own; see [a milestone reached with a fight
@@ -71,11 +70,11 @@ defect or a weak party:
 
 | The diff shows | Reading |
 |---|---|
-| An equipment byte or bag item retail holds and the engine never gained | A scripted grant: find the op that writes it in the scene the anchors bracket. |
-| A member present in the roster with no record line (zero max HP) | A join that found no template row. |
-| Lower level and XP, same equipment | Growth: the hand fled or the fights paid nothing. |
-| Flags the anchor has and the engine lacks | Beats retail played that the hand walked past; optional ones (a chest, a talk) show here too. |
-| Flags the engine has and the anchor lacks | A beat retail had not played yet, or a latch. |
+| An equipment byte or bag item that retail has and the engine never got | A scripted grant: find the op that writes it in the scene between the two anchors. |
+| A member present in the roster with no record line (zero max HP) | A member who joined without a template row. |
+| Lower level and XP, same equipment | Too little training: the hand fled, or the fights gave nothing. |
+| Flags the anchor has and the engine lacks | Beats that the retail player played and the hand did not; optional ones (a chest, a talk) show here too. |
+| Flags the engine has and the anchor lacks | A beat that the retail player had not played yet, or a flag that stays set. |
 
 Some chapter-1 anchors have cheat-seeded parties (three members before the story joins them, a
 full bag), so use a line of the retail side as evidence only where the next anchor agrees with it.

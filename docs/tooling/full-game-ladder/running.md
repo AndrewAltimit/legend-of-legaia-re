@@ -31,7 +31,7 @@ measured configuration, and one marked "no baseline" does not assert the baselin
 | `LEGAIA_FGL_NO_PAD=1` | Skips the pad tier |
 | `LEGAIA_FGL_RNG_SEED=<u32>` | Re-seeds the world rand stream once a pad segment is seeded. Part C takes it at its New Game (or the checkpoint that it resumes), mixes it into each wipe reload, and asserts the baseline's `[continuous_seeds]` row `seed_<n>` when it has one ([the seed set](#the-seed-set)) |
 | `LEGAIA_FGL_SEATED_RNG_SEED=<u32>` | The same for the seated pass, to check a seated boss fight across streams |
-| `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session, so both parts measure the retail-faithful mode. The only gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation |
+| `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session, so that both parts measure the retail-faithful mode. The only gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation |
 | `LEGAIA_FGL_EDGE_PROBES=0` | Probe. Tests the hand's step at the player's centre alone and not with the three-probe wall footprint that both play hosts walk with ([the hand's wall test](limits.md#the-hands-wall-test)). The centre test can walk a line that no player can |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Probe. Disarms `npcs.solid`, so the pad tier walks through NPC bodies ([solid NPCs](diagnostics.md#solid-npcs)) |
 | `LEGAIA_FGL_SKIP_OPENING=1` | Presses through the opening; the gate takes the intro hand-off on the first Cross, in place of the hosts' held Select ([input conventions](input.md)) |
@@ -84,7 +84,7 @@ Cort wipes the party.
 
 ## What changes a seed's run
 
-For one binary, the run depends on the stream's seed and the pad and on nothing else. Each
+For one binary, the run depends only on the random seed and the pad. Each
 `[run N]` line ends on the session's frame and the world rand state on arrival
 (`frame 14337 rng 798B2BDE`). Two runs that print the same pair at a milestone played identically
 up to it. To find where two runs part, compare their `[run N]` lines: the first milestone whose
@@ -106,8 +106,8 @@ same pair at every milestone. Each process draws its own `HashMap` keys and addr
 contend for the cores, so a path that followed hash order, an address, the clock or a thread's
 timing fails it. It needs the disc, like the rest of the ladder.
 
-Nothing that the hand does may follow the iteration order of a std `HashMap` or `HashSet`, which
-`RandomState` draws per process. `World::npcs.positions` is such a map, so the hand sorts every
+The hand must not depend on the iteration order of a std `HashMap` or `HashSet`, which
+`RandomState` makes random in each process. `World::npcs.positions` is such a map, so the hand sorts every
 slot list that it takes from it. `town0d`, for example, has three talks that lead to `jou`
 (P1[1..=3]), and the order in which `talk_hop` walks them moves every frame number after them, in
 a run that still reaches every milestone.
