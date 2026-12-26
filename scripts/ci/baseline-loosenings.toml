@@ -3815,3 +3815,11 @@ changes = [
   ["films/credits/level", 0.03, 0.04],
   ["films/levelup_field/level", 0.04, 0.06],
 ]
+
+[[loosening]]
+file = "scripts/ci/pixel-reasons-baseline.json"
+reason = "New stills join the set: 819 rooms of the field maps and two more captures, which differ from retail in 18,845 pixels nobody has given a cause yet. Their mean is 0.9998 identical. No still the register already held differs in more pixels than before, and the held ones together went from 87,384 to 77,439."
+changes = [
+  ["floors/stills/field/unexplained", 7099, 23207],
+  ["floors/stills/unexplained", 25962, 34863],
+]
