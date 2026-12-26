@@ -388,7 +388,7 @@
 <section class="doc-section" id="nibble-3" data-doc="nibble-reference">
   <h2>## Nibble 3: ambient particles and camera zones</h2>
   <p><code>4C 30</code> and <code>4C 31</code> set and clear one word, <code>_DAT_8007B854</code>. It is the <strong>main switch for ambient particles, not an input lock</strong>. Its six references on the disc are two clears in the executable, the field render pass that stages the particle table, the ambient particle emitter, and these two stores. None of them concerns the pad. A field script decides for each scene whether ambient particles are emitted.</p>
-  <p id="0x4c-nibble-0x380x3e---the-camera-zone-arms">Four of the following sub-ops are the only way for a script to change the field camera's parameter block:</p>
+  <p id="0x4c-nibble-0x380x3e---the-camera-zone-arms">With <code>4C 38</code>, <code>4C 39</code> and <code>4C 3E</code> a script loads or applies the field camera's parameter block at the player's position. <code>4C C4</code> also loads the block. <code>4C 3A</code> and <code>4C 3D</code> are in the same range but do not change the camera:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Op</th><th>What it does</th></tr></thead>

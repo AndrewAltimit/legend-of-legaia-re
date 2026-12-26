@@ -142,9 +142,11 @@ with `addiu s8,s8,2` in the delay slot to the dispatcher's default continue
 
 ### 0x4C nibble 0x38..0x3E - the camera-zone arms
 
-Four of nibble 3's arms are the field camera's **only** script-side grip on
-the camera parameter block (`0x8007B607..0x8007B627`, see
-[`encounter.md`](../formats/encounter.md#man-section-3-the-camera-region-table)).
+With `[4C 38]`, `[4C 39]` and `[4C 3E]` a script loads or applies the field
+camera's parameter block (`0x8007B607..0x8007B627`, see
+[`encounter.md`](../formats/encounter.md#man-section-3-the-camera-region-table))
+at the player's position. `[4C C4]` also loads the block. `[4C 3D]` is in the
+same range but does not change the camera.
 Arm addresses are from the nibble-3 jump table at `0x801CEEB8` in PROT `0897`:
 
 | Op | Arm | Body | Width |
