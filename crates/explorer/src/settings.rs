@@ -32,7 +32,7 @@ pub struct Settings {
     /// The window's outer top-left corner (physical pixels) when it last
     /// closed; restored only onto a connected monitor (`placement`).
     pub window_pos: Option<[i32; 2]>,
-    /// The view (`browse`, `actors`, `media`, `extract`) and preview tab
+    /// The view (`browse`, `actors`, `media`, `extract`, `randomize`) and preview tab
     /// (`overview`, `textures`, ...) open when the app last closed.
     pub mode: Option<String>,
     pub tab: Option<String>,
@@ -62,6 +62,9 @@ pub struct Settings {
     /// Audio preview volume, percent of the full mixer output (View menu);
     /// `None` is [`legaia_engine_audio::DESKTOP_MASTER_VOLUME_DEFAULT`].
     pub volume: Option<u8>,
+    /// The Randomize view's choices, as last left; `None` before the first
+    /// visit.
+    pub randomize: Option<crate::randomize::Choices>,
 }
 
 impl Settings {

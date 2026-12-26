@@ -13,7 +13,7 @@
 //! | Triangle (top) | `Space` | play or pause |
 //! | L1 / R1 | `Shift+Tab` / `Tab` | the previous / next control |
 //! | L2 / R2 | `Ctrl+Shift+Tab` / `Ctrl+Tab` | the previous / next preview tab |
-//! | Select | `Ctrl+1` .. `Ctrl+4` | the next view |
+//! | Select | `Ctrl+1` .. `Ctrl+5` | the next view |
 //! | Start | `F5` | play the open disc |
 //! | right stick | mouse wheel | scroll the pane under the pointer |
 //!
@@ -47,7 +47,7 @@ pub enum PadKey {
     PrevTab,
     /// R2: `Ctrl+Tab`.
     NextTab,
-    /// Select: the next of the four views.
+    /// Select: the next of the views.
     NextView,
     /// Start: `F5`.
     Play,
@@ -108,7 +108,7 @@ pub fn stick_key(x: f32, y: f32) -> Option<PadKey> {
 }
 
 /// The key press and release a [`PadKey`] hands egui. `NextView` takes the
-/// view after `view` (0 Browse .. 3 Extract) as `Ctrl+1` .. `Ctrl+4`.
+/// view after `view` (0 Browse .. 4 Randomize) as `Ctrl+1` .. `Ctrl+5`.
 pub fn key_events(key: PadKey, view: usize) -> Vec<egui::Event> {
     use egui::{Key, Modifiers};
     let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
@@ -125,7 +125,7 @@ pub fn key_events(key: PadKey, view: usize) -> Vec<egui::Event> {
         PadKey::PrevTab => (Key::Tab, ctrl_shift),
         PadKey::NextTab => (Key::Tab, Modifiers::COMMAND),
         PadKey::NextView => {
-            let next = [Key::Num1, Key::Num2, Key::Num3, Key::Num4][(view + 1) % 4];
+            let next = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5][(view + 1) % 5];
             (next, Modifiers::COMMAND)
         }
         PadKey::Play => (Key::F5, Modifiers::NONE),
@@ -318,7 +318,8 @@ mod tests {
             other => panic!("{other:?}"),
         };
         assert_eq!(view(0), egui::Key::Num2);
-        assert_eq!(view(3), egui::Key::Num1);
+        assert_eq!(view(3), egui::Key::Num5);
+        assert_eq!(view(4), egui::Key::Num1);
     }
 
     #[test]

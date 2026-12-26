@@ -1918,6 +1918,11 @@ pub fn patched_dir() -> Option<PathBuf> {
     data_dir().map(|d| d.join(PATCHED_DIR))
 }
 
+/// Legaia Explorer as it ships with this program, when it does.
+pub fn explorer_program() -> Option<PathBuf> {
+    legaia_app_theme::release_layout::find_explorer(&std::env::current_exe().ok()?)
+}
+
 /// [`patched_dir`]'s name under the data directory.
 pub const PATCHED_DIR: &str = "patched";
 
@@ -2722,6 +2727,13 @@ pub fn game_window_size(
         .or(screen_ratio)
         .unwrap_or(four_three)
         .clamp(four_three, WINDOW_MAX_RATIO.max(four_three));
+    // A 1366x768 panel is 16:9 but for its rounding; the row read 1281x720.
+    let wide = 16.0 / 9.0;
+    let ratio = if (ratio - wide).abs() < 0.005 {
+        wide
+    } else {
+        ratio
+    };
     let k = u32::from(scale.clamp(WINDOW_SCALES.0, WINDOW_SCALES.1));
     let h = 240 * k;
     // Exactly 320 per step at 4:3, whatever the float rounding.
@@ -4098,6 +4110,7 @@ mod tests {
         assert_eq!(size(3, A::Original, Some(16.0 / 9.0)), [960, 720]);
         assert_eq!(size(3, A::MatchWindow, None), [960, 720]);
         assert_eq!(size(3, A::MatchWindow, Some(16.0 / 9.0)), [1280, 720]);
+        assert_eq!(size(3, A::MatchWindow, Some(1366.0 / 768.0)), [1280, 720]);
         assert_eq!(size(2, A::MatchWindow, Some(16.0 / 10.0)), [768, 480]);
         assert_eq!(size(3, A::MatchWindow, Some(32.0 / 9.0)), [1680, 720]);
         // A portrait screen never narrows the window below 4:3.
@@ -5968,7 +5981,12 @@ mod tests {
         std::fs::write(&pack, patch::tests::PACK).unwrap();
         let refused = Patch::read(&pack)
             .unwrap()
-            .apply(std::slice::from_ref(&info), dir.path(), |_| {})
+            .apply(
+                std::slice::from_ref(&info),
+                dir.path(),
+                |_| {},
+                &std::sync::atomic::AtomicBool::new(false),
+            )
             .expect_err("no USA pack on a PAL base");
         assert!(refused.why.contains(info.version().name()), "{refused:?}");
     }

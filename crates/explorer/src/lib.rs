@@ -23,6 +23,7 @@ pub mod music;
 pub mod people;
 pub mod place;
 pub mod player;
+pub mod randomize;
 pub mod raster;
 pub mod scene_vram;
 pub mod settings;

@@ -365,6 +365,7 @@ pub(crate) fn run_after(
     event_loop
         .run_app(&mut app)
         .context("launcher event loop")?;
+    app.drop_patching();
     if let Some(why) = app.win.open_error.take() {
         no_window(&why);
     }
@@ -893,6 +894,9 @@ enum RecentKind {
     Language(launcher::LanguageOffer),
     /// The Mods page: remove every patched copy not in use (asked twice).
     RemoveUnusedPatched,
+    /// The Mods page: Legaia Explorer's Randomize view on the player's own
+    /// disc.
+    Randomize,
     /// The device page's actions ([`mobile`]).
     ShareReport,
     CopyReport,
@@ -2176,6 +2180,32 @@ impl LauncherApp {
         }]);
     }
 
+    /// Start Legaia Explorer on its Randomize view, with the player's own
+    /// disc: a seed goes onto the original, never onto a patched copy.
+    fn open_randomizer(&mut self) {
+        let Some(program) = launcher::explorer_program() else {
+            return;
+        };
+        let own = launcher::own_disc(
+            &self.settings,
+            launcher::patched_dir().as_deref(),
+            launcher::validate_disc,
+        );
+        let mut cmd = std::process::Command::new(program);
+        cmd.arg("--randomize")
+            .args(own.map(|d| d.path))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        self.status = Some(vec![match cmd.spawn() {
+            Ok(_) => (
+                "Opening Legaia Explorer. Once the game is made, press Play it there.".into(),
+                DIM,
+            ),
+            Err(e) => (format!("Legaia Explorer could not start: {e}."), WARN),
+        }]);
+    }
+
     /// The Mods page's rows.
     fn build_mods(&mut self) {
         self.recheck_pack_set();
@@ -2353,6 +2383,23 @@ impl LauncherApp {
             }
         }
         lines.push(RecentLine::Heading("Disc patches"));
+        // Only where the program that makes one is: the release folder has
+        // it, a phone does not.
+        if !phone && launcher::explorer_program().is_some() {
+            row(
+                RecentEntry {
+                    label: "Make a randomized game...".into(),
+                    value: String::new(),
+                    value_ink: DIM,
+                    help: "Opens Legaia Explorer to shuffle items, monsters and more, for this \
+                           port or an emulator. For this port alone, NEW GAME has a Random page \
+                           too."
+                        .into(),
+                    kind: RecentKind::Randomize,
+                },
+                &mut lines,
+            );
+        }
         let patched_dir = launcher::patched_dir();
         let copies = patched_dir
             .as_deref()
@@ -2586,11 +2633,7 @@ impl LauncherApp {
     /// plays, L1 / R1 page the option list.
     fn pad_input(&mut self, evl: &ActiveEventLoop) {
         let Some(pad) = &mut self.pad else { return };
-        if self.win.window.is_none()
-            || self.starting
-            || self.asking.is_some()
-            || self.patching.is_some()
-        {
+        if self.win.window.is_none() || self.starting || self.asking.is_some() {
             return;
         }
         // The table the Controls page edits, and the stick's dead zone.
@@ -2643,6 +2686,13 @@ impl LauncherApp {
             self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::Touch);
         } else if self.pad_last.is_none() {
             self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::default());
+        }
+        // Only the way out while a patched copy is being made.
+        if self.patching.is_some() {
+            if pad_nav(pressed).contains(&PadNav::Back) {
+                self.stop_patching();
+            }
+            return;
         }
         for nav in pad_nav(pressed) {
             match nav {
@@ -4141,6 +4191,7 @@ impl LauncherApp {
                 }
             }
             RecentKind::OpenPacksFolder => self.open_packs_folder(),
+            RecentKind::Randomize => self.open_randomizer(),
             RecentKind::PatchedDisc(copy) => {
                 if self.disc.as_ref().is_some_and(|d| d.path == copy.cue) {
                     self.status = Some(vec![("This patched disc is already in use.".into(), DIM)]);
@@ -4247,6 +4298,7 @@ impl LauncherApp {
             | RecentKind::FinderFile(_)
             | RecentKind::AddPack
             | RecentKind::OpenPacksFolder
+            | RecentKind::Randomize
             | RecentKind::OwnDisc(_)
             | RecentKind::Language(_)
             | RecentKind::ShareReport
@@ -4620,7 +4672,8 @@ impl LauncherApp {
         for (item, r) in buttons.chain(title) {
             hits.push((*item, r));
             let focused = self.focus == *item;
-            let enabled = !matches!(item, Item::Play | Item::Online) || self.can_play();
+            let enabled = self.patching.is_none()
+                && (!matches!(item, Item::Play | Item::Online) || self.can_play());
             let (bg, ink) = match (*item == Item::Play, enabled, focused) {
                 // Unfocused, Play keeps its gold in the label only: a gold
                 // fill a shade off the focused one read as the focus itself
@@ -5933,6 +5986,13 @@ impl ApplicationHandler for LauncherApp {
         // nothing else may start on the disc meanwhile.
         if self.patching.is_some() {
             match &event {
+                WindowEvent::KeyboardInput { event: key, .. }
+                    if key.state == ElementState::Pressed
+                        && key.logical_key == Key::Named(NamedKey::Escape) =>
+                {
+                    self.stop_patching();
+                    return;
+                }
                 WindowEvent::KeyboardInput { .. }
                 | WindowEvent::MouseInput { .. }
                 | WindowEvent::MouseWheel { .. }
@@ -7222,7 +7282,7 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
             },
         ),
         DiscProblem::Missing(_) | DiscProblem::Moved(_) => (
-            "It may have been moved, renamed, or be on a drive that is not connected.".into(),
+            "The file is not there: moved, renamed, or on a drive that is not connected.".into(),
             "Choose it again where it is now.".into(),
         ),
         DiscProblem::Unreadable { reason, fix, .. } => (
@@ -7610,7 +7670,7 @@ fn header_right(c: &Canvas, hint: &str, latest: bool, preparing: Option<u8>) -> 
     // centred in them.
     let top = sq + (HEADER_H - sq - 27) / 2;
     let right = c.stage.width() - PAD;
-    let plain = format!("engine port {}", legaia_release_version::VERSION);
+    let plain = format!("version {}", legaia_release_version::VERSION);
     let title_end = PAD + c.width(TITLE) * 2;
     let version_text = [", up to date", ", latest"]
         .iter()
