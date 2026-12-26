@@ -1,8 +1,8 @@
 # Non-`jal` address-reference scan
 
 A routine reported as having no caller often has one in a form that the scan did
-not cover. Call-graph tools look for `jal`, and this engine reaches a great deal
-of its code some other way:
+not cover. Call-graph tools look for `jal`, and this engine reaches a great deal of its code
+in other ways:
 
 - through a **function-pointer table** - the menu overlay's sub-screen
   dispatch array, a window descriptor's content-renderer slot, a
@@ -13,24 +13,20 @@ of its code some other way:
   xref query returns zero hits even for a heavily used address
   ([`ghidra.md`](ghidra.md)).
 
-And the mirror question - "why does this address have no caller at all?" - has
-a second answer that no absolute scan can see: the address may not be an entry
-point. An intra-function label is reached by a **PC-relative branch**, which
-carries no copy of its target; that is the shape behind Ghidra's fake
-`FUN_xxxxxxxx` "label-calls".
+An address with no caller may also not be an entry point. A label inside a function is reached
+by a **PC-relative branch**, which does not contain its target, so no scan for the absolute
+address can find it. Ghidra shows these labels as false `FUN_xxxxxxxx` "label-calls".
 
 [`scripts/ghidra-analysis/find-address-word-refs.py`](../../scripts/ghidra-analysis/find-address-word-refs.py)
 sweeps the disc's code images for five forms at once - literal word,
-`lui` pair, `jal`, `j`, and PC-relative branch. The `lui` pair arm accepts
-either partner the low half can ride: an `addiu`/`ori` that materialises the
-address, or a load / store (`lb` / `lbu` / `lh` / `lhu` / `lw` / `lwl` / `lwr`
+`lui` pair, `jal`, `j`, and PC-relative branch. The `lui` pair scan accepts either kind of
+second instruction: an `addiu`/`ori` that completes the address, or a load / store (`lb` / `lbu` / `lh` / `lhu` / `lw` / `lwl` / `lwr`
 / `sb` / `sh` / `sw` / `swl` / `swr` / `lwc2` / `swc2`) whose base is the `lui`
-register and whose offset is the low half - the commonest way retail reads a
-named global. It follows the `lui` register the way
+register and whose offset is the low half. Retail reads most named globals this way. It follows the `lui` register the way
 [the shared walk](#how-both-scans-follow-a-register) does. Two forms are still
 outside it, `disp(gp)` and a low half split between the base and the
 displacement; both are in the [sibling sweep](#the-gp-relative-and-luiload-forms),
-and a negative means "nothing references this" only once both tools agree.
+so accept "nothing references this" only when both tools report it.
 
 ```bash
 # One address, every form, across SCUS + the based overlay images.
@@ -40,7 +36,7 @@ scripts/ghidra-analysis/find-address-word-refs.py 8005126c
 scripts/ghidra-analysis/find-address-word-refs.py 8005126c --prot
 
 # Name the image that holds the routine, so branch hits from its slot
-# siblings are marked instead of counted (see "A branch cannot cross images").
+# siblings are marked instead of counted (see "Branch hits from other images").
 scripts/ghidra-analysis/find-address-word-refs.py 801e58a8 --home field
 
 # "Who references this table?" - expand a VA range to its word-aligned members.
@@ -52,89 +48,78 @@ scripts/ghidra-analysis/find-address-word-refs.py --file addrs.txt --context
 
 ## What a hit's VA means
 
-Reporting a hit as a VA requires knowing where the containing image loads, and
-conflating the three cases claims a VA the
-bytes cannot support ([`call-target-integrity.md`](call-target-integrity.md),
+To report a hit as a VA, the tool has to know where the containing image loads. Confusing the
+three cases gives a VA that the bytes do not support ([`call-target-integrity.md`](call-target-integrity.md),
 [`phantom-print-index.md`](phantom-print-index.md)). The tool keeps them apart:
 
 | Image | Base | What a hit is reported as |
 |---|---|---|
-| `SCUS_942.54` | PS-X EXE header `t_addr`, applied to file offset `0x800` | file offset + the one VA it can be |
+| `SCUS_942.54` | PS-X EXE header `t_addr`, applied to file offset `0x800` | file offset + VA |
 | Overlay images | the committed map [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml) | file offset + VA, named by image |
-| Other PROT entries (`--prot`) | none - streamed data | file offset only |
+| Other PROT entries (`--prot`) | none (streamed data) | file offset only |
 
 The middle row is the most common source of errors. Many overlays share a load
-base, so the same VA is a different word in each slot-A sibling: the *image* is
-as much of the answer as the offset is. The bottom row is why `--prot` hits
-carry no VA - a streamed entry has no load base, and an invented one would
-produce phantom addresses.
+base, so the same VA is a different word in each slot-A overlay. Always quote the *image* with
+the offset. `--prot` hits have no VA, because a streamed entry has no load base and an invented
+one would produce phantom addresses.
 
 The overlay corpus is whatever `static-overlays.toml` maps when the scan runs,
-and the map grows as overlays are recovered. A sweep figure quoted on another
-page (`SCUS_942.54` and 83 mapped overlay images, say) names the corpus that
-sweep covered, not the map's current size.
+and the map grows as overlays are recovered. A figure quoted on another page (for example
+`SCUS_942.54` and 83 mapped overlay images) is the size of the map when that sweep ran.
 
 <a id="a-branch-cannot-cross-images"></a>
 
 ## Branches between images
 
-Of the five forms, four carry a copy of the address they reach and are
-therefore evidence wherever they are found: a `jal` in one overlay can call a
-routine in another, or in SCUS, whenever both are resident. A **branch is not
-like that**. It is PC-relative, so it can only reach code in its own image -
-which makes a `BR` hit evidence about *that image's* copy of the VA and about
-nothing else.
+Four of the five forms contain the address they reach, so a hit counts in any image: a `jal` in one overlay can call a
+routine in another, or in SCUS, whenever both are resident. A **branch stores only a
+distance**. It is PC-relative, so it can only reach code in its own image, and a `BR` hit is
+evidence only about *that image's* copy of the VA.
 
-Under a shared slot-A base every overlay has a byte at every VA, so this is not
-a corner case. Two of the addresses on this page's own worklist read as
-referenced for exactly that reason and are not: `0x801CFE20`, the FMV overlay's
-MDEC-in sync wrapper, collects a branch from the field overlay, whose bytes
-at that VA are the epilogue of an unrelated routine; `0x801E58A8`, a field
-overlay list-count seed, collects one from battle_action. Neither branch
+Slot-A overlays share a load base, so many of them have code at any given VA. For this reason,
+two of the addresses on this page's worklist look referenced but are not: `0x801CFE20`, the FMV overlay's
+MDEC-in sync wrapper, has a branch hit in the field overlay, whose bytes
+at that VA are the epilogue of an unrelated routine; `0x801E58A8`, a field overlay list-count
+seed, has one in battle_action. Neither branch
 can reach the routine it appears to reference.
 
-`--home <image>` makes the check mechanical. Name the image that holds the
-routine - [`locate-entry-image.py`](../../scripts/ghidra-analysis/locate-entry-image.py)
-answers that from the prologue - and branch hits from any other overlay print as
-`br~` and tally under `branch_alias` instead of `branch`. When a target's only
-hits are aliased branches the tool says so outright. The flag exits non-zero on
-a name that matches no loaded overlay, so a typo cannot quietly mark every hit
-an alias. SCUS is never marked: its base is unique, so a hit there is never an
+`--home <image>` does this check for you. Name the image that contains the routine ([`locate-entry-image.py`](../../scripts/ghidra-analysis/locate-entry-image.py)
+finds it from the prologue), and branch hits from any other overlay are printed as `br~` and
+counted under `branch_alias` instead of `branch`. When a target's only hits are aliased
+branches, the tool says so. The flag exits non-zero on
+a name that matches no loaded overlay, so a misspelled name cannot mark every hit an alias. SCUS is never marked: its base is unique, so a hit there is never an
 aliasing artifact.
 
 ## Classification
 
 Only a word-aligned hit can be a table entry, so unaligned ones are reported as
 incidental without further analysis. For the aligned ones the verdict is drawn
-from three counts over the surrounding bytes, all printed alongside it so the
-verdict can be second-guessed:
+from three counts over the surrounding bytes, all printed beside it so that you can check it:
 
 | Count | Measures |
 |---|---|
-| `code` | `jr ra` and `addiu sp, sp, +-N` words within `+-0x200`. Real code carries several; a pointer table carries none. |
-| `entry` | neighbouring words (`+-4`) that are addresses landing on a function prologue in this same image. |
+| `code` | `jr ra` and `addiu sp, sp, +-N` words within `+-0x200`. Real code has several; a pointer table has none. |
+| `entry` | neighbouring words (`+-4`) that are the address of a function prologue in this same image. |
 | `ptr` / `const` | neighbouring words that are RAM-band addresses, or small constants. |
 
 `dispatch-table` needs two or more `entry` neighbours; `template-field` is a
-lone pointer among constants; `incidental-code` is a word that happens to fall
-inside an instruction stream. The verdict is a triage summary, not a
-substitute for reading the disassembly at the hit
+lone pointer among constants; `incidental-code` is a word among instructions. The verdict is a
+first guess. Read the disassembly at the hit to confirm it
 ([`ghidra.md`](ghidra.md#decompiler-artifacts-that-have-produced-false-claims)).
 
 <a id="a-template-inside-a-code-region-reads-as-incidental-code"></a>
 
 ### Templates inside code regions
 
-`code` outranks the other two counts, and a [static actor
+`code` takes priority over the other two counts, and a [static actor
 template](../reference/functions/runtime-libs.md#static-actor-templates) is a
-small constant record linked among the routines it seats, not in a separate data
-region. So its `+0x8` tick word collects frame markers from its neighbours,
-scores `code > 0` with `entry = 0`, and prints `incidental-code` even though
-`ptr = 1` among constants is exactly the `template-field` shape. Read that
-verdict as "aligned word, neighbourhood is code" and go look, rather than as
-"not a reference".
+small constant record linked among the routines it uses and not in a separate data region. Its
+`+0x8` tick word therefore has frame markers near it, scores `code > 0` with `entry = 0`, and
+prints `incidental-code`, although `ptr = 1` among constants is what a `template-field` looks
+like. That verdict means "aligned word, surrounded by code". It does not mean "not a
+reference", so check the hit.
 
-The tell is one word back. `FUN_80020DE0` consumes a template as
+To recognise one, look at the word before it. `FUN_80020DE0` reads a template as
 `+0x0/+0x2/+0x4` u16 fields, `+0x8` tick function, `+0xC` flags, `+0x14`
 sub-state, and `+0x4` is the model selector - `0xFFFF` for the transform-node
 helpers, the same `ffff0000` lead the prescript stager records open with. A
@@ -149,56 +134,52 @@ template's tick slot, not a stray immediate:
 Both are `REAL` function entries reached through their template, and both are
 ported and documented - the ledge-hop per-frame advance
 ([`field-locomotion.md`](../subsystems/field-locomotion.md)) and the dancer
-clip-driver gate ([`minigame-dance.md`](../subsystems/minigame-dance.md)). The
-scan's shape for each - one aligned word hit, no `jal`, no `j`, no `lui`, and
-branches only from images that cannot reach them - is the shape of a
-template-seated routine, and it is worth telling apart from an interior label,
-which collects no word hit at all
+clip-driver gate ([`minigame-dance.md`](../subsystems/minigame-dance.md)). Each has one
+aligned word hit, no `jal`, no `j`, no `lui`, and branches only from images that cannot reach
+it. A routine used by a template always gives this result. A label inside a function has no
+word hit
 ([`worklist-classification.md`](worklist-classification.md#a-word-hit-separates-a-template-seated-entry-from-an-interior-label)).
 
 ## Controls
 
-The scan is only worth its negatives if its positives are checked, so run it
-against a known answer before trusting a "nothing found":
+Before accepting a "nothing found" result, run the scan on addresses whose answers are known:
 
 - **Known table entry.** `8004da00` reports exactly one hit, the template word
   at SCUS `0x800767FC`, classified `template-field` - the documented reference
   ([`battle.md`](../reference/functions/battle.md)). `--expect-scus 800767fc`
-  turns that into a pass/fail self-check with an exit status.
+  reports this as a pass/fail exit status.
 - **Known call target.** `800195a8` (the billboard projector) reports its `jal`
   sites across SCUS and five overlays and no word hits at all.
 - **Known branch target.** `80051308`, an intra-function `bne` target, reports
   one `BR` site and nothing else.
 - **Known dispatch table.** `--range` over the menu overlay's sub-screen
-  pointer array at `0x801E4F40` recovers its single materialisation site
+  pointer array at `0x801E4F40` finds the one place that builds its address
   ([`save-screen.md`](../subsystems/save-screen.md)).
 
 ## Limits
 
-- **Compressed entries.** `--prot` scans raw bytes, so a reference living
-  inside an LZS-compressed entry is invisible to it. Overlay *code* is stored
-  raw (every row of the static-overlay map is `form = "raw"`), so this gap does
-  not cover the images where callers actually live.
-- **Split materialisation.** The pair scan wants one `lui` and one `addiu`/`ori`
+- **Compressed entries.** `--prot` scans raw bytes, so it cannot see a reference inside an
+  LZS-compressed entry. Overlay *code* is stored
+  raw (every row of the static-overlay map is `form = "raw"`), so this does not affect the
+  images that contain the callers.
+- **Addresses built in more than two steps.** The pair scan looks for one `lui` and one `addiu`/`ori`
   or load / store with the exact low half, within a few instructions. An address
   assembled in more than two steps is not a pair and will not be found. The
   register walk in the sibling sweep [below](#the-gp-relative-and-luiload-forms)
-  covers the multi-step case. `table_base + index` is covered to the extent the
-  bytes allow: the walk carries the `lui` register through the indexing `addu`
+  covers the multi-step case. For `table_base + index`, the walk follows the `lui` register through the indexing `addu`
   and reports the array's base (see [the indexed
-  form](#the-indexed-form-lui-addu-lw-lo)), never the element a runtime index
-  selects - so a per-record negative over a table still needs the table *base*
-  scanned before it means anything.
+  form](#the-indexed-form-lui-addu-lw-lo)), never the element a runtime index selects. Before
+  reporting that nothing refers to a record in a table, scan for the table's *base* as well.
 - `$gp` and a materialised base plus a displacement. Two forms this tool
   does not decode - a `disp(gp)` access, and an access whose low half is
   *split* between the base register and the operand's own displacement. Both
-  are in the sibling sweep [below](#the-gp-relative-and-luiload-forms); run it
-  before reading a five-form negative as "nothing references this". The
+  are in the sibling sweep [below](#the-gp-relative-and-luiload-forms); run it before
+  concluding that nothing references the address. The
   `lui`/load pair, whose low half rides the load itself, is in both tools:
   `0x801CE330` (the SCUS mono flag) has no other reference form and the pair
   arm finds its seven `lh` / `sh` sites in SCUS.
-- **The verdict is triage.** A `dispatch-table` classification says the
-  neighbours look like function entries, not that the runtime indexes them.
+- **The classification is a guess.** `dispatch-table` means that the neighbours look like
+  function entries. It does not show that the game indexes them.
 - A loader parameter is not an address, and a computed one is not a
   literal. This tool answers "who references this address". A PROT entry is
   not reached by its address but by its *index*, and an index the code forms
@@ -207,28 +188,26 @@ against a known answer before trusting a "nothing found":
   as unreachable for exactly this reason: raw TOC `0x4C7` / `0x4C8` occur as no
   literal on the disc, because PROT 0978 forms the index as `addiu a0,s0,0x4c7`
   with a runtime `s0` (four sites, file `+0x264` / `+0x2F4` / `+0x398` /
-  `+0x440`). Sweep the *base* of the arithmetic, not the value it produces.
-- **Aliased branches.** A `BR` hit in an image that does not hold the routine
-  is not a reference to it; pass `--home` and read `branch_alias`
+  `+0x440`). In such a case, search for the constant in the arithmetic instead of the
+  resulting index.
+- **Aliased branches.** A `BR` hit in an image that does not contain the routine is not a
+  reference to it. Pass `--home` and check `branch_alias`
   ([above](#a-branch-cannot-cross-images)).
 
 ## The gp-relative and `lui`+load forms
 
 [`scripts/ghidra-analysis/find-gp-relative-refs.py`](../../scripts/ghidra-analysis/find-gp-relative-refs.py) covers the two forms that the five-form sweep cannot find.
 
-- **`disp(gp)`.** The point of the small-data pointer is that the address never
-  appears in the instruction stream. `sw a0,0x678(gp)` carries a 16-bit
-  displacement and nothing else, so no scan for the absolute address can see it
-  - in either direction, writer or reader.
-- `lui rX, hi` + `lw rY, lo(rX)`. The commonest way retail touches a named
-  global puts the low half on the *load*. The five-form pair scan finds these
-  as well; this sweep reports them alongside the gp-relative accesses to the
-  same slot, so one run answers "every access" for a small-data global.
+- **`disp(gp)`.** An access through the small-data pointer does not contain the
+  address. `sw a0,0x678(gp)` contains only a 16-bit displacement, so a scan for
+  the absolute address finds neither writers nor readers of this kind.
+- `lui rX, hi` + `lw rY, lo(rX)`. In most accesses to a named global, the low half is in the
+  *load*. The five-form pair scan finds these as well. This sweep lists them beside the
+  gp-relative accesses to the same address, so one run finds every access to a small-data global.
 - `lui rX, hi` + `ori`/`addiu rX` + `<mem> rY, disp(rX)`. The same thing
-  with the low half *split* between the register and the operand, so no
-  instruction carries the address or even its low half. This is how retail
-  reaches every scratchpad byte and every field of a struct held in a
-  register: `lui a0,0x1f80; ori a0,a0,0x314; sb v0,0xd4(a0)` writes
+  with the low half *split* between the register and the operand, so no instruction contains
+  the address or its low half. Retail reaches every scratchpad byte this way, and every field of
+  a struct whose address is in a register: `lui a0,0x1f80; ori a0,a0,0x314; sb v0,0xd4(a0)` writes
   `0x1F8003E8`, and `lui a0,0x8008; addiu a0,a0,0x4140; lw v1,0x59c(a0)`
   reads `0x800846DC`. The sweep decodes it by walking the register forward
   from each `lui` until something else writes it, which also recovers the
@@ -258,20 +237,17 @@ scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x1f8003e8
 scripts/ghidra-analysis/find-gp-relative-refs.py 0x5b8 --prot --dumps
 ```
 
-`$gp` is written once by the runtime and never reloaded, so one constant fixes
-every displacement in the image; `--find-gp` decodes that pair rather than
-trusting a remembered value (retail Legaia: `0x8007B318`, from `0x80026CA8`).
-A displacement scan needs no `$gp` at all, which is what makes it meaningful
-over base-less PROT entries - the encoding carries no address, so it is
-base-independent by construction. The cost of that is coincidence: a raw byte
-scan over scene data will produce hits with `code=0` around them. Read the
-disassembly at a hit before calling it a reference.
+`$gp` is written once by the runtime and never reloaded, so every displacement in the image is
+relative to one constant. `--find-gp` reads its value from that instruction pair (retail Legaia: `0x8007B318`, from `0x80026CA8`).
+A scan for a displacement does not need the value of `$gp`, so it also works on PROT entries
+with no load base. It finds chance matches in scene data, which have `code=0` around them. Read
+the disassembly at a hit before calling it a reference.
 
 ## How both scans follow a register
 
 Every form above except `disp(gp)` starts at a `lui` and follows the register
-it loads until something completes the address. What "follow" means is the
-whole of the scans' precision, so it lives once, in
+it loads until something completes the address. The accuracy of both scans depends on how they
+follow it, so the code is shared, in
 [`scripts/ghidra-analysis/mips_walk.py`](../../scripts/ghidra-analysis/mips_walk.py),
 and the byte account's [`lui_forms`](../../crates/disc-audit/src/byte_account/code_scan.rs)
 is the same walk in Rust:
@@ -347,8 +323,8 @@ names them. The GTE's light matrix is the worked case: a render routine stages
 control registers 8..12 with `ctc2`, and the *reader* is the coprocessor
 itself - the `NCS` / `NCT` / `NCDS` / `NCDT` / `NCCS` / `NCCT` commands, and
 `MVMVA` when its `mx` field selects matrix 1, all multiply an input normal by
-that matrix with no operand naming it. Both sweeps on this page report zero
-readers, correctly and uselessly.
+that matrix with no operand naming it. Both sweeps on this page correctly report zero readers,
+but this does not answer the question.
 
 The instrument for that shape is a census of opcodes rather than of references:
 [`find-gte-light-consumers.py`](../../scripts/ghidra-analysis/find-gte-light-consumers.py)
@@ -369,11 +345,9 @@ does not, and neither does anything else the hardware reads implicitly.
 ## The retail-unreachable set
 
 Sweeping every anchor the port catalog's audit lists as *disclosed inert* -
-ported, unreachable in the engine, and disclosed as such - answers a question
-the audit itself cannot: whether a row is waiting on wiring or on nothing.
-Almost all of them are waiting on wiring. These are the ones that are not, and
-the list is closed under the sweep - no other disclosed-inert anchor lacks a
-reference.
+ported, unreachable in the engine, and disclosed as such - shows whether retail calls the
+routine, which the audit cannot tell. Retail calls almost all of them, so they still have to be
+connected. It never reaches the ones below. No other disclosed-inert anchor lacks a reference.
 
 | Address | Image | Routine | Write-up |
 |---|---|---|---|
@@ -390,37 +364,34 @@ reference.
 | `801DBA90` | 0898 `battle_action` | reward-banner composer | [`battle.md`](../reference/functions/battle.md) |
 | `801E5834` / `801E58A8` | 0897 `field` | pooled actor spawn + actor anim-clip pick | [`menus.md`](../reference/functions/menus.md) |
 
-Every row was checked with `locate-entry-image.py` first, so each is a routine
-that begins where it is said to begin. The last two groups needed `--home`: the
+Every row was checked with `locate-entry-image.py` first, so each routine starts at the
+address given. The last two groups needed `--home`: the
 only hit for `801CFE20` is a branch in the field overlay and the only hit for
 `801E58A8` is one in `battle_action`, neither of which can reach the routine it
 appears to name. `801D0230`'s negative is one step removed - it has real call
 sites, both inside routines from this same list.
 
-The scan settles reachability, not identity, so a row here still says nothing
-about whether the decoded behaviour is right. What it says is that the row is
-not wiring work: see
+The scan shows only that nothing reaches the routine. It does not show whether its behaviour
+was read correctly. A row in this list does not need to be connected: see
 [`worklist-classification.md`](worklist-classification.md#the-reachability-claim)
 for how such a row is recorded, and
 [`port-catalog.md`](port-catalog.md#ignore-list) for where.
 
 ## Auditing the code caves
 
-A code cave is a body from this kind of sweep that a patcher feature then
-overwrites, so its negative has to hold for the whole body and for every
-form, the jump-table word included. A per-entry sweep misses both halves: a
-word in a jump table names an arm, not the routine above it, and an arm's
-index may come from a place no descriptor census looks. The applier's
-class-14 arm (`0x8004209C`) is the case: its address sits in the selector
-jump table `0x80014FA0`, no effect descriptor names class 14, and battle
+A code cave is a routine that nothing reaches and that a patcher feature overwrites with its
+own code. The patcher has to be sure that nothing refers to any part of the routine in any
+form, including jump-table words. Scanning only the routine's entry point is not enough: a jump
+table contains the address of a branch inside the routine, and the index that selects it may
+come from outside the effect descriptors. The item-effect code's class-14 branch (`0x8004209C`)
+is an example: its address is in the selector jump table `0x80014FA0`, no effect descriptor names class 14, and battle
 state `0x3E` reaches it by item id `0xFE` - the Point Card strike, which a
 custom-items cave once overwrote.
 
 `scripts/ghidra-analysis/audit-code-caves.py` sweeps every region the patcher
 writes over retail bytes, in one pass over the same images, for a word, `j` /
 `jal`, branch or `lui` pair that lands anywhere inside the region from
-outside it. Its control row is the strike arm itself, which must report the
-jump-table word. Hits a slot sibling contributes at the shared base are
+outside it. As a control, it must find the jump-table word of the Point Card's strike code. Hits a slot sibling contributes at the shared base are
 aliases, and instruction-form hits amid data are chance; the leads left over
 are ruled out by name in the script, each with its reason:
 
@@ -431,7 +402,7 @@ are ruled out by name in the script, each with its reason:
 | libspu zero buffer | `lui` pair at `0x8006B7C0`; PROT 0896 | the reverb clear retail never asks for; an image nothing loads |
 | reverb preset 0 | `lui` pairs in `SpuSetReverbModeParam` | retail sets mode 4 only |
 
-Every other cave sweeps clean. The regions are rows of
+It finds no references to any other cave. The regions are rows of
 `legaia_disc_patch::space_ledger`, which refuses any region overlapping
 `DISPATCH_LIVE`, the code a computed dispatch reaches.
 
@@ -441,9 +412,9 @@ Three Ghidra-side scripts cover pieces of this from inside a loaded program -
 `find_lui_writers.py` (materialisation pairs in a range),
 `find_addr_data.py` / `find_data_word.py` (literal address words), and
 `find_terrain_emitter_caller.py` (a combined sweep against a target set), all
-catalogued in [`ghidra.md`](ghidra.md#script-catalogue). They stay the right
-tool while you are already in a program and want the containing *function* of
-a hit, which they can name and this cannot.
+catalogued in [`ghidra.md`](ghidra.md#script-catalogue). Use them when you are already in a
+program and want to know which *function* contains a hit, which this tool cannot tell you. @@md
+build-and-test-speed
 
 What the host-side scan adds is corpus and closure: it runs against every image
 at once without importing anything, it includes the raw PROT entries no Ghidra

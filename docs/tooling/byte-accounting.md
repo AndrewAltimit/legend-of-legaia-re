@@ -66,9 +66,8 @@ asset account 0086 --depth 2 --json > kingdom.json
 3. Merge the claims (they overlap and arrive out of order) and take the
    complement. Each maximal uncovered run is one residue, classified by shape.
 4. Where a claim covers a compressed span, the walker decodes it and accounts
-   the payload in a nested pass. Both figures are reported: an LZS stream is 100
-   % accounted on the outer pass by construction, so use the figure for the
-   decoded side.
+   the payload in a nested pass. Both figures are reported: an LZS stream always counts as 100
+   % accounted on the outer pass, so use the figure for the decoded side.
 
 <a id="what-the-number-means"></a>
 
@@ -76,8 +75,8 @@ asset account 0086 --depth 2 --json > kingdom.json
 
 `accounted` is the share of the entry's bytes that some parser in this workspace consumes. It is not
 the share whose meaning is understood. A fixed-region file such as a
-[field map](../formats/field-map.md) accounts to 100 % the moment its four region constants are
-written down, while the per-field semantics of three of those regions are only partly pinned. Read
+[field map](../formats/field-map.md) counts as 100 % as soon as its four region constants are
+written down, even though the fields in three of those regions are only partly understood. Read
 the figure as an upper bound on understanding and a lower bound on structure.
 
 Claims are tiered so the figure cannot be inflated by guessing. A claim whose owner is `scan` came
@@ -87,7 +86,7 @@ that a sub-asset is *there*, not that anything walked to it. The report prints `
 
 ## Owner vocabulary
 
-An owner says what kind of thing consumes the bytes, not which module claimed them; the per-claim
+An owner says what kind of data the bytes are. It does not say which module claimed them; the per-claim
 `detail` names the instance. `legaia_disc_audit::byte_account::OWNERS` carries the same list in code.
 
 | Owner | Bytes it names |
@@ -200,8 +199,8 @@ The order of that sequence matters in three places. A classifier that ignores it
 makes the same error every time.
 
 - A pointer table decodes as code. A word like `0x801C1234` has primary opcode
-  `0x20`, a plausible `lb`, so a table of overlay pointers passes an
-  opcode-plausibility test with a perfect score. `pointer_dense` is therefore
+  `0x20`, a plausible `lb`, so a table of overlay pointers passes an opcode-plausibility test
+  in every word. `pointer_dense` is therefore
   tested first, the same order
   [`disc-coverage.py`](../../scripts/ci/disc-coverage.py) uses for code gaps.
 - A small-value table decodes as code. A sparse 16-bit table has primary opcode
@@ -210,7 +209,7 @@ makes the same error every time.
   additionally requires the run to spread across at least four distinct primary
   opcodes and to keep SPECIAL below 60 % of its words - real code mixes loads,
   stores, immediates and branches; a table does not.
-- A colour page decodes as code too. A BGR555 halfword pair forms a word whose
+- A colour page decodes as code. A BGR555 halfword pair forms a word whose
   primary opcode is in the low, plausible range, and colour data spreads across
   enough of them to clear the distinct-opcode floor as well. `bgr555` is
   therefore tested first, and it is discriminating in the other direction: real
@@ -248,10 +247,11 @@ load base in [`static-overlays.toml`](../../crates/asset/data/static-overlays.to
 parse mirrors [`dump_header.py`](../../scripts/ghidra-analysis/dump_header.py) and is re-implemented
 in Rust, so the instrument needs a checkout plus a dump directory and never invokes Ghidra.
 
-The hard part is not the header. Every slot-A overlay loads at `0x801CE818`, so a printed VA cannot
-say which image a dump belongs to - the ambiguity
-[`call-target-integrity.md`](call-target-integrity.md) and
-[`dump-corpus-integrity.md`](dump-corpus-integrity.md) both circle. This instrument resolves it from
+Every slot-A overlay loads at `0x801CE818`, so a printed VA
+does not show which image a dump belongs to
+([`call-target-integrity.md`](call-target-integrity.md) and
+[`dump-corpus-integrity.md`](dump-corpus-integrity.md) describe the same problem). This tool
+finds the image from
 the bytes: it re-encodes the dump's first printed instructions to their 32-bit words and compares
 them against the image at the mapped offset.
 
@@ -263,8 +263,8 @@ them against the image at the mapped offset.
 
 The encodable grammar is small on purpose - `nop`, `jr ra`, `addiu`, `li`, `lui`, `move`, `j`,
 `jal`, and the load/store forms - because a function's first instructions are nearly always drawn
-from it. A mnemonic outside the grammar yields *unverifiable*, never a mismatch: the instrument's
-silence must never read as a refutation.
+from it. A mnemonic outside the grammar yields *unverifiable*, which is never counted as a
+mismatch.
 
 <a id="a-zero-match-is-not-a-match"></a>
 
@@ -1302,12 +1302,10 @@ a reporting bound - never derive a statistic from its length.
 
 ### The slot-B images
 
-An image is walked this way when its `static-overlays.toml` row is linked at
-the slot-B base `0x801F69D8` - not when its index falls in a range, and not on
-a class or on the presence of a dump directory. The three regions this walk
-recovers are each resolved by comparing a word against that base, so the base is
-what makes the walk apply; the structural regions come out of the image itself,
-so `asset account 0923` walks them with or without `--funcs` (it delegates to
+This walker is used for every image whose `static-overlays.toml` row is linked at the slot-B
+base `0x801F69D8`. The entry's index and class, and whether there is a dump directory, are not
+considered. The walker finds each of its three regions by comparing a word with that base. It
+reads them from the image, so `asset account 0923` walks them with or without `--funcs` (it delegates to
 the overlay-code walker when one is given). Walker `slot_b_module`; parser
 [`legaia_overlay_images::slot_b_module`](../formats/slot-b-module-layout.md),
 predicate `is_slot_b_image`.
@@ -1320,9 +1318,9 @@ reach" is a different question from "which images does this layout describe".
 The other six are the two render occupants (`0900` `summon_render`, `0901`
 `world_map_render`), the battle tutorial and the two battle stage modules
 (`0967` / `0968` / `0969`) and the staged texture loader (`0978`
-`field_back_read`). Selecting on the index band left all six measured as if they
-had no head table, which is what kept `0967`'s 408-byte table of in-window VAs
-in the residue and `0968`'s seven spawn records with it.
+`field_back_read`). An earlier version selected images by index range, and so treated these
+six as if they had no head table. As a result, `0967`'s 408-byte table of in-window VAs and
+`0968`'s seven spawn records stayed in the residue.
 
 | Claim | Owner | What it is |
 |---|---|---|
@@ -1359,19 +1357,18 @@ not select the walker - the link base does.
   container whose walker stopped early.
 - A `low_entropy` or `mixed` run adjacent to a claimed table is usually the table's body: the walker
   found the header and stopped.
-- `zero_pad` and `repeated_fill` are not work. Sector padding and dev fill
-  ([`pochi.md`](../formats/pochi.md)) are the disc's own slack.
+- `zero_pad` and `repeated_fill` are not work. They are sector padding and developer fill
+  ([`pochi.md`](../formats/pochi.md)).
 - A high `structural` with a low `accounted` gap means the magic sweep found nothing extra, which is
-  the healthy case. The reverse - `accounted` far above `structural` - means most of what was found
-  was found by guessing at magics, and the container's layout is still unwalked.
+  the healthy case. If `accounted` is far above `structural`, most of the data was found by
+  its magic bytes, and no walker follows the container's layout yet.
 
 ## Ranked residue across the whole TOC
 
-One entry at a time is the right shape for a hunt and the wrong shape for a worklist: the entries
-whose residue is worth walking are not the ones anybody thought to run `asset account` on.
-`scripts/asset-investigation/byte-account-sweep.py` runs every PROT entry and rolls the result up by
-entry class and by residue shape, so what lands at the top is a property of the disc rather than of
-what somebody sampled.
+Running the tool on one entry is useful when you already have a question about that entry. To
+find which entries still need work, run the sweep over the whole archive.
+`scripts/asset-investigation/byte-account-sweep.py` runs every PROT entry and groups the
+results by entry class and by residue shape.
 
 ```bash
 scripts/asset-investigation/byte-account-sweep.py            # sweep + rollup
@@ -1518,8 +1515,8 @@ shape tests do not object to them".
 
 ## Ratcheting the figure
 
-A sweep that nobody compares is a number in a terminal. `scripts/ci/byte-account-coverage.py`
-reads the sweep's CSV and ratchets it the way [`disc-coverage.py`](disc-coverage.md) ratchets the
+`scripts/ci/byte-account-coverage.py`
+reads the sweep's CSV and compares it with a baseline, in the same way as [`disc-coverage.py`](disc-coverage.md) ratchets the
 code figure, against a committed baseline at `scripts/ci/byte-account-baseline.json`.
 
 ```bash
@@ -1528,13 +1525,11 @@ scripts/ci/byte-account-coverage.py --check          # ratchet (hook + CI)
 scripts/ci/byte-account-coverage.py --update-baseline
 ```
 
-It is the third denominator, and the reason it exists beside the other two is
-that they cannot ask this question. `port-catalog.py` measures the addresses
+Two other tools measure coverage, and neither answers this question. `port-catalog.py` measures the addresses
 this project has cited. `disc-coverage.py` measures the disc, but its DATA half
-is format recognition - "this entry is a `scene_vab_stream`" - which an entry
-satisfies fully while most of its bytes have never been walked. That gap is
-exactly what `asset account` reports, and the ratchet is what keeps it from
-sliding.
+is format recognition - "this entry is a `scene_vab_stream`" - which can be 100% for an entry
+even when no parser reads most of its bytes. `asset account` reports that gap, and the ratchet
+keeps it from growing.
 
 <a id="what-ratchets-in-which-direction"></a>
 
@@ -1544,17 +1539,17 @@ sliding.
 
 | figure | direction | why |
 |---|---|---|
-| `structural_pct` | up only | bytes a parser walked to, from a header or a table |
-| `accounted_pct` | up only | structural plus magic-sweep hits - always the larger number, never the headline |
+| `structural_pct` | up only | bytes a parser reached from a header or a table |
+| `accounted_pct` | up only | structural plus magic-sweep hits. It is always the larger number, so do not quote it alone |
 | `work_bytes` | down only | unconsumed runs whose shape is not slack |
 
 Every figure is re-weighted by bytes, not averaged over entries: a mean over
 1233 entries makes one 15 MB archive weigh the same as one 2 KB filler sector,
 which is a statement about entries and not about the disc.
 
-Each is carried per class as well as whole-disc, for every class holding at least 1 MB. A per-class
-row is what makes a regression attributable - one class losing its walker moves the whole-disc
-figure by a rounding error, and "the total fell 0.3 points" does not say which parser to open.
+Each is carried per class as well as whole-disc, for every class holding at least 1 MB. If one
+class loses its walker, the figure for the whole disc hardly changes, but the row for that
+class shows which parser to look at.
 
 Slack shapes stay out of `work_bytes` for the reason the rollup keeps them apart: `zero_pad`,
 `alignment` and `repeated_fill` are the disc's own padding, most of the residue by bytes, and

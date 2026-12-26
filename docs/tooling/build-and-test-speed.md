@@ -19,14 +19,14 @@ This page describes what a build and a test run spend their time on, and which c
 | Profile | Use it for | What it is |
 |---|---|---|
 | `dev-fast` | The edit-build-test loop: one crate's tests, an oracle, a replay, a ladder run after an edit. | `release-test`'s optimisation level with rustc's incremental cache over the workspace crates. Dependencies are built as `release-test` builds them. |
-| `release-test` | What CI runs, so the last run before a commit; and what the `scripts/ci/*.py` drivers build. | `release`'s optimisation level, no LTO, 16 codegen units. |
+| `release-test` | CI, and therefore your last run before a commit. The `scripts/ci/*.py` drivers also build it. | `release`'s optimisation level, no LTO, 16 codegen units. |
 | `release` | Shipped binaries only. | Thin LTO, one codegen unit. |
 
 ```bash
 cargo test -p legaia-engine-shell --profile dev-fast --test integration foo::
 ```
 
-`dev-fast` binaries lose some inlining across codegen units, and run a few percent slower for it on the ladder, with the whole suite's outcomes the same, test for test. Its output lands in `target/dev-fast/`, beside `target/release-test/`, and the first build under it costs a build of the dependencies (sccache holds those, when it is configured).
+`dev-fast` binaries lose some inlining across codegen units, and run a few percent slower on the ladder. Every test in the suite gives the same result. Its output lands in `target/dev-fast/`, beside `target/release-test/`, and the first build under it costs a build of the dependencies (sccache holds those, when it is configured).
 
 CI stays on `release-test`, and a change is not verified until it has run there. `dev-fast` is a local choice and no script or workflow names it.
 
@@ -34,19 +34,19 @@ The `scripts/ci/*.py` drivers build and run `legaia-engine` under `release-test`
 
 ## What an edit costs
 
-A crate is compiled whole when it or anything under it changes, because cargo has no early cut-off on an unchanged interface. So the cost of an edit is the crates above it: an edit in `engine-core` recompiles `engine-scene-host`, `engine-session`, `engine-netplay`, `web-play`, `parity`, `engine-shell` and the `integration` test binary, each from scratch under `release-test`. `dev-fast` recompiles the same crates, and each reuses the codegen units the edit did not reach; that is the whole difference, and it is an order of magnitude on a mid-graph edit.
+A crate is compiled whole when it or anything under it changes, because cargo does not check whether the crate's interface changed. The cost of an edit is therefore the time to compile the crates above it: an edit in `engine-core` recompiles `engine-scene-host`, `engine-session`, `engine-netplay`, `web-play`, `parity`, `engine-shell` and the `integration` test binary, each from scratch under `release-test`. `dev-fast` recompiles the same crates, but each reuses the codegen units that the edit did not change. For an edit in the middle of the graph this is about ten times faster.
 
 Under a non-incremental profile, by CPU:
 
 - LLVM dominates. Type-checking and borrow-checking are a small part of nearly every crate.
-- Of everything in the graph, `legaia-expansion-format` costs the most. Its TOML sections carry derived `Deserialize` and `Serialize` for hundreds of types, instantiated against each of `toml`'s deserializers, and that is most of its IR. It is low in the graph but changes rarely, so it weighs on a clean build, not on an edit.
+- Of everything in the graph, `legaia-expansion-format` costs the most. Its TOML sections carry derived `Deserialize` and `Serialize` for hundreds of types, instantiated against each of `toml`'s deserializers, and that is most of its IR. It is low in the graph but changes rarely, so it slows a clean build but not an edit.
 - `engine-shell`'s `integration` binary is the largest single unit an edit reaches, and it is recompiled for an edit in anything it links. An edit under `crates/engine-shell/tests/` rebuilds that unit alone.
 
 Two things that look like costs and are not worth chasing: the test harness of each `[[bin]]` and the examples `cargo test` builds are a few percent together, and `cargo tree -d` finds only a handful of duplicated dependency versions, all under the windowing stack.
 
 `cargo test -p <crate>` and `cargo test --workspace` resolve different feature sets, so switching between them rebuilds the shared dependencies the first time, not every time: cargo keeps both. `--test integration` is a third selection with its own set under `engine-shell`.
 
-sccache misses on workspace crates between checkouts by design: the checkout path is in `-C metadata` and `CARGO_MANIFEST_DIR`. What it serves is dependencies. It passes incremental crates through uncached, so under `dev-fast` it covers the dependencies and rustc's own cache covers the workspace.
+sccache cannot reuse workspace crates between checkouts, because the checkout path is in `-C metadata` and `CARGO_MANIFEST_DIR`. It does reuse dependencies. It passes incremental crates through uncached, so under `dev-fast` it covers the dependencies and rustc's own cache covers the workspace.
 
 ## The wasm bundle
 
@@ -63,13 +63,13 @@ The shipped bundles are `scripts/ci/build-wasm.sh`: `release` (one codegen unit)
 | Tool `.wasm`, raw / gzip | 21.4 / 6.9 MB | 33.4 / 8.3 MB |
 | Play `.wasm`, raw / gzip | 14.5 / 4.8 MB | 22.1 / 5.7 MB |
 
-A one-line edit in `engine-core` costs three quarters of a clean build, and no one step is why. It is the chain above the edit, each crate compiled whole: `engine-core` itself about 85 s, `web-play` 55 s, the final link 35 s, the rest of the stack 70 s, and `wasm-bindgen` plus the strip pass 33 s. The strip is fast only by comparison, about 25 s across a dozen threads, because Binaryen parses and rewrites the module to do it; a full `-O` pass is what takes twenty minutes.
+A one-line edit in `engine-core` costs three quarters of a clean build, because every crate above it is compiled whole and then linked: `engine-core` itself about 85 s, `web-play` 55 s, the final link 35 s, the rest of the stack 70 s, and `wasm-bindgen` plus the strip pass 33 s. The strip is fast only by comparison, about 25 s across a dozen threads, because Binaryen parses and rewrites the module to do it; a full `-O` pass is what takes twenty minutes.
 
 The second bundle costs one more final link, `wasm-bindgen` and strip pass, not a second chain: the two builds share every rlib. That rests on two choices in its manifests. `web-play` lists the tool bundle's `web-sys` features, because each bundle is a cargo build of its own and features unify per build, and a shorter list compiles `web-sys` and everything above it twice. The play crate keeps the `rlib` type, because a lone `cdylib` turns LTO on for that bundle alone, which recompiles the whole graph with bitcode and came out larger, 5.18 against 4.77 MB gzip.
 
-The obvious knob stays where it is. `codegen-units = 16` takes the `engine-core` edit to under 3 min and the bundle to 7.13 MB gzipped against 6.86, which every player downloads. A target directory reused across worktrees gains nothing either: workspace crates hash their path, and sccache already serves the dependencies, which is why a clean build is minutes.
+Shipped bundles keep one codegen unit. `codegen-units = 16` takes the `engine-core` edit to under 3 min and the bundle to 7.13 MB gzipped against 6.86, which every player downloads. A target directory reused across worktrees gains nothing either: workspace crates hash their path, and sccache already serves the dependencies, which is why a clean build is minutes.
 
-So the iteration path is a separate build:
+For repeated edits, use the separate fast build:
 
 ```bash
 scripts/ci/build-wasm.sh --fast   # both bundles from the wasm-fast profile, no wasm-opt
@@ -77,9 +77,9 @@ scripts/ci/build-wasm.sh --fast --only play   # one bundle; --strict refuses the
 scripts/ci/check-pages.mjs        # the same page checks run on it
 ```
 
-`wasm-fast` is `release-test` with the incremental cache over the workspace crates, the `dev-fast` recipe for the browser target. `opt-level = 1` is no faster to rebuild and runs slower, so it keeps `release-test`'s level. They land in `site/wasm/` where a page expects them, and the freshness stamp records the profile: `check-wasm-freshness.py --strict` refuses it, so neither a claim that a fix is live nor the full gate can rest on them. Run `build-wasm.sh` once before either.
+`wasm-fast` is `release-test` with the incremental cache over the workspace crates, the `dev-fast` recipe for the browser target. `opt-level = 1` is no faster to rebuild and runs slower, so it keeps `release-test`'s level. The bundles are written to `site/wasm/`, where the pages look for them, and the freshness stamp records the profile. `check-wasm-freshness.py --strict` rejects it, so a fast bundle cannot pass the full gate or be used to confirm that a fix is live. Run `build-wasm.sh` once before either.
 
-`scripts/ci/check-wasm-target.sh` stays the cheapest question, whether the browser host compiles: about 90 s from clean, 30 to 60 s after an edit.
+`scripts/ci/check-wasm-target.sh` is the quickest check. It tests only whether the browser host compiles: about 90 s from clean, 30 to 60 s after an edit.
 
 ## The linker
 
@@ -89,7 +89,7 @@ The `aarch64-unknown-linux-gnu` toolchain links with the system `cc`, which runs
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-Clink-arg=-fuse-ld=lld -Clink-arg=-B$(rustc --print sysroot)/lib/rustlib/aarch64-unknown-linux-gnu/bin/gcc-ld"
 ```
 
-Set it per shell and not in `~/.cargo/config.toml`: on a machine that is also the CI runner, that file applies to the release builds as well, and `release-build.sh` is the only thing that should decide how a shipped binary links. The flags enter cargo's fingerprint, so the first build in a shell with them rebuilds the tree.
+Set it per shell and not in `~/.cargo/config.toml`: on a machine that is also the CI runner, that file applies to the release builds as well, and only `release-build.sh` should decide how a shipped binary links. The flags enter cargo's fingerprint, so the first build in a shell with them rebuilds the tree.
 
 ## Where a test run goes
 
@@ -109,20 +109,21 @@ libtest starts tests in alphabetical order, so a long test late in the alphabet 
 
 ## Page faults
 
-A test that holds the disc image in a `Vec` pays for it twice: the copy, and a page fault for every 4 KiB of the allocation, in the kernel and contended between threads. On the patcher suite those faults are more CPU than the tests' own code, and it shows as system time rather than in a profile of the program.
+A test that holds the disc image in a `Vec` has two costs: the copy, and a page fault for every 4 KiB of the allocation, in the kernel and contended between threads. On the patcher suite those faults use more CPU than the tests' own code, and it shows as system time rather than in a profile of the program.
 
-The repo's [`.cargo/config.toml`](../../.cargo/config.toml) sets `GLIBC_TUNABLES=glibc.malloc.hugetlb=1` for everything cargo spawns. glibc then asks for transparent huge pages behind its large allocations (`madvise`, so it works where the system setting is `madvise`, as well as `always`), and one fault covers 2 MiB. It is an allocation hint: it moves nothing a program computes, peak memory stays about where it was, a clean build under it costs what one costs without it, and other libcs ignore the variable. An inherited `GLIBC_TUNABLES` wins, so `GLIBC_TUNABLES= cargo test ...` measures without it.
+The repo's [`.cargo/config.toml`](../../.cargo/config.toml) sets `GLIBC_TUNABLES=glibc.malloc.hugetlb=1` for everything cargo spawns. glibc then asks for transparent huge pages behind its large allocations (`madvise`, so it works where the system setting is `madvise`, as well as `always`), and one fault covers 2 MiB. It is an allocation hint and does not change any result; peak memory stays about where it was, a clean build under it costs what one costs without it, and other libcs ignore the variable. An inherited `GLIBC_TUNABLES` wins, so `GLIBC_TUNABLES= cargo test ...` measures without it.
 
-It reaches what cargo runs. A binary started by hand, as in the profiling recipe below or by a `scripts/ci/*.py` driver, runs without it unless the shell sets it.
+It applies only to programs that cargo runs. A binary started by hand, as in the profiling recipe below or by a `scripts/ci/*.py` driver, runs without it unless the shell sets it.
 
 `DiscPatcher::open` reads the `PROT.DAT` TOC in place out of the image rather than through a flat copy of the archive, for the same reason. `crates/web-patcher`'s byte pin runs its cases side by side, each over its own copy of the image. Neither moved a pinned digest.
 
 ## The commit-time gates
 
-[`scripts/git-hooks/pre-commit`](../../scripts/git-hooks/pre-commit) runs the same checks in the same tree whatever the order, so the order is chosen for how fast a failure reports:
+[`scripts/git-hooks/pre-commit`](../../scripts/git-hooks/pre-commit) runs its checks in an order chosen to report a failure as early as possible. The order does not affect their results:
 
 1. The sub-second gates, one after another.
-2. `cargo fmt`, with its auto-fix, when Rust is staged: whatever reads source below reads what the commit will hold.
+2. `cargo fmt`, with its auto-fix, when Rust is staged: the later checks then read the source
+   as it will be committed.
 3. The gates that take seconds, side by side (`start_gate` / `finish_gates`): the dump-corpus ratchets, the port catalog, and on a Rust commit the host-drift gates. Each logs to its own file, the logs print in the hook's order, and every failure is reported, not only the first.
 4. `cargo clippy` and the `wasm32` check, which are the longest and take cargo's build lock.
 
@@ -130,11 +131,11 @@ A gate added to step 3 has to read the tree only, and not read another gate's ou
 
 In the Repo Gates job the one step that compiles is last for the same reason, and it builds into the per-toolchain target directory the other jobs use. Built into the cache root, `select-ci-target-dir.sh` in the next job pruned it as stale, and every run compiled `asset` from nothing.
 
-A gate that is slow is usually repeating itself. `check-css-cascade-order.py` keeps its parse of the shared stylesheet across pages, and the catalog's call graph resolves a name once per calling file. For a gate, the proof is its output: `port-catalog.py --live-audit` must write `target/port-catalog/` byte for byte as before.
+A slow gate is usually doing the same work more than once. `check-css-cascade-order.py` keeps its parse of the shared stylesheet across pages, and the catalog's call graph resolves a name once per calling file. To show that a faster gate is correct, compare its output: `port-catalog.py --live-audit` must write `target/port-catalog/` byte for byte as before.
 
 ## The full gate
 
-[`scripts/ci/full-gate.py`](../../scripts/ci/full-gate.py) is the end-of-work gate as one command. It only reports. Nothing it runs updates a baseline, proposes one or pushes, and a command that carries such a flag is refused before the run starts.
+[`scripts/ci/full-gate.py`](../../scripts/ci/full-gate.py) runs every check with one command, at the end of a piece of work. It only reports. Nothing it runs updates a baseline, proposes one or pushes, and a command that carries such a flag is refused before the run starts.
 
 ```bash
 scripts/ci/full-gate.py                       # everything
@@ -158,7 +159,7 @@ The workflow's steps are read from the file on every run, so a step added there 
 
 Every failure is reported with its log, not the first: a gate whose prerequisite failed shows as `BLOCKED`, and the rest still run. A driver's `[skip]` line reads as `SKIP` and the verdict as `PARTIAL`, since a skip is not a pass; only the `repo` group is exempt, where a ratchet skipping for want of the disc is what the runner does. `preflight` fails when the extracted disc, the save library, the captures, the dump corpus, the disc image or a display is missing, because each of those otherwise makes a gate pass without measuring. `tree-unchanged` runs last and fails if a tracked file moved during the run.
 
-Output goes under `--out` (default `target/full-gate`): `logs/<gate>.log`, `timing.md` and `state.json`. `timing.md` gives each gate's start, length and CPU seconds, which are what a critical path and a gate's real share of the budget are read from. `--resume` refuses a tree that has changed since the run it would resume.
+Output goes under `--out` (default `target/full-gate`): `logs/<gate>.log`, `timing.md` and `state.json`. `timing.md` gives each gate's start, length and CPU seconds, from which you can work out the critical path and each gate's real share of the budget. `--resume` refuses a tree that has changed since the run it would resume.
 
 ### Sharing the box
 
@@ -178,7 +179,7 @@ At twelve and six, two heavy gates run side by side; a job count above six makes
 
 ### What sets the wall clock
 
-Two things, of about equal length. One is the chain the `display` lock serialises: `retail-compare`, the two smokes, the film gates, `pages`, `quality-ladder`, `cost-ratchet`. The other is two rounds of ladder runs. So the binaries those wait on are built first, and the display chain goes widest first, each gate handing its share to the next. The tests and the lints come after, then `audio-pcm`, which fits beside the chain. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
+The total time depends on two parts of about equal length. One is the set of gates that must run one at a time because they share the `display` lock: `retail-compare`, the two smokes, the film gates, `pages`, `quality-ladder`, `cost-ratchet`. The other is two rounds of ladder runs. The binaries that these need are built first, and the display chain goes widest first, each gate handing its share to the next. The tests and the lints come after, then `audio-pcm`, which fits beside the chain. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
 
 ### What runs once
 
@@ -191,7 +192,7 @@ Ratchet modes measure fresh whatever the flags: `--check` reads no result cache.
 
 ## Profiling without perf
 
-Where `perf` is refused (`kernel.perf_event_paranoid` above 2, no root), [`scripts/profile/sampler.c`](../../scripts/profile/sampler.c) gets the same answer with no privilege and no rebuild: a preload library that takes a stack every 10 ms of CPU time, and [`scripts/profile/report.py`](../../scripts/profile/report.py) to read it.
+On a machine that does not allow `perf` (`kernel.perf_event_paranoid` above 2, no root), use [`scripts/profile/sampler.c`](../../scripts/profile/sampler.c) instead. It needs no privileges and no rebuild. It is a preload library that takes a stack every 10 ms of CPU time, and [`scripts/profile/report.py`](../../scripts/profile/report.py) to read it.
 
 ```bash
 gcc -O2 -shared -fPIC -o /tmp/sampler.so scripts/profile/sampler.c
@@ -202,4 +203,4 @@ scripts/profile/report.py /tmp/bin /tmp/run.<pid> --under 'plan_search$'
 
 On a shared machine compare CPU seconds, not wall clock, and compare two binaries by running them side by side: a loaded box inflates even CPU time, through cache and memory contention.
 
-A speedup is proved by the output, not the timing. For part C of the ladder, the trace with its wall-clock fields stripped: `LEGAIA_FGL_TRACE=1` before and after must match line for line, on any stream; the wall-clock fields are the `[run N]` and `[seg N]` durations and the test harness's own `finished in`. The trace repeats on one binary, so a difference is the change's ([what keeps it so](full-game-ladder/running.md#what-the-time-goes-to)). For a patcher feature, the `.ppf` from a fixed seed must hash the same.
+To prove a speedup, show that the output has not changed. For part C of the ladder, compare the traces with their wall-clock fields removed: `LEGAIA_FGL_TRACE=1` before and after must match line for line, on any stream; the wall-clock fields are the `[run N]` and `[seg N]` durations and the test harness's own `finished in`. The trace is the same on every run of one binary, so any difference comes from the change ([what keeps it so](full-game-ladder/running.md#what-the-time-goes-to)). For a patcher feature, the `.ppf` from a fixed seed must hash the same.
