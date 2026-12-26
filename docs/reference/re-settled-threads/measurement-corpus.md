@@ -195,7 +195,7 @@ fifth / three:
 - **Referenced from `SCUS_942.54`** (about a fifth). Most are reached through the entry stub or
   init code, or from a function that Ghidra had not analysed completely.
 - **Referenced only from an overlay** (three). These are in use, but their only caller is in an
-  image that an analysis of SCUS alone never sees.
+  image that an analysis of SCUS alone does not include.
 
 Four of the entries are game code and not library code, and are described in the function
 directory: the routine that adds to an item's count with its limit of 99 (`0x80042FE8`; the limit

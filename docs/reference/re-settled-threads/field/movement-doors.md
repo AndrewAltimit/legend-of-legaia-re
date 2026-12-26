@@ -69,7 +69,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 ### Interact presses and the object behind an NPC
 
 The probe `FUN_801CF9F4` stores every actor whose box contains its point in the player's `+0x98`,
-whatever the actor's class (`0x801CFB40`). It returns bit `1` when one of them is of the touch
+for every class of actor (`0x801CFB40`). It returns bit `1` when one of them is of the touch
 class (`+0x10 & 0x40020000`), and its caller then posts to the link (`0x801D085C..0x801D086C`).
 The list (`_DAT_8007C354`) has the placements first and the placed objects after them, so when an
 object and a person are both hit, the object receives the post.

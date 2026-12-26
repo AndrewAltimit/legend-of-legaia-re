@@ -25,7 +25,7 @@ Readings that need more room than a table cell. Every other reading is a row und
 | Thread | Verdict | Why |
 |---|---|---|
 | The title-screen overlay capture interleaves PROT 0899 options data, PROT 0897 menu helpers and a separate title overlay over `0x0E818..0x25000` | falsified (one image: PROT 0899 at `0x801CE818`) | Plausible: the capture is mixed content, and 0897 and 0899 share slot A's base, so short fingerprints place overlapping regions. Block by block (256 bytes) against the PROT entries: `0x0E818..0x33818` equals PROT 0899 over its whole `0x25000` bytes except 33 runtime-written data bytes, no block matches 0897, and the other two sources are the tail of PROT 1053's stream at `0x00000..0x00D88` and PROT 0891's head at `0x08980..0x09180` ([`overlay-capture.md`](../../tooling/overlay-capture.md#caveat-overlay-buffer-captures-are-mixed-content)). |
-| `FUN_801D362C` is a cutscene dialogue routine | falsified (the move VM's `0x2F` extension dispatcher) | Plausible: it is among routines a cutscene exercises. Its only reference is the move VM's op-`0x2F` arm; sub-op `0x2F` (`0x801D45D4`) stores the frame-step floor, which is how `opdeene`'s prescript installs its cadence of 3 ([`actor-vm.md`](../../subsystems/actor-vm.md)). |
+| `FUN_801D362C` is a cutscene dialogue routine | falsified (the move VM's `0x2F` extension dispatcher) | Plausible: it is among routines a cutscene exercises. Its only reference is the move VM's op-`0x2F` arm; sub-op `0x2F` (`0x801D45D4`) stores the frame-step floor. `opdeene`'s prescript uses it to set its cadence of 3 ([`actor-vm.md`](../../subsystems/actor-vm.md)). |
 | The narration crawl's geometry is a per-scene table, with 18 px line spacing in `opdeene` | falsified (a config block seeded by the script; pitch fixed at 16) | Plausible: a pixel capture fits each scene's window and speed, and `opdeene`'s lines measure about 18 px apart. The roller reads `*0x801C6EA4` `+0x4C..+0x52`, which `FUN_8003A024` resets and a `CC F8 E8` op seeds before each block; the pitch is `addiu s3,s3,0x10`, and no retail store produces 18. |
 | The title menu's third row opens Options | falsified (the title menu has two rows) | Plausible: the port's `TitleOutcome` enum has an `Options` arm. The tick wraps the cursor with `andi v1,v1,0x1` at `0x801DDC00` and the confirm branches on row 0 against everything else; retail reaches Options from the pause menu. |
 | The native window draws the boot Options screen twice, and its tests read the unframed copy | falsified (it drew once, unframed; no test read it) | Plausible: two copies of one screen is a common host-drift shape. The defect is a single unframed draw, a bare session painting at a fixed pen. |
@@ -219,7 +219,7 @@ emits.
 *Falsified by disassembly.*
 
 **The reading.** A worklist row classifies it as a tail exiting
-`j 0x801dee50`, which is what the address holds in another slot-A tenant.
+`j 0x801dee50`. The address holds that instruction in another slot-A tenant.
 
 **Why it is wrong.** As with `0x801CE9C0` above, the address is read in the
 wrong image at the shared base.

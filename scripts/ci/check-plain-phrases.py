@@ -43,8 +43,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-# The case registers are edited on their own schedule; delete this line to add them.
-NOT_YET = "docs/reference/re-"
 GENERATORS = ("site/_gen.py", "site/_registers.py", "site/_scores.py")
 
 BREAK = "\x02"  # stands for a paragraph or block boundary; no pattern crosses it
@@ -253,7 +251,7 @@ def in_scope(path):
     if path.startswith("site/_content/"):
         return path.endswith((".html", ".toml"))
     if path.startswith("docs/"):
-        return path.endswith(".md") and not path.startswith(NOT_YET)
+        return path.endswith(".md")
     return bool(re.fullmatch(r"crates/[^/]+/README\.md", path))
 
 

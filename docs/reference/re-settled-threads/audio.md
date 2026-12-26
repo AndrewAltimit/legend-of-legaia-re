@@ -897,7 +897,7 @@ retail's: in a PCSX-Redux film of Theeder from `theeder_pre_cast_vs_gobu_gobu`, 
 
 PCSX-Redux does not model the drive in this respect. Its `CdlSeekL` / `CdlSeekP`
 (`src/core/cdrom.cc`) finish after `0x800` CPU cycles if the previous seek has finished, and
-otherwise after the time for reading four sectors, whatever the distance. The module therefore
+otherwise after the time for reading four sectors. The distance has no effect. The module therefore
 waits `4` vsyncs, where mednafen's rule gives `22` (Nova, Freed) to `30` (Orb); mednafen's time
 grows with the distance (`CalcSeekTime`). For Theeder, arm 1 waits `1` vsync in one and `32` in
 the other. The port keeps mednafen's rule, the only model of a drive it has. No console has been
