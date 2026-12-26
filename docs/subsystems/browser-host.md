@@ -244,29 +244,32 @@ The play page reads a disc in three stages (`site/js/play-disc.js`):
    a consumer reads the window it names when it names it. `DMY.DAT`, which no
    consumer asks for, stays there too.
 
-A consumer that polls every frame asks `span(lba, sectors)`, which answers from what
-is resident or null, and `prefetch` on null; it installs on the first frame after the
-read lands. A window asked through `prefetch` is held until its consumer calls
-`release`, so eviction cannot take it between the read and the install. `read` is the
-form for a consumer that uses the bytes once and right away (the voice banks): it
-answers with the bytes themselves and keeps nothing.
+A consumer that polls every frame asks `span(lba, sectors)`, which returns the
+bytes if they are in memory and null otherwise. On null the consumer calls `prefetch`,
+and it installs the data on the first frame after the read finishes. A window
+requested through `prefetch` is kept until its consumer calls `release`, so it
+cannot be evicted between the read and the install. A consumer that uses the
+bytes once and immediately (the voice banks) calls `read`, which returns the
+bytes and keeps no copy.
 
-`span` answers only from one block that covers the whole window. Neighbours are not
-stitched: a window across two blocks is read again, and the wider block replaces any
-it covers. What is left once released stays under `RESIDENT_CAP`, oldest use out first.
-The cap (32 MiB) holds the largest XA file beside the largest set of clips one scene
-reads ahead. A read landing with nobody waiting is dropped.
+`span` only returns data from one block that covers the whole window. Adjacent
+blocks are not joined: a window across two blocks is read again, and the wider block replaces any
+it covers. Released blocks stay in memory up to `RESIDENT_CAP`, and the least
+recently used are removed first. The cap (32 MiB) is large enough for the
+largest XA file plus the largest set of clips one scene reads ahead. A read
+that finishes when no consumer is waiting is dropped.
 
-**Movies.** The window is read when the beat asks and dropped at the install, which
-copies it and demuxes once. The engine holds the world until then, bounded by
+**Movies.** A movie’s data is read when the movie is due and dropped at the
+install, which copies it and demuxes once. The engine pauses the world until
+then, for at most
 `INSTALL_TIMEOUT_FRAMES` (600 ticks, wall time unless the page runs below about 15 fps),
-which is about 3 MB/s for `MV1.STR`. A read past it finishes the beat unplayed and the
-hand-off runs, as a page with no disc does.
+which is about 3 MB/s for `MV1.STR`. If the read takes longer, the movie is
+skipped and the game continues, as on a page with no disc.
 
 **Voice clips.** A scene's and a round's likely lines are on
 `play_xa_stage_requests_json` before they are raised (`prestage_xa_clip`), so
 `_serveXaStage` reads every listed file ahead, widest span per file, and installs one
-row per frame, oldest first. A line whose row was served plays on the call that raises it.
+row per frame, oldest first. A line whose row has been installed plays on the call that starts it.
 A line nothing listed is deferred: it plays when its row is served, a read and at least
 a frame after the request. Neither path reaches the simulation, which never reads the XA
 lane back. The listed lines are a scene's op-`0x36` clips and its minigame door's
@@ -283,12 +286,14 @@ unplayed, the clip's row is installed empty and dropped. The next ask reads agai
 the bytes are not in memory, a file moved or changed on disk during a session costs
 every movie and clip not yet read.
 
-**A trapped engine** is rebuilt by reading the head again (`recoverRuntime`), which goes
-to the `Blob` and not through the cap, and the voice banks are read again the same way.
+**After an engine crash** the engine is rebuilt by reading the start of the
+disc again (`recoverRuntime`). This reads from the `Blob` directly and does not
+count towards the cap. The voice banks are read again the same way.
 
-While a movie is up its overlay covers the GL view, and the frame skips its GL draws:
-the world is held, and every pass that reads the frame (bloom, fog, ambient occlusion,
-the transition capture) reads one drawn earlier in the same frame. The sync with the
+While a movie is up its overlay covers the GL view, and the frame skips its GL
+draws. This is safe because the world is paused, and every pass that reads the
+frame (bloom, fog, ambient occlusion, the transition capture) reads one drawn
+earlier in the same frame. The sync with the
 engine still runs each frame, and the 2D overlay is still drawn.
 
 ## The report button (`play-report.js`)
@@ -299,7 +304,7 @@ the bundle's version, the browser, the GL renderer, the window, the input device
 name and size, the status line, `state_json` and `mode_state_json`, the stored
 options and switches, and the page's last warnings and errors (the module wraps
 `console.warn` / `console.error` and listens for uncaught errors from before any
-other script runs; an engine trap is noted too). It holds no disc bytes. A call into
+other script runs; an engine trap is noted too). It contains no disc bytes. A call into
 a trapped engine answers `(unavailable: ...)`, since a report is most wanted then.
 With no clipboard (a plain-http page, a refused permission) the text goes in a
 selected box under the bar. The desktop twin is
@@ -317,8 +322,8 @@ tick, the menus, the title card - with no call site of its own and no binding
 table: the control names pad buttons, and the engine's button bits answer them.
 The D-pad is one surface read by angle from its centre (a dead zone in the middle,
 about a 45-degree wedge per diagonal), so a thumb rolls between directions without
-lifting. A button let go and pressed again between two display frames is a press of its
-own, so quick taps on a slow frame each count. A first touch focuses the canvas and unlocks audio, as a canvas click does.
+lifting. A button released and pressed again between two display frames counts
+as a separate press, so quick taps on a slow frame are not lost. A first touch focuses the canvas and unlocks audio, as a canvas click does.
 It shows by default where the only pointer is coarse (`(pointer: coarse)` without
 `(any-pointer: fine)`), and on the first touch of the picture anywhere else, so a
 phone that also reports a stylus gets one; the *Touch pad* button toggles it and the
@@ -913,8 +918,9 @@ and applies what it names.
   second (a hidden tab, a long load) restarts the count, and so does a paused view or a
   movie. A window whose frame function already takes half the gap is left alone, because
   the main thread is what is short and no rung relieves it.
-- **What, in order.** Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp shadows off:
-  by what each pays under SwiftShader, where ambient occlusion and the 50% canvas are each
+- **What, in order.** Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp
+  shadows off. The order follows how much each saves under SwiftShader (a
+  software renderer), where ambient occlusion and the 50% canvas are each
   worth about half the GPU's frame, 75% about a fifth, and lamp shadows a few percent.
   SwiftShader is a proxy: a tiled phone GPU may rank them otherwise. The overlay canvas
   keeps its size, so text stays sharp.
@@ -929,8 +935,8 @@ and applies what it names.
 - **It is a setting.** *Automatic quality* in the page's list is the window's row
   (`OptionsState::auto_quality`, on by default, remembered). Off puts back whatever is off
   and takes no more steps; on starts watching again.
-- **Retail is exempt.** While *No enhancements* or PSX rasterisation holds, no rung steps and
-  one already stepped stops counting.
+- **Retail is exempt.** While *No enhancements* or PSX rasterisation is on, no
+  step is taken and steps already taken have no effect.
 - **It says so.** A note under the picture names what is off for as long as it is off, so a
   screenshot can be explained.
 
