@@ -193,7 +193,7 @@ points = base / 2 + ((base * w) &gt;&gt; 13)</code></pre>
       <text class="dg-sub dg-start" x="40" y="164">Nothing lowers the gauge: not a miss, not a dropped chain.</text>
       <text class="dg-sub dg-start" x="40" y="186">Four closed chains, or one landed groovy move, climb one level.</text>
     </svg>
-    <figcaption>The gauge sets both the difficulty and the payout. A higher lane needs longer chains and pays a larger bonus, and every Triangle payout is multiplied by <code>lane + 1</code>. The how-to lesson states that &ldquo;the level rises automatically&rdquo;.</figcaption>
+    <figcaption>The gauge sets both the difficulty and the payout. A higher lane needs longer chains and pays a larger bonus, and every Triangle payout is multiplied by <code>lane + 1</code>. The how-to lesson says that “the level rises automatically”.</figcaption>
   </figure>
   <ul class="bullets">
     <li>The score is clamped to 999 and the gauge to <code>[0, 2999]</code>. Every writer of the gauge in the overlay is an award, a clamp, or a run / tutorial reset.</li>
@@ -249,7 +249,7 @@ points = base / 2 + ((base * w) &gt;&gt; 13)</code></pre>
     <figcaption>Thrown on a combo slot at beat 0. The slot&rsquo;s own window spans the first 0.75 beat. The lock lasts as long as the move clip. For Noa&rsquo;s groovy moves this is 72 / 138 / 192 clock units by lane. At lanes 1 and 2 it covers the whole next combo slot, and at lane 2 also the first note of the next three-note combo, so that combo cannot close. A press made during the clip is not judged and does not spend a Triangle.</figcaption>
   </figure>
   <p>On a combo slot the move is worth about 8.3 times its value elsewhere, plus a level, but the dancer cannot press anything until the clip ends. It is best used on the last note of a combo, in the highest lane.</p>
-  <p>In the finish countdown and the result wipe (states 11 and 12) the pad is still read, and the same branch pays a higher finale rate, <code>(lane + 1) &times; 17 &lt;&lt; 1</code>, shown in the &times;34 column above. It also sets a per-dancer flag that nothing in the overlay reads. The rate depends on when the press is made and not on its accuracy.</p>
+  <p>In the finish countdown and the result wipe (states 11 and 12) the pad is still read, and the same branch pays a higher finale rate, <code>(lane + 1) &times; 17 &lt;&lt; 1</code>, shown in the &times;34 column above. It also sets a per-dancer flag that nothing in the overlay reads. The higher rate depends only on the press being made in these states; accuracy does not affect it.</p>
   <p class="provenance">Award routine <code>FUN_801D1AF4</code>, <code>0x10</code> branch; finale arm <code>0x801D1CE0..0x801D1D30</code>. Lock figures from the clip lengths at the hall&rsquo;s frame step of 3.</p>
 </section>
 
@@ -259,7 +259,7 @@ points = base / 2 + ((base * w) &gt;&gt; 13)</code></pre>
   <ul class="bullets">
     <li>Press on the beat or just after it. A press just before the beat is a miss.</li>
     <li>Accuracy matters only on the closing note. A note that does not close a chain scores nothing whatever its timing, and the closing note&rsquo;s weight sets the whole chain&rsquo;s bonus, from 50% at the window edge to 100% on the beat.</li>
-    <li>Press a note twice inside its window. From level 2 this can close a chain on one note, and it is what the rivals do.</li>
+    <li>Press a note twice inside its window. From level 2 this can close a chain on one note, and the rivals do the same.</li>
     <li>Complete each chain inside its bar, because the chain resets every 8 beats.</li>
     <li>Raise the gauge early. It never falls, and every payout increases with the lane. Each level costs four closed chains or one landed groovy move.</li>
     <li>Keep Triangles for combo slots, ideally the last note of a combo in the highest lane. Anywhere else a Triangle is used up for only <code>(lane + 1) &times; 3</code>.</li>
@@ -284,7 +284,7 @@ points = base / 2 + ((base * w) &gt;&gt; 13)</code></pre>
   </div>
   <p>The results state copies the three scores into the field script&rsquo;s counter slots, and the Disco King&rsquo;s dialogue in the town reads Noa&rsquo;s points from there.</p>
   <ul class="bullets">
-    <li><strong>Saved best.</strong> The saved best score (<code>0x80084464</code>, save block <code>0x324</code>) is raised by the tick&rsquo;s head on every frame of a run outside the how-to whenever the human&rsquo;s score beats it. Free play draws it on its personal-best panel at the top left; the port carries it in its saves and draws the panel on every host.</li>
+    <li><strong>Saved best.</strong> The saved best score (<code>0x80084464</code>, save block <code>0x324</code>) is updated at the start of every frame, in every mode but the how-to, whenever the human’s score is higher. Free play draws it on its personal-best panel at the top left; the port stores it in its saves and draws the panel on every host.</li>
     <li><strong>Song rotation.</strong> Free play&rsquo;s song rotation counter is stored in the part of the game state that goes into the save block, so it is kept between visits and in saves.</li>
   </ul>
   <p>The English glosses of the four mode labels are inferred.</p>

@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="how-it-goes" data-doc="-">
   <h2>How a match goes</h2>
-  <p>You play Vahn, Noa or Gala against one opponent after another. An exchange is rock-paper-scissors: you press an attack, the opponent answers on the same frame without knowing your choice, and the loser is hit.</p>
+  <p>You play Vahn, Noa or Gala against one opponent after another. An exchange is rock-paper-scissors: you press an attack, the opponent attacks on the same frame without knowing your choice, and the loser is hit.</p>
   <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: which attack beats which. Square beats Cross, Cross beats Circle, and Circle beats Square. Right: three exchanges in a row, all won by the player. The opponent starts with 3200 HP. Square against Cross takes 281, Circle against Square takes 345, and Cross against Circle takes 409, which leaves 2165.">
       <defs><marker id="bkf-ex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -64,7 +64,7 @@
 
 <section class="doc-section" id="damage-example" data-doc="-">
   <h2>What decides a hit</h2>
-  <p>Against a random answer, any button wins, draws or loses one time in three. An opponent is not always random: half the time it starts a fixed pattern and plays it to the end, and a pattern you recognise can be countered button by button.</p>
+  <p>Against a random attack, any button wins, draws or loses one time in three. An opponent is not always random: half the time it starts a fixed pattern and plays it to the end, and a pattern you recognise can be countered button by button.</p>
   <p>How much a hit takes depends on both fighters and on the streak. This is the first hit of the figure:</p>
   <div class="table-wrap">
   <table class="data-table compact">
@@ -202,11 +202,11 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   <p>Each opponent mixes random attacks with a stored pattern: a NUL-terminated byte list in its roster record at <code>+0x4C</code>. Every pick:</p>
   <ol class="steps steps-vertical">
     <li><b>Roll</b><span><code>roll = rand() % 6</code></span></li>
-    <li><b>Pattern running?</b><span>if the pattern cursor is not zero, step it back one and throw <code>(pattern[cursor] - 1) % 3 + 1</code>, whatever the roll</span></li>
+    <li><b>Pattern running?</b><span>if the pattern cursor is not zero, step it back one and throw <code>(pattern[cursor] - 1) % 3 + 1</code>; the roll is ignored</span></li>
     <li><b>Random</b><span>otherwise, a roll below 3 throws <code>roll % 3 + 1</code>: one of the three attacks, uniformly</span></li>
     <li><b>Start the pattern</b><span>otherwise, if the pattern is not empty, set the cursor to its length and throw from its <strong>last</strong> byte; an empty pattern falls back to random</span></li>
   </ol>
-  <p>When no pattern is running, there is a three-in-six chance of a random attack and a three-in-six chance of starting the pattern. The pattern then plays from its last byte to its first whatever the later rolls are. The CPU&rsquo;s specials are automatic, as the player&rsquo;s are. A developer branch, unreachable on retail, can instead remap the opponent to counter the player&rsquo;s committed input.</p>
+  <p>When no pattern is running, there is a three-in-six chance of a random attack and a three-in-six chance of starting the pattern. The pattern then plays from its last byte to its first, and the later rolls are ignored. The CPU&rsquo;s specials are automatic, as the player&rsquo;s are. A developer branch, unreachable on retail, can instead remap the opponent to counter the player&rsquo;s committed input.</p>
   <p>Three buttons start the three attacks. The fourth type, the special, starts automatically.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -221,7 +221,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   </div>
   <p>The player&rsquo;s throw responds to a button press and ignores a held button. The special starts for a fighter whose HP is above zero while the opponent&rsquo;s is zero, if the round is not already decided. It plays its clip, creates the afterimage and slows the duel down.</p>
   <h3>Strike timing</h3>
-  <p>An exchange is booked on the frame the winner&rsquo;s clip passes its <strong>strike keyframe</strong>. Every attack and special in the action tables carries at least one strike frame, each in <code>0..=64</code> clip frames, in order. Each tick the clip cursor advances by the action&rsquo;s speed; the range it covered is checked against the strike frames, and a match triggers the booking. A slower attack therefore lands later even when it wins.</p>
+  <p>An exchange is booked on the frame the winner&rsquo;s clip passes its <strong>strike keyframe</strong>. Every attack and special in the action tables has at least one strike frame. The strike frames are in order and lie within <code>0..=64</code> clip frames. Each tick the clip cursor advances by the action&rsquo;s speed; the range it covered is checked against the strike frames, and a match triggers the booking. A slower attack therefore lands later even when it wins.</p>
   <ul class="bullets">
     <li><strong>Slow motion.</strong> A special commit lowers the rate divisor from 8 to 4, which halves both fighters&rsquo; steps for the rest of the round. The impact effects use the same divisor and slow down too.</li>
     <li><strong>Display clips.</strong> The clip a fighter shows is separate from the exchange logic. An attack plays to its last frame even after its exchange is booked, then drops to the idle; a hit reaction plays out, holds one tick and idles; a knockdown holds until the next round setup.</li>
@@ -240,7 +240,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
       <tr><td>the special&rsquo;s afterimages</td><td>two vsyncs</td></tr>
     </tbody>
   </table>
-  <p>The game advances by the frame step each time, so a round lasts about as long either way. The step does change when frames occur, and therefore whether a press arrives in time to chain the next attack.</p>
+  <p>The game advances by the frame step each time, so a round takes about the same time at any step. The step does change when each frame happens, and so whether a press arrives in time to chain the next attack.</p>
   <p>The port applies the same rule to an estimated cost of each frame, made from a count of the duel&rsquo;s instructions and the times at which the announcer speaks. The cost of the CD polls follows the battle&rsquo;s CD timing setting. In play it is that of a console, where the polls take a sixteenth of the CPU and the cabinet stays at one vsync per frame. In comparisons with emulator recordings it is that of PCSX-Redux.</p>
     </div>
   </details>
@@ -284,7 +284,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
       <text class="dg-sub" x="520" y="187">wraps to 0: lap 2 opens on 3, 4</text>
       <text class="dg-sub dg-start" x="30" y="228">the stage counter is seeded to 2 each visit; roster = stage + 3</text>
     </svg>
-    <figcaption>The twelve rungs served first are roster ids 5 to 16. Roster ids 0 to 2 are the party; 3 and 4 are the two secret opponents announced by the victory screen (&ldquo;ALL STAGE CLEAR! ... IT&rsquo;S NOT OVER YET&rdquo;). They appear through the score test during a run or on a second lap.</figcaption>
+    <figcaption>The first twelve opponents are roster ids 5 to 16. Roster ids 0 to 2 are the party; 3 and 4 are the two secret opponents announced by the victory screen (&ldquo;ALL STAGE CLEAR! ... IT&rsquo;S NOT OVER YET&rdquo;). They appear through the score test during a run or on a second lap.</figcaption>
   </figure>
   <ul class="bullets">
     <li><strong>Start.</strong> Every visit starts at roster 5. The stage counter is seeded to 2, steps once per cleared stage, and on reaching <code>0xE</code> raises the all-clear flag and wraps to 0.</li>
@@ -446,7 +446,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
       </table>
       </div>
       <p>The player-select and NEXT GAME / PAY OUT cursors wrap both ways. The three-row pause menu and the developer menu use an unsigned modulo, so they wrap from the last row to the first but stay on the first row when you press Up: <code>-1</code> as a <code>u32</code> is divisible by both 3 and 5.</p>
-      <p>The cabinet&rsquo;s epilogue (the shared tail every state falls through to at the end of a frame) carries two draw flags: the arena pass is off on the attract, the tally, the last all-clear beats and the exit; the duel HUD draws only in <code>0x36</code>..<code>0x38</code>, <code>0x64</code>, <code>0x65</code>, <code>0x6E</code>, <code>0x96</code> and <code>0x97</code>. So the tally and the NEXT GAME / PAY OUT menu show no duel HUD.</p>
+      <p>The cabinet&rsquo;s epilogue (the shared tail every state falls through to at the end of a frame) carries two draw flags: the arena pass is off on the attract, the tally, the last all-clear steps and the exit; the duel HUD draws only in <code>0x36</code>..<code>0x38</code>, <code>0x64</code>, <code>0x65</code>, <code>0x6E</code>, <code>0x96</code> and <code>0x97</code>. So the tally and the NEXT GAME / PAY OUT menu show no duel HUD.</p>
     </div>
   </details>
 </section>

@@ -74,11 +74,11 @@
 <section class="doc-section" id="cast-and-line" data-doc="cast-and-line">
   <h2>The cast</h2>
   <p>The length of the cast decides whether a fish can bite.</p>
-  <p>The cast releases at the power meter's lock: the lure spawns 200 units per frame step behind the angler's facing, and that spawn point stays as the line's anchor. The line record is the lure's distance from it, measured every frame, so a stronger cast gives a longer line.</p>
+  <p>The cast is released when the power meter is locked. The lure appears 200 units per frame step behind the angler's facing, and that point stays as the line's anchor. The line record is the lure's distance from it, measured every frame, so a stronger cast gives a longer line.</p>
   <p>In flight the lure travels on the locked power until the power is spent. In the water it moves by a pull that presses set: Cross and Square set different strengths, and the pull fades each frame until it drops out. A line reeled in below the landing distance returns the angler to the shore with nothing, so a weak cast ends at once.</p>
   <h3 id="cast-pace">Effect of the frame step</h3>
-  <p>The spawn distance scales with the frame step, so the cast depends on the <a href="#pace">frame rate</a>. With a minimum step of 2 the pond runs at most 30 game frames a second, and a retail cast spawns its lure 400 units out. Every roll made once a game frame (the bite, the band, the line break at the ceiling) comes half as often as it would at 60.</p>
-  <p>The port runs the pond on the same step on every host, and a press between two game frames takes effect on the next. The two ponds draw different scenery and cost different time a frame: Buma&rsquo;s are cheaper, so a short reel leaves its line on step 2 where the same reel lifts Vidna&rsquo;s to step 3. The port prices each pond from recordings of it. A comparison with a recorded catch is under <a href="minigame-fishing-presentation.html#case-notes">case notes</a>.</p>
+  <p>The spawn distance scales with the frame step, so the cast depends on the <a href="#pace">frame rate</a>. With a minimum step of 2 the pond runs at most 30 game frames a second, and a retail cast spawns its lure 400 units out. Every roll made once a game frame (the bite, the band, the line break at the ceiling) is therefore made half as often as it would be at 60.</p>
+  <p>The port runs the pond on the same step on every host, and a press between two game frames takes effect on the next. The two ponds draw different scenery and cost different time a frame: Buma&rsquo;s are cheaper, so a short reel keeps the frame step at 2 there, while the same reel raises it to 3 at Vidna. The port takes the frame cost of each pond from recordings of it. A comparison with a recorded catch is under <a href="minigame-fishing-presentation.html#case-notes">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="reel" data-doc="reel-input">
@@ -162,7 +162,7 @@
       <text class="dg-sub dg-start" x="20" y="74">r = rand &amp; 0xFFF; share of 4096 rolls</text>
       <text class="dg-sub" x="552" y="90">4.9% each</text>
     </svg>
-    <figcaption>The unmatched roll. No roll outcome and no rhythm maps to band 4.</figcaption>
+    <figcaption>The roll made when no rhythm has matched. Neither the roll nor a rhythm can give band 4.</figcaption>
   </figure>
   <div class="table-wrap">
   <table>
@@ -240,7 +240,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
          + rand2 % 600
          + 100 * (rand3 % (rod + 1)) + 50 * (rod + 1)   rod = 0 / 1 / 2</code></pre>
   <p>The last term is the rod you fish with (index <code>0..2</code>, read from the save block), so a better rod raises both the floor and the spread of every catch. <code>strength + 0x400</code> is also the hooked fish&rsquo;s render scale, so a better water cell or rod can produce a visibly larger fish. The weight does not affect the species roll or the strike credit.</p>
-  <p>The sum is stored once and does not change during the fight. It also sets the number of sparkle bursts when the fish is lifted, with the same thresholds as the rank plate, and its <code>+0x400</code> copy is the bias of the fish&rsquo;s per-frame pull. The port sums it at the strike the same way, off three draws of the same random stream in the same order, and its fish takes that copy as its pull bias.</p>
+  <p>The sum is stored once and does not change during the fight. It also sets the number of sparkle bursts when the fish is lifted, with the same thresholds as the rank plate, and its <code>+0x400</code> copy is the bias of the fish&rsquo;s per-frame pull. The port sums it at the strike the same way, from three draws of the same random stream in the same order, and its fish uses that copy as its pull bias.</p>
 
   <h3 id="spawn">Venue spawn tables</h3>
   <p>Each venue has an <code>8 &times; 8</code> table of species ids: the row is the equipped lure (rows 3 to 7 are zero padding), the column is the band (column 4 is used only in the Normal row at Buma and the Heavy row at Vidna). The ids themselves decode from the player&rsquo;s disc and are not reproduced here.</p>
@@ -421,7 +421,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
   </div>
   <p>The departure scene picks the venue, and the venue picks the spawn page and the prize page. Both ponds are halves of one map in the bundle.</p>
   <p>The tackle is checked on entry. The init keeps the saved rod when the party still holds it, otherwise steps forward to the next one it owns. The lure check does the same to the saved lure, so the HUD&rsquo;s lure label can change without the player touching the menu.</p>
-  <p>Nothing in the board&rsquo;s script takes its fade back. The return does: the field init retires every screen tween on the way in from a minigame or a fight, and the overworld comes up from black with the party at the sign.</p>
+  <p>The board’s script does not undo its own fade. The field init does that on the return: it ends every screen tween when the field is entered from a minigame or a fight, and the overworld fades in from black with the party at the sign.</p>
   <p>The venue also loads its own music as it opens; see <a href="minigame-fishing-presentation.html#music">music</a>.</p>
 </section>
 
@@ -429,7 +429,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
   <h2>Hub menu, frame rate and session states</h2>
   <h3 id="hub">Hub menu</h3>
   <p>Triangle or Select at the idle shore opens a five-row picker: back to fishing, help (two pages), the rod / lure select, the prize counter, and leave. The tackle screen opens on the equipped lure; accept equips the highlighted lure or rod (rods are listed only when owned). The help pages are 14 and 15 lines of text read from the overlay.</p>
-  <p>A held direction walks the lists: after 32 vsyncs, then every 8. The D-pad turns the angler only at the open shore, so the view behind the menu stands still.</p>
+  <p>Holding a direction moves through the lists: it repeats after 32 vsyncs, then every 8. The D-pad turns the angler only at the open shore, so the view behind the menu stands still.</p>
   <details class="disclosure">
     <summary>Frame rate: how long a game frame lasts here</summary>
     <div class="disclosure-body">

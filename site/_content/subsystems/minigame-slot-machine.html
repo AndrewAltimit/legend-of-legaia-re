@@ -104,7 +104,7 @@
       <text class="dg-label" x="797" y="224.5">7</text>
       <text class="dg-sub dg-start" x="650" y="278">bottom row: this spin’s line</text>
     </svg>
-    <figcaption>A spin of the port&rsquo;s machine whose target is symbol 6 on the bottom line. The search starts five rows past the payline. The left and right reels find no 6 and stop on the next row. The middle reel finds one and turns on until it stands on the bottom line, 14 frames later.</figcaption>
+    <figcaption>A spin of the port&rsquo;s machine whose target is symbol 6 on the bottom line. The search starts five rows past the payline. The left and right reels find no 6 and stop on the next row. The middle reel finds one and turns on until that 6 is on the bottom line, 14 frames later.</figcaption>
   </figure>
   <div class="dg-alt-narrow"><ol class="seq"><li><strong>Left reel</strong>: the rows searched hold 8, 7, 3, 9. No 6, so it stops on the next row.</li><li><strong>Middle reel</strong>: the rows searched hold 6, 2, 1, 4. The reel turns on until the 6 is on the bottom line.</li><li><strong>Right reel</strong>: the rows searched hold 3, 9, 0. No 6, so it stops on the next row.</li><li><strong>Window</strong>: 9 1 5 over 5 2 7 over 3 6 7. No line matches.</li></ol></div>
 </section>
@@ -335,13 +335,13 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
       <tr><td>Idle</td><td>Square, Cross or Circle</td><td>charge the bet, run the feature roll, start the spin</td></tr>
       <tr><td>Idle</td><td>Triangle or Select</td><td>open the cash-out picker</td></tr>
       <tr><td>Spin-up</td><td>any face button, on its last frame</td><td>raises the <a href="#odds">press latch</a> (makes the next spin&rsquo;s features rarer)</td></tr>
-      <tr><td>Stopping</td><td>Square / Cross / Circle</td><td>stop reel 0 / 1 / 2 (pad bits <code>0x80</code> / <code>0x40</code> / <code>0x20</code>, the glyph each reel&rsquo;s pedestal carries)</td></tr>
+      <tr><td>Stopping</td><td>Square / Cross / Circle</td><td>stop reel 0 / 1 / 2 (pad bits <code>0x80</code> / <code>0x40</code> / <code>0x20</code>, the glyph shown on each reel’s pedestal)</td></tr>
       <tr><td>Picker</td><td>Up / Down, Cross / L1, Circle / L2</td><td>move, take the row, back to play</td></tr>
     </tbody>
   </table>
   </div>
   <p>The picker cursor wraps with an <em>unsigned</em> remainder: Up on row 0 stays on row 0, Down on row 2 wraps to row 0. In retail, pressing cancel and confirm on the same frame on the rules row starts a spin-up without charging a bet. The port does not reproduce this.</p>
-  <p>The picker and both rules pages sit in the game&rsquo;s blue marble frame, the same box the fishing counter and the save screens use. The port draws it from the resident system sheet.</p>
+  <p>The picker and both rules pages are drawn in the game’s blue marble frame, the same box the fishing counter and the save screens use. The port draws it from the resident system sheet.</p>
 
   <h3>The reel strips</h3>
   <p>Each reel is a 20-slot strip. Init builds two source strips per reel in one interleaved pass: for each slot it draws a random position mod 20 and probes forward to a free one (step 13 for symbols, step 1 for numerals). Every symbol therefore appears twice on every reel, at scattered positions, and so does every bonus numeral. The win evaluator and the renderer read a third strip, the <strong>display strip</strong>.</p>
@@ -402,7 +402,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
   <h2>Entering and leaving</h2>
-  <p>A disc-wide walk of every scene finds five slot doors: three in the Sol casino (<code>koin1</code>) and the Vidna cabinet, present in both variants of that scene. The three Sol cabinets start the same machine. Their scripts carry a byte that names the cabinet, but nothing reads it.</p>
+  <p>A disc-wide walk of every scene finds five slot doors: three in the Sol casino (<code>koin1</code>) and the Vidna cabinet, present in both variants of that scene. The three Sol cabinets start the same machine. Their scripts contain a byte that identifies the cabinet, but nothing reads it.</p>
   <ol class="steps steps-vertical">
     <li><b>Door gate</b><span>The cabinet record compares the casino coin bank against <code>1</code>. With no coins the script jumps to the refusal line and the machine never loads.</span></li>
     <li><b>Fee</b><span>A casino-coin debit runs next. At a slot cabinet it is <strong>zero</strong> (a Baka Fighter cabinet takes one coin), because the machine charges its own bets from the balance it copies in.</span></li>

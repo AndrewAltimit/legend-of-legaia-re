@@ -24,7 +24,7 @@
     <li><strong>The camera</strong> moves automatically and cannot be controlled. Every host uses the same engine camera.
   <ul class="bullets">
     <li><strong>At the shore</strong> it is a level view behind the party with <code>H = 0x140</code> in place of the field&rsquo;s <code>0x200</code>, its yaw and focus following the lead as the D-pad aims him.</li>
-    <li><strong>During the cast</strong> the wind-up moves <code>TR.z</code> from <code>0x974</code> to <code>0x514</code>, drops <code>TR.y</code> to <code>0x5DC</code>, tilts it down to <code>0x50</code> and walks the focus out over the water.</li>
+    <li><strong>During the cast</strong> the wind-up moves <code>TR.z</code> from <code>0x974</code> to <code>0x514</code>, drops <code>TR.y</code> to <code>0x5DC</code>, tilts it down to <code>0x50</code> and moves the focus out over the water.</li>
     <li><strong>In the water</strong> its pitch tips further down as the line record shortens (<code>0x50 + (0x7D0 - record) &times; 0x17E / 2000</code>) and its yaw turns a quarter of the way toward the lure. The retail <code>lure_cast</code> state reads exactly that pose: the cast&rsquo;s <code>TR</code> and the in-water pitch for its own line record.</li>
     <li><strong>A catch</strong> swings it round the landed fish, then cuts to a fixed shot of the party.</li>
   </ul>
@@ -69,7 +69,7 @@ power % = power * 100 &gt;&gt; 12</code></pre>
   </table>
   </div>
   <h4 id="why-the-hud-draws-opaque">HUD transparency</h4>
-  <p>Every HUD record is a semi-transparent quad whose palette carries no STP bit, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, which is why the port&rsquo;s screen-primitive passes split them per texel.</p>
+  <p>Every HUD record is a semi-transparent quad whose palette has no STP bit set, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, which is why the port&rsquo;s screen-primitive passes split them per texel.</p>
   <p class="provenance">Persistent HUD <code>FUN_801D13F0</code>, catch HUD <code>FUN_801D1580</code>, bars <code>FUN_801D1870</code> / <code>FUN_801D1A90</code>, digit field <code>FUN_801D76E0</code>, sprite emitter <code>FUN_801D63B0</code> over the 29-record table at <code>0x801D8590</code>.</p>
   <h3 id="landed-fish">Display of the landed fish</h3>
   <p>The catch is shown twice, by two actors with the same model: the venue&rsquo;s model <code>0x1C + species</code> on its own swim clip, at the render scale the hook gave the fish (bigger for better water).</p>
@@ -81,7 +81,7 @@ power % = power * 100 &gt;&gt; 12</code></pre>
         <li><strong>Effects.</strong> The rings, sparks, halo and rainbow around it are the overlay&rsquo;s own effect parts: a halo and flare over the fish on the first frame, a trail of sparks every frame, and, past a strength threshold, rings in three colours, spread into a rainbow and fixed to the camera.</li>
       </ul>
     </li>
-    <li><strong>Result plate.</strong> The result actor draws the same model at a fixed position in front of the camera: centred, 1,000 units in front of the eye, hanging head-up from a grey fishing line that runs from the top of the screen to a tie point on the fish&rsquo;s mouth. It rises into the frame from below and settles at a per-species height, each species turned to its own pose. The lock multiplies the base scale in twice and the GTE saturates the product, so the plate fish draws at eight times, a third larger than a world model. One species also flexes as it hangs: its body carries a vertex morph that swings to full and back about once a second.</li>
+    <li><strong>Result plate.</strong> The result actor draws the same model at a fixed position in front of the camera: centred, 1,000 units in front of the eye, hanging head-up from a grey fishing line that runs from the top of the screen to a tie point on the fish&rsquo;s mouth. It rises into the frame from below and settles at a per-species height, each species turned to its own pose. The camera lock multiplies by the base scale twice and the GTE saturates the product, so the plate fish draws at eight times, a third larger than a world model. One species also flexes as it hangs: its body has a vertex morph that swings to full and back about once a second.</li>
   </ul>
   <p>The port draws both with the same code on all three hosts.</p>
   <p class="provenance"><code>FUN_801D4948</code> sub-state 4 (the hooked fish&rsquo;s skip bit, <code>0x801D4AE8</code> / <code>0x801D520C</code>); <code>FUN_801D5298</code> and its body draw <code>FUN_801D67BC</code> (pose table <code>0x801D8534</code>, tie-vertex table <code>0x801D7E30</code>, the line packet <code>0x801D538C</code>); the camera lock in <code>FUN_8001CF50</code>.</p>
@@ -113,7 +113,7 @@ power % = power * 100 &gt;&gt; 12</code></pre>
   <details class="disclosure">
     <summary>Geometry helpers and VA aliasing</summary>
     <div class="disclosure-body">
-      <p>The overlay carries its own copies of four small geometry routines, because the field overlay is not resident while it runs: a walk-grid wall probe on the terrain bytes&rsquo; high nibble (the lure drift), a sub-cell separation of two globals, a 2-D segment clipper (the line) and a 3-D segment transform with depth clip (no caller). All four are confirmed at their printed addresses by disassembling PROT 0972 at its base.</p>
+      <p>The overlay has its own copies of four small geometry routines, because the field overlay is not resident while it runs: a walk-grid wall probe on the terrain bytes&rsquo; high nibble (the lure drift), a sub-cell separation of two globals, a 2-D segment clipper (the line) and a 3-D segment transform with depth clip (no caller). All four are confirmed at their printed addresses by disassembling PROT 0972 at its base.</p>
       <p>The dumps covering <code>0x801D1xxx</code> and <code>0x801D6F00..0x801D78FF</code> are runtime captures whose overlay labels are unreliable: a save-state slice can keep bytes from a previously resident overlay. Functions on this page are attributed by their content (the lure item ids, the <code>DAT_801D9xxx</code> globals).</p>
     </div>
   </details>

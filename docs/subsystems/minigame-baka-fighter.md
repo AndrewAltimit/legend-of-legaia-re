@@ -747,7 +747,7 @@ Port: `BakaDuelScene::cue_floor`, the `glow` and `shadows` ranges over `effect_d
 
 Both browser export sets flatten the surface through one reader (the `duel_surface` module in `crates/web-minigames/src/baka_presentation.rs`), so the two pages cannot lay the same buffers out differently. The same surface draws the cabinet's front end - the select camera and the lineup - on all three hosts. The duel layout is also exposed as data: `baka_duel_facing_json()` returns `{ player: { side: -1, facing: 1 }, opponent: { side: 1, facing: -1 } }` (`side` / `facing` = the sign of the fighter's X placement / heading).
 
-### Two views a frame
+### Separate views for the arena and the fighters
 
 Retail builds the frame's view twice. The cabinet runs its state's arm, eases the damage push, builds the view (`jal 0x800172C0` at `0x801D2074`) and draws the floor, glow, walls and HUD under it. The rest of the pool then ticks: the combat ticks, which draw the shadow discs and the afterimage's ghosts under that same view, and the camera's glide actor, which moves the globals. The frame driver `FUN_80016444` rebuilds the view (`0x80016670`) before it draws the pooled actors, so the fighters, the lineup and the impact parts stand under the moved camera, one glide step ahead of the arena.
 

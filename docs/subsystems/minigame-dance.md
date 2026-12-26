@@ -727,7 +727,7 @@ Arm `1` with `-200` on record `2`'s first frames is why the hall opens dark: `mi
 
 The tree runs at the hall's frame step, `DAT_1F800393 = 3` in every parked dance state. State `1` is a game tick ahead of the first READY run, so a part's gate reads one past the banner's run count. A hall staged over a count-in already under way is owed one tick for each run its banner has made.
 
-Port: `World::stage_dance_ambient` moves the walked-in scene's ambient seat aside and installs the hall's, `World::step_dance_ambient` repaints the hall's own VRAM (the native window's venue copy, the page's `play_mg_dance_ambient_step`), and `MoveVmHostImpl::ext_20` carries arms `0` and `1` while the seat is the hall's. The walked-in scene's VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out.
+Port: `World::stage_dance_ambient` sets the walked-in scene’s ambient effects aside and installs the hall’s, `World::step_dance_ambient` repaints the hall's own VRAM (the native window's venue copy, the page's `play_mg_dance_ambient_step`), and `MoveVmHostImpl::ext_20` carries arms `0` and `1` while the seat is the hall's. The walked-in scene's VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out.
 
 A follower's loop sets how far it can be behind the leader. Most run `20 0 _, 09 0`, a copy every pass. The floor's two cells `(0, 506)` and `(16, 506)` run `20 0 _, 2D 0x80 0 0, 09 0, 09 0`: they copy every other pass and sit half a turn of hue off, so on a strobe frame the floor can show a different `V` from the walls.
 

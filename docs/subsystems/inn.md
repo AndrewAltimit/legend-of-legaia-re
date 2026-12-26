@@ -185,8 +185,7 @@ by `crates/scene-formats/tests/inn_costs_disc.rs`: the pair resolves in the inn 
 paid-lodging scenes (e.g. the 200 G innkeeper sites in the `ropeway` and
 `balden` blocks, `rayman2`'s 200 G stay, `retock`'s 240 G stay), the paid
 tours and the 3,000 G `station3` train ticket (sub-3, u16 costs), and the
-casino gold-to-coin counters (`koin*`; `koin4` carries the only sub-10 u32
-sites, 8,500..90,000 G). Free rests (Rim Elm's bed, Biron) simply have no
+casino gold-to-coin counters (`koin*`; `koin4` has the only sub-10 u32 sites, 8,500..90,000 G). Free rests (Rim Elm's bed, Biron) simply have no
 gate + debit pair in their scripts.
 
 ### The dream hand-off
