@@ -1872,6 +1872,8 @@ impl World {
                 self.clock.frame_step,
                 &mut self.dialog.auto_press,
                 &mut self.dialog.cursor_sprites,
+                confirm && live && !typed,
+                !frame_pad,
             );
         }
         // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a

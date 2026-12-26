@@ -72,6 +72,13 @@ impl OwnedDialogPanel {
     /// * the **option hand** (kind `0`, mode `1`) on the selected row once
     ///   the picker's slide rests (`0x801D9BB4..0x801D9BE0`).
     ///
+    /// `press` is a confirm this call reads: retail's state machine runs
+    /// ahead of the draw tail in one call, so a press that ends the wait
+    /// leaves `0x19` first and that call draws no mark and steps no timer.
+    /// The caller dismisses the page after this returns. A press on the call
+    /// that stored the wait ends the typing and not the wait, unless
+    /// `immediate_pad` hands the press to the call after its frame.
+    ///
     /// Read the results through [`Self::advance_icon`] and
     /// [`Self::picker_hand_bob`].
     ///
@@ -81,6 +88,8 @@ impl OwnedDialogPanel {
         frame_step: u8,
         auto_press: &mut i16,
         cursors: &mut crate::cursor_sprite::CursorSprites,
+        press: bool,
+        immediate_pad: bool,
     ) -> PanelState {
         let pager_call = self.window.is_some() && self.vsync_phase == 0;
         let st = self.tick_at_auto(frame_step, auto_press);
@@ -90,7 +99,8 @@ impl OwnedDialogPanel {
         self.cursor_driven = true;
         let dt = frame_step.max(1);
         let waits = (self.waiting_for_input || self.done) && !self.menu_active;
-        self.advance_icon = if waits && *auto_press <= 0 && !self.auto_pressed {
+        let pressed = press && (immediate_pad || !self.wait_entered_now);
+        self.advance_icon = if waits && !pressed && *auto_press <= 0 && !self.auto_pressed {
             let rows = self.box_rows().unwrap_or(0) as i16;
             Some(
                 cursors

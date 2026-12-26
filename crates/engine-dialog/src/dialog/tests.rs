@@ -575,12 +575,12 @@ fn the_page_mark_shows_in_the_wait_and_hides_under_an_automatic_press() {
     let mut auto = 0i16;
     while !panel.is_waiting_for_input() {
         assert_eq!(panel.advance_icon(), None, "no mark while typing");
-        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors);
+        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors, false, false);
     }
     assert_eq!(panel.advance_icon(), Some(0));
     let mut frames = Vec::new();
     for _ in 0..64 {
-        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors);
+        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors, false, false);
         frames.push(panel.advance_icon().expect("the mark stays up"));
     }
     assert!(frames[..14].iter().all(|f| *f == 0), "{frames:?}");
@@ -593,7 +593,7 @@ fn the_page_mark_shows_in_the_wait_and_hides_under_an_automatic_press() {
     let mut auto = 21i16;
     let mut vsyncs = 0;
     loop {
-        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors);
+        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors, false, false);
         assert_eq!(panel.advance_icon(), None, "vsync {vsyncs}");
         if panel.take_auto_press() {
             break;

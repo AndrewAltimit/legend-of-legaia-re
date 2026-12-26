@@ -300,6 +300,8 @@ fn the_pager_pages_as_retail_pages() {
             // call is a frame the player sees.
             let mut retail_frames = vec![(drawn.clone(), rows_drawn.clone())];
             let mut retail_states = vec![cpu.mem.rd32(STATE) as u8];
+            // The page mark of the call that read the press.
+            let press_mark = marks.get() > 0;
             cpu.mem.wr32(PRESSED, 0);
             // The script feed sees a free state as the call returns - or a
             // call later, when the record runs ops first.
@@ -351,9 +353,22 @@ fn the_pager_pages_as_retail_pages() {
                     world.dialog.box_register.frame_drawn();
                 }
                 for _ in 0..dt {
-                    port.tick_at_auto_drawn(dt, &mut auto, &mut cursors);
+                    port.tick_at_auto_drawn(
+                        dt,
+                        &mut auto,
+                        &mut cursors,
+                        turn && port_calls == 1,
+                        false,
+                    );
                 }
                 let fired = port.take_auto_press();
+                if port_calls == 1 {
+                    assert_eq!(
+                        press_mark,
+                        port.advance_icon().is_some(),
+                        "scenario {scenario} call {call} press {press} (state before {state:#x}): the mark"
+                    );
+                }
                 if port_calls == 1 && (turn || fired) {
                     if resumed {
                         // The record ran ops while the `0x24` box stood in
