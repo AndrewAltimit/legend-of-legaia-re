@@ -2,7 +2,7 @@
   "films": {
     "garmel_levelup_vahn": {
       "recording": "f354480310d9",
-      "image": 0.9857,
+      "image": 0.9859,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -60,7 +60,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9989,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -71,7 +71,7 @@
     },
     "garmel_vahn_tornado_flame_kill": {
       "recording": "4448a0c4d086",
-      "image": 0.9857,
+      "image": 0.9859,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -129,7 +129,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.999,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -209,7 +209,7 @@
     },
     "gimard_solo": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9923,
+      "image": 0.9924,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -267,7 +267,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9996,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -278,7 +278,7 @@
     },
     "gimard_solo_held": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9923,
+      "image": 0.9924,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -336,7 +336,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9996,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -347,7 +347,7 @@
     },
     "gimard_solo_mash": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9923,
+      "image": 0.9924,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -405,7 +405,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9996,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -416,7 +416,7 @@
     },
     "gobu_s81_kill": {
       "recording": "3c15001eab61",
-      "image": 0.9995,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -466,7 +466,7 @@
         "return_load": {
           "retail": 346,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1
         },
         "field": {
@@ -474,7 +474,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9951,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -542,8 +542,8 @@
           "retail": 181,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
-          "image": 0.9997,
+          "rand": 1,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -586,7 +586,7 @@
         "return_load": {
           "retail": 442,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1
         },
         "title": {
@@ -663,7 +663,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9997,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 1
         }
@@ -724,7 +724,7 @@
         "return_load": {
           "retail": 429,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 0
         },
         "field": {
@@ -732,7 +732,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9985,
+          "image": 0.9986,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -743,16 +743,16 @@
     },
     "rugi_flee": {
       "recording": "f1b888374e78",
-      "image": 0.9987,
+      "image": 0.9999,
       "states": {
         "escape_exit": {
           "retail": 195,
           "reached": 1,
-          "gap": 18,
+          "gap": 5,
           "rand": 0,
           "image": 0.9991,
           "cam_yaw": 0,
-          "cam_tr": 42
+          "cam_tr": 34
         },
         "return_load": {
           "retail": 354,
@@ -765,7 +765,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9983,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         }

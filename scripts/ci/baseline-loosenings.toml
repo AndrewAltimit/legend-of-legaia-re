@@ -3823,3 +3823,12 @@ changes = [
   ["floors/stills/field/unexplained", 7099, 23207],
   ["floors/stills/unexplained", 25962, 34863],
 ]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "A disc read no longer pays for one sector too many, which breakpoint runs of the scene doors confirm. The way back to the field after these three fights reads its files on the same drive and now ends one vsync ahead of retail; the sector too many had covered what the return is still priced short of. Of the other nine films, whose baselines hold, two are on retail's length, five one vsync off, one two and one three."
+changes = [
+  ["films/gobu_s81_kill/states/return_load/gap", 0, 1],
+  ["films/map01_gobu_wipe/states/return_load/gap", 0, 1],
+  ["films/ropeway_noa_javelin_kill/states/return_load/gap", 0, 1],
+]
