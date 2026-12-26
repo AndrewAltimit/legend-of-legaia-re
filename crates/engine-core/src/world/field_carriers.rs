@@ -80,7 +80,6 @@ impl World {
         n.tail_relinks.clear();
         n.ambient_engaged = false;
         n.ambient_engage_owner = None;
-        n.touch_headings.clear();
         n.object_ambient.clear();
         n.object_models.clear();
         n.object_headings.clear();
@@ -731,11 +730,7 @@ impl World {
                     return;
                 }
                 self.run_talk_proxy_ops(slot, at);
-                let own = self.npcs.touch_headings.get(&slot).copied();
                 self.trigger_field_interact(0, slot);
-                if self.touched_talk_proxy(slot, at).is_some() {
-                    self.hand_talk_facing(slot, own);
-                }
                 self.note_talk_hand_off(slot, at);
                 // Toward the actor the probe landed in (the `+0x98`
                 // partner): a talk proxy's own spot, not its speaker's.

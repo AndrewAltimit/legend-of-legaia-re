@@ -143,7 +143,7 @@
   <ol class="seq">
     <li><strong>Save.</strong> The heading is saved aside.</li>
     <li><strong>Snap.</strong> One store snaps it toward the player in a single frame (no ramp).</li>
-    <li><strong>Restore.</strong> The exit paths write the saved heading back. Only the touched actor is saved, so a placement that another record hands its talk to goes back to the heading of its own last touch, or to <code>0</code>.</li>
+    <li><strong>Restore.</strong> The exit paths write the saved heading back. Op <code>0x31</code> with bit 8 makes the same save on its target, so a placement that another record hands its talk to turns back as well.</li>
   </ol>
   <p>It runs only for moving-class actors - static props never turn.</p>
   <aside class="callout callout-trap">

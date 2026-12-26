@@ -157,23 +157,18 @@ fn the_class_bit_at_the_end_decides_the_restore() {
     );
 }
 
-/// A speaker another record engages (`B1 <id> 08`) had no touch, so its
-/// teardown restores the word its last touch left at `+0x5A`: a fresh
-/// actor's zero, then an earlier talk's heading.
+/// A record that hands its talk to another placement (`B1 <id> 08`) saves that
+/// speaker's own heading, whoever the player touched.
 #[test]
-fn a_handed_talk_restores_the_last_touched_heading() {
+fn a_handed_talk_restores_the_speakers_own_heading() {
     let mut w = talk_world_with_channel(0x0002_0000);
+    w.npcs.positions.insert(4, (0, 0));
+    w.npcs.headings.insert(4, 0x100);
+    w.save_talk_facing(4);
     w.npcs.headings.insert(3, 0xC00);
     w.snap_talker_to_player(3);
     assert_eq!(w.npcs.headings.get(&3), Some(&0x400));
     w.release_talk_facing();
-    assert_eq!(w.npcs.headings.get(&3), Some(&0x800), "retail heading 0");
-
-    w.npcs.headings.insert(3, 0xC00);
-    w.face_field_npc_at_player(3);
-    w.release_talk_facing();
-    w.npcs.headings.insert(3, 0x200);
-    w.snap_talker_to_player(3);
-    w.release_talk_facing();
     assert_eq!(w.npcs.headings.get(&3), Some(&0xC00));
+    assert_eq!(w.npcs.headings.get(&4), Some(&0x100));
 }

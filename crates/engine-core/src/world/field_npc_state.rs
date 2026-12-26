@@ -162,12 +162,6 @@ pub struct FieldNpcState {
     ///
     /// PORT: FUN_801D5B5C (the `+0x26` -> `+0x5A` save)
     pub facing_save: Option<(u8, i16)>,
-    /// Per placement slot: the heading its last touch saved, retail's `+0x5A`
-    /// itself, which nothing clears. A speaker another record engages
-    /// (`B1 <id> 08`) has had no touch, so the teardown gives it back what
-    /// the word already held: the zero of a fresh actor, or an earlier
-    /// talk's heading.
-    pub touch_headings: std::collections::BTreeMap<u8, i16>,
     /// Heading tweens a script scheduled with `4C 48 <value> <ticks>` (the
     /// field VM's nibble-4 sub-8 ramp on `+0x26`, `FUN_8003C5F0`), owner =
     /// placement slot. Ticked by `World::tick_npc_heading_ramps`.
@@ -543,7 +537,6 @@ impl FieldNpcState {
             headings: std::collections::HashMap::new(),
             tilts: std::collections::HashMap::new(),
             facing_save: None,
-            touch_headings: std::collections::BTreeMap::new(),
             heading_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             slot_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             face_rows: std::collections::BTreeMap::new(),
