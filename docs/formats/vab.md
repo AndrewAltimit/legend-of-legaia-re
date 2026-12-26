@@ -34,8 +34,8 @@ The size table's leading spacer is `0` in all 424 retail VABs (asserted by the d
 ## Location on the disc
 
 - The dominant carrier is the [scene-VAB-prefixed streaming](scene-bundles.md) shape: a 4-byte chunk header, then the VAB, split across two chunks ([below](#a-vab-is-carried-as-two-chunks-and-the-bodies-are-the-second)).
-- A scan of each entry's own sectors finds 424 `VABp` headers across 219 PROT entries. Exactly **one** entry is a multi-bank archive - extraction `0891` (`monster.snd`), holding 206 banks. Every other carrier holds exactly one.
-- The `vab_01` block (raw-TOC `1072..1194`) is the standard one-bank-per-entry layout: 121 of its 123 entries (extraction `1070..1192`) carry a bank, inside the entry's chunk stream rather than at byte 0; the last two, extraction `1191` and `1192`, are 2048-byte stubs with none.
+- A scan of each entry's own sectors finds 424 `VABp` headers across 219 PROT entries. Exactly **one** entry is a multi-bank archive - extraction `0891` (`monster.snd`), holding 206 banks. Every other entry with a bank holds one.
+- The `vab_01` block (raw-TOC `1072..1194`) is the standard one-bank-per-entry layout: 121 of its 123 entries (extraction `1070..1192`) have a bank, inside the entry's chunk stream and not at byte 0. The last two, extraction `1191` and `1192`, are 2048-byte stubs without one.
 - Extraction `0889` and `0890` hold 1 and 0 banks. Counts of 207 and 203 for them, and whole-corpus figures of 1191 headers / 239 entries, come from the `toc[p+5] - toc[p+3] + 4` window running on into `0891` ([`prot.md`](prot.md#tocp5---tocp3--4-is-not-an-entrys-size)).
 - CDNAME block names can mislead; trust the `VABp` magic over the surrounding block name.
 
@@ -78,9 +78,7 @@ header's address, not the body's - four bytes early wherever the body chunk
 comes next. The data shows it directly: an SPU-ADPCM block's high nibble is a
 filter index and only `0..=4` is legal, and the grid at `+4` scores 100 % legal
 filters where the reported origin scores about chance.
-`psx_vab::vag_body_origin` reads the real origin off the stream instead, and
-`decode_vag_aligned`'s `{0, 4}` probe is the fallback for callers that hold only
-the body.
+`psx_vab::vag_body_origin` finds the real origin from the stream. For callers that have only the body, `decode_vag_aligned` tries the offsets `{0, 4}`.
 
 Six entries - `0886`, `1058`, `1059`, `1063`, `1064`, `1065` - put the SEQ chunk
 **before** the body chunk, so their skew is thousands of bytes and no
@@ -94,27 +92,21 @@ stream entry has to walk the chunks.
 The skew has a twin on the consumer side, and the pair is why neither was
 visible. A caller that parses at the VAB (`parse(entry, 4)`) gets spans that are
 absolute in `entry`, and then hands the upload a buffer **re-sliced at the VAB**
-- so every span is indexed four bytes too far on. That is exactly the four bytes
-the parsed origin is short, and on 212 of the 218 stream-carried VABs the two
-errors land on the same byte. They do not on the six above: there the upload
-reads inside the SEQ chunk and puts a slice of the sequence into SPU RAM as a
-sample body, which measures as a legal-filter share of roughly a coin flip
-against 100 % at the resolved origin.
+- so every span is indexed four bytes too far on. The parsed origin is too low by the same four bytes, so for 212 of the 218 VABs in streams the two errors cancel. They do not on the six above: there the upload reads inside the SEQ chunk and copies part of the sequence into SPU RAM as a sample. Only about half of its blocks have a legal filter, compared with 100 % at the correct origin.
 
 The two halves have to move together. Three entry points cover the cases:
 
 | Entry point | Use when |
 |---|---|
-| `parse(buf, offset)` | The bank sits at a known offset and the caller compensates for the body origin itself |
-| `parse_in_stream(buf, stream_start)` | The bank is inside a DATA_FIELD stream; spans come back already resolved |
+| `parse(buf, offset)` | The bank is at a known offset and the caller corrects the body origin itself |
+| `parse_in_stream(buf, stream_start)` | The bank is inside a DATA_FIELD stream; the returned spans are already correct |
 | `vag_body_origin_at(buf, vab_offset)` | Only the body origin is needed, from a buffer that may start at `pBAV` |
 
 `psx_vab::vag_body_origin_at` finds the body chunk by walking **forward**
 from the end of the header part (no chunk-0 header needed, so it works on a
 buffer that starts at `pBAV`), and `psx_vab::parse_in_stream` returns a
 report whose spans are already resolved. The `pBAV` magic tells a consumer which
-buffer convention it was handed. `parse`'s own spans stay where they are -
-several callers compensate with a hard-coded `+4` of their own.
+buffer convention it was handed. `parse` still returns its uncorrected spans, because several callers add a hard-coded `+4` themselves.
 
 ## The multi-bank archive (`monster.snd`)
 
@@ -129,39 +121,34 @@ one per monster SE set, streamed a bank at a time because the whole archive is
 | `+0x08` | u32 x (`count` + 1) | `start_sector[]` | Each bank's first sector relative to the entry start; the last word is the archive's own sector count | Confirmed |
 
 Bank `i` occupies `[start_sector[i] << 11, start_sector[i + 1] << 11)`, so the
-table is bounded the way a [PROT TOC](prot.md) entry is - by its successor. Each
-bank is itself a two-chunk stream in exactly the shape above, then a zero
-terminator, then sector slack the builder left its previous buffer contents in
-(banks 61 and 62 carry bank 60's bytes from the same buffer offset). Nothing
+table is bounded the way a [PROT TOC](prot.md) entry is - by its successor. Each bank is a two-chunk stream as described above, then a zero terminator. The rest of the last sector contains old data from the buffer of the tool that built the file (banks 61 and 62 have bank 60's bytes there, from the same buffer offset). Nothing
 reads past `fsize`.
 
 The reader is `FUN_8003E104(bank, slot, dest)`, which checks `bank` against the
-count word, forms `start` and `end` from `table[bank]` / `table[bank + 1]`, and
+count word, takes `start` and `end` from `table[bank]` / `table[bank + 1]`, and
 shifts both left by 11 (`see ghidra/scripts/funcs/8003e104.txt`). The check
 only prints "ERR monster over" (`0x8003E14C`) and falls through, so a bank at
 or past the count still reads, off whatever words follow the table. The port's
 kernel is `vab_multi_bank::bank_read`, run against the routine by the retail
 kernel differential (`crates/retail-exec/tests/monster_snd.rs`). Its three
-callers pass `monster_id - 1`. The table is resident at `0x801C8980` because
-the boot image stages it: PROT `0895` reads one sector of raw TOC `0x37D`
+callers pass `monster_id - 1`. The table is in RAM at `0x801C8980`. The boot code loads it there: PROT `0895` reads one sector of raw TOC `0x37D`
 (= extraction 891) and `memcpy`s `0x400` bytes of it there. Parser
-`legaia_container_formats::vab_multi_bank`; the whole entry accounts structurally in
-[`byte-accounting.md`](../tooling/byte-accounting.md).
+`legaia_container_formats::vab_multi_bank`; every byte of the entry is explained in [`byte-accounting.md`](../tooling/byte-accounting.md).
 
 <a id="program-slots-vs-packed-tone-pages"></a>
 
 ## Program slots and tone pages
 
-The 128-slot `ProgAtr` table is indexed by **program number** - the value a SEQ ProgramChange or an SFX descriptor names. The tone-attribute region that follows is **packed**: one 16-tone page per *used* program (`ProgAtr.tones != 0`), `ps` pages total, in slot order. A program number therefore resolves to its page by **rank among the used slots**, not by its own value.
+The 128-slot `ProgAtr` table is indexed by **program number** - the value a SEQ ProgramChange or an SFX descriptor names. The tone-attribute region that follows is **packed**: one 16-tone page per *used* program (`ProgAtr.tones != 0`), `ps` pages total, in slot order. To find a program's page, **count the used slots before it**; its own number is not the page index.
 
 Retail computes the mapping once at VAB open: `FUN_80068D94` (`SsVabOpenHead`) walks the full ProgAtr table writing the running used-program count into each entry's `+8` reserved word, and the program-change `FUN_80068B98` reads that byte back as the page index (the open also stashes each VAG's SPU address `>>3` into the ProgAtr `+0xC`/`+0xE` reserved slots).
 
 The distinction is load-bearing on this disc: 66 of the 218 wrapped PROT-entry banks - 43 of the 77 `music_01` banks - author *sparse* (non-contiguous) used-program sets, so indexing the packed pages with the raw program number mis-tones or silently drops most of their programs. The engine expands the pages into slot space at upload (`engine-audio::VabBank::upload`); the law is asserted corpus-wide by the disc-gated `engine-audio/tests/real_vab_program_mapping.rs`.
 
-Retail quirk: the rank counter is stored *before* the used check increments it, so a program-change to an unused slot aliases onto the next used slot's page, and the engine keeps that alias (the unused slot borrows the page while keeping its own `ProgAtr` mvol/mpan).
+Retail quirk: the count is stored *before* the check whether the slot is used, so a program change to an unused slot selects the next used slot's page, with the unused slot's own `ProgAtr` mvol/mpan. The engine does the same.
 
-The alias is **silent for the score**, though. A note-on searches the page for covering tones only `ProgAtr.tones` rows deep, and that count is the slot's own byte: `FUN_80066308` stages `ProgAtr[prog]+0` at `0x801CE348` (`0x80066474..0x80066484`) and `FUN_80068568` loops over exactly that many rows. An unused slot's count is zero, so its notes key no voice.
-Real BGM selects gap slots (PROT 868 program 5, PROT 996 program 19; `engine-audio/tests/real_seq_program_change_coverage.rs` pins the census), and a breakpoint census of PROT 996 (`uru`, BGM `2008`) sees the program-19 note reach no voice allocation between its neighbours'.
+The alias is **silent for the score**, though. A note-on searches only the first `ProgAtr.tones` rows of the page, and that count is the slot's own byte: `FUN_80066308` stores `ProgAtr[prog]+0` at `0x801CE348` (`0x80066474..0x80066484`) and `FUN_80068568` loops over that many rows. An unused slot's count is zero, so its notes start no voice.
+Real BGM selects gap slots (PROT 868 program 5, PROT 996 program 19; `engine-audio/tests/real_seq_program_change_coverage.rs` checks the full list). In a run of PROT 996 (`uru`, BGM `2008`) with breakpoints, the notes before and after the program-19 note each allocate a voice, and the program-19 note does not.
 The engine keys from `VabProgram::key_range_tones`, the first `key_tones` rows. A program-change past the last used slot, where retail's index runs beyond the tone region, is left an empty page.
 
 <a id="tone-attributes-the-engine-uses-and-the-ones-it-can-ignore"></a>
@@ -172,16 +159,14 @@ For example, an invented bank uses only slots 0 and 5. It has two tone pages, so
 
 Each 32-byte tone (`VagAtr`) carries the standard Sony fields. A disc-wide census of every tone (424 banks, ~23k tones; `engine-audio/tests/real_vab_tone_attributes.rs`) fixes which the retail data actually populates:
 
-- **Used by playback:** `vol`/`pan` (mix), `center`/`shift` (key → pitch), `min`/`max` (note range → tone select), `adsr1`/`adsr2` (envelope), and **`pbmin`/`pbmax`** - the per-tone pitch-bend range in semitones (`pbmin` down, `pbmax` up). Only some tones carry a non-zero range; the common value is 2 (the GM-default ±2 semitones), with a few at 4/12/24/40. The sequencer scales a `0xEn` wheel event by the **sounding tone's** range (`VabBank::bent_pitch`), so a `(0, 0)` tone does not bend above centre - see [`subsystems/audio.md`](../subsystems/audio.md).
+- **Used by playback:** `vol`/`pan` (mix), `center`/`shift` (key → pitch), `min`/`max` (note range → tone select), `adsr1`/`adsr2` (envelope), and **`pbmin`/`pbmax`** - the per-tone pitch-bend range in semitones (`pbmin` down, `pbmax` up). Only some tones have a non-zero range; the common value is 2 (the GM-default ±2 semitones), with a few at 4/12/24/40. The sequencer scales a `0xEn` wheel event by the **sounding tone's** range (`VabBank::bent_pitch`), so a `(0, 0)` tone does not bend above centre - see [`subsystems/audio.md`](../subsystems/audio.md).
 - Always zero in retail (no consumer needed): `vibw`/`vibt` (vibrato) and `porw`/`port` (portamento) are zero on every tone, so the from-scratch voice model needs no LFO.
 
 <a id="center--shift-are-the-whole-of-the-pitch-rate-included"></a>
 
 ### Sample rate in `center` / `shift`
 
-`center` is the key at which the tone plays back at **unity** - SPU pitch
-`0x1000`, 44.1 kHz - and `shift` raises that by `shift/128` of a semitone
-(positive, quantised to 1/16 by the driver). The full law, both key-on paths and
+`center` is the key at which the tone plays at SPU pitch `0x1000`, 44.1 kHz. `shift` raises the pitch by `shift/128` of a semitone (always positive; the driver rounds it to steps of 1/16). The full law, both key-on paths and
 the table they index, is in
 [`subsystems/audio.md`](../subsystems/audio/sequencer-voices.md#the-key-on-pitch-law---note-against-the-tones-center).
 

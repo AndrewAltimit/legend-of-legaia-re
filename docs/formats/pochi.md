@@ -6,12 +6,12 @@
 
 | Offset | Size | Content | Confidence |
 |---|---|---|---|
-| `0x000` | `0x784` | 37 lines of `pochi` x 10 (50 ASCII bytes), each closed by CRLF | Confirmed |
+| `0x000` | `0x784` | 37 lines of `pochi` x 10 (50 ASCII bytes), each ending with CRLF | Confirmed |
 | `0x784` | 2 | one empty line (CRLF) | Confirmed |
 | `0x786` | 1 | `0x1A`, the DOS EOF marker; the fill file ends here at 1927 bytes | Confirmed |
-| `0x787` | 121 | another entry's bytes, showing through (below) | Confirmed |
+| `0x787` | 121 | bytes left over from another entry (below) | Confirmed |
 
-`pochi` (Japanese `ポチ`) is a generic dog name common in Japanese dev fill - uninitialised memory shows up obviously in a debugger this way.
+`pochi` (Japanese `ポチ`) is a common Japanese dog name. Developers use such words to fill memory, because unused areas are then easy to see in a debugger.
 
 Detection: `buf.starts_with(b"pochi") && buf[0x786] == 0x1A`. Parser
 `legaia_disc_audit::categorize::is_pochi_filler`; the file length is
@@ -22,10 +22,9 @@ line's `\r\n`, not a truncated `"po"`.
 
 <a id="the-fill-file-is-one-file-and-it-is-also-a-bundle-descriptor"></a>
 
-### Fill pattern as a file
+### The fill file
 
-All 266 slots carry **byte-identical** bytes through `+0x786` - one 1927-byte
-file, written 266 times.
+All 266 slots are **byte-identical** up to and including `+0x786`. They are copies of one 1927-byte file.
 
 The same 1927 bytes appear again, LZS-compressed to 239 bytes, as the trailing
 type-`0x14` `FLAG` descriptor of 28 of the disc's 105 count-prefixed
@@ -60,21 +59,20 @@ Two consequences. The tail is not evidence of anything about the slot -
 it belongs to the donor. And 109 distinct tails across 266 slots is a property
 of the packer's write order, not of the slots.
 
-`asset account` claims both regions as `pad` with separate details, so the
-whole sector accounts structurally and none of it ranks as work.
+`asset account` lists both regions as `pad`, with separate details, so no byte of the sector is reported as unexplained.
 
 ## Why so many
 
 These slots cluster at fixed *offsets within their CDNAME block* - typically positions 2, 4, 5, 6 inside a scene's reserved 6-8-slot block. Each scene reserves N PROT slots for asset variants, but most scenes only fill some; unused slots get pochi-filled.
 
-Some scene blocks are almost entirely pochi. The `edstati3` block (the ending's station-gondola scene, [`scene-names.md`](../reference/scene-names.md)) has 36 of ~38 pochi entries.
+Some scene blocks are almost entirely filler. The `edstati3` block (the ending's station-gondola scene, [`scene-names.md`](../reference/scene-names.md)) has 36 of ~38 pochi entries.
 
 ## How to handle
 
-Treat as known-empty:
+Treat these slots as empty:
 - Don't run format detectors against them.
 - Don't include in TMD/TIM bulk-scan totals.
-- Skip in any "what's still uncategorised" tally.
+- Leave them out of counts of uncategorised entries.
 
 <a id="the-stale-scratch-hazard-belongs-to-the-next-entry"></a>
 
@@ -87,7 +85,7 @@ The rendering hazard behind that reading is real, and belongs to the **`scene_tm
 - Its `FUN_8001FE70` type-`0x01` chunks carry two `64 x 256` pages for framebuffer `(768, 0)` and `(832, 0)` - the block's battle-side character pages, CLUT rows 473 / 479.
 - Framebuffer `(768, 0)` is tpage `0x0C`, where most field scenes put their ground-tile atlas (the per-cell page in the `.MAP` object record's `+0x15`; see [`world-map.md`](../subsystems/world-map.md) "Ground texturing").
 - Uploaded last in a field build, those pages erase the atlas. Jeremi's floor becomes a grid of grey "tombstones", Mt. Dhini's a repeating vine / crack pattern.
-- A sweep that scans every entry of a CDNAME block for TIMs reaches them only by reading past the pochi slot's end, which the superseded entry-size expression allowed ([`prot.md`](prot.md)). Rim Elm is unaffected because its sibling slots are all `scene_tmd_stream` entries, which the field build already excludes.
+- A sweep that scans every entry of a CDNAME block for TIMs reaches them only by reading past the pochi slot's end, which the superseded entry-size expression allowed ([`prot.md`](prot.md)). Rim Elm does not show the bug, because the entries in question there are all `scene_tmd_stream` entries, which the field build already excludes.
 
 With an entry sized as the sector gap to its successor, a pochi slot has no reach. The engine's field VRAM pre-pass skips `Class::PochiFiller` entries outright (`legaia_engine_scene::scene_resources`). The disc-gated regression `field_ground_texture_pages_disc` pins both halves: every pochi-filler entry is one sector carrying no TIM, and the built VRAM does not contain the neighbour's page.
 

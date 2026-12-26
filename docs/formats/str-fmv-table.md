@@ -11,7 +11,7 @@ Each dispatch record is `[path_ptr, color_depth_flag, start_frame, end_frame, fb
 
 Because it is static overlay data, it decodes straight from the disc - no capture needed. Parser: `legaia_game_tables::fmv_dispatch`.
 
-A third copy of the six MV files appears nearby in full ISO9660 directory-record form (`0x801CCA80`, 56-byte stride) - the raw sectors backing the parsed cache.
+A third copy of the six MV files is nearby as full ISO9660 directory records (`0x801CCA80`, 56-byte stride). These are the raw sectors from which the cache is built.
 
 ## Confidence
 
@@ -23,7 +23,7 @@ The retail trigger range (`0..=8`) is pinned independently by the per-STR FMV tr
 
 ## Directory-record cache (`0x801CAE08`, 24 B `CdlFILE` records)
 
-The region around `0x801CAE40` is not a "compact MV-file table". It is libcd's directory cache: one PsyQ `CdlFILE` record per file of the last-searched directory,
+The region around `0x801CAE40` is part of this cache and not a table of MV files. It is libcd's directory cache: one PsyQ `CdlFILE` record per file of the last-searched directory,
 
 ```text
 +0x00  u32       CdlLOC   - byte 0 = BCD minute, 1 = BCD second,
@@ -32,7 +32,7 @@ The region around `0x801CAE40` is not a "compact MV-file table". It is libcd's d
 +0x08  char[16]  name     - "MV1.STR;1\0..." (null-padded)
 ```
 
-starting with the `.` / `..` entries at `0x801CAE08` / `0x801CAE20`; the first named file record sits at `0x801CAE38`. A name-first 24-byte parse (name at `+0x00`, MSF at `+0x10`) is **phase-shifted 8 bytes**: it pairs each name with the *next* record's location and manufactures an apparent one-entry shift ("`MV1` points at disc `MV2`", "`MV6` points at `XA15.XA`"). At the `CdlFILE` phase every record is self-consistent: `MV1.STR;1` carries MV1's own LBA and size. A title-screen capture shows the same cache holding the `XA` directory (`XA1.XA;1..XA34.XA;1`); the FMV capture shows the `MOV` directory. Convert `CdlLOC` to LBA with the standard identity `LBA = ((M*60)+S)*75 + F - 150`.
+starting with the `.` / `..` entries at `0x801CAE08` / `0x801CAE20`; the first named file record sits at `0x801CAE38`. A name-first 24-byte parse (name at `+0x00`, MSF at `+0x10`) is **phase-shifted 8 bytes**: it pairs each name with the *next* record's location and manufactures an apparent one-entry shift ("`MV1` points at disc `MV2`", "`MV6` points at `XA15.XA`"). With the correct `CdlFILE` start every record is consistent: `MV1.STR;1` has MV1's own LBA and size. A title-screen capture shows the same cache holding the `XA` directory (`XA1.XA;1..XA34.XA;1`); the FMV capture shows the `MOV` directory. Convert `CdlLOC` to LBA with the standard formula `LBA = ((M*60)+S)*75 + F - 150`.
 
 The `legaia_game_tables::str_fmv_table` parser reads that name-first window (its `bcd_msf` is the *following* record's location); treat it as a capture-forensics helper, not a format decoder.
 
@@ -56,11 +56,11 @@ Three of the nine paths (`\DATA\MOV.STR;1`, `\DATA\MOV15.STR;1`, `\MOV\MV1A.STR;
 
 ## Return-scene labels (`0x801CE8AC`)
 
-The same overlay data section carries seven CDNAME-shape labels: `town0b`, `map01`, `chitei2`, `map02`, `jou`, `uru2`, `town0e`. These are the **post-FMV return scenes**: after the play loop exits, the master dispatch (`FUN_801CEA3C`) copies the label for the just-played `fmv_id` into the next-scene name global `0x80084548`, writes a spawn/door word to `0x80084540`, and hands the game mode back to the field chain (see the mapping table below). They match `legaia_engine_scene::scene::FMV_TRIGGER_FIELD_SCENES`.
+The same overlay data section has seven scene names as in CDNAME: `town0b`, `map01`, `chitei2`, `map02`, `jou`, `uru2`, `town0e`. These are the **post-FMV return scenes**: after the play loop exits, the master dispatch (`FUN_801CEA3C`) copies the label for the just-played `fmv_id` into the next-scene name global `0x80084548`, writes a spawn/door word to `0x80084540`, and hands the game mode back to the field chain (see the mapping table below). They match `legaia_engine_scene::scene::FMV_TRIGGER_FIELD_SCENES`.
 
 ## FMV dispatch table (`0x801D0A6C`, 23 × 32 B)
 
-The selector lives in the master dispatch `FUN_801CEA3C`:
+The master dispatch `FUN_801CEA3C` selects the slot:
 
 ```text
 0x801CEC94: lh   v0, -0x4588(s0)        ; v0 = (s16) _DAT_8007BA78
@@ -96,12 +96,12 @@ reads all eight words itself, and each one is traceable to the instruction that 
 |---|---|---|
 | `+0x00` | `801cf0d0` | `CdSearchFile` on the path string |
 | `+0x04` | `801cf100`, `801cf27c`, `801cf2f4`, `801cf478` | the `* 3/2` VRAM scaling, the MDEC depth bit, `DISPENV.isrgb24` |
-| `+0x08` | `801cf1b8`, `801cf9e0` | the `(start - 1) * 10` seek, and `StSetStream`'s armed seek |
-| `+0x0C` | `801cf788` (in `FUN_801CF740`) | the end-of-stream latch, tested per demuxed frame |
+| `+0x08` | `801cf1b8`, `801cf9e0` | the `(start - 1) * 10` seek, and the seek for `StSetStream` |
+| `+0x0C` | `801cf788` (in `FUN_801CF740`) | the end-of-stream flag, tested for each demuxed frame |
 | `+0x10` | `801cf110`, `801cf144` | the decode rect's VRAM x |
 | `+0x14` | `801cf168`, `801cf180` | the decode rect's VRAM y |
 | `+0x18` | `801cf28c` | the `DISPENV` width |
-| `+0x1C` | `801cf168`, `801cf2c8` | the sibling rect at `fb_y + height`, and the display rect's `h = height * 2` |
+| `+0x1C` | `801cf168`, `801cf2c8` | the second buffer at `fb_y + height`, and the display rect's `h = height * 2` |
 
 `FmvEntry` keeps six of the eight; `fb_x` / `fb_y` land in `psx_mdec::str_player::FmvSlot`,
 which builds the two decode rects from them. So the record is playback-only, on disassembly
@@ -115,7 +115,7 @@ rects' width and height from the STR **sector header**'s own `+0x10` / `+0x12` (
 
 This table is **static initialised data** in the cutscene overlay (PROT 0970), not a runtime-built structure, so it decodes straight from the disc: `legaia_game_tables::fmv_dispatch::FmvTable::from_str_overlay` reads it (per-`fmv_id` path + frame range + dimensions), pinned by the disc-gated `fmv_dispatch_real` test. The windowed-cutscene player uses the frame range to seek to the right segment (`cutscene_av::fmv_segment_window`).
 
-The stride is 32 bytes, not 64: the disc bytes and the resident RAM capture both encode `sll v0,v0,0x5`, and under that stride every movie on the disc is dispatched (a 64-byte reading pairs wrong slot halves and leaves `MV2` / `MV5` unreferenced). The engine resolver `legaia_engine_system::movie::cutscene::fmv_index_to_str_filename` mirrors the nine-slot map; the disc-parsed `FmvTable` remains the authoritative source.
+The stride is 32 bytes, not 64: the disc bytes and the RAM capture both contain `sll v0,v0,0x5`, and with that stride the table refers to every movie on the disc. (With a stride of 64, halves of different slots are combined and `MV2` / `MV5` are never referenced.) The engine resolver `legaia_engine_system::movie::cutscene::fmv_index_to_str_filename` mirrors the nine-slot map; the disc-parsed `FmvTable` remains the authoritative source.
 
 `_DAT_8007BA78` is a `s16` written by the field-VM FMV-trigger op (`0x4C 0xE2 lo hi …`); see [`cutscene.md`](../subsystems/cutscene.md#field-vm-fmv-trigger-op) for the full opcode trace.
 
@@ -138,7 +138,7 @@ The retail USA build's 23 dispatch slots resolve as:
 | 10       | `\DATA\MOV15.STR;1`  | 1..0xad4        | dev slot; mode 0 |
 | 11..=22  | `\DATA\MOV.STR;1`    | 1..0x64         | dev multi-window test slots (varying `fb_x`/`fb_y`/width) |
 
-`MV3.STR`'s four segments abut exactly (`0xe1+1 = 0xe2`, `0x1a4+1 = 0x1a5`, `0x27b+1 = 0x27c`). Slots 9/10 are the only slots with non-default `fb_x`/`fb_y`; slots 11..=22 tile three `MOV.STR` windows across three widths (`0x100`/`0x140`... `0x280`) - a dev display test. The `scene + spawn word` hand-offs write the next-scene name global `0x80084548` (from the label table at `0x801CE8AC`) + `0x80084540` and set game mode 2, so each mid-game FMV returns to a *specific* field scene rather than the trigger scene.
+The four segments of `MV3.STR` follow each other without a gap (`0xe1+1 = 0xe2`, `0x1a4+1 = 0x1a5`, `0x27b+1 = 0x27c`). Slots 9/10 are the only slots with non-default `fb_x`/`fb_y`; slots 11..=22 tile three `MOV.STR` windows across three widths (`0x100`/`0x140`... `0x280`) - a dev display test. The `scene + spawn word` hand-offs write the next-scene name global `0x80084548` (from the label table at `0x801CE8AC`) + `0x80084540` and set game mode 2, so each mid-game FMV returns to a *specific* field scene rather than the trigger scene.
 
 ## Per-STR FMV trigger corpus
 
@@ -150,13 +150,13 @@ The current corpus carries nine save states captured RIGHT before each FMV begin
 - Active scene = `map01` (one of the seven return-scene labels)
 - `recover_base()` = `0x80139530` (the `map01` field-pack base)
 
-The `0x4C 0xE2 lo hi` byte sequence does NOT appear in the field-pack RAM region for any save in the corpus - the saves were generated by debug-menu-driven trigger paths, NOT by stepping the field VM through a per-scene FMV trigger op. The corpus pins the trigger-side state across the full `0..=8` range. The two direct `_DAT_8007BA78` store sites (the field-VM op `4C E2` handler and the title-attract tick) are **corpus-exhaustive** - a raw-byte scan of all 1233 PROT entries (every MIPS addressing form, all alignment phases) finds no third store - so the debug path writes the global through the dev-menu's register-pointer editor (`FUN_801DBD04` family, field overlay 0897), which no static addressing-form scan can see.
+The `0x4C 0xE2 lo hi` byte sequence does not appear in the field-pack RAM region of any of the saves. The movies in them were started from the debug menu, not by a scene's trigger op. The corpus pins the trigger-side state across the full `0..=8` range. The two direct `_DAT_8007BA78` store sites (the field-VM op `4C E2` handler and the title-attract tick) are **corpus-exhaustive** - a raw-byte scan of all 1233 PROT entries (every MIPS addressing form, all alignment phases) finds no third store - so the debug path writes the global through the dev-menu's register-pointer editor (`FUN_801DBD04` family, field overlay 0897), which such a scan cannot find.
 
-The corpus is codified at `legaia_parity::capture_observations::cutscene_trigger_corpus` and exercised by the disc-gated test `crates/parity/tests/real_saves.rs::cutscene_trigger_corpus_pins_fmv_id_across_nine_saves`.
+The values are listed in `legaia_parity::capture_observations::cutscene_trigger_corpus` and checked by the disc-gated test `crates/parity/tests/real_saves.rs::cutscene_trigger_corpus_pins_fmv_id_across_nine_saves`.
 
 ## Per-scene trigger assignment (disc-sourced)
 
-Which `fmv_id` each scene fires is **inline script data**, not a runtime value: the trigger op carries its id as a literal `i16` operand, so walking every scene MAN's scripts with the field-VM disassembler recovers the full assignment straight from the disc. `asset field-op-census extracted/PROT --only '4C E2' --context` lists each op in its record, and every one sits in a **partition-2** record, the kind op `0x44` spawns (`town01` `P2[25]`, `uru` `P2[37]`). `legaia_engine_field::man_field_scripts::scene_fmv_triggers`, the `0x3F`-destination walk's sibling, reaches the bundle MANs' ops by walking on from the partition-1 starts, pinned by the disc-gated `scene_fmv_triggers_disc` test over all 88 of them:
+Which `fmv_id` each scene fires is **inline script data**, not a runtime value: the trigger op has the id as an `i16` operand. The full assignment can therefore be read from the disc by disassembling the scripts of every scene MAN. `asset field-op-census extracted/PROT --only '4C E2' --context` lists each op with its record. Every one is in a **partition-2** record, the kind that op `0x44` starts (`town01` `P2[25]`, `uru` `P2[37]`). `legaia_engine_field::man_field_scripts::scene_fmv_triggers`finds the ops in the bundle MANs by disassembling onward from the partition-1 starts, as the search for `0x3F` destinations does. The disc-gated `scene_fmv_triggers_disc` test checks it over all 88 of them:
 
 | Scene (extraction entry) | `fmv_id` | movie segment | returns to |
 |---|---:|---|---|
@@ -172,8 +172,7 @@ Which `fmv_id` each scene fires is **inline script data**, not a runtime value: 
 
 One trigger op per scene; no other scene MAN carries one. `fmv_id 0` (the `MV1.STR` intro) fires from the title/new-game path rather than a scene script.
 
-`0373_taiku` is the one carrier outside a bundle: it is a DATA_FIELD stream whose first chunk is an uncompressed type-3 MAN, which is why a raw byte sweep sees this op and no other. It is ordinary script, `P2[28]` at `+0x20`: set BGM, raise system flag `0x55A`, `4C E2 05 00 00 00`, then park. A poll-tier playthrough capture observes `taiku` entering StrInit (game mode `0x1A`) with `_DAT_8007BA78 = 5` and, exactly per the slot-5 hand-off, returning to
-mode 2 with no scene-name write, so play resumes in `taiku` itself. The same captures also observe the `garmel` → 2
+`0373_taiku` is the only one of these entries that is not a bundle: it is a DATA_FIELD stream whose first chunk is an uncompressed type-3 MAN, so a raw byte search finds this op and no other. The op is in ordinary script, `P2[28]` at `+0x20`: set BGM, raise system flag `0x55A`, `4C E2 05 00 00 00`, then wait. In a recorded playthrough `taiku` enters StrInit (game mode `0x1A`) with `_DAT_8007BA78 = 5` and, as the table says for slot 5, returns to mode 2 with no scene-name write, so the game continues in `taiku`. The same captures also observe the `garmel` → 2
 and `dohaty` → 4 firings at mode `0x1A` with their documented `map01` / `map02` returns. The `town0d` / `uru` / `jouine` triggers play `MV4` / `MV5` / `MV6`; they are
 not vestigial pointers at cut movies.
 
@@ -205,8 +204,8 @@ assert_eq!(table.engine_path(10), None); // MOV15.STR, not on the retail disc
 | Directory-record cache (`CdlFILE` phase)   | title-screen + FMV-overlay RAM captures; PSX-SPX libcd `CdlFILE` definition |
 | Path string table at `0x801CE810`          | FMV-overlay binary data section |
 | `fmv_id ∈ 0..=8` range                     | Per-STR FMV trigger corpus (nine save states); `cutscene_trigger_corpus` |
-| Trigger-side state at game mode `0x1A`     | Per-STR FMV trigger corpus |
-| Residency signature                        | `legaia_parity::capture_observations::str_fmv_overlay::is_resident` |
+| State before playback at game mode `0x1A`     | Per-STR FMV trigger corpus |
+| Check that the overlay is loaded                        | `legaia_parity::capture_observations::str_fmv_overlay::is_resident` |
 
 ## See also
 

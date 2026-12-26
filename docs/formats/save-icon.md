@@ -29,11 +29,7 @@ Parser: `legaia_ui_formats::save_icon`. Disc pins in
 | Image rect | `(960, 224)`, 64 VRAM halfwords x 16 rows = 256 x 16 texels |
 | CLUT rect | `(0, 1)`, 256 entries x 1 row |
 
-The flag word sets reserved bit 16, so a jPSXdec-strict TIM reader rejects
-it; the lenient reader plus the rect fingerprint is the parse path. The
-offset is not the location mechanism - `legaia_ui_formats::save_icon::find_in_entry`
-scans the entry for a 4bpp TIM with exactly those two rects, so the sheet is
-found from the bytes. The constant is exported for patchers and pinned
+Reserved bit 16 is set in the flag word, so a strict TIM reader such as jPSXdec's rejects the image. The project's parser uses the lenient reader and checks the two rects. `legaia_ui_formats::save_icon::find_in_entry` does not use the offset. It searches the entry for a 4bpp TIM with those two rects. The constant is exported for patchers and pinned
 against the scan by test.
 
 Provenance: the VA `0x801EE120` has exactly one materialisation anywhere
@@ -56,15 +52,13 @@ row  1: [tile 0 ][tile 1 ][tile 2 ] ... [tile 14][tile 15]   128 bytes
  ...                                                          x 16 rows
 ```
 
-At 4bpp a 256-texel row is 64 VRAM halfwords, so at `fb_x = 960` the strip
-ends exactly at the VRAM right edge (`960 + 64 = 1024`).
+At 4bpp a 256-texel row is 64 VRAM halfwords, so at `fb_x = 960` the strip ends at the right edge of VRAM (`960 + 64 = 1024`).
 
 ## One palette per tile
 
 The 256-entry CLUT block is **sixteen 16-colour palettes**, not one 256-colour
 palette: palette `t` is entries `t*16 .. t*16+16`, and it belongs to tile `t`.
-Uploaded to VRAM row 1, palette `t` sits at x = `t*16`, which makes its PSX
-CLUT id `(1 << 6) | ((t*16) >> 4)` = `0x40 + t`.
+In VRAM row 1, palette `t` is at x = `t*16`, so its PSX CLUT id is `(1 << 6) | ((t*16) >> 4)` = `0x40 + t`.
 
 Every consumer uses the same pair of expressions for an index `i`:
 
@@ -73,21 +67,15 @@ Every consumer uses the same pair of expressions for an index `i`:
 | Texture u coordinate | `i * 16` |
 | CLUT id | `0x40 + i` |
 
-The sheet therefore cannot go through the generic single-image texture replacer, which encodes the whole sheet against one palette, while each tile
-here is drawn through its own - a new colour for one portrait has to land in
-that portrait's palette and no other.
+The general texture replacer cannot be used for this sheet, because it encodes the whole image with one palette. A new colour for a portrait has to be put in that portrait's own palette.
 
 ## Index rules
 
-The tile space is a **character** space: fifteen different faces. Its two
-consumers index it by different quantities, which is the thing to keep
-straight.
+The tile space is a **character** space: fifteen different faces. Two routines use the tiles, and they choose the tile by different numbers.
 
 ### Memory-card block icon
 
-`FUN_801E1934` composes the save block. It stamps the header magic, patches
-the slot digits into the title template at `0x801E4FC8`, and then grabs the
-icon **out of VRAM**:
+`FUN_801E1934` composes the save block. It writes the header magic, puts the slot digits into the title template at `0x801E4FC8`, and then copies the icon **from VRAM**:
 
 | Step | Instructions | Effect |
 |---|---|---|
@@ -101,19 +89,15 @@ is `slot + 1`. There is no modulo and no clamp; the bound is that a PSX
 memory card holds 15 blocks. Verified against real cards: the block whose
 directory name ends `-00` carries tile 0, and `-01` carries tile 1.
 
-All three icon frames receive the same rect, so the three 128-byte frame
-slots hold identical pixels even though the header's frame descriptor
+All three icon frames are copied from the same rect, so the three 128-byte frame slots have identical pixels, although the header's frame descriptor
 (`+0x02` = `0x11`) declares a single frame.
 
 ### Save-UI per-character face
 
 The save-screen info panel draws one portrait per party member, indexed by
-the per-character **party id** the slot buffer carries at `+0x2C + i`
-(`0` Vahn, `1` Noa, `2` Gala). `FUN_801E08D8` at `0x801E0C6C` loads that
-byte and feeds it through the same two expressions into the sprite
-descriptor at `0x801E5048`. A second site in the same function
-(`0x801E0ED4`, reached from the early branch at `0x801E09B4`) applies the
-identical idiom to the **slot** index instead.
+the per-character **party id** stored in the slot buffer at `+0x2C + i`
+(`0` Vahn, `1` Noa, `2` Gala). `FUN_801E08D8` at `0x801E0C6C` loads that byte and puts the results of the same two expressions into the sprite
+descriptor at `0x801E5048`. The same function has a second copy of this code (`0x801E0ED4`, reached from the early branch at `0x801E09B4`), which uses the **slot** index.
 
 ## The de-interleave
 
@@ -126,21 +110,15 @@ A PSX save block stores its icon as a contiguous 16x16 tile:
 | `+0x80` | 128 | icon pixels, 16 rows of 8 bytes, contiguous |
 
 All four header bytes are part of the icon's contract: `+0x02` describes the
-icon that follows. A writer that stamps only the two magic bytes leaves
-`+0x02`/`+0x03` as found, which in a previously-free block is zero - a
-correct payload behind a header the BIOS card browser reads as malformed.
-The port stamps the whole header plus the slot's digits and portrait through
+icon that follows. If a program writes only the two magic bytes, `+0x02`/`+0x03` keep their old values. In a previously free block they are zero, and the BIOS card browser treats such a header as malformed even if the rest of the block is correct.
+The port writes the whole header, the slot's digits and the portrait with
 `legaia_save::card::write_retail_block_identity`.
 
-The strip stores the same tile as 16 eight-byte runs 128 bytes apart. Retail
-never converts in software - `StoreImage` reads a VRAM rectangle, and a
-rectangular read is contiguous by construction. Offline the conversion is
+The strip stores the same tile as 16 eight-byte runs 128 bytes apart. The game needs no conversion code, because `StoreImage` reads a rectangle from VRAM and returns its rows one after another. Offline the conversion is
 arithmetic (`SaveIconSheet::tile_block_pixels`), gathering run `row` from
 `pixel_data + row*128 + tile*8`.
 
-A consequence worth knowing: byte-searching the disc for a real save
-block's icon finds the **palette** verbatim in the overlay and finds the
-pixels nowhere, because the on-disc pixel order differs. 
+A consequence worth knowing: a byte search of the disc for a real save block's icon finds the **palette** in the overlay, but does not find the pixels there, because their order in the strip is different. 
 
 ## The second copy
 
@@ -157,9 +135,7 @@ entry 0** ([`tim-pack.md`](tim-pack.md), parser
 | 18 | `0x1AE10` | `(984, 256)` 4x16 | `(976, 306)` 16x1 | 2 |
 
 Each member is `0xC0` bytes, which is the `0xC0` stride a byte search sees.
-Their pixels and palettes are byte-identical to strip tiles 0/1/2, which
-makes them an independent oracle for the de-interleave - the disc-gated test
-asserts exactly that.
+Their pixels and palettes are byte-identical to strip tiles 0/1/2. The disc-gated test uses this to check the code that collects a tile's rows from the strip.
 
 Two things this settles. First, **why no extraction file contains those
 bytes**: raw TOC entries 0 and 1 are the head region the extraction index
@@ -169,13 +145,10 @@ one that gets an `NNNN_*.BIN`. See [`prot.md`](prot.md). Reading a raw-entry
 number as an extraction number is the trap here, and it is the same +2 skew
 [`cdname.md`](cdname.md) documents for CDNAME labels.
 
-Second, it is not a pre-de-interleaved copy of the whole sheet - only
-three tiles, at a different VRAM residency (row 256, own CLUT rows), and not
-the source the block-icon writer reads. That writer reads row 224.
+Second, it has only three of the tiles. It is loaded at a different place in VRAM (row 256, with its own CLUT rows), and the routine that writes the block icon does not use it. That writer reads row 224.
 
 A byte search also reports the palettes at `PROT.DAT` `0x5C5D11C`, which is
-not a third copy: it is entry 899's own CLUT block seen through the whole
-archive image (entry 899 starts at sector 47227, so `0x5C5D11C` is
+not a third copy: it is entry 899's own CLUT block, found through its position in the whole archive (entry 899 starts at sector 47227, so `0x5C5D11C` is
 entry-relative `0x1F91C`).
 
 ## Tile 15
@@ -184,25 +157,18 @@ Tile 15 is blank - a single flat pixel index across all 256 texels *and* all
 sixteen palette entries zero. Fifteen portraits for fifteen card slots, plus
 one tile of width padding that rounds the strip to 64 VRAM halfwords.
 
-No code path selects it. Both index rules are bounded below 15 (card slots
-0..14; party ids 0..2), and neither the block-icon writer nor the sprite
-emitters clamp or wrap into it.
+No code selects it. Both indexes are always below 15 (card slots 0..14; party ids 0..2).
 
 ## Modding notes
 
-`legaia-patcher save-icon-replace` exposes **15 slots, not 16**. Tile 15 is
-refused: art written there would never be displayed.
+`legaia-patcher save-icon-replace` accepts **15 slots, not 16**. It refuses tile 15, because the game never displays it.
 
-Replacing one portrait is 17 same-size in-place writes - the tile's 32
-palette bytes plus its 16 eight-byte pixel runs - so every other portrait
-stays byte-identical. The encoder starts from the tile's existing palette
-and only claims slots the edit actually needs, so re-encoding an unmodified
-portrait reproduces the disc bytes exactly and a shared PPF carries only the
-user's own edit.
+Replacing one portrait takes 17 writes in place, one for the tile's 32 palette bytes and one for each of its 16 eight-byte pixel runs. Every other portrait stays byte-identical. The encoder starts from the tile's existing palette
+and changes only the colours that the edit needs. Encoding an unmodified portrait therefore gives the same bytes as on the disc, and a shared PPF contains only the user's own changes.
 
 ### Tile 15 as free space
 
-Tile 15's bytes are, on the evidence below, unread:
+According to the checks below, the game does not use the bytes of tile 15:
 
 | Chunk | Offset in PROT entry 899 | Shape |
 |---|---|---|
@@ -211,29 +177,20 @@ Tile 15's bytes are, on the evidence below, unread:
 
 What was checked, and what each check does *not* cover:
 
-- No reference exists to the sheet's data. A five-form sweep
-  (`scripts/ghidra-analysis/find-address-word-refs.py`: literal word,
-  `lui`+`addiu`, `jal`, `j`, PC-relative branch) across `SCUS_942.54`, every
-  based overlay image and every PROT entry finds no reference to the CLUT
+- No reference exists to the sheet's data. A search for five kinds of reference (`scripts/ghidra-analysis/find-address-word-refs.py`: literal word,
+  `lui`+`addiu`, `jal`, `j`, PC-relative branch) across `SCUS_942.54`, every overlay image with a known load address and every PROT entry finds no reference to the CLUT
   data, the pixel data, or tile 15's own addresses. The only hits are
   PC-relative branches in *other* slot-A overlays, which share the load base
   and therefore alias the VA; a branch cannot leave its own image, so none of
   them reaches this data. The sheet is reachable only through its TIM header,
   which has exactly one materialisation.
-- No other TIM targets those VRAM cells. Sweeping every extracted TIM for
-  a rect overlapping the strip's image `(960..1024, 224..240)` or its CLUT row
-  finds only this sheet and the load-screen UI sheet it is uploaded over - and
-  that sheet's rows 208..255 are entirely zero, so it has no art there to
-  lose. Nothing else in the corpus writes the CLUT row at x = 240..255.
-- Both index rules stop short of 15. See [Tile 15](#tile-15).
+- No other TIM uses that part of VRAM. A search of every extracted TIM for a rect that overlaps the strip's image `(960..1024, 224..240)` or its CLUT row
+  finds only this sheet and the load-screen UI sheet under it, whose rows 208..255 are all zero. No other TIM writes the CLUT row at x = 240..255.
+- Both indexes are always below 15. See [Tile 15](#tile-15).
 
 The residual risk is a sprite emitter sampling `u = 240..255, v = 224..239`
 without going through either index rule. No such emit was found, but the
 sweep above proves absence of *references to the bytes*, not absence of a
 texture sample - a sample carries no address of its source.
 
-If used, the shape matters: 32 contiguous palette bytes and 128 pixel bytes
-in **8-byte runs 128 bytes apart**. That is workable for a small data table
-read with a stride and useless for injected MIPS, which needs contiguous
-words. The palette row is also re-uploaded on every save-screen entry
-(`FUN_801DD35C`), so its VRAM copy is transient; the disc bytes are not.
+A mod that uses this space gets 32 contiguous palette bytes and 128 pixel bytes in **8-byte runs 128 bytes apart**. That is enough for a small data table read with a stride, but not for added MIPS code, which needs contiguous words. The palette row is uploaded again each time the save screen opens (`FUN_801DD35C`), so changes to its VRAM copy do not last.
