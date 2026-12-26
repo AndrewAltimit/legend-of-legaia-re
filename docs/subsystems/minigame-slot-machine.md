@@ -129,7 +129,7 @@ Each of the 3 reels is a 20-slot (`0x14`) strip. The init builds **two** source 
 | `DAT_801d3fd0` | the ten bonus **numerals**, values `0x10..=0x19` (`slot / 2 + 0x10`) | `+1` |
 | `DAT_801d3d50` | the **display strip**, the only one the win eval and the renderer read | (copied) |
 
-The LCG starts on the literal seed and nothing re-seeds it, so a door entry's strips are the same on every run; two retail captures of separate spins hold the same three strips. State `0` fills both source strips in one interleaved pass. For each of the 20 slots it draws an RNG value, reduces it mod `0x14`, probes forward by the array's step until an unused position turns up, and places the slot's value there. Each value therefore lands on two scattered positions per reel. The symbol strip is then cloned into the display strip. **Confirmed** from `overlay_slot_machine_801cf0d8.txt` (the `% 0x14` / `(uVar1 + 0xd) % 0x14` placement loops and the `+ 0x10` on the second array).
+The LCG starts on the literal seed and nothing re-seeds it, so a door entry's strips are the same on every run; two retail captures of separate spins have the same three strips. State `0` fills both source strips in one interleaved pass. For each of the 20 slots it draws an RNG value, reduces it mod `0x14`, probes forward by the array's step until an unused position turns up, and places the slot's value there. Each value therefore lands on two scattered positions per reel. The symbol strip is then cloned into the display strip. **Confirmed** from `overlay_slot_machine_801cf0d8.txt` (the `% 0x14` / `(uVar1 + 0xd) % 0x14` placement loops and the `+ 0x10` on the second array).
 
 The live reel position `DAT_801d3cc0[reel]` is a fixed-point angle. The on-screen symbol index is `(pos >> 8)` reduced mod `0x14`, and adjacent rows are read at `±1` / `±0x10` / `±0x11` offsets (the three pay rows).
 
@@ -137,7 +137,7 @@ The live reel position `DAT_801d3cc0[reel]` is a fixed-point angle. The on-scree
 
 ### Display-strip refill and the bonus swap
 
-The state machine never rewrites a strip wholesale. Its render tail copies one row per reel per frame into the display strip, from whichever source strip the feature mode names (**Confirmed**, the tail of `FUN_801cf0d8`):
+The state machine never rewrites a whole strip at once. Its render tail copies one row per reel per frame into the display strip, from the source strip that the feature mode selects (**Confirmed**, the tail of `FUN_801cf0d8`):
 
 ```c
 row = ((pos >> 8) + 0x19) % 0x14;                       // 9 rows AHEAD of the payline
@@ -148,7 +148,7 @@ So a bonus round does not relabel symbols or swap a strip in one frame. The nume
 
 - The refilled row is `0x19 - 0x10 = 9` rows ahead of the payline row `(pos >> 8) + 0x10`, so a row is converted well before it can be paid on.
 - A reel has to travel about 9 rows before the conversion reaches the payline. State `1` therefore forces `DAT_801d3c90 = 0x18` (24 extra spin frames) when `DAT_801d3cac == 6` **or** when the "bonus just ended" flag `DAT_801d3798` is set. The long spin-up on both edges of the bonus round is needed.
-- During the rotation the strip is legitimately **mixed**, some rows symbols and some numerals. The renderer copes because it switches artwork per *row*, not per mode ([symbol art](#symbol-art)).
+- During the rotation the strip is legitimately **mixed**, some rows symbols and some numerals. The renderer handles this because it switches artwork per *row*, not per mode ([symbol art](#symbol-art)).
 
 ### The cash-out submenu
 
@@ -166,18 +166,18 @@ The cursor is reduced `% 3` by a `multu` with `0xAAAAAAAB`, an **unsigned** rema
 
 The cancel test runs before the confirm test, and the confirm arms add to whatever state the cancel just wrote (`0x801CFA2C..0x801CFA84`: the cancel stores `1`, row `2`'s confirm adds `1`). A frame pressing Circle and Cross together on row `2` therefore lands in state `2`: a spin-up with no bet charged.
 
-It is not a free spin. The bet charge is what raises the three stop-still-open flags `DAT_801d3d00`/`+4`/`+8`, and this path skips it, so state `2` accelerates the reels and hands over to state `3` with every flag clear. State `3` takes a Stop only on a reel whose flag is up (`0x801CF71C..0x801CF72C`), so no press stops a reel, and state `3` has no other exit: the reels spin at full speed until the console is reset.
+It is not a free spin. The bet charge is what raises the three stop-still-open flags `DAT_801d3d00`/`+4`/`+8`, and this path skips it, so state `2` accelerates the reels and goes to state `3` with every flag clear. State `3` takes a Stop only on a reel whose flag is up (`0x801CF71C..0x801CF72C`), so no press stops a reel, and state `3` has no other exit: the reels spin at full speed until the console is reset.
 
-A capture from `minigame_slot_machine_retail_reels` (Triangle, Down, Down, then Circle + Cross on one vsync) holds state `3` with all three flags `0`, balance and net take unchanged, through four Stop presses and 400 vsyncs *(capture)*. The port does not reproduce the collision: on row `2` its confirm overrides the cancel and opens the rules pages (`SlotMachine::menu_frame`), which avoids a softlock that retail has. Rows `0` and `1` agree with retail (play, quit).
+A capture from `minigame_slot_machine_retail_reels` (Triangle, Down, Down, then Circle + Cross on one vsync) stays in state `3` with all three flags `0`, and with the balance and net take unchanged, through four Stop presses and 400 vsyncs *(capture)*. The port does not reproduce the collision: on row `2` its confirm overrides the cancel and opens the rules pages (`SlotMachine::menu_frame`), which avoids a softlock that retail has. Rows `0` and `1` agree with retail (play, quit).
 
 The picker draws three things each frame:
 
 - the **row words**, one 80x48 4bpp image rather than text: `FUN_801D317C(0xEC, 0x62)` emits a `POLY_FT4` over framebuffer `(236, 98)..(404, 146)` sampling page `(832, 256)` at `uv (0, 160)` under CLUT `0x7B43`;
 - the **cursor**, HUD widget 2 through `FUN_801D2CC0(0, 0xDC, row * 0x10 + 0x6C, 2, 0x80, 0x2000, 0x1000)`, its x scale doubled for the 640-wide mode;
-- the **box**, `FUN_8002C69C(0xDC, 0x68, 0xD2, 0x27)` with the skin record `gp+0x14C` holds, which the `minigame_slot_machine` capture reads as `0x44`. Widget record `0x44` is the class-0 frame (kind `0`, fill tile `(0x80, 0x00)` 32x32 under palette 2 of row 511): `FUN_8002BDC4` fills the box inflated by 8 with opaque `POLY_GT4`s of the tile, banded and shaded `0x40 -> 0x88` down it - the blue marble on every retail capture of the picker and the rules.
+- the **box**, `FUN_8002C69C(0xDC, 0x68, 0xD2, 0x27)` with the skin record whose number is in `gp+0x14C` (`0x44` in the `minigame_slot_machine` capture). Widget record `0x44` is the class-0 frame (kind `0`, fill tile `(0x80, 0x00)` 32x32 under palette 2 of row 511): `FUN_8002BDC4` fills the box inflated by 8 with opaque `POLY_GT4`s of the tile, banded and shaded `0x40 -> 0x88` down it - the blue marble on every retail capture of the picker and the rules.
   The border tiles of the system-UI sheet the boot loads at `(896, 256)` (`PROT.DAT` `0x018E0`) and never unloads go over it. Both are framebuffer pixels, so in the 640-wide mode they come out half as wide. The port uploads the sheet beside the art pack (`SlotCabinetAssets::with_system_ui`) and draws both (`slot_cabinet::box_marble`, `box_border`); without the sheet it falls back to a gradient.
 
-Retail states sit on the picker (rows 0 and 2) and on both rules pages, seeded by retail-compare from the machine at rest ([retail-compare](../tooling/retail-compare.md#minigame-states)).
+There are retail states on the picker (rows 0 and 2) and on both rules pages, seeded by retail-compare from the machine at rest ([retail-compare](../tooling/retail-compare.md#minigame-states)).
 
 The rules row (states `0x33..0x39`) fades to black `0x10` a frame (`FUN_80024EE4(0, 2, level * 0x10101)`), switches the display to 320 wide (`FUN_8001DAF8(0x140)`) and shows two pages in a full-screen box:
 
@@ -258,9 +258,9 @@ When a reel is told to stop, `FUN_801d2114(reel)` (`overlay_slot_machine_801d211
 | `5` | `0x14` | `rand%10 + 8` | `7` |
 | `6` | `0x14` | **`0`** | **`-1`**: the bonus round's free stop |
 
-Mode `4` lands once on the normal target, decrements the spin timer `DAT_801d3c90`, and while that timer is negative draws again and re-lands on symbol `7` (`bgez a0` at `0x801D2354`). State `2` leaves for state `3` only once it has run the timer below zero (`0x801CF660..0x801CF670`), and nothing raises it before the stops, so the re-land always runs and symbol `7` is the target that holds. Neither mode is reached in a shipped game, though: the overlay's fifteen stores to `DAT_801d3cac` write `0`, `1`, `2`, `3` and `6` (the feature roll, the jackpot at `0x801D1918` / `0x801D19D8`, the bonus close), never `4` or `5`. Of the feature modes `4..=6` only the bonus round `6` is ever entered.
+Mode `4` lands once on the normal target, decrements the spin timer `DAT_801d3c90`, and while that timer is negative draws again and re-lands on symbol `7` (`bgez a0` at `0x801D2354`). State `2` leaves for state `3` only once it has run the timer below zero (`0x801CF660..0x801CF670`), and nothing raises it before the stops, so the re-land always runs and symbol `7` is the target that counts. Neither mode is reached in a shipped game, though: the overlay's fifteen stores to `DAT_801d3cac` write `0`, `1`, `2`, `3` and `6` (the feature roll, the jackpot at `0x801D1918` / `0x801D19D8`, the bonus close), never `4` or `5`. Of the feature modes `4..=6` only the bonus round `6` is ever entered.
 
-The budget is the reel's roll-in. After a stop the per-frame integrator `FUN_801d0554` moves the reel `0x66` a frame (two-fifths of a row) and decrements the budget. The reel stops on the frame it reaches the landing row, or at its current row when the budget runs out (`0x801D05C4..0x801D0600`). A landing farther than the budget carries stops short of its target. The snap raises the landed flag `DAT_801d3d10[reel]` and claims the payline value. State `3` evaluates the spin only once the stop count is `3` and all three positions are on whole rows (the low bytes of `DAT_801d3cc0..` read zero, `0x801CF808..0x801CF840`), so the payout waits for the last reel to roll in.
+The budget is the reel's roll-in. After a stop the per-frame integrator `FUN_801d0554` moves the reel `0x66` a frame (two-fifths of a row) and decrements the budget. The reel stops on the frame it reaches the landing row, or at its current row when the budget runs out (`0x801D05C4..0x801D0600`). When the landing row is farther away than the budget allows, the reel stops short of its target. The snap raises the landed flag `DAT_801d3d10[reel]` and claims the payline value. State `3` evaluates the spin only once the stop count is `3` and all three positions are on whole rows (the low bytes of `DAT_801d3cc0..` read zero, `0x801CF808..0x801CF840`), so the payout waits for the last reel to roll in.
 
 Port: `SlotMachine::press_stop` (the press, `FUN_801d2114`) and `SlotMachine::roll_reels` (the integrator, one frame), which `SlotMachine::frame` runs in retail's order - the frame's stops, then the integrator, then the scanner and the evaluation; `SlotMachine::stop_reel` is the frame-free form that settles the reel at once on the same row (`roll_to_row`). Pinned by `slot_machine::tests::a_stop_press_rolls_the_reel_in_over_the_frames_that_follow` and the retail differential `crates/retail-exec/tests/slot_machine.rs`.
 
@@ -334,13 +334,13 @@ Details:
 
 On each of the five paylines it tests the reel pairs `(0,1)`, `(1,2)`, `(0,2)`, each only when both reels have landed (the landed flags `DAT_801d3d10` / `14` / `18`, set by `FUN_801d0554` and ANDed per pair), for an equal pair of `9`s (punch) or `8`s (kick). A punch pair writes `DAT_801d3ca4 = 1`, else a kick pair writes `2`. The first sighting per spin also raises SFX cue `_DAT_8007b6dc = 0x200` behind the guard `DAT_801d3ca8`.
 
-State 3 zeroes the latch every frame before the scanner runs. The store sits in the delay slot of the Stop-0 test at `0x801CF71C`, so it runs regardless of the pad. State 2 clears latch and guard on entry (`0x801CF600` / `0x801CF608`). **Confirmed.** Port: `SlotMachine::anticipation_scan`; the sting and the reach-loop key ride `SlotMachine::tick` behind the same guard.
+State 3 zeroes the latch every frame before the scanner runs. The store sits in the delay slot of the Stop-0 test at `0x801CF71C`, so it runs regardless of the pad. State 2 clears latch and guard on entry (`0x801CF600` / `0x801CF608`). **Confirmed.** Port: `SlotMachine::anticipation_scan`; `SlotMachine::tick` raises the sting and the reach-loop key behind the same guard.
 
 ### Bonus round
 
 <a id="the-bonus-game---the-two-jackpot-symbols"></a>
 
-The two jackpot symbols are the **blue "kick"** (id `8`) and the **red "punch"** (id `9`), told apart by their reel-art cell in PROT 1200: the average opaque hue of the `0x0C`-page cell is blue-dominant for symbol 8 and red-dominant for symbol 9. `FUN_801d13e8` pins the rounds each earns:
+The two jackpot symbols are the **blue "kick"** (id `8`) and the **red "punch"** (id `9`), told apart by their reel-art cell in PROT 1200: the average opaque hue of the `0x0C`-page cell is blue-dominant for symbol 8 and red-dominant for symbol 9. `FUN_801d13e8` sets how many rounds each earns:
 
 | line symbol | colour / art | bonus rounds |
 |---|---|---|
@@ -360,7 +360,7 @@ Every bonus spin still costs 1 coin. The factor `value - 0xf` is the same number
 
 <a id="the-claimed-column-tally"></a>
 
-The strip across the top of the machine reads `0 x 0 x 0` at the start of a round, fills in each column's number as that reel's stop is taken, then shows e.g. `48 coin` when the round pays. It is the **dot-matrix marquee** ([below](#the-marquee-is-a-dot-matrix-display---fun_801d0e1c)), recomposed every frame by `FUN_801cfff0`. Two globals carry it, both **Confirmed**:
+The strip across the top of the machine reads `0 x 0 x 0` at the start of a round, fills in each column's number as that reel's stop is taken, then shows e.g. `48 coin` when the round pays. It is the **dot-matrix marquee** ([below](#the-marquee-is-a-dot-matrix-display---fun_801d0e1c)), recomposed every frame by `FUN_801cfff0`. It is made of a latch and a display step, both **Confirmed**:
 
 - Latch: `FUN_801d0554` (the per-frame reel integrator) writes, on the frame a reel snaps to its landing row:
 
@@ -420,7 +420,7 @@ The machine touches the bank in exactly two places, both **Confirmed**:
 - **Entry seed** (`FUN_801cec94`): `DAT_801d4114 = _DAT_800845A4`, with the 70-coin dev fallback when the battle-return flag is clear.
 - **Cash-out commit** (state `100` of `FUN_801cf0d8`): `_DAT_800845A4 = DAT_801d4114` once the fade completes.
 
-The bank round-trips by *assignment* on both ends; it is not debited or credited per spin.
+The bank is read and written by *assignment* at the two ends; it is not debited or credited per spin.
 
 **Per-spin betting** (**Confirmed**, state `1`). Every spin is a flat charge: `DAT_801d4114 -= 3` in the normal modes 0..3 (the overlay's "insert 3 coins" text), `-= 1` in the feature modes 4..6, so a bonus "free spin" costs 1 coin. The same branch accrues the net-take counter: `DAT_801d3d40 += 6` per normal spin, `+= 1` per feature spin. The `< 3` not-enough gate runs before the mode check, so even a 1-coin feature spin needs 3 banked. The per-reel masks `DAT_801d3d10/14/18` are match bookkeeping filled at stop time, not bet selections.
 
@@ -458,7 +458,8 @@ Both windows slide in from and out past the left edge over 12 frames (park x `-0
 
 ## RAM state
 
-All overlay-local; the block clusters in `0x801d3c80..0x801d4140`. **Confirmed** addresses (roles from the disassembly):
+All overlay-local; the block is in `0x801d3c80..0x801d4140`. **Confirmed** addresses
+(roles from the disassembly):
 
 | Global | Role |
 |---|---|
@@ -552,11 +553,11 @@ Each has a dump `overlay_slot_machine_<addr>.txt` unless marked SCUS.
 
 `FUN_801d079c` would show the bonus rounds left as three 16x16 sprites (GP0 `0x66`) at `x = 0x230` step `0x10`, `y = 0x84`, texel `(0 or 0x10, 0xD0)`, CLUT `0x7A8D`. The first `DAT_801d3cb0` take the `+0x10` cell, shaded `0x80` or `0x90` by `DAT_801d3c9c & 1`; a draw-mode packet for page `0xC` (`FUN_80059010`) follows.
 
-No image on the disc calls it, jumps to it, branches into it, builds its address with a `lui` pair or holds it in a table word, so the machine never draws them and the port has no counterpart. The marquee carries the bonus tally instead.
+No image on the disc calls it, jumps to it, branches into it, builds its address with a `lui` pair or holds it in a table word, so the machine never draws them and the port has no counterpart. The marquee shows the bonus tally instead.
 
 ## Engine port
 
-[`legaia_engine_minigames::slot_machine`](../../crates/engine-minigames/src/slot_machine.rs) is the from-scratch rules engine over this page. It runs on all three hosts: the native `play-window`, the browser play page and the standalone minigames page.
+[`legaia_engine_minigames::slot_machine`](../../crates/engine-minigames/src/slot_machine.rs) is a from-scratch implementation of the rules on this page. It runs on all three hosts: the native `play-window`, the browser play page and the standalone minigames page.
 
 | Retail | Port |
 |---|---|
@@ -628,13 +629,13 @@ view   = (6x - 1440, 3y + 20, 3z + 24480)
 screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)
 ```
 
-Every path reduces to it. The reel renderer and the cabinet's actor renderer project under the camera matrix. The billboard projector `FUN_800195a8` transforms the centre with `MVMVA` (`FUN_8003D344`), loads an identity matrix with a zero translation (`FUN_8003D178`), and projects the view-space corners, so a billboard's half-extent is `H * half / vz` on both axes.
+Every drawing path gives this result. The reel renderer and the cabinet's actor renderer project under the camera matrix. The billboard projector `FUN_800195a8` transforms the centre with `MVMVA` (`FUN_8003D344`), loads an identity matrix with a zero translation (`FUN_8003D178`), and projects the view-space corners, so a billboard's half-extent is `H * half / vz` on both axes.
 
 In the 640-wide display (PSX mode) the port projects as the GTE does: `H / SZ` through the hardware reciprocal and `SX = OFX + (IR1 * q) >> 16`, the fraction dropped (`slot_cabinet::rtps_view`), each billboard corner its own `RTPS` of the view-space centre plus the half-extent. Floating-point forms do not reproduce retail's corners ([case notes](#corner-placement)).
 
 Port: `legaia_minigame_formats::minigame_slot_scene::project` / `billboard_half` (`GTE_*`). The exporters (`asset slot-art`'s manifest, the VRChat kit) carry the same form rearranged around its vanishing point: `k = z0 / (z0 + z)` with `z0 = TRz / Sz = 8160`, scaling about model `(-TRx / Sx, -TRy / Sy) = (240, -20/3)` rather than the model origin (`PROJ_Z0` / `PROJ_SX0` / `PROJ_VANISH`).
 
-Not the lamp-fitted projection (`OFX 253`, `OFY 118.5`, `z0 9324`, `sx0 0.2547`): it matches x to a pixel on the glass plane but sits `3.6` rows low and diverges away from that plane. Nothing emits those constants.
+A projection fitted to the lamps (`OFX 253`, `OFY 118.5`, `z0 9324`, `sx0 0.2547`) is wrong: it matches x to a pixel on the glass plane but sits `3.6` rows low and diverges away from that plane. Nothing emits those constants.
 
 ### Reel cylinders - `FUN_801d0fa8`
 
@@ -649,7 +650,7 @@ Each reel emits 8 `POLY_GT4` faces per frame. A face spanning reel angles `a` an
 
 with `y(a) = (sin(a) * -0x249) >> 12` and `z(a) = cos(a) >> 3`. The reel is an ellipse of radius 585 in `y` and 512 in `z`: **a cylinder**, whose four corners go through `RotTransPers4`. The symbols curl away from the payline because the cylinder does.
 
-The trig comes from the SCUS sine / cosine tables: 4096-entry, amplitude `0x1000`, reached through the pointers `_DAT_8007b81c` / `_DAT_8007b7f8`. The tables live at SCUS `0x80070A2C` / `0x8007122C`, `0x800` bytes apart, so the "cosine table" is the sine one a quarter turn ahead.
+The trig comes from the SCUS sine / cosine tables: 4096-entry, amplitude `0x1000`, reached through the pointers `_DAT_8007b81c` / `_DAT_8007b7f8`. The tables are at SCUS `0x80070A2C` / `0x8007122C`, `0x800` bytes apart, so the "cosine table" is the sine one a quarter turn ahead.
 
 `FUN_801d0fa8` reads both pointers **inline**; it does not go through the shared polar helper `FUN_801d7bb8` the fishing overlay uses on the same tables. The entries are `trunc(0x1000 * sin)`, truncating toward zero, which matters because the cylinder multiplies each entry by a radius before shifting it back down (see [the polar helper](minigame-fishing.md#the-shared-polar-offset-helper-fun_801d7bb8)).
 
@@ -663,9 +664,9 @@ shade = clamp(0xB4 - ((z + 0x200) * 0x21C >> 9), 0, 0xB4)
 
 The `POLY_GT4` blend is `texel * shade / 128`, so the shade peaks (a 1.41x **brighten**) exactly at `z = -0x200 = -512`, the payline face, and falls to black within about 48 degrees either side. That fade caps each reel window top and bottom and hides the near half of the cylinder. There is no backface cull.
 
-The payline face is the fifth one emitted. The row counter starts on the raw row `pos >> 8` and counts down one row a face, wrapping `0` to `0x13` (`addiu s1,s1,-1`, `0x801D135C`), so the fifth face carries `strip[((pos >> 8) + 0x10) % 0x14]`, the row the win eval pays on. A machine at rest holds raw position `0` and shows row `0x10` on the payline; `minigame_slot_machine_retail_reels` reads rows `0x11` / `0x10` / `0xF` top to bottom. `SlotMachine::reel_pos` names the payline row, so it holds the raw word plus `0x1000`.
+The payline face is the fifth one emitted. The row counter starts on the raw row `pos >> 8` and counts down one row a face, wrapping `0` to `0x13` (`addiu s1,s1,-1`, `0x801D135C`), so the fifth face shows `strip[((pos >> 8) + 0x10) % 0x14]`, the row the win eval pays on. A machine at rest holds raw position `0` and shows row `0x10` on the payline; `minigame_slot_machine_retail_reels` reads rows `0x11` / `0x10` / `0xF` top to bottom. `SlotMachine::reel_pos` names the payline row, so it holds the raw word plus `0x1000`.
 
-With the first face at angle `0x380` and a `0x100` step, the face at the shade peak is `z(0x380 + 4*0x100 + 0x80) = -512`, and the faces above / below it carry the rows either side as the strip walks downward with the angle. A renderer that indexes the strip straight off the face index draws a payline whose three symbols are not the three that paid.
+With the first face at angle `0x380` and a `0x100` step, the face at the shade peak is `z(0x380 + 4*0x100 + 0x80) = -512`, and the faces above and below it show the neighbouring rows, because the row number goes down as the angle goes up. A renderer that indexes the strip straight off the face index draws a payline whose three symbols are not the three that paid.
 
 <a id="symbol-art---computed-not-tabled"></a>
 
@@ -680,7 +681,7 @@ U, V  = (v & 3) * 0x40, (v & 0xC) * 0x10;         // a 4x4 grid of 64x64 cells
 ```
 
 - The ten **symbols** live on art page 0 with a per-symbol CLUT at `0x7A80 + sym` (row 490, column = symbol). The palette matters: symbol ids 0 / 1 / 2 are *one* cell of artwork recoloured three ways, as are 4 / 5. A renderer that ignores the CLUT draws three identical reels.
-- The ten **bonus numerals** `1..=10` live on art page 1 with CLUT `0x7AC0 + (v & 0xF)` (row 491, one column per numeral), so every numeral on the bonus reels is a different colour and one strip can carry both kinds mid-rotation. The 4x4 grid goes blank past the tenth cell. The bonus reels are not the coin font scaled up.
+- The ten **bonus numerals** `1..=10` live on art page 1 with CLUT `0x7AC0 + (v & 0xF)` (row 491, one column per numeral), so every numeral on the bonus reels is a different colour and one strip can contain both kinds during the rotation. The 4x4 grid goes blank past the tenth cell. The bonus reels are not the coin font scaled up.
 
 Decoders: [`legaia_minigame_formats::minigame_art::slot_symbol` / `slot_bonus_number`](../../crates/minigame-formats/src/minigame_art.rs).
 
@@ -690,7 +691,7 @@ Decoders: [`legaia_minigame_formats::minigame_art::slot_symbol` / `slot_bonus_nu
 
 Five `LINE_F2` prims, each of whose two endpoints is `RTPS`-projected on its own. The geometry is the 5 x 16-byte table `DAT_801d3680` (`[SVECTOR a, SVECTOR b]`), all at `z = -768`, `x` from `-640` to `+640`: three horizontal at `y = -192 / 0 / +192` and two diagonals crossing at `y = ±320`.
 
-The packet is GP0 code `0x43`: flat, **semi-transparent**. The idle colour is a neutral `0x808080`. The winning line is redrawn by overwriting only the three colour bytes of the already-assembled command word with `(0xFF, 0xFF, 0x80)`, so the `0x43` code byte survives and a lit line is still semi-transparent. The highlight test is a plain equality against `DAT_801d3c8c`, so a frame where that word still holds `0` lights line `0`; only a value outside `0..5` leaves all five dark.
+The packet is GP0 code `0x43`: flat, **semi-transparent**. The idle colour is a neutral `0x808080`. The winning line is redrawn by overwriting only the three colour bytes of the already-assembled command word with `(0xFF, 0xFF, 0x80)`, so the `0x43` code byte is kept and a lit line is still semi-transparent. The highlight test is a plain equality against `DAT_801d3c8c`, so a frame where that word still holds `0` lights line `0`; only a value outside `0..5` leaves all five dark.
 
 Retail links the packet at the OT bucket derived from the **second** endpoint's returned depth alone: `(depth >> 2) >> ctx[+0x90]`, with a `+3` bias first when the depth is negative so the shift truncates toward zero.
 
@@ -716,7 +717,7 @@ Four passes, each through `FUN_800195a8`. All the geometry is disc data, in four
 - **Medallions** (`SVECTOR pos`, whose `pad` word is the CLUT column): page `0x0C`, cell `uv (0xA8, 0x80)` 32x32, CLUT `0x7A80 + art`, view-space half `0x1A0 x 0xD0`. One cell of artwork recoloured five ways; the column is symmetric (`2, 1, 0, 1, 2` top to bottom), and each medallion's `y` is its payline's `y`.
 - **Lamps**: page `0x1C`, CLUT `0x7B09`, half `0xB4 x 0xA0`; unlit cell `uv (0x10, 0xE0)` 16x16, lit cell `uv (0, 0xE0)`. The winning line's lamp lights.
 - **Reel-stop pedestals** (positions computed, not tabled: `x = -0x180 + r * 0x180`, `y = 0x1E0`, `z = -800`): page `0x1C`, half `0x230 x 0x120`, 32x32 cell on row `v = 0x80 + r * 0x20`. The branch reads `DAT_801d3d00[r]`, the reel's **stop-still-open** flag: the bet charge sets all three (`0x801CF4DC..0x801CF4E4`), the reel's Stop press clears it (`FUN_801d2114`), and the state-3 Stop tests accept a press only while it is set (`0x801CF724`). While open the pedestal draws `u = 0` with CLUT `0x7B06 + r`, the "press now" button; otherwise (before a spin, and once that stop is taken) `u = 0x60` with CLUT `0x7B03 + r`. The branch overrides only the `U`s, so the pedestal stays on its own row.
-- **Marquee panel + mascots**: page `0x1C`, CLUT `0x7B00 + clut_off`; each record carries its own view-space half-extent and texture cell. The panel's interior is palette index 0, **transparent**: the navy behind the legend is the cabinet's, not the panel's.
+- **Marquee panel + mascots**: page `0x1C`, CLUT `0x7B00 + clut_off`; each record has its own view-space half-extent and texture cell. The panel's interior is palette index 0, **transparent**: the navy behind the legend is the cabinet's, not the panel's.
 
 The medallion and marquee passes OR the three stop-open flags (`0x801D0A58..0x801D0A68`) and brighten to `0xA0` while any stop is open.
 
@@ -746,7 +747,7 @@ The unsigned clip lets one `sltiu` cover both bounds: a negative offset fails th
 
 A negative `msg` id is `FUN_801d069c`'s **clear** command: the `bgez $a0` at its head skips the scroll body into a `78 x 13` zero-fill of `DAT_801d37a0`. `FUN_801cfff0` opens every frame with that call, so the marquee is rebuilt from scratch each frame.
 
-`FUN_801cfff0` then picks the frame's one occupant, in priority order:
+`FUN_801cfff0` then picks the one thing the frame shows, in priority order:
 
 1. **The payout caption**, whenever both the figure `DAT_801d3d3c` and the frame clock `DAT_801d3c94` are non-zero. Its leading-zero suppression tests the **whole figure** at each of its four places: all four guards re-read `DAT_801d3d3c`, while the digit values come off a remainder chain that runs whether or not its own place drew. So `405` prints `4`, `0`, `5`, and `7` prints a bare `7` in the units column.
 2. **The bonus tally / round pips**, only in feature modes `4..=6` and reel states `1..=4` ([the tally](#the-claimed-column-tally)).
@@ -788,7 +789,7 @@ The table has exactly **3 records**:
 
 Record 0's page is sampled **8bpp**: its texpage attribute `0x8A` has the GPU's 8-bit colour bit set, so the 64-halfword-wide block is 128 texels across and its CLUT is one 256-entry palette. The TIM header declares 4bpp; decoding it as the header claims yields noise.
 
-The coin digits are `FUN_801d2914` at screen `(546, 168)`: `U = 0x40 + digit * 0x10`, `V = 0xC0`, 16x16, CLUT `0x7A8D`, zero-padded to 5. That font is the coin readout's alone.
+The coin digits are `FUN_801d2914` at screen `(546, 168)`: `U = 0x40 + digit * 0x10`, `V = 0xC0`, 16x16, CLUT `0x7A8D`, zero-padded to 5. Only the coin readout uses that font.
 
 Immediately after the third record (`0x801D34B8`) the region is a **14-entry pointer table**: the attract / rules text lines, pointing at the string block at the head of the overlay ("To spin the wheels, insert 3 coins by pressing the ... buttons").
 
@@ -835,7 +836,7 @@ Descriptor 2 (`MOVE`, 2924 B) is a 2-record ANM bundle in the canonical `marker_
 
 Confidence: the descriptor table, the mesh census and its packet colours are **Confirmed** (structural decode of the user's own disc entry). The four install steps are **Confirmed** (disassembly, each cited at its instruction). That the per-frame draw of the bound parts is the shared TMD renderer ([`renderer.md`](renderer.md)) is **Inferred**: it is the only consumer of an actor part array and the path the battle backdrop takes, but no frame has been traced from `actor+0x44` to a GP0 word at the machine.
 
-Not the casino room's geometry (`koin1`..`koin6`): the `minigame_slot_machine` capture reaches the machine by a debug warp from `town01`. A RAM TMD census over it finds town01's env meshes resident (56 of 114 body-slice matches) and effectively none of any `koin*` bundle's, yet both framebuffers carry the fully drawn cabinet.
+It is not the casino room's geometry (`koin1`..`koin6`): the `minigame_slot_machine` capture reaches the machine by a debug warp from `town01`. A RAM TMD census over it finds town01's env meshes resident (56 of 114 body-slice matches) and effectively none of any `koin*` bundle's, but both framebuffers show the complete cabinet.
 
 ### Drawing in the port
 
@@ -853,7 +854,7 @@ Every quad samples the art pack uploaded at its own framebuffer destinations, so
 
 The standalone minigames page draws the same primitive list. Its slot panel is a 2D canvas with no GPU pass, so the list is rasterised on the CPU onto the 640x240 framebuffer (`render-kernels::screen_prim_raster`, with the GPU screen-prim pass's per-pixel rules: ordering-table walk, affine UV, VRAM CLUT fetch, the 5-bit texture blend, the ABR equations) and put into the canvas (`slot_frame_rgba`).
 
-The page keeps no projection of its own. Both pages keep a canvas composition only as the fallback for a bundle without the cabinet exports. The standalone page collects a resolved spin on the frame it lands, which drops the machine's own payout caption, so it holds the caption itself for the marquee.
+The page has no projection of its own. Both pages use a canvas composition only as the fallback for a bundle without the cabinet exports. The standalone page collects a resolved spin on the frame it lands, which drops the machine's own payout caption, so it holds the caption itself for the marquee.
 
 ### Display mode
 
@@ -865,7 +866,7 @@ In PSX mode both hosts draw that display (`minigame_hud::display_width`): the na
 
 The dot matrix's draw-mode packet, `FUN_80059010(p, 0, 0, 0x1D, 0)` linked in bucket 10 after the dots (`0x801D0F44..0x801D0F70`), turns off the draw mode's dither bit before every later bucket, so the `POLY_GT4` board and "COIN" label draw undithered. The port links both in one of the chrome's buckets (`screen_prim::CHROME_OT_BUCKETS`), whose screen primitives are drawn without dither. The label is linked first so that the board draws under it, as in retail's bucket `3`.
 
-The marquee's dot palette is a clock: the reel renderer's tail copies CLUT column `DAT_801d3c9c & 1` into column 15 every frame. The window counts its own marquee clock from the machine's entry, so a retail-compare still sets it from the capture's words (`LEGAIA_DIAG_SLOT_MARQUEE`: the animation counter, the legend scroll `DAT_801d3ca0` and the last legend id `DAT_801d3c88`).
+The marquee's dot palette changes every frame: the reel renderer's tail copies CLUT column `DAT_801d3c9c & 1` into column 15 every frame. The window counts its own marquee clock from the machine's entry, so a retail-compare still sets it from the capture's words (`LEGAIA_DIAG_SLOT_MARQUEE`: the animation counter, the legend scroll `DAT_801d3ca0` and the last legend id `DAT_801d3c88`).
 
 ## Art pack (PROT 1200)
 
@@ -887,7 +888,7 @@ Descriptor 0 LZS-decodes to a [`pack`](../formats/pack.md) of **five standard PS
 | 3 | `(832, 256)` | 493 | `0x1D` | dot-matrix message bank + the marquee's lamp swatches + cursor |
 | 4 | `(640, 0)` | 494 | `0x8A` | the paytable / coin info panel, sampled **8bpp** |
 
-Every image block is **byte-identical to a retail VRAM dump** taken at the machine (`minigame_slot_machine` capture), so `texpage 0x0C = (768,0)` / `0x0D = (832,0)` is **Confirmed**. Page 4 is the paytable board, not the cabinet; the cabinet carries no texture at all.
+Every image block is **byte-identical to a retail VRAM dump** taken at the machine (`minigame_slot_machine` capture), so `texpage 0x0C = (768,0)` / `0x0D = (832,0)` is **Confirmed**. Page 4 is the paytable board, not the cabinet; the cabinet has no texture at all.
 
 Per-sprite geometry is in the rendering sections: [symbol art](#symbol-art), [the billboards](#the-furniture-is-billboards---fun_801d08e4), [the marquee](#the-marquee-is-a-dot-matrix-display---fun_801d0e1c) and [the screen-space draws](#the-screen-space-draws---fun_801d2cc0). Parser `legaia_minigame_formats::minigame_art`; the machine's *geometry* is `legaia_minigame_formats::minigame_slot_scene`.
 
@@ -913,13 +914,13 @@ The reel motor sound does not go through the cue ring. The bet charge keys voice
 
 The payout state adds the win over several frames. It advances its caption timer every frame (starting at `0` on a win, `0x6B` on a loss), moves `11` coins per odd frame while more than `20` are owed and `1` otherwise, ticks `0x209` for each move, and returns to idle with the winning line cleared once nothing is owed and the timer reaches `0x79`.
 
-Port: `SlotMachine` (`take_sounds`, the `CUE_*` constants, `tick_payout`). The world routes the stores as `SfxRingOp::WriteSlot` and the motor through its direct voice-key / voice-stop queues. Both play hosts resolve the runtime rows through `World::runtime_sfx_bundle` (the machine's own `efect.dat` while it is up) against the PROT 1198 bank the residency stages in slot 2. The minigames page's `slot_step` hands the same three lists to its own director. The cash-out menu's three cues ride the same `WriteSlot` stores; being static-table ids (`< 0x200`), they resolve through the class-0 bank, and the minigames page keys them through its static-cue path (`slot_pad`).
+Port: `SlotMachine` (`take_sounds`, the `CUE_*` constants, `tick_payout`). The world routes the stores as `SfxRingOp::WriteSlot` and the motor through its direct voice-key / voice-stop queues. Both play hosts resolve the runtime rows through `World::runtime_sfx_bundle` (the machine's own `efect.dat` while it is up) against the PROT 1198 bank the residency stages in slot 2. The minigames page's `slot_step` hands the same three lists to its own director. The cash-out menu's three cues use the same `WriteSlot` stores. They are static-table ids (`< 0x200`), so they resolve through the class-0 bank, and the minigames page keys them through its static-cue path (`slot_pad`).
 
 ### BGM
 
 The slot machine starts no BGM of its own. The scene's track keeps playing, which the scene's script on the disc selects. The two casinos use different tracks.
 
-**Sol (`koin1`, PROT 543).** Sol Tower's minigame floor carries the mode-24 door-warps for all three cabinets: `0x3E` with `op0 = 103` (slot machine), `104` (Baka Fighter) and `105` (Muscle Dome), three sites each ([`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)). Its scene-entry script (partition 1, record 0) sets the track by where the player spawns:
+**Sol (`koin1`, PROT 543).** Sol Tower's minigame floor has the mode-24 door-warps for all three cabinets: `0x3E` with `op0 = 103` (slot machine), `104` (Baka Fighter) and `105` (Muscle Dome), three sites each ([`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)). Its scene-entry script (partition 1, record 0) sets the track by where the player spawns:
 
 | record offset | op | picked when |
 |---|---|---|
@@ -953,7 +954,7 @@ The Circle at vsync 40 falls in the spin-up and stops nothing. Pinned disc-free 
 
 ### Film of repeated spins
 
-The [slot machine film](../tooling/minigame-film.md#the-slot-machine-film) holds a press train on both sides for `1600` vsyncs, paid lines included: every word of the machine and both generators agree on every vsync, and each reel-stop (`0x20A`) and tally (`0x209`) store lands on retail's vsync.
+The [slot machine film](../tooling/minigame-film.md#the-slot-machine-film) runs one press train on both sides for `1600` vsyncs, paid lines included: every word of the machine and both generators agree on every vsync, and each reel-stop (`0x20A`) and tally (`0x209`) store lands on retail's vsync.
 
 A bonus round needs no RAM write to film. From the same state, Circle on vsync `19`, Square on `62`, Cross on `93` and Circle on `143` line up three "punch" symbols on the first spin, and `56` / `81` / `111` for the three stops line up three "kick" symbols.
 Over the rounds that follow, the port's picture is retail's to the pixel on every pass, and its cues and voices fall on retail's vsyncs. Pinned by `slot_spin_capture::a_timed_punch_line_earns_the_rounds_retail_pays`.
