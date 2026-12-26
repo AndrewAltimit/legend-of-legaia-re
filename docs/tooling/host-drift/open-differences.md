@@ -18,7 +18,7 @@ These are engineering work. Open questions about the retail game are on
 | Difference | State |
 |---|---|
 | default key layout | Two named layouts in the engine: `Mapping::default` natively (`X` Square, `A` Triangle, `S` Circle, `W` R1) and `Mapping::web_default` on the page (`WASD` walks, `X` Circle, `C` Triangle, `V` Square, `E` R1). A map holds one button per key, so the desktop layout and `WASD` walking cannot share a table. Either can be changed in Key Config. |
-| settings panel | Native only: `F12` or `Select` + `Start` opens a settings page inside the frame, because a window has no other place for it. The page's panel is beside the canvas. |
+| settings panel | The window draws one inside the frame (`F12`, `?`, `Select` + `Start`). The page shows its own option panels in [a sheet over the picture](../../subsystems/browser-host.md#the-settings-over-the-picture-play-settings-paneljs) (`?`, `Select` + `Start`), because `F12` belongs to the browser. |
 | debug spawn and entry keys | Native only: `F5`, `Ctrl+F`, `Ctrl+G`, `Ctrl+H`, `Ctrl+J` spawn effects by hand, `Ctrl+N` opens the naming prompt, and `Ctrl+K`, `Ctrl+U`, `Ctrl+L`, `Ctrl+O`, `Ctrl+M`, `Ctrl+B` enter a minigame. On the page the minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `Ctrl+U`'s tutorial floor) and the debug exports do this; no retail flow needs a key. |
 | fishing wander readout | Native dev-menu aid for `FUN_801d2050`'s tracked points; the page has no equivalent. |
 | offline Multiplayer screen | Native only: `Tab` outside a room opens a host-or-join screen in the frame. The page's Online panel does the same, and outside a room `Tab` stays the browser's focus key. |

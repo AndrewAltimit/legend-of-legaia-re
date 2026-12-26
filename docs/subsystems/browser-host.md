@@ -393,6 +393,19 @@ A hidden tab gets no display frames, so the game stands still; the page holds th
 audio output with it (`play_set_focus_held` on `visibilitychange`) and the music
 picks up on the same sample.
 
+## The settings over the picture (`play-settings-panel.js`)
+
+The option panels sit beside the canvas, where full screen does not show them and a
+controller cannot reach them. `?`, Select + Start (L1 and R1 up, the window's
+`settings_chord`) or the *Settings* button full screen shows moves them into a sheet
+inside `#play-screen`, and closing it puts them back. They are the same elements, so a
+setting has one control, one handler and one stored value.
+
+The sheet reads the controller by wrapping `legaiaPollGamepad`, which every pad reader on
+the page goes through. While it is open the game is given no button, and a button held as
+it closes reaches the game only after a release. The view's ticks and the music hold
+(`settingsPaused`), except in a room, whose peers wait on them.
+
 ## Controllers (`pad_bindings` + `pad-bindings.js`)
 
 `pad-bindings.js` is the one reader of `navigator.getGamepads()`. Once a frame it
@@ -1102,6 +1115,20 @@ the pad, although the page's own thread is free. Nothing is built over a screen 
 takes presses.
 The *Prepare graphics before the title* box (**on**) moves the work behind the loading
 window instead. A second visit finds the programs in the browser's cache.
+
+Two rules keep that wait down:
+
+- **Loops in the scene program have a run-time bound.** A driver unrolls a loop whose
+  count it knows and inlines every call in it. With eight lights of nine shadow taps,
+  twelve filter taps and four corners through the GTE's arithmetic, the copies were most
+  of what it compiled.
+- **Every input is an array on every mesh** (`_sceneVao`, `_defaultAttrib`). A mesh with
+  no stream for an input reads a one-element default. NVIDIA's driver compiles the
+  program again for each combination of arrays and constants it first draws with, a
+  second or more each time, in play as well as at the start.
+
+`start-stall-web.mjs --sync-draws` waits for the graphics process after every draw and
+names the draws that took over 30 ms, which shows a recompile at the draw behind it.
 
 A later entry on a machine that runs it
 in under half a second is made in one call, with no window. So is every entry in an

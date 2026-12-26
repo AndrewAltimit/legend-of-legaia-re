@@ -105,7 +105,7 @@ it. The buttons work by position and not by their label:
   Online, each player uses their own computer.
 - On the desktop, a controller also works in the launcher, the settings panel
   and Legaia Explorer. On the play page it works in the game, but not for the
-  page's own boxes and file buttons.
+  page's file buttons. Select + Start opens the settings there too.
 - The *Controls* card on the play page and the last line of the launcher's
   *Controls* page name the connected controller (*No controller yet: plug one
   in.* if there is none).
@@ -164,7 +164,7 @@ one.
 
 | Key | Does |
 |---|---|
-| `F12`, `?` | Open the [settings panel](playing-and-viewing-options.md#the-f12-panel) |
+| `F12`, `?` | Open the [settings panel](playing-and-viewing-options.md#the-f12-panel). On the play page, `?` only |
 | `Page Up` / `Page Down` | [Quick save / quick load](#quick-save-and-quick-load) |
 | `F11`, `Alt`+`Enter` | Fullscreen. On the play page, `F11` only |
 | `Print Screen` | [Save a screenshot](#take-a-screenshot) |
@@ -395,7 +395,8 @@ the two environment variables that change the folders.
 
 Change the settings in the launcher before you play, or in the panel that
 `F12` (Select + Start on a controller) opens during the game. The play page
-has the same settings below the picture.
+has the same settings below the picture, and shows them over it with `?` or
+Select + Start.
 
 - [Look and feel, and
   Picture](playing-and-viewing-options.md#look-and-feel-and-picture): one

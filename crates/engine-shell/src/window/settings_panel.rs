@@ -16,9 +16,8 @@
 //! pages run Settings, Cheats (`window::cheats_panel`), Scenes
 //! (`window::scenes_panel`), Tools (`window::tools_panel`), then the key list.
 //!
-//! The browser play page has no twin of this page and needs none: its
-//! *Visual enhancements* panel and sound sliders sit beside the canvas, in
-//! reach of the mouse without leaving the game.
+//! The browser play page's twin is its own option panels, shown in a sheet
+//! over the picture on `?` or the same chord (`site/js/play-settings-panel.js`).
 
 use super::*;
 use crate::launcher::{LauncherSettings, OptionRow};

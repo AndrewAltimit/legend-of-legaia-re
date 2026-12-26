@@ -151,8 +151,10 @@
       }
       this._dropHeldOffPad();
       const stepping = this.stepOnce;
-      /* `focusPaused`: the page's *Pause when not focused* (play.html). */
-      const advance = (!this.paused && !this.focusPaused) || stepping;
+      /* `focusPaused`: the page's *Pause when not focused* (play.html);
+       * `settingsPaused`: the option panels are over the picture
+       * (play-settings-panel.js). */
+      const advance = (!this.paused && !this.focusPaused && !this.settingsPaused) || stepping;
       this.stepOnce = false;
 
       /* Opening-chain / cutscene presentation state (narration crawl, title

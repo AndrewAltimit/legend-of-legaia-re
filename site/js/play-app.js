@@ -1272,6 +1272,7 @@ void main() {
       this.raf = 0;
       this.paused = false;
       this.focusPaused = false;
+      this.settingsPaused = false;
       this.stepOnce = false;
       this.pad = 0;
       this.held = new Set();
@@ -1701,6 +1702,7 @@ void main() {
     continueFrom(old) {
       this.paused = old.paused;
       this.focusPaused = old.focusPaused;
+      this.settingsPaused = old.settingsPaused;
       this.debugCamera = old.debugCamera;
       this.cam = old.cam;
       this._adopt(null, old.scene);

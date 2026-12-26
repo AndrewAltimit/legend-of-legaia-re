@@ -416,6 +416,26 @@ body.xw-preview .touch-pad { display: none; }
   .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-middle { bottom: auto; top: 3%; }
 }
+/* The page's option panels over the picture (play-settings-panel.js): a sheet at
+   the right, so a changed setting shows on the rest of the picture. */
+.play-settings-sheet {
+  position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; width: min(560px, 100vw);
+  overflow-y: auto; overscroll-behavior: contain; padding: 0 0.7rem 1rem; text-align: left;
+  background: var(--bg); border-left: 1px solid var(--border); }
+.play-settings-sheet[hidden] { display: none; }
+.play-settings-head {
+  position: sticky; top: 0; z-index: 1; display: flex; gap: 0.7rem; align-items: center;
+  padding: 0.5rem 0; background: var(--bg); border-bottom: 1px solid var(--border); }
+.play-settings-head > span { flex: 1; font-size: 0.72rem; color: var(--text-muted); }
+.play-settings-head button, .play-settings-open {
+  background: var(--bg-raised); color: var(--text); border: 1px solid var(--border);
+  padding: 0.3rem 0.7rem; font-family: var(--font-mono); font-size: 0.78rem; cursor: pointer; }
+.play-settings-sheet .is-at { outline: 2px solid var(--accent); outline-offset: 2px; }
+.play-settings-sheet :is(input, select, button, summary) { scroll-margin: 4rem 0 2rem; }
+.play-settings-open { display: none; position: absolute; z-index: 6; top: 8px; right: 8px; opacity: 0; transition: opacity 0.2s; }
+.play-screen:fullscreen > .play-settings-open { display: block; }
+.play-settings-open:not(.is-awake) { pointer-events: none; }
+.play-settings-open.is-awake { opacity: 0.85; }
 body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
 /* The picture takes the frame's own shape: the workbench's view is as wide
    as its window, not 4:3. */
@@ -1875,6 +1895,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/play-view-frame.js"></script>
 <script src="js/play-view-battle.js"></script>
 <script src="js/play-fmv.js"></script>
+<script src="js/play-settings-panel.js"></script>
 <script src="js/play-minigames.js"></script>
 <script src="js/play-expansion-live.js"></script>
 <script src="js/play-pack-library.js"></script>
@@ -5734,7 +5755,7 @@ div.play-vis-head { cursor: default; }
     if (!view || !view.focusPaused) return;
     view.focusPaused = false;
     const rt = window.__playRuntime;
-    if (rt && typeof rt.play_set_focus_held === 'function') { try { rt.play_set_focus_held(false); } catch (e) {} }
+    if (rt && typeof rt.play_set_focus_held === 'function') { try { rt.play_set_focus_held(!!view.settingsPaused); } catch (e) {} }
     if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Resumed');
   });
   /* A hidden tab gets no display frames, so the game stands still whatever
@@ -5744,7 +5765,7 @@ div.play-vis-head { cursor: default; }
   document.addEventListener('visibilitychange', () => {
     const rt = window.__playRuntime;
     if (!rt || typeof rt.play_set_focus_held !== 'function') return;
-    try { rt.play_set_focus_held(document.hidden || !!(view && view.focusPaused)); } catch (e) {}
+    try { rt.play_set_focus_held(document.hidden || !!(view && (view.focusPaused || view.settingsPaused))); } catch (e) {}
   });
   /* The stick dead zone (`OptionsState::stick_dead_zone`, the launcher's
    * row): the engine stores it and the controller fold reads it. */
@@ -6768,6 +6789,26 @@ div.play-vis-head { cursor: default; }
        * fullscreen moves focus to the wrap. */
       if (on) canvas.focus();
     });
+  });
+
+  /* The option panels over the picture: `?`, Select + Start, or the button full
+   * screen shows. The game holds still under them, except in a room, whose
+   * peers wait on this page's ticks. */
+  window.__playSettings = LegaiaPlaySettings.install({
+    screen: canvasWrap, canvas,
+    parts: [fsBtn.closest('.play-btn-row'), ...['play-visuals', 'play-gameplay-tweaks',
+      'play-battle-tuning', 'play-battle-tools', 'play-cheats'].map((id) => document.getElementById(id))],
+    onToggle: (open) => {
+      const rt = window.__playRuntime;
+      let room = false;
+      if (open && rt && typeof rt.play_net_state_json === 'function') {
+        try { room = JSON.parse(rt.play_net_state_json()).joined === true; } catch (_) {}
+      }
+      if (view) view.settingsPaused = open && !room;
+      if (rt && typeof rt.play_set_focus_held === 'function') {
+        try { rt.play_set_focus_held(!!(view && (view.settingsPaused || view.focusPaused))); } catch (_) {}
+      }
+    },
   });
 
   /* Headless-verification entry points (see site/_content/play.html tests). */
