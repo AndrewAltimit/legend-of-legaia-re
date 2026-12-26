@@ -1219,7 +1219,7 @@ A living floor moves its **geometry**, not its texture. That is how the
 retail field animates its own: `jou`'s organic floor, `jouina`'s pulsing
 path and `concnow`'s flesh pits ride the scene's floor-height ladder, which
 field-VM op `4C 90` sets oscillating one rung at a time
-([`script-vm-menuctrl.md`](../subsystems/script-vm-menuctrl.md#nibble-9-is-the-floor-height-ladder-not-a-fade)).
+([`script-vm-menuctrl.md`](../subsystems/script-vm-menuctrl.md#nibble-9-floor-height-ladder)).
 The ground pass takes each ground vertex's corner tile through the live
 ladder every frame, the decoration sweep lifts each decoration cell by it,
 and the floor sampler reads it - so what moves is drawn and walked as one

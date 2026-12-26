@@ -323,7 +323,7 @@ like the template tick `80025054`, and has no port.
   also delegates to `FUN_801CF9F4`). Every image carries the same body; the static PROT 0897 print
   stops at 110 instructions where Ghidra lost the loop.
 - **`FUN_801D5DE0`** is the **casino prize list's row renderer** in the menu overlay (PROT 0899),
-  not a world-map tile cursor ([shop.md](../shop.md#row-layout-whose-list-this-is)). Its operands
+  not a world-map tile cursor ([shop.md](../shop.md#row-layout)). Its operands
   (`DAT_801EF0D0`, `_DAT_8007BB98`, `FUN_8002B994`, `_DAT_8007B454 = 7`, and `DAT_801E4518` keyed
   by `_DAT_8007B450[+1]`, the casino prize table) are menu-overlay ones. The three dumps of the VA
   (`801d5e20.txt`, `overlay_menu_801d5de0.txt`, `overlay_shop_save_801d5de0.txt`) are

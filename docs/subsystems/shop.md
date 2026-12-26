@@ -14,7 +14,7 @@ a menu-overlay session - see [inn.md](inn.md).)
 |---|---|
 | What opens a shop? | Field-VM op `0x49` sub-op `0`, carrying `[count][item ids][vendor name]` ([stock source](#gold-shop-stock-source)). |
 | Where are prices? | Item record `+2` (`u16`) in the SCUS item table; sell price is exactly half. |
-| What draws the buy list? | The shared kind-4 list kernel, from rows built by `FUN_80030628` case `0x0B` - no dedicated renderer ([row layout](#row-layout-whose-list-this-is)). |
+| What draws the buy list? | The shared kind-4 list kernel, from rows built by `FUN_80030628` case `0x0B` - no dedicated renderer ([row layout](#row-layout)). |
 | Is there a Yes / No confirm? | No. The quantity stepper commits the transaction itself. |
 | Stack cap | 99 per item id. |
 | Extra purses | The Point Card bank (`_DAT_800845B4`, [below](#point-card)); the casino coin bank belongs to the prize exchange, a separate table. |
@@ -441,7 +441,7 @@ height field - to grow the panel to four rows; see
 `crates/code-hooks/src/seru_overlay/consts.rs` and
 [randomizer.md](../tooling/randomizer.md).)
 
-## Row layout: whose list this is
+## Row layout
 
 Two list renderers are easy to confuse. `FUN_801D5DE0` is the **casino prize
 list**, not the shop buy list: the `overlay_shop_save` dump it sits in names
@@ -555,7 +555,7 @@ three reproduces the walkthrough's order (Hunter Clothes / Scarlet Jewel /
 Azure Jewel first, then Survival Knife onward) exactly - for a party that can
 see those three at all (next section).
 
-#### The three-row tail is the Platinum Card's
+#### Platinum Card rows
 
 Whether those last three record entries are walked at all is decided before
 any of it, by two probes at `0x80030D54..0x80030DE8`: the held-count lookup
@@ -603,7 +603,7 @@ open through `take_pending_field_shop`) runs the live probe over the party;
 `shop_catalog::scene_shops`, which has no party, lists the band as a card
 holder sees it.
 
-### Row ink is last-rule-wins, not first-match
+### Row colours
 
 Three tests run in a fixed order and each one **overwrites** the previous
 verdict, so the ink is not a priority list:
@@ -1078,7 +1078,7 @@ gate in the grant kernel (`World::buy_from_shop` refuses a buy that would
 push the held count past `shop::SHOP_HELD_CAP` = 99; the picker side is
 `shop::buy_qty_max`).
 
-### The quantity screen is a stepper
+### Quantity screen
 
 The screen both hosts draw is retail's: one number, bounded, moving under
 Right / Left (by one) and Down / Up (by ten), each step gated so walking off
@@ -1117,7 +1117,7 @@ so the player hears one cue. The port raises the final cue of a tick from
 `MenuRuntime::tick` (`MenuRuntime::take_ui_cue`) and both play hosts key it
 through their SFX channel. The quantity commit sounds one tick after the press
 in the port, on the tick the transaction lands. The casino prize counter's
-cues are its own session's ([above](#row-layout-whose-list-this-is)).
+cues are its own session's ([above](#row-layout)).
 
 ## Key data structures
 

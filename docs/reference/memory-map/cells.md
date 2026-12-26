@@ -48,7 +48,7 @@ other two inputs are the actor's X and Z), and the bulk terrain-cell emitter
 `FUN_801F89B8` at `0x801F8A7C`.
 
 The nibble-9 arm's own write-up is in
-[`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md#nibble-9-is-the-floor-height-ladder-not-a-fade).
+[`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md#nibble-9-floor-height-ladder).
 
 ## `0x8007B83C` - the front-end mode chain
 

@@ -32,7 +32,7 @@ flowchart LR
 Sections of this page:
 [How it works](#how-it-works),
 [Nibble reference](#nibble-reference),
-[Nibble 9 is the floor-height ladder, not a fade](#nibble-9-is-the-floor-height-ladder-not-a-fade),
+[Nibble 9: floor-height ladder](#nibble-9-floor-height-ladder),
 [Which sub-ops act on the resolved actor](#which-sub-ops-act-on-the-resolved-actor),
 [Port notes](#port-notes),
 [Evidence](#evidence).
@@ -93,7 +93,7 @@ way: a 20-vsync budget lands on the fifth game frame at frame step 2.
 | 6 | 0x60..0x6F | [VRAM `MoveImage` + CLUT-cell halt-acquire](#0x4c-nibble-6---vram-moves-and-the-clut-cell-write). |
 | 7 | 0x70..0x7F | [Collision-grid rectangular wall paint](#0x4c-nibble-0x700x7f---collision-grid-rectangular-wall-paint). |
 | 8 | 0x80..0x8F | [Multi-purpose dispatcher](#0x4c-nibble-0x800x8f---large-multi-purpose-dispatcher): party heal, tint, shake, reflection controller, actor-search jumps. |
-| 9 | 0x90..0x9F | [Floor-height ladder](#nibble-9-is-the-floor-height-ladder-not-a-fade). |
+| 9 | 0x90..0x9F | [Floor-height ladder](#nibble-9-floor-height-ladder). |
 | A | 0xA0..0xAF | [Conditional skip on a flag bit](#0x4c-nibble-a---skip-on-a-flag-bit). |
 | B | 0xB0..0xBF | [Error printer](#two-outer-nibbles-are-the-error-printer) - no valid sub-op. |
 | C | 0xC0..0xCF | [Small per-actor / per-scene writes](#0x4c-nibble-0xc00xcf---small-per-actor--per-scene-writes): camera focus and glide wait, slot-table timers, script teleport. |
@@ -1468,7 +1468,7 @@ the clip back. `rikuroa`'s post-Caruban beat seats Noa with
 `CC 10 51 44 4A 00 18`, and the capture's `+0x5C` reads `0x18` over a tail
 stream standing on move `8`.
 
-#### Sub-2 is TAKE_ITEM, not a menu poll
+#### Sub-2: TAKE_ITEM
 
 The give-side mirror of op `0x39` `GIVE_ITEM`: the same inventory
 active-window setup (`FUN_8004313C`), then the **consume** primitive
@@ -1852,7 +1852,7 @@ one the extended header adds at `0x801DE94C`), so the skip lands at
 the dispatcher's branch encodings, and the disc-wide test that holds the
 port to it, are in [`script-vm.md`](script-vm.md#branch-encodings).
 
-## Nibble 9 is the floor-height ladder, not a fade
+## Nibble 9: floor-height ladder
 
 The tick output of `4C 90..92` goes to `0x1F800314 + 0x48 + rung * 2` =
 `0x1F80035C + rung * 2`: the scene's 16-entry `i16` floor-elevation ladder -
@@ -1912,7 +1912,7 @@ On `jouina` and `concnow` almost every moving vertex is ground: `concnow`'s
 animated rungs touch about 3500 ground vertices against about 120 translated
 draws, and `jouina`'s touch none of its translated draws.
 
-### What a battle does to the oscillators
+### Oscillators after a battle
 
 Every MAN load runs the oscillators' retire sweep, the return from a battle
 included: `FUN_8003AEB0` re-seats the live ladder from the MAN header

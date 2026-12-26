@@ -53,7 +53,7 @@ disassembly (`sltiu` immediate before the `jr`), not off the port.
 | [Motion VM - scripted](motion-vm.md#the-second-motion-vm---fun_80038158) | `FUN_80038158` | 32-slot JT `0x80010FE8`, ops `0x01..=0x20` | resolved | yes - `ambient_motion` + `ambient_motion_ops` | yes |
 | [Field / event VM](script-vm.md) | `FUN_801DE840` | 43 opcodes `0x21..0x4F` with gaps | resolved | yes - `field` | yes |
 | [Field VM `0x4C` MENU_CTRL](script-vm-menuctrl.md) | inline in `FUN_801DE840` | 16 outer nibbles; `B` and `F` reach retail's error printer, `F` sub-`F` excepted | resolved | yes - `field::step::menu_ctrl` | yes |
-| [Effect VM](effect-vm.md) | `FUN_801E0080` | **none** - see [No opcode space](#the-effect-vm-has-no-opcode-space) | resolved | yes - `effect_vm` | yes |
+| [Effect VM](effect-vm.md) | `FUN_801E0080` | **none** - see [No opcode space](#effect-vm) | resolved | yes - `effect_vm` | yes |
 | [Battle-action SM](battle-action.md) | `FUN_801E295C` | 256-slot JT `0x801CED44`, sparse handled bands, no default arm | partial | yes - `battle_action` | yes |
 | [World-map entity SM](world-map.md) | `FUN_801DA51C` | 5 states | resolved | yes - `engine-field::world_map_entity` | yes |
 | [Tile-board walk SM](tile-board.md) | `overlay_0897_801EF2B0` | 15 states, JT at `0x801CF65C` | resolved | yes - `engine-minigames::tile_board` | yes |
@@ -64,7 +64,7 @@ disassembly (`sltiu` immediate before the `jr`), not off the port.
 | Per-prim render dispatch | `FUN_80043390` | 20 kind slots × 4 alpha banks | resolved | yes - `prim_dispatch` | yes |
 | Status-effect ticker | `FUN_801E752C` | per-actor condition set | resolved | yes - `status_effects` | yes |
 
-## The cast band is 64 dispatchers, and one row
+## Cast modules
 
 The [cast-module band](cast-module.md) is the one entry above whose "op space"
 column cannot name a single table, because there is no single dispatcher: each
@@ -95,7 +95,7 @@ changed: the body does tick, and the unmapped read is SCUS walking a caster
 whose spell-entry array is shorter than the clip the arm stages. Tables in
 [`cast-module.md`](cast-module/timing.md#frame-gating-measured).
 
-## The effect VM has no opcode space
+## Effect VM
 
 A low opcode count is not evidence of incomplete RE, and here the count is
 zero by construction. `FUN_801E0080` has no central switch on a per-slot
@@ -105,7 +105,7 @@ Searching for its opcode table is the documented dead end.
 
 The port uses it in play: `World::tick_effects` calls `Pool::tick_retail` once per retail frame from the per-frame tick.
 
-## The scripted motion VM has one interpreter and one static decoder
+## Scripted motion VM: interpreter and static decoder
 
 `FUN_80038158` is the one entry above that reads as two rows, because its
 bytecode arrives as MAN tail-section 1 rather than through the actor tick's own

@@ -302,7 +302,7 @@ the two
 
 `FUN_80019278` reads the rungs at
 `0x1F80035C`, so a ladder a script installs after the scene came up (`4C 9E`,
-[script-vm-menuctrl.md](../script-vm-menuctrl.md#nibble-9-is-the-floor-height-ladder-not-a-fade))
+[script-vm-menuctrl.md](../script-vm-menuctrl.md#nibble-9-floor-height-ladder))
 moves a follower with the floor under it. The bake therefore takes its sample
 through the ladder the bound objects were spawned against
 (`World::sample_field_floor_height_spawned`, the MAN header's), whenever the

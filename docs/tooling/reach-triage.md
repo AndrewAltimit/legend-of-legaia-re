@@ -372,7 +372,7 @@ has just added ([rows without a bucket](#rows-a-refresh-added-and-nobody-has-buc
 | `effect_ribbon.rs` | `801cfa48` | Wired: the move VM's op-`0x42` carriers arm it and both battle hosts draw `World::active_effect_kind4_draws` ([module tags](#a-module-tag-answers-for-its-file-not-for-its-routine)) |
 | `scene_transition_actor.rs` | `80021934` | Wired: `SceneHost::tick` parks every named transition and overworld-portal crossing in `SceneTransitionHold`, which keeps the departing scene ticking and the player engaged for the `0x46`-frame countdown, so a door's exit fade lands before the switch on the actor's mode-2 hand-off. The streaming half stays with the `Scene` load |
 | `morph_weight_apply.rs` | `8002174c` | Wired: field-VM `4C D8` -> `FUN_801D77F4` -> descriptor `0x8007068C`, seated by `World::spawn_morph_weight_actor`. `MorphWeightEnvelope::tick` steps from `World::tick_handler_actors`, and `apply_morph_weights` poses the mesh through `World::morph_weight_posed_tmd` on both hosts |
-| `shop.rs` | `801db7f4` `801dbd94` | Wired: `MenuRuntime::quantity_session` installs the retail stepper when a list stages a stack and takes the pad for the screen; `ShopConfirm` is not reached from the shop flow ([shop.md](../subsystems/shop.md#the-quantity-screen-is-a-stepper)) |
+| `shop.rs` | `801db7f4` `801dbd94` | Wired: `MenuRuntime::quantity_session` installs the retail stepper when a list stages a stack and takes the pad for the screen; `ShopConfirm` is not reached from the shop flow ([shop.md](../subsystems/shop.md#quantity-screen)) |
 
 Three of the routines are heavily used on the disc, so the gap is a port that is not reached and
 not a port of dead code. A five-form [address-reference scan](address-reference-scan.md) finds
