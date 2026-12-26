@@ -220,8 +220,9 @@ links that floor's quad under a dancer into the blob's own slot and draws the
 floor first (`minigame_dance_retail_go_in`: CLUT `0x7E80` quads and the blob's
 cells both in slot `2220`), so the blob lands on it.
 
-The depth test settles the blob against opaque geometry; against blended
-geometry the order does. Retail's blob shares the ordering table with every
+The depth test orders the blob against opaque geometry. Against blended
+geometry, the drawing order decides.
+Retail's blob shares the ordering table with every
 effect packet, so an additive packet linked nearer draws over it. The Genesis
 Tree's burst (`vozz_tree_burst`) shows it: the state's packet buffer holds all
 three party blobs (`0x2E808080`, CLUT `0x7F86`), each linked under the burst's

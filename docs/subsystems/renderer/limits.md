@@ -22,15 +22,16 @@ exceed the limit. The 2D quads take the same limit (`screen_prim::gpu_wrap_packe
 Turning Laser's glow has the corners `(183, 130)`, `(185, 130)`, `(-1024, 1023)` and
 `(-1022, 1023)` on one pass, and retail shows none of it.
 
-The limit reads the corners the GTE wrote, so the span test takes them through
-the GTE's register limits first (`prim_near_reject::gte_screen_offset`): `IR1` /
+The limit applies to the corners as the GTE wrote them, so the span test
+applies the GTE's register limits to them first
+(`prim_near_reject::gte_screen_offset`): `IR1` /
 `IR2` saturated to `-0x8000..=0x7FFF` and `SZ` to `0..=0xFFFF` ahead of the
-divide, then `SX` / `SY`. A corner far above the eye is pulled down by the `IR2`
-cap, and the primitive it tops can pass a limit its unsaturated projection would
-fail. `vozz`'s backdrop trunks are the case (`POLY_GT4`, CLUT `0x77C2`, `10349`
+divide, then `SX` / `SY`. The `IR2` cap lowers a corner that is far above the
+eye, so its primitive can pass a limit that its unsaturated projection would
+fail. `vozz`'s backdrop trunks are an example (`POLY_GT4`, CLUT `0x77C2`, `10349`
 units tall): on `battle_vozz_viguro_thunder_break_mid_cast` the nearest trunk's
-top stands at `IR2 = -40216`, which unsaturated would put it `527` rows over its
-foot, past both the console's limit and PCSX-Redux's. The GTE writes `-0x8000`
+top is at `IR2 = -40216`. Without saturation that would put it `527` rows above
+its foot, past both the console's limit and PCSX-Redux's. The GTE writes `-0x8000`
 and the corner lands at `y = -303`, `432` rows up, and both GPUs draw it: retail's
 tables hold it at `-278` and `-280` on the RAM's two poses. Read unsaturated, the
 trunk is dropped. Grade `disassembly` (the GTE's limits, the GPU's) + `capture`

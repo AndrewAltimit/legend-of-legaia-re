@@ -117,13 +117,13 @@ rasteriser does not divide by `1/w`.
   scrambling was the oversized shader's. The emulation stays on for the drivers
   nobody has measured.
 - Android, the Adreno vertex-stage miscompile: given the VRAM-mesh shader
-  whole, with the PCSX-Redux instrument's branches in it, the Adreno 830's
+  whole, including the branches that imitate PCSX-Redux, the Adreno 830's
   compiler (`E031.47.18.30`) returns a vertex stage that loses the colour
   attribute on some corners. A fight's ground shadows, discs fanned from a
   centre, come out as black wedges, faces and clothes as bright or black
   triangles, and a blended layer can go missing. The clip positions are right.
-  Which corners fail moves with any edit to the stage, and with wgpu's runtime
-  checks on or off, so no rearrangement of the source is a cure. Built for one
+  Any edit to the stage changes which corners fail, and so does turning wgpu's
+  runtime checks on or off, so rearranging the source does not fix it. Built for one
   picture mode at a time (`renderer/look.rs`, on every platform) the stage is
   small enough: battle and field frames match the desktop's to under 0.01% of
   pixels at every guard level, and a pipeline takes that compiler 0.8 to 1.6 s
@@ -137,8 +137,8 @@ rasteriser does not divide by `1/w`.
   either way.
 - Android, two constant tables in one stage: the same compiler reads one
   function-local `array` of constants through another of the same size. PSX
-  mode's dither took the instrument's offsets for the console's, half a 5-bit
-  step too bright. The matrices are packed into words and shifted out
+  mode's dither used the PCSX-Redux offsets in place of the console's, and was
+  half a 5-bit step too bright. The matrices are packed into words and shifted out
   (`psx_dither_cell`).
 - Android, the Adreno 730 compiler crash: on an Adreno 730 (driver
   `0615.98`) creating the VRAM-mesh pipeline kills the process inside the

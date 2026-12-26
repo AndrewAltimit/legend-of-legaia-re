@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle.html">battle</a> &middot; capture notes</div>
   <h1>Battle: capture notes</h1>
-  <p class="lede">The save-state diffs and watchpoint captures behind the <a href="battle.html">battle subsystem</a>'s claims. A <a href="../reference/glossary.html#t-save-state">save state</a> is an emulator's snapshot of the whole machine; two of them taken either side of an event, compared byte by byte, show what that event wrote to RAM. Each section below is one such pair and what it pins. These are the measurements, kept for anyone re-deriving a claim; the conclusions live on the main page and the struct tables on <a href="battle-internals.html">battle internals</a>. Falsified readings live on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
+  <p class="lede">The save-state diffs and watchpoint captures behind the <a href="battle.html">battle subsystem</a>'s claims. A <a href="../reference/glossary.html#t-save-state">save state</a> is an emulator's snapshot of the whole machine; two of them taken either side of an event, compared byte by byte, show what that event wrote to RAM. Each section below describes one such pair and what it shows. The measurements are kept for anyone who wants to check a claim. The conclusions are on the main page and the struct tables on <a href="battle-internals.html">battle internals</a>. Falsified readings are on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </header>
 
 <section class="doc-section" id="encounter-diff">
   <h2>What an encounter trigger writes to RAM</h2>
-  <p>A pre/post encounter save pair pins the runtime memory layout of an encounter trigger:</p>
+  <p>Two saves, one before and one after an encounter starts, show what the encounter writes to memory:</p>
   <ul class="bullets">
     <li><strong>Before:</strong> one frame walking the <code>map01</code> field scene.</li>
     <li><strong>After:</strong> the next frame, with battle just initiated, in the same <code>map01</code> scene.</li>
@@ -22,43 +22,43 @@
     </tbody>
   </table>
   </div>
-  <p>The active scene-name table at <code>0x80084540</code> is <strong>identical</strong> between the pre-encounter and post-encounter saves - the battle is layered on top of the field scene rather than swapping it out.</p>
+  <p>The active scene-name table at <code>0x80084540</code> is <strong>identical</strong> in the two saves: the battle is loaded on top of the field scene and does not replace it.</p>
 </section>
 
 <section class="doc-section" id="battle-scene-init-residency">
-  <h2>Where the battle scene loader leaves its data</h2>
-  <p>A separate <code>map01</code> save pair pins the <strong>post-load residency window</strong> of the battle scene-init pipeline - the RAM the loader has filled by the time it returns:</p>
+  <h2>Memory used by the battle scene loader</h2>
+  <p>A separate <code>map01</code> save pair shows the <strong>post-load residency window</strong> of the battle scene-init pipeline, which is the RAM the loader has filled by the time it returns:</p>
   <ul class="bullets">
     <li><strong>Before:</strong> one frame with the encounter armed but battle not yet entered.</li>
     <li><strong>After:</strong> the next frame, with battle just initiated.</li>
   </ul>
-  <p>This is distinct from the encounter-trigger overlay swap above; this pair brackets the loader function with concrete RAM-resident artefacts the loader writes into.</p>
+  <p>This is separate from the encounter-trigger overlay swap above. This pair was taken either side of the loader function and shows the RAM it writes.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Range</th><th>Bytes changed</th><th>What it is</th></tr></thead>
     <tbody>
-      <tr><td><code>0x80124690..0x801503C4</code></td><td>~168 KB</td><td>Battle-bundle residency window. Pre-battle holds field-scene payload; post-battle holds battle-bundle data.</td></tr>
+      <tr><td><code>0x80124690..0x801503C4</code></td><td>~168 KB</td><td>Battle-bundle residency window. It contains field-scene data before the battle and battle-bundle data after.</td></tr>
       <tr><td><code>0x801CE808..0x801D3018</code></td><td>~16 KB</td><td>Battle-overlay scratch slice. Wholesale reset on entry.</td></tr>
       <tr><td><code>0x800836C8</code></td><td>4 B</td><td>Per-frame actor-tick fn-pointer slot. Pre-battle = <code>0x80024C50</code>; post-battle = <code>FUN_80021DF4</code>.</td></tr>
-      <tr><td><code>0x801FFCA0..0x801FFFFE</code></td><td>~600 B</td><td>CD I/O state slice; rewires while the battle bundle is paged in.</td></tr>
+      <tr><td><code>0x801FFCA0..0x801FFFFE</code></td><td>~600 B</td><td>CD I/O state slice; changes while the battle bundle is loaded.</td></tr>
     </tbody>
   </table>
   </div>
   <aside class="callout callout-warn">
     <p class="callout-title">What this pair cannot show</p>
-    <p>The pair is <strong>post-load</strong> by design - both save frames resolve to a state where the loader function has already returned.</p>
-    <p>The loader itself (which reads the art-record file (<a href="../formats/art-data.html">labelled <code>0x05C4</code> by outside sources</a>) and sibling Seru blobs and populates the battle bundle) lives in an overlay slice not visible in either snapshot; only a mid-execution capture between the field&rarr;battle mode flip and this residency state could pin it directly.</p>
+    <p>The pair is <strong>post-load</strong> by design: in both saves the loader function has already returned.</p>
+    <p>The loader itself (which reads the art-record file (<a href="../formats/art-data.html">labelled <code>0x05C4</code> by outside sources</a>) and sibling Seru blobs and populates the battle bundle) lives in an overlay slice not visible in either snapshot; only a mid-execution capture between the field→battle mode change and this state could show it directly.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="item-use-residency">
   <h2>What a mid-battle item use rewrites</h2>
-  <p>A mid-battle save pair (battle just initiated; party member about to use a Healing Leaf) pins the <strong>item-use sub-mode residency</strong> - which RAM the item-use path of a battle occupies and rewrites:</p>
+  <p>A mid-battle save pair (battle just initiated; party member about to use a Healing Leaf) shows the <strong>item-use sub-mode residency</strong>, which is the RAM that using an item in battle occupies and rewrites:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Address</th><th>Pre &rarr; Post</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td><code>_DAT_8007B8D0</code></td><td><code>0x8014BD30 &rarr; 0x800ABA4C</code></td><td>Field-pack base pointer flips. The item-use sub-mode reseats the active scene asset buffer.</td></tr>
+      <tr><td><code>_DAT_8007B8D0</code></td><td><code>0x8014BD30 &rarr; 0x800ABA4C</code></td><td>Field-pack base pointer changes. The item-use sub-mode switches the active scene asset buffer.</td></tr>
       <tr><td><code>0x801BA7DC..0x801BADEC</code></td><td>~660 B shift</td><td>Script-VM context block. The menu / item / target / commit pipeline rewrites the entire ctx region.</td></tr>
       <tr><td>Actor pool slots 0..4</td><td>per-frame motion deltas</td><td>3 party + 2 monsters (count-2 formation). Slots 5..7 stay zero across the pair.</td></tr>
     </tbody>
@@ -66,13 +66,13 @@
   </div>
   <aside class="callout callout-warn">
     <p class="callout-title">What this pair cannot show</p>
-    <p>The captured pair uses a <strong>Healing Leaf</strong> (consumable HP-restore), not a spell-learn item. It therefore pins the residency window of the item-use battle-event handler but says nothing about the spell-learn writer to the displayed-skills array at <code>+0x185</code> - that writer needs its own capture pair.</p>
+    <p>The captured pair uses a <strong>Healing Leaf</strong> (consumable HP-restore), not a spell-learn item. It therefore shows the residency window of the item-use battle-event handler, but not the spell-learn code that writes the displayed-skills array at <code>+0x185</code>. That would need its own capture pair.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="captured-stat-growth">
   <h2>What a magic-rank-up and a level-up change in the character record</h2>
-  <p>The <code>mednafen-state diff</code> toolkit over a magic-rank-up + character-level-up save triplet pins the per-byte footprint for Vahn (party slot 0).</p>
+  <p>The <code>mednafen-state diff</code> toolkit over a magic-rank-up + character-level-up save triplet shows which bytes change for Vahn (party slot 0).</p>
   <p>The deltas inside Vahn's character record at <code>0x80084708</code> (stride <code>0x414</code>):</p>
   <div class="table-wrap">
   <table class="data-table">

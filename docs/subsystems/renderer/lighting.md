@@ -233,8 +233,8 @@ prologue's per-node pull is a view-depth `IR0` ramp
 
 ## Vertex colours in `.glb` files
 
-An export is one more surface the packet colour has to survive. The three
-exporters (`legaia_actor_formats::monster_gltf` / `scene_gltf` / `character_gltf`)
+An exported model has to keep the packet colour too. The three exporters
+(`legaia_actor_formats::monster_gltf` / `scene_gltf` / `character_gltf`)
 carry it as a **`COLOR_0` vertex attribute** under the one convention in
 `legaia_actor_formats::gltf_color`:
 
@@ -254,9 +254,9 @@ carry it as a **`COLOR_0` vertex attribute** under the one convention in
   8-bit steps for textured prims.
 - **The accessors are float.** A faithful factor exceeds 1.0
   (`0xFF / 128 = 1.99` display, about 4.9 linear), which normalized integer
-  `COLOR_0` cannot express. The PSX clamps the *product* at 255, exactly
-  where an LDR renderer clamps its output, so an unclamped float is
-  equal-or-closer to the canvas than a pre-clamped one.
+  `COLOR_0` cannot express. The PSX clamps the *product* at 255, and an LDR
+  renderer clamps its output at the same point. An unclamped float is therefore
+  at least as close to the canvas as one clamped in advance.
 - **Materials declare `KHR_materials_unlit`** in `extensionsUsed`, never
   `extensionsRequired`, so a viewer's lights do not re-introduce a synthetic
   Lambert and non-supporting viewers fall back to the material's PBR fields.

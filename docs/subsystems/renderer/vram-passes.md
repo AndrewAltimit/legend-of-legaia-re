@@ -83,8 +83,9 @@ produce it from the shared emitters. See
 
 ### Field fog sheets (`FUN_8003F348`)
 
-The one draw list retail emits from inside the field render pass rather than
-from an actor. When the game mode is `3` and the script gate `_DAT_8007B854`
+Retail emits this draw list from inside the field render pass. All its other
+draw lists come from actors.
+When the game mode is `3` and the script gate `_DAT_8007B854`
 is set, `FUN_80026CE4` stages the four UV rows at `0x8007322C` into
 scratchpad `0x1F8002D0` and calls `FUN_8003F348`. It walks the 80-record fog
 pool at `_DAT_8007B7E0` and, per live record, ages, drifts, colours and emits
@@ -95,8 +96,8 @@ particle's depth, not a world-space quad
 The records come from the ambient emitter's spawner `FUN_801D629C`
 ([`field-ambient-fx.md`](../field-ambient-fx.md#the-fog-pool-spawner-records-render-pass)).
 
-The pass runs under the frame's own matrices, so a scripted shot takes the
-sheets with it. The port's step is per tick and the shot's glide per redraw, so
+The pass uses the frame's own matrices, so the sheets move with a scripted
+shot. The port's step is per tick and the shot's glide per redraw, so
 `BootSession::step_field_fog` projects through the shot the host last drew
 (`field_fog_shot`), one frame old, while a record owns the camera. A headless
 driver has no glide and keeps the follow frame.
@@ -111,27 +112,29 @@ exactly one of two sites (`0x80016688` when the game mode word `gp+0x524` is
 (`0x80026F24`). The pacer measures the VSyncs the frame took and stores
 them at `0x1F800393` (`0x80017068`, `0x80017164`), and each record's age
 advances by `rate * [0x1F800393]` (`0x8003F628..0x8003F648`), so a 30 Hz
-field frame ages the pool by two VSyncs' worth in one step. The pass draws
-no `rand()`: its only PRNG is `FUN_8003F838` over scratchpad `0x1F8002A8`,
-whose contribution the half-width keeps is always zero. The draws on the
-world `rand()` stream are the spawner's, in the emitter on the actor pass.
+field frame ages the pool by two VSyncs' worth in one step. The pass does not
+call `rand()`. Its only PRNG is `FUN_8003F838` over scratchpad `0x1F8002A8`,
+and what that adds to the half-width is always zero. The draws on the world
+`rand()` stream are made by the spawner, in the emitter on the actor pass.
 
 Port: `engine-field::fog_particles` is the pool and the pass's arithmetic,
 `World::fog_render_step` is the render pass's step, which both hosts call once
 per sim tick through `BootSession::step_field_fog` with the follow camera. One
-`World::tick` is one vsync, and only the tick the actor pass fires on banks a
-`dt` (the frame step); a tick between passes banks nothing, and the step then
-walks nothing and keeps the last pass's quads, as retail's screen keeps the last
-frame. A retail state films each record's age moving `rate * 2` on the pass
-vsync and holding on the one between, and a record the pass aged past its
+`World::tick` is one vsync, and a `dt` (the frame step) is added only on the
+tick the actor pass runs on. On a tick between passes the step does nothing and
+keeps the last pass's quads, just as retail's screen keeps the last frame.
+In a film from a retail state each record's age goes up by `rate * 2` on the
+pass vsync and does not change on the one between,
+and a record the pass aged past its
 fade-out is freed on the next pass, not on the vsync after. The quads join this pass through
 `screen_prim::fog_puff_prim`. The retail comparison's capture frame is the
 one frame that steps twice: it installs the retail state's records and
-re-runs the frame's step over them (`BootSession::seat_field_fog`), since a
-seat installed after the tick's step never reaches a quad. Each quad carries a scene depth and is
-depth-tested, so nearer geometry covers a sheet as retail's shared ordering
+re-runs the frame's step over them (`BootSession::seat_field_fog`), because
+records installed after the tick's step would not be drawn.
+Each quad has a scene depth and is depth-tested,
+so nearer geometry covers a sheet as retail's shared ordering
 table does: the particle's own `SZ` on the field, the bucket depth on the
-overworld, where ridges stand in front of the fog behind them.
+overworld, where ridges cover the fog behind them.
 
 A depth test covers a sheet with nearer opaque geometry, not with nearer
 semi-transparent geometry, which writes no depth. So a field sheet also
@@ -139,9 +142,9 @@ sorts among the scene's blended primitives at its `SZ` (`FogQuad::scene_key`,
 the drop shadows' route): a semi-transparent primitive linked nearer blends
 over it, as it does in retail's table. `conc3_ceremony_mist_monsters` shows
 it: the light shaft over the fountain (CLUT `0x7F84`, page `0x1F`, ABR `0`,
-bucket `151`) averages the sheets behind it (buckets `156..261`), and
-composited after the 3D pass every sheet stood over the shaft at full
-strength, a white haze retail lacks. The overworld
+bucket `151`) averages the sheets behind it (buckets `156..261`), and when the
+sheets were composited after the 3D pass, each one covered the shaft at full
+strength, a white haze that retail does not have. The overworld
 keeps its own bucket rule.
 
 ## The field-to-battle transition emitter

@@ -129,7 +129,7 @@ matrix: an unevenness the 320x240 vertex snap hides and a clean window does not.
 
 ## Camera-relative nodes: `FUN_8001CF50`
 
-A render node whose `+0x52` carries a bit of `0x780` is not drawn under the
+A render node whose `+0x52` has any bit of `0x780` set is not drawn with the
 camera matrix. The render dispatcher `FUN_8001ADA4` (`andi v0,v0,0x780` at
 `0x8001B374`, `jal` at `0x8001B3A0`) and the animated mesh renderer
 `FUN_8001B964` (`0x8001BA0C` / `0x8001BA24`) send such a node through
@@ -144,9 +144,9 @@ against the camera matrix at `0x1F8003C8`.
 | `0x80` | skip pitch |
 | `0x100` | skip yaw |
 | `0x200` | skip roll |
-| `0x400` | replace the rotation with the base matrix and `MVMVA` the node's position through it: the node is placed in view space, locked to the camera. Tested first (`0x8001CF7C`), so it wins over any skip bit |
+| `0x400` | replace the rotation with the base matrix and `MVMVA` the node's position through it: the node is placed in view space, locked to the camera. Tested first (`0x8001CF7C`), so it takes priority over any skip bit |
 
-What each arm leaves in the node's matrix slot (`0x1F8002D4`), from the
+What each case leaves in the node's matrix slot (`0x1F8002D4`), from the
 disassembly (`FUN_8005B3A8` is `MulMatrix2`, writing `a0 * a1` back into
 `a1`; `FUN_8005B4E8` scales the matrix by a vector):
 
@@ -169,11 +169,12 @@ Every stage that builds it keeps
 `4096 = 1.0` in a signed halfword. `ScaleMatrix` (`FUN_8005B4E8`) shifts each
 product down 12 and keeps its low halfword, so a lane past `8.0` wraps to its
 negative; `MulMatrix` (`FUN_8005B3A8`, an `MVMVA` with `lm = 0`) saturates it
-at `0x7FFF`. A `+0x72` past `0x7FFF` therefore turns the node inside out
-before the camera stage, and the skip arm's `* 6` wraps any lane past
-`0x1555` (`8 / 6`): Mule's arm 17 seats its spray at the TR z global `9830`
-(`2.4`), whose `14.4` lane draws as `-1.6`, a ninth of the plain product's
-size and point-reflected through the node. On the clear and `0x400` arms the
+at `0x7FFF`. A `+0x72` past `0x7FFF` therefore turns the node inside out before
+the camera stage, and the `* 6` of the skip case wraps any element past
+`0x1555` (`8 / 6`). For example, arm 17 of Mule's module places its spray at
+the TR z global `9830` (`2.4`). The product is `14.4`, which wraps to `-1.6`,
+so the spray draws at a ninth of the size and reflected through the node.
+In the clear and `0x400` cases the
 camera or base matrix's `MulMatrix` saturates a lane past `8.0` instead
 (`S_b * s` above `8` with the node's rotation lined up on an axis). The draw-kind-4
 arm falls into the same model draw (`case 4` runs its emitter and falls
@@ -200,7 +201,7 @@ records the words are `0x20`, `0x80`, `0x100`, `0x180`, `0x300`, `0x380`,
 (`crates/engine-scene-host/tests/move_ctrl52_census_disc.rs`). The lone `0x80` -
 pitch skipped, yaw and roll kept - is `urudre1` stager record 14's, past an
 ext `0x37` branch that jumps the record's first `HALT`, so a walk that stops
-at the first `HALT` misses it. It is live content: `urudre1` is Vahn's dream
+at the first `HALT` misses it. The game does use it: `urudre1` is Vahn's dream
 at Uru Mais, its walk-on band at tile `(97, 10)` starts cutscene record
 `P2[1]`, whose `34 30 05` installs stager record 6, whose op `0x25` spawns
 record 14 as a run of `0x4000` sprite-arm quads
@@ -216,8 +217,8 @@ own op `0x07` WORLD_SET, moved on by the part tick's motion block
 velocities). The retail camera-locked parts sit at `(0, -192, 1536)` in
 `cort_mystic_circle_mid_cast` (PROT 0938), `(0, 0, 256)` in
 `cort_evolved_ultra_charge_mid_cast` (0962) and on the `z = 2048` plane in
-`horn_summon_mid_cast` (0930), with `+0x2C` equal to `S_b` times each - never
-near the cast target.
+`horn_summon_mid_cast` (0930), with `+0x2C` equal to `S_b` times each. None of
+them is near the cast target.
 
 **The field decoration pass has its own copy of the skip arm**, keyed on the
 cell record's flags. In `FUN_801F7088`, `+0x12 & 0x380`
@@ -257,25 +258,27 @@ when zero), after the cell's world Y is set to the corner-average floor plus
 long and 32 in radius, placed at `y_off = -32` with a roll of `0x400` (cells
 `(91, 74)` and `(91, 79)` of the chest room) or a near-quarter roll and a
 yaw. The roll lays the jar on its side, so its radius is the lift, and the
-lowest vertex sits on the floor. A high camera with no contact shadow makes a
-jar lying against the wall read as hanging in the air. The port places them
+lowest vertex sits on the floor. Because the camera is high and there is no
+contact shadow, a jar lying against the wall can look as if it hangs in the
+air. The port places them
 from the same record, through the same `Rx * Ry * Rz` composition.
 
 ### Port
 
 Both hosts honour both forms.
 
-- *Move-VM parts.* Every part draw record carries the node's `+0x52` word as
+- *Move-VM parts.* Every part draw record has the node's `+0x52` word as
   `flags_52` (`SummonPartDraw`, `RibbonDraw`). Each host's part pass - the
   native window's `build_summon_and_move_fx_part_draws` /
   `build_field_fx_part_draws`, the play page's `build_battle_fx` /
   `build_field_fx` - composes the part with
   `render-kernels::gte::camera_relative_model_prefix` in place of its translation,
-  through the one placement kernel `gte::part_model_place`. The hosts cannot
-  branch around their view matrix, so the kernel expresses the retail result
-  under it: the skip arm is the basis `(6 / S_b) * R^T * P` (`P` from the
+  through the one placement kernel `gte::part_model_place`. The hosts always
+  apply their view matrix, so the kernel computes a matrix that gives the
+  retail result once the view matrix is applied:
+  the skip arm is the basis `(6 / S_b) * R^T * P` (`P` from the
   port `camera_view_rotation`), the `0x400` arm is `R^T` at the world point
-  the full camera maps onto the locked eye offset.
+  that the full camera maps to the locked eye offset.
 - *Battle Y.* The hosts' battle view-projection ends in the `scale(1,-1,1)`
   that cancels the per-model Y-flip, so a node at retail `+0x14 = p` is
   placed at `(x, -y, z)` on both the plain and the skip arm. Placed at `p`,
@@ -285,15 +288,14 @@ Both hosts honour both forms.
   `+0x24 / +0x26 / +0x28` with `FUN_80026988` (`0x8001B2A4..0x8001B2CC` in
   `FUN_8001ADA4`), `Rx * Ry * Rz` in retail's frame. Both hosts take it from
   `gte::part_rotation`, which conjugates it by the battle frame's flip
-  (`Rx(-x) * Ry(y) * Rz(-z)`) and hands the field frame the product as is.
-  A part turned about two axes (Gimard's fire tunnel in
-  `gimard_burning_attack`) drew at another angle under the yaw-first,
-  unflipped product the hosts used before.
-- *No prefix.* A part with no `0x780` bit gets none, and neither does any
-  part drawn through a host's own vantage (the debug orbits, the overworld
-  top view), where there is no retail rotation to undo.
+  (`Rx(-x) * Ry(y) * Rz(-z)`) and gives the field frame the product unchanged.
+  With a yaw-first, unflipped product, a part turned about two axes (Gimard's
+  fire tunnel in `gimard_burning_attack`) draws at the wrong angle.
+- **No prefix.* A part with no `0x780` bit does not get a prefix. Neither does
+  a part drawn from a host's own camera (the debug orbits, the overworld top
+  view), because there is no retail rotation to undo.
 - *Summons.* `engine-effects::summon` runs a camera-locked part through the
-  motion block and leaves its position to its program; its translation
+  motion block and lets the part's program set its position; its translation
   glide, which snaps a part to `origin + anim bank`, is kept for world-space
   parts only (`summon_camera_locked_retail_capture` pins the three states
   above). The Baka Fighter cameo is the same `0x400` shape written as its own
@@ -307,18 +309,18 @@ Both hosts honour both forms.
 Across the mednafen library every flagged part-tick
 node's `+0x2C` is the scratchpad camera matrix `0x1F8003C8` applied to
 `+0x14` on the skip arm, and `S_b * (+0x14)` under `0x400`. Two kinds of node
-fall outside, both timing: a part spawned this frame still holds its recycled
-slot's `+0x2C`, and in one state the camera moved between the node's update
-and the view build.
+do not match, both because of timing. A part spawned this frame still has the
+`+0x2C` of whatever used its slot before, and in one state the camera moved
+between the node's update and the view build.
 
-The frame half is the hit spark in `battle_melee_hit_spark`: twelve `0x380`
+The drawn frame was checked on the hit spark in `battle_melee_hit_spark`: twelve `0x380`
 parts, each one `±16` quad, under a camera yawed `2925`. Retail draws them as
 axis-aligned squares of `7` and `14` px for `+0x72` `0x800` and `0x1000` at
 depth about `3500` - the size the `0x6000` literal gives, where the `4x`
 battle base would give about `5` and `9`. Projecting each quad through the
 hosts' composition (`T(pos) * K * N` under the full camera, `H`, `OFX = 160`,
-`OFY = 114`) lands every corner on a packet in retail's primitive pool within
-1.5 px, as it does `opdeene`'s two camera-locked quads. Overworld parts are
+`OFY = 114`) puts every corner within 1.5 px of a packet in retail's primitive
+pool, and does the same for `opdeene`'s two camera-locked quads. Overworld parts are
 left out of the packet compare, because the curvature table bends their `SY`
 after projection. Test `engine-ui/tests/camera_relative_retail_oracle.rs`
 (save-library gated).
