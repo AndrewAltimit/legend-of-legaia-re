@@ -21,8 +21,9 @@ the animation of a still from the recording. This check copies none of them.
 ## The two kinds of entry
 
 A **state** is a field state of the save library. The port loads the state's game data, enters the
-scene and is compared at the point the state was saved. A placement that a finished cutscene moved
-differs here, because the port has not played that cutscene; the baseline holds those rows.
+scene at the position the original entered it at (`0x80073EF4`), and is compared at the point the
+state was saved. The entry position matters because a scene can test it: `balden2`'s `P1[0]` retires
+the chests of whichever half of the map the player did not come in by.
 
 A **cast** is a scene entered fresh on both sides. The library holds most scenes on one story only, so
 the retail side is made by [`autorun_scene_cast_sweep.lua`](../../scripts/pcsx-redux/autorun_scene_cast_sweep.lua):
@@ -45,6 +46,34 @@ distinct story of the library and keeps one entry for each different result. It 
 at a time, each system flag that the scene's records test, which reaches story beats nobody saved on;
 `story^0380` is a story with flag `0x380` turned over.
 
+## Events the player has already played
+
+A cutscene that ended before the state was saved leaves the people it moved where it put them, and
+the port has not played it. For each placement that differs, the port therefore plays the finished
+events that name it, one at a time, each in a fresh copy of the scene:
+
+1. The candidates are the partition-2 records that name the placement and whose one-shot flags the
+   save holds. Those flags are lowered first, so the record runs as it did the first time.
+2. The record runs to its end, with its text boxes paged by Cross.
+3. The placement counts as the same when every compared part then equals the original's.
+
+The summary line counts these placements ("where a finished event left them"), and `rows.json` names
+the record for each. The check also covers the port's own playing of those events.
+
+A placement still differs when its event cannot be found this way: the event raises no flag, its flag
+has been cleared since, or two events each changed a part of it.
+
+## Scenes with a script running
+
+When a script is running in the saved state, the port runs until its own script is at the same
+instruction. A walk or a turn beside it can still be on another vsync of the same game frame. The
+port's cast is kept for four vsyncs either side, the longest field frame, and a placement is the same
+when it equals one of those or lies on the step between two of them. A larger distance is a
+difference.
+
+A placement that a script keeps turned to a walker is compared with the direction of the walker on
+its own side, since the walker's path is random (`geremi` 53 watches 55).
+
 ## What is compared
 
 | Part | Compared |
@@ -60,9 +89,26 @@ at a time, each system flag that the scene's records test, which reaches story b
 Values are compared exactly. A placement that its own motion stream walks is not compared on position,
 heading or animation, because those follow the random sequence; the [NPC talks](walk-film.md#npc-talks)
 and the walk films cover it. A placement parked off the map is compared on its park position only, and
-not at all when a motion stream carries it, because it drifts along its park row. A hidden one is not
+not at all when a motion stream carries it, because it drifts around its park tile. A placement that
+only one side has is reported as `absent`. A hidden one is not
 compared on its tint. The draw-order bit is compared on a drawn placement whose
 height a script holds: on the others the game's own tick rewrites it.
 
 The animation phase is not compared. The game draws a random phase for each placement as it spawns,
 and a cast's random sequence is its own.
+
+## Differences that remain
+
+| Entry | Placements | Cause |
+|---|---|---|
+| `bylon_mist_*` | 65 | Seated by flag `0x2A7` (`P1[30]`), which a later record clears |
+| `conc3_mist_night_free`, `_displayed` | 38, 64 | An event with no flag of its own |
+| `garmel_zeto_defeat_pre_line` | 29 | `P2[12]` drops its shadow, ahead of the running `P2[14]` |
+| `koin3_disco_king_points_box_displayed` | 49, 75 | Moved by `P2[5]`, which raises no flag |
+| `kor5_p2_5_pre_raise` | 9 to 13 | Turned by `P2[4]`, ahead of the running `P2[5]` |
+| `nilboa_*`, `nivora_cutscene_delilas_intro` | 39, 40, 49, 50 | Several events, one of them on a flag cleared since (`0x00D`) |
+| `conc2_room_116_68`, `urudre2_room_116_68` | 41, 33 | A mirror image (`4C 86`) that holds the pose it had before the recorder moved the player |
+| `credits_edson_*` | 8 | One heading unit, turning to a walker |
+| cast `izumi` | 11 | Four heading units, turning to the walking player |
+| cast `korout^0017` | 9, 10 | The original starts the record 17 vsyncs later in the entry |
+| cast `geremi^01c7` | 33, 60 | Two entry events at once, which no played story opens together |

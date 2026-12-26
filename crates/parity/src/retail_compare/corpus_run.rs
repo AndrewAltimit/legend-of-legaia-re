@@ -487,7 +487,7 @@ pub(super) fn run_one(
             return report;
         }
     };
-    super::npc_census::write(&entry.label, &retail, &engine);
+    super::npc_census::write(opts.extracted, &entry.label, &retail, &engine);
     // The rewound seat on the composer's own floor under the walk.
     retail.reseat_walk_rewind_on_floors(engine.walk_floors, engine.walk_older_step);
     let mut panel: Option<f64> = None;
@@ -990,7 +990,7 @@ pub(super) fn menu_image(
 }
 
 /// A scene's decompressed MAN, for the seeds that read its scripts.
-fn scene_man(extracted: &Path, scene: &str) -> Option<Vec<u8>> {
+pub(super) fn scene_man(extracted: &Path, scene: &str) -> Option<Vec<u8>> {
     let index = legaia_engine_scene::scene::ProtIndex::open_extracted(extracted).ok()?;
     let scene = legaia_engine_scene::scene::Scene::load(&index, scene).ok()?;
     scene.field_man_payload(&index).ok().flatten()

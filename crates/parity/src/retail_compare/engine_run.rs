@@ -51,6 +51,8 @@ pub struct EngineObs {
     pub npc_seated_facings: BTreeMap<u16, (i16, i16, i16)>,
     /// Every placement with the words the NPC census compares.
     pub npc_rows: Vec<super::npc_census::NpcRow>,
+    /// The same on the vsyncs around the one a running script was met on.
+    pub npc_around: super::npc_census::Around,
 }
 
 /// Records which track the field VM starts.
@@ -790,6 +792,11 @@ fn seed_and_settle_cut(
         .entry_flags
         .is_some()
         .then_some(super::npc_census::CAST_STAND_TICKS);
+    // The census reads what the entry script did with the scene, and a scene
+    // may test the player's box there ([`super::npc_census::run_entry`]).
+    if stand.is_none() && super::npc_census::enabled() {
+        super::npc_census::run_entry(&mut session, retail, &mut director)?;
+    }
     // Nothing but the scene's own scripts has moved a cast's player, so it
     // stands where the scene was entered and they move it again; the trigger
     // under the arrival has fired by the save, and fires here. A film that
@@ -875,7 +882,11 @@ fn seed_and_settle_cut(
     session.host.world.npcs.ambient_rng_detour = retail.rand_seed.map(|s| s ^ 0x5A5A_5A5A);
     let mut kept_word: Option<(u16, u16)> = None;
     let mut seated_emitters: Vec<usize> = Vec::new();
+    let mut npc_around = super::npc_census::Around::default();
     for t in 1..=deadline {
+        if gate.is_some() {
+            npc_around.before(&session);
+        }
         if let Some(g) = &gate {
             let pad = g.advance_pad(&session.host.world, t);
             session.host.world.input.set_pad(pad);
@@ -1152,6 +1163,10 @@ fn seed_and_settle_cut(
     }
     let mut obs = sample_engine(&mut session, retail, &director, menu_subscreen);
     obs.script = script;
+    if met_at.is_some() {
+        npc_around.after(&mut session, &mut director)?;
+        obs.npc_around = npc_around;
+    }
     Ok(obs)
 }
 
@@ -1357,6 +1372,7 @@ pub(super) fn sample_engine(
         npc_facings,
         npc_seated_facings,
         npc_rows,
+        npc_around: Default::default(),
     }
 }
 
