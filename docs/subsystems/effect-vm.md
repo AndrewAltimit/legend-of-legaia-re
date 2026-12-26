@@ -1,17 +1,11 @@
 # Effect VM (battle effect cluster)
 
 The effect VM is the runtime behind battle-spawned 2D effects: hit sparks,
-dust, flame puffs, spell and item flashes. An effect is spawned by id at an
-actor's position; a fixed pool then releases its child sprites on a timed
-cadence, animates and moves each one, and draws it as a blended camera-facing
-quad. It lives in the battle overlay (PROT 0898) and reads its scripts from
+dust, flame puffs, spell and item flashes. An effect is spawned by id at an actor's position. It then creates its child sprites one after another from a fixed pool, animates and moves each one, and draws it as a blended camera-facing quad. It lives in the battle overlay (PROT 0898) and reads its scripts from
 `efect.dat`.
 
-It is not a bytecode VM. It is the one member of
-[the runtime VM family](move-vm.md#the-runtime-vm-family) with no opcode table:
-the per-slot "state" bytes are wait counters, and the lifecycle is a pair of
-countdown-driven cursor walks inlined through 600+ instructions of the walker.
-It is called a VM for symmetry with its four siblings.
+It is the one member of
+[the runtime VM family](move-vm.md#the-runtime-vm-family) that has no bytecode and no opcode table. The per-slot "state" bytes are wait counters, and the 600+ instructions of the walker step two lists by countdown. It is called a VM only because its four siblings are.
 
 This page also covers the effect geometry that does *not* come from the pool:
 the three procedural emitters behind the render dispatcher's draw kind 4
@@ -43,52 +37,35 @@ Spawn ids `4` and `0x13` make a side call to the move-VM part spawner
 `0x80050ED4` (descriptor `0x801F5D90` / `0x801F5CF8`) and then take the
 ordinary spawn path.
 
-Both entries return at once unless the pool-ready byte is set and the
-battle-end byte `DAT_8007BD71` holds `0xFF`: once a wipe or the escape
-teardown stores `0xFE` there, a spawn takes no slot and the walker runs
-neither pass, so no child moves or draws again (`World::tick_effects`,
+Both entries return at once unless the pool-ready byte is set and the battle-end byte `DAT_8007BD71` is `0xFF`. A wipe or the escape teardown stores `0xFE` there. From then on a spawn takes no slot and the walker runs neither pass, so no child moves or is drawn again (`World::tick_effects`,
 `World::active_effect_sprites` and the spawn seat test `battle.end`).
 
 Spawns take their slots in node order. The effect-script walk runs inside each actor's anim
 tick, and a commit in that tick walks the new clip's first frame at once
 (`0x80047BC4..0x80047C38`), before the next seat's tick. A struck member's dust (effect `7`,
-seat `0`) therefore spawns ahead of its attacker's (`5`) on the same pass, and the walker deals
-the first mirror `rand()` to it. The port re-walks commits after the whole anim pass, then
-orders the pass's spawns by seat (`World::tick_battle_anim_pass`); in queue order the two puffs
-wore each other's mirror. Grade `disassembly` + `capture` (`map03_heavy_grude_strike`'s
+seat `0`) therefore spawns before its attacker's (`5`) in the same frame, and the walker uses the first mirror `rand()` for it. The port re-walks commits after the whole anim pass, then
+orders the pass's spawns by seat (`World::tick_battle_anim_pass`); in queue order the two puffs had each other's mirror bits. Grade `disassembly` + `capture` (`map03_heavy_grude_strike`'s
 `--rand-callers` recording with `LEGAIA_FX_SPAWNS=1`).
 
 The randomised offsets are stored in the script. For an effect
 whose pack1 flags carry bit 0, the spawn draws two `rand()` per record and
 writes `rand % (2 * spread) - spread` back into each record's `+2` / `+6`
 legs in the resident `efect.dat` buffer (`0x801DFF64..0x801E0028`). Every
-master of that id reads its records from that one buffer, so a second spawn
-re-deals the legs of a first one still releasing children. The port keeps the
+master of that id reads its records from that one buffer, so a second spawn changes the legs of a first one that is still creating children. The port keeps the
 legs per effect id (`Pool::scribbled_legs`), dropped with the pool at battle
 teardown as the buffer is reloaded.
 
 <a id="a-spawn-ahead-of-the-walk"></a>
 
-**A spawn ahead of the walk.** A cast module's part calls the spawn API from its
-move-VM step, in the tick pass, and the draw tick's walker
-(`jal 0x801E0080` at `0x80048128`) runs behind it. The walker takes one sweep per
-vsync of the pass over every master, so a spawn made ahead of it decides three
-things for the masters already running:
+**A spawn from a cast module.** A cast module's part calls the spawn API from its move-VM step, in the tick pass. The draw tick's walker (`jal 0x801E0080` at `0x80048128`) runs after it, one sweep per vsync of the pass over every master. The spawn therefore affects the masters that are already running:
 
-- an older master of the same id seeds its next child on the legs the spawn has
-  just written;
+- an older master of the same id creates its next child with the legs the spawn has just written;
 - both masters' children take slots and mirror words sweep by sweep, in master
   order;
-- neither finds the slots the walk goes on to free, which settles what a full
-  pool drops.
+- neither can use a slot that the walk frees later, which decides what is dropped when the pool is full.
 
-The port's part tick runs after the walker. It therefore keeps the slots the walk
-opened on, and a late spawn stands the pool back on them, seats, and runs the
-walk again (`Pool::rewind_walk`, `Pool::rewalk`). The mirror words the walk had
-drawn are dealt again in the order the new walk asks for them, so an older
-master's child can trade its flip with the new master's. A second spawn of the
-same frame joins the same walk, on a pool that was empty as on a running one:
-the paired puffs of the `0x8D` film take their words sweep by sweep across both. Spoon's healing sparkles (PROT 0919, effects
+The port's part tick runs after the walker. It therefore saves the slots the walk began with. A late spawn puts the pool back to them, creates the master and runs the walk again (`Pool::rewind_walk`, `Pool::rewalk`). The mirror words the walk had drawn are handed out again in the new walk's order, so an older master's child can swap its flip with the new master's. A second spawn of the
+same frame joins the same walk, whether or not the pool was empty: the paired puffs of the `0x8D` film take their words sweep by sweep across both. Spoon's healing sparkles (PROT 0919, effects
 from a looping record) and Stone Circle's dust both show it. Their films read
 `exact` `1.0000` and `.9998` on retail's steps and words, against `.9992` and
 `.9984` with the spawn's master walked alone. Grade `disassembly` + `capture`.
@@ -190,13 +167,11 @@ and forces `wait = 8` to exit the loop.
 - `wait` zero: loop { advance one anim frame (`anim_cursor += 6`, `frame_cursor += 1`, `wait` = new frame's delay `<< 3`; reaching `frame_count` retires the slot), then one motion step } while the new wait is zero.
 
 A motion step is `pos += vel * frame.speed * pool_scale_0 * 8 >> 15` per axis.
-With the retail init scalar `0x1000` at pool `+0` this reduces exactly to
+With the retail init scalar `0x1000` at pool `+0` this is the same as
 `pos += vel * frame.speed`.
 
 **Retirement overrun.** Retiring zeroes both the active flag and the wait, but
-the frame-advance loop tests only the wait. Retail therefore keeps consuming
-6-byte strides past the batch end **on the already-retired slot** until it
-meets a non-zero byte in the delay position. The extra reads and motion steps
+the frame-advance loop tests only the wait. Retail therefore keeps reading 6-byte records past the batch end **on the already-retired slot** until it finds a non-zero byte in the delay position. The extra reads and motion steps
 touch only the dead slot (the next seed rewrites every field), so
 `Pool::tick_retail` breaks at retirement instead.
 
@@ -210,11 +185,10 @@ packet, tag `0x09000000`, prim code `0x2E`):
 - **UV corners.** Base / extent from the 8-byte atlas entry, corner order swapped per the child's mirror bits.
 - **Atlas fields.** `+4` is the CLUT (u16) and `+6` the tpage (byte): the emit at `~0x801E0980` writes `atlas[4..5]` into the primitive's CLUT field and `atlas[6]` into its tpage field. `0x7680` in that slot is a CLUT - CBA framebuffer `(0,474)`, an effect-CLUT row - not a tpage naming page `(0,0)` at 8bpp. A melee hit-spark capture confirms it: no prim samples page `(0,0)`, and the spark's quads sample the loaded effect pages.
 
-The scale is pool state, not per-effect: two player Seru modules store it.
+The scale belongs to the pool, so it applies to all effects at once. Two player Seru modules change it.
 Viguro's arm 0 sets `0x600` (`0x801F6BC4..0x801F6BCC`) and Theeder's `0x400`
 (`0x801F6C28..0x801F6C34`), Theeder's arm-12 hits `0x800`
-(`0x801F7DC8..0x801F7DD4`), and both `0xFF` arms restore `0xA00`, so the sparks
-their creatures shed draw smaller than a melee hit's. Port:
+(`0x801F7DC8..0x801F7DD4`), and both `0xFF` arms restore `0xA00`, so the sparks their creatures give off are drawn smaller than those of a melee hit. Port:
 `cast_module_ticks::effect_sprite_scale_store` onto `Pool::head`; the battle
 teardown re-inits the pool as the battle load does.
 
@@ -222,15 +196,13 @@ teardown re-inits the pool as the battle load does.
 
 <a id="blending-comes-from-the-prim-code"></a>
 
-`0x2E` is GP0 `0x20 | quad | textured | semi-transparent`, so every effect
-child blends, whatever page it names. The page's own ABR bits then choose how.
+`0x2E` is GP0 `0x20 | quad | textured | semi-transparent`, so every effect child is blended. The page's ABR bits select the blend.
 The `efect.dat` inline atlas's two entries name pages `0x25` (`(320,0)`, ABR
 `1` = `B + F`) and `0x66` (`(384,0)`, ABR `3` = `B + 0.25F`), both against
 CLUT rows 474 / 475 of the flame atlas.
 
 The atlas stores its page in a single byte, so a port that pushes the page
-verbatim into a TSB word never sets its prim-ABE bit and the whole effect
-system rasterises opaque. Flame CLUT row 474 is a fire ramp whose hot end
+verbatim into a TSB word never sets its prim-ABE bit, and every effect is drawn opaque. Flame CLUT row 474 is a fire ramp whose hot end
 (`0xC73F` = `(248, 200, 136)`) is a pale tan: additive, a glow over a dark
 arena; opaque, solid tan blobs with a puff silhouette (index `0` is `0x0000`
 and discards either way).
@@ -264,9 +236,7 @@ passes its `fx_scale` into `effect_sprite_corners`.
 
 The pool integrates in raw PSX units, **Y down**: a spark climbing off the
 floor runs negative. The battle view-projection both hosts share
-(`battle_cam_script::battle_vp`) carries a trailing `scale(1, -1, 1)` that
-cancels the per-model Y-flip every mesh draw carries, so it consumes Y-up
-input. A billboard has no model matrix, so its centre is flipped before the
+(`battle_cam_script::battle_vp`) ends with a `scale(1, -1, 1)` that cancels the Y-flip in every mesh's model matrix, so it expects Y-up input. A billboard has no model matrix, so its centre is flipped before the
 corners are built (`effect_billboard::battle_billboard_centre`, called by both
 hosts). Without it, a spark rising past an actor's head projects the same
 height below its feet; dust at `y = 0` reads the same either way. The field
@@ -323,30 +293,24 @@ frame (`World::tick` calls it on the retail-frame sub-clock), and
 `World::active_effect_sprites` maps `child_billboards` one-for-one. This
 walker is the engine's only per-frame effect path.
 
-A script spawn is stepped on the frame it fires. Retail's spawn and walk
-share a frame in that order: the per-actor anim tick `FUN_80047430` steps the
+A script spawn is stepped in the frame in which it is made. Retail spawns first and runs the walker later in the same frame: the per-actor anim tick `FUN_80047430` steps the
 action effect script `FUN_801DEA50` (`jal` at `0x800478B8` / `0x80047C08`),
 whose direct arm spawns through `FUN_801DFDF0`, and the walker runs afterwards
 from the draw tick `FUN_800480D8` (`jal 0x801E0080` at `0x80048128`), which
 the render dispatcher `FUN_8001ADA4` reaches after the tick pass (`jal` at
 `0x8001AEF4`). The engine walks the pool inside `World::tick` and routes the
 queued script and homing spawns in the frame tail, after it, so
-`World::route_battle_effect_spawns` gives each direct spawn the sweeps this
-frame's walker gave the rest (`Pool::catch_up_master`: that master and the
-children it seeds, nothing else). Without it the master's first batch landed
+`World::route_battle_effect_spawns` gives each direct spawn the sweeps that it missed in this frame (`Pool::catch_up_master`, which updates only that master and the children it creates). Without it the master's first batch landed
 a sweep late; Tail Fire's ground ring on `battle_gimard_tail_fire_a` read
 cursor `8` / wait `8` against retail's `12` / `8`, and reads `8` / `0` with
 it. The pass that remains is Vahn's reaction clip itself, `100` sixteenths
 on the engine's frame against retail's `104`.
 
-On the battle's frame cadence the spawn comes before the walker. The spawn itself draws: `FUN_801DFDF0` rewrites each record's two planar legs with
-`rand() % (2 spread) - spread` when the script's flag bit 0 is up, two draws a
-record, before the walker seeds any child. A `--fx-spawns` recording of Jewel
+On the battle's frame cadence the spawn comes before the walker. The spawn also takes random values: `FUN_801DFDF0` rewrites each record's two planar legs with
+`rand() % (2 spread) - spread` when the script's flag bit 0 is set, two draws per record, before the walker creates any child. A `--fx-spawns` recording of Jewel
 Beam's landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw into
 its frame and takes the next `32` words for its sixteen legs; the walker's
-mirror draws and the burning body's puffs follow. Seated in the frame tail, the
-legs drew after both and took other words, so every ground puff landed
-elsewhere. `World::tick_battle_anim_pass` seats the masters the anim tick
+mirror draws and the burning body's puffs follow. When the port spawned in the frame tail, the legs were drawn after both and took other words, so every ground puff appeared in a different place. `World::tick_battle_anim_pass` seats the masters the anim tick
 queued just before it runs the walker, which then sweeps them in slot order with
 the rest, and the frame-tail routing keeps only what the draw queues after it
 (and the per-vsync cadence, which has no anim pass). Against that recording the
@@ -355,14 +319,10 @@ against `.981`. Grade `capture`.
 
 The same order holds the Tornado Flame film's burning puffs. A `--watch 0x80009010`
 recording reads, a pass, the puffs' eight draws (`ra` `0x8004A634..0x8004A744`),
-the frame driver's one and the walker's two or four (`0x801E01D4`); caught up in
-the frame tail, a master's child seat drew behind the next pass's puffs, so every
-second pass's puffs took other words and shed from other limbs of the burning
-Zenoir. Seated ahead of the walker, `garmel_vahn_tornado_flame_open` reads `.968`
+the frame driver's one and the walker's two or four (`0x801E01D4`); when the port caught the master up in the frame tail, its child was created after the next pass's puffs, so on every second pass the puffs took other words and came from different limbs of the burning Zenoir. With the spawn before the walker, `garmel_vahn_tornado_flame_open` reads `.968`
 to `.983`. Grade `capture`.
 
-The burst-trigger ids `4` / `0x13` are seated there too, and their burst runs behind every
-spawn of the pass and ahead of the walker. The spawn seats a move-VM trigger whose program
+The burst-trigger ids `4` / `0x13` are spawned there too, and their burst runs after every spawn of the pass and before the walker. The spawn seats a move-VM trigger whose program
 opens on `WAIT_SET 0`, so the seat's own run stops there and the burst op `0x17`
 (`FUN_801F30C4`) comes on the trigger's tick, after the bodies' anim ticks have walked their
 scripts out. A `--fx-spawns` recording of `battle_map03_scale_lizard_strike` seats the trigger
@@ -371,12 +331,8 @@ burst's `36` (`ra` `0x801F3154..0x801F34F0`); the walker's mirrors follow. If th
 `World::seat_queued_pool_spawns_ahead_of_walker`. Grade `disassembly` (the trigger's program) +
 `capture`.
 
-`jou_viguro_v3_thunder_burst` reads `.989` to `.944` under the seat, and not
-through the draw: the census counts are the same pass for pass, but the walker's
-price on the pass that seats Viguro's charge (`d_walker`) falls from `94653` to
-`67977` cycles, the frame prices `498` for `511`, and the next frame runs step `2`
-where retail's runs `3`, which holds `0x2B` four ticks longer. That is the frame
-cost model's walker term on the new seat ([the step law](../tooling/cast-sequence-oracle.md#the-step-agreement-table)), not the pool order.
+`jou_viguro_v3_thunder_burst` falls from `.989` to `.944` with this order. The draw counts are correct on every pass, and the difference comes from the estimated frame cost: the walker's cost on the pass that spawns Viguro's charge (`d_walker`) falls from `94653` to
+`67977` cycles, the frame costs `498` where it cost `511`, and the next frame runs at step `2` where retail's runs at `3`, so state `0x2B` lasts four ticks longer. That comes from the frame cost model's walker term with the new spawn order ([the step law](../tooling/cast-sequence-oracle.md#the-step-agreement-table)), not the pool order.
 
 A summon part's stager spawn is the same case. PROT 0919's arm 1 spawns
 effect `0x14` inside the calling part's move-VM step (`FUN_801F8578`), in the
@@ -400,8 +356,7 @@ walker's draws came off the stream ahead of the pass, two to four words a pass o
 retail's in Viguro's arm 12 and Ozma's arms 18..25. A spawn the module tick makes
 (Earthquake's rock puff) is then walked in its own frame with no catch-up.
 
-Two deliberate port-side deltas, both invisible to retail behaviour: the
-retirement overrun is cut at retirement, and `master.field_14` (a retail dead
+Two deliberate differences in the port have no visible effect: the read past the end at retirement is skipped, and `master.field_14` (a retail dead
 lane) is bumped once per call per active master as an age counter for
 age-based render fades.
 
@@ -447,8 +402,7 @@ the same condition ([`tooling/host-drift.md`](../tooling/host-drift.md)).
 On `play-window --scene town01 --battle 4`, differencing two otherwise
 identical frames with the billboard draw suppressed shows a real in-frame
 delta (up to ~53 per channel, mean ~10 over the puff): spawn, projection,
-texel residency and the blend pass all work. It still does not look like much,
-for two data reasons:
+texel residency and the blend pass all work. It is still barely visible, for two reasons in the data:
 
 - Every effect the Rim Elm spar fires (`0x01`, `0x05`, `0x06`) resolves through pack0 anim batch `1` to atlas page **`0x66`** = `(384, 0)`, whose texpage bits carry **ABR 3 = `B + 0.25*F`**, under CLUT `0x76C0` = row 475 palette 0, a dark warm-grey ramp topping out at `(184, 144, 112)`. A quarter of a dark grey ramp over a bright tan floor is a few percent.
 - The bright effects are on the other pages. `0x25` = `(320, 0)` and `0x27` = `(448, 0)` are **ABR 1 = `B + F`**, the pages a retail melee-hit-spark capture draws from. They belong to other effect ids (`0x04`, `0x0B..0x0E`, `0x10..0x14`, `0x16`, `0x17`, `0x1C..0x1E`), which the spar's clips never request.
@@ -465,8 +419,7 @@ Native diagnostics:
 
 <a id="battle-effects-die-with-the-battle"></a>
 
-Retail never tears an effect down one by one at a battle's end; it drops the
-whole actor pool. The mode initialiser `FUN_8001DCF8` calls the per-stage init
+At the end of a battle, retail drops the whole actor pool at once. It does not end effects one by one. The mode initialiser `FUN_8001DCF8` calls the per-stage init
 `FUN_8001E1B4` (`jal` at `0x8001E020`) on every mode switch. That init
 re-seeds the 143-slot actor free stack (`FUN_800203EC` at `0x8001E324`) and
 re-pops the seven actor-list sentinels (`FUN_80020424` x7,
@@ -479,8 +432,7 @@ the battle loader re-initialises it on the way in (`FUN_801DE914`, stage
 `0xE`).
 
 The port's `World` outlives every mode switch, and both play hosts draw the
-pool's billboards and the move-VM scene-graphs with no mode test, so it drops
-the same state by name:
+pool's billboards and the move-VM scene-graphs with no mode test, so it has to remove the same state explicitly:
 
 - `World::teardown_battle_effects` runs at battle entry, at battle exit (`World::finish_battle`, or `World::resolve_game_over_hold` when a wipe holds the frozen frame) and at every scene load (`SceneHost::load_scene`).
 - It resets the `efect.dat` pool and every battle-scoped member of `World::casting`: the summon / cast-module, move-FX and effect-script scene-graphs, the streak block and its trail texpage, the cast band's pending requests and stager. Only the installed cast-effect data pool is kept.
@@ -539,8 +491,7 @@ model selection is the move / art-VM path, `World::spawn_move_fx`.
 
 <a id="the-three-render-mode-4-emitters-and-which-one-the-disc-uses"></a>
 
-The pool's quads are not the only primitive path an effect actor can take. The
-per-actor render dispatcher `FUN_8001ADA4` switches on `actor[+0x56]` (loaded
+Effects can also be drawn as actors, outside the pool. The per-actor render dispatcher `FUN_8001ADA4` switches on `actor[+0x56]` (loaded
 at `0x8001AE60`), and its case `4` - multi-target - picks one of three
 emitters off the separate flag halfword `actor[+0x9E]`:
 
@@ -598,7 +549,7 @@ The dispatcher hands the emitter `src = actor + 0x9C`, so the emitter's
 Operand detail:
 [move-vm.md](move-vm.md#draw-kind-4-setup-ops-0x13-0x23-0x42).
 
-**All three arms carry shipped content.**
+**The game uses all three arms.**
 
 - Op `0x42` appears five times in the disc's move programs, all in slot-B cast / summon images (PROT 0923, 0934 twice, 0957, 0964), and nowhere in the PROT 0898 move-FX prototypes or the field stager records.
 - The 97 catalogued battle states hold 188 render-mode-4 nodes: 128 on the default emitter, 60 on the `0x4000` sprite arm, no live ribbon.
@@ -612,7 +563,7 @@ and field FX frames.
 
 ### The ribbon's draw
 
-The emitter draws nothing itself. It writes a **Legaia TMD object** into a
+The emitter does not draw. It writes a **Legaia TMD object** into a
 scratch buffer (`*(0x8007B85C) + 0x5DC00`):
 
 - the object header at `out + 0xC` (vertex top `out + 0x28`, `(steps + 2) * 6` vertices, no normals, then the primitive block of `steps * 6` primitives);
@@ -683,10 +634,10 @@ five bits instead, and the storm sky stood about two thirds as bright as retail'
 in blocky bands. The sprite arm tags its Gouraud packets (`TSB_GOURAUD_BIT`) so
 the shader dithers them.
 
-**The scale is seated by the spawn, not the record.** `FUN_80021B04` stores
+**The spawn call sets the scale.** `FUN_80021B04` stores
 its fourth argument at `+0x72` (`sh s4,0x72(s0)` at `0x80021DAC`) before the
 part's first move-VM run, and the pool wrapper `FUN_80050ED4` forwards its own
-`$a3` unchanged. Nearly every seater passes `0x1000`: the battle stagers of
+`$a3` unchanged. Nearly every caller passes `0x1000`: the battle stagers of
 the slot-B band (`0903..0966`) and PROT 0898's effect-prototype spawns load
 `li a3,0x1000`, as do the two ambient seaters. A few calls pass another
 immediate (`0x400`, `0x800`, `0x2000`) or forward a parent's `+0x72`. The
@@ -731,7 +682,7 @@ shift). From `src`:
 | `+0x1C` / `+0x1E` | inner / outer height |
 | `+0x20` / `+0x22` | two in-plane scales (`0x1000` = 1) |
 
-**The mode word splits three ways.**
+**The mode word has three fields.**
 
 - `mode & 3` is the **plane**: which vertex component each of the builder's three axes lands in. `0` XY-Z, `1` XZ-Y, `2` ZY-X, `3` ZX-Y (`0x800283D8..0x800284A0`). Mode `1` lays a ring on the ground.
 - `(mode >> 3) & 0xF` is the **shape**, through the jump table at `0x80010BC0` (shapes `0 / 4 / 5 / 6 / 7` share one setup arm, `1 / 3` another, `2` a third). A shape `>= 8` skips the table and reads stack slots no path wrote.
@@ -794,15 +745,14 @@ to the scratch blocks the save library captured:
 ## Battle effect parts morph through `vdf.dat`
 
 The effect-script **table form** (`0x801F6324` prototypes,
-`World::spawn_action_table_effect`) stages move-VM parts like any other
-scene-graph. Four things decide how they show:
+`World::spawn_action_table_effect`) creates move-VM parts like any other scene-graph. These rules decide how they are drawn:
 
-- **Wait timers drain at retail's per-frame rate.** `FUN_80021DF4` subtracts `DAT_1F800393 * DAT_1F80037D` from `+0x54` per frame, so `WAIT_SET v` holds `v` frames. The table-form scenes tick their waits with that channel delta, not the `0x400` scene-graph step the summon scenes use (under which a `0x4F`-frame hold lasts three ticks).
+- **Wait timers count display frames.** `FUN_80021DF4` subtracts `DAT_1F800393 * DAT_1F80037D` from `+0x54` per frame, so `WAIT_SET v` holds `v` frames. The table-form scenes tick their waits with that channel delta, not the `0x400` scene-graph step the summon scenes use (under which a `0x4F`-frame hold lasts three ticks).
 - **In battle the part tick is the battle pass's.** `FUN_80021DF4` is a list-1 node of the same main-loop pass as the battle frame driver, so it runs once a battle frame and every rate it integrates (the wait drain, the mode-`2`/`6` channels, the envelope tail `FUN_80020740`'s `+0xB8 * DAT_1F800393`) is scaled by that frame's step. A part seated on a pass takes its first tick on the same pass ([`SummonScene::seat_run`](../../crates/engine-effects/src/summon/scene.rs)).
   On retail's battle cadence the engine ticks the table-form scenes on the first tick of each battle frame with the frame step and holds them between (`World::action_fx_pass_vsyncs`); a once-a-vsync tick reaches the same totals at another phase, which moves where a step-`3` frame's thresholds fall - `battle_melee_hit_spark`'s ray burst opened its lane a pass late and drew short ([retail-compare](../tooling/retail-compare.md)).
 - **A part with op `0x0A` lanes draws morphed.** The lanes index the battle VDF pack `vdf.dat` (PROT 0872): battle init rebuilds the sub-entry table `0x80083E58` from index 0. A mid-Spirit capture reads the append counter `0x8007B7EC` at the pack's 32 entries and table entry 12 equal to the pack's entry 12. The engine runs the ramp envelope `FUN_80020740` on these parts and both hosts draw `World::morphed_part_tmd`. The Spirit charge's prototypes `0x07` / `0x08` are small rest meshes that entry 12 grows into the aura cone.
 - **The lanes grow at `authored * DAT_1F80037D / 8` per frame.** Op `0x0A` scales each velocity by the rate byte `DAT_1F80037D` (`8`, planted by SCUS at boot), and the envelope adds it times the frame byte `DAT_1F800393` alone. The envelope runs from the part tick's tail (`FUN_800204F8`, `jal` at `0x80022EF4`), which the spawn's own first VM step does not reach, so a lane grows from the frame after the spawn. Both mid-Spirit captures that hold the aura read the lane at exactly `0x66` per elapsed frame (`0x2CA` seven frames in, `0xB28` at twenty-eight), so the cone takes `0x28` frames to open.
-- **The tail waits on the draw kind.** The part tick reaches `FUN_800204F8` only on a non-zero draw kind `+0x56` (`lhu` / `beq` at `0x80022EE4..0x80022EEC`), and the envelope inside it only on the `+0x10` bit `0x1000` op `0x0A` sets (`0x80020508..0x8002051C`). A transform node (draw kind `0`, cleared by the seat `FUN_80021B04`) running op `0x0A` grows nothing. The port runs every part's tail through `vdf_morph::part_clip_tick`, which tests both.
+- **Only parts that draw are morphed.** The part tick reaches `FUN_800204F8` only on a non-zero draw kind `+0x56` (`lhu` / `beq` at `0x80022EE4..0x80022EEC`), and the envelope inside it only on the `+0x10` bit `0x1000` op `0x0A` sets (`0x80020508..0x8002051C`). A transform node (draw kind `0`, cleared by the seat `FUN_80021B04`) running op `0x0A` therefore has no effect. The port runs every part's tail through `vdf_morph::part_clip_tick`, which tests both.
 - **The model draw applies the part's render scale and colour word.** The draw at `0x8001B160` scales the mesh by `+0x72 / 0x1000` and hands the prim dispatcher the colour word `+0x74` and level `+0x78` (ABE / ABR ORed into every packet, each colour cued toward the word's far colour). The aura's op `0x0C` writes the additive word `0xC9000000` (far colour black) at level `0x1000`; op `0x0D`'s level rate takes it to `0` over `0x20` frames and back to `0x1000` over the last `0x0B` - a fade in and a fade out.
 
 The rates integrate in the part tick's motion block, whose rotation, scale and
@@ -813,13 +763,12 @@ plain rest mesh through `World::part_draw_vram_mesh`.
 
 ## What draws a summon
 
-The 2D pool above is not what draws a Seru-magic summon, and neither is a
-move-VM scene-graph.
+A Seru-magic summon is drawn neither by the 2D pool above nor by a move-VM scene-graph.
 
-- **The player summon is posed like an enemy monster body.** A live PCSX-Redux trace of a player Gimard *Burning Attack* cast shows the **battle per-actor draw `FUN_80048A08`** in exact lockstep with the per-object rigid-TRS keyframe decoder `FUN_8004998C` -> cluster-A `FUN_80043390`. The faithful render is the battle TRS-keyframe draw ported in `engine-vm/anim_vm.rs`.
+- **The creature of a player summon is drawn like an enemy monster.** A live PCSX-Redux trace of a player Gimard *Burning Attack* cast shows the **battle per-actor draw `FUN_80048A08`** in exact lockstep with the per-object rigid-TRS keyframe decoder `FUN_8004998C` -> cluster-A `FUN_80043390`. The faithful render is the battle TRS-keyframe draw ported in `engine-vm/anim_vm.rs`.
 - **Measured rates.** `scripts/pcsx-redux/autorun_enemy_move_render_path.lua` on the catalogued `gimard_burning_attack` state (400 vsyncs): `FUN_80048A08` = 213, `FUN_8004998C` = 213, `FUN_80023070` = 11, `FUN_801F7088` = 0. The draw never exceeds **2** per rendered frame (Vahn solo against one monster); the same probe reads 6 per frame in a 3-vs-3 (`rim_elm_queen_bee_battle`) and 2 in a 1-vs-1 (`rim_elm_gimard_victory`): one call per live actor.
 - **Not `FUN_801F7088`.** That address is the world-map top-view tile renderer aliasing the same `0x801Fxxxx` band.
-- **The flame motion is geometric, not palette.** Two animation-distinct Tail Fire frames have a **byte-identical** CLUT band (VRAM rows 470..499) while the framebuffer differs ~21%. The static flame renders with the baked row-478 CLUT.
+- **The flames are animated by moving geometry, without palette cycling.** Two animation-distinct Tail Fire frames have a **byte-identical** CLUT band (VRAM rows 470..499) while the framebuffer differs ~21%. The static flame renders with the baked row-478 CLUT.
 - **The stager overlays hold real move-VM part records.** Extraction PROT 903..913, recovered under the link base `0x801F69D8` by `legaia_overlay_images::summon_overlay`. The `jal 0x80023070` that runs them lives in the SCUS stager `FUN_80021B04`, not inside the overlay. The engine drives them as a **stand-in** (`summon::SummonScene`).
 - **The enemy move is a different move.** The player summon `0x81` performs *Burning Attack*; the enemy Gimard's boss move is *Tail Fire*, spell id `0x27` in the SCUS spell table. It seats the move-FX module PROT 0900 in slot B and renders as a single move-VM part actor in `DAT_801C90F0` ticked by `FUN_80021DF4` -> `FUN_80023070`. In both captures above `FUN_80023070`'s per-frame hits equal the part pool's live-slot count, with `FUN_80021DF4` 1:1 beside it. See [`battle-action-helpers.md`](battle-action-helpers.md#enemy-fire-tail---move-vm-part-not-the-widget-path).
 
@@ -830,7 +779,7 @@ and the [`re-settled-threads.md`](../reference/re-settled-threads.md)
 
 ## The floating value readout rides the same atlas
 
-The numeral a landed hit throws is not an effect-pool child, but it samples
+The damage number of a hit is not in the effect pool, but it samples
 the same texture page: `etim.dat`'s third TIM, page `(448, 0)`, through the
 sub-palette at VRAM `(48, 476)` (CBA `0x7703`, tpage `0x27`). The sheet's
 layout - ten 24x24 digit cells in strip order `1234567890`, plus the `DAMAGE`
@@ -842,11 +791,10 @@ the `battle_melee_hit_spark` capture carry the same two-digit run, so the pair
 is an animation: the run's horizontal **centre** holds while the cell
 **grows** toward its 1:1 24-px size, and the run **rises** to a fixed screen
 row `y = 32`. Cell pitch is the drawn width plus one. The quads are `0x2C` at
-colour `0x808080`, so retail neither modulates nor fades the numeral. Port:
+colour `0x808080`, so retail does not tint or fade the number. Port:
 `engine-battle-vm::battle_value_readout::value_cells`.
 
-Placing it is a **host** job: the seat is the struck actor's projected screen
-position, which only the layer holding the camera knows. Both hosts project
+The **host** places it, because its position is the struck actor's projected screen position and only the host has the camera. Both hosts project
 the actor under the FX camera and emit the cells as screen-space VRAM quads
 through one builder, `battle_numerals` (`crates/render-kernels`), using retail's own texels. Before the battle VRAM exists a
 host falls back to `engine-ui::battle_value_readout_draws_for`: retail's cells
