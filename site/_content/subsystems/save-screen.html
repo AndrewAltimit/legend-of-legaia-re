@@ -21,7 +21,7 @@
       <rect class="dg-node-accent" x="100" y="120" width="150" height="56" rx="5"/>
       <text class="dg-label" x="175" y="144">Port pick</text><text class="dg-sub" x="175" y="162">SLOT 1 / SLOT 2</text>
       <rect class="dg-node-accent" x="330" y="120" width="150" height="56" rx="5"/>
-      <text class="dg-label" x="405" y="144">Now checking</text><text class="dg-sub" x="405" y="162">read, 120-frame cap</text>
+      <text class="dg-label" x="405" y="144">Now checking</text><text class="dg-sub" x="405" y="162">the card is read</text>
       <rect class="dg-node-accent" x="560" y="120" width="150" height="56" rx="5"/>
       <text class="dg-label" x="635" y="144">Block grid</text><text class="dg-sub" x="635" y="162">15 blocks, 5 x 3</text>
       <rect class="dg-node" x="20" y="230" width="170" height="56" rx="5"/>
@@ -49,7 +49,7 @@
       <path class="dg-edge" d="M690 286 L690 300 L540 300 L540 318" marker-end="url(#ss-arrow)"/>
       <path class="dg-edge" d="M790 286 L790 318" marker-end="url(#ss-arrow)"/>
     </svg>
-    <figcaption>The player makes two choices. The pills select a memory-card port, and the grid selects one of that card's fifteen blocks. The card is read between the two, while &ldquo;Now checking&rdquo; is shown. One routine handles both saving and loading.</figcaption>
+    <figcaption>The player makes two choices. The pills select a memory-card port, and the grid selects one of fifteen save numbers on that card. The card is read between the two, while &ldquo;Now checking&rdquo; is shown. One routine handles both saving and loading.</figcaption>
   </figure>
   <h3>Ports, blocks and file numbers</h3>
   <div class="table-wrap">
@@ -57,11 +57,11 @@
     <thead><tr><th>Stage</th><th>What the player picks</th><th>Count</th><th>Retail anchor</th></tr></thead>
     <tbody>
       <tr><td>Pill row</td><td>a memory-card <strong>port</strong></td><td>2</td><td>the card channel's port (<code>chan = port &times; 16 + sub_op</code>)</td></tr>
-      <tr><td>Preview grid</td><td>a <strong>save block</strong> on that card</td><td>15</td><td>the directory walk; per-slot preview buffer <code>0x801EF1B8 + N &times; 0x100</code></td></tr>
+      <tr><td>Preview grid</td><td>a <strong>save number</strong> on that card, one cell per number</td><td>15</td><td>the directory walk; per-slot preview buffer <code>0x801EF1B8 + N &times; 0x100</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>The file name uses a third number. Retail names a save <code>BASCUS-94254PRO-nn</code>, where <code>nn</code> is its position in the list, and the BIOS puts the file in any free block. The grid index, the port and that number are therefore independent.</p>
+  <p>The file name uses a third number. Retail names a save <code>BASCUS-94254PRO-nn</code>, where <code>nn</code> is the number of the grid cell the player picked, and the BIOS puts the file in any free block. A cell therefore stands for a save number, and the save in it can be in any of the card's blocks. The port's grid works the same way.</p>
 </section>
 
 <section class="doc-section" id="save-rules">
@@ -76,7 +76,7 @@
   </ul>
   <h3 id="rules-card">Reading the card</h3>
   <ul class="bullets">
-    <li>"Now checking" ends when the card responds or after 120 frames.</li>
+    <li>"Now checking" is shown for at least 270 frames (4.5 seconds) the first time the screen reads a card and for at least 120 frames after that, and it ends only once the card has answered.</li>
     <li>Backing out of the grid plays the opening movement in reverse. The grid and its panel slide off for sixteen frames, then the selected pill returns to the row. No button is read during the movement.</li>
     <li>Backing out of the pills leaves the screen black for 108 frames before the pause menu's list returns. Nothing is loading during this time. The routine runs the pause meant for a result message although there is no message to show. Pressing a button ends the pause early.</li>
     <li>A formatted card with nothing on it is read like any other card and can take the first save.</li>
@@ -149,7 +149,7 @@
       <tr><td><code>0x0000</code></td><td>2</td><td><code>SC</code> magic; icon flags, title (Shift-JIS), 16-colour palette and 16x16 icon follow through <code>0x1FF</code></td></tr>
       <tr><td><code>0x0200</code></td><td><code>0x3C8</code></td><td>Display / global header: location name <code>+0</code>, leader name <code>+0x54</code>, the scene label <code>+0x208</code> and a second, lower-cased copy of it at <code>+0x218</code>, play clock <code>+0x230</code> (RAM <code>0x80084570</code>, 60 ticks a second), gold <code>+0x25C</code></td></tr>
       <tr><td><code>0x05C8</code></td><td><code>0x414</code> &times; 4</td><td><a href="../formats/save-record.html">Character records</a> Vahn, Noa, Gala, Terra (RAM <code>0x80084708</code>)</td></tr>
-      <tr><td><code>0x14C0</code></td><td><code>0x358</code></td><td>Story-flag window (RAM <code>0x80085600..0x80085958</code>), including the <code>0x200</code>-byte system-flag bank from <code>0x80085758</code>; overlaps Terra's tail</td></tr>
+      <tr><td><code>0x14C0</code></td><td><code>0x358</code></td><td>Story-flag window (RAM <code>0x80085600..0x80085958</code>), including the <code>0x200</code>-byte system-flag bank from <code>0x80085758</code>. The <code>0x158</code> bytes before the bank are also the tail of Terra's record</td></tr>
       <tr><td><code>0x1818</code></td><td><code>0x200</code></td><td>The <a href="inventory.html">item bag</a>, 256 &times; <code>(id, count)</code> (RAM <code>0x80085958</code>); ends the live-state copy at <code>0x1A18</code></td></tr>
       <tr id="the-engine-ext-blob-in-the-unread-tail"><td><code>0x1A18</code></td><td><code>0x5E4</code></td><td>Unused tail: zero on a retail card. A card written by the engine stores its <code>LGXE</code> extension here (party composition, chain library), which retail does not read</td></tr>
       <tr><td><code>0x1FFC</code></td><td>4</td><td>Additive checksum of words <code>0..0x7FE</code></td></tr>

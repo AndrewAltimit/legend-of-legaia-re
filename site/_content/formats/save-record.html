@@ -98,7 +98,7 @@
   <p>Slot 3's <code>0x414</code> bytes end where the fourth flag bank (the story-flag bitfield) begins: <code>0x80085344 + 0x414 = 0x80085758</code>. The item bag starts further up, at <code>0x80085958</code>. The record does not overlap them.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">The "story-flag" range in the cheat database</p>
-    <p>That range starts at <code>0x80085600</code>, which is slot 3 <code>+0x2BC</code>. This is in the record, not in the flag bank (<a href="../reference/memory-map.html">RAM map</a>).</p>
+    <p>That range starts at <code>0x80085600</code>, which is slot 3 <code>+0x2BC</code>. This is in the record, not in the flag bank (<a href="../reference/memory-map.html">RAM map</a>). The port copies the same wider range as its <a href="../subsystems/save-screen.html#block-layout">story-flag window</a>, so that window does include the last <code>0x158</code> bytes of the record.</p>
   </aside>
   <h3 id="display-name">The display name</h3>
   <p>The name is at record offset <code>+0x2A7</code>: 9 bytes, NUL-padded, followed by the summon-stash table at <code>+0x2B0</code>.</p>

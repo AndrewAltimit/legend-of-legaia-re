@@ -17,9 +17,13 @@ writes the terminator after the last one, which for a nine-glyph name is
 
 Slot 3's `0x414` bytes end where the fourth flag bank begins
 (`0x80085344 + 0x414 = 0x80085758`); the item bag starts further up, at
-`0x80085958`. The record does not overlap them. The "story-flag" range in the cheat database starts at `0x80085600`, which is slot 3 `+0x2BC` , inside Terra's
-record rather than the flag bank (see
-[`memory-map.md`](../reference/memory-map.md)).
+`0x80085958`. The record does not overlap them. The "story-flag" range in the
+cheat database starts lower, at `0x80085600`, which is slot 3 `+0x2BC`, inside
+Terra's record rather than the flag bank (see
+[`memory-map.md`](../reference/memory-map.md)). The port copies the same wider
+range, SC `0x14C0..0x1818`, as its [story-flag
+window](../subsystems/save-screen.md#retail-sc-block-layout), so that window
+does include the last `0x158` bytes of the record.
 
 The on-disc save block (PSX memory-card record) is a verbatim dump of
 this resident region: record `n`'s base is `block + 0x5C8 + n*0x414`
