@@ -42,7 +42,7 @@ extraction idx:   1    2    3   ...    9  |  10   11  ...  18  |  19 ...
 
 ## Numbering space
 
-The `#define` numbers are **raw in-RAM PROT-TOC indices** - the index space `FUN_8003E8A8` consumes - **not** extraction-entry indices. The boot TOC loader copies `PROT.DAT` verbatim (8-byte header included) into `0x801C70F0`, and the resolver skips the header itself. Raw indices 0 and 1 are the two boot-UI regions, which the extraction does not number, so `raw index = extraction index + 2` (see [`prot.md` § In-RAM TOC](prot.md#in-ram-toc)). The content `#define name N` actually names lives at **extraction entry `N − 2`**, and the extractor's filename labels (which apply define numbers as extraction indices directly) are systematically shifted +2.
+The `#define` numbers are **raw in-RAM PROT-TOC indices** - the index space `FUN_8003E8A8` consumes - **not** extraction-entry indices. The boot TOC loader copies `PROT.DAT` verbatim (8-byte header included) into `0x801C70F0`, and the resolver skips that header. Raw indices 0 and 1 are the two boot-UI regions, which the extraction does not number, so `raw index = extraction index + 2` (see [`prot.md` § In-RAM TOC](prot.md#in-ram-toc)). The content `#define name N` names is at **extraction entry `N − 2`**, and the extractor's filename labels (which apply define numbers as extraction indices directly) are systematically shifted +2.
 
 The default `NNNN_<name>.BIN` naming is kept for stability; `legaia_prot::cdname::block_for_extraction_index` resolves the retail-space name for an extraction index, and `scripts/asset-investigation/cdname_shift_analysis.py` reproduces the full quantitative analysis against a local extraction.
 
@@ -57,9 +57,9 @@ The default `NNNN_<name>.BIN` naming is kept for stability; `legaia_prot::cdname
 | `bat_back_dat 895..896` | `0x37F`/`0x380` = 895/896, `summon.dat`/`readef.DAT` | `FUN_801F17F8`; byte-verified RAM↔disc at extraction 893/894 ([`summon-readef.md`](summon-readef.md)) |
 | `xxx_dat 897..` | `0x381+`, overlay slots | `FUN_8003EBE4`/`FUN_8003EC70` call `FUN_8003E8A8(param + 0x381)`; param 2 = field overlay = extraction 0897 |
 
-Structural (scene region, defines 3..864): the per-scene [v12 fixup table](scene-v12-table.md) recurs once per scene block, and scene block *lengths vary* (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (modal slot holds only 41); at −2 **all 96 sit at slot 1**. Slot constancy alone admits any shift ≤ −1; the identity anchors pin −2 exactly (the same resolver serves every block). The universal field-`.MAP`-at-`define − 2` rule is this same fact: each scene's `.MAP` is retail **slot 0** of its block, the v12 table slot 1, the event prescript slot 2, the 7-asset table slot 3.
+Structural (scene region, defines 3..864): the per-scene [v12 fixup table](scene-v12-table.md) recurs once per scene block, and scene block *lengths vary* (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (modal slot holds only 41); at −2 **all 96 sit at slot 1**. The constant slot alone would allow any shift ≤ −1. The loader constants require −2, because the same resolver is used for every block. The universal field-`.MAP`-at-`define − 2` rule is this same fact: each scene's `.MAP` is retail **slot 0** of its block, the v12 table slot 1, the event prescript slot 2, the 7-asset table slot 3.
 
-**Semantic scoring:** over the name blocks with checkable expectations (`sound_data`/`sound_data2`/`level_up`/`monster_se`/`music_01`/`vab_01` → VAB/SEQ shapes; `move_program_no` → `\DATA\MOV*.STR` program table; `other_game` → `OTHER<n>` overlay banners), shift −2 matches 217/225 decidable entries vs 209/225 at shift 0 - e.g. `vab_01` → extraction 1070..1192 carries a VAB in 121 of its 123 entries (the last two are 2048-byte stubs).
+**Semantic scoring:** over the name blocks with checkable expectations (`sound_data`/`sound_data2`/`level_up`/`monster_se`/`music_01`/`vab_01` → VAB/SEQ shapes; `move_program_no` → `\DATA\MOV*.STR` program table; `other_game` → `OTHER<n>` overlay banners), shift −2 matches 217/225 decidable entries vs 209/225 at shift 0 - e.g. `vab_01` → extraction 1070..1192 has a VAB in 121 of its 123 entries (the last two are 2048-byte stubs).
 
 ### Consequential relabelings
 
@@ -88,9 +88,9 @@ Per-entry content claims in this repo stay in extraction space (unambiguous); th
 
 What the quantitative pass leaves over (none of it contradicts the uniform −2):
 
-- `level_up` → extraction 0890 is a DATA_FIELD streaming carrier (its VABs are wrapped inside), so bare-magic checks miss it at *every* shift.
-- Extraction 0888 (in `sound_data2`) and 1062 (in `music_01`) carry no VAB header at any shift, and both are identified: 0888 is [`bse.dat`](bse-dat.md), the battle SFX descriptor bank, and 1062 is a **SEQ-only** `music_01` entry - sound-test track 72 (`ALNDRA`, one of the borrowed placeholder cues in [`music-tracks.md`](../reference/music-tracks.md#notable-entries)), which borrows another entry's bank instead of shipping one. Each also ends in a foreign `VagAtr` tail copied from a neighbour, which is what a bare-magic sweep sees; see [`bse-dat.md`](bse-dat.md#the-bytes-past-the-table-are-not-this-banks).
-- `other_game`: only 2 of 6 entries carry an `OTHER<n>` banner; the rest are banner-less minigame data, undecidable by name.
+- `level_up` → extraction 0890 is a DATA_FIELD stream with its VABs inside, so a check for the magic alone misses it at *every* shift.
+- Extraction 0888 (in `sound_data2`) and 1062 (in `music_01`) have no VAB header at any shift, and both are identified: 0888 is [`bse.dat`](bse-dat.md), the battle SFX descriptor bank, and 1062 is a **SEQ-only** `music_01` entry - sound-test track 72 (`ALNDRA`, one of the borrowed placeholder cues in [`music-tracks.md`](../reference/music-tracks.md#notable-entries)), which borrows another entry's bank instead of shipping one. Each also ends in a foreign `VagAtr` tail copied from a neighbour, which a search for the magic alone finds; see [`bse-dat.md`](bse-dat.md#the-bytes-past-the-table-are-not-this-banks).
+- `other_game`: only 2 of 6 entries carry an `OTHER<n>` banner; the rest are minigame data without a banner, which cannot be checked by name.
 - Extraction 0893 (`summon.dat`) opens with a `[u32 2][u16 table…]` shape that mimics a sound-address bank - a shift-0 reading "confirms" `monster_se` on it spuriously; the byte-pins show texture streaming slots. Trust byte-pins over shape coincidences.
 - Of the 97 `.PCH` tables on the disc ([`scene-v12-table.md`](scene-v12-table.md)), 96 belong to blocks in the scene region. The last is extraction 1227, in the `other7` block.
 - Opaque names (`other1`/`other4`/`other5`/`other6`/`other7`, `card_data`) are unscoreable; nothing about them conflicts with −2.
@@ -123,8 +123,8 @@ those blocks keep their unshifted legacy windows.
 1. Copy the name - unbounded, unterminated. The loop at `0x8001D980` stores
    `sb v1,0x0(v0)` with `v0 = 0x80088758 + count*0x10 + i`, advancing while the
    source byte is not `' '`. There is no length check anywhere in the function
-   and **no NUL is ever written**. A name is terminated only by table bytes the
-   copy did not reach.
+   and **no NUL is ever written**. A name ends only where the copy left the table's zero
+   bytes.
 2. Store the index over `+0xC`/`+0xD`. `sb a0,0xc(v0)` and `sb v1,0xd(v0)`
    at `0x8001DA78`/`0x8001DA90` run *after* the copy, so they land on top of
    name bytes 12 and 13 whenever the name is that long.
@@ -135,12 +135,12 @@ truncated to the index offset:
 | Name length | What the record holds |
 |---|---|
 | ≤ 11 | The name, terminated by a table zero. Clean. |
-| 12–13 | The name with the index's two bytes overlaid at 12..13 and no terminator of its own, so the read runs into them. |
-| 14–15 | As above, plus every byte from `+0xE` on, which is past the index store and survives it. |
+| 12–13 | The name with the index's two bytes written over 12..13 and no terminator of its own, so the read continues into them. |
+| 14–15 | As above, plus every byte from `+0xE` on, which is past the index store and is kept. |
 | ≥ 16 | Spills into the next record; see below. |
 
-Clean C-string capacity is 11 bytes, not 12. A 12-byte name
-loses its terminator to the index's low byte, unless that byte happens to be zero.
+Clean C-string capacity is 11 bytes, not 12. In a 12-byte name the index's low byte
+overwrites the terminator, unless that byte happens to be zero.
 
 Five shipped names exceed 11 bytes, and none of them round-trips:
 
@@ -158,7 +158,7 @@ its byte 14 (`o`) sits past the index store and is still there.
 Names of 16 bytes or more spill into the following record, because indexing is
 flat from the table base with no bounds check. The next record's own name
 overwrites the spill from byte 0, and its index store overwrites bytes 12..13 -
-so whatever the spill left between those two ranges survives. No shipped name is
+so any spilled bytes between those two ranges remain. No shipped name is
 long enough to trigger this, but a modded `CDNAME.TXT` can.
 
 Two further divergences from a tolerant reader: the loop condition **is** the
@@ -167,11 +167,11 @@ skip-and-continue); and a line whose name is empty still emits a record, since
 only the copy loop is skipped while the index store and record counter run.
 
 Tooling in this repo uses the tolerant `parse_str`, which keeps the full
-`#define` spelling. Anything comparing a CDNAME name against what retail holds
-in RAM must go through `retail_name_table` / `parse_retail_str` instead - those
+`#define` spelling. Code that compares a CDNAME name with the name in retail's RAM must
+use `retail_name_table` / `parse_retail_str` instead - those
 return names as **bytes**, since the index bytes left inside a name are
-routinely not valid UTF-8. The disc-gated `cdname_retail_parse_disc` test pins
-each shipped name against an independent byte-level record model, and
+routinely not valid UTF-8. The disc-gated `cdname_retail_parse_disc` test checks each
+shipped name against an independent byte-level record model, and
 `prot-extract retail-names` prints the two readings side by side.
 
 Names should be displayed from the bytes as well. Rendering a
@@ -187,8 +187,9 @@ valid little-endian pair but is wrong.
 The retail table is **record**-indexed and the tolerant map is **index**-keyed,
 so the two do not have the same cardinality. `CDNAME.TXT` declares index `990`
 twice - `music_test` then `music_01` - so the retail loader emits two records
-while `parse_str`'s `BTreeMap<u32, String>` keeps only the later name. As a result, comparing the readers by index mis-pairs the earlier record and
-reports a sixth divergence that does not exist; compare by declaration order
+while `parse_str`'s `BTreeMap<u32, String>` keeps only the later name. As a result, comparing
+the readers by index pairs the earlier record wrongly and reports a sixth difference that
+does not exist; compare by declaration order
 instead. And a lookup of "the name at index 990" answers `music_01` while
 retail's own record 117 holds `music_test`, so a name does not identify a record.
 
@@ -203,9 +204,9 @@ The mangled names above are what retail RAM holds. `FUN_8001D8FC` has exactly on
 | non-zero (retail) | `cdname.txt` off the disc | ISO stack, `FUN_8003D3C4` |
 | zero (dev station) | `h:\prot\cdname.txt` | `FUN_8003E6BC`, a host-PC read over the SN/PsyQ debug-station link ([`boot.md`](../subsystems/boot.md#debug-flags)) |
 
-`main()` writes the flag to `1` at cold boot: `jal 0x8003F084` - a two-instruction leaf whose whole body is `jr ra; li v0,0x1` - immediately followed by `sh v0,0x5aa(gp)` at `0x80015F08`. That is the flag's **only** writer. A sweep of `SCUS_942.54` and 83 extracted overlay images, covering the `disp(gp)` / `lui`+load / materialised-base forms and the five absolute forms (literal word, `lui`+`addiu`/`ori`, `jal`, `j`, PC-relative branch), finds 70 access sites: 44 in SCUS (one `sh` store, 43 `lh` reads) and 26 `lh` reads across eleven overlays (`0895`, `0899`, `0902`, `0970`, `0971`, `0975`, `0976`, `0977`, `0978`, `0979`, `0980`). No image outside `SCUS_942.54` stores to it. So the flag is `1` on every path and the loader takes the disc arm.
+`main()` writes the flag to `1` at cold boot: `jal 0x8003F084` - a function of two instructions, `jr ra; li v0,0x1` - immediately followed by `sh v0,0x5aa(gp)` at `0x80015F08`. That is the flag's **only** writer. A sweep of `SCUS_942.54` and 83 extracted overlay images, covering the `disp(gp)` / `lui`+load / materialised-base forms and the five absolute forms (literal word, `lui`+`addiu`/`ori`, `jal`, `j`, PC-relative branch), finds 70 access sites: 44 in SCUS (one `sh` store, 43 `lh` reads) and 26 `lh` reads across eleven overlays (`0895`, `0899`, `0902`, `0970`, `0971`, `0975`, `0976`, `0977`, `0978`, `0979`, `0980`). No image outside `SCUS_942.54` stores to it. So the flag is `1` on every path and the loader takes the disc arm.
 
-An absolute-form sweep alone finds no writer, because a `disp(gp)` store carries no address; the flag is not writer-less ([`tooling/ghidra.md`](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims)).
+An absolute-form sweep alone finds no writer, because a `disp(gp)` store does not contain an address; the flag does have a writer ([`tooling/ghidra.md`](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims)).
 
 <a id="block-names-can-be-misleading"></a>
 

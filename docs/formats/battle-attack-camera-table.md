@@ -270,12 +270,10 @@ An action whose stream holds only direction swings `0x0C..0x0F` therefore
 reaches no arm, and that is retail behaviour, not a defect. A plain physical Attack is
 such an action: the port's `basic_attack_queue` (the branch of `FUN_801EED1C` for no
 directional input) writes only two `0x0C`/`0x0D` swings, so `art_arm` correctly returns
-`None` for it. The band the
-table serves is reached by an **arts chain**, and until the port routed its
-Arts path through the attack band
-(`engine-core`'s `World::run_battle_art`) nothing in either host ever put a
-constant in that range - which is why the whole per-art channel measured as
-dead code while being correctly ported.
+`None` for it. The table is used only by an **arts chain**. In the port that is the Arts
+path routed through the attack states (`engine-core`'s `World::run_battle_art`). A
+coverage run without a constant in that range reports the whole per-art camera code as
+unused, although it is correctly ported.
 
 `0x1B` is the one art constant with no arm in any of the three tables (index
 `0x1B - 0x1A = 1` is `None` for characters 1, 2 and 3), so a turn whose art is

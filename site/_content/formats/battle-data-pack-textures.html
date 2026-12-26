@@ -22,17 +22,17 @@
     </tbody>
   </table></div>
   <p>The two <code>record[0]</code> rects are inline in the loader. The five section rects come from the static <code>SCUS_942.54</code> table at <strong><code>0x800775B8</code></strong> (4 &times; u16 per section, indexed by equip-section 0..4).</p>
-  <p>The <code>record[0]</code> blocks are chained: block A ends exactly where block B begins, and block B finishes the decoded record. Their <code>clut_n</code> is not fixed - seven of the eight retail blocks ship a real palette run (16, 32, 48 or 240 entries); only <code>PLAYER1</code>'s first block is pixel-only.</p>
+  <p>The <code>record[0]</code> blocks are chained: block A ends where block B begins, and block B ends the decoded record. Their <code>clut_n</code> varies: seven of the eight retail blocks have a palette run (16, 32, 48 or 240 entries); only <code>PLAYER1</code>'s first block is pixel-only.</p>
   <p><code>FUN_80053B9C</code> reads the block's <code>[u16 clut_x][u16 clut_n]</code> prefix and issues two <code>LoadImage</code>s (wrapper <code>FUN_800583C8</code>, literal <code>"LoadImage"</code> debug string):</p>
   <ul class="bullets">
     <li>CLUT: rect <code>(clut_x, 0x1E1 + p, clut_n, 1)</code> from the <code>clut_n</code> entries, with the STP bit OR'd onto every non-zero colour (the same pass that fills the RAM palette block at <code>ctx + p*0x1E0 + 0x894</code>).</li>
     <li>Pixels: rect <code>(x0 + 0x200 + p*0x80, y0 + 0x100, w, h)</code> from the bytes after the CLUT run (<code>w</code> in VRAM halfwords).</li>
   </ul>
-  <p>The seven rects <strong>tile the member's band exactly</strong> - 128 halfwords &times; 256 rows at <code>x ∈ [0x200 + p*0x80, +0x80)</code>, <code>y ∈ [0x100, 0x200)</code>, i.e. texpages <code>0x18 + 2p</code> / <code>0x19 + 2p</code> - precisely the pages and CLUT row the registration-time mesh relocation <code>FUN_80053A28</code> retargets (<a href="character-mesh-battle.html#battle-render">character mesh &sect; Battle render</a>). Unflagged sections upload nothing; their band area keeps whatever the other blocks wrote.</p>
+  <p>The seven rects <strong>fill the member's band with no gaps</strong>: 128 halfwords × 256 rows at <code>x ∈ [0x200 + p*0x80, +0x80)</code>, <code>y ∈ [0x100, 0x200)</code>, i.e. texpages <code>0x18 + 2p</code> / <code>0x19 + 2p</code>. These are the pages and CLUT row that <code>FUN_80053A28</code> assigns when it relocates the mesh at registration (<a href="character-mesh-battle.html#battle-render">character mesh &sect; Battle render</a>). Sections without the flag upload nothing, so their part of the band keeps what the other blocks wrote.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Records without a texture flag</p>
     <p>Noa's Force Blade (<code>0x25</code>, section 3) is her Short Sword (<code>0x24</code>) record up to the pool: same attach list and TMD, same pool offset at <code>+0x0C</code>, one swing-record byte apart, with the flag at <code>+0x12</code> cleared and the decode ending exactly at that pool offset.</p>
-    <p>Its blade primitives sample section 3's rect and CLUT column 12, which only that missing pool fills, so under retail's loader the blade draws whatever the rect last held - in a fresh VRAM nothing at all, in the item-alone cut, the item-plus-limb cut and the assembled model alike. Retail never reaches the record: the <a href="equipment-table.html">equipment table</a> mask makes the Force Blade Vahn's alone.</p>
+    <p>Its blade primitives sample section 3's rect and CLUT column 12, which only that missing pool fills, so under retail's loader the blade is drawn with whatever was last in the rect. In an empty VRAM the blade is invisible, in the item-alone cut, the item-plus-limb cut and the assembled model. Retail never uses the record, because the <a href="equipment-table.html">equipment table</a> mask lets only Vahn equip the Force Blade.</p>
     <p>The port uploads the Short Sword's pool for it (<code>battle_char_assembly::stripped_pool_donor</code>, called from <code>character_texture_uploads</code>): a flagged record of the same section with an identical loader frame, TMD and pool offset. It is the only such record in the four files (<code>crates/actor-formats/tests/equip_texture_coverage_real.rs</code>, which also checks that no textured primitive of any of the 132 records samples only unwritten VRAM).</p>
   </aside>
 </section>
@@ -40,7 +40,7 @@
 <section class="doc-section" id="texture-validation">
   <h2>Validation against captured VRAM</h2>
   <p>The test <code>parity/tests/battle_char_texture_live.rs</code> (disc + save-library gated) makes the comparison: decoding the player files with the live party ids (<code>DAT_8007BD10</code>) and equipped item ids (char record <code>+0x196</code>) and comparing every block against captured battle VRAM reproduces the bands at <strong>99.7-100 %</strong> per member across the <code>party_battle_gobu_gobu</code> and <code>noa_levelup_fight_pre</code> captures (most blocks byte-exact).</p>
-  <p>The residual is a single ~220-byte cluster in section 1's rect (face rows) - the facial animator's current frame, see <a href="battle-data-pack-faces.html#facial-facial-animation-tracks-entry-0x8c-0x98">Facial animation tracks</a>. A first-battle-frame capture, before the upload pass runs, still shows field texels in the band.</p>
+  <p>The difference is one ~220-byte cluster in section 1's rect (face rows), the facial animator's current frame; see <a href="battle-data-pack-faces.html#facial-facial-animation-tracks-entry-0x8c-0x98">Facial animation tracks</a>. A first-battle-frame capture, before the upload pass runs, still shows field texels in the band.</p>
   <p>Typed port: <code>legaia_actor_formats::battle_char_assembly</code> - <code>SECTION_TEXTURE_RECTS</code> / <code>RECORD0_TEXTURE_RECTS</code> / <code>parse_upload_block</code> / <code>section_texture_upload</code> / <code>record0_texture_uploads</code> / <code>character_texture_uploads</code>. The engine battle path uploads these blocks for each assembled member (PROT 1204's atlases remain the fallback approximation).</p>
 </section>
 
@@ -65,7 +65,7 @@
   <p>The header has no <code>0x10</code> magic word, no flag word, no per-half block header and no dimensions: <code>w</code> and <code>h</code> come from the loader's rect table above.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">TIM scans</p>
-    <p>TIM scans do not find these blocks. The raw TIM catalog scans for the TIM magic; the deep TIM catalog LZS-decompresses first and then scans for the same magic. The deep tier reaches the right bytes, but there is no magic there and <code>psx_tim::parse_strict</code> has nothing to parse. Both TIM catalogs contribute <strong>zero</strong> rows from entries 863..866 (<code>crates/disc-audit/tests/battle_texture_catalog_real.rs</code>).</p>
+    <p>TIM scans do not find these blocks. The raw TIM catalog scans for the TIM magic, and the deep TIM catalog LZS-decompresses first and then scans for the same magic. The deep catalog does decompress these bytes, but they contain no magic, so <code>psx_tim::parse_strict</code> has nothing to parse. Both TIM catalogs contribute <strong>zero</strong> rows from entries 863..866 (<code>crates/disc-audit/tests/battle_texture_catalog_real.rs</code>).</p>
   </aside>
   <aside class="callout callout-trap">
     <p class="callout-title">Palette count</p>
@@ -75,8 +75,8 @@
 
 <section class="doc-section" id="texture-the-catalog-tier">
   <h2>Texture catalog</h2>
-  <p><code>legaia_actor_formats::battle_texture_catalog</code> is the third texture tier, alongside the raw and LZS TIM catalogs. It keys each block by <code>(PROT entry, record, section, pool offset)</code>, where <code>record = -1</code> marks the two header <code>record[0]</code> blocks and <code>section</code> then carries the block ordinal.</p>
-  <p>There is no magic to check, so the catalog tests the structure: a block's declared extent <code>4 + clut_n*2 + w*h*2</code> must land <strong>precisely</strong> on the byte the layout says it ends at - the end of the decoded record for a section block, the next block's offset for the first of the chained <code>record[0]</code> pair - and <code>clut_n</code> must be a whole number of 16-colour palettes.</p>
+  <p><code>legaia_actor_formats::battle_texture_catalog</code> is the third texture catalog, next to the raw and LZS TIM catalogs. It keys each block by <code>(PROT entry, record, section, pool offset)</code>, where <code>record = -1</code> marks the two header <code>record[0]</code> blocks and <code>section</code> is then the block ordinal.</p>
+  <p>There is no magic to check, so the catalog tests the structure: a block's declared extent <code>4 + clut_n*2 + w*h*2</code> must end at the byte the layout gives: the end of the decoded record for a section block, the next block's offset for the first of the chained <code>record[0]</code> pair - and <code>clut_n</code> must be a whole number of 16-colour palettes.</p>
   <p>Retail satisfies this for every block in all four files, so a wrong rect or a short decode fails the catalog.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Entry</th><th>File</th><th><code>record[0]</code> blocks</th><th>Flagged section blocks</th></tr></thead>
@@ -87,24 +87,24 @@
       <tr><td>866</td><td><code>PLAYER4</code></td><td>2</td><td>5</td></tr>
     </tbody>
   </table></div>
-  <p>153 blocks in total, every one 4bpp and 128 rows tall, 128 or 256 texels wide - about 1.34 MiB of pixel data. Two ship <code>clut_n = 0</code>: they upload pixels only and sample a palette a sibling block put on the shared row, so decoding them needs the row the whole file assembles (<code>assemble_clut_row</code>).</p>
-  <p>Because the section index picks the placement rect and Noa's weapon sections are swapped, Noa's Ra-Seru art tiles a different part of her band than Vahn's or Gala's. Do not read "section 3 is the Ra-Seru slot" as a rule.</p>
-  <p>Rows carry the same fields a <a href="tim.html"><code>tim_deep_catalog</code></a> row does, so a generic texture consumer can hold both: coordinates, dimensions, bpp, palette count, a content fingerprint and a <strong>label</strong>. Because the descriptor ids are item ids, handing the builder an <a href="item-table.html">item-name table</a> resolves each label to the equipment whose art it is (<code>"Noa - Ra-Seru Terra $8"</code>). <code>decode_block</code> renders one row to RGBA from nothing but the <code>PROT.DAT</code> image and its TOC spans.</p>
+  <p>153 blocks in total, every one 4bpp and 128 rows tall, 128 or 256 texels wide - about 1.34 MiB of pixel data. Two have <code>clut_n = 0</code>. They upload only pixels and use a palette that another block put on the shared row, so decoding them needs the row assembled from the whole file (<code>assemble_clut_row</code>).</p>
+  <p>Because the section index picks the placement rect and Noa's weapon sections are swapped, Noa's Ra-Seru art tiles a different part of her band than Vahn's or Gala's. Section 3 is therefore not the Ra-Seru slot for every character.</p>
+  <p>Rows have the same fields as a <a href="tim.html"><code>tim_deep_catalog</code></a> row, so generic texture code can use both: coordinates, dimensions, bpp, palette count, a content fingerprint and a <strong>label</strong>. Because the descriptor ids are item ids, handing the builder an <a href="item-table.html">item-name table</a> resolves each label to the equipment whose art it is (<code>"Noa - Ra-Seru Terra $8"</code>). <code>decode_block</code> renders one row to RGBA from only the <code>PROT.DAT</code> image and its TOC spans.</p>
 </section>
 
 <section class="doc-section" id="texture-replacing-a-block">
   <h2>Replacing a block</h2>
-  <p><code>legaia_texture_replace::battle_texture</code> writes one back. The size limit differs from the LZS texture tier's: a player file's records are addressed by the descriptor table, whose chain invariant pins every later record in place, so the edited record must recompress into its own slot allocation (<code>size - 4</code>, past the <code>dec_size</code> prefix) and nothing downstream may move.</p>
+  <p><code>legaia_texture_replace::battle_texture</code> writes one back. The size limit differs from the LZS texture tier's: a player file's records are addressed by the descriptor table, which requires each record to start where the previous one ends. The edited record must therefore recompress into its own slot allocation (<code>size - 4</code>, past the <code>dec_size</code> prefix), and no later record may move.</p>
   <p>Retail leaves a median of a few hundred spare bytes per slot and as few as 2, so a detailed repaint may not fit. The tool then reports the excess and writes nothing.</p>
-  <p>A replacement rewrites the pixels plus <strong>only the palette it was exported through</strong>, leaving the block's sibling palettes byte-identical so their recolour variants keep working. Entries are compared in the post-STP frame the runtime samples (<code>FUN_80053B9C</code> ORs <code>0x8000</code> onto every non-zero entry as it uploads, so <code>0x1234</code> and <code>0x9234</code> are one colour), and an unchanged slot keeps its stored bytes verbatim - retail stores most entries with STP clear.</p>
-  <p>The site's <a href="../tooling/randomizer.html#texture-replacement">ROM-patcher page</a> lists the same blocks as the texture family <code>battle-equip</code>, folding the two slot spaces into its <code>(entry, section, offset)</code> coordinate: a descriptor index in <code>section</code>, <code>record[0]</code> block <code>n</code> as <code>-1 - n</code>. Palette 0 is the convention there for viewing, exporting and re-encoding, so an exported PNG is the frame the write expects back.</p>
+  <p>A replacement rewrites the pixels plus <strong>only the palette it was exported through</strong>, leaving the block's other palettes unchanged so their recolour variants keep working. Entries are compared in the post-STP frame the runtime samples (<code>FUN_80053B9C</code> ORs <code>0x8000</code> onto every non-zero entry as it uploads, so <code>0x1234</code> and <code>0x9234</code> are one colour), and an unchanged slot keeps its stored bytes; retail stores most entries with STP clear.</p>
+  <p>The site's <a href="../tooling/randomizer.html#texture-replacement">ROM-patcher page</a> lists the same blocks as the texture family <code>battle-equip</code>, folding the two slot spaces into its <code>(entry, section, offset)</code> coordinate: a descriptor index in <code>section</code>, <code>record[0]</code> block <code>n</code> as <code>-1 - n</code>. The page always uses palette 0 for viewing, exporting and re-encoding, so an exported PNG can be written back as it is.</p>
 </section>
 
 <section class="doc-section" id="vram-byte-match-corpus">
   <h2>Comparison with captured VRAM</h2>
   <p><code>mednafen-state clut-trace</code> (analysis API <code>battle_data_pack::find_clut_in_vram</code>) slides a 32-byte halfword-aligned window over each decoded slot's post-TMD bytes and searches a mednafen-captured VRAM blob for exact matches; each hit yields <code>(slot, slot_offset, fb_x, fb_y)</code>.</p>
   <details class="disclosure">
-    <summary>The four-save corpus over Gala&rsquo;s file: slot by slot</summary>
+    <summary>Matches in four saves for each slot of Gala’s file</summary>
     <div class="disclosure-body">
       <p>A four-save corpus over Gala's file (0865; Rim Elm town, Izumi town, pre-battle, active battle):</p>
       <div class="table-wrap"><table class="stack">
