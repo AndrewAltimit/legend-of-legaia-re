@@ -22,7 +22,7 @@
       <table class="data-table">
         <thead><tr><th>State</th><th>Does</th></tr></thead>
         <tbody>
-          <tr><td>0</td><td><code>DAT_8007B648 = 0x80</code>; seed the 70-frame countdown <code>gp+0x710 = 0x46</code>; step on only while the drive word reads zero.</td></tr>
+          <tr><td>0</td><td><code>DAT_8007B648 = 0x80</code>; seed the 70-frame countdown <code>gp+0x710 = 0x46</code>; go to the next state only while the drive word reads zero.</td></tr>
           <tr><td>1 / 3</td><td>Poll stream progress via <code>FUN_8003DE7C(1)</code>.</td></tr>
           <tr><td>2 (dev)</td><td>Stream raw TOC entry <code>DAT_8007B768 + 3</code> into <code>_DAT_8007B85C</code> by index (<code>FUN_8001EEF0</code> &rarr; <code>FUN_8003EB98</code> &rarr; <code>FUN_8003E8A8</code>); the byte size is cached at <code>gp+0x73C</code>.</td></tr>
           <tr><td>4 (retail)</td><td>Once the countdown lapses: rotate the name buffers (<code>0x80084558</code> &larr; <code>0x80084548</code> &larr; <code>0x800915C8</code>), set <code>DAT_8007B768 = _DAT_8007B9A0</code>, build the literal path <code>DATA_FIELD\&lt;scene&gt;.LZS</code> (base string <code>0x800106C4</code>, suffix <code>0x8007B3CC</code>), stream it by name, then hand off with <code>_DAT_8007B9EC = 1</code> and <code>_DAT_8007B83C = 2</code> (mode 2, MAIN INIT).</td></tr>
@@ -36,7 +36,7 @@
 <section class="doc-section" id="drive-word">
   <h2>Drive word</h2>
 
-  <p>State 0 of the transition actor steps on only while the CD-XA drive word <code>_DAT_8007BC20</code> reads zero, and it re-seeds its countdown on every frame it holds. A departure therefore counts its 70 frames from the frame the word clears. The word has two raised values, and nothing else writes a non-zero one:</p>
+  <p>State 0 of the transition actor advances only while the CD-XA drive word <code>_DAT_8007BC20</code> reads zero, and it restarts its countdown on every frame it waits. A departure therefore counts its 70 frames from the frame the word clears. Only two routines write a non-zero value to the word:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Value</th><th>Written by</th><th>Cleared by</th></tr></thead>
@@ -54,9 +54,9 @@
 <section class="doc-section" id="field-init">
   <h2 id="field-init-traps">Field init routine</h2>
 
-  <p><code>FUN_801D6704</code>'s own step order, the music-slot resolve it does on the way and the player placement it ends with are ported as <code>legaia_engine_system::mode_entry_init</code> (<code>FIELD_INIT_STEPS</code> / <code>field_bgm_plan</code> / <code>field_spawn</code>); the spawn cases are on <a href="field-locomotion.html#spawn-seat">field locomotion</a>.</p>
+  <p>The step order of <code>FUN_801D6704</code>, its music-slot lookup and its final player placement are ported as <code>legaia_engine_system::mode_entry_init</code> (<code>FIELD_INIT_STEPS</code> / <code>field_bgm_plan</code> / <code>field_spawn</code>); the spawn cases are on <a href="field-locomotion.html#spawn-seat">field locomotion</a>.</p>
   <h3>Choice of dump</h3>
-  <p><code>overlay_0897_801d6704.txt</code> is correctly based but has a gap: it jumps <code>0x801d71b4 -&gt; 0x801d72d4</code> and carries no <code>jr ra</code>. The captures based at <code>0x801C0000</code> agree with each other across all 901 instructions. Use the live-RAM captures.</p>
+  <p><code>overlay_0897_801d6704.txt</code> has the correct base address but has a gap: it jumps <code>0x801d71b4 -&gt; 0x801d72d4</code> and contains no <code>jr ra</code>. The captures based at <code>0x801C0000</code> agree with each other across all 901 instructions. Use the live-RAM captures.</p>
   <h3>Music id</h3>
   <p>At or above <code>0x7D0</code> (2000), <code>_DAT_8007BAC8</code> is an offset into the <code>music_01</code> bank. Below it, the change-test index is <code>id + _DAT_80084540 + 6</code>, but the index the loader reads is overwritten with <code>*(0x8007BC64) + 2</code>: a scene-local id plays a fallback track, never a scene-block entry (<a href="asset-loader.html#bgm-lookup">below</a>, and <a href="audio.html#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank">audio</a>).</p>
   <p>Id <code>0x814</code> is special-cased into a two-stream load (asset ids <code>0x428</code> then <code>0x422</code>), latched by <code>_DAT_8007B9B8</code> so that a re-entry does not read them again.</p>
@@ -92,7 +92,7 @@
       </ol>
       <p>This is the path that uploads the field NPC palettes to VRAM row 479. They are plain PlayStation TIMs wrapped in type-<code>0x01</code> chunks, dispatched only during battle init (<a href="../formats/npc-palette.html">npc-palette</a>, which has the cross-save corroboration; the type-byte table is on <a href="../formats/scene-bundles.html#streaming-tail-walker">scene bundles</a>).</p>
       <h3 id="one-entry-one-sub-stream">Sub-streams per entry</h3>
-<p>A <code>scene_tmd_stream</code> entry holds one complete <code>[chunk0 TMD][type-0x01 TIM chunks][terminator]</code> sub-stream, then zero padding to its sector-aligned end. <code>FUN_8001FE70</code> walks that one sub-stream, and its single static caller <code>FUN_800513F0</code> (battle init) calls it once. The <code>s3 &lt; 4</code> loop above the call is the setup for the four party members, not a loop over sub-streams.</p>
+<p>A <code>scene_tmd_stream</code> entry holds one complete <code>[chunk0 TMD][type-0x01 TIM chunks][terminator]</code> sub-stream, then zero padding to its sector-aligned end. <code>FUN_8001FE70</code> walks that one sub-stream, and its single static caller <code>FUN_800513F0</code> (battle init) calls it once. The <code>s3 &lt; 4</code> loop above the call sets up the four party members and does not loop over sub-streams.</p>
       <p>In the port, <code>legaia_scene_formats::scene_tmd_stream::sub_streams</code> returns one block per entry and <code>battle_tim_chunks</code> reports every chunk as <code>Tail</code>. Both keep their post-terminator scan as a regression detector for a buffer that spans more than one entry. The engine's field-mode loader uses <code>battle_tim_chunks</code> to skip these battle-only TIMs: row-479 palettes are not resident in the field, which matches retail.</p>
     </section>
 
@@ -104,14 +104,14 @@
     <li>It walks every record's LZS stream and uploads any standard PlayStation TIM it finds.</li>
     <li>It invokes the descriptor-driven CLUT pass, <code>battle_data_pack::clut_uploads</code>. That pass is a no-op: it returns no placements, because the post-TMD descriptor at <code>u32[3..0x20]</code> does not yield a confident <code>(fb_x, fb_y)</code> per record from the on-disc bytes (<a href="../formats/battle-data-pack.html">battle-data-pack</a>). The call still walks the pack and uploads the TIM-shaped textures it carries.</li>
   </ul>
-  <p>Retail performs an equivalent pre-pass through <code>FUN_8001E890</code>, at boot or at first battle entry, so that battle init has the character meshes resident before the scene-specific <code>FUN_8001FE70</code> walk fires. The returned VRAM is intentionally separate from the scene's field VRAM: battle init merges it with the scene-specific upload pass, and field rendering does not.</p>
+  <p>Retail performs an equivalent pre-pass through <code>FUN_8001E890</code>, at boot or at first battle entry, so that battle init has the character meshes resident before the scene-specific <code>FUN_8001FE70</code> walk runs. The returned VRAM is intentionally separate from the scene's field VRAM: battle init merges it with the scene-specific upload pass, and field rendering does not.</p>
   <p>The legacy <code>SceneResources::build</code> (no shared blocks, unfiltered upload) is kept for tests and diagnostic surfaces; an engine should prefer <code>build_targeted</code> for production scene loads.</p>
 
   <h3 id="row-479">NPC palettes on row 479</h3>
-  <p>The four <code>town01</code> NPC meshes at field intersections sample CLUT row <code>y=479</code>, slots <code>x=128..240</code> (<code>CBA = 0x77C8..0x77CF</code>). Those palettes are not in the <code>battle_data</code> block; the <a href="../formats/battle-data-pack.html#texture-pool-vram-placement">byte-match corpus</a> rules that out. Their source is the matching <code>scene_tmd_stream</code> entries in <em><code>town01</code>'s own CDNAME block</em>, wrapped in type-<code>0x01</code> chunk headers that <code>FUN_8001FE70</code> dispatches during battle init (<a href="../formats/npc-palette.html">npc-palette</a>).</p>
+  <p>The four <code>town01</code> NPC meshes at field intersections sample CLUT row <code>y=479</code>, slots <code>x=128..240</code> (<code>CBA = 0x77C8..0x77CF</code>). The <a href="../formats/battle-data-pack.html#texture-pool-vram-placement">byte-match corpus</a> shows that those palettes are not in the <code>battle_data</code> block. They come from the matching <code>scene_tmd_stream</code> entries in <em><code>town01</code>'s own CDNAME block</em>, wrapped in type-<code>0x01</code> chunk headers that <code>FUN_8001FE70</code> dispatches during battle init (<a href="../formats/npc-palette.html">npc-palette</a>).</p>
   <p>Retail field saves carry row 479 as zeros, because retail's field rendering never has those CLUTs resident either. The <code>Field</code> build matches: it excludes both the leading TMD and the type-<code>0x01</code> TIMs of every <code>scene_tmd_stream</code> entry, so the field mesh pool drops the battle character meshes retail would not draw.</p>
   <p>A field scene built in <code>Battle</code> mode therefore reports a block of <code>MissingClut</code> primitives. They belong to meshes that field mode does not load, and their CLUTs are correctly absent.</p>
-  <p>The <a href="../formats/battle-data-pack.html">player battle file</a> parser remains the entry point for battle init: <code>legaia_actor_formats::battle_data_pack</code> decompresses every TMD slot's LZS stream and exposes the embedded Legaia TMDs and the 32-byte layout header. The post-TMD texture / CLUT pool descriptor at <code>u32[3..0x20]</code> points at specific palette positions, but its encoding is not pinned.</p>
+  <p>The <a href="../formats/battle-data-pack.html">player battle file</a> parser remains the entry point for battle init: <code>legaia_actor_formats::battle_data_pack</code> decompresses every TMD slot's LZS stream and exposes the embedded Legaia TMDs and the 32-byte layout header. The post-TMD texture / CLUT pool descriptor at <code>u32[3..0x20]</code> points at specific palette positions, but its encoding is not known.</p>
 
   <h3 id="vram-diagnostics">Finding a missing palette row</h3>
   <p>Three tools report which entry supplies a given CLUT row. They are listed from the fastest to the most complete.</p>
@@ -137,7 +137,7 @@
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <table class="data-table">
-    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it shows</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Asset-type dispatcher</td><td><code>FUN_8001F05C</code></td><td>Type byte split (<code>&gt;&gt; 24</code>), 21-entry handler table at <code>0x80010638</code>.</td><td><code>ghidra/scripts/funcs/8001f05c.txt</code></td></tr>
       <tr><td>Descriptor walker</td><td><code>FUN_80020224</code></td><td>Count word + 8-byte descriptors; positional slots; OR-ed status word. Sole runtime caller in the field overlay's MAIN_INIT.</td><td><code>80020224.txt</code></td></tr>
@@ -163,5 +163,5 @@
   <p>The gate record <code>dolk</code> <code>P2[0]</code> opens with its scene change to <code>map01</code>, which is started on the tick of the crossing. The castle keeps running during the countdown. Retail stays in mode 3 until vsync <code>76</code>, and the engine enters <code>map01</code> at tick <code>75</code>.</p>
   <h3>Number of sub-streams per entry</h3>
 
-      <p>Some entries were once described as holding a second concatenated sub-stream. That reading is falsified. It came from a superseded PROT entry-size expression that read past each entry into the next one. The apparent second sub-stream "with its own leading TMD at <code>0x14000</code>" in <code>0006_town01</code> is PROT entry 0007: entry 0006 is exactly <code>0x14000</code> bytes, and entry 0007's own leading TMD is <code>0x2c20</code> bytes with its tail TIMs at <code>0x2c24</code> / <code>0xae48</code> (<a href="../formats/prot.html">PROT</a>). See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
+      <p>Some entries were once described as holding a second concatenated sub-stream. That was wrong. It came from a superseded PROT entry-size expression that read past each entry into the next one. The apparent second sub-stream "with its own leading TMD at <code>0x14000</code>" in <code>0006_town01</code> is PROT entry 0007: entry 0006 is exactly <code>0x14000</code> bytes, and entry 0007's own leading TMD is <code>0x2c20</code> bytes with its tail TIMs at <code>0x2c24</code> / <code>0xae48</code> (<a href="../formats/prot.html">PROT</a>). See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
     </section>

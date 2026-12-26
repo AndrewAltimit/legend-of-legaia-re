@@ -280,7 +280,7 @@ Replayed presses cost no pool AP. The replay never runs case `0xB`, so `ctx+0x6D
 
 The engine's named chain library `World::party.saved_chains` is separate data. The chain editor writes it, the save round-trip carries it, and the legacy saved-chain list (`WorldToggles::arts_saved_list`) reads it, but nothing preseeds from it.
 
-Because a turn performs however many arts the pool paid for, the shout cue and the learn-on-use check are per art, not per turn. See [audio.md](audio/voice-shouts.md#battle-arts-voice-shout-path-engine).
+A turn can perform several arts, as many as the pool paid for, so the shout cue and the learn-on-use check run once per art. See [audio.md](audio/voice-shouts.md#battle-arts-voice-shout-path-engine).
 
 ## Status limb gating
 

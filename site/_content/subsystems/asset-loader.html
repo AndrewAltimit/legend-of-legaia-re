@@ -84,7 +84,7 @@
       <text class="dg-sub" x="800" y="459.5">one table each</text>
       <text class="dg-sub dg-start" x="150" y="504">The .MAP, .PCH and prescript entries are copied to a buffer as they are.</text>
     </svg>
-    <figcaption>From the disc to memory. Each row opens the highlighted box of the row above it. The entry order and the asset types are those of a town scene, and the boxes are not to scale.</figcaption>
+    <figcaption>From the disc to memory. Each row shows the contents of the highlighted box in the row above it. The entry order and the asset types are those of a town scene, and the boxes are not to scale.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <dl class="kv stack">
@@ -98,7 +98,7 @@
   <p>A scene's data is spread over many PROT entries. A battle, for example, needs character meshes, monster meshes, palettes (CLUTs, colour tables stored as rows of framebuffer pixels), a sound bank, effect scripts and dialogue text. Each scene type has a loader that fetches all of it. The loaders have the same structure:</p>
   <ul class="bullets">
     <li>A small state machine with one numbered case per asset slot.</li>
-    <li>Each case hands one entry's bytes to the asset-type dispatcher.</li>
+    <li>Each case passes one entry's bytes to the asset-type dispatcher.</li>
     <li>Some cases start asynchronous CD reads, so data arrives while the scene initialises.</li>
   </ul>
   <figure class="diagram">
@@ -138,7 +138,7 @@
     <figcaption>A field scene load. The sidecars (+0..+2) are copied to a per-scene buffer. The bundle at +3 is read by the descriptor walk. A battle load adds its data to what is already in memory, through the same dispatcher.</figcaption>
   </figure>
   <p>Each loader also has a development branch and a retail branch. The development branch loads by PROT index. The retail branch resolves the same development path strings through <code>FUN_8003E6BC</code>, the path-based opener, into those same indices by way of <a href="../formats/cdname.html">CDNAME.TXT</a>. The two therefore read the same entries.</p>
-  <p class="hint">Each format on the way down has its own page: <a href="../formats/prot.html">PROT.DAT</a> (the archive), <a href="../formats/cdname.html">CDNAME</a> (the name map), <a href="../formats/lzs.html">LZS</a> (the compression), <a href="../formats/asset-type.html">asset-type</a> + <a href="../formats/asset-descriptor.html">asset-descriptor</a> (the router and its 8-byte records). Function names like <code>FUN_8001F05C</code> are RAM addresses from the disassembly, because the game shipped without symbols.</p>
+  <p class="hint">Each format involved has its own page: <a href="../formats/prot.html">PROT.DAT</a> (the archive), <a href="../formats/cdname.html">CDNAME</a> (the name map), <a href="../formats/lzs.html">LZS</a> (the compression), <a href="../formats/asset-type.html">asset-type</a> + <a href="../formats/asset-descriptor.html">asset-descriptor</a> (the router and its 8-byte records). Function names like <code>FUN_8001F05C</code> are RAM addresses from the disassembly, because the game shipped without symbols.</p>
 </section>
 
 <section class="doc-section" id="field-loader">
@@ -231,8 +231,8 @@
   <h3 id="scene-change-port">Scene change in the port</h3>
   <p>The port does not stream from a disc during the fade, but it keeps the retail delay.</p>
   <ul class="bullets">
-    <li><code>SceneHost::tick</code> parks a named transition, or an overworld-portal crossing, in <code>scene_transition_actor::SceneTransitionHold</code>. It ticks the state machine once per world tick while the departing scene keeps running, its player engaged as the parked door record holds it.</li>
-    <li>A walk-on trigger whose record requests a scene change in its first instruction is held from the tick of the crossing, so the old scene keeps running during the countdown (<a href="asset-loader-internals.html#case-notes">example</a>).</li>
+    <li><code>SceneHost::tick</code> stores a named transition, or an overworld-portal crossing, in <code>scene_transition_actor::SceneTransitionHold</code>. It ticks the state machine once per world tick while the departing scene keeps running, with the player unable to move, because the door's script is still waiting.</li>
+    <li>When a walk-on trigger's record requests a scene change in its first instruction, the hold starts on the tick of the crossing, so the old scene keeps running during the countdown (<a href="asset-loader-internals.html#case-notes">example</a>).</li>
     <li>The host commits the <code>Scene</code> load on the tick where state 4 writes the mode-2 hand-off: 72 ticks at a <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> of 1.</li>
     <li>The wait for a voice line uses <code>World::field_xa_busy</code> (the span of the clip's read, or a pending seek), which the scene host passes to <code>SceneTransitionHold::start_gate</code> before each tick, in both load-timing modes.</li>
   </ul>
@@ -258,7 +258,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p>The walker has one runtime caller in retail: the field overlay's <code>FUN_801D6704</code> (MAIN INIT) at <code>0x801D6B0C</code>, with <code>a0 = 0</code>, which stores the result at <code>0x80087AF8</code>. The main executable itself contains no call to it; the caller is in an <a href="../reference/glossary.html#t-overlay">overlay</a>.</p>
 
   <h3 id="mesh-pool">Mesh pool</h3>
-  <p>Two dispatcher cases register meshes into the runtime pointer table <code>DAT_8007C018</code>, and the walk is the only path to them:</p>
+  <p>Two dispatcher cases register meshes into the runtime pointer table <code>DAT_8007C018</code>, and only the descriptor walk reaches them:</p>
   <ul class="bullets">
     <li><strong>Type <code>0x02</code> (TMD)</strong> decodes its payload to a <a href="../formats/pack.html">pack</a> and calls <code>FUN_80026B4C</code> once per member.</li>
     <li><strong>Type <code>0x09</code> (TMD2)</strong> registers a single bare mesh.</li>
@@ -270,7 +270,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     <div class="disclosure-body">
   <h3 id="walker-port">Table resolver</h3>
   <p><code>legaia_scene_formats::scene_asset_table::resolve</code> returns the table plus the base its offsets are relative to. <code>SceneAssetTable::slots</code> reproduces the positional walk and <code>SceneAssetTable::payload_range(slot, base)</code> resolves one slot's payload span. A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> corpus test (<code>scene_asset_table_walk_real</code>) checks the walk against every classified entry: the table is at offset 0, the first slot anchors at <code>base + header_end</code>, and every slot's type is a legal dispatcher type.</p>
-  <p>88 entries carry a table of six or seven descriptors, and all of them have the count word at offset 0. The resolver also accepts a prescript-prefixed variant (<code>SceneScriptedAssetTable</code>), with the count word at a <code>0x800</code>-aligned offset past an event prescript. No retail entry has that shape: the 79 entries once counted as scripted were an over-read into the next PROT entry (<a href="../formats/prot.html">PROT TOC</a>), and the same test pins the count at zero.</p>
+  <p>88 entries carry a table of six or seven descriptors, and all of them have the count word at offset 0. The resolver also accepts a prescript-prefixed variant (<code>SceneScriptedAssetTable</code>), with the count word at a <code>0x800</code>-aligned offset past an event prescript. No retail entry has that shape: the 79 entries once counted as scripted were an over-read into the next PROT entry (<a href="../formats/prot.html">PROT TOC</a>), and the same test checks that the count is zero.</p>
     </div>
   </details>
   </section>
@@ -336,7 +336,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Battle</strong> uploads every TIM and parses every TMD the scanner finds. That includes what <code>FUN_8001FE70</code> walks during battle init, and what the <code>FUN_8001E890</code> chain loads at boot for battle init. Its keep ratio on <code>town01</code> is 99.3% under a disc-gated test.</li>
+    <li><strong>Battle</strong> uploads every TIM and parses every TMD the scanner finds. That includes what <code>FUN_8001FE70</code> uploads during battle init, and what the <code>FUN_8001E890</code> chain loads at boot for battle init. Its keep ratio on <code>town01</code> is 99.3% under a disc-gated test.</li>
     <li><strong>Field</strong> mirrors retail's field and town load. A <code>scene_tmd_stream</code>'s leading TMD goes to the battle character TMD register (<code>_DAT_8007B864</code>) and is never drawn from a field scene, and its TIM chunks upload that same mesh's textures. The <code>battle_data</code> pack is resident from battle init, not part of field VRAM. Retail field saves carry row 479, <code>fb_x = 0..256</code>, as zeros.</li>
   </ul>
   <p><code>SceneHost::enter_field_scene</code> uses <code>Field</code>, as retail does. <code>BuildOptions::default</code> is <code>Battle</code>, which is also the legacy default of <code>build_targeted</code>. It loads more, so it is the safer default for a caller that does not state a mode.</p>
@@ -353,7 +353,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     </tbody>
   </table>
   <p>Details: <a href="../formats/character-mesh.html#textures">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay-draw.html#disc-side-source-of-04">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
-  <p>The two block names do not match the extraction entries that carry these names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It carries neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
+  <p>The two block names do not match the extraction entries with the same names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It contains neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
     <p>The <code>init_data</code> block resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the development tree's <code>title.pak</code>: two TIMs at <code>(704,0)</code> / <code>(704,256)</code> and a pack of 29 TMDs. The UI tiles loaded at boot are raw TOC entry 0, which is CDNAME's own <code>init_data</code>, and are uploaded separately (<a href="boot-internals.html#system-ui-gap">boot internals</a>).</p>
 
   <details class="disclosure">
@@ -362,7 +362,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <h3 id="sweep-skips">Entries the sweep skips</h3>
   <p>When the port falls back to sweeping a block's entries, it skips two classes of entry that hold no assets, in every <code>SceneLoadKind</code>.</p>
   <ul class="bullets">
-    <li><strong>v12 trigger sidecars</strong> (<code>Class::SceneV12Table</code>) are streamed through the conditional <code>.PCH</code> trigger channel, never through the VRAM / TMD pre-pass. The exception is a sidecar that <em>hosts</em> the scene's v12-embedded asset bundle (<code>rikuroa</code> / <code>dolk2</code>).</li>
+    <li><strong>v12 trigger sidecars</strong> (<code>Class::SceneV12Table</code>) are streamed through the conditional <code>.PCH</code> trigger channel, never through the VRAM / TMD pre-pass. The exception is a sidecar that <em>contains</em> the scene's v12-embedded asset bundle (<code>rikuroa</code> / <code>dolk2</code>).</li>
     <li><strong>Pochi-filler slots</strong> (<code>Class::PochiFiller</code>) are reserved-but-unused slots (<code>pochipochi...</code>). All 266 of them are one 2048-byte sector, and a scan for TIM headers over the whole set finds none.</li>
   </ul>
   <p>The <code>scene_tmd_stream</code> entry that follows a pochi slot holds texture pages that would overwrite the scene's ground-tile atlas at texture page <code>0x0C</code>. An earlier entry-size expression read past the end of the slot into that entry (<a href="../formats/prot.html">PROT</a>, <a href="../formats/pochi.html">pochi</a>, <a href="world-map.html">world map</a>). Retail does not dispatch a reserved slot, and the port does not either.</p>
@@ -411,7 +411,7 @@ bgm_id &lt;  2000:  test  _DAT_80084540 + 6 + bgm_id,   load  _DAT_8007BC64 + 2<
     <dt>Source archive</dt><dd><a href="../formats/prot.html">PROT.DAT</a>, 1233 entries; names resolve through <a href="../formats/cdname.html">CDNAME.TXT</a></dd>
     <dt>Loaders</dt><dd>One per scene type - battle, field / town, sound, streams (<a id="how-we-know" href="asset-loader-internals.html#how-we-know">table</a>)</dd>
     <dt>Common router</dt><dd>The asset-type dispatcher: an 8-bit type byte picks a handler (TIM, TMD, MES, ANM, &hellip;)</dd>
-    <dt>Scene change</dt><dd>Field-VM op <code>0x3F</code> carries a scene <em>name</em>; op <code>0x3E</code> door-warps reach only the seven mode-24 overlays (sub-ids 0..6: fishing, the slot machine, Baka Fighter, dance, the Muscle Dome and two dev modules)</dd>
+    <dt>Scene change</dt><dd>Field-VM op <code>0x3F</code> contains a scene <em>name</em>; op <code>0x3E</code> door-warps reach only the seven mode-24 overlays (sub-ids 0..6: fishing, the slot machine, Baka Fighter, dance, the Muscle Dome and two dev modules)</dd>
     <dt>In the port</dt><dd><code>engine-scene::SceneResources::build_targeted</code> + the format parsers (<code>legaia_scene_formats::{scene_asset_table, scene_tmd_stream}</code>, <code>legaia_actor_formats::battle_data_pack</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - disassembly + corpus round-trips (<a href="asset-loader-internals.html#how-we-know">evidence</a>)</dd>
   </dl>
