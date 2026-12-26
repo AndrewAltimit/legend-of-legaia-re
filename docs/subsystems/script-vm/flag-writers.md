@@ -15,38 +15,31 @@ formation cell (`0x801DA698..0x801DA6EC`):
 | `0x00`, `0x03` | set, while `0x13` is up | `0x801DA6D8` / `0x801DA6E0` |
 | `0x35` | cleared on every entry (the join states 2 and 3 enter on) | `0x801DA6E8` |
 
-`0x19` is the sparring tutorial's one-shot arm
+`0x19` is the one-shot flag that starts the sparring tutorial
 ([battle-command-flow](../battle-command-flow.md)). `0x13` is a mode rather than
 a latch: the tail never clears it, so every fight entered while it is up
 reports itself through `0x03`. The reader is a scene entry script on the
 return from the fight - `cave01`'s install slice tests `0x03` (`70 03` at
 `P1[0]` `+0x77`, behind a clear `0x142`) and spawns `P2[17]`, Terra's
-after-battle coaching, whose first op clears the flag (`60 03`). `0x35` is the
-victory latch the results sequencer raises on its results frame
-(`FUN_8004E568`, `0x8004EECC`), so it reads "the last fight was won" from
-that frame until the next entry.
+after-battle coaching, whose first op clears the flag (`60 03`). `0x35` is the victory latch that the results sequencer sets on its results frame (`FUN_8004E568`, `0x8004EECC`). From that frame until the next battle entry, it means that the last fight was won.
 
 Port: `World::apply_battle_entry_flag_tail` beside the tutorial arm in
 `World::enter_battle`; the flags are `engine-battle::battle_tutorial`'s
 `BATTLE_REPORT_ARM_FLAG`, `BATTLE_REPORT_FLAG` and
 `BATTLE_ENTRY_CLEARED_FLAG`.
 
-The executed script bytes at the Mt. Rikuroa post-Caruban beat live in a heap-resident carrier that is **not** the scene's asset-table bundle MAN: it is a second, plain MAN shipped as the type-3 chunk of a standalone `data_field_streaming` PROT entry (the chunk header is the ordinary sub-asset descriptor `[u24 size][u8 type=0x03]`; the payload parses with `legaia_scene_formats::man_section` like any MAN).
+The script bytes executed on Mt. Rikuroa after the Caruban fight are in a heap buffer that is **not** the scene's asset-table bundle MAN: it is a second, plain MAN shipped as the type-3 chunk of a standalone `data_field_streaming` PROT entry (the chunk header is the ordinary sub-asset descriptor `[u24 size][u8 type=0x03]`; the payload parses with `legaia_scene_formats::man_section` like any MAN).
 The resident copy byte-matches PROT `0157_rikuroa`'s chunk, and the story-flag `0x142` SET (`51 42`) it carries as a *beat* is the post-victory cutscene record `P2[50]`, whose C1 gate is `0x142` itself (the self-latching one-shot). The carrier's `P1[10..12]` hold the same `51 42`, but each is one arm of a `Clear`-labelled developer flag menu ([developer flag menus](flag-bank.md#shipped-scene-scripts-carry-developer-flag-setting-menus)) - a nine-flag Set ladder and its mirrored Clear ladder, not the beat.
 The carrier's records also pin **how** `P2[50]` runs: the boss stager `P1[3]` SETs the transient marker `0x289` (`52 89`) right before its battle-entry op (`3E FF 11`),
 and the scene-entry system script `P1[0]` tests that marker on the post-battle scene re-entry (`72 89` at `+0x13A`) - its taken arm (`+0x7E6`: fade, BGM, `44 5C`) issues the op-`0x44` spawn of global record `0x5C` = `P2[50]`, C1-gate-checked by the dispatcher.
 The same shape sits one branch level up: `P1[0]`'s first-arrival arm spawns `P2[43]` (`44 55`) while flag `0x2FB` is clear, and that record's own `52 FB` latches it.
 The from-scratch engine executes this chain organically - the host re-runs the entry script on the battle-to-field mode edge (`SceneHost::tick`) and the spawned record's own script bytes land `0x142`; disc-gated oracle `engine-scene-host/tests/organic_beat_records_disc.rs`.
-Thirteen retail blocks ship such a **streaming variant MAN** (extraction indices: `dolk2` 70, `rikuroa2` 122, `rikuroa` 157, `rayman` 201, `station` 228, `balden2` 320, `ropeway2` 339, `taiku` 373, `doman` 401, `taiku2` 427, `nilboa2` 648, `edbalden` 792, `eddoman` 817); for the v12-family dungeons (`rikuroa` / `dolk2`, whose own bundle is the MAN-less `count=4` form) the streaming carrier is the scene's **only** MAN.
+Thirteen retail blocks ship such a **streaming variant MAN** (extraction indices: `dolk2` 70, `rikuroa2` 122, `rikuroa` 157, `rayman` 201, `station` 228, `balden2` 320, `ropeway2` 339, `taiku` 373, `doman` 401, `taiku2` 427, `nilboa2` 648, `edbalden` 792, `eddoman` 817); for the v12-family dungeons (`rikuroa` / `dolk2`, whose own bundle is the MAN-less `count=4` form) the streaming variant is the scene's **only** MAN.
 
 `system_flag_census` (and the motion / op-`0x49` censuses) walk **every** carrier per scene - the bundle MAN plus the streaming variants, enumerated by `legaia_engine_scene::man_census::scene_man_carriers` - so the variant-resident writers surface: the `0x142` setters above, the `0x63A` beat writers. Disc-gated pins: `crates/engine-scene/tests/man_variant_carrier_census_disc.rs`. CLI: `legaia-engine man-scripts --scene <name> --variant <entry_idx>` targets a variant carrier directly (census rows tag them `VARIANT-MAN`); `--p2-gates` prints every partition-2 record's C1/C2 header gate lists + name (the `FUN_8003BDE0` spawn-condition surface the inline-op censuses cannot see).
 
 Carriers are byte-unique, and every per-scene count depends on it.
-No two MAN carriers on the disc share bytes, so walking every carrier of every
-scene visits each MAN exactly once and a per-scene census is a partition of the
-corpus. When that does not hold, one MAN reached through two scenes' windows
-inflates every count over it by an amount no assertion inside the census can
-see.
+No two MAN carriers on the disc share bytes, so the census reads each MAN once, and no site is counted for two scenes. If the same MAN were read through two scenes, every count that includes it would be too high, and no check inside the census could detect that.
 
 Entry size is what keeps it true: a scene block with no asset-table bundle of
 its own (`gameover_data`) resolves no MAN, where an entry size read past its
@@ -60,15 +53,15 @@ start LBA. The property is asserted disc-wide by
 
 The census walker desyncs inside unframed Shift-JIS dialogue and inline data tables, where text bytes alias the `0x50..=0x7F` flag ops
 (the full-width digit run `82 54 82 4F` aliases `SysFlag.Set idx=0x482`; a repeating full-width `ＥＸＩＴ` label table aliases `64 82` clears).
-Every census site therefore carries `GFlagSite::clean`: `true` only when at least `CLEAN_RESYNC_INSNS` instructions decoded error-free between the walker's last decode error (or record start) and the site.
+Every census site therefore has a field `GFlagSite::clean`: `true` only when at least `CLEAN_RESYNC_INSNS` instructions decoded error-free between the walker's last decode error (or record start) and the site.
 The CLI prints `DESYNCED?` on non-clean rows - treat those as byte noise until verified by hand disasm or a live capture.
-`0x482` is the worked case: all 37 of its census sites are non-clean text aliases (it is neither set by the `other7` pool nor cleared by the `edbalden`/`eddoman` epilogue variants), while the live-confirmed `0x142` writer arms decode clean.
+`0x482` is an example: all 37 of its census sites are non-clean text aliases (it is neither set by the `other7` pool nor cleared by the `edbalden`/`eddoman` epilogue variants), while the live-confirmed `0x142` writer arms decode clean.
 
 <a id="native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative"></a>
 
 ## Minigame result flags `0x50A` and `0x5D6`
 
-The script censuses cover script-op operand spaces only. The bank's helpers are also called from **native overlay code**, and that space is statically enumerable: a decoded `jal`/`j` word is a property of the bytes, not of the load base (see [call-target-integrity.md](../../tooling/call-target-integrity.md)), so a disc-wide sweep of every call word targeting `FUN_8003CE08`/`_CE34`/`_CE64` across `SCUS_942.54` + every PROT entry, with the `a0` operand classified at each site (constant `li` vs computed), enumerates every native caller. Constant-operand story-flag writers exist in exactly one family: the mode-24 minigame overlays.
+The script censuses cover script-op operand spaces only. The bank's helpers are also called from **native overlay code**, and that space is statically enumerable: a decoded `jal`/`j` word is a property of the bytes, not of the load base (see [call-target-integrity.md](../../tooling/call-target-integrity.md)), so a disc-wide sweep of every call word targeting `FUN_8003CE08`/`_CE34`/`_CE64` across `SCUS_942.54` + every PROT entry, with the `a0` operand classified at each site (constant `li` vs computed), finds every native caller. Only the mode-24 minigame overlays write story flags with constant operands.
 
 One computed-operand writer sets script-chosen story flags: the `4C D3` clock actor `FUN_801D2EBC` in PROT entry 0897 calls `FUN_8003CE08` with the expiry flag at `0x801D2F60` and with the below-threshold flag at `0x801D2F84`, both loaded from the save block (`+0x482`, `+0x480`). That is flags `0x396` and `0x15` in the Floating Castle and `0x4C7` in the Fortress collapse, and it is why flag `0x396` has a script test and clear but no script setter.
 
@@ -149,12 +142,10 @@ that one-shots itself via `54 C0`; P2[14] SETs `0x4C1`, retiring the whole famil
 (SJIS name `セット`) re-applies the door-open visuals on entry by branching on `0x4BE`/`0x4BF`. All
 sites are census-clean (`--system-flag-census`, scenes `jouina`/`jouind`/`jouine`).
 
-### Sub-op widths the static walk depends on
+### Sub-op widths
 
 A missing or wrong sub-op
-*width* in the disassembler desyncs a linear walk even in clean non-dialogue
-code, and a site hidden that way looks identical to "no writer exists". Before
-trusting any "flag F has no script writer" verdict, confirm the ops *around*
+*width* in the disassembler desyncs a linear walk even in code without dialogue. A site hidden in this way looks the same as a flag without a writer. Before concluding that a flag has no script writer, confirm the ops *around*
 the expected site decode with known widths. A sub-op family whose width
 depends on the sub must be decoded per-sub, and the executing VM
 (`legaia-engine-vm`, which decodes the raw stream and never consults the
@@ -162,7 +153,7 @@ disassembler) is the reference when the two disagree. A width defect in
 `legaia_scene_formats::field_disasm::decode_subops` is static-walker-only: it corrupts
 the `LinearWalker` consumers (`scene_destinations`, `scene_bgm_starts`,
 `scene_fmv_triggers`, `scene_stager_installs`, `boss_stager_placements`, the
-door randomizer's MAN edits) and leaves runtime behaviour alone.
+door randomizer's MAN edits) and does not change runtime behaviour.
 
 The `0x4C` widths pinned from the raw asm (overlay base `0x801CE818`; the
 port's mirror is the VM's `menu_ctrl` module):
@@ -198,15 +189,12 @@ What each width protects, as worked cases:
   from the resync garbage.
 - `4C 81` and `vozz` `P1[7]`. Each `CC 0B 81 ..` is the op's 10-byte
   extended form followed by `35 64 00 05` (a BGM op) / `4A 1E 00`
-  (WaitFrames). A width one byte over swallows the follower's lead byte and
-  mints a phantom `Clear 0x400`.
-- **Nibble 7 and `town0c` `P1[0]`**, which runs three sub-0 clears in a row. A
-  fixed 7-byte read mints phantom `SysFlag.Test` rows with absurd operands
+  (WaitFrames). A width that is one byte too long includes the first byte of the next op and produces a false `Clear 0x400`.
+- **Nibble 7 and `town0c` `P1[0]`**, which runs three sub-0 clears in a row. A fixed 7-byte read produces false `SysFlag.Test` rows with impossible operands
   (indices `24`/`280`, jump deltas of `~7000` in a `0x242`-byte record) and
   hides the record's real gate logic (below).
 
-Under the pinned widths the spine verdicts hold: `0x482` stays all-alias,
-`0x50A` stays script-writer-less (with its clean `koin3` TEST readers), and
+With the correct widths, the conclusions for the main story flags do not change: `0x482` has only text aliases, `0x50A` has no script writer (its `koin3` TEST readers are clean), and
 `0x5D6` is the `koin4` self-latch
 ([above](#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
 

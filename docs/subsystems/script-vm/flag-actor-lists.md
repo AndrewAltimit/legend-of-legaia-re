@@ -51,23 +51,21 @@ A
 `0x1F <text> 0x00` dialogue line is one decoded stride to the walk
 ([text segments and pickers](man-format.md#text-segments-and-pickers-are-strides-of-the-stream)), so its
 letters mint nothing. The problem is text the walk *lands in*: unframed prose,
-a data table, a record entered mid-op. The US build's text is plain ASCII and
-the wide flag ops land exactly on the letter ranges - `Set` leads
+a data table, a record entered mid-op. The US build's text is plain ASCII and the wide flag ops have the same byte values as letters - `Set` leads
 `0x53..0x57` = `S..W`, `Clear` leads `0x61..0x67` = `a..g`, `Test` leads
-`0x71..0x77` = `q..w`, each followed by one operand byte. Common English
-bigrams therefore mint flag ops (`ta` = `Test 0x461`, `s,` = `Test 0x32C`,
+`0x71..0x77` = `q..w`, each followed by one operand byte. Common English letter pairs therefore decode as flag ops (`ta` = `Test 0x461`, `s,` = `Test 0x32C`,
 `Sp` = `Set 0x370`), and because every such pair *decodes* without error a run
 of prose keeps the walker's error counter at zero: the sites carry
 `clean=true`. `DESYNCED?` catches text only when a non-decodable byte happens
 to precede the site within the resync window. Triage rules:
 
 - A flag whose **operand byte is outside printable ASCII** (`< 0x20` or
-  `> 0x7E`) cannot be minted by dialogue - its census rows are trustworthy as
+  `> 0x7E`) cannot come from dialogue - its census rows are trustworthy as
   sites (e.g. `0x382`, `0x3EF`, `0x304`, `0x5DC`).
 - A flag whose operand byte is a letter / punctuation needs the site's
   *context window* checked in the record disasm (`--disasm-record`): trust
   sites embedded in choreography ops (`Camera`, `WaitFrames`, `SceneFade`,
-  `4C`-family, `ExecMove`, emitter runs, or a `JmpRel` branch-arm boundary);
+  `4C`-family, `ExecMove`, emitter runs, or the boundary of a `JmpRel` branch);
   reject sites whose neighbours decode as further letter-pair flag ops or
   `.byte` errors.
 - Mirrored runs are self-proving: a `Set` run over a flag band whose exact
@@ -78,35 +76,29 @@ to precede the site within the resync window. Triage rules:
 Worked cases for these rules:
 
 - The "chapter-wide readers" the census reports for `0x32C` (~50 scenes) and
-  `0x461` (~30 scenes) are the `s,` / `ta` bigrams in NPC dialogue. Both flags
+  `0x461` (~30 scenes) are the letter pairs `s,` / `ta` in NPC dialogue. Both flags
   are real but scene-local (see
   [re-settled-threads](../../reference/re-settled-threads/field/story-flags.md#region-story-flag-gate-families)).
 - The Nivora successor gate `0x370` shows the context-window rule cutting
   **both ways inside one record** (`doman` variant `P1[15]`). Three `Sp` =
   `53 70` sites are the "Time**Sp**ace Bomb" dialogue (rejected). The fourth,
-  at MAN offset `0x06397` (`+0x3018`), sits in a choreography run
+  at MAN offset `0x06397` (`+0x3018`), is in a choreography run
   (`WaitFrames` / `MoveTo` / `Effect` / `4C CD`) with a loop-back `JmpRel` to
-  the record's gate-test head, and the head's own `Test 0x370 -> +0x301E` jump
-  target lands on the very next op after that `JmpRel`, so both sites decode
-  on the same op grid. That one is the **genuine writer**: the Dr. Usha
-  briefing self-latch, pinned by
+  the record's gate-test head, and the head's own `Test 0x370 -> +0x301E` jump target is the next op after that `JmpRel`, so both sites agree on the instruction boundaries. That one is the **genuine writer**: the Dr. Usha briefing self-latch, tested by
   `man_variant_carrier_census_disc.rs::flag_0x370_writer_is_the_doman_p1_15_usha_latch`.
-- `vozz P1[7]` carries no `Clear 0x400`: under the pinned nibble-8 sub-1 width
-  those bytes are the op's own operand tail and its `35` BGM follower.
+- `vozz P1[7]` carries no `Clear 0x400`: with the correct nibble-8 sub-1 width, those bytes are the op's own operand tail and its `35` BGM follower.
 
 <a id="the-census-marks-the-prose-aliases-itself"></a>
 
 ### The `TEXT-ALIAS?` mark
 
-Every site also carries
-`GFlagSite::text_alias` (CLI marker `TEXT-ALIAS?`, on both the census and
+Every site also has a field `GFlagSite::text_alias` (CLI marker `TEXT-ALIAS?`, on both the census and
 `--gflag-partition` rows), `true` when all three hold:
 
 - the site's raw operand byte is printable ASCII;
 - the surrounding `TEXT_ALIAS_WINDOW` (16 bytes each side) contains a
   consecutive printable-ASCII run of at least `TEXT_ALIAS_MIN_RUN` (10) bytes;
-- the window puts two lowercase letters side by side - the sentence signature
-  prose always has and bytecode does not.
+- the window puts two lowercase letters side by side - which prose always contains and bytecode does not.
 
 Each condition carries weight. The town01 `P2[3]` `52 25` self-latch and the
 rikuroa `51 42`/`61 42` ladders render as printable byte-streams themselves
@@ -115,13 +107,11 @@ length beats printable *density*). The `0x527..0x52E` one-hot selector clears
 (`65 27 65 28 ..`) sustain a 16-byte printable run but alternate op / operand,
 so they never form an adjacent lowercase pair.
 
-Like `clean`, the marker is triage, not suppression: a marked row means "check
-the record disasm", not "discard". On a mixed flag it splits row by row -
+Like `clean`, the marker means that the row needs a check of the record's disassembly, not that it can be discarded. On a mixed flag it splits row by row -
 `0x527`'s census population is real one-hot ladder sites (unmarked, clean)
 plus the `e'` prose bigram (marked). It also fires on real sites: two
 **runtime-pinned** `0x142` sites (the dolk `P1[26]` Clear and the dolk2
-variant-carrier `P1[1]` Set) sit inside dialogue-adjacent bytecode and carry
-the marker.
+variant-carrier `P1[1]` Set) are in bytecode next to dialogue and have the marker.
 
 ## The `0x527..0x531` scene-transition scratch band
 

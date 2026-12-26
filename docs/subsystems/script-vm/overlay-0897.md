@@ -68,7 +68,7 @@ The STATE_RESUME "Done writer (field-overlay `FUN_801F159C`-class)" named above 
   pager's state ([`mes.md`](../../formats/mes.md)), not a submode word: `4` is the
   idle a `0x24` continuation leaves, which goes on drawing the box's rows, and
   `1` draws nothing, so a screen a script opens under a held box takes the box
-  down. Port: `World::run_submode_installer`, run on every op-`0x49` arm. The
+  down. Port: `World::run_submode_installer`, run every time op `0x49` starts a screen. The
   current-member byte `_DAT_8007B469` it re-resolves has one reader, the
   equipment sub-draw `FUN_801E5B4C`, whose only caller `FUN_801F16C0` stores the
   entry's code before every call, so the re-resolve is never observed.
@@ -114,29 +114,25 @@ Rows `3` and `5` cross-validate the read: they name the name-entry screen and
 the tile-board walk, the two sub-ops identified independently elsewhere on
 this page.
 
-Row `0xB` is not a sub-menu. `FUN_801F1E48` shows window record `16`, whose
-painter `FUN_801F1B64` draws exactly one string, `0x801CF1A4` - the `0xC2
+Row `0xB` is a notice and not a sub-menu. `FUN_801F1E48` shows window record `16`, whose painter `FUN_801F1B64` draws one string, `0x801CF1A4` - the `0xC2
 0x8A` item-name escape (item `0x8A`, the Incense) and the line saying its
 effect is gone - then waits for a confirm or cancel edge and hands back. Its
 real caller is not a script: the walk tick `FUN_801D0B90` stores the static
 record `0x801F2278`, whose first byte is `0x0B`, into `_DAT_8007B450` on the
 tick the Incense window reaches zero, so the enter half's table read lands on
 this row ([field-menu.md](../field-menu/items.md#command-sub-flows-use--throw-out--arrange)). The "sub-menu"
-name described the state machine's shape, not what it draws. Port: `legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS`, with
-the disc pin in `crates/engine-scene-host/tests/hub_tables_disc.rs`.
+name described the state machine's shape, not what it draws. Port: `legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS`, with the disc test in `crates/engine-scene-host/tests/hub_tables_disc.rs`.
 
 ### Sub-op `9`: the art-learned notice
 
 `49 09 00 <char> <art>` follows every scripted Hyper Art grant (`4C C7`, the
 masters and Drake Castle's book of Biron arts in `dolk2` P1[49]). The prompt
-`FUN_801F1FDC` installs descriptor `PANEL_PROMPT`, windows `0` and `9`, waits
-for a confirm and hands back. Window `9`'s painter `FUN_801E733C` draws two
+`FUN_801F1FDC` installs descriptor `PANEL_PROMPT`, windows `0` and `9`, waits for a confirm and returns. Window `9`'s painter `FUN_801E733C` draws two
 field-overlay strings, `0x801F2B5C` and `0x801F2B6C`, stacked `0x0F` apart at
 the record's origin `(0x20, 0x60)` (geometry `0x100 x 0x1A`). Before drawing it
 patches the operand of the first `0xC1` in the first string to the parked
 payload's `+2` byte (the character) and the operand of the first `0xC5` in the
-second to `+3 + (+2) * 0x40` (the art, split back the way the dialog kernel's
-`0xC5` arm splits it). The search is `FUN_8003CBF8`, which steps over each
+second to `+3 + (+2) * 0x40` (the art, encoded as the dialog kernel's `0xC5` case decodes it). The search is `FUN_8003CBF8`, which steps over each
 `0xCx` operand; both strings carry a zero operand on disc, so a reader that
 stops at the first `NUL` loses everything after the token.
 
@@ -151,8 +147,7 @@ through `legaia_engine_screens::field_messages`; the disc pin is
 heading, then a row for each Ra-Seru whose operand is non-zero, naming it and
 the level it reached. `FUN_801F1138` counts the rows, sizes window record `8`
 (x `0x22`, width `0xFC`) to `14` a line and centres it on `y = 0x2C`; the
-painter `FUN_801E71D0` draws the heading `0x801CF114` and the row template
-`0x801F2B3C` once a Ra-Seru, patching its ink from `0x801F2B38` and its name
+painter `FUN_801E71D0` draws the heading `0x801CF114`, and the row template `0x801F2B3C` once per Ra-Seru, setting its text colour from `0x801F2B38` and its name
 and level operands. A confirm closes it. Ten records carry it, in `vozz`,
 `rikuroa`, `teien`, `retona`, `bubu1`, `korb3` and `noaru`.
 
@@ -168,22 +163,18 @@ position to its rest over twelve display frames and back out when its screen
 closes it. The walk `FUN_80031AE4` places it at `from + (to - from) * t / 12`
 with the way gone truncated (`0x80031C6C..0x80031CDC`), so the two ways round
 apart by a pixel: `bubu1`'s Genesis Tree notice opens through `-55, -44, -33`
-and closes through `-10, -21, -32`. The latch
-`_DAT_8007BB80` holds the pad off every screen of the family while one moves. A
-film of `bubu1` `P2[1]` at frame step `2` reads the confirm's cue and the
-script's next op fourteen vsyncs apart: the pass that takes the press and six
-of the slide.
+and closes through `-10, -21, -32`. While a window moves, the latch `_DAT_8007BB80` blocks input to all of these screens. In a film of `bubu1` `P2[1]` at frame step `2`, the confirm sound and the script's next op are fourteen vsyncs apart: one game frame that reads the press and six for the slide.
 
 Port: `field_submode_screen::panel_slide`.
 
 ### Sub-op `2`: the code lock
 
-`49 02` carries its five-symbol code as the operand bytes after the sub-op,
+`49 02` has its five-symbol code in the operand bytes after the sub-op,
 and `FUN_801EED58` compares the player's entry against `_DAT_8007B450 +
 1..+5` (`0x801EEF0C..0x801EEF5C`). The disc has one such site, in `doman`'s
 streamed MAN (extraction `0401`, partition 1 record 18, `pc 0x0768`): a line
 of dialogue, then `49 02` and its code, then `70 09` - a system-flag test on
-flag `9`, which is exactly the flag the lock's verdict writes
+flag `9`, the flag in which the lock stores its result
 (`FUN_8003CE08(9)` on a match at `0x801EEF74`, `FUN_8003CE34(9)` otherwise
 at `0x801EEF8C`). The test jumps to the success path when the flag is set and
 falls through to a jump away otherwise.
@@ -227,8 +218,7 @@ geometry:
 
 So the table is **17 records of `0x1C` bytes based at `0x801F2B98`**, each
 `[u32 0][u32 kind][3 geometry words][u32 0x0C][u32 painter VA]` - the painter
-at `+0x18`. Records `0..=3` are a `0x2A` kind with no painter; `4..=16` carry
-one. A reading based at `0x801F2C0C` with the painter at `+0x14` sees the same
+at `+0x18`. Records `0..=3` are a `0x2A` kind with no painter; `4..=16` have one. A reading based at `0x801F2C0C` with the painter at `+0x14` sees the same
 thirteen painters (the layout is periodic, so a frame shifted one word still
 lands on a painter) but starts four records late, so every index it names is
 four low - and a cross-check taken inside that frame cannot detect it.
@@ -261,8 +251,7 @@ actor's `+0x50`; none of those stores is `0x20`. `asset field-op-census` reads
 no `49 0A` site, and the one parked record built in code
 (`0x801F2278`, the Incense notice) starts with `0x0B`.
 
-Which descriptor a state machine installs is therefore what selects its
-painter, not the caller: the coin counter's confirm installs the record whose
+The painter is therefore selected by the descriptor that a state machine installs, not by the caller: the coin counter's confirm installs the record whose
 painter is `FUN_801F1890` (the three-line panel), and the sub-menu's idle and
 confirm both install `FUN_801F1B64` (the single label). Port:
 `legaia_engine_field::submode_hub_actors::{PANEL_WINDOW_TABLE, window, panel_windows}`.

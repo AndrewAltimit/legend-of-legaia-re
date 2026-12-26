@@ -4,7 +4,7 @@ The field VM is the bytecode interpreter for everything scripted outside battle:
 
 In retail it is one function, `FUN_801DE840`, in the town/field code overlay (PROT entry **`0897_xxx_dat`**; an *overlay* is code the game loads into RAM at `0x801C0000+` rather than keeping in the main executable `SCUS_942.54`). It decodes **43 opcodes** (`0x21..0x4F`, with a gap at `0x27..0x2A`) plus a `0x5x` / `0x6x` / `0x7x` route for the story-flag bank. The function is 19 992 bytes / 4998 instructions / 334 `jal` sites over 93 distinct targets - one of the largest in the corpus (the dance overlay's `FUN_801F90DC` is larger, at 22 288 bytes).
 
-The Rust port is [`legaia_engine_vm::field`](../../crates/engine-vm/src/field.rs): `step` executes one instruction per call and returns a `StepResult`, with every side effect routed through the `FieldHost` trait that `engine-core` implements. Every opcode has an executing arm, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. The side-effect-free static decoder is `legaia_scene_formats::field_disasm` ([tool](#disassembler-tool-asset-field-disasm)).
+The Rust port is [`legaia_engine_vm::field`](../../crates/engine-vm/src/field.rs): `step` executes one instruction per call and returns a `StepResult`, with every side effect routed through the `FieldHost` trait that `engine-core` implements. Every opcode is implemented, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. The side-effect-free static decoder is `legaia_scene_formats::field_disasm` ([tool](#disassembler-tool-asset-field-disasm)).
 
 Scripts are stored in the **scene MAN** (the per-scene script / actor-placement asset). The `scene_event_scripts` entries hold move-VM records despite their name ([on-disc form](#on-disc-form)). Dialogue has no opcode of its own: text is stored between instructions and a separate state machine shows it ([field dialogue](#field-dialogue)). The dispatcher is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls ([label catalogue](script-vm/quirks-tooling.md#intra-function-label-catalogue)).
 
@@ -100,10 +100,10 @@ One row per opcode byte. "Enc" is the non-extended encoding (the cross-context f
 | `0x4A` | `WAIT_FRAMES` | `4A lo hi` | Wait that many display frames. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
 | `0x4B` | `ANIMATE` | `4B count base ..` | Arm vertex-morph lanes. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
 | `0x4C` | `MENU_CTRL` | `4C op0 ..` | 16 sub-dispatchers selected by the high nibble of `op0`. | [`script-vm-menuctrl.md`](script-vm-menuctrl.md) |
-| `0x4D` | `BBOX_TEST` | `4D x0 z0 x1 z1 lo hi` | Skip ahead unless the context stands inside a tile box. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
+| `0x4D` | `BBOX_TEST` | `4D x0 z0 x1 z1 lo hi` | Skip ahead unless the context is inside a tile box. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
 | `0x4E` | `INVENTORY_CMP` | `4E sub ..` | Compare-and-skip on HP / MP / level / gold / coins / random / slot table. | [0x4E](script-vm/opcodes-spawn-state.md#0x4e-inventory_cmp) |
 | `0x4F` | `SCENE_REGISTER_WRITE` | `4F b0 b1 b2` | Write three scene-struct halfwords. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
-| `0x5x` / `0x6x` / `0x7x` | `SysFlag` SET / CLEAR / TEST | `op idx` (+ `lo hi` on TEST) | Story-flag bank at `0x80085758`; TEST carries a jump. | [fourth flag bank](#default-case-extension-opcodes---the-fourth-flag-bank) |
+| `0x5x` / `0x6x` / `0x7x` | `SysFlag` SET / CLEAR / TEST | `op idx` (+ `lo hi` on TEST) | Story-flag bank at `0x80085758`; TEST includes a jump. | [fourth flag bank](#default-case-extension-opcodes---the-fourth-flag-bank) |
 
 Two stream elements are not opcodes but sit between them: a `0x1F` text segment and a `0x27..0x2A` picker - see [text segments and pickers](script-vm/man-format.md#text-segments-and-pickers-are-strides-of-the-stream).
 
