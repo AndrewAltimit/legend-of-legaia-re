@@ -230,15 +230,15 @@
       "differing": 0,
       "total": 137
     },
+    "battle_garmel_approach_m076_08080909": {
+      "alike": 142,
+      "differing": 0,
+      "total": 142
+    },
     "battle_garmel_party_gala_flying_knee_mid": {
       "alike": 136,
       "differing": 0,
       "total": 136
-    },
-    "battle_garmel_songi_hyper_wave_mid_cast": {
-      "alike": 142,
-      "differing": 0,
-      "total": 142
     },
     "battle_garmel_vera_v2_heal_mid_cast": {
       "alike": 140,
@@ -274,6 +274,11 @@
       "alike": 136,
       "differing": 0,
       "total": 136
+    },
+    "battle_jou_approach_m149_06": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
     },
     "battle_jou_approach_m158_07080707": {
       "alike": 139,
@@ -356,11 +361,6 @@
       "total": 134
     },
     "battle_jou_slippery_v3_big_wave_mid_cast": {
-      "alike": 135,
-      "differing": 0,
-      "total": 135
-    },
-    "battle_jou_spoon_v3_hyper_heal_mid_cast": {
       "alike": 135,
       "differing": 0,
       "total": 135
@@ -471,11 +471,6 @@
       "total": 132
     },
     "battle_map01_gomboo_approach_m005_070907": {
-      "alike": 135,
-      "differing": 0,
-      "total": 135
-    },
-    "battle_map01_gomboo_steal_mid_cast": {
       "alike": 135,
       "differing": 0,
       "total": 135
@@ -665,17 +660,22 @@
       "differing": 0,
       "total": 139
     },
-    "battle_nilboa_che_delilas_strike": {
-      "alike": 140,
-      "differing": 0,
-      "total": 140
-    },
-    "battle_nilboa_gi_delilas_strike": {
+    "battle_nilboa_approach_m162_070908070908": {
       "alike": 139,
       "differing": 0,
       "total": 139
     },
-    "battle_nilboa_koru_blade_breath_mid_cast": {
+    "battle_nilboa_approach_m163_090709": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
+    },
+    "battle_nilboa_approach_m164_0a0a0809070a08": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
+    "battle_nilboa_approach_m182_05": {
       "alike": 134,
       "differing": 0,
       "total": 134
@@ -684,11 +684,6 @@
       "alike": 142,
       "differing": 0,
       "total": 142
-    },
-    "battle_nilboa_lu_delilas_strike": {
-      "alike": 139,
-      "differing": 0,
-      "total": 139
     },
     "battle_nilboa_lucifer_cross_beam_mid_cast": {
       "alike": 141,
@@ -1015,15 +1010,15 @@
       "differing": 0,
       "total": 139
     },
+    "battle_tunnelc_approach_m139_08": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
+    },
     "battle_tunnelc_freed_strike": {
       "alike": 140,
       "differing": 0,
       "total": 140
-    },
-    "battle_tunnelc_party_noa_1243_vs_139_m139": {
-      "alike": 136,
-      "differing": 0,
-      "total": 136
     },
     "battle_uru2_nurga_glare_mid_cast": {
       "alike": 143,

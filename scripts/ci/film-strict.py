@@ -263,19 +263,26 @@ def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str
     return None if rc == 0 and (d / "report.json").is_file() else f"{name}: exit {rc}, see {d / 'film.log'}"
 
 
+def set_films(sets: tuple[str, ...]) -> list[tuple[str, list[str], str]]:
+    """The films of `sets` as (film, its line, set); the gate's own sets keep their `GATE_FILMS`."""
+    kept = GATE_FILMS if sets == GATE_SETS else {}
+    lines = [(name, shlex.split(line.split("#", 1)[0])) for name in sets
+             for line in (REPO / "scripts" / "ci" / "film-sets" / f"{name}.txt").read_text().splitlines()]
+    return [(w[0], w, name) for name, w in lines if w and w[0] in kept.get(name, {w[0]})]
+
+
 def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
               engine_env: tuple[str, ...] = (), sets: tuple[str, ...] = GATE_SETS, page: bool = False) -> tuple[list[Path], list[str]] | None:
     """Film the gate's sets (or `sets`), or the films `only` names. `None` when no recording
     of them is on this machine."""
     todo, bad = [], []
-    kept = GATE_FILMS if sets == GATE_SETS else {}
-    for name in sets:
-        for line in (REPO / "scripts" / "ci" / "film-sets" / f"{name}.txt").read_text().splitlines():
-            if (words := shlex.split(line.split("#", 1)[0])) and words[0] in (only or kept.get(name, {words[0]})):
-                rec = recording(words[0], words[1:])
-                todo.append((words[0], words[1:], rec, out / name))
-                if rec is None:
-                    bad.append(f"{words[0]}: no recording on this machine")
+    # A film asked for by name need not be one of the gate's own strikes.
+    for film_name, words, name in set_films(list(sets) if only else sets):
+        if not only or film_name in only:
+            rec = recording(film_name, words[1:])
+            todo.append((film_name, words[1:], rec, out / name))
+            if rec is None:
+                bad.append(f"{film_name}: no recording on this machine")
     if unknown := only - {t[0] for t in todo}:
         sys.exit(f"--only: not a film of {', '.join(sets)}: {', '.join(sorted(unknown))}")
     if len(bad) == len(todo):
@@ -365,6 +372,7 @@ def self_test() -> int:
                            if k != "identical_at"}}, {"a": film(0.9, 0.5)}) == []
           and json.loads(dump({"b": {"identical_at": [1, 2]}, "a": {"exact": 1.0}}))
           == {"b": {"identical_at": [1, 2]}, "a": {"exact": 1.0}}
+          and len(set_films(("strike",))) > len([f for f in set_films(GATE_SETS) if f[2] == "strike"]) == len(GATE_FILMS["strike"])
           and len(split_rows({"a": film(1, 0), "b": film(1, 0, "free")})) == 3
           and [m["film"] for m in moment_rows({"a": film(1, 0.1), "b": film(1, 0.2)})] == ["b", "a"])
     print("self-test ok" if ok else "self-test FAILED")
@@ -463,8 +471,12 @@ def main() -> int:
         print(f"[write] {a.bless}: {len(main_run)} films")
     if a.check:
         held = json.loads(a.check.read_text())
-        if a.gate and (only or a.sets):
-            held = {f: b for f, b in held.items() if f in (only or main_run)}
+        if a.gate:
+            # The baseline holds more sets than one run films.
+            asked = only or {f for f, _, _ in set_films(sets)}
+            if left := len(held.keys() - asked):
+                print(f"[film-strict] {left} films of the baseline are not of this run (--sets films theirs)")
+            held = {f: b for f, b in held.items() if f in asked}
         bad = unfilmed + check(held, main_run)
         print("\n".join(f"  [fall] {b}" for b in bad) or "[film-strict] no film fell")
         return 1 if bad else 0
