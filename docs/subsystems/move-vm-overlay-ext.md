@@ -88,7 +88,7 @@ the fall-through width in halfwords. "Slot" is a row of the
 
 | Sub-op | Width | Effect |
 |---|---|---|
-| `0x00` | 16 | No side effect: the arm at `0x801D3680` is a bare jump to the epilogue. The widest arm. |
+| `0x00` | 16 | No effect: the code at `0x801D3680` is only a jump to the epilogue. It is the widest instruction. |
 | `0x01` | 2 | Debug print of the world position (`"EFC %d %d %d"`) |
 | `0x02` | 2 | Clears the actor's face-rotation id |
 | `0x03` | 2 | Clears actor flag bit `0x1000` |
@@ -213,7 +213,7 @@ backwards: the spin-wait-until-condition idiom.
 | `0x06` / `0x07` | `[2F][op][xa][za][xb][zb][delta]`, base 7 | player outside / inside the box | `op[6]`, through `0x801D3868` (`addu s2,s2,v0`) |
 | `0x0A` / `0x0B` | `[2F][op][delta]`, base 3 | `DAT_801F22F4` set / clear | `op[2]`, through `0x801D38C8` |
 | `0x13` / `0x14` | `[2F][op][flag][delta]`, base 4 | flag set / clear | `op[3]` |
-| `0x36`..`0x39` | `[2F][op][arg][delta]`, base 4 | the arm's own predicate holds | `op[3]` |
+| `0x36`..`0x39` | `[2F][op][arg][delta]`, base 4 | the instruction's own condition holds | `op[3]` |
 
 Three arms look conditional and are not. `0x28`'s clamp cascade, `0x3B`'s
 party-lookup miss and `0x23`'s divide-by-zero guard each choose what the

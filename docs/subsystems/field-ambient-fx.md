@@ -53,7 +53,7 @@ The asset-type dispatcher installs any bundle's type-byte `0x06` slot at
 `DAT_8007B7C8` (`FUN_8001F05C` case 6) and field init spawns one walker actor
 per entry. Each walker copies successive frames from a "park" CLUT row onto a
 destination cell, so the palette - and every texel drawn through it -
-cycles. Twelve bundles ship a populated table:
+cycles. Twelve bundles have a filled table:
 
 | Scenes | Table shape |
 |---|---|
@@ -189,15 +189,15 @@ times; the `0x4000` bit marks a never-decrementing infinite loop).
 
 ### The part pool and the halted-part free
 
-A stager part is an ordinary actor out of the scene's shared actor pool, and
-the pool is small and fixed. `FUN_800203EC` seeds the free stack with `0x8E`
+A stager part is an ordinary actor from the scene's shared actor pool, which is
+small and has a fixed size. `FUN_800203EC` seeds the free stack with `0x8E`
 down to `0` - **143 slots**, `0xD8` bytes apart - `FUN_80020454` pops one per
 spawn (returning null when the stack is empty, which `FUN_80020DE0` treats as
 an error: it increments the failed-spawn counter `0x8007B8A0`, logs through
 `FUN_800567A8` and returns null; the frame driver `FUN_80016444` prints
 `WORK ERR%d` with that counter every frame it is non-zero - see
 [`field-oddities.md`](../reference/glitches/field-oddities.md#work-err-on-mt-rikuroa)),
-and `FUN_800204A4` pushes it back. Every actor in the scene draws on that pool, not the ambient tree alone.
+and `FUN_800204A4` pushes it back. Every actor in the scene uses that pool, not only the ambient tree.
 
 ```mermaid
 stateDiagram-v2
@@ -208,15 +208,15 @@ stateDiagram-v2
     Marked --> [*]: next walk - FUN_80024DFC teardown, push (FUN_800204A4)
 ```
 
-What returns a slot is the per-frame actor-list walk `FUN_8002519C`. Per live
+The per-frame actor-list walk `FUN_8002519C` returns the slots. Per live
 actor it tests `actor[+0x10] & 0x8` - the bit move-VM op `0x08` HALT sets
 (`0x800251E8`) - **before** dispatching the actor's tick word, and only the
-not-halted branch reaches the `jalr`. So a part renders one last time inside
-the call that halts it and never again: its CLUT-cell write and strip rotation
+not-halted branch reaches the `jalr`. So a part's render tail runs for the last
+time inside the call that halts it, and its CLUT-cell write and strip rotation
 stop there.
 
-The walk is the frame driver's actor pass, so a part ticks on the game pass
-and on no other vsync, the same pass the placements and the walkers tick on.
+The walk is the frame driver's actor pass, so a part ticks only on the game
+pass, together with the placements and the walkers.
 A PCSX-Redux breakpoint on `FUN_80021DF4` and on the `rand()` thunk over idle
 field states (`deroa_field_door_hop`, `koin1_field_route_walk`, every two and
 every three vsyncs) logs the part ticks and their move-VM draws (return address
@@ -255,7 +255,7 @@ empty when the actor pool fired, once the list-`0` scripts have seated parts
 (`World::bank_part_walk_for_new_parts`). A placement's record runs on list
 `2`, after the part walk, so a part it seats waits for the next pass.
 
-Freeing is one walk later than stopping. The halted arm tests bit
+The slot is freed one walk after the part stops. The code for a halted actor tests bit
 `0x02000000` and, while it is **clear**, branches past the entire teardown to
 set it (`0x800251F4` `and`/`beq` against `lui s3, 0x200`) - so the first walk
 that sees a halted actor only marks it. The next one runs `FUN_80024DFC`,
@@ -264,22 +264,23 @@ the tick word being the stager render tail `FUN_80021DF4` with `+0x5A == 3`,
 and firing the `+0x5A == 5` cue through `FUN_800250D4`), and pushes the slot
 back with `FUN_800204A4`.
 
-That free is what keeps the counted-loop fan-outs finite. Several scenes are
-**emitters**: an infinite `0x18 0x4000` loop around a wait and an op-`0x25`
-spawn, whose children halt within a few ticks. The live population is
+That free is what keeps the counted-loop fan-outs finite. Several scenes have
+**emitters**: parts that run an infinite `0x18 0x4000` loop around a wait and
+an op-`0x25` spawn, and whose children halt within a few ticks.
+The live population is
 spawn-rate times lifetime - single digits to a few dozen, no scene near the
 143 ceiling - while the number of parts *created* over a minute of standing
 still runs into the thousands. Read without the free path, those scenes look
 like enormous authored trees.
 
-A part can also refuse its own birth. Ext op `0x37` (`2F 37 <n> <delta>`)
-branches past the next word while fewer than `n` actors are live, reading the
-free stack's top `_DAT_8007C348` (`0x8E - top` live, `0x801D4764`), and the
-word it skips is a `HALT`. Every shipped `0x37` guards at `0x80..=0x87` live,
-so the guard counts the whole pool - placements, script handlers, parts - not
-the parts alone. `garmel`'s cave sparks (record `15`, `0x728`, four per
-spawner pass) open on `2F 37 0082`, so whether a group stands turns on a few
-nodes either way.
+A part can also halt itself as soon as it is spawned. Ext op `0x37` (`2F 37 <n>
+<delta>`) skips the next word, a `HALT`, while fewer than `n` actors are live.
+It reads the top of the free stack `_DAT_8007C348` (`0x8E - top` live,
+`0x801D4764`). Every shipped `0x37` guards at `0x80..=0x87` live,
+so the guard counts the whole pool (placements, script handlers and parts).
+`garmel`'s cave sparks (record `15`, `0x728`, four per
+spawner pass) start with `2F 37 0082`, so a difference of a few nodes decides
+whether a group stays.
 
 Walked list by list (`0x8007C34C`, `0x8007C350`, `0x8007C354`, `0x8007C36C`;
 `0x8007C364` is the player pointer, not a list), every field and overworld
@@ -304,12 +305,12 @@ list `8`'s window objects (the static objects of the window sweep
 | `map01_field_door_hop`, `map03_field_door_hop` | the six, eight CLUT walkers | `5`, `44` | `14`, `39` | `0`, `5` | `40`, `109` |
 | the Door of Wind film at vsync `300` | the six, eight CLUT walkers, the subsystem actor, the opener | `53` | `39` | `5` | `120` |
 
-The Zeto line's states carry a record context and six window objects
-(`116` to `129` live), so a spark group born while Zeto's rising effect
-(records `10` and `13`) fills the pool halts at birth and the states hold
-`25` live sparks where the spawn rate alone would stand `36`; the cave before
-Songi carries a record context and no window objects (`123` live), and the
-card-boot state neither (`114`), and their sparks all stand (grade: capture).
+The states of Zeto's line have a record context and six window objects (`116`
+to `129` live). A spark group spawned while Zeto's rising effect (records `10`
+and `13`) fills the pool therefore halts at once, and the states have `25` live
+sparks where the spawn rate alone would give `36`. The cave before Songi has a
+record context and no window objects (`123` live), the card-boot state has
+neither (`114`), and there all the sparks stay (grade: capture).
 
 The port's count is `World::actor_pool_top`: its world actors (the player,
 the submode driver, the scene actor, the morph-weight actors and the opener
@@ -340,9 +341,10 @@ sparkles are still allocated when the emitter looks, so the smoke falls from
 of the walk, the emitter never saw the refused stages, the smoke held at `39`
 and only `15` sparkles stood (grade: disassembly + capture).
 
-An op-`0x25` operand of **0** cannot be authored: table entry 0 is the
-[SFX descriptor bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank),
-not bytecode, and the install op always calls `FUN_800252EC` with `arg + 1`.
+An op-`0x25` operand of **0** cannot be used: table entry 0 is the [SFX
+descriptor
+bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank), not
+bytecode, and the install op always calls `FUN_800252EC` with `arg + 1`.
 
 ### The pool's control block `0x8007C348`
 
@@ -819,11 +821,11 @@ Two worked examples on this side:
 prologue arms a swaying pulse (`+0x62 = 0x5000`: recycle `0x1000` plus
 reset-on-complete `0x4000`). Its examine body, after Yes to "Do you wish to use
 the Fertilizer?", re-arms the lanes (`4B 07 00 ..`), raises the gate on its own
-actor (`B1 01 0C`), drops the recycle and hold bits (`AC 01 0C`, `AC 01 0A`),
+actor (`B1 01 0C`), clears the recycle and hold bits (`AC 01 0C`, `AC 01 0A`),
 primes the envelope (`AB 01 0D`) and waits on ADVANCE (`AC 01 0B` / `AD 01
-0B`). With recycle clear the envelope latches `0x800` when lane 0 drains
-(`0x80020A78`), about 160 frames on, and the grass stands grown across the
-river.
+0B`). With recycle clear the envelope sets `0x800` when lane 0 reaches zero
+(`0x80020A78`), about 160 frames later, and the grass is then fully grown
+across the river.
 
 Retail has one actor, so the words the script writes are the words
 `FUN_80020740` steps. The port keeps the object's clip-control word on its
@@ -832,7 +834,7 @@ context of its own. The prop runner therefore loads the envelope bits
 (`+0x62 & 0xFC00`) and the gate (`+0x10 & 0x1000`) from the object's channel
 before each slice and stores them back after it
 (`World::load_object_morph_words` / `store_object_morph_words`). Disc-gated
-`engine-session/tests/vell_bridge_grass_disc.rs` pins the beat.
+`engine-session/tests/vell_bridge_grass_disc.rs` tests this scene.
 
 The grass is two models. The bind prologue swaps the object to the sprout
 (`4C 50 29 00`, model `41`) before it arms the sway (`4B 04 07 ..`, lanes

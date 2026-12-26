@@ -230,7 +230,7 @@ The level-up event splits the character record write across frames. Noa's triple
 |---|---|---|
 | Record write | pre → mid₁ | `+0x11C..+0x12D` (record stat window), `+0x004..+0x005` (low half of the next threshold), `+0x130` (level byte +1) |
 | Live copy | mid₁ → mid₂ | `+0x104..+0x11B` (HP_max, MP_max, six u16 live stats) |
-| Settle | mid₂ → post | `+0x106 / +0x10A / +0x10E` (live HP_cur / MP_cur / AP_cur - the battle-end resync, not a refill) |
+| Settle | mid₂ → post | `+0x106 / +0x10A / +0x10E` (live HP_cur / MP_cur / AP_cur - the values are copied at the end of the battle; they are not refilled) |
 
 Gala's runs in two phases: record write, then live copy and settle collapsed into one frame.
 

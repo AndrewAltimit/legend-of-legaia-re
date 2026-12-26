@@ -281,7 +281,7 @@ an index in the heading LUT at `0x80073F04`, and writes the entry outright:
 Which axes a step moves is the **approach mode**, the mode byte's high
 nibble (`srl a1,a1,0x4` at `0x80037BEC`), consulted while both axes are still
 open. Mode `0` closes the dominant axis alone, its step clamped to the
-difference, until the two deltas are equal, then cuts the diagonal
+difference, until the two deltas are equal, then goes diagonally
 (`0x80037C4C..0x80037C98`). Any other mode masks the open axes at the full
 step (`and a3,v1,a1` at `0x80037C48`): `3` walks the diagonal from the first
 frame and finishes on the longer axis alone, `1` closes X first, `2` Z first.
@@ -1603,13 +1603,13 @@ channel - but it is the thing to check before filing "op X does nothing".
 
 | op | engine mechanism |
 |---|---|
-| `0x18` / `0x06` | the world `rand()` stream, lent to the channel for the tick ([The draws are the world's stream](#the-draws-are-the-worlds-stream)) |
-| `0x07` / `0x08` | `World::system_flag_set` / `system_flag_clear` - the same bank the variant preamble re-selects against, so a stream can swap its own variant |
+| `0x18` / `0x06` | the world `rand()` stream, passed to the channel for the tick ([The draws are the world's stream](#the-draws-are-the-worlds-stream)) |
+| `0x07` / `0x08` | `World::system_flag_set` / `system_flag_clear` - the same flags that select the stream's variant, so a stream can change its own variant |
 | `0x0F` | `World::npcs.positions`, ungated by the liveliness toggle |
 | `0x10` / `0x11` / `0x12` | the actor flag word and clip-control word on the channel; the global halves are seeded from and written back to `World::flags.story_flags` each tick |
 | `0x14` | published into the field-VM channel's `+0x72` so `World::field_npc_render_scale` - the accessor both hosts consult before drawing an NPC - sees it |
-| `0x02` / `0x0A` / `0x0B` | the requested-move pair reaches `carry_npc_run_anim`; the translucency bit has no consumer |
-| `0x09` | runs the same enqueue the field VM's op `0x36` sub-`0` runs - `World::audio.sfx_cue_cursor` / `sfx_parked_slot` / `sfx_cue_delays` - so a following delay write lands on the slot this op parked; the cue **id** crosses to the hosts as `SfxRingOp::Push`, which both replay into their SFX ring and play |
+| `0x02` / `0x0A` / `0x0B` | the requested-move pair reaches `carry_npc_run_anim`; the translucency bit is not used |
+| `0x09` | runs the same enqueue the field VM's op `0x36` sub-`0` runs - `World::audio.sfx_cue_cursor` / `sfx_parked_slot` / `sfx_cue_delays` - so a following delay write applies to the slot this op used; the cue **id** crosses to the hosts as `SfxRingOp::Push`, which both replay into their SFX ring and play |
 | `0x0C` | the channel's `+0x74` / `+0x78` pair, published on every tick that changes it (`World::publish_ambient_tint`) into the tables both hosts stage as a per-draw cue: `World::field_npc_draw_tint` for an NPC, `World::object_draw_tints` for a placed object |
 | `0x0E` | `World::npcs.models`, keyed by placement slot, read back through `World::field_npc_live_model`; each host resolves the bytes through `SceneHost::model_bank` (`model_bank::SceneModelBank::tmd_bytes`, all 215 authored sites) and re-uploads that slot's mesh |
 | `0x13` | queued on `World::queue_script_vram_move`, the field VM's `4C 60` blit queue, which both hosts drain into their software VRAM |

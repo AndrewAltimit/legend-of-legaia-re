@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; motion VMs</div>
   <h1>Motion VMs: scripted walks and ambient movement</h1>
-  <p class="lede">Two small interpreters move the characters on a map. The <em>pursue VM</em> carries out one movement that an event script asks for: walk to that tile, turn to face that way. The <em>ambient VM</em> runs a looping program for a character nobody is directing, such as a villager who strolls about, stops and looks round. Both take bytecode and the character's actor record (the engine's entry for one thing on screen), and change its position and heading a little every frame.</p>
+  <p class="lede">Two small interpreters move the characters on a map. The <em>pursue VM</em> carries out one movement that an event script asks for: walk to that tile, turn to face that way. The <em>ambient VM</em> runs a looping program for a character that no event script is moving, such as a villager who strolls about, stops and looks round. Both take bytecode and the character's actor record (the engine's entry for one thing on screen), and change its position and heading a little every frame.</p>
 </header>
 
 <section class="doc-section" id="which-vm">
@@ -17,7 +17,7 @@
     </tbody>
   </table>
   </div>
-  <p>The player's own walk under the pad is neither; that is <a href="field-locomotion.html">field locomotion</a>. The <a href="vm-inventory.html#which-one">inventory of interpreters</a> shows where both run in a frame.</p>
+  <p>Neither of them moves the player under pad control; see <a href="field-locomotion.html">field locomotion</a>. The <a href="vm-inventory.html#which-one">inventory of interpreters</a> shows where both run in a frame.</p>
 </section>
 
 <section class="doc-section" id="how-it-works" data-doc-sub="opcodes">
@@ -102,64 +102,64 @@
       <tr><td><code>0x38</code></td><td>Rotate to angle</td><td>Ramp the yaw toward a compass angle over a frame budget; shortest arc or a forced direction</td></tr>
       <tr><td><code>0x43</code></td><td>Hold</td><td>Nothing moves, and the leg never ends; the actor stays halted until other code clears its halt bit</td></tr>
       <tr><td><code>0x47</code></td><td>Move toward target</td><td>Step X/Z toward a tile, facing snapped to the compass; the mode byte's high nibble picks the path (<a href="#approach-mode">below</a>)</td></tr>
-      <tr><td><code>0x4C</code></td><td>Face target</td><td>Ramp the yaw to the target's <em>live</em> bearing - tracks a moving target</td></tr>
+      <tr><td><code>0x4C</code></td><td>Face target</td><td>Ramp the yaw to the target's <em>live</em> bearing, so it follows a moving target</td></tr>
       <tr><td>other</td><td>Done</td><td>End the leg, clear the halt bit</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The opcode numbers are the field VM's own: the jump table is indexed <code>(op &amp; 0x7F) &minus; 0x37</code> over <code>0x37..0x4C</code>, and every slot not listed above ends the leg.</p>
+  <p>The opcode numbers are the same as the field VM's. The jump table is indexed <code>(op &amp; 0x7F) &minus; 0x37</code> over <code>0x37..0x4C</code>, and every slot not listed above ends the leg.</p>
   <h3 id="approach-mode">Approach modes of <code>0x47</code></h3>
   <p>While both axes of a <code>0x47</code> walk are still open, the high nibble of the mode byte decides which ones a step moves.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Mode</th><th>Path</th></tr></thead>
     <tbody>
-      <tr><td><code>0</code></td><td>Closes the dominant axis alone, clamped to the difference, until the two deltas are equal, then cuts the diagonal</td></tr>
+      <tr><td><code>0</code></td><td>Closes the dominant axis alone, clamped to the difference, until the two deltas are equal, then goes diagonally</td></tr>
       <tr><td><code>1</code></td><td>Closes X first</td></tr>
       <tr><td><code>2</code></td><td>Closes Z first</td></tr>
       <tr><td><code>3</code></td><td>Walks the diagonal from the first frame and finishes on the longer axis</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Cutscene walks use mode <code>3</code>. In the code, mode <code>0</code> has a branch of its own that shortens a step to land exactly, and the other three share one that always takes full steps on the axes they allow.</p>
+  <p>Cutscene walks use mode <code>3</code>. In the code, mode <code>0</code> has its own branch, which shortens a step to arrive exactly. The other three share a branch that always takes full steps on the axes they allow.</p>
   <h3 id="steps-per-frame">Steps within a frame</h3>
-  <p>A <code>0x47</code> walk takes as many steps in a tick as the frame step says. Each step reads both distances again, so one frame can close the dominant axis and start the diagonal.</p>
-  <p>A step that lands on the target in the frame's last step leaves the leg running. The next frame finds the actor there and ends the leg, which is when the script resumes.</p>
+  <p>A <code>0x47</code> walk takes as many steps in a tick as the frame step says. Each step reads both distances again, so one frame can finish the dominant axis and start the diagonal.</p>
+  <p>If the actor reaches the target in the frame's last step, the leg is still running. The next frame finds the actor there and ends the leg, and the script then resumes.</p>
 </section>
 
 <section class="doc-section" id="facing">
   <h2>How facing changes</h2>
-  <p>A walking villager only ever faces one of eight directions, while a scripted turn in a cutscene is smooth. The instruction decides which of two rules applies.</p>
+  <p>A walking villager always faces one of eight directions, while a scripted turn in a cutscene is smooth. The instruction decides which of two rules applies.</p>
   <ul class="bullets">
-    <li><strong>Snap (walking).</strong> A <code>0x47</code> leg writes the heading outright, on every frame the leg runs.</li>
+    <li><strong>Snap (walking).</strong> A <code>0x47</code> leg writes the final heading directly, on every frame it runs.</li>
     <li><strong>Ramp (the rotate ops).</strong> <code>0x38</code> and <code>0x4C</code> interpolate the heading over a frame budget.</li>
   </ul>
   <h3 id="snap-law">Snap</h3>
-  <p>A <code>0x47</code> leg reduces its step to axis signs and maps them through the eight-entry compass LUT (lookup table) at <code>0x80073F04</code>. Entry <code>i</code> is <code>i &times; 0x200</code> of the 12-bit heading (<code>0x1000</code> is one turn), so a walking actor's facing is always a compass point, one value per leg. Retail has no smoothed turn while walking. A cold-boot town sample confirms it: every on-field heading is a multiple of <code>0x200</code>.</p>
+  <p>A <code>0x47</code> leg reduces its step to axis signs and maps them through the eight-entry compass LUT (lookup table) at <code>0x80073F04</code>. Entry <code>i</code> is <code>i &times; 0x200</code> of the 12-bit heading (<code>0x1000</code> is one turn), so a walking actor always faces a compass point. Retail has no smoothed turn while walking. A cold-boot town sample confirms it: every on-field heading is a multiple of <code>0x200</code>.</p>
   <h3 id="ramp-law">Ramp</h3>
-  <p>Each tick, <code>heading += arc &times; speed / remaining</code>, measured from the <em>live</em> heading. The terminal frame snaps exactly onto the target, so rounding never leaves the actor short.</p>
+  <p>Each tick, <code>heading += arc &times; speed / remaining</code>, measured from the <em>live</em> heading. The last frame sets the heading to the target, so rounding leaves no error.</p>
   <h3 id="talk-facing">Facing during a talk</h3>
   <p>The NPC turning to face you on the action button uses neither VM and is not the Face target op (<code>0x4C</code>). The dialog state machine does it in three steps:</p>
   <ol class="seq">
     <li><strong>Save.</strong> The heading is saved aside.</li>
     <li><strong>Snap.</strong> One store snaps it toward the player in a single frame (no ramp).</li>
-    <li><strong>Restore.</strong> The exit paths write the saved heading back. Op <code>0x31</code> with bit 8 makes the same save on its target, so a placement that another record hands its talk to turns back as well.</li>
+    <li><strong>Restore.</strong> The exit paths write the saved heading back. Op <code>0x31</code> with bit 8 makes the same save on its target, so a placement that takes over the talk from another record turns back as well.</li>
   </ol>
-  <p>It runs only for moving-class actors - static props never turn.</p>
+  <p>It runs only for actors of the moving class, so static props do not turn.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">The bearing call has its endpoints swapped</p>
     <p>The dialog snap calls the bearing helper with the <em>endpoints swapped</em> relative to Face target, and without Face target's <code>+0x800</code> half-turn. Swapping the endpoints is itself a half-turn, so the two agree.</p>
-    <p>Copying the Face target convention here and keeping the <code>+0x800</code> faces the NPC exactly backwards.</p>
+    <p>With the <code>+0x800</code> of Face target added here, the NPC would face backwards.</p>
   </aside>
   <h3 id="talk-turn">Turns inside a conversation</h3>
-  <p>A conversation's script can also turn the speaker smoothly, with a pursue-VM facing op aimed at itself. The op raises the talker's busy bit and moves on. The dispatcher then refuses any extended op whose target carries that bit, so the talker's own next op waits for the turn's terminal frame, while plain ops and text leads run under it.</p>
-  <p>A wait op behind the turn counts on the leg's own timer, so it runs at twice the rate and the turn's last frame zeroes it.</p>
+  <p>A conversation's script can also turn the speaker smoothly, with a pursue-VM facing op aimed at itself. The op sets the talker's busy bit and the script continues. The dispatcher then refuses any extended op whose target has that bit set, so the talker's own next extended op waits for the last frame of the turn, while plain ops and text run during it.</p>
+  <p>A wait op after the turn uses the same timer as the turn, so it counts at twice the rate, and the turn's last frame sets it to zero.</p>
 </section>
 
 <section class="doc-section" id="second-vm" data-doc-sub="the-second-motion-vm---fun_80038158">
   <h2>The ambient VM</h2>
   <p>This interpreter gives a town its background life: villagers wander inside an invisible box, turn, wait and jump to another tile. Each actor it drives runs one <strong>stream</strong> of bytecode, bound to it when the scene loads.</p>
-  <p>It also writes the <a href="../reference/glossary.html#t-story-flag">story flags</a> a scene flips as its choreography plays: op <code>0x07</code> <strong>sets</strong> a story flag and op <code>0x08</code> <strong>clears</strong> one, in the same bank the field VM uses.</p>
+  <p>It also changes <a href="../reference/glossary.html#t-story-flag">story flags</a> while a scene plays: op <code>0x07</code> <strong>sets</strong> a story flag and op <code>0x08</code> <strong>clears</strong> one, in the same bank the field VM uses.</p>
   <h3 id="ambient-example">An example stream</h3>
   <p>This made-up stream sets a flag, then makes its actor look one way and the other for ever.</p>
   <div class="table-wrap">
@@ -195,7 +195,7 @@
   </figure>
   <p class="hint">The trace is from the port's interpreter, <code>engine-motion-vm::ambient_motion</code>, run on these bytes.</p>
   <h3 id="ambient-opcodes">Instruction set</h3>
-  <p>The interpreter keeps going until an instruction ends the frame, so a stream can raise a story flag, swap a model and start three tweens between two frames. Only the walks, the waits, the facing ramps and the bit-wait stop it.</p>
+  <p>The interpreter keeps going until an instruction ends the frame, so a stream can set a story flag, swap a model and start three tweens in one frame. Only the walks, the waits, the facing ramps and the bit-wait end the frame.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Op</th><th>Bytes</th><th>Ends the frame</th><th>What it does</th></tr></thead>
@@ -208,9 +208,9 @@
       <tr><td><code>06</code></td><td>5</td><td>yes</td><td>One random full-tile step inside a home-relative box</td></tr>
       <tr><td><code>07</code> / <code>08</code></td><td>3</td><td>no</td><td>Set / clear story flag <code>(s16)(b1 | b2 &lt;&lt; 8)</code></td></tr>
       <tr><td><code>09</code></td><td>3</td><td>no</td><td>Queue an SFX cue</td></tr>
-      <tr><td><code>0A</code> / <code>0B</code></td><td>3</td><td>no</td><td>Raise / drop the translucent-draw bit</td></tr>
+      <tr><td><code>0A</code> / <code>0B</code></td><td>3</td><td>no</td><td>Set / clear the translucent-draw bit</td></tr>
       <tr><td><code>0C</code></td><td>8</td><td>no</td><td>Tint and draw-mode fade</td></tr>
-      <tr><td><code>0D</code></td><td>4</td><td>until done</td><td>Facing ramp handed to the shared ramp scheduler</td></tr>
+      <tr><td><code>0D</code></td><td>4</td><td>until done</td><td>Facing ramp run by the shared ramp scheduler</td></tr>
       <tr id="op-0x0e---the-model-swap"><td><code>0E</code></td><td>3</td><td>no</td><td>Model swap</td></tr>
       <tr><td><code>0F</code></td><td>3</td><td>no</td><td>Tile teleport + re-anchor the home box</td></tr>
       <tr><td><code>10</code> / <code>11</code></td><td>2</td><td>no</td><td>Set / clear one bit of a selectable halfword</td></tr>
@@ -225,27 +225,27 @@
   <p>Dispatch is a 32-entry jump table at <code>0x80010FE8</code> indexed <code>op &minus; 1</code>; slots <code>0x1A..0x1F</code> point back at the loop test and re-dispatch forever, as a rejected byte does.</p>
   <h3 id="ambient-rules">Rules for all ambient ops</h3>
   <ul class="bullets">
-    <li><strong>The disc carrier is MAN tail-section 1</strong>, a chain of records in the scene's script-and-data bundle (the MAN file) that binds each stream to a placed actor at scene entry. It is the only disc source of this bytecode.</li>
+    <li><strong>On the disc the streams are in MAN tail-section 1</strong>, a chain of records in the scene's script-and-data bundle (the MAN file) that binds each stream to a placed actor at scene entry. The bytecode is stored nowhere else.</li>
     <li><strong>Walk ops collide with the player only</strong>, not with walls or other NPCs. A wanderer can pass through a fence but not through the player.</li>
-    <li id="the-0x8a-byte-is-a-suppression-mask-not-an-enable"><strong>The binding byte says when to pause.</strong> With bit 0 set the stream defers while the player is engaged (talk, menu, beat), while the actor is busy, or while it is parked off-map; with a zero byte it keeps running through a cutscene.</li>
-    <li><strong>The ambient facing ops have no shortest-arc override</strong>, so an authored idle turn can deliberately take the long way round.</li>
-    <li><p><strong>The tint fade starts from whatever the actor wears.</strong> An actor has one tint record, which the field script and this op both write, and op <code>0x0C</code> ramps from it.</p>
-      <p>In frozen Buma one of the frozen figures stands tinted blue from the scene&rsquo;s entry script, and once a story flag is up its stream pulses that blue between two strengths without ever dropping it.</p></li>
+    <li id="the-0x8a-byte-is-a-suppression-mask-not-an-enable"><strong>The binding byte says when to pause.</strong> With bit 0 set the stream pauses while the player is busy (a talk, a menu, a scripted event), while the actor is busy, or while it is parked off-map; with a zero byte it keeps running through a cutscene.</li>
+    <li><strong>The ambient facing ops have no shortest-arc override</strong>, so an idle turn can take the long way round.</li>
+    <li><p><strong><strong>The tint fade starts from the actor's current tint.</strong></strong> An actor has one tint record, which the field script and this op both write, and op <code>0x0C</code> ramps from it.</p>
+      <p>In frozen Buma the scene’s entry script tints one of the frozen figures blue. Once a story flag is set, its stream pulses that blue between two strengths and does not remove it.</p></li>
   </ul>
   <h3 id="ramp-clock" data-doc-sub="one-clock-for-every-slot">Smooth changes over time</h3>
-  <p>Turns by op <code>0x0D</code>, the scale and tilt ops and the tint fade hand their change to a shared <em>ramp scheduler</em>, <code>FUN_80036D80</code>. A ramp has a destination, a start value, an end value and a length, and the scheduler moves every ramp on once per game frame by the frame step (<code>DAT_1F800393</code>).</p>
+  <p>Turns by op <code>0x0D</code>, the scale and tilt ops and the tint fade use a shared <em>ramp scheduler</em>, <code>FUN_80036D80</code>. A ramp has a destination, a start value, an end value and a length, and the scheduler moves every ramp on once per game frame by the frame step (<code>DAT_1F800393</code>).</p>
   <p>Installing a ramp does not change the value. The scheduler is itself an actor on the first list, so it has already run when the scripts run, and a new ramp takes its first step on the next frame.</p>
   <details class="disclosure">
     <summary>The ramp clock in the port, and the recordings behind it</summary>
     <div class="disclosure-body">
-      <p>The port holds the pool as one scheduler per family: rumble, the field ripple, NPC and player tweens, look angles, object tweens and tints, floor-ladder rungs and camera offsets. All of them step by the same clock, <code>World::ramp_pool_step</code>. It gives the frame step on the vsync that opens a game frame and nothing in between, so values change on the same frames as in retail.</p>
-      <p>The port&rsquo;s player and NPC pools tick after the scripts. Their tweens, among them an NPC&rsquo;s <code>4C 48</code> heading and the <code>43 07</code> face and slot tweens, are therefore installed as held and take their first step on the next frame.</p>
+      <p>The port splits the pool into one scheduler per kind of value: rumble, the field ripple, NPC and player tweens, look angles, object tweens and tints, floor-ladder rungs and camera offsets. All of them step by the same clock, <code>World::ramp_pool_step</code>. It returns the frame step on the vsync that opens a game frame and zero in between, so values change on the same frames as in retail.</p>
+      <p>The port&rsquo;s player and NPC pools tick after the scripts. Their tweens, including an NPC’s <code>4C 48</code> heading and the <code>43 07</code> face and slot tweens, are therefore held back when installed and take their first step on the next frame.</p>
       <p>The held first frame is visible in <code>ropeway</code>&rsquo;s ripple trace and in the player heights of the cutscene films. A cycle-stamped recording of <code>noaru</code> <code>P2[31]</code>&rsquo;s face tweens shows the order: the actor walk enters the scheduler, then in the same walk the record&rsquo;s op enters the installer, and the scheduler next runs on the following game frame.</p>
     </div>
   </details>
   <h3 id="world-stream" data-doc-sub="the-draws-are-the-worlds-stream">Random walks</h3>
-  <p>The two random ops, the <code>0x18</code> wander and the <code>0x06</code> home step, call the BIOS <code>rand()</code>, so they advance the one process-wide seed and nothing per actor.</p>
-  <p>Which villager gets which draw is therefore set by the order the actors tick, and that is the order of the actor list: a tail-appended chain the tick walks from head to tail. So the tick order is <strong>spawn order</strong>, not slot order, and scripted seats (script ops that place an actor on a tile) reorder it.</p>
+  <p>The two random ops, the <code>0x18</code> wander and the <code>0x06</code> home step, call the BIOS <code>rand()</code>, so they all use the same random seed; there is no seed per actor.</p>
+  <p>The order in which the actors tick therefore decides which villager gets which draw. They tick in the order of the actor list, and new actors are added at its tail. The tick order is therefore <strong>spawn order</strong>, not slot order, and script ops that place an actor on a tile (<em>seat ops</em>) change it.</p>
   <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The actor list in tick order. At scene entry placements P1 to P4 are linked in partition order, then the placed objects. A seat op on P2 unlinks it and links it back at the tail, so the list ticks P1, P3, P4, the objects, then P2, and the next rand draw that P2 used to take goes to P3.">
       <defs><marker id="mv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -270,28 +270,28 @@
       <path class="dg-edge" d="M380 154 L408 154" marker-end="url(#mv-arrow)"/>
       <path class="dg-edge" d="M530 154 L558 154" marker-end="url(#mv-arrow)"/>
     </svg>
-    <figcaption>Each tick walks the list head to tail, and each wanderer's roll takes the next draw of the one seed. A seat op relinks the actor it places at the tail, so a capture's tick order can run against the flat placement indices.</figcaption>
+    <figcaption>Each tick walks the list head to tail, and each wanderer takes the next random number. A seat op moves the actor it places to the tail, so the tick order in a capture can differ from the order of the placement indices.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><strong>The spawner draws too.</strong> Binding a placement's header clip seats a random clip phase, <code>(rand() % frames) &lt;&lt; 4</code>, once per animated placement at scene entry and once per re-seat.</li>
-    <li><strong>In the port</strong> the channel borrows <code>World::rng_state</code> for each tick and hands it back; <code>FieldNpcState::ambient_order</code> keeps the list order and the seat ops move it. Seeded from a retail capture's seed and stream state, the engine's seed equals retail's and each draw names the same actor across the capture's free-walk stretch.</li>
+    <li><strong>The spawner draws too.</strong> Binding a placement's header clip sets a random clip phase, <code>(rand() % frames) &lt;&lt; 4</code>, once for each animated placement at scene entry and once each time it is placed again.</li>
+    <li><strong>In the port</strong> the channel borrows <code>World::rng_state</code> for each tick and hands it back; <code>FieldNpcState::ambient_order</code> keeps the list order and the seat ops move it. Seeded from a retail capture's seed and stream state, the engine's seed equals retail's, and each draw goes to the same actor for as long as the capture walks freely.</li>
   </ul>
   <h4 id="node-moves">What moves a node in the list</h4>
   <p>Three things do:</p>
   <ul class="bullets">
-    <li>At scene entry partition 1's records are seated in order.</li>
-    <li>A re-seat allocates a fresh node at the tail.</li>
+    <li>At scene entry partition 1's records are placed in order.</li>
+    <li>Placing an actor again allocates a new node at the tail.</li>
     <li>The non-player arms of the field VM's <code>MOVE_TO</code> and <code>4C 51</code> seat ops unlink the actor and link it back at the tail.</li>
   </ul>
-  <p>During a scene's spawn prologue the list is still being built, so a placement seating an earlier one puts it just behind the running slot.</p>
+  <p>During a scene's spawn prologue the list is still being built, so when a placement places an earlier one, that one goes just behind the running slot.</p>
   <h4 id="engagement-release">When a conversation ends</h4>
-  <p>A stream bound with mask bit 0 defers while the player is engaged (in a conversation, a menu or a scripted beat). The deferral gate reads the player's engaged bit on each stream's own tick, and the bit is cleared inside the list walk, on the node of the context whose script ended the engagement.</p>
-  <p>So on that pass the streams ahead of the owner skip one more tick, and the owner and the streams behind it start: the owner's node runs its script before its stream. In <code>town01</code> the villager you talked to turns away on the frame the box's script ends, and the villagers behind it in the list walk off with it.</p>
+  <p>A stream bound with mask bit 0 pauses while the player is engaged (in a conversation, a menu or a scripted event). The player's engaged bit is tested on each stream's own tick, and the bit is cleared inside the list walk, on the node of the context whose script ended the engagement.</p>
+  <p>On that pass the streams ahead of that node have already been skipped and wait one more tick. The node's own stream and those behind it start, because a node runs its script before its stream. In <code>town01</code> the villager you talked to turns away on the frame the box's script ends, and the villagers behind it in the list start walking on the same frame.</p>
   <details class="disclosure">
     <summary>Scripts without a text box, and the port's order</summary>
     <div class="disclosure-body">
-  <p>The owner need not have a box up. A placement's touch script that holds the player (a boss waiting to start its fight) runs on its own node the same way: in <code>town0c</code> the Queen Bee's script ends, the wanderer behind her in the list turns on that frame, and the two ahead of her turn on the next.</p>
-  <p>The port ticks the streams after the talk's teardown for the same reason; ticked ahead of it, every villager resumes a frame late.</p>
+  <p>The same happens without a text box. A placement's touch script that stops the player (a boss waiting to start its fight) runs on its own node in the same way: in <code>town0c</code> the Queen Bee's script ends, the wanderer behind her in the list turns on that frame, and the two ahead of her turn on the next.</p>
+  <p>For the same reason the port ticks the streams after it ends the talk. If they were ticked before, every villager would resume a frame late.</p>
     </div>
   </details>
   <details class="disclosure">
@@ -301,19 +301,19 @@
       <p><code>FUN_8003AEB0</code> walks the MAN's tail-section chain and <code>FUN_8003A9D4</code> walks section 1 as <code>[u8 count][s16 next_delta][count &times; (u8 actor_id, u8 mask)][motion stream]</code>.</p>
       <ul class="bullets">
         <li><strong>Actor id.</strong> <code>0xF8</code> binds to the player, <code>0xFB</code> to the world-map entity node, anything else matches actor <code>+0x50</code>. The spawner writes that field as <code>N0 + placement_index</code> (<code>N0</code> = the MAN's partition-0 record count), so binding <code>0x30</code> in town01 (<code>N0 = 36</code>) is placement 12.</li>
-        <li><strong>Duplicate bindings.</strong> Every binding's store is unconditional, so when two records name the same actor the later one in the chain is the stream it runs. <code>dolk2</code> binds placement <code>0x31</code> twice, and retail runs the second record (a wait, then two wanders it stands outside and retires), not the first (a wander round its spawn tile).</li>
+        <li><strong>Duplicate bindings.</strong> Every binding overwrites the previous one, so when two records name the same actor it runs the stream of the later one. <code>dolk2</code> binds placement <code>0x31</code> twice, and retail runs the second record (a wait, then two wanders whose boxes it is outside, so they end), not the first (a wander round its spawn tile).</li>
         <li><strong>Variant header.</strong> Streams open with a flag-selected variant header re-evaluated every tick.</li>
         <li><strong>Read address.</strong> The stream is read at <code>*(u32*)(actor+0x80) + *(u16*)(actor+0x84)</code>.</li>
       </ul>
       <h4 id="speed-encoding">Speed encoding</h4>
-      <p>All walk ops step on the <code>0x80 &gt;&gt; (2 + bits)</code> per-frame ladder. Directional steps carry <code>bits</code> in operand byte 1's low nibble, while <code>0x06</code> and <code>0x18</code> scatter a 4-bit selector over their operand bytes' high bits.</p>
-      <p>The axis-bitmask table sixteen bytes past the compass LUT (<code>1</code> = +Z, <code>2</code> = &minus;Z, <code>4</code> = +X, <code>8</code> = &minus;X) is why diagonal steps move both axes equally.</p>
+      <p>All walk ops move <code>0x80 &gt;&gt; (2 + bits)</code> per frame. Directional steps have <code>bits</code> in operand byte 1's low nibble, while <code>0x06</code> and <code>0x18</code> spread a 4-bit selector over the high bits of their operand bytes.</p>
+      <p>The axis-bitmask table sixteen bytes past the compass LUT (<code>1</code> = +Z, <code>2</code> = &minus;Z, <code>4</code> = +X, <code>8</code> = &minus;X) makes diagonal steps move both axes equally.</p>
       <h4 id="op-0x17">Op <code>0x17</code></h4>
       <p><code>[17, move_id, anim_id]</code> writes the per-actor default-move table <code>0x801C6470[bind &times; 4]</code>, guarded <code>&lt; 0x8C</code>.</p>
       <h4 id="the-touch-post---fun_8003d038">The touch post</h4>
-      <p>When two actors overlap, the collision probe posts the touched actor's bind index into a one-slot mailbox the VM's wait arm consumes; the post is dropped when the record's class byte is <code>0x8C</code>, so a placement with no move assigned can be walked into without waking its script.</p>
+      <p>When two actors overlap, the collision probe writes the touched actor's bind index to a single variable that the VM's wait op reads; the post is dropped when the record's class byte is <code>0x8C</code>, so a placement with no move assigned can be walked into without waking its script.</p>
       <h4 id="flag-census">Flag census</h4>
-      <p><code>legaia-engine man-scripts --motion-flag-census</code> sweeps every scene MAN for op-7 / op-8 sites. Disc-wide the surface is overworld walking-band choreography plus one town clear; the chapter-spine gate flags appear in no motion stream - their writers are field-VM script bytes.</p>
+      <p><code>legaia-engine man-scripts --motion-flag-census</code> sweeps every scene MAN for op-7 / op-8 sites. On the whole disc they are used by overworld walking bands and once in a town, to clear a flag. The flags that gate the main story are in no motion stream; field-VM scripts write them.</p>
     </div>
   </details>
 </section>
@@ -353,7 +353,7 @@
       <path class="dg-edge" d="M485 179 L518 179" marker-end="url(#mv-drv-ah)"/>
       <path class="dg-edge" d="M485 230 L485 247 L518 247" marker-end="url(#mv-drv-ah)"/>
     </svg>
-    <figcaption>One actor, one frame. The highlighted boxes are the two motion VMs; any of the four routines whose guard passes runs. The field-script slice can start a walk by parking a motion op, which sets bit <code>0x400</code> and hands the actor to the pursue VM until it lands.</figcaption>
+    <figcaption>One actor, one frame. The highlighted boxes are the two motion VMs; any of the four routines whose guard passes runs. The field-script slice can start a walk by stopping on a motion op. This sets bit <code>0x400</code>, and the pursue VM then moves the actor until it arrives.</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
     <li><strong>Height arm.</strong> Sets the actor's Y: snap, hold or step.</li>
@@ -373,7 +373,7 @@
     <li>a per-frame clamped step toward the sampled floor;</li>
     <li>a snap onto the floor.</li>
   </ul>
-  <p>Bit 1 of the flag word is a visibility cull rewritten every frame by the pre-update, so an actor outside the window holds its Y.</p>
+  <p>Bit 1 of the flag word says whether the actor is inside the window. It is rewritten every frame before the tick, and an actor outside the window keeps its Y.</p>
   <p>The <strong>dispatch arm</strong> then fires the routines in the figure, unless the global suppress bit (<code>_DAT_1F800394 &amp; 0x400</code>) skips it entirely.</p>
   <p>The ambient VM has two more conditions: the scene word at <code>*(_DAT_801C6EA4) + 8</code> is zero, and <code>+0x10 &amp; 8</code> is clear.</p>
 </section>
@@ -391,11 +391,11 @@
   </div>
   <aside class="callout callout-trap">
     <p class="callout-title">Easy to confuse</p>
-    <p><strong>Talk-time facing.</strong> The NPC turning to look at you when you press the action button is neither VM: it is a single store in the dialog state machine (<a href="#talk-facing">talk-time facing</a>).</p>
-    <p><strong>Three port modules with similar names.</strong> The ambient VM's bytecode arrives as disc data, so it has a static decoder beside its interpreter:</p>
+    <p><strong>Talk-time facing.</strong> When an NPC turns to look at you as you press the action button, neither VM is involved. It is a single store in the dialog state machine (<a href="#talk-facing">talk-time facing</a>).</p>
+    <p><strong>Three port modules with similar names.</strong> The ambient VM's bytecode is disc data, so there is a static decoder as well as an interpreter:</p>
     <ul class="bullets">
       <li><code>engine-motion-vm::ambient_motion</code> runs an ambient stream;</li>
-      <li><code>engine-field::man_field_scripts::npc_motion</code> answers questions about a stream without running it;</li>
+      <li><code>engine-field::man_field_scripts::npc_motion</code> decodes a stream without running it;</li>
       <li><code>engine-motion-vm::motion_vm</code> is the pursue VM.</li>
     </ul>
   </aside>
@@ -404,9 +404,9 @@
 
 <section class="doc-section" id="port">
   <h2>In the port</h2>
-  <p>The Rust port carries one module per VM.</p>
+  <p>The Rust port has one module per VM.</p>
   <ul class="bullets">
-    <li><code>engine-motion-vm::motion_vm</code> is the pursue VM, with one LUT module for the facing law so spawn-time and runtime facings cannot drift apart. It departs from retail deliberately in two places:
+    <li><code>engine-motion-vm::motion_vm</code> is the pursue VM, with one shared LUT module for facing, used both at spawn time and at run time. It differs from retail on purpose in two places:
       <ul>
         <li>LUT indices <code>8..=15</code> are no-ops rather than retail's over-read into adjacent executable data;</li>
         <li>an unrecognised Face-target sub-mode ends the leg instead of yielding forever.</li>
@@ -421,13 +421,13 @@
   <table class="data-table">
     <thead><tr><th>op</th><th>engine mechanism</th></tr></thead>
     <tbody>
-      <tr><td><code>0x18</code> / <code>0x06</code></td><td>the world <code>rand()</code> stream, lent to the channel for the tick (<a href="#world-stream">The draws are the world's stream</a>)</td></tr>
-      <tr><td><code>0x07</code> / <code>0x08</code></td><td><code>World::system_flag_set</code> / <code>system_flag_clear</code> - the same bank the variant preamble re-selects against, so a stream can swap its own variant</td></tr>
+      <tr><td><code>0x18</code> / <code>0x06</code></td><td>the world <code>rand()</code> stream, passed to the channel for the tick (<a href="#world-stream">The draws are the world's stream</a>)</td></tr>
+      <tr><td><code>0x07</code> / <code>0x08</code></td><td><code>World::system_flag_set</code> / <code>system_flag_clear</code> - the same flags that select the stream's variant, so a stream can change its own variant</td></tr>
       <tr><td><code>0x0F</code></td><td><code>World::npcs.positions</code>, ungated by the liveliness toggle</td></tr>
       <tr><td><code>0x10</code> / <code>0x11</code> / <code>0x12</code></td><td>the actor flag word and clip-control word on the channel; the global halves are seeded from and written back to <code>World::flags.story_flags</code> each tick</td></tr>
       <tr><td><code>0x14</code></td><td>published into the field-VM channel's <code>+0x72</code> so <code>World::field_npc_render_scale</code> - the accessor both hosts consult before drawing an NPC - sees it</td></tr>
-      <tr><td><code>0x02</code> / <code>0x0A</code> / <code>0x0B</code></td><td>the requested-move pair reaches <code>carry_npc_run_anim</code>; the translucency bit has no consumer</td></tr>
-      <tr><td><code>0x09</code></td><td>runs the same enqueue the field VM's op <code>0x36</code> sub-<code>0</code> runs - <code>World::audio.sfx_cue_cursor</code> / <code>sfx_parked_slot</code> / <code>sfx_cue_delays</code> - so a following delay write lands on the slot this op parked; the cue <strong>id</strong> crosses to the hosts as <code>SfxRingOp::Push</code>, which both replay into their SFX ring and play</td></tr>
+      <tr><td><code>0x02</code> / <code>0x0A</code> / <code>0x0B</code></td><td>the requested-move pair reaches <code>carry_npc_run_anim</code>; the translucency bit is not used</td></tr>
+      <tr><td><code>0x09</code></td><td>runs the same enqueue the field VM's op <code>0x36</code> sub-<code>0</code> runs - <code>World::audio.sfx_cue_cursor</code> / <code>sfx_parked_slot</code> / <code>sfx_cue_delays</code> - so a following delay write applies to the slot this op used; the cue <strong>id</strong> crosses to the hosts as <code>SfxRingOp::Push</code>, which both replay into their SFX ring and play</td></tr>
       <tr><td><code>0x0C</code></td><td>the channel's <code>+0x74</code> / <code>+0x78</code> pair, published on every tick that changes it (<code>World::publish_ambient_tint</code>) into the tables both hosts stage as a per-draw cue: <code>World::field_npc_draw_tint</code> for an NPC, <code>World::object_draw_tints</code> for a placed object</td></tr>
       <tr><td><code>0x0E</code></td><td><code>World::npcs.models</code>, keyed by placement slot, read back through <code>World::field_npc_live_model</code>; each host resolves the bytes through <code>SceneHost::model_bank</code> (<code>model_bank::SceneModelBank::tmd_bytes</code>, all 215 authored sites) and re-uploads that slot's mesh</td></tr>
       <tr><td><code>0x13</code></td><td>queued on <code>World::queue_script_vram_move</code>, the field VM's <code>4C 60</code> blit queue, which both hosts drain into their software VRAM</td></tr>
@@ -439,7 +439,7 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>Each claim above rests on a traced routine or a capture. Dump names are files under <code>ghidra/scripts/funcs/</code> unless the cell says otherwise.</p>
+  <p>Each claim above is based on a traced routine or a capture. Dump names are files under <code>ghidra/scripts/funcs/</code> unless the cell says otherwise.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>

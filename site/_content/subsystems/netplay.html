@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="one-press">
   <h2>One button press, two games</h2>
-  <p>In a race or a round of golf, every player&rsquo;s machine runs the whole game. The machines do not send each other positions or scores; they send only what is pressed on the pads. Equal rules fed with equal buttons give equal games, as long as every button counts in the same frame everywhere. So a press is not used at once. It is marked for a frame a little in the future, three frames or a twentieth of a second ahead, which leaves time for it to arrive.</p>
+  <p>In a race or a round of golf, every player&rsquo;s machine runs the whole game. The machines do not send each other positions or scores; they send only what is pressed on the pads. With the same rules and the same button presses, every machine gets the same game, as long as each press counts in the same frame everywhere. A press is therefore not used at once. It is marked for a frame three frames (a twentieth of a second) ahead, which leaves time for it to arrive.</p>
   <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One button press in lockstep, with the three-frame delay the port uses. While frame 100 is on both screens, Ann presses the button. Her game marks the press for frame 103 and sends it. It reaches Ben’s game during frame 101. Both games act on it in frame 103.">
       <defs><marker id="np1" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -83,7 +83,7 @@
     <figcaption>A press travels as two bytes with the number of the frame it is meant for. Neither game shows frame 103 until it has the pad of every player for that frame.</figcaption>
   </figure></div>
   <p>If a press is late, the games wait for it. Every 60 frames the machines also compare a fingerprint of their whole state; if two differ, the game stops and says so.</p>
-  <p>That method cannot keep a secret, because each machine knows everything. Poker and Grid Duel therefore run on the host&rsquo;s machine alone, which sends every guest only what that player may see.</p>
+  <p>With this method nothing can be hidden from a player, because each machine has the whole game. Poker and Grid Duel therefore run on the host&rsquo;s machine alone, which sends every guest only what that player may see.</p>
 </section>
 
 <section class="doc-section" id="three-ways">
@@ -98,7 +98,7 @@
     </tbody>
   </table>
   </div>
-  <p>The last column assumes that the relay keeps running. When a play window hosts, the relay is part of it, and closing that window closes the room for everyone. A <a href="#host-a-world">dedicated relay</a> has no such tie.</p>
+  <p>The last column assumes that the relay keeps running. When a play window hosts, the relay is part of it, and closing that window closes the room for everyone. A <a href="#host-a-world">dedicated relay</a> keeps running when players leave.</p>
   <h3 id="where-to-read">Where to read on</h3>
   <div class="table-wrap">
   <table class="data-table compact stack">
@@ -168,7 +168,7 @@
     <li><strong>In-process:</strong> the hosting game calls <code>RelayServer::spawn(addr)</code> and gets a <code>RelayHandle</code> with the bound address; it then connects to <code>127.0.0.1:&lt;port&gt;</code> like any other client, creates the room and shows the room code and its address. Dropping the handle (or <code>shutdown()</code>) closes every room, tells each client <code>RoomClosed(ServerShutdown)</code>, and joins every thread; nothing is left listening.</li>
   </ul>
   <p>Native clients connect with <code>StreamTransport::connect_tcp</code> or <code>connect_ws</code>; the browser play host connects with <code>WebSocketTransport::connect("ws://host:port/")</code>.</p>
-  <p>A page served over <code>https://</code> may only open <code>wss://</code> sockets (loopback excepted), and the relay does not do TLS itself, so a relay reached from the published site sits behind a TLS-terminating reverse proxy that forwards the WebSocket upgrade.</p>
+  <p>A page served over <code>https://</code> may only open <code>wss://</code> sockets (loopback excepted), and the relay does not do TLS itself, so for the published site the relay needs a TLS-terminating reverse proxy in front of it that forwards the WebSocket upgrade.</p>
 </section>
 
 <section class="doc-section" id="rooms-and-the-lobby" data-doc="rooms-and-the-lobby">
@@ -177,35 +177,35 @@
   <p>The first message on a connection is <code>Hello</code>. It either creates a room or joins one.</p>
   <ul class="bullets">
     <li><strong>Create.</strong> The message names a seat count (1 to 8). The relay picks a six-character code from a 32-symbol alphabet without the look-alikes <code>0</code>/<code>O</code> and <code>1</code>/<code>I</code>, makes the sender host and seats them at seat 0.</li>
-    <li><strong>Join.</strong> The message names a code. The relay admits the client only if the room is still in its lobby, has room, and the client's engine build id and pack identity (pack id plus SHA-256 of its bundle) equal the host's byte for byte - two different builds or packs would run different rules and diverge on the first frame that touches them.</li>
+    <li><strong>Join.</strong> The message names a code. The relay admits the client only if the room is still in its lobby, has room, and the client's engine build id and pack identity (pack id plus SHA-256 of its bundle) equal the host's byte for byte. Two different builds or packs could have different rules, and the games would then differ.</li>
   </ul>
   <p>A joiner takes the lowest free seat, or spectates when the seats are full; the host can move anyone with <code>AssignSeat</code>.</p>
   <h3 id="the-engine-build-id">The engine build id</h3>
   <p>The build id is <code>legaia-engine/&lt;release&gt;</code>, the release the build was made for, baked in at compile time from <code>LEGAIA_RELEASE_VERSION</code>.</p>
-  <p>A desktop player and a browser player of one release share a room, and two releases never do.</p>
-  <p>A refused joiner gets <code>BuildMismatch</code> carrying the host's build id, and the notice names both: "The host runs release 1.29.0; this is release 1.30.0".</p>
+  <p>A desktop player and a browser player can share a room if both have the same release. Players with different releases cannot.</p>
+  <p>A refused joiner gets <code>BuildMismatch</code> with the host's build id, and the notice names both: "The host runs release 1.29.0; this is release 1.30.0".</p>
   <details class="disclosure">
     <summary>Where each build takes its release from</summary>
     <div class="disclosure-body">
-  <p>The desktop archives and the site's play bundle of one release take that value from the same source, the release's <code>v*</code> tag (<code>scripts/ci/release-version.sh</code>), so a desktop player and a browser player of one release share a room and two releases never do:</p>
+  <p>The desktop archives and the site's play bundle of one release take that value from the same source, the release's <code>v*</code> tag (<code>scripts/ci/release-version.sh</code>), so the build ids of one release are equal on both:</p>
   <ul class="bullets">
     <li><strong>Desktop archives:</strong> <code>release.yml</code> derives the version from the tag it builds and <code>release-build.sh</code> exports it.</li>
-    <li><strong>Site bundles:</strong> <code>build-wasm.sh</code> takes the <code>v*</code> tag on the commit it builds. The deploy job asks <code>origin</code> for it, since its shallow checkout has no tags, and <code>release.yml</code> dispatches a pages-only <code>main-ci.yml</code> run once a release publishes, so a tag pushed after main's own deploy still reaches the site. While main stands past the latest release, the site is a development build.</li>
-    <li><strong>Development builds:</strong> a build made for no release (a local <code>cargo build</code>, a site bundle from an untagged commit) names the crate version marked <code>-dev</code> (<code>legaia-engine/0.1.0-dev</code>). Development builds join each other, whatever commit each was built from, and no release build joins one.</li>
+    <li><strong>Site bundles:</strong> <code>build-wasm.sh</code> takes the <code>v*</code> tag on the commit it builds. The deploy job asks <code>origin</code> for it, since its shallow checkout has no tags, and <code>release.yml</code> dispatches a pages-only <code>main-ci.yml</code> run once a release publishes, so a tag pushed after main's own deploy still reaches the site. While main is ahead of the latest release, the site is a development build.</li>
+    <li><strong>Development builds:</strong> a build made for no release (a local <code>cargo build</code>, a site bundle from an untagged commit) names the crate version marked <code>-dev</code> (<code>legaia-engine/0.1.0-dev</code>). Development builds can join each other even if they come from different commits, but a release build cannot join a development build.</li>
   </ul>
     </div>
   </details>
   <h3>Starting and ending a game</h3>
-  <p><code>Start</code> is the host's alone, and only once every seated member other than the host is ready. The relay replaces the start order's seat map with the lobby's (seat index to player, empty seats to the AI) and sends it to the whole room, host included, so every peer starts from the same order. A started room admits no one.</p>
+  <p>Only the host can send <code>Start</code>, and only once every seated member other than the host is ready. The relay replaces the start order's seat map with the lobby's (seat index to player, empty seats to the AI) and sends it to the whole room, host included, so every peer starts from the same order. A started room admits no one.</p>
   <p><code>EndSession</code>, from any member of a started room, returns it to the lobby: the relay clears everyone's readiness, sends the notice (stamped with the sender) and the lobby, and admits joiners again.</p>
-  <p>The lobby is not idle time: shared-world roaming runs there, so the relay carries guests' <code>Action</code>s to the host and the host's <code>Snapshot</code>s to the room in the lobby as well as in a host-authoritative session.</p>
+  <p>Shared-world roaming takes place in the lobby, so the relay also carries guests' <code>Action</code>s to the host and the host's <code>Snapshot</code>s to the room there, as in a host-authoritative session.</p>
   <h3>When the host leaves</h3>
   <table class="data-table compact narrow">
     <thead><tr><th>The room is in</th><th>What the relay does</th></tr></thead>
     <tbody>
       <tr><td>Its lobby</td><td>The earliest-joined remaining member becomes host (<code>HostChanged</code>).</td></tr>
-      <tr><td>A lockstep session</td><td>The same migration happens; the host has no simulation privilege there.</td></tr>
-      <tr><td>A host-authoritative session</td><td>The session ends instead (<code>RoomClosed(HostLeft)</code>): the state lives on the host and nobody else holds it.</td></tr>
+      <tr><td>A lockstep session</td><td>The same change of host happens, because every peer runs the simulation.</td></tr>
+      <tr><td>A host-authoritative session</td><td>The session ends instead (<code>RoomClosed(HostLeft)</code>): only the host has the state.</td></tr>
     </tbody>
   </table>
   <p>An empty room is freed at once.</p>
@@ -238,7 +238,7 @@
   <ul class="bullets">
     <li><strong>Rows.</strong> It lists the players (seat colour, ready, host), and rows for the host's game pick and Start, a guest's Ready, an emote, a quick-chat line, Leave and Close; chat and room notices run along its bottom.</li>
     <li><strong>Title.</strong> The title shows the room code and the address others join at - the host's LAN address for a hosting window.</li>
-    <li><strong>Closed.</strong> Closed, a small panel over the field names the room, its players and the newest chat lines.</li>
+    <li><strong>Closed.</strong> When the screen is closed, a small panel over the field shows the room, its players and the newest chat lines.</li>
   </ul>
   <h3 id="hosting-and-joining-from-the-window">Hosting and joining from the window, without command-line flags</h3>
   <p>Offline, <code>Tab</code> opens the Multiplayer screen. It has two paths:</p>
@@ -250,8 +250,8 @@
   <h3 id="modes">Modes</h3>
   <p>The host picks an instance from the world's mode list (the active pack's, or the built-in practice set) and starts it; every peer builds that instance from the start order's id and seed.</p>
   <ul class="bullets">
-    <li><strong>Seats.</strong> The first room seats fill the mode's seats; a mode seat with no player is the AI, and a player whose room seat the mode lacks roams instead. Golf seats the whole room.</li>
-    <li><strong>Screens.</strong> The session runs in the world's own mode seat (<code>PackModeSeat::networked</code>), so it draws through the offline screens, with "You" on each player's own seat; it grants nothing.</li>
+    <li><strong>Seats.</strong> The first room seats fill the mode's seats; a mode seat with no player is the AI, and a player for whom the mode has no seat roams instead. Golf has a seat for the whole room.</li>
+    <li><strong>Screens.</strong> The session runs in the world's own mode seat (<code>PackModeSeat::networked</code>), so it draws through the offline screens, with "You" on each player's own seat; it gives no rewards.</li>
   </ul>
   <p>Which model a mode runs under follows from its kind:</p>
   <table>
@@ -262,53 +262,53 @@
     </tbody>
   </table>
   <h4 id="lockstep-modes">Lockstep modes</h4>
-  <p><code>ModeSim</code> is the <code>Simulation</code>: the real session lives in the world's seat and is swapped into the lockstep core around each advance, so the screens draw the simulated state. A desync ends the game for everyone with the frame and seat on the room screen; a dropped player's seat goes to the AI on the same frame everywhere.</p>
+  <p><code>ModeSim</code> is the <code>Simulation</code>. The session is stored in the world's seat and is moved into the lockstep core for each advance, so the screens draw the simulated state. A desync ends the game for everyone with the frame and seat on the room screen; a dropped player's seat goes to the AI on the same frame everywhere.</p>
   <h4 id="view-stream-modes">View-stream modes</h4>
   <p>Only the host runs the session.</p>
   <ul class="bullets">
-    <li><strong>Guest to host.</strong> A guest sends its pad word when it changes. The host feeds one change per tick to that seat, so a press and its release arriving together still give the session a pressed frame.</li>
-    <li><strong>Host to guest.</strong> After a tick that changed what a guest sees, the host sends it a numbered <code>StateBlob</code>: the table as that seat may see it plus the tick's log lines worded for it. A guest's own copy of the instance is built from another seed and only labels the screen.</li>
-    <li><strong>Hidden information.</strong> This is the trade-off that puts poker on the view stream. Under lockstep every peer holds the whole deal, so a modified client could read every hole card. Under the view stream a poker guest never receives another seat's hole cards before the showdown, and then only the live hands. Grid Duel is played with open hands and passes through unredacted.</li>
+    <li><strong>Guest to host.</strong> A guest sends its pad word when it changes. The host applies one change per tick to that seat, so when a press and its release arrive together, the session still sees one frame with the button pressed.</li>
+    <li><strong>Host to guest.</strong> After a tick that changed what a guest sees, the host sends it a numbered <code>StateBlob</code>: the table as that seat may see it, plus the tick's log lines written for that player. A guest's own copy of the instance is built from another seed and only labels the screen.</li>
+    <li><strong>Hidden information.</strong> This is the reason poker uses the view stream. Under lockstep every peer has the whole deal, so a modified client could read every hole card. Under the view stream a poker guest never receives another seat's hole cards before the showdown, and then only the live hands. Grid Duel is played with open hands, so nothing is removed.</li>
   </ul>
-  <p>The price is a round trip of input latency, which a turn-based table does not notice, and that the session ends if its host leaves (diagram on <a href="expansion-modes.html#session-contract">expansion game modes</a>).</p>
+  <p>The disadvantages are a round trip of input latency, which does not matter in a turn-based game, and that the session ends if its host leaves (diagram on <a href="expansion-modes.html#session-contract">expansion game modes</a>).</p>
   <h4 id="rules-common-to-a-table">Rules common to a table</h4>
   <ul class="bullets">
-    <li><strong>Turn clock.</strong> The host runs a clock over the seat a table waits on (<code>ActiveMode::waiting_on</code>: the poker seat to bet, the Grid Duel seat to pick or take its spoils). A player seat that sits 30 seconds with no new press (<code>view_stream::TURN_LIMIT_FRAMES</code>) is warned at 20 and then handed to the AI for that one turn; the seat is the player's again once the turn moves on. Every viewer's log says so in its own words ("Noa ran out of time", "Out of time - the AI moves for you"). An away player therefore cannot stall a table; a dropped one is the AI's for the rest of the session, as under lockstep.</li>
+    <li><strong>Turn clock.</strong> The host runs a clock over the seat a table waits on (<code>ActiveMode::waiting_on</code>: the poker seat to bet, the Grid Duel seat to pick or take its spoils). A player who presses nothing for 30 seconds (<code>view_stream::TURN_LIMIT_FRAMES</code>) is warned at 20, and then the AI plays that one turn. After that turn the player has the seat again. Every viewer's log says so in its own words ("Noa ran out of time", "Out of time - the AI moves for you"). A player who is away therefore cannot stop the game. The AI takes over a player who disconnects for the rest of the session, as under lockstep.</li>
     <li><strong>Seat names.</strong> Every peer names a session's seats after the room members in them (<code>ActiveMode::seat_names</code>), so the screens and log lines read "Noa" rather than "Seat 2"; only the viewer's own seat reads "You". A member who holds no seat (a party night's players outside a Grid Duel match, a late joiner) watches with <code>ActiveMode::watching</code> set: no seat is "You", the duel prompt names whose turn it is, and the results highlight nobody.</li>
-    <li><strong>A held-up lockstep game.</strong> A lockstep game cannot move past a frame while a connected player's pad is missing. After <code>STALL_NOTICE_FRAMES</code> (45) frames standing still, the screen says who it waits for ("Waiting for Noa", <code>NetPlay::waiting_line</code>); the line goes when the game moves again.</li>
-    <li><strong>Leaving.</strong> Leaving a mode (the quit prompt, or the results screen) sends <code>EndSession</code>; another player still mid-game is returned to the lobby with a notice, while one reading the results keeps them until they leave.</li>
+    <li><strong><strong>Waiting in a lockstep game.</strong></strong> A lockstep game cannot move past a frame while a connected player's pad is missing. After <code>STALL_NOTICE_FRAMES</code> (45) frames without progress, the screen says who it is waiting for ("Waiting for Noa", <code>NetPlay::waiting_line</code>); the line disappears when the game continues.</li>
+    <li><strong>Leaving.</strong> Leaving a mode (the quit prompt, or the results screen) sends <code>EndSession</code>; another player still mid-game is returned to the lobby with a notice, while one who is looking at the results keeps them until they leave.</li>
   </ul>
   <h3 id="roaming">Roaming</h3>
-  <p>Players roam their own worlds, and see each other as avatars:</p>
+  <p>Players walk around in their own worlds and see each other as avatars:</p>
   <ol class="steps steps-vertical">
     <li><b>Report</b><span>A guest reports its avatar (scene id - the scene's first PROT entry, its number in the disc's main archive -, position, facing, idle or walk clip and frame) to the host at 15 Hz.</span></li>
     <li><b>Broadcast</b><span>The host broadcasts all of them, its own included, as one snapshot.</span></li>
     <li><b>Draw</b><span>Every peer draws the others in its scene through the <code>AvatarInterpolator</code>.</span></li>
   </ol>
-  <p>Outside the field (a menu, a battle, a mode) an avatar is reported with no scene and drawn nowhere.</p>
-  <p>The limits, by design:</p>
+  <p>Outside the field (a menu, a battle, a mode) an avatar is reported without a scene and is not drawn.</p>
+  <p>Roaming has these limits by design:</p>
   <ul class="bullets">
-    <li><strong>Nothing but avatars is shared.</strong> Each world runs its own scripts, encounters, doors, dialogue and battles, so two players see each other walk but not each other's fights or story state; there is no collision between avatars.</li>
+    <li><strong><strong>Only avatars are shared.</strong></strong> Each world runs its own scripts, encounters, doors, dialogue and battles, so two players see each other walk but not each other's fights or story state; there is no collision between avatars.</li>
     <li><strong>One rig.</strong> A remote player is drawn as the local party leader (posed with the local leader's clips at the reported frame), since a field scene loads only its own leader's rig.</li>
     <li><strong>Emotes</strong> are chat lines (<code>* Vahn waves</code>), not animations.</li>
     <li><strong>Two prop hunts.</strong> The practice prop hunt from the mode list runs on its own flat arena in lockstep; the one played in the world is the <a href="#prop-hunt-in-the-field">field prop hunt</a> below.</li>
   </ul>
 
-  <h3 id="prop-hunt-in-the-field">Prop hunt in the field: the scene the host stands in becomes the arena</h3>
-  <p>Prop hunt is hide-and-seek in disguise: hiders take the shape of a scene object and stand among real ones, and a hunter has to tell which is which. The host's room screen offers <strong>Prop hunt here</strong> while the host stands in a field scene that has props to hide as.</p>
+  <h3 id="prop-hunt-in-the-field">Prop hunt in the field: the host's current scene becomes the arena</h3>
+  <p>In prop hunt, hiders take the shape of a scene object and stand among real ones, and a hunter has to find them. The host's room screen offers <strong>Prop hunt here</strong> while the host is in a field scene with suitable props.</p>
   <h4 id="what-counts-as-a-prop">What counts as a prop</h4>
-  <p>The scene is the arena. Its placed objects small enough to hide as are both the disguises and the decoys:</p>
+  <p>The placed objects of the scene that are small enough are used both as disguises and as decoys:</p>
   <ul class="bullets">
-    <li><strong>Size.</strong> A prop has a horizontal half-extent of 24 to 200 world units - a barrel or a cart, not a house.</li>
+    <li><strong>Size.</strong> A prop has a horizontal half-extent of 24 to 200 world units, which includes a barrel or a cart but not a house.</li>
     <li><strong>Naming.</strong> There is one prop kind per environment-pack slot, so a prop names its mesh by the slot that every peer which loaded the scene from the same disc agrees on.</li>
-    <li><strong>Framing.</strong> The arena is framed around those props and the players.</li>
+    <li><strong>Bounds.</strong> The arena covers those props and the players.</li>
   </ul>
   <h4 id="who-runs-it">Who runs it</h4>
-  <p>Only the host runs the session (<code>legaia_engine_modes::prop_hunt</code> through <code>ActiveMode::tick_with_positions</code>). It runs from every player's real field position - the host's own player and each guest's avatar report - scaled four world units to a session unit. The session alone decides roles, timers and tags, and its view rides the view stream to the guests.</p>
-  <p>Nothing else changes in a world. It stays in the field, with its own collision, camera and movement model (action movement too, when that toggle is on). What a hunt does take away is everything the pad does besides walking:</p>
+  <p>Only the host runs the session (<code>legaia_engine_modes::prop_hunt</code> through <code>ActiveMode::tick_with_positions</code>). It runs from every player's real field position - the host's own player and each guest's avatar report - scaled four world units to a session unit. The session alone decides roles, timers and tags, and its view is sent to the guests on the view stream.</p>
+  <p>Each world stays in the field, with its own collision, camera and movement model (including action movement, when that toggle is on). During a hunt the pad does nothing in the world except walking:</p>
   <ul class="bullets">
-    <li>While a hunt runs the world sees only movement. Cross tags, so it must not also open a door or talk to a villager.</li>
-    <li>The world sees no movement at all while everyone picks a prop, or while a hunter waits out the hiding time.</li>
+    <li>While a hunt runs, the world receives only movement. Cross tags a prop, so it must not also open a door or talk to a villager.</li>
+    <li>The world receives no movement either while everyone picks a prop, or while a hunter waits out the hiding time.</li>
   </ul>
   <h4 id="controls-and-presentation">Controls and presentation</h4>
   <table>
@@ -320,22 +320,22 @@
     </tbody>
   </table>
   <p>A hider is drawn as its prop's mesh in place of the leader, in every world including its own. The HUD (round, phase and time left, role, hiders still hidden, the newest event) is an <code>engine-ui</code> panel that both hosts draw.</p>
-  <p>The match runs two rounds, with the hunter role passing on. Four seconds after it ends the host closes it, and the room is back in its lobby.</p>
+  <p>The match has two rounds, and the hunter role changes in between. Four seconds after it ends the host closes it, and the room is back in its lobby.</p>
 
-  <h3 id="trading-cards">Trading cards: one card for one card, settled by the host</h3>
-  <p>With a card economy (an expansion pack that defines cards), the room screen gains <strong>Trade with</strong> / <strong>Give</strong> / <strong>For</strong> / <strong>Offer</strong> rows. Trades run on the cards rules' <code>TradeTable</code>, and the host settles them:</p>
+  <h3 id="trading-cards">Trading cards: one card for one card, through the host</h3>
+  <p>With a card economy (an expansion pack that defines cards), the room screen gains <strong>Trade with</strong> / <strong>Give</strong> / <strong>For</strong> / <strong>Offer</strong> rows. Trades use the <code>TradeTable</code> of the card rules, and the host carries them out:</p>
   <ol class="seq">
     <li><strong>Holdings.</strong> Every player reports its holdings to the host when they change. The host relays them, so a proposer sees what a partner owns.</li>
     <li><strong>Offer.</strong> An offer (one card for one card) goes to the host, which puts it on the table and confirms it for its proposer. The partner sees Accept / Decline, the proposer Withdraw.</li>
-    <li><strong>Settle.</strong> With both confirmed, the host settles the table against the holdings it was told and broadcasts the result. Each side applies it to its own collection, validating again, so the cards move on both worlds or on neither. The collection is saved with the rest of the card progress.</li>
+    <li><strong>Settle.</strong> When both have confirmed, the host checks the trade against the reported holdings and broadcasts the result. Each side checks it again and applies it to its own collection, so the cards move in both worlds or in neither. The collection is saved with the rest of the card progress.</li>
   </ol>
-  <p>The messages ride the same <code>Action</code> / <code>Event</code> pair as a host-authoritative mode, tagged apart from roaming reports and pad words. The relay carries the host's events in the lobby for this.</p>
+  <p>Trades use the same <code>Action</code> / <code>Event</code> messages as a host-authoritative mode, with a tag that separates them from roaming reports and pad words. The relay carries the host's events in the lobby for this.</p>
 </section>
 
 <section class="doc-section" id="party-night" data-doc="party-night">
   <h2>Party night: a chain of rounds on one scoreboard</h2>
-  <p>A party night chains short rounds of the modes - a few poker hands, a golf hole, a lap, a prop hunt round, a Grid Duel ladder - into one points-based evening with a scoreboard between rounds and prizes at the end.</p>
-  <p>The night's rules are a <code>World</code>-free kernel, <code>legaia_engine_modes::party</code> (<a href="expansion-modes.html#party-night">expansion game modes</a>); this section is how a room plays one (<code>engine-netplay</code> <code>party</code>, driven from <code>room::NetPlay</code>).</p>
+  <p>A party night is a series of short rounds of the modes (a few poker hands, a golf hole, a lap, a prop hunt round, a Grid Duel ladder), with points, a scoreboard between rounds and prizes at the end.</p>
+  <p>The night's rules are a <code>World</code>-free kernel, <code>legaia_engine_modes::party</code> (<a href="expansion-modes.html#party-night">expansion game modes</a>); this section describes how a room plays one (<code>engine-netplay</code> <code>party</code>, driven from <code>room::NetPlay</code>).</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 720 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The round cycle. The host's night shows an intro card, guests ready up, the host sends a party start order and every peer builds the round from its own copy of the night. The round plays under lockstep or the view stream. Its results stand three seconds, the host ends the session and sends the placements with the night's hash; every guest applies them and compares hashes. The scoreboard follows, then the next intro or the podium.">
       <defs><marker id="pn-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -363,7 +363,7 @@
   <ol class="steps steps-vertical">
     <li><b>Intro card</b><span>Guests ready up.</span></li>
     <li><b>Round</b><span>Every peer builds it from its own copy of the night, under the id <code>party:&lt;night&gt;:...</code></span></li>
-    <li><b>Results</b><span>They stand for 3 s, then the host ends the session.</span></li>
+    <li><strong>Results</strong>They are shown for 3 s, then the host ends the session.</li>
     <li><b>PartyEvent</b><span>The host sends the placements and the night's hash.</span></li>
     <li><b>Scoreboard</b><span>Guests verify the hash.</span></li>
     <li><b>Pick or podium</b><span>Last place picks the next round, which starts again at the intro card. After the last round come the podium and the prizes.</span></li>
@@ -373,34 +373,34 @@
     <thead><tr><th>Question</th><th>Answer</th></tr></thead>
     <tbody>
       <tr><td>Who plays</td><td>Every seated room member when the host starts it, in seat order; anyone else watches.</td></tr>
-      <tr><td>Where it runs</td><td>The room's lobby. Between rounds everyone is back in their own field under the party card; a round is an ordinary networked start.</td></tr>
+      <tr><td>Where it runs</td><td>The room's lobby. Between rounds everyone is back in their own field, with the party card on screen. A round starts like any other networked game.</td></tr>
       <tr><td>Round models</td><td>The same as a picked game: lockstep for golf, racing and prop hunt, the view stream for poker and Grid Duel.</td></tr>
-      <tr><td>Who directs</td><td>The room's host: its copy of the night moves on, the others run only the timers down and verify.</td></tr>
+      <tr><td>Who directs</td><td>The room's host: its copy of the night decides what comes next. The others only count down the timers and check the results.</td></tr>
       <tr><td>Messages</td><td><code>Event</code> (host to room) and <code>Action</code> (a guest's pick) with payload tag <code>0x04</code>; no new wire message.</td></tr>
-      <tr><td>Prizes</td><td>Each machine grants its own player's prize from the shared scoreboard. Nothing about a prize travels.</td></tr>
-      <tr><td>The podium</td><td>A pack night's podium stands in every player's world at the pack's anchor, each peer's leader on its own block; the others are their avatars.</td></tr>
+      <tr><td>Prizes</td><td>Each machine grants its own player's prize from the shared scoreboard. No prize data is sent.</td></tr>
+      <tr><td>The podium</td><td>A pack night's podium appears in every player's world at the pack's anchor, with each peer's leader on that player's block; the others are their avatars.</td></tr>
     </tbody>
   </table>
   <h3 id="party-rounds">Starting and the rounds</h3>
-  <p>The room screen's Game row lists the active pack's nights by name ahead of the single games - the built-in <strong>Practice Night</strong> with no pack. Start needs every seated guest ready, as a game does.</p>
+  <p>The room screen's Game row lists the active pack's nights by name before the single games. Without a pack it lists the built-in <strong>Practice Night</strong>. Start needs every seated guest ready, as a game does.</p>
   <p>A round's start order carries the instance id <code>party:&lt;night&gt;:&lt;round&gt;:&lt;match&gt;</code>, and every peer builds the round from its own copy of the night:</p>
   <ul class="bullets">
-    <li><code>party::round_section</code> cuts the base instance short and widens a table, a grid or an arena to the room's seats; a seat with no player is the AI.</li>
+    <li><code>party::round_section</code> shortens the base instance and enlarges a table, a grid or an arena to the number of seats in the room; a seat with no player is the AI.</li>
     <li>A Grid Duel match seats its two ladder players and streams the table to everyone else.</li>
   </ul>
-  <p>Guests ready themselves when an intro card comes up. The world's own pad is withheld through a round, so no player can close it under the others - the host holds the results three seconds, ends the session, scores the placements and sends the night on.</p>
-  <h3 id="party-scoreboard">One scoreboard</h3>
-  <p>Every change the host makes travels as a <code>PartyEvent</code>: the operation (a round's placements, a duel's winner, a void, a player leaving, a pick, the end) and the whole night after it, with the scoreboard hash in the event's <code>hash_after</code>.</p>
-  <p>A guest applies the operation to its own copy and compares hashes, so the scoreboard each player sees is one their machine computed; a copy that misses the hash, or a late joiner with none, adopts the host's night.</p>
-  <p>Placements are re-ranked among the night's players, so an AI seat that beats a player takes no place of theirs.</p>
+  <p>Guests ready themselves when an intro card comes up. During a round the world does not receive the pad, so no player can close the round for the others. The host shows the results for three seconds, ends the session, scores the placements and starts the next step.</p>
+  <h3 id="party-scoreboard">The shared scoreboard</h3>
+  <p>The host sends every change as a <code>PartyEvent</code>: the operation (a round's placements, a duel's winner, a void, a player leaving, a pick, the end) and the whole night after it, with the scoreboard hash in the event's <code>hash_after</code>.</p>
+  <p>A guest applies the operation to its own copy and compares hashes, so each player's machine computes the scoreboard it shows. A copy whose hash differs, or a late joiner without a copy, takes over the host's night.</p>
+  <p>Placements are re-ranked among the night's players, so an AI seat that beats a player does not lower that player's place.</p>
   <h3 id="party-trouble">When something goes wrong</h3>
   <table>
     <thead><tr><th>Event</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td>A player drops mid-round</td><td>The AI plays their seat out; they leave the night before its placements count. Their total stands; no prize.</td></tr>
+      <tr><td>A player drops mid-round</td><td>The AI plays their seat to the end. They leave the night before the round is scored, keep their total, and get no prize.</td></tr>
       <tr><td>A desync in a lockstep round</td><td>The round ends for everyone; the host records it void (no points, no stakes) and the night goes on.</td></tr>
       <tr><td>The host leaves between rounds or in a lockstep round</td><td>The relay migrates the room; the new host directs from its own copy.</td></tr>
-      <tr><td>The host leaves during a view-stream round</td><td>The room closes: every copy ends early on the standings so far, no prizes.</td></tr>
+      <tr><td>The host leaves during a view-stream round</td><td>The room closes: every copy ends early with the standings so far and no prizes.</td></tr>
       <tr><td>A player joins mid-night</td><td>Admitted between rounds, moved off the seats and sent the night: they watch to the end.</td></tr>
     </tbody>
   </table>
@@ -410,8 +410,8 @@
 
 <section class="doc-section" id="security-posture" data-doc="security-posture">
   <h2>Security: room codes and hard limits</h2>
-  <p>The relay is for LAN and friends. Its only access control is the room code, and it never touches the file system or the game: it speaks the netplay protocol and nothing else, refuses every HTTP request that is not a WebSocket upgrade, and holds no game data.</p>
-  <p>What it does enforce is a set of bounds:</p>
+  <p>The relay is for LAN and friends. Its only access control is the room code, and it does not use the file system or the game. It handles only the netplay protocol, refuses every HTTP request that is not a WebSocket upgrade, and has no game data.</p>
+  <p>It enforces these limits:</p>
   <table>
     <thead><tr><th>Bound</th><th>Default</th><th>What it stops</th></tr></thead>
     <tbody>
@@ -425,21 +425,21 @@
       <tr><td>Handshake</td><td>5 s</td><td>Half-open connections.</td></tr>
     </tbody>
   </table>
-  <p>Per room the relay keeps only the lobby rows, the seat map and, per seat, one frame counter and the last input packet - no frame history - so a room's memory is bounded by the caps in that table whatever a session's length.</p>
-  <div class="callout callout-warn"><p class="callout-title">Play with people you trust</p><p>There is no authentication beyond the code, no encryption (use the TLS proxy) and no cheat prevention. The relay stamps every input, checkpoint, chat line and action with the sender's real seat and id, so a peer cannot speak for another, but a lockstep peer chooses its own seat's inputs freely and a host-authoritative host decides everything.</p></div>
+  <p>Per room the relay keeps only the lobby rows, the seat map and, per seat, one frame counter and the last input packet. It keeps no frame history, so a room's memory is limited by the caps in that table, regardless of how long a session lasts.</p>
+  <div class="callout callout-warn"><p class="callout-title">Play with people you trust</p><p>There is no authentication beyond the code, no encryption (use the TLS proxy) and no cheat prevention. The relay stamps every input, checkpoint, chat line and action with the sender's real seat and id, so a peer cannot pretend to be another. A lockstep peer can still send any inputs for its own seat, and the host of a host-authoritative game controls everything.</p></div>
 </section>
 
 <section class="doc-section" id="protocol" data-doc="the-layers,lockstep,host-authoritative,wire-format,tests">
   <h2>The protocol</h2>
   <span class="moved-ids" data-moved="netplay-protocol.html"><span id="the-layers"></span><span id="lockstep"></span><span id="what-a-simulation-owes"></span><span id="rollback"></span><span id="host-authoritative"></span><span id="wire-format"></span><span id="messages"></span><span id="tests"></span></span>
-  <p><a href="netplay-protocol.html">Netplay protocol</a> has the layers of the code, the two session cores in detail, the message table and the tests.</p>
+  <p><a href="netplay-protocol.html">Netplay protocol</a> describes the layers of the code, the two session cores, the message table and the tests.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>In the code</h2>
-  <p>Players meet in a <em>room</em> on a <em>relay</em>: a small server that carries messages between their games and holds no game data. A game then runs across the room under one of two models. The terms used on this page:</p>
+  <p>Players meet in a <em>room</em> on a <em>relay</em>: a small server that carries messages between their games and has no game data. A game then runs across the room under one of two models. The terms used on this page:</p>
   <dl class="kv terms">
-    <dt>Relay</dt><dd>The server every player's game connects to. It keeps the rooms and forwards messages; it never simulates anything.</dd>
+    <dt>Relay</dt><dd>The server every player's game connects to. It keeps the rooms and forwards messages; it does not run any game.</dd>
     <dt>Room, lobby</dt><dd>A room is a group of players under one six-character code. Its lobby is the room before a game starts and again after one ends.</dd>
     <dt>Host</dt><dd>The player who created the room (or inherited it). Not to be confused with a <em>play host</em>, which is one of the two programs that run the port: the native play window (<code>play-window</code>) and the browser play page (<code>web-play</code>).</dd>
     <dt>Peer</dt><dd>Any one player's game in a room, the host's included.</dd>
@@ -448,18 +448,18 @@
     <dt>Mode, pack</dt><dd>A mode is a self-contained game (golf, racing, prop hunt, poker, Grid Duel) from <code>engine-modes</code>. A pack is an expansion pack, which can supply the list of modes a room picks from.</dd>
     <dt><code>World</code></dt><dd>The engine's whole running game.</dd>
   </dl>
-  <p>The pieces, in brief:</p>
+  <p>The main parts:</p>
   <dl class="kv">
     <dt>Simulation contract</dt><dd><code>lockstep::Simulation</code> (<code>tick(&amp;[u16])</code>, <code>state_hash()</code>) or <code>authority::EventSim</code> (<code>apply_event</code>, <code>state_hash</code>).</dd>
     <dt>Models</dt><dd>Lockstep (every peer simulates from every seat's pad) and host-authoritative (the host simulates; the others send actions).</dd>
     <dt>Transports</dt><dd>In-memory loopback with simulated latency / jitter / loss, native raw TCP and WebSocket, browser <code>WebSocket</code> (feature <code>web</code>, wasm32 only).</dd>
     <dt>Server</dt><dd>The <code>legaia-relay</code> binary, or the same server in-process via <code>RelayServer::spawn(addr)</code>.</dd>
-    <dt>Access control</dt><dd>Room codes only - LAN and friends use (<a href="#security-posture">security posture</a>).</dd>
+    <dt>Access control</dt><dd>Room codes only; intended for LAN and friends (<a href="#security-posture">security posture</a>).</dd>
     <dt>Dependencies</dt><dd>None beyond the workspace's <code>clap</code> (CLI) and the <code>web-sys</code> family (browser); the WebSocket handshake's SHA-1 and base64 are in-crate.</dd>
   </dl>
-  <p>The wire protocol, the two session cores, the transports and the <code>legaia-relay</code> server are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/netplay/README.md" target="_blank" rel="noopener"><code>crates/netplay</code></a>. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-netplay/README.md" target="_blank" rel="noopener"><code>crates/engine-netplay</code></a> joins them to a running game. Retail reads only pad port 0, so none of this has a counterpart in the original.</p>
-  <p>The netplay crate names no engine crate. A session drives anything that implements one of two small traits, so a game-mode session from <code>engine-modes</code> and a whole <code>World</code> plug in the same way.</p>
-  <p>The protocol and session cores do no I/O, which keeps them buildable for the browser play host.</p>
+  <p>The wire protocol, the two session cores, the transports and the <code>legaia-relay</code> server are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/netplay/README.md" target="_blank" rel="noopener"><code>crates/netplay</code></a>. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-netplay/README.md" target="_blank" rel="noopener"><code>crates/engine-netplay</code></a> joins them to a running game. Retail reads only pad port 0, so the original has nothing like this.</p>
+  <p>The netplay crate does not depend on any engine crate. A session can run anything that implements one of two small traits, such as a game-mode session from <code>engine-modes</code> or a whole <code>World</code>.</p>
+  <p>The protocol and session cores do no I/O, so they can also be built for the browser play host.</p>
 </section>
 
 <section class="doc-section" id="see-also">

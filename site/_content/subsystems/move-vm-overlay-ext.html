@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="move-vm.html">move-table VM</a> &middot; opcode 0x2F</div>
   <h1>Move-table VM: opcode 0x2F</h1>
-  <p class="lede">Opcode <code>0x2F</code> gives the <a href="move-vm.html">move VM</a> a second instruction set of 61 sub-opcodes. They let an effect react to the scene: they test where the player stands, read and set story flags, pass values between parts, draw random numbers, follow curves and shift colours. The code lives in the field <a href="../reference/glossary.html#t-overlay">overlay</a>, so only programs in towns, dungeons and the world map can use it. Every scene's <a href="field-ambient-fx.html">ambient effects</a> do.</p>
+  <p class="lede">Opcode <code>0x2F</code> gives the <a href="move-vm.html">move VM</a> a second instruction set of 61 sub-opcodes. They let an effect react to the scene: they test where the player stands, read and set story flags, pass values between parts, draw random numbers, follow curves and shift colours. The code lives in the field <a href="../reference/glossary.html#t-overlay">overlay</a>, so only programs in towns, dungeons and the world map can use it. Every scene's <a href="field-ambient-fx.html">ambient effects</a> use it.</p>
 </header>
 
 <section class="doc-section" id="example">
@@ -67,7 +67,7 @@
 
 <section class="doc-section" id="dispatch">
   <h2>Dispatch</h2>
-  <p>The move VM's <code>0x2F</code> arm calls the extension dispatcher with the actor and the instruction. The dispatcher bounds-checks the sub-opcode in <code>op[1]</code>, jumps through its table, and returns the instruction's width so the move VM can advance its program counter. Widths count in halfwords (16-bit units), as everything in the move VM does.</p>
+  <p>The move VM's <code>0x2F</code> arm calls the extension dispatcher with the actor and the instruction. The dispatcher bounds-checks the sub-opcode in <code>op[1]</code>, jumps through its table, and returns the instruction's width so that the move VM can advance its program counter. Widths count in halfwords (16-bit units), as everywhere in the move VM.</p>
   <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch of move-VM opcode 0x2F. The move VM in the main executable reaches its 0x2F arm, which calls the fixed address 0x801D362C in the field overlay. The dispatcher loads the sub-opcode from the second halfword, bounds-checks it below 0x3D with an unsigned compare, and jumps through the 61-entry table at 0x801CE868. Every arm returns the instruction width in halfwords through one shared epilogue. Sub-opcode 0x2C alone calls out, to the strip emitter.">
       <defs><marker id="mvx-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -108,7 +108,7 @@
       <path class="dg-edge-dim" d="M380 190 L380 245 L448 245" marker-end="url(#mvx-arrow)"/>
       <path class="dg-edge" d="M450 258 L262 258" marker-end="url(#mvx-arrow)"/>
     </svg>
-    <figcaption>The call is to a <strong>fixed address</strong>, so opcode <code>0x2F</code> is only executable while the field overlay is resident: in any other overlay generation the same address holds unrelated bytes. Battle-side move records therefore cannot use it.</figcaption>
+    <figcaption>The call is to a <strong>fixed address</strong>, so opcode <code>0x2F</code> works only while the field overlay is loaded. With any other overlay, the same address contains unrelated bytes. Battle-side move records therefore cannot use it.</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
     <li>The move VM (<code>FUN_80023070</code>, main executable) reaches its <code>0x2F</code> arm, which calls the fixed address <code>0x801D362C</code> in the field overlay.</li>
@@ -117,18 +117,18 @@
   </ol>
   <p>Two properties of the dispatcher:</p>
   <ul class="bullets">
-    <li><strong>No out-of-bounds jump exists.</strong> The sub-opcode is loaded sign-extended and compared unsigned, so a negative value reads as huge and is rejected with a width of 1. This protects a program that <a href="#self-mod">rewrites its own words</a>.</li>
-    <li><strong>One copy, one caller.</strong> The six capture-derived dumps of this address disassemble byte-identically to the static one: it is one function seen under different scenario labels, not a per-overlay family. A five-form reference scan over the executable, every overlay image and every raw archive entry finds one reference to it.</li>
+    <li><strong>No out-of-bounds jump exists.</strong> The sub-opcode is loaded sign-extended and compared unsigned, so a negative value counts as a very large number and is rejected with a width of 1. This protects a program that <a href="#self-mod">rewrites its own words</a>.</li>
+    <li><strong>There is one copy and one caller.</strong> The six dumps of this address taken from captures are byte-identical to the static one, so they all show the same function under different scenario labels. A five-form reference scan over the executable, every overlay image and every raw archive entry finds one reference to it.</li>
   </ul>
   <aside class="callout callout-trap">
     <p class="callout-title">Read each width from the disassembly</p>
-    <p>The decompiled C hides the width; each arm loads its own return value before the shared epilogue.</p>
+    <p>The decompiled C does not show the width, because each case loads its own return value just before the shared epilogue.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="families">
   <h2>Instruction set</h2>
-  <p>The 61 sub-opcodes are grouped here by what they touch; the full list is folded below. Operands start at <code>op[2]</code>. Width is the fall-through width in halfwords, which is the width the instruction has when it does not branch.</p>
+  <p>The 61 sub-opcodes are grouped here by what they touch; the full list is folded below. Operands start at <code>op[2]</code>. Width is the instruction's width in halfwords when it does not branch.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Sub-ops</th><th>Width</th><th>Family</th></tr></thead>
@@ -148,7 +148,7 @@
       <tr><td><code>0x2B..0x2D</code></td><td>6..7</td><td>Scanline strip: set the slab, emit, add to the slab</td></tr>
       <tr><td><code>0x2E</code></td><td>13</td><td>Build a draw-mode packet and link it into the ordering table</td></tr>
       <tr><td><code>0x3C</code></td><td>6</td><td>Field clear colour (what shows where nothing is drawn), immediate or ramped</td></tr>
-      <tr><td><code>0x00</code></td><td>16</td><td>No side effect: a bare jump to the epilogue. The widest arm</td></tr>
+      <tr><td><code>0x00</code></td><td>16</td><td>No effect: only a jump to the epilogue. It is the widest instruction</td></tr>
       <tr><td><code>0x01</code></td><td>2</td><td>Debug print of the world position</td></tr>
     </tbody>
   </table>
@@ -160,7 +160,7 @@
   <table class="data-table compact">
     <thead><tr><th>Sub-op</th><th>Width</th><th>Effect</th></tr></thead>
     <tbody>
-      <tr><td><code>0x00</code></td><td>16</td><td>No side effect: the arm at <code>0x801D3680</code> is a bare jump to the epilogue. The widest arm.</td></tr>
+      <tr><td><code>0x00</code></td><td>16</td><td>No effect: the code at <code>0x801D3680</code> is only a jump to the epilogue. It is the widest instruction.</td></tr>
       <tr><td><code>0x01</code></td><td>2</td><td>Debug print of the world position (<code>"EFC %d %d %d"</code>)</td></tr>
       <tr><td><code>0x02</code></td><td>2</td><td>Clears the actor's face-rotation id</td></tr>
       <tr><td><code>0x03</code></td><td>2</td><td>Clears actor flag bit <code>0x1000</code></td></tr>
@@ -213,7 +213,7 @@
     </div>
   </details>
   <h3 id="branches">Branches</h3>
-  <p>Ten sub-ops can jump. The last operand word is a signed distance in words, added to the instruction's normal width when the condition holds. A negative distance that lands on a preceding wait makes the program wait for the condition, which is how ambient effects idle until a story flag changes.</p>
+  <p>Ten sub-ops can jump. The last operand word is a signed distance in words, added to the instruction's normal width when the condition holds. A negative distance that leads back to a wait makes the program wait for the condition. Ambient effects use this to do nothing until a story flag changes.</p>
   <div class="table-wrap">
   <table class="data-table compact">
     <thead><tr><th>Sub-ops</th><th>Encoding</th><th>Branch taken when</th><th>Delta from</th></tr></thead>
@@ -221,21 +221,21 @@
       <tr><td><code>0x06</code> / <code>0x07</code></td><td><code>[2F][op][xa][za][xb][zb][delta]</code>, base 7</td><td>player outside / inside the box</td><td><code>op[6]</code>, through <code>0x801D3868</code> (<code>addu s2,s2,v0</code>)</td></tr>
       <tr><td><code>0x0A</code> / <code>0x0B</code></td><td><code>[2F][op][delta]</code>, base 3</td><td><code>DAT_801F22F4</code> set / clear</td><td><code>op[2]</code>, through <code>0x801D38C8</code></td></tr>
       <tr><td><code>0x13</code> / <code>0x14</code></td><td><code>[2F][op][flag][delta]</code>, base 4</td><td>flag set / clear</td><td><code>op[3]</code></td></tr>
-      <tr><td><code>0x36</code>..<code>0x39</code></td><td><code>[2F][op][arg][delta]</code>, base 4</td><td>the arm's own predicate holds</td><td><code>op[3]</code></td></tr>
+      <tr><td><code>0x36</code>..<code>0x39</code></td><td><code>[2F][op][arg][delta]</code>, base 4</td><td>the instruction's own condition holds</td><td><code>op[3]</code></td></tr>
     </tbody>
   </table>
   </div>
   <h3 id="row-notes">Notes on two groups</h3>
   <ul class="bullets">
     <li><strong>Random draws.</strong> The random draws in <code>0x05</code> and <code>0x30</code> are the BIOS <code>rand</code>. <code>0x05</code>&rsquo;s divide is signed, and a zero divisor traps on retail.</li>
-    <li><strong>The camera-focus lerp in use.</strong> noaru's ice-floor backdrop rides <code>0x24</code>, and kor5's sky does too, hidden by the field actor cull its op-<code>0x43</code> bit turns on.</li>
+    <li><strong>The camera-focus lerp in use.</strong> noaru's ice-floor backdrop uses <code>0x24</code>, and so does kor5's sky, which is hidden by the field actor cull that its op-<code>0x43</code> bit turns on.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="scratch">
   <h2>Shared scratch table</h2>
   <p>The scratch table is sixteen slots of eight bytes at <code>0x801F3498</code>, shared <em>across actors</em>.</p>
-  <p>The parts of one effect use it to hand each other positions, tween sources, render banks and scales: one part saves, a sibling loads. The cycle counter wraps mod 16 for the same reason - it indexes this table.</p>
+  <p>The parts of one effect use it to pass each other positions, tween sources, render banks and scales: one part saves a value and another loads it. The cycle counter wraps mod 16 because it indexes this table.</p>
 </section>
 
 <section class="doc-section" id="self-mod">
@@ -247,12 +247,12 @@
     <li>a copy;</li>
     <li>an increment;</li>
     <li>the angle to the player;</li>
-    <li>a scene placement&rsquo;s position (the actor whose id is the MAN&rsquo;s partition-0 count plus <code>op[2] + 1</code>: <code>map03</code>&rsquo;s smoke rises off the object that crosses the map, not off the player).</li>
+    <li>a scene placement&rsquo;s position (the actor whose id is the MAN&rsquo;s partition-0 count plus <code>op[2] + 1</code>: <code>map03</code>’s smoke comes from the object that crosses the map, not from the player).</li>
   </ul>
-  <p>This makes up for operands being fixed constants. A program can fly a part towards the player by writing the player's position into the movement instruction that follows.</p>
+  <p>This is needed because operands are fixed constants. A program can fly a part towards the player by writing the player's position into the movement instruction that follows.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">A static listing shows the placeholder</p>
-    <p>A static disassembly of such a program shows the placeholder, not the value. The <a href="#dispatch">bounds check</a> is what keeps a rewritten sub-opcode from jumping out of the table.</p>
+    <p>A static disassembly of such a program shows the placeholder, not the value. The <a href="#dispatch">bounds check</a> prevents a rewritten sub-opcode from jumping out of the table.</p>
   </aside>
 </section>
 

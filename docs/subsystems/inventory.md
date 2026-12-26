@@ -79,12 +79,12 @@ Every access materialises the block base inline and indexes by slot. Most produc
 | `FUN_80042310` | consume by id - zeroes the emptied id in place and returns; never compacts on its own |
 | `FUN_80042EE0` | find-slot-by-id - linear scan of the active window, returns the slot index or none |
 | `FUN_80043048` | consume-by-slot - the consume decrement addressed by index; zeroes the id in place when the count reaches 0 |
-| `FUN_800423E0` | normalize - calls window setup first, merges duplicate stacks (cap 99), pulls occupied slots down into holes; one pass of two cursors, so a call can leave a hole behind |
+| `FUN_800423E0` | normalize - calls window setup first, merges duplicate stacks (cap 99), moves occupied slots down into holes; it makes one pass with two cursors, so a hole can remain |
 | `FUN_8004313C` | window setup - the sole SCUS writer of `gp[+0x2D2 / +0x2D4 / +0x2D6]` |
 
 Every helper scans and bound-checks only inside the window the last call to `FUN_8004313C` installed.
 
-Who goes through the helpers: the pause menu's add / consume / normalize operations, the field VM's `GIVE_ITEM` op (`0x39`, chests and scripts), battle rewards (`FUN_8004E568`), shops, and the equip swap-back that refunds displaced gear. There is no raw-index sort or swap primitive anywhere in retail.
+Who goes through the helpers: the pause menu's add / consume / normalize operations, the field VM's `GIVE_ITEM` op (`0x39`, chests and scripts), battle rewards (`FUN_8004E568`), shops, and the equip swap-back that refunds displaced gear. Retail has no function that sorts the bag or swaps slots.
 
 Who does not:
 
@@ -138,7 +138,7 @@ Three unrelated boundaries get called "divided inventory". Only the first is the
 |---|---|---|
 | The window halves | `FUN_8004313C`, `gp[+0x2D2..+0x2D6]` | Runtime bounds over one shared array, keyed on party composition. Storage is never partitioned - only access is. |
 | Per-character gear | `0x80084708 + n*0x414`, equip bytes `+0x196..+0x19D` | Equipped weapon, armor and Goods live inside each character's `0x414`-byte [record](../formats/save-record.md), not in the bag. Equipping refunds the displaced item through the add helper; once worn, it belongs to the record. |
-| Menu pages | consumables `0x77..0x8E`, equipment below, books and key items above | The pause menu's tabs filter the one array by item-id band. A page is a view, not a second store - and the 72-slot figure is a page size. |
+| Menu pages | consumables `0x77..0x8E`, equipment below, books and key items above | The pause menu’s tabs filter the array by ranges of item ids. A page is a view, not a second store - and the 72-slot figure is a page size. |
 
 ## The add helper's off-by-one
 
@@ -159,7 +159,7 @@ This is the core of the arbitrary-code-execution reachability thread, which is s
 The array is reachable in exactly one addressing idiom, and three structural facts close the enumeration of its users.
 
 - **The `gp`-relative form is arithmetically impossible.** `0x80085958 - gp` is `0xA640` and the array ends at `gp + 0xA840`; a signed 16-bit displacement reaches only `gp + 0x7FFF`. No `imm(gp)` instruction can name any byte of it.
-- **The literal-word form has zero occurrences.** Neither `0x80085958` nor the block base `0x80084140` appears as a 32-bit word anywhere in `SCUS_942.54` or the 1233 `PROT` entries, so no pointer table offers an indirect route in.
+- **The literal-word form has zero occurrences.** Neither `0x80085958` nor the block base `0x80084140` appears as a 32-bit word anywhere in `SCUS_942.54` or the 1233 `PROT` entries, so no pointer table refers to the array.
 - **Every access materialises the block base inline**, as `lui rX,0x8008` / `addiu rX,rX,0x4140` then `sll slot,1` / `addu` / `lbu|lb|sb rW,0x1818(rZ)` (id) or `0x1819` (count).
 
 Decoding every instruction of the based images for that displacement pair gives **125 sites across six images**:
@@ -180,7 +180,7 @@ Exactly two of the 125 are absolute rather than indexed, and both are the new-ga
 - [PROT 0941](../formats/spell-table.md) (Steal / Stone Circle) picks a random slot and tests it against the window-start halfword (`lh v1,0xB5EA(a1)` at `0x801F7828`). Its full rule set is under [the port's Steal](#the-consumer-that-indexes-by-slot).
 - PROT 0954 (Fatal Decision) has no such test: `0x801F81A4` leaves `rand & 0xFF`, so it samples the **whole** 256-slot array. It accepts the first slot whose id, count and item-record price (`+2`) are all non-zero, retrying up to `0x400` times (`0x801F81FC`). It is the only reader that reaches the key-item band without going through the menu window.
 
-**The `& 0x3ff` slot mask** belongs to 4 sites only: the SCUS packed-handle decoders `FUN_8002FF8C` / `FUN_800302E4` / `FUN_80032A44`, where the handle's low bits carry the slot and its high nibble carries a tag (`0x800302F4 andi v1,a1,0xf000`). The mask is not a 256-slot bound: `0x3FF` admits slot 1023, `0x5FE` past the array's end. What confines those reads is whoever builds the handle.
+**The `& 0x3ff` slot mask** belongs to 4 sites only: the SCUS packed-handle decoders `FUN_8002FF8C` / `FUN_800302E4` / `FUN_80032A44`, where the handle's low bits are the slot and its high nibble is a tag (`0x800302F4 andi v1,a1,0xf000`). The mask is not a 256-slot bound: `0x3FF` admits slot 1023, `0x5FE` past the array's end. The code that builds the handle has to keep the slot in range.
 
 ## A list row's payload is a slot, and the bag is not compacted first
 
@@ -201,13 +201,13 @@ Two consequences for anything reading this list:
 
 The item-use applier `FUN_800402F4` dispatches on the descriptor's **class** byte, and two of its arms are not target effects. The engine runs both through `World::use_item`.
 
-**The Hyper-Art books** (classes `11` / `12` / `13`, item ids `0x8F..=0x97`: Fire / Wind / Thunder Book I..III) write the character record's displayed-skill list at `+0x185` (count) / `+0x186` (ids), not any live battle field. The arm is at `0x80041FB4`.
+**The Hyper-Art books** (classes `11` / `12` / `13`, item ids `0x8F..=0x97`: Fire / Wind / Thunder Book I..III) write the character record's displayed-skill list at `+0x185` (count) / `+0x186` (ids), and not a field of the battle actor. The arm is at `0x80041FB4`.
 
 - **The picked target is never read.** The record written is `class - 11`, i.e. roster slot 0 / 1 / 2, derived from the descriptor alone (`addiu v1,v1,-0xb` at `0x80041FC0`). A Fire Book used on Noa still teaches Vahn.
 - **The descriptor's `tier` byte is the art id**, so the three lines do not share a tier space: Fire and Thunder I/II carry `3` / `2`, Wind I/II carry `5` / `4`, and all three line IIIs carry `1`. Reading `tier` as a book *level* inverts the numbering.
 - **The insert is ordered ascending by id.** The loop at `0x80041FFC..0x8004202C` moves an entry up only while the new id compares lower.
 - **The shipped descriptors carry flag byte `0x83`**: field-usable, not battle-usable.
-- **There is no membership check.** Neither the arm nor the menu validator `FUN_8003FB10` (whose class `0x0B..0x0D` arm tests only that the target is roster slot `class - 0x0B`) asks whether the record already lists the art, so a second copy of a book lists its art twice. The scripted grants avoid this by asking `4C 8D` first. The engine keeps the list a set: a book whose art is already listed reports it at its position and inserts nothing, and a record that already lists an art twice loads with the repeat dropped (`DisplayedSkillList::dedup`, in `World::load_party`).
+- **There is no membership check.** Neither this code nor the menu validator `FUN_8003FB10` (whose case for class `0x0B..0x0D` tests only that the target is roster slot `class - 0x0B`) asks whether the record already lists the art, so a second copy of a book lists its art twice. Scripts that teach an art avoid this by testing with `4C 8D` first. The engine does not allow duplicates: a book whose art is already listed reports its position and inserts nothing, and a record that already lists an art twice loads with the repeat dropped (`DisplayedSkillList::dedup`, in `World::load_party`).
 - **The out-of-battle leg raises a "learned" notification** (`jal 0x80035C00`), skipped when the mode word `0x8007B83C` reads `0x15`. The engine surfaces it as the `ItemOutcome::ArtLearned` it returns; the Items screen opens menu window 8 on it, and like every menu window it is framed (`legaia_engine_ui::pause_menu::menu_notice_chrome`, which both hosts draw under the text).
 
 Ports: `legaia_engine_battle_vm::battle_action::selector_insert_displayed_skill` for the insert, `World::use_item` for the seat. The record-side capture and the menu reader are on [level-up.md](level-up.md#arts-book-skill-list).
@@ -220,13 +220,13 @@ Port: `legaia_engine_battle_vm::battle_action::selector_point_card` against `Wor
 
 `World::tick` reselects the window off the party each frame (`FUN_8004313C`'s rule), so a lone character before story flag `20` sees their half. The engine keeps the bag as `PartyState::inventory`, an `ItemBag` (`crates/engine-menus/src/item_bag.rs`) over retail's own **256-slot array**: `(id, count)` pairs in slot order, holes included, with an active [window](#the-active-window) installed over them. The slot arithmetic is not re-implemented there. It is `legaia_save::retail_inventory`, where the accessor family is ported once, so the preservation model (`save-tool items`) and the running engine share one copy of each routine.
 
-Most consumers address the bag by **id**: the pause menu's filtered pages, `GIVE_ITEM`, buy / sell, the battle Item arm. `ItemBag` keeps a map-shaped adapter (`get` / `insert` / `entry` / `remove` / `len`) over the array for them. What the array gives underneath:
+Most consumers address the bag by **id**: the pause menu's filtered pages, `GIVE_ITEM`, buy / sell, the battle Item arm. For these, `ItemBag` offers map-like functions (`get` / `insert` / `entry` / `remove` / `len`) over the array. The array has these properties:
 
 - **Iteration is slot order**, the order the menu pages and the sell list walk.
-- **A hole is expressible.** `id == 0` is the free sentinel and a live id with a zero count survives, which is retail's occupancy rule.
-- **The window is expressible.** `find` / `add` / `consume` / `normalize` all scan `[gp[+0x2D2], gp[+0x2D4])`, so a solo character's half-bag behaves as the selector makes it behave.
+- **There can be holes.** `id == 0` marks a free slot and an id with a zero count survives, as in retail.
+- ****The window applies.**** `find` / `add` / `consume` / `normalize` all scan `[gp[+0x2D2], gp[+0x2D4])`, so a solo character has the same half of the bag as in retail.
 
-**Rows carry slots.** The port carries the slot on the row (`engine-core::world::BagRow::slot`, and `PauseItemRow::slot` on the pause screen) and removes through the by-slot consume helper `FUN_80043048` (`ItemBag::consume_slot`), which zeroes the id byte in place and leaves the hole. Use, Throw Out and the shop's sell list all take that path. A host that built its rows without a slot-indexed bag keeps the id-addressed fallback.
+**Rows carry slots.** The port stores the slot in the row (`engine-core::world::BagRow::slot`, and `PauseItemRow::slot` on the pause screen) and removes through the by-slot consume helper `FUN_80043048` (`ItemBag::consume_slot`), which zeroes the id byte in place and leaves the hole. Use, Throw Out and the shop's sell list all work this way. A host that builds its rows without a slot-indexed bag removes by id instead.
 
 ### The consumer that indexes by slot
 
@@ -250,7 +250,7 @@ An [expansion pack](../formats/expansion-pack-items.md)'s items never enter this
 
 ### Slot order in a save
 
-`SaveExt::item_slots` carries the array itself - 256 `(id, count)` pairs, slot order, holes intact - beside the compact `inventory` list the v1 prelude carries. The engine save format writes it as the optional `LGX6` block; a file without one seeds densely from the list.
+`SaveExt::item_slots` carries the array itself - 256 `(id, count)` pairs, slot order, holes intact - beside the compact `inventory` list the v1 prelude carries. The engine save format writes it as the optional `LGX6` block; a file without one fills the slots from the list without holes.
 
 On the retail side `SaveFile::from_retail_sc_block` lifts the **whole** `0x200`-byte span, not the 72-slot consumable page. A played-through bag runs well past slot 71: a three-member mid-game card reads 160 occupied slots.
 

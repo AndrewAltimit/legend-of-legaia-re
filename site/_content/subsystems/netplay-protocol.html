@@ -10,7 +10,7 @@
     <tbody>
       <tr><td>Which part of the code does what?</td><td><a href="#the-layers">The layers</a></td></tr>
       <tr><td>What happens to a late press, a lost packet or a dropped player?</td><td><a href="#lockstep">Lockstep</a></td></tr>
-      <tr><td>What must my game promise before it can run in lockstep?</td><td><a href="#what-a-simulation-owes">What a simulation owes</a></td></tr>
+      <tr><td>What must my game promise before it can run in lockstep?</td><td><a href="#what-a-simulation-owes">Requirements for a simulation</a></td></tr>
       <tr><td>How does a guest follow a game the host runs?</td><td><a href="#host-authoritative">Host-authoritative</a></td></tr>
       <tr><td>Which bytes go over the wire?</td><td><a href="#wire-format">Wire format</a>, <a href="#messages">messages</a></td></tr>
     </tbody>
@@ -19,7 +19,7 @@
 
 <section class="doc-section" id="the-layers">
   <h2>The layers: game, session core, transport, relay</h2>
-  <p>Four layers sit between a player's controller and the other players. Each one only talks to its neighbours.</p>
+  <p>Four layers sit between a player's controller and the other players. Each layer communicates only with its neighbours.</p>
   <figure class="diagram">
     <svg viewBox="0 0 700 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Netplay layer stack: the game host passes pad words to the session core and gets steps and events back; the session core exchanges Message values with a transport; the transport carries bytes to the relay, a state machine run on threads or in the caller's loop">
       <defs><marker id="np-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -38,9 +38,9 @@
       <text class="dg-edge-label" x="530" y="155">Message values</text>
       <text class="dg-edge-label" x="530" y="233">bytes</text>
     </svg>
-    <figcaption>Every layer polls. A host calls the session once per frame - push the local pad, <code>advance()</code>, <code>pump(&amp;mut transport)</code> - and nothing blocks the frame.</figcaption>
+    <figcaption>Every layer polls. Once per frame a host pushes the local pad and calls <code>advance()</code> and <code>pump(&amp;mut transport)</code>. None of these calls blocks the frame.</figcaption>
   </figure>
-  <p>The relay's <code>RelayCore</code> is the whole relay as a state machine with no sockets. Two wrappers run it:</p>
+  <p>The relay's <code>RelayCore</code> contains the relay's logic as a state machine without sockets. Two wrappers run it:</p>
   <ul class="bullets">
     <li><code>RelayServer</code> runs it on threads;</li>
     <li><code>LocalRelay</code> runs it over any transports from the caller's loop (the test harness, or a same-machine room with no sockets).</li>
@@ -51,28 +51,28 @@
   <h2>Lockstep: every peer simulates</h2>
   <p>Every peer runs the same deterministic simulation from every seat's pad word, frame by frame. Only pad words and state hashes cross the network. <code>LockstepSession&lt;S: Simulation&gt;</code> is the core:</p>
   <ul class="bullets">
-    <li><strong>Input delay.</strong> A peer samples its pad for frame <code>f + input_delay</code> while simulating frame <code>f</code>, and sends it. The default is 3 frames. Frames <code>0..input_delay</code> run on zero pads everywhere, so nobody waits at the start. The delay hides that much one-way latency through the relay; beyond it the slowest link sets the pace.</li>
-    <li><strong>Stall.</strong> Frame <code>f</code> is simulated only once every human seat's word for <code>f</code> is known; until then <code>advance()</code> returns <code>Stalled</code> with the seats being waited on. <code>wants_local_input()</code> stops the local pad running more than the delay ahead.</li>
-    <li><strong>Redundancy.</strong> Every input packet repeats the sender's last K words (default 8, at most 32). After a few consecutive stalled calls the latest packet is sent again, so a lost packet is covered even when the stall itself stops new packets. The relay transports are reliable streams; the redundancy serves an unreliable input channel and is exercised by the loopback link's input loss.</li>
+    <li><strong>Input delay.</strong> A peer samples its pad for frame <code>f + input_delay</code> while simulating frame <code>f</code>, and sends it. The default is 3 frames. Frames <code>0..input_delay</code> run on zero pads everywhere, so the start does not have to wait. The delay hides that much one-way latency through the relay; with more latency, the game runs at the speed of the slowest link.</li>
+    <li><strong>Stall.</strong> Frame <code>f</code> is simulated only once every human seat's word for <code>f</code> is known; until then <code>advance()</code> returns <code>Stalled</code> with the seats being waited on. <code>wants_local_input()</code> prevents the local pad from being sampled further ahead than the delay.</li>
+    <li><strong>Redundancy.</strong> Every input packet repeats the sender's last K words (default 8, at most 32). After a few consecutive stalled calls the latest packet is sent again, so a lost packet is covered even when the stall itself stops new packets. The relay transports are reliable streams; the redundancy is for unreliable input channels and is tested with input loss on the loopback link.</li>
     <li><strong>Checkpoints.</strong> Every <code>checkpoint_interval</code> frames (default 60) each peer hashes its state after the tick and sends the hash. A hash that differs from a peer's for the same frame is a desync, reported once with the frame, both hashes and the peer's seat; by default the session then halts. Spectators verify but send nothing.</li>
-    <li><strong>Pause.</strong> <code>pause()</code> stops the local pad and tells the room; every peer stops sampling, and the simulations stop within the input delay, all on frames fixed by the inputs already sent. <code>resume()</code> clears it.</li>
-    <li><strong>Dropped players.</strong> When a seated player disconnects, the relay re-sends that seat's last packet and announces <code>SeatController { seat, Ai, from_frame }</code> with the end of the last input frame it forwarded. No peer can have simulated <code>from_frame</code> without an input that never comes, so every peer switches the seat to the AI at the same frame (<code>Simulation::set_seat_controller</code>).</li>
+    <li><strong>Pause.</strong> <code>pause()</code> stops the local pad and tells the room; every peer stops sampling, and the simulations stop within the input delay, on the same frame everywhere, because the inputs already sent determine it. <code>resume()</code> ends the pause.</li>
+    <li><strong>Dropped players.</strong> When a seated player disconnects, the relay re-sends that seat's last packet and announces <code>SeatController { seat, Ai, from_frame }</code> with the end of the last input frame it forwarded. No peer can have simulated <code>from_frame</code>, because it needs an input that was never sent, so every peer switches the seat to the AI at the same frame (<code>Simulation::set_seat_controller</code>).</li>
   </ul>
-  <h3 id="what-a-simulation-owes">What a simulation owes</h3>
-  <p>A simulation run under lockstep has to keep two promises:</p>
+  <h3 id="what-a-simulation-owes">Requirements for a simulation</h3>
+  <p>A simulation run under lockstep has to meet two requirements:</p>
   <ul class="bullets">
     <li><code>state_hash()</code> must be equal for equal states on every platform: no pointer values, no <code>HashMap</code> iteration order, no floating point a target can round differently.</li>
-    <li><code>tick()</code> must depend on nothing but the state and the pad words - no wall clock, no host RNG.</li>
+    <li><code>tick()</code> must depend only on the state and the pad words, not on a wall clock or a host RNG.</li>
   </ul>
-  <p>It is the contract the <a href="../tooling/determinism-replay.html">replay harness</a> already holds <code>World::tick</code> to. A <code>World</code>-backed simulation additionally has to give each seat's word somewhere to go - retail reads only pad port 0 - which is the <a href="../reference/glossary.html#t-host">play hosts</a>' multi-avatar work, not this crate's.</p>
-  <h3 id="rollback">Rollback: why the core is delay-based</h3>
-  <p>Rollback - predict missing inputs, simulate ahead, restore a snapshot and re-simulate on a misprediction - needs a snapshot cheap enough to take every frame. The mode sessions could provide one; a whole <code>World</code> cannot (it is large and holds scene resources), which is why the core is delay-based.</p>
+  <p>The <a href="../tooling/determinism-replay.html">replay harness</a> already tests <code>World::tick</code> for the same properties. A simulation based on a <code>World</code> also has to do something with each seat's pad word, because retail reads only pad port 0. That is done in the <a href="../reference/glossary.html#t-host">play hosts</a>' multi-avatar code and not in this crate.</p>
+  <h3 id="rollback">Why the core uses input delay and not rollback</h3>
+  <p>With rollback, a peer predicts missing inputs and simulates ahead. After a wrong prediction it restores a snapshot and simulates again. This needs a snapshot that is cheap enough to take every frame. The mode sessions could provide one, but a whole <code>World</code> cannot, because it is large and contains scene resources. The core therefore uses an input delay.</p>
   <p>Input packets already carry frame numbers, so rollback would add a <code>RollbackSimulation</code> trait (<code>snapshot</code> / <code>restore</code>) and leave the wire format unchanged.</p>
 </section>
 
 <section class="doc-section" id="host-authoritative">
   <h2>Host-authoritative: the host simulates</h2>
-  <p>One player owns the state; the rest send intentions and follow. It suits what is turn-based or what only the host can resolve. It carries two kinds of traffic.</p>
+  <p>One player's machine has the state. The others send what they want to do and follow the result. This suits turn-based games and anything that only the host can decide. It is used for two kinds of data.</p>
   <h3>Turn-based events (cards, poker)</h3>
   <ol class="steps steps-vertical">
     <li><b>Action</b><span>A client sends <code>Action</code>; the relay carries it to the host stamped with the sender.</span></li>
@@ -86,7 +86,7 @@
   <ul class="bullets">
     <li>It keeps an estimate of the host's frame clock and draws each avatar two snapshot intervals in the past, between the two snapshots that bracket that moment.</li>
     <li>Positions interpolate linearly, facing the short way round the 4096-unit circle, and a scene change snaps.</li>
-    <li>Past the newest snapshot it holds the last pose rather than extrapolating, so a stalled link freezes an avatar instead of walking it through a wall.</li>
+    <li>When there is no newer snapshot it keeps the last pose and does not extrapolate, so on a stalled link an avatar stops and does not walk through a wall.</li>
   </ul>
 </section>
 
@@ -153,15 +153,15 @@
 
 <section class="doc-section" id="tests">
   <h2>Tests</h2>
-  <p>Both test suites run without a disc image. <code>crates/netplay/tests/</code> is disc-free, all of it:</p>
+  <p>Both test suites run without a disc image. <code>crates/netplay/tests/</code> contains:</p>
   <ul class="bullets">
     <li><code>codec_roundtrip.rs</code> - every message variant round-trips, every strict prefix of an encoding is refused, random bytes never panic the decoder.</li>
-    <li><code>lockstep_loopback.rs</code> - 2, 3 and 4 peers through the relay core over links with latency, jitter (so reordering) and 5% input loss agree on the state after 10 000 frames of a toy simulation; a diverging peer is caught by everyone at the next checkpoint; a dropped seat goes to the AI on the same frame everywhere; pause and resume.</li>
+    <li><code>lockstep_loopback.rs</code> - 2, 3 and 4 peers through the relay core over links with latency, jitter (so reordering) and 5% input loss agree on the state after 10 000 frames of a toy simulation; a diverging peer is caught by everyone at the next checkpoint; a dropped seat goes to the AI on the same frame everywhere; pause and resume work.</li>
     <li><code>relay_lobby.rs</code> - admission checks, seats and spectators, readiness, host migration, sender stamping, rate limits and caps.</li>
     <li><code>authority_rooms.rs</code> - replicas follow the host through validated turn-based events, a stale replica recovers from a state blob, snapshots reach the others, the room closes when its host leaves.</li>
     <li><code>socket_smoke.rs</code> - the threaded relay on an ephemeral <code>127.0.0.1</code> port with one raw-TCP and one WebSocket client playing lockstep; every wait has a deadline and the port is checked closed after shutdown.</li>
   </ul>
-  <p><code>crates/engine-netplay/tests/</code> (disc-free) runs whole <code>World</code>s, each with its own <code>NetPlay</code>, through the relay core on loopback links:</p>
+  <p><code>crates/engine-netplay/tests/</code> runs whole <code>World</code>s, each with its own <code>NetPlay</code>, through the relay core on loopback links:</p>
   <ul class="bullets">
     <li><code>modes.rs</code> - two poker hands over the view stream, the guest never holding the host's hole cards before a showdown; a golf round and a prop hunt match in lockstep with every shared frame's hash equal and one result; a desync caught on both peers, both back in the lobby and able to start again; a racer who leaves handing the seat to the AI while the rest race on.</li>
     <li><code>roaming.rs</code> - a guest walking moves its avatar on the host, trailing it and never backwards; chat and emotes reach the room.</li>
@@ -170,7 +170,7 @@
     <li><code>field_hunt.rs</code> - prop hunt in the field: two worlds in one scene, tags by Cross next to a prop, a decoy&rsquo;s penalty, disguises, and the match ending in the lobby.</li>
     <li><code>trades.rs</code> - card trades the host settles move the cards on both worlds&rsquo; collections, or on neither.</li>
     <li><code>build_check.rs</code> - peers of one release share a room, two releases are refused, and development builds join each other but no release build.</li>
-    <li><code>keys.rs</code> - a key press in a room goes through one table, <code>NetPlay::room_key</code>, that both play hosts ask.</li>
+    <li><code>keys.rs</code> - a key press in a room goes through one table, <code>NetPlay::room_key</code>, that both play hosts use.</li>
   </ul>
 </section>
 

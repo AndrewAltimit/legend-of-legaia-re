@@ -877,8 +877,8 @@ same table the overlay-resident dispatcher `FUN_801F2D68` consumes via
 
 The `0x40` byte is tested once, on entry (`0x801F7AD0`). A wait that passes
 loops back to `0x801F7ADC`, which dispatches the next record's sub-op without
-testing its first byte again, so a passed wait followed by a zero byte runs
-sub-op `0` and kills the widget.
+testing its first byte again, so a wait that has passed, followed by a zero
+byte, runs sub-op `0` and removes the widget.
 
 ### Mask widget
 

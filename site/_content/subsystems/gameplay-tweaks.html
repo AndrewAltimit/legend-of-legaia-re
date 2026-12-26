@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; gameplay tweaks</div>
   <h1>Gameplay tweaks: patcher features in the engine</h1>
-  <p class="lede">The <a href="../reference/glossary.html#t-port">port</a> can change how Legend of Legaia plays: double the experience, let a boss respect an elemental jewel, keep a known freeze from happening. Each change is one switch in the desktop app and in the browser, and no disc has to be patched for it. Most of the switches began as options of the <a href="../tooling/randomizer.html">disc patcher</a>, which edits a copy of the original game.</p>
+  <p class="lede">The <a href="../reference/glossary.html#t-port">port</a> can change how Legend of Legaia plays: double the experience, make elemental jewels work against boss attacks, keep a known freeze from happening. Each change is one switch in the desktop app and in the browser, and no disc has to be patched for it. Most of the switches began as options of the <a href="../tooling/randomizer.html">disc patcher</a>, which edits a copy of the original game.</p>
 </header>
 
 <section class="doc-section" id="example" data-doc="-">
@@ -47,18 +47,18 @@
       <path class="dg-edge" d="M688 176 H706" marker-end="url(#gt-ex)"/>
       <text class="dg-sub dg-start" x="364" y="224">from here on, the game’s own arithmetic</text>
     </svg>
-    <figcaption>One switch, one place. The rate scales each monster’s EXP as it is read, and everything after that is the original game’s arithmetic.</figcaption>
+    <figcaption>The rate scales each monster’s EXP as it is read, and everything after that is the original game’s arithmetic.</figcaption>
   </figure>
   <div class="dg-alt-narrow"><ol class="steps"><li><b>Read</b><span>the two monsters carry 250 and 150 EXP</span></li><li><b>Switch</b><span>the 2x rate makes them 500 and 300</span></li><li><b>Sum</b><span>800</span></li><li><b>Three quarters</b><span>600</span></li><li><b>Split</b><span>three living members get 200 each; at the retail rate, 100</span></li></ol></div>
-  <p>Every switch works this way: it changes one number or one check at the place the engine reads it. Nothing is written to the disc, and no save records the switch, so a player can turn it off again at any time.</p>
+  <p>Every switch works this way: it changes one number or one check where the engine reads it. Nothing is written to the disc or to a save, so you can turn it off again at any time.</p>
   <p>On the desktop, set it in the launcher under <em>Battle tuning</em>, or start the game window with a flag:</p>
 <pre><code>legaia-engine play-window --exp-rate 2</code></pre>
-  <p>In the browser, open the play page&rsquo;s <em>Battle tuning</em> panel, or add <code>?exp-rate=2</code> to the page address to try it for one visit. Retail-faithful mode ignores all of these and holds every switch at the original game&rsquo;s value.</p>
+  <p>In the browser, open the play page&rsquo;s <em>Battle tuning</em> panel, or add <code>?exp-rate=2</code> to the page address to try it for one visit. Retail-faithful mode ignores all of these and keeps every switch at the original game’s value.</p>
 </section>
 
 <section class="doc-section" id="switches" data-doc="the-carried-switches">
   <h2>The switches</h2>
-  <p>The flag is the <code>play-window</code> option that moves the switch off its default. The last column is the value retail-faithful mode holds it at.</p>
+  <p>The flag is the <code>play-window</code> option that moves the switch off its default. The last column is its value in retail-faithful mode.</p>
   <table>
     <thead><tr><th>Switch</th><th><code>play-window</code> flag</th><th>Default</th><th>Retail mode</th></tr></thead>
     <tbody>
@@ -84,79 +84,79 @@
       <tr><td>Seru catch rate</td><td><code>--seru-catch-rate PCT</code> (<code>0..=100</code>)</td><td>each Seru&rsquo;s own</td><td>each Seru&rsquo;s own</td></tr>
     </tbody>
   </table>
-  <p>A launcher or page slider cycles a fixed step list that starts at retail; the flags take any value in range.</p>
+  <p>A launcher or page slider steps through a fixed list that starts at retail; the flags take any value in range.</p>
   <h3 id="defaults">Why some switches default on</h3>
-  <p>The five fixes default on because a game the defect never touched plays identically with them on:</p>
+  <p>The five fixes default on because they change nothing in a game that the defect does not affect:</p>
   <ul class="bullets">
     <li>the Fortress fix changes nothing on a save without the stale flag;</li>
-    <li>the Tetsu fix changes nothing in a game that sparred after the measuring;</li>
-    <li>the enemy-item cursor fix changes nothing for a player who never steps the Point Card or the Lippian Flute off the monster row;</li>
-    <li>the readout guard is an identity while retail&rsquo;s readout invariant holds;</li>
-    <li>the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster.</li>
+    <li>the Tetsu fix changes nothing in a game in which the spar came after the measuring;</li>
+    <li>the enemy-item cursor fix changes nothing for a player who never aims the Point Card or the Lippian Flute away from the monsters;</li>
+    <li>the readout guard changes nothing while the HP readout is consistent with the live HP;</li>
+    <li>the fix for Stoned monsters changes nothing on an Iota cast with no Stoned monster.</li>
   </ul>
-  <p>The Bio Castle approach is an enhancement that is on by default. Shiny Seru keeps the default it shipped with. The balance changes (the jewel fix, run-away EXP and the EXP rate) default to retail.</p>
+  <p>The Bio Castle approach is an enhancement that is on by default. Shiny Seru keeps the default it was introduced with. The balance changes (the jewel fix, run-away EXP and the EXP rate) default to retail.</p>
 
   <h3 id="shiny-seru">Shiny Seru</h3>
   <p>At each formation battle entry the engine rolls 2%: one capturable monster gets +35% HP / ATK / DEF / SPD, and capturing it marks the learned spell shiny (+35% damage).</p>
-  <p>Off skips the roll <em>and its <code>rand()</code> draw</em>, which retail never takes, so every later battle-entry roll stays on retail&rsquo;s position in the stream.</p>
+  <p>Off skips the roll <em>and its <code>rand()</code> draw</em>, which retail does not make, so every later battle-entry roll uses the same random numbers as retail.</p>
 
   <h3 id="run-away-exp">Run-away EXP</h3>
-  <p>Any successful escape (Run, an item or a spell) banks 5% of the fled formation&rsquo;s EXP into each member&rsquo;s total, as the hook banks it: no level-up runs until the next won battle.</p>
+  <p>Any successful escape (Run, an item or a spell) adds 5% of the EXP of the monsters you fled from to each member’s total, as the patcher's hook does. Nobody levels up until the next won battle.</p>
 
   <h3 id="exp-rate">EXP rate</h3>
   <p>Each monster record&rsquo;s base EXP is scaled before the victory sum with the patcher&rsquo;s arithmetic (round half up, zero stays zero, otherwise <code>1..=65535</code>). Retail&rsquo;s 3/4 scale and the per-member split run on the scaled sum.</p>
 
   <h3 id="gold-rate">Gold rate</h3>
-  <p>Each monster record&rsquo;s base gold is scaled before the victory sum halves it, with the patcher&rsquo;s <code>--gold-scale</code> arithmetic (the EXP rule on the gold halfword). The Golden Book&rsquo;s bonus and the final halving run on the scaled sum, so the engine pays what a patched disc pays; at <code>1x</code> the battle end is the unscaled one.</p>
-  <p>The play page takes both rates from its URL for one visit, in the native flags&rsquo; grammar (<code>?exp-rate=2</code>, <code>?gold-rate=1.5x</code>): the rate plays without being remembered, as a <code>play-window</code> flag does, until the player picks another in its selector.</p>
+  <p>Each monster record&rsquo;s base gold is scaled before the victory sum halves it, with the patcher&rsquo;s <code>--gold-scale</code> arithmetic (the EXP rule on the gold halfword). The Golden Book&rsquo;s bonus and the final halving use the scaled sum, so the engine pays the same as a patched disc. At <code>1x</code> nothing is scaled.</p>
+  <p>The play page takes both rates from its URL for one visit, in the same form as the native flags (<code>?exp-rate=2</code>, <code>?gold-rate=1.5x</code>). As with a <code>play-window</code> flag, the rate is not remembered, and it applies until the player picks another in its selector.</p>
 
   <h3 id="fortress-fix">Fortress battles fix</h3>
-  <p>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, falling past the Floating Castle&rsquo;s copied "no battles" group (<a href="../writeups/glitches/field-oddities.html">field oddities</a>).</p>
-  <p>The patch rewrites the table; the engine leaves it alone.</p>
+  <p>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, which skips the "no battles" group copied from the Floating Castle (<a href="../writeups/glitches/field-oddities.html">field oddities</a>).</p>
+  <p>The patch rewrites the table; the engine does not change it.</p>
 
   <h3 id="tetsu-spar-fix">Tetsu spar order fix</h3>
-  <p>In <code>town01</code> a field script reads flag <code>0x20C</code> (the spar counts) as set once the spar and the measuring both are, so a spar with Tetsu fought before Mei measures Vahn still lets the hunters return.</p>
-  <p>Retail never counts it and the story stops (<a href="../writeups/glitches/field-sequence-breaks.html#tetsu-spar-before-measuring">field sequence breaks</a>). The flag bank is left as retail wrote it.</p>
+  <p>In <code>town01</code> a field script reads flag <code>0x20C</code> (the spar counts) as set once both the spar and the measuring are done, so a spar with Tetsu fought before Mei measures Vahn still lets the hunters return.</p>
+  <p>In retail that spar does not count and the story stops (<a href="../writeups/glitches/field-sequence-breaks.html#tetsu-spar-before-measuring">field sequence breaks</a>). The stored flags are not changed.</p>
 
   <h3 id="enemy-item-cursor-fix" data-doc-sub="enemy-items-aim-at-enemies">Enemy items aim at enemies</h3>
-  <p>The battle Item window&rsquo;s single-enemy picker, which serves the Point Card and the Lippian Flute, walks the monster row only and confirms only a living monster (<code>InventoryUseSession::step_target_cursor</code>, <code>target_on_effect_side</code>).</p>
-  <p>Retail&rsquo;s picker (state <code>0x5B</code> of <code>FUN_801D0748</code>) builds its target ring around the acting member&rsquo;s stored target before it checks that the target is a monster (<code>0x801D18F8</code> against <code>0x801D1918..0x801D1950</code>), so an ally that member&rsquo;s last heal aimed at sits one Left from the first monster, and the confirm takes it. A Point Card spent there writes the ally&rsquo;s HP with no readout seed and parks the action in state <code>0x51</code>; the flute&rsquo;s kill leaves the ally standing at 0 HP (<a href="../writeups/glitches/items-and-equipment.html#enemy-items-aimed-at-an-ally">enemy items aimed at an ally</a>).</p>
-  <p>Off, the engine runs retail&rsquo;s picker (<code>World::retail_enemy_item_input</code>, the ring in <code>BattleState::item_enemy_ring</code>), and the Point Card&rsquo;s discharge seeds no readout, so with the battle freeze guard off too the fight parks as retail&rsquo;s does.</p>
+  <p>The battle Item window&rsquo;s single-enemy picker, which serves the Point Card and the Lippian Flute, moves over the monsters only and accepts only a living monster (<code>InventoryUseSession::step_target_cursor</code>, <code>target_on_effect_side</code>).</p>
+  <p>Retail&rsquo;s picker (state <code>0x5B</code> of <code>FUN_801D0748</code>) builds its target ring around the acting member&rsquo;s stored target before it checks that the target is a monster (<code>0x801D18F8</code> against <code>0x801D1918..0x801D1950</code>), so an ally who was the target of that member’s last heal is one step Left of the first monster and can be confirmed. A Point Card used there writes the ally’s HP without updating the readout, and the action stops in state <code>0x51</code>; the flute&rsquo;s kill leaves the ally standing at 0 HP (<a href="../writeups/glitches/items-and-equipment.html#enemy-items-aimed-at-an-ally">enemy items aimed at an ally</a>).</p>
+  <p>Off, the engine runs retail&rsquo;s picker (<code>World::retail_enemy_item_input</code>, the ring in <code>BattleState::item_enemy_ring</code>), and the Point Card does not update the readout, so with the battle freeze guard off too the fight freezes as in retail.</p>
 
   <h3 id="jewel-fix">Boss casts respect jewels</h3>
   <p>Seven capture-class boss casts roll through the resist-respecting wrapper <code>FUN_801DD4B0</code> instead of the bypass <code>FUN_801DD6B4</code>.</p>
   <aside class="callout callout-warn">
-    <p>That swaps the whole roll, not only the resist flag - the two wrappers read different attacker and defender terms (<a href="battle-formulas.html#capture-class-wrappers---fun_801dd4b0--fun_801dd6b4">battle formulas</a>).</p>
+    <p>This changes the whole roll and not only the resist flag, because the two wrappers read different attacker and defender terms (<a href="battle-formulas.html#capture-class-wrappers---fun_801dd4b0--fun_801dd6b4">battle formulas</a>).</p>
   </aside>
 
   <h3 id="freeze-guard">Battle freeze guard</h3>
-  <p>Before each frame of the HP-readout ramp, a party slot whose readout differs from its resting value with nothing pending gets the difference re-seeded, so state <code>0x51</code>&rsquo;s settle check opens.</p>
-  <p>The resting value is live HP less the melee combo total still banked. Retail drains each hit into the readout but writes live HP once at the combo&rsquo;s end, so mid-combo the readout legitimately leads live HP (<a href="battle-action-exit-gates.html#softlock-class-the-absorbing-readout">exit gates</a>).</p>
-  <p>The guard also caps the accumulator at the figure the readout shows. Retail&rsquo;s melee seed caps it there (<code>0x801EDB70</code>); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: <code>0x801F77D8..0x801F7814</code>). A lethal cast on a seat whose readout already sits below live HP therefore drains the halfword through zero, and the bar reads <code>65529</code>. No monster reaches this with its own casts; a fight that hands a cast to another caster can. Live HP is floored at zero in both modes, so nothing past the readout (the menu, a save, a revive) sees the wrap.</p>
+  <p>Before each frame of the HP-readout ramp, a party slot whose readout differs from its resting value with nothing pending gets the difference added again, so that the check in state <code>0x51</code> can pass.</p>
+  <p>The resting value is live HP minus the melee combo damage not yet applied. Retail counts each hit down on the readout but writes live HP once, at the combo’s end, so during a combo the readout is correctly ahead of live HP (<a href="battle-action-exit-gates.html#softlock-class-the-absorbing-readout">exit gates</a>).</p>
+  <p>The guard also caps the accumulator at the figure the readout shows. Retail&rsquo;s melee seed caps it there (<code>0x801EDB70</code>); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: <code>0x801F77D8..0x801F7814</code>). A lethal cast on a character whose readout is already below live HP therefore counts the halfword past zero, and the bar shows <code>65529</code>. No monster can cause this with its own casts, but it can happen in a fight that gives a cast to another caster. Live HP cannot go below zero in either mode, so the menu, a save or a revive is not affected.</p>
 
   <h3 id="stone-scale-fix">Stoned foes keep their size</h3>
-  <p>Iota shrinks the whole monster row and its hit stands each struck monster back at full size. But the hit skips a monster turned to stone, and the exit's restore puts back position, facing and body radius, not the scale.</p>
-  <p>In the original a Stoned monster stays drawn as a sliver; the switch stands it back at full size. A cast on a row with no Stoned monster plays the same either way.</p>
+  <p>Iota shrinks all the monsters, and its hit returns each one it strikes to full size. The hit skips a monster turned to stone, and the end of the cast restores position, facing and body radius but not the scale.</p>
+  <p>In the original a Stoned monster therefore stays tiny. The switch returns it to full size. A cast with no Stoned monster plays the same either way.</p>
 
   <h3 id="bio-castle-approach">Bio Castle approach</h3>
   <p>On the overworld <code>map01</code>, walking into the fused castle from any side enters it. The original game opens it from the west only (<a href="world-map-case-notes.html">world map case notes</a>).</p>
 
   <h3 id="heal-numerals">Heal numerals</h3>
-  <p>A heal in battle throws a green number over the member, as damage does. The original game only rolls the HP figure up.</p>
+  <p>A heal in battle shows a green number over the member, as damage does. In the original game only the HP figure counts up.</p>
 
   <h3 id="equipment-drops">Bonus equipment drops</h3>
-  <p>Once per won battle, a 5% roll puts one equipment id straight into the bag, from the same pool the patcher embeds.</p>
+  <p>Once per won battle, there is a 5% chance that a piece of equipment goes straight into the bag, from the same pool as the patcher's.</p>
 
   <h3 id="save-anywhere">Save anywhere</h3>
-  <p>The pause menu&rsquo;s Save row works in every scene, not only where the scene header raises the save-allow bit. A port enhancement with no patcher counterpart.</p>
+  <p>The pause menu&rsquo;s Save row works in every scene, not only where the scene header allows saving. This is an enhancement of the port; the patcher has nothing like it.</p>
 
   <h3 id="action-movement">Action movement</h3>
-  <p>The platformer field controller in place of the retail walk and its settle: jump, double jump, dash and momentum (<a href="field-locomotion.html#action-movement">field locomotion</a>). Like the save-anywhere switch it has no patcher counterpart.</p>
+  <p>This replaces the original walk with a platformer controller that has a jump, double jump, dash and momentum (<a href="field-locomotion.html#action-movement">field locomotion</a>). The patcher has nothing like this either.</p>
 
   <h3 id="battle-tuning">Battle tuning</h3>
-  <p>Each slider is one scale at the reader the patcher&rsquo;s edit changes, with the patcher&rsquo;s arithmetic.</p>
-  <p>The patch scales the stored record; the engine scales at the reader, so a fight sees the same numbers but nothing on disc or in a save moves.</p>
-  <p>Tetsu, the unwinnable sparring partner, is pinned against both enemy sliders, as the patcher pins him.</p>
+  <p>Each slider scales one value where the engine reads it, with the patcher’s arithmetic.</p>
+  <p>The patch scales the stored record, and the engine scales the value when it is read. The numbers in a fight are the same, but nothing on the disc or in a save changes.</p>
+  <p>Tetsu, the unwinnable sparring partner, is not affected by either enemy slider, as in the patcher.</p>
   <table>
     <thead><tr><th>Slider</th><th>What it scales</th></tr></thead>
     <tbody>
@@ -171,9 +171,9 @@
 
 <section class="doc-section" id="two-ways" data-doc="two-ways-a-patcher-feature-reaches-the-engine">
   <h2>Which patcher options need a switch</h2>
-  <p>The engine reads its game data from whatever disc it is given, and it never executes the game&rsquo;s MIPS code. That splits the patcher in two.</p>
+  <p>The engine reads its game data from whatever disc it is given, and it never executes the game&rsquo;s MIPS code. Patcher features therefore fall into two groups.</p>
   <ul class="bullets">
-    <li><strong>Data edits reach the engine on their own.</strong> A randomized drop table, a re-priced shop, a rescaled monster record or a re-routed door is bytes the engine parses at boot or scene entry.</li>
+    <li><strong>Data edits reach the engine on their own.</strong> A randomized drop table, a re-priced shop, a rescaled monster record or a re-routed door consists of bytes that the engine parses at boot or scene entry.</li>
     <li><strong>Code hooks do not.</strong> The engine runs its own Rust ports of the routines a hook patches, so a hook&rsquo;s behaviour exists in the port only when the port implements it.</li>
   </ul>
   <figure class="diagram">
@@ -198,13 +198,13 @@
       <path class="dg-edge" d="M410 262 L436 262 L436 178 L458 178" marker-end="url(#gt-arrow)"/>
       <path class="dg-edge" d="M410 272 L458 272" marker-end="url(#gt-arrow)"/>
     </svg>
-    <figcaption>One hook is the exception to "the engine never reads a hook": Seru trading, whose offer configuration block the engine parses out of a patched <code>SCUS_942.54</code> (<code>World::install_seru_trade_config</code>).</figcaption>
+    <figcaption>There is one exception. For Seru trading, the engine parses the hook's offer configuration block from a patched <code>SCUS_942.54</code> (<code>World::install_seru_trade_config</code>).</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="classification" data-doc="classification">
   <h2>Three classes of patcher feature</h2>
-  <p>Every patcher feature falls in exactly one class:</p>
+  <p>Every patcher feature is in one of three classes:</p>
   <ul class="bullets">
     <li><strong>(a) Avoided by construction.</strong> A retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.</li>
     <li><strong>(b) Engine switch.</strong> A fix or a gameplay option that belongs in the engine. Class (b) is either <strong>carried</strong> (a switch <a href="#switches">below</a>) or <strong>open</strong> (ranked at the <a href="#open">end</a>).</li>
@@ -215,10 +215,10 @@
   <table>
     <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
     <tbody>
-      <tr><td><code>--approach-softlock-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The approach drive does not depend on a live clip, so the state-<code>0x19</code> park cannot form (<a href="battle-action-exit-gates.html">exit gates</a>).</td></tr>
-      <tr><td><code>--conkram-freeze-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>Move-VM op <code>0x3C</code>&rsquo;s keyframe pose is sized from its count, not a heap block: there is no failed allocation to copy through.</td></tr>
-      <tr><td>Charm softlock fix (ships with <code>--enemy-ally</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The victory arm keeps the acting slot only when it is a living party slot; the patch mirrors that invariant.</td></tr>
-      <tr><td>Arts name fix (ships with <code>--super-arts-pack</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The banner is centred on the name the port draws, measured each time, so there is no stale width to keep.</td></tr>
+      <tr><td><code>--approach-softlock-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The approach drive does not depend on a live clip, so the freeze in state <code>0x19</code> cannot happen (<a href="battle-action-exit-gates.html">exit gates</a>).</td></tr>
+      <tr><td><code>--conkram-freeze-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>Move-VM op <code>0x3C</code>&rsquo;s keyframe pose is sized from its count and not taken from a heap block, so an allocation cannot fail.</td></tr>
+      <tr><td>Charm softlock fix (ships with <code>--enemy-ally</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The victory code keeps the acting slot only when it is a living party slot; the patch does the same.</td></tr>
+      <tr><td>Arts name fix (ships with <code>--super-arts-pack</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The banner is centred on the name the port draws, measured each time, so no old width can remain.</td></tr>
     </tbody>
   </table>
 
@@ -228,8 +228,8 @@
     <tbody>
       <tr><td>Eleven flags, listed under the table</td><td><span class="status-badge sb-works">(b) carried</span></td><td>One <code>WorldToggles</code> field each (<a href="#switches">below</a>).</td></tr>
       <tr><td>(no patcher flag) the Point Card / Lippian Flute aimed at an ally</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::enemy_item_cursor_fix</code>; the patcher has no fix for this softlock.</td></tr>
-      <tr><td>(no patcher flag) state-<code>0x51</code> HP-readout park</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::hp_readout_guard</code>; the patcher has no fix for this park.</td></tr>
-      <tr><td>(no patcher flag) a Stoned monster left shrunken by Iota</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::stone_scale_fix</code>; the patcher has no fix for this oversight.</td></tr>
+      <tr><td>(no patcher flag) state-<code>0x51</code> HP-readout park</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::hp_readout_guard</code>; the patcher has no fix for this freeze.</td></tr>
+      <tr><td>(no patcher flag) a Stoned monster that stays small after Iota</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::stone_scale_fix</code>; the patcher has no fix for this oversight.</td></tr>
       <tr><td>(no patcher flag) the Bio Castle's west-only door</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::bio_castle_approach</code>, an enhancement: the patcher does not move the door.</td></tr>
       <tr><td><code>--enemy-stat-scale</code></td><td><span class="status-badge sb-mostly">(b) carried, uniform</span></td><td><code>WorldToggles::enemy_stat_permille</code>; the per-stat and <code>regular:</code> / <code>boss:</code> forms are open.</td></tr>
       <tr><td>Five flags, listed under the table</td><td><span class="status-badge sb-planned">(b) open</span></td><td>Each needs engine work (<a href="#open">ranked below</a>).</td></tr>
@@ -247,7 +247,7 @@
       <tr><td><code>--drops</code>, <code>--chests</code>, <code>--steals</code>, <code>--shops</code>, <code>--casino</code>, <code>--encounters</code></td><td>(c)</td><td>Disc tables the engine parses.</td></tr>
       <tr><td><code>--doors</code>, house and map doors, <code>--rename-location</code></td><td>(c)</td><td>Scene MAN and place-name data.</td></tr>
       <tr><td>Monster, move, element, spell, equipment and arts record edits</td><td>(c)</td><td>Randomized or hand-set records the engine reads.</td></tr>
-      <tr><td>Prices, starting bag, level and warps; unused enemies and items; custom items</td><td>(c)</td><td>Script literals, the new-game template and content the disc carries or gains.</td></tr>
+      <tr><td>Prices, starting bag, level and warps; unused enemies and items; custom items</td><td>(c)</td><td>Script literals, the new-game template and content that is on the disc or added to it.</td></tr>
       <tr><td><code>--super-arts-pack</code>, <code>--delilas-challenge</code>, <code>--delilas-party</code>; texture, model and translation packs</td><td>(c)</td><td>Content mods and asset replacement.</td></tr>
     </tbody>
   </table>
@@ -258,31 +258,31 @@
   <h2>How the switches are verified</h2>
   <ul class="bullets">
     <li><strong>Per switch.</strong> Each switch has a disc-free test that it changes behaviour when on and that its retail value is the unmodified path, across <code>engine-core</code>, <code>engine-battle-vm</code>, <code>engine-session</code>, <code>engine-shell</code> and <code>web-play</code>.</li>
-    <li><strong>Against the patcher.</strong> The bonus-drop pool is pinned against the patcher&rsquo;s by a disc-gated test, one that needs a real disc image to run.</li>
-    <li><strong>Across the two hosts.</strong> Tier 3 of the host-drift gate requires both hosts&rsquo; switch sites to pass the <code>tweaks</code> field, and the host frame trace digests the tweaks, so a switch thrown on one host only shows as a divergence.</li>
+    <li><strong>Against the patcher.</strong> The bonus-drop pool is compared with the patcher’s by a disc-gated test, which needs a real disc image to run.</li>
+    <li><strong>Across the two hosts.</strong> Tier 3 of the host-drift gate requires both hosts&rsquo; switch sites to pass the <code>tweaks</code> field, and the host frame trace includes the tweaks, so a switch that is set on only one host shows up as a difference.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="open" data-doc="open">
-  <h2>Open: class (b) features the engine does not carry yet</h2>
-  <p>Ranked by how much of the engine each needs:</p>
+  <h2>Open: class (b) features the engine does not have yet</h2>
+  <p>In order of how much engine work each needs:</p>
   <ol class="seq">
     <li><strong>Split stat scale:</strong> <code>--enemy-stat-scale</code>&rsquo;s per-stat and <code>regular:</code> / <code>boss:</code> forms, over the patcher&rsquo;s monster classes.</li>
     <li><strong>Seru trading without a patched disc:</strong> An engine-built offer configuration in place of the one parsed from the executable.</li>
-    <li><strong>Enemy HP bars:</strong> A battle-HUD draw over each living monster, on both hosts.</li>
-    <li><strong>Super Arts on the move list, oscillating AP:</strong> Battle-menu row sources.</li>
-    <li><strong>Enemy ally (charm):</strong> A monster acting on the party&rsquo;s side through the round scheduler, with the victory fixup already in place.</li>
+    <li><strong>Enemy HP bars:</strong> A bar in the battle HUD over each living monster, on both hosts.</li>
+    <li><strong>Super Arts on the move list, oscillating AP:</strong> New rows in the battle menu.</li>
+    <li><strong>Enemy ally (charm):</strong> A monster that acts on the party’s side in the round scheduler. The victory fix for it is already in place.</li>
   </ol>
 </section>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>In the code</h2>
-  <p>Every engine switch on this page is one field of a single value that both play <a href="../reference/glossary.html#t-host">hosts</a> (the native window and the browser play page) carry.</p>
+  <p>Every engine switch on this page is one field of a single value that both play <a href="../reference/glossary.html#t-host">hosts</a> (the native window and the browser play page) use.</p>
   <dl class="kv">
-    <dt>Carrier</dt><dd><code>legaia_engine_session::session_switches::GameplayTweaks</code>, carried whole by both play hosts</dd>
+    <dt>Carrier</dt><dd><code>legaia_engine_session::session_switches::GameplayTweaks</code>, used by both play hosts</dd>
     <dt>Native window</dt><dd>At launch: the launcher&rsquo;s <em>Gameplay tweaks</em> and <em>Battle tuning</em> rows, or the <code>play-window</code> flags</dd>
     <dt>Browser play page</dt><dd>At any time: its <em>Gameplay tweaks</em> and <em>Battle tuning</em> panels</dd>
-    <dt>Lands on</dt><dd><code>WorldToggles</code>, through <code>SessionSwitches::apply</code>; retail-faithful mode holds every switch at retail&rsquo;s value (<code>WorldToggles::pin_retail</code>)</dd>
+    <dt>Lands on</dt><dd><code>WorldToggles</code>, through <code>SessionSwitches::apply</code>; retail-faithful mode keeps every switch at retail’s value (<code>WorldToggles::pin_retail</code>)</dd>
     <dt>Stacks with a patched disc</dt><dd>Yes: the engine&rsquo;s EXP rate multiplies a disc already patched with <code>--exp-scale</code></dd>
   </dl>
 </section>
