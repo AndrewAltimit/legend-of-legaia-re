@@ -1,12 +1,11 @@
 # Settled reverse-engineering threads
 
-Reverse-engineering questions about Legaia's runtime that have an answer, with
-the evidence that answer rests on. Each thread is a question, its answer, an
-evidence grade, a provenance citation (function or instruction address, PROT
-entry, capture) and a link to the format or subsystem page that holds the
-detail. Questions still open are on
-[`open-rev-eng-threads.md`](open-rev-eng-threads.md), and disproved readings are
-on [`re-do-not-re-walk.md`](re-do-not-re-walk.md).
+This page lists reverse-engineering questions about Legaia's runtime that have an answer, with the
+evidence for each answer. Each thread is a question, its answer, an evidence grade, a provenance
+citation (function or instruction address, PROT entry, capture) and a link to the format or
+subsystem page that holds the detail. Questions still open are on
+[`open-rev-eng-threads.md`](open-rev-eng-threads.md), and disproved readings are on
+[`re-do-not-re-walk.md`](re-do-not-re-walk.md).
 
 This page is the index. The threads themselves are in one page per area under
 [`re-settled-threads/`](re-settled-threads/battle.md):
@@ -60,9 +59,8 @@ scene name.
 
 ## The evidence column
 
-Every row is graded by what its own stated evidence rests on. Where a row
-cites more than one kind, it is graded by the weakest claim its conclusion
-depends on.
+Every row is graded by the kind of evidence it cites. Where a row cites more than one kind, it is
+graded by the weakest claim its conclusion depends on.
 
 | Grade | The row cites |
 |---|---|
@@ -73,18 +71,17 @@ depends on.
 
 `decompiled-C` marks a claim that nobody has yet confirmed against the instructions; it does not
 mean the claim is wrong. Most are probably right, but none has been checked, and the claims that
-re-audits have falsified were of this grade. Three kinds of claim carry most of that risk:
-evidence citing a `FUN_x(a, b)` call signature or a `funcs/<addr>.txt` dump rather than
-instructions; any claim about store *order* or store *count*; and any claim about which boolean
-operator a predicate uses. The artifact catalogue is [`ghidra.md` § decompiler
+later checks disproved had this grade. Three kinds of claim are most often wrong: evidence citing a
+`FUN_x(a, b)` call signature or a `funcs/<addr>.txt` dump rather than instructions; any claim about
+store *order* or store *count*; and any claim about which boolean operator a predicate uses. The
+artifact catalogue is [`ghidra.md` § decompiler
 artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims).
 
-A `disassembly` grade needs the instruction addresses in its cell. A row that
-names a `FUN_x` and a behaviour without an instruction address should be
-treated as unchecked: re-audits of such rows have found a "nothing increments
-it" beside an `addiu 1`, a "neither subtracts HP" beside two `sh 0x14c` stores,
-and a pad test in a gap in a function dump. A checked row gives the addresses
-that prove it; read any other against the listing before work depends on it.
+A `disassembly` grade needs the instruction addresses in its cell. A row that names a `FUN_x` and a
+behaviour without an instruction address should be treated as unchecked: later checks of such rows
+found a "nothing increments it" where the code has an `addiu 1`, a "neither subtracts HP" where it
+has two `sh 0x14c` stores, and a pad test in a gap in a function dump. A checked row gives the
+addresses that prove it; read any other against the listing before work depends on it.
 
 `inference` is not necessarily weaker than `decompiled-C`. An inference row
 usually states its reasoning ("the structural rule supersedes the snapshot",
@@ -93,17 +90,15 @@ missed rather than when an instruction was misread.
 
 ## How a thread is laid out
 
-Each area page opens with a short summary and a list of its detailed write-ups,
-then one table of threads: `Thread | Status | Evidence | Answer`. A thread whose
-answer needs more than a table cell keeps its one-liner in the table and links
-to a `###` section further down the same page via **[details ↓]**. Such a
-section carries a *Status:* line, the answer, the load-bearing addresses and
-constants, the port location where one exists, and the owning page.
+Each area page opens with a short summary and a list of its detailed write-ups, then one table of
+threads: `Thread | Status | Evidence | Answer`. A thread whose answer needs more than a table cell
+keeps a one-line answer in the table and links to a `###` section further down the same page via
+**[details ↓]**. Such a section has a *Status:* line, the answer, the addresses and constants it
+depends on, the port location where one exists, and the page that covers the subject.
 
-The sections below list each area's detailed write-ups. The anchors on this page
-are the ones those write-ups had when the register was a single page, so an
-older link to `re-settled-threads.md#<thread>` lands on the row that links to
-the write-up's current home.
+The sections below list each area's detailed write-ups. The anchors on this page let an older link
+of the form `re-settled-threads.md#<thread>` reach the row that links to the write-up's current
+page.
 
 ---
 
@@ -321,8 +316,8 @@ Threads: [`re-settled-threads/measurement-corpus.md`](re-settled-threads/measure
 
 ## Related pages
 
-- [`open-rev-eng-threads.md`](open-rev-eng-threads.md) - the live hunts, and the page to move a row back to if new evidence reopens it.
+- [`open-rev-eng-threads.md`](open-rev-eng-threads.md) - the open questions, and the page to move a row back to if new evidence reopens it.
 - [`re-do-not-re-walk.md`](re-do-not-re-walk.md) - the falsified hypotheses.
-- [`docs/reference/functions.md`](functions.md) - canonical function directory; the place to learn what a `FUN_<addr>` mentioned in a row actually does.
+- [`docs/reference/functions.md`](functions.md) - canonical function directory; look up here what a `FUN_<addr>` mentioned in a row does.
 - [`docs/tooling/ghidra.md` § decompiler artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims) - the grading rubric behind the `decompiled-C` column.
 - [`docs/tooling/port-catalog.md`](../tooling/port-catalog.md) - per-function dumped x documented x ported x ignored axes; the function-level companion to this page's question-level index.

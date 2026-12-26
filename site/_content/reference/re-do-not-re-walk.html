@@ -22,14 +22,14 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 
 <section class="doc-section" id="overview" data-doc="-">
   <h2>What the register contains</h2>
-  <p>A falsified reading is an explanation of a routine or a table that the disassembly or a runtime capture contradicted. Each one here was plausible and usually rested on real evidence that was misread. They are kept because the same mistake can be made again, including in other subsystems.</p>
+  <p>A falsified reading is an explanation of a routine or a table that the disassembly or a runtime capture contradicted. Each one here was plausible and usually came from real evidence that was misread. They are kept because the same mistake can be made again, including in other subsystems.</p>
   <p>If new evidence reopens a row, it moves back to <a href="open-rev-eng-threads.html">open RE threads</a> instead of being edited in place. The answered questions are on <a href="re-settled-threads.html">settled threads</a>.</p>
   <p>Each row opens to its full reasoning, and the longer cases are under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-do-not-re-walk/</code> (one page per area) when the site is built.</p>
   <h3>Three common causes</h3>
   <ul class="bullets">
-    <li><strong>VA aliasing.</strong> A virtual address alone does not identify a function. The game swaps different overlays into the same RAM window (<code>0x801CE818</code> for slot A, <code>0x801F69D8</code> for slot B), so a dump labelled by address can be a different function entirely. See <a href="#overlay-band">the overlay band</a>.</li>
-    <li><strong>Ghidra's collapsed switch.</strong> A jump table's arms render in the decompiled C as bare <code>break</code>s or fake <code>FUN_x</code> calls, which suggests opcode behaviour the raw table does not have. Read the disassembly instead of the C (<a href="../tooling/ghidra.html">Ghidra workflow</a>).</li>
-    <li><strong>The over-reading entry size.</strong> A PROT entry's size is the sector gap to the next entry. An older expression read past that end, so a "field at offset K" was really the <em>next</em> entry (<a href="../formats/prot.html">PROT.DAT</a>).</li>
+    <li><strong>VA aliasing.</strong> A virtual address alone does not identify a function. The game loads different overlays into the same RAM window (<code>0x801CE818</code> for slot A, <code>0x801F69D8</code> for slot B), so a dump labelled by address can be a different function. See <a href="#overlay-band">the overlay band</a>.</li>
+    <li><strong>Ghidra's collapsed switch.</strong> A jump table's cases appear in the decompiled C as bare <code>break</code>s or fake <code>FUN_x</code> calls, which suggests opcode behaviour the raw table does not have. Read the disassembly instead of the C (<a href="../tooling/ghidra.html">Ghidra workflow</a>).</li>
+    <li><strong>An entry size that is too large.</strong> A PROT entry's size is the sector gap to the next entry. An older expression read past that end, so a "field at offset K" was really the <em>next</em> entry (<a href="../formats/prot.html">PROT.DAT</a>).</li>
   </ul>
 </section>
 

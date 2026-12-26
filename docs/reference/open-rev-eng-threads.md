@@ -2,32 +2,29 @@
 
 This page lists the open reverse-engineering **questions** about Legaia's
 runtime: what is known about each, what remains, and what evidence would close
-it. It is the shortest page of a three-page register, because most questions
-about the retail game are answered and are on the settled and falsified pages.
+it. It is the first page of a three-page register. Most questions about the retail game are already answered and are on the settled and falsified pages.
 
 <a id="what-this-page-is-for"></a>
 
 ## How the register is organised
 
 Look here before starting work on a question. If it is not on this page, it is
-probably already answered or disproved, and one of the two companion pages
-below holds it.
+probably already answered or disproved, and is on one of the other two pages below.
 
 | Page | Holds | Read it when |
 |---|---|---|
 | This page | Open questions: `open`, `partial`, `mostly resolved` | You are picking up work, or want to know whether a question is still contested. |
-| [`re-settled-threads.md`](re-settled-threads.md) | Answered questions, each carrying an evidence grade | You need the answer to something, or you are about to build on a claim and want to know how firmly it is pinned. |
+| [`re-settled-threads.md`](re-settled-threads.md) | Answered questions, each with an evidence grade | You need the answer to something, or you are about to build on a claim and want to know how strong its evidence is. |
 | [`re-do-not-re-walk.md`](re-do-not-re-walk.md) | Falsified hypotheses, with the reasoning | A reading of the bytes looks obvious and you want to check nobody has already disproved it. |
 
 A closed thread leaves this page: its answer moves to the settled register, and
 a reading it disproved moves to the falsified register with its reasoning.
 Nothing on any of the three pages counts ports, tests, or coverage. Captures
-and disassembly dumps live in the linked docs and under `ghidra/scripts/funcs/`.
+and disassembly dumps are in the linked docs and under `ghidra/scripts/funcs/`.
 
 ## What an evidence grade means
 
-Every settled row carries one of four grades, naming what its own stated
-evidence rests on:
+Every settled row has one of four grades, which names the kind of evidence it cites:
 
 | Grade | The row cites |
 |---|---|
@@ -76,13 +73,12 @@ machine. The port can run on three timings:
 
 | Timing | Used by | CPU and CD drive |
 |---|---|---|
-| Console | Play, in the desktop window and in the browser | The CPU is priced on the R3000's clock as Mednafen models it. The drive answers a command at the average psx-spx gives for hardware, so a voice line slows a battle by about a ninth. |
+| Console | Play, in the desktop window and in the browser | CPU costs use the R3000's clock as Mednafen models it. The drive answers a command at the average psx-spx gives for hardware, so a voice line slows a battle by about a ninth. |
 | PCSX-Redux | The films, the still comparisons and the test harnesses, because the recordings they are scored against come from that emulator | Two cycles an instruction. The drive answers much faster, so the game polls it more often, and a voiced frame costs about three times its own work. |
 | Mednafen | Comparisons with a Mednafen capture | The R3000's clock, with that emulator's own drive. |
 
 A score or a step count on this page is on PCSX-Redux's timing unless it names
-another. A player does not see those frame lengths: voiced casts and arts run
-quicker in play. The two share the port's count of a frame's work, so a fix to
+another. A player does not see those frame lengths: casts and arts with voice lines run faster in play. The two share the port's count of a frame's work, so a fix to
 that count reaches both. No recording from real hardware exists yet, which is
 [one of the threads](#battle--rendering). The toggles are in [frame-cost
 settings](../subsystems/engine/knobs-frame-cost.md), and the machines are
@@ -92,20 +88,20 @@ compared in [emulator timing](../tooling/emulator-timing.md).
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | All `63` filmed scenes end within `4` vsyncs of retail, and the camera differs on `0.6%` of the set's vsyncs (`2.8%` with the state anchor); the long story scenes are off on `8.6%`. On retail's own steps and `rand()` words the two sets are off on `18` and `288` vsyncs, so the cause is one: frames priced on the wrong side of a step threshold. Pricing the score by what its slot plays fits more frames and lowers neither count. Grade `capture`. | The last `1` to `3` hblanks of the passes on the frames at a rung: `uru` `P2[32]` at vsyncs `466` and `758`, `conc3_ceremony` at `797..801`, `korb3` at `672..750` ([measurements](../subsystems/cutscene/film-pacing-notes.md)). |
+| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | All `63` filmed scenes end within `4` vsyncs of retail, and the camera differs on `0.6%` of the set's vsyncs (`2.8%` with the state anchor); the long story scenes are off on `8.6%`. On retail's own steps and `rand()` words the two sets are off on `18` and `288` vsyncs, so nearly all of the difference comes from frames whose cost the model puts on the wrong side of a step threshold. A price based on what the music slot plays fits more frames, but does not lower either count. Grade `capture`. | The last `1` to `3` hblanks of the passes on the frames near a threshold: `uru` `P2[32]` at vsyncs `466` and `758`, `conc3_ceremony` at `797..801`, `korb3` at `672..750` ([measurements](../subsystems/cutscene/film-pacing-notes.md)). |
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
 ## Battle / rendering
 
-Most open questions in this area are about timing. The port's battle frames show retail's poses, and what still differs between a film and its recording is the vsync on which a frame appears. That follows from the frame step, which follows from the cost of the frame. The port computes a *price* for each frame in place of measuring its cost ([frame step](../subsystems/battle-stage-camera/frame-step.md)).
+Most open questions in this area are about timing. The port's battle frames show retail's poses, and what still differs between a film and its recording is the vsync on which a frame appears. This depends on the frame step, which depends on the cost of the frame. The port computes a *price* for each frame in place of measuring its cost ([frame step](../subsystems/battle-stage-camera/frame-step.md)).
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why do some battle frames fall on the wrong side of a frame-step threshold? | open (unit prices settled, single passes left) | The default price charges triangles too much and quads too little. The opt-in table built from retail's cycle counts does not: its error per fight is `1.7` to `2.3` hblanks rms against `6.7` to `8.2`. No film set scores lower with it, but `21` of `850` films fall, over fifteen fights, and five battle ends read under their baseline, so it stays off. No one term is behind them: ten part on a pass priced within `30` hblanks of a threshold. Grade `capture`. | The capture modules' fixed arms priced, then each single pass traced ([the films](../subsystems/battle-stage-camera/frame-cost-case-notes.md#films-that-fall-with-the-table)). |
+| Why do some battle frames fall on the wrong side of a frame-step threshold? | open (unit prices settled, single passes left) | The default price charges triangles too much and quads too little. The optional table built from retail's cycle counts does not have this error: its error per fight is `1.7` to `2.3` hblanks rms against `6.7` to `8.2`. No film set scores lower with it, but `21` of `850` films fall, over fifteen fights, and five battle ends score below their baseline, so it stays off. There is no single cause: ten differ first on a pass priced within `30` hblanks of a threshold. Grade `capture`. | The capture modules' fixed arms priced, then each single pass traced ([the films](../subsystems/battle-stage-camera/frame-cost-case-notes.md#films-that-fall-with-the-table)). |
 | How should the port price a full party's bodies on a summon? | open (retail's cost is known; adding it does not bring the films nearer) | The hidden members still tick, `8` to `9` hblanks a frame, about threefold under a voice line. Added to tables of the lone caster's costs, that corrects `3` of `2311` passes of five full-party recordings where the stage is hidden, and moves the rest off, because the stage and enemies of another fight change an arm by `30` to `60`. Grade `capture`. | One stage and one enemy party recorded twice under PCSX-Redux, with a lone caster and with a full party, or the rest of the summons priced on the port's own census as Gimard's is ([the trial](../subsystems/battle-stage-camera/frame-cost-summon-films.md#the-partys-cost-as-a-price)). |
-| How long does a battle frame take on a real console? | partial (both emulators measured, no console) | The GPU half is modelled with no free constant. For the CPU and the CD drive the two emulators disagree: on Mednafen's CPU model a battle pass costs `.93` of PCSX-Redux's cycles, and the drive's response differs about tenfold. Play uses the console figures above, which no hardware recording has confirmed. Grade `capture`. | A real console's ring of frame costs (`0x80084098`) through a full party's strike and a cast's voice ([what a recording would settle](../subsystems/battle-stage-camera/frame-cost-console.md#a-real-consoles-frame-cost)). |
-| What is left of the Seru films' scattered pixels? | open (narrowed to 21 frames on five films) | Seven of the twelve films are identical to retail on every compared frame. The rest differ on `2` to `6` compared frames each, by `4` to `288` pixels. Grade `disassembly` + `capture`. | Retail's packet table at those frames, held against the port's walk as it was for Scale Lizard's rocks ([the films](../subsystems/cast-module/notes-seru-films.md#scattered-pixels)). |
+| How long does a battle frame take on a real console? | partial (both emulators measured, no console) | The GPU half is modelled with no free constant. For the CPU and the CD drive the two emulators differ: on Mednafen's CPU model a battle pass costs `.93` of PCSX-Redux's cycles, and the drive's response differs about tenfold. Play uses the console figures above, which no hardware recording has confirmed. Grade `capture`. | A real console's ring of frame costs (`0x80084098`) through a full party's strike and a cast's voice ([what a recording would settle](../subsystems/battle-stage-camera/frame-cost-console.md#a-real-consoles-frame-cost)). |
+| What is left of the Seru films' scattered pixels? | open (narrowed to 21 frames on five films) | Seven of the twelve films are identical to retail on every compared frame. The rest differ on `2` to `6` compared frames each, by `4` to `288` pixels. Grade `disassembly` + `capture`. | Retail's packet table at those frames, compared with the port's draw order, as was done for Scale Lizard's rocks ([the films](../subsystems/cast-module/notes-seru-films.md#scattered-pixels)). |
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
@@ -163,19 +159,18 @@ checking. Older corrections leave this list and keep their row in the
   time. The notes on the interpreter, which skips the SIO exchange, had described it as small. A
   PCSX-Redux profile of the handler `FUN_8006D030` (which the kernel runs when the verifier
   `FUN_8006CFC8` returns `1`) reads `12658` cycles a blank, flat, against the handler's own
-  `12700`: `5.9` hblanks a blank that no interpreter run had carried ([a pass's
+  `12700`. That is `5.9` hblanks a blank that no interpreter run had included ([a pass's
   window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
 - Depth of semi-transparent quads: a quad is linked at the mean of its four corners. The port's
   blend pass had used each triangle's centroid, read as "the GTE avg-Z the table bins on"; the
-  quad leaf `FUN_80043C6C` runs `AVSZ4` over all four saturated `SZ` (`0x80043D58`), so a split
-  quad's halves share one key. On Mystic Shield's degenerate fan quads, the centroid drew the pit
+  quad leaf `FUN_80043C6C` runs `AVSZ4` over all four saturated `SZ` (`0x80043D58`), so both halves of a split quad have the same depth. On Mystic Shield's degenerate fan quads, the centroid drew the pit
   over the smoke ([renderer
   port](../subsystems/renderer-port/link-order.md#the-battle-sorts-by-each-primitives-link)).
 - Range check in Zenoir's summon: the creature cannot step over its target. The earlier reading
   computed the range window from the target's size alone (`14 * 16`, 448 across) against a
   510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read off its cast
   record through `0x801C9348[4]` (`30` for Zenoir), so the window is
-  `(30 + 14) * 3 / 5 * 16 = 416` either side, and arm 8 exits on every walk ([settled
+  `(30 + 14) * 3 / 5 * 16 = 416` either side, and case 8 exits on every walk ([settled
   battle](re-settled-threads/battle.md)).
 - Victory pose: it is played by the party member who finished the fight. The action state
   machine's victory case writes the acting slot `ctx[+0x13]` last: `FUN_801E295C`'s `s5` is
@@ -188,8 +183,8 @@ checking. Older corrections leave this list and keep their row in the
 A thread belongs here when:
 
 1. There is something *specific* that would close it - a probe to run, a dump to read, a function to port. "Generally understand X better" cannot be closed and does not qualify.
-2. The next step is non-obvious from the code or git log. If `grep` would surface it, no row needed.
-3. The detail lives elsewhere (a docs page, a disassembly dump). The row links to the analysis and does not repeat it.
+2. The next step is non-obvious from the code or git log. If `grep` finds it, no row is needed.
+3. The detail is elsewhere (a docs page, a disassembly dump). The row links to the analysis and does not repeat it.
 
 A row states three things plainly: the question, what is known with the grade of the evidence behind it, and the next step. A question without a next step does not belong here, and a measurement without a question belongs on the page of the subsystem it measures.
 
@@ -200,9 +195,9 @@ When the thread closes, move its answer to the matching area of [`re-settled-thr
 - [`re-settled-threads.md`](re-settled-threads.md) - the answered questions, each with an evidence grade. Check here before opening a thread.
 - [`re-do-not-re-walk.md`](re-do-not-re-walk.md) - the falsified hypotheses, with their reasoning.
 - [`docs/tooling/port-catalog.md`](../tooling/port-catalog.md) - per-function dumped x documented x ported x ignored axes. `port-catalog.py --missing-ports` is the function-level companion to this page's question-level index.
-- [`docs/reference/functions.md`](functions.md) - canonical function directory; the place to learn what a `FUN_<addr>` mentioned in a row does.
-- [`scripts/ci/port-catalog-ignore.toml`](../../scripts/ci/port-catalog-ignore.toml) - addresses explicitly *not* worth investigating (statically-linked PsyQ infra). Disjoint from this page.
+- [`docs/reference/functions.md`](functions.md) - canonical function directory; look up here what a `FUN_<addr>` mentioned in a row does.
+- [`scripts/ci/port-catalog-ignore.toml`](../../scripts/ci/port-catalog-ignore.toml) - addresses explicitly *not* worth investigating (statically-linked PsyQ infra). None of them is on this page.
 - [`docs/tooling/worklist-classification.md`](../tooling/worklist-classification.md) - classifies each `--missing-ports` row by whether it is a portable function entry at all. `INTERIOR`, `SHARED_TAIL`, `DUPLICATE` and `VA_ALIASED` rows are not work.
-- [`docs/tooling/call-target-integrity.md`](../tooling/call-target-integrity.md) - why a decoded `jal` target is a property of the bytes, not the load base, and the one dump window whose targets are therefore untrustworthy.
+- [`docs/tooling/call-target-integrity.md`](../tooling/call-target-integrity.md) - why a decoded `jal` target depends on the bytes and not on the load base, and the one dump window whose targets therefore cannot be trusted.
 - [`docs/subsystems/vm-inventory.md`](../subsystems/vm-inventory.md) - every VM-shaped subsystem with its op space, port status and whether anything live calls the port.
-- [`docs/tooling/ghidra.md` § decompiler artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims) - the C-rendering artifacts that have each put a false claim into these docs.
+- [`docs/tooling/ghidra.md` § decompiler artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims) - the C-rendering artifacts that have caused false claims in these docs.

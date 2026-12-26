@@ -60,7 +60,7 @@
     <thead><tr><th>Page</th><th>Holds</th><th>Read it when</th></tr></thead>
     <tbody>
       <tr><td>This page</td><td>Open questions: <code>open</code>, <code>partial</code>, <code>mostly resolved</code></td><td>You are picking up work, or want to know whether a question is still contested.</td></tr>
-      <tr><td><a href="re-settled-threads.html">Settled threads</a></td><td>Answered questions, each carrying an evidence grade</td><td>You need the answer to something, or are about to build on a claim and want to know how firmly it is pinned.</td></tr>
+      <tr><td><a href="re-settled-threads.html">Settled threads</a></td><td>Answered questions, each with an evidence grade</td><td>You need the answer to something, or are about to build on a claim and want to know how strong its evidence is.</td></tr>
       <tr><td><a href="re-do-not-re-walk.html">Do not re-walk</a></td><td>Falsified hypotheses, with the reasoning</td><td>A reading of the bytes looks obvious and you want to check nobody has already disproved it.</td></tr>
     </tbody>
   </table>
@@ -82,12 +82,12 @@
   <table>
     <thead><tr><th>Timing</th><th>Used by</th><th>CPU and CD drive</th></tr></thead>
     <tbody>
-      <tr><td>Console</td><td>Play, in the desktop window and in the browser</td><td>The CPU is priced on the PlayStation's clock as Mednafen models it. The drive answers at the average that hardware documentation gives, so a voice line slows a battle by about a ninth.</td></tr>
+      <tr><td>Console</td><td>Play, in the desktop window and in the browser</td><td>CPU costs use the PlayStation's clock as Mednafen models it. The drive answers at the average that hardware documentation gives, so a voice line slows a battle by about a ninth.</td></tr>
       <tr><td>PCSX-Redux</td><td>The comparison films, stills and test harnesses, because their recordings come from that emulator</td><td>Two cycles an instruction. The drive answers much faster, so the game polls it more often, and a voiced frame costs about three times its own work.</td></tr>
       <tr><td>Mednafen</td><td>Comparisons with a Mednafen capture</td><td>The PlayStation's clock, with that emulator's own drive.</td></tr>
     </tbody>
   </table>
-  <p>A score on this page is on PCSX-Redux's timing unless it names another. <strong>A player does not see those frame lengths</strong>: voiced casts and arts run quicker in play. Both share the port's count of a frame's work, so a fix to that count reaches both. No recording from real hardware exists yet, which is one of the open threads below.</p>
+  <p>A score on this page is on PCSX-Redux's timing unless it names another. <strong>A player does not see those frame lengths</strong>: casts and arts with voice lines run faster in play. Both share the port's count of a frame's work, so a fix to that count reaches both. No recording from real hardware exists yet, which is one of the open threads below.</p>
   <p>See <a href="../subsystems/battle-frame-cost.html">battle frame cost</a> for how a frame is priced.</p>
 </section>
 
@@ -95,7 +95,7 @@
 
 <section class="doc-section" id="grades" data-doc="what-an-evidence-grade-means">
   <h2>What an evidence grade means</h2>
-  <p>When a thread closes it moves to <a href="re-settled-threads.html">settled threads</a> carrying a <em>grade</em>: a label for what kind of evidence its answer actually rests on. Check the grade of a settled fact before building on it. A thread on this page can be closed only by evidence of the two strongest kinds.</p>
+  <p>When a thread closes it moves to <a href="re-settled-threads.html">settled threads</a> with a <em>grade</em>, a label for the kind of evidence behind its answer. Check the grade of a settled fact before building on it. A thread on this page can be closed only by evidence of the two strongest kinds.</p>
   <p>Where a row cites more than one kind, it is graded by the weakest claim the conclusion depends on.</p>
   <table>
     <thead><tr><th>Grade</th><th>The row cites</th></tr></thead>
@@ -136,8 +136,8 @@
   <p>A thread belongs here when:</p>
   <ol class="bullets">
     <li>There is something <em>specific</em> that would close it - a probe to run, a dump to read, a function to port. "Generally understand X better" cannot be closed and does not qualify.</li>
-    <li>The next step is non-obvious from the code or git log. If <code>grep</code> would surface it, no row needed.</li>
-    <li>The detail lives elsewhere (a docs page, a Ghidra dump). The row links to the analysis and does not repeat it.</li>
+    <li>The next step is non-obvious from the code or git log. If <code>grep</code> finds it, no row is needed.</li>
+    <li>The detail is elsewhere (a docs page, a Ghidra dump). The row links to the analysis and does not repeat it.</li>
   </ol>
   <p>When a thread closes, move its answer to <a href="re-settled-threads.html">settled threads</a> with an evidence grade, move any reading it disproved to <a href="re-do-not-re-walk.html">do not re-walk</a> with its reasoning, and delete the row here. Do not leave a "closed here" note behind: this page lists only open questions.</p>
 </section>

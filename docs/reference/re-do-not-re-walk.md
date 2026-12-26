@@ -17,13 +17,11 @@ If new evidence reopens a row, move it back to
 verdict in place, so that the record of why it was rejected is kept. The
 answered questions are in [`re-settled-threads.md`](re-settled-threads.md).
 
-Two causes account for many of the entries. **VA aliasing**: a virtual address
-(VA) alone does not identify a function, because the overlay code images the
-game loads at runtime share RAM windows, so slot-A and slot-B overlays host
-different code at the same VA and a dump labelled by address can be a different
-function entirely. **Ghidra's collapsed switch**: a jump table's arms can render
-as bare `break`s or as fake `FUN_x` calls, which suggests opcode behaviour that
-the raw table does not have.
+Two causes account for many of the entries. **VA aliasing**: a virtual address (VA) alone does not
+identify a function, because the overlay code images the game loads at runtime share RAM windows.
+Different overlays have different code at the same VA, so a dump labelled by address can be a
+different function. **Ghidra's collapsed switch**: a jump table's cases can appear as bare `break`s
+or as fake `FUN_x` calls, which suggests opcode behaviour that the raw table does not have.
 
 This page is the index. The readings are on one page per area under
 [`re-do-not-re-walk/`](re-do-not-re-walk/battle.md):
@@ -34,16 +32,16 @@ This page is the index. The readings are on one page per area under
 | [Battle / arts / level-up](#battle--arts--level-up) | [`battle-casts.md`](re-do-not-re-walk/battle-casts.md), [`battle-presentation.md`](re-do-not-re-walk/battle-presentation.md), [`battle.md`](re-do-not-re-walk/battle.md) | Battle load, the action state machine, damage, the HUD, Muscle Dome, boss softlocks. |
 | [Audio / sound driver](#audio--sound-driver) | [`audio.md`](re-do-not-re-walk/audio.md) | Sound driver, SPU transfers, audio-level globals. |
 | [Title / boot / overlays](#title--boot--overlays) | [`title-boot-overlays.md`](re-do-not-re-walk/title-boot-overlays.md) | Boot order, the title screen and overlay identity. |
-| [Containers / placeholder slots](#containers--placeholder-slots) | [`containers.md`](re-do-not-re-walk/containers.md) | PROT entries, placeholder slots and stream layouts - most of them caused by an entry size that read past the end. |
+| [Containers / placeholder slots](#containers--placeholder-slots) | [`containers.md`](re-do-not-re-walk/containers.md) | PROT entries, placeholder slots and stream layouts. Most of these errors came from an entry size that read past the end. |
 | [Field / locomotion](#field--locomotion) | [`field-scripts.md`](re-do-not-re-walk/field-scripts.md), [`field.md`](re-do-not-re-walk/field.md) | Field overlay: locomotion, move-VM opcodes, the prologue grade, phantom function entries. |
-| [No overlay function lives below `0x801CE818`](#no-overlay-function-lives-below-0x801ce818) | [`overlay-band.md`](re-do-not-re-walk/overlay-band.md) | Slot A begins at `0x801CE818`; a "function" printed below it belongs to no runtime image. |
+| [No overlay function lives below `0x801CE818`](#no-overlay-function-lives-below-0x801ce818) | [`overlay-band.md`](re-do-not-re-walk/overlay-band.md) | Slot A begins at `0x801CE818`; a "function" printed below it is not in any runtime image. |
 | [Menus / UI](#menus--ui) | [`menus-ui.md`](re-do-not-re-walk/menus-ui.md) | The pause menu and the window-widget interpreter. |
-| [Rendering / camera](#rendering--camera) | [`rendering-camera.md`](re-do-not-re-walk/rendering-camera.md) | Readings about the draw path - including a defect that was produced by the tool measuring it. |
+| [Rendering / camera](#rendering--camera) | [`rendering-camera.md`](re-do-not-re-walk/rendering-camera.md) | Readings about how the game draws, including a defect that the measuring tool caused. |
 | [Measurement readings](#measurement-readings) | [`measurement.md`](re-do-not-re-walk/measurement.md) | Claims about the project's own instruments. In several, the count was right and the explanation for it was wrong. |
 
-The sections below list each area's detailed write-ups. The anchors on this page are the ones those
-write-ups had when the register was a single page, so an older link to `re-do-not-re-walk.md#<reading>`
-lands on the row that links to the write-up's current home.
+The sections below list each area's detailed write-ups. The anchors on this page let an older link
+of the form `re-do-not-re-walk.md#<reading>` reach the row that links to the write-up's current
+page.
 
 ## World map / kingdom bundles
 
@@ -202,7 +200,7 @@ Readings: [`measurement.md`](re-do-not-re-walk/measurement.md).
 
 ## Related pages
 
-- [`open-rev-eng-threads.md`](open-rev-eng-threads.md) - the live hunts.
+- [`open-rev-eng-threads.md`](open-rev-eng-threads.md) - the open questions.
 - [`re-settled-threads.md`](re-settled-threads.md) - the answered questions, each with an evidence grade.
 - [`docs/tooling/ghidra.md` § decompiler artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims) - the seven C-rendering artifacts that produced several of the readings above.
-- [`docs/tooling/call-target-integrity.md`](../tooling/call-target-integrity.md) - why a decoded `jal` target is a property of the bytes, not the load base.
+- [`docs/tooling/call-target-integrity.md`](../tooling/call-target-integrity.md) - why a decoded `jal` target depends on the bytes and not on the load base.
