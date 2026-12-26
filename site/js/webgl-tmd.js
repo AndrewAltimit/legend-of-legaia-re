@@ -516,23 +516,16 @@ class TmdRenderer {
    * compile at a program's first draw, not at its link, and a frame that then
    * asks the context anything waits for that on the main thread. */
   startFirstDraw() {
-    const gl = this.gl, p = this.program;
-    const INT = [gl.INT, gl.INT_VEC2, gl.INT_VEC3, gl.INT_VEC4];
-    const UINT = [gl.UNSIGNED_INT, gl.UNSIGNED_INT_VEC2, gl.UNSIGNED_INT_VEC3, gl.UNSIGNED_INT_VEC4];
-    gl.useProgram(p);
-    gl.bindVertexArray(null);
-    /* An unbound integer attribute needs an integer value to draw at all;
-     * each is put back as it was. */
-    const were = [];
-    for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES) - 1; i >= 0; i--) {
-      const { name, type } = gl.getActiveAttrib(p, i);
-      const loc = gl.getAttribLocation(p, name);
-      if (loc < 0 || !(INT.includes(type) || UINT.includes(type))) continue;
-      const was = gl.getVertexAttrib(loc, gl.CURRENT_VERTEX_ATTRIB);
-      if (was instanceof Float32Array) were.push([loc, was]);
-      if (INT.includes(type)) gl.vertexAttribI4i(loc, 0, 0, 0, 0);
-      else gl.vertexAttribI4ui(loc, 0, 0, 0, 0);
-    }
+    const gl = this.gl;
+    gl.useProgram(this.program);
+    /* The inputs a scene mesh draws with (`_sceneVao`): a driver may compile
+     * again for a set of arrays it has not drawn before. */
+    const vao = this._sceneVao();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.attribDefaults.buf);
+    this._streamAttrib(this.locPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     /* And into the ambient-occlusion pre-pass's kind of target
      * (webgl-ssao.js), which a driver compiles for on its own. */
@@ -553,7 +546,8 @@ class TmdRenderer {
       gl.deleteRenderbuffer(depth);
       gl.deleteTexture(tex);
     }
-    for (const [loc, was] of were) gl.vertexAttrib4fv(loc, was);
+    gl.bindVertexArray(null);
+    gl.deleteVertexArray(vao);
     return gpuSettled(gl);
   }
 
@@ -846,6 +840,7 @@ class TmdRenderer {
         .map(n => gl.getAttribLocation(this.program, n));
       this.locInstM = this.locInstanced && locs.every(l => l >= 0) ? locs : null;
     }
+    this._initAttribDefaults();
     /* An instanced run's whole-register matrices under the GTE draw camera
      * (`u_gte_inst`, RGBA32F, five texels a row, one row per instance). */
     this.locGteInst = gl.getUniformLocation(this.program, 'u_gte_inst');
@@ -915,7 +910,7 @@ class TmdRenderer {
      * position buffer afterwards (MeshView only re-uploads on frame change). */
     this.ghostTrail = null;
 
-    this.vao    = gl.createVertexArray();
+    this.vao    = this._sceneVao();
     this.posBuf = gl.createBuffer();
     this.ctBuf  = gl.createBuffer();
     this.flatBuf = gl.createBuffer();
@@ -1179,15 +1174,11 @@ class TmdRenderer {
         if (!this.groundRefBuf) this.groundRefBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, this.groundRefBuf);
         gl.bufferData(gl.ARRAY_BUFFER, groundRefs, gl.DYNAMIC_DRAW);
-        gl.enableVertexAttribArray(locXz);
-        gl.vertexAttribPointer(locXz, 4, gl.FLOAT, false, 32, 0);
-        gl.enableVertexAttribArray(locY);
-        gl.vertexAttribPointer(locY, 4, gl.FLOAT, false, 32, 16);
+        this._streamAttrib(locXz, 4, gl.FLOAT, false, 32, 0);
+        this._streamAttrib(locY, 4, gl.FLOAT, false, 32, 16);
       } else {
-        gl.disableVertexAttribArray(locXz);
-        gl.disableVertexAttribArray(locY);
-        gl.vertexAttrib4f(locXz, 0, 0, 0, 0);
-        gl.vertexAttrib4f(locY, 0, 0, 0, 0);
+        this._defaultAttrib(locXz);
+        this._defaultAttrib(locY);
       }
     }
 
@@ -1207,11 +1198,9 @@ class TmdRenderer {
     if (this.useFlatColors) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.flatBuf);
       gl.bufferData(gl.ARRAY_BUFFER, flatRgba, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(this.locFlatRgba);
-      gl.vertexAttribPointer(this.locFlatRgba, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-    } else if (this.locFlatRgba >= 0) {
-      gl.disableVertexAttribArray(this.locFlatRgba);
-      this._setNeutralPacketColor();
+      this._streamAttrib(this.locFlatRgba, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    } else {
+      this._defaultAttrib(this.locFlatRgba);
     }
 
     /* The original index range, then the per-ABR-mode semi tail the

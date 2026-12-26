@@ -4,7 +4,7 @@
 //
 //   scripts/ci/start-stall-web.mjs [--site site] [--gl swiftshader|egl] [--cpu-throttle n]
 //       [--title-wait ms] [--rules-wait ms] [--cache dir] [--no-prepare]
-//       [--gpu-delay ms] [--json out.json] [--check]
+//       [--gpu-delay ms] [--sync-draws] [--json out.json] [--check]
 //
 // Drives the page as a player's browser runs it (`navigator.webdriver` reads false, so the
 // loading window and the screen gate are on) from a disc on, with LEGAIA_DISC_BIN, on a new
@@ -17,6 +17,10 @@
 // plays it, in 10 ms steps. `--gpu-delay` makes the WebGL context's creation and each of the
 // scene programs take that much longer inside the GPU process's reply, which is what a slow
 // shader compiler does to the page; headless Linux has a fast one.
+//
+// `--sync-draws` asks the context for its error after every draw, so a wait for the GPU process
+// is charged to the draw that caused it, with the programs and target it drew with, and not to
+// the next call that asks anything. It slows the page: read the calls, not the frames.
 //
 // `--cache` keeps the driver's shader cache there: a second run on it is a second visit.
 // `--no-prepare` unticks "Prepare graphics before the title".
@@ -40,13 +44,14 @@ const site = path.resolve(arg('site', path.join(REPO, 'site')));
 const TITLE_WAIT = +arg('title-wait', 1500);
 const RULES_WAIT = +arg('rules-wait', 6000);
 const GPU_DELAY = +arg('gpu-delay', 0);
+const SYNC_DRAWS = !!arg('sync-draws', false);
 
 /* The longest a screen that takes presses may stand still, and the longest hole in the music. */
 const MAX_GAP_MS = 150;
 const MAX_HOLE_MS = 60;
 
 /* Runs in the page ahead of its scripts. */
-function instrument(gpuDelay) {
+function instrument([gpuDelay, syncDraws]) {
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
   const S = window.__stall = { frames: [], calls: [], tasks: [], keys: [], pictures: [], sound: [], marks: [] };
   const now = () => performance.now();
@@ -68,6 +73,24 @@ function instrument(gpuDelay) {
   for (const k of Object.getOwnPropertyNames(GL)) {
     const d = Object.getOwnPropertyDescriptor(GL, k);
     if (d && typeof d.value === 'function') time(GL, k, 'gl.' + k);
+  }
+  if (syncDraws) {
+    const ids = new WeakMap();
+    let n = 0;
+    const id = (o) => { if (!o) return 'none'; if (!ids.has(o)) ids.set(o, ++n); return ids.get(o); };
+    for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+      const was = GL[k];
+      GL[k] = function (...a) {
+        const t = now();
+        was.apply(this, a);
+        this.getError();
+        const d = now() - t;
+        if (d > 30) {
+          const at = new Error().stack.split('\n').slice(2, 6).map((l) => (/at (\S+)/.exec(l) || [])[1]).join('<');
+          S.calls.push([t, d, `draw ${k} program ${id(this.getParameter(this.CURRENT_PROGRAM))} target ${id(this.getParameter(this.FRAMEBUFFER_BINDING))} blend ${this.isEnabled(this.BLEND)} cull ${this.isEnabled(this.CULL_FACE)} ${at}`]);
+        }
+      };
+    }
   }
   let contexts = 0;
   time(HTMLCanvasElement.prototype, 'getContext', 'getContext', (a) => {
@@ -154,7 +177,7 @@ export async function run() {
   try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
     page.on('pageerror', (e) => say(`page error: ${e.message}`));
-    await page.addInitScript(instrument, GPU_DELAY);
+    await page.addInitScript(instrument, [GPU_DELAY, SYNC_DRAWS]);
     if (arg('no-prepare', false)) await page.addInitScript(() => { try { localStorage.setItem('legaia-play-prewarm-title', '0'); } catch (_) {} });
     await page.goto(`http://127.0.0.1:${srv.port}/play.html`);
     if (arg('cpu-throttle', 0)) {

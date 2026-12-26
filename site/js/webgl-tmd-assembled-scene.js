@@ -258,7 +258,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let m = this.sceneMeshes.get(meshId);
     if (!m) {
       m = {
-        vao: gl.createVertexArray(),
+        vao: this._sceneVao(),
         posBuf: gl.createBuffer(),
         ctBuf:  gl.createBuffer(),
         flatBuf: null,
@@ -293,12 +293,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (!m.flatBuf) m.flatBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, m.flatBuf);
       gl.bufferData(gl.ARRAY_BUFFER, flatRgba, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(this.locFlatRgba);
-      gl.vertexAttribPointer(this.locFlatRgba, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-    } else if (this.locFlatRgba >= 0) {
-      /* Attribute enables are VAO state: leave it disabled in this VAO so
-       * draws read the context-global neutral-modulation constant. */
-      gl.disableVertexAttribArray(this.locFlatRgba);
+      this._streamAttrib(this.locFlatRgba, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    } else {
+      this._defaultAttrib(this.locFlatRgba);
     }
 
     /* Semi-transparent (ABE) prims: append the per-ABR-mode blend tail. The
@@ -965,7 +962,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let g = this.ground;
     if (!g) {
       g = {
-        vao: gl.createVertexArray(),
+        vao: this._sceneVao(),
         posBuf: gl.createBuffer(),
         ctBuf:  gl.createBuffer(),
         refBuf: gl.createBuffer(),
@@ -994,13 +991,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (haveRefs) {
       gl.bindBuffer(gl.ARRAY_BUFFER, g.refBuf);
       gl.bufferData(gl.ARRAY_BUFFER, flatRefs, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(this.locGroundRefXz);
-      gl.vertexAttribPointer(this.locGroundRefXz, 4, gl.FLOAT, false, 32, 0);
-      gl.enableVertexAttribArray(this.locGroundRefY);
-      gl.vertexAttribPointer(this.locGroundRefY, 4, gl.FLOAT, false, 32, 16);
+      this._streamAttrib(this.locGroundRefXz, 4, gl.FLOAT, false, 32, 0);
+      this._streamAttrib(this.locGroundRefY, 4, gl.FLOAT, false, 32, 16);
     } else {
-      if (this.locGroundRefXz >= 0) gl.disableVertexAttribArray(this.locGroundRefXz);
-      if (this.locGroundRefY >= 0) gl.disableVertexAttribArray(this.locGroundRefY);
+      this._defaultAttrib(this.locGroundRefXz);
+      this._defaultAttrib(this.locGroundRefY);
     }
 
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idxBuf);
@@ -1268,15 +1263,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (this.locFlipY) gl.uniform1i(this.locFlipY, 0);
     };
     let flipped = flipBegin();
-    /* A mesh with no ground cells leaves a_ground_ref_xz / _y disabled and the
-     * vertex stage reads the generic value, whose GL default is (0, 0, 0, 1),
-     * not the zeros engine-render's flat_a / flat_b carry on every mesh. The
-     * shader's "not a ground cell" test is `a_ground_ref_xz == vec4(0.0)`, so
-     * under the default no mesh took its link depth (primMeanW) and PSX mode's
-     * per-primitive sort was inert on the page. Generic values are context
-     * state, not VAO state: stage the zeros every frame. */
-    if (this.locGroundRefXz >= 0) gl.vertexAttrib4f(this.locGroundRefXz, 0, 0, 0, 0);
-    if (this.locGroundRefY >= 0) gl.vertexAttrib4f(this.locGroundRefY, 0, 0, 0, 0);
     gl.uniformMatrix4fv(this.locMvp, false, vp);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* Assembled VPs add the retail screen-X mirror on top of the per-model
@@ -1333,10 +1319,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.uniform1i(this.locSemiPass, 0);
     /* Untextured-fill branch: off for the ground pass; re-enabled per placed
      * mesh below when it carries an untextured vertex-colour half (the
-     * viewer full-map path). The context-global constant keeps disabled
-     * a_flat_rgba attributes reading as "textured, neutral modulation". */
+     * viewer full-map path). A mesh with no colour stream reads "textured,
+     * neutral modulation" (`_initAttribDefaults`). */
     gl.uniform1i(this.locUseFlatColors, 0);
-    this._setNeutralPacketColor();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.uniform1i(this.locVram, 0);

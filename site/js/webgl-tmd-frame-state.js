@@ -281,7 +281,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     m.hasPrimRefs = !!refs;
     if (!refs) {
-      for (const l of locs) if (l >= 0) gl.disableVertexAttribArray(l);
+      for (const l of locs) this._defaultAttrib(l);
       m.primRefLen = 0;
       return;
     }
@@ -298,9 +298,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const sizes = [4, 3, 3, 3];
     const offs = [0, 16, 28, 40];
     for (let k = 0; k < 4; k++) {
-      if (locs[k] < 0) continue;
-      gl.enableVertexAttribArray(locs[k]);
-      gl.vertexAttribPointer(locs[k], sizes[k], gl.FLOAT, false, 52, offs[k]);
+      this._streamAttrib(locs[k], sizes[k], gl.FLOAT, false, 52, offs[k]);
     }
   }
 
@@ -610,7 +608,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * mesh, the ground, or the single-mesh record; it carries `vao`,
    * `cpuPositions`, `cpuIndices`, `cpuFlat` and `normalsDirty`. A record with no CPU
    * copy (the ground: native leaves its normals at the zero sentinel too)
-   * keeps the attribute unbound and lights off the facet normal. */
+   * keeps the input at its default and lights off the facet normal. */
   _ensureNormals(rec) {
     if (!this.dynLighting || this.locNormal < 0 || !rec) return;
     if (!rec.normalsDirty && rec.normBuf) return;
@@ -631,26 +629,76 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.bindVertexArray(rec.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, rec.normBuf);
     gl.bufferData(gl.ARRAY_BUFFER, normals, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(this.locNormal);
-    gl.vertexAttribPointer(this.locNormal, 3, gl.FLOAT, false, 0, 0);
+    this._streamAttrib(this.locNormal, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
     rec.normalsDirty = false;
   }
 
-  /* Set the context-global `a_flat_rgba` constant that a draw with no bound
-   * colour stream reads.
+  /* What an input of the scene program reads on a mesh that has no stream for
+   * it, one vec4 each in a buffer the arrays point at (`_defaultAttrib`).
    *
-   * It must be the PSX **neutral modulation word** 0x80 (128/255), not white:
-   * the fragment shader's textured path is `texel * colour * 255/128`, so a
-   * white constant would brighten every un-coloured draw by ~2x. Alpha 1.0
-   * marks the vertex textured, which is the only sane reading when no stream
-   * says otherwise. Generic vertex-attribute values are context state rather
-   * than VAO state, so one call covers every VAO that leaves the attribute
-   * disabled. */
-  _setNeutralPacketColor() {
-    if (this.locFlatRgba < 0) return;
+   * An array and not the context's constant for a disabled one: a driver may
+   * compile the program again for each set of enabled arrays it first draws
+   * with, and at this program's size that is a second or more, in the middle
+   * of a game when a mesh of a new kind comes up. With every input an array on
+   * every mesh there is one set.
+   *
+   * - `a_flat_rgba`: the PSX neutral modulation word 0x80 (128/255), not
+   *   white. The textured path is `texel * colour * 255/128`, so white would
+   *   brighten every un-coloured draw about twice. Alpha 1 marks the vertex
+   *   textured.
+   * - `a_prim_c0.w` 1: no corner record.
+   * - The ground references are zeros, "not a ground cell", as engine-render's
+   *   flat_a / flat_b are on every other mesh; the normal's zeros mean "use
+   *   the facet normal". */
+  _initAttribDefaults() {
+    const gl = this.gl;
     const n = 128 / 255;
-    this.gl.vertexAttrib4f(this.locFlatRgba, n, n, n, 1.0);
+    const rows = [
+      [this.locFlatRgba, n, n, n, 1],
+      [this.locGroundRefXz, 0, 0, 0, 0], [this.locGroundRefY, 0, 0, 0, 0],
+      [this.locNormal, 0, 0, 0, 0],
+      ...this.locPrimC.map((l, k) => [l, 0, 0, 0, k === 0 ? 1 : 0]),
+      ...(this.locInstM || []).map((l) => [l, 0, 0, 0, 0]),
+    ].filter(([l]) => l >= 0);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rows.flatMap((r) => r.slice(1))), gl.STATIC_DRAW);
+    this.attribDefaults = { buf, at: new Map(rows.map(([l], i) => [l, i * 16])) };
+  }
+
+  /* Point input `loc` of the bound vertex array at its default. The divisor is
+   * past any instance count, so every vertex of every instance reads the one
+   * element. */
+  _defaultAttrib(loc) {
+    const at = this.attribDefaults.at.get(loc);
+    if (at === undefined) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.attribDefaults.buf);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, at);
+    gl.vertexAttribDivisor(loc, 0x7FFFFFFF);
+  }
+
+  /* Point input `loc` of the bound vertex array at a per-vertex stream in the
+   * bound ARRAY_BUFFER. */
+  _streamAttrib(loc, size, type, normalized, stride, offset) {
+    if (loc < 0) return;
+    const gl = this.gl;
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, type, normalized, stride, offset);
+    gl.vertexAttribDivisor(loc, 0);
+  }
+
+  /* A vertex array for the scene program, every input that a mesh may leave
+   * out at its default. */
+  _sceneVao() {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    for (const loc of this.attribDefaults.at.keys()) this._defaultAttrib(loc);
+    gl.bindVertexArray(null);
+    return vao;
   }
 
   /* Stage the grade + cue uniforms on the currently-bound main program. */
