@@ -1,6 +1,6 @@
 # Per-actor motion VMs
 
-How field actors move on their own. **Two** small bytecode VMs run under the
+This page describes how field actors move on their own. **Two** small bytecode VMs run under the
 per-actor field tick `FUN_8003BC08`, both in `SCUS_942.54`:
 
 - the **pursue / patrol / face-target VM** `FUN_8003774C` - NPC walks along a
@@ -38,20 +38,19 @@ flowchart TD
     V2 --> NEXT
 ```
 
-The diagram is the orientation; [the driver section](#the-driver-fun_8003bc08)
-has the exact gates.
+The diagram is a simplified view; [the driver section](#the-driver-fun_8003bc08) has the exact conditions.
 
 Three things that catch people out:
 
 - **Talking to an NPC does not turn it through this VM.** That write is a
   single `sh` in the dialog state machine `FUN_80039B7C` - see
   [Talk-time facing is not this VM](#talk-time-facing-is-not-this-vm).
-- **The scripted VM has a static decoder beside its interpreter.** Because its
+- **The scripted VM also has a static decoder.** Because its
   bytecode is MAN tail-section data, the same bytes can be decoded without
   running them:
   [`man_field_scripts::npc_motion`](../../crates/engine-field/src/man_field_scripts/npc_motion.rs)
-  answers which stream binds to which placement, at what wander pace, with
-  what default-move harvest. The scene loader uses it to seed the channels the
+  reports which stream binds to which placement, its wander pace and its default moves.
+  The scene loader uses it to seed the channels the
   interpreter then ticks. It is not a second port.
 - **These are not the [actor VM](actor-vm.md), the [move VM](move-vm.md) or
   the [field VM](script-vm.md).** See
@@ -60,31 +59,31 @@ Three things that catch people out:
 
 ## The driver: `FUN_8003BC08`
 
-The per-actor tick that gates and dispatches both VMs is itself two
-independently-gated halves (see `ghidra/scripts/funcs/8003bc08.txt`; ported
+The per-actor tick that dispatches both VMs has two halves, each with its own
+conditions (see `ghidra/scripts/funcs/8003bc08.txt`; ported
 as `field_actor_plan` in
 [`legaia_engine_motion_vm::motion_vm`](../../crates/engine-motion-vm/src/motion_vm.rs)).
 
 **Height arm** - runs only when the actor is live (`+0x5C >= 0`, which also
 gates the `FUN_801D79E8` pre-update) and not culled (`+0x10 & 2` clear).
-It picks one law for the actor's **Y position** `+0x16` from the flag word
+It picks one rule for the actor's **Y position** `+0x16` from the flag word
 `+0x10`: bit `0x20000000` writes `-(+0x8E)` outright and skips the rest; else
-if neither a target bit (`0x20200`) nor the ambient enable `_DAT_8007B6A8` is
-set, `+0x16` holds; else bit `0x2000` selects a per-tick clamped step toward
+if neither a target bit (`0x20200`) nor the ambient enable `_DAT_8007B6A8` is set,
+`+0x16` keeps its value; else bit `0x2000` selects a per-tick clamped step toward
 the sampled ground height (`rate = _DAT_1F800393 * 6`, the frame-step scalar
 read at `0x8003BCAC` - `rotate_toward_clamped`, a raw signed-difference clamp
 distinct from the frame-budget ramp `rotate_step`), and its absence snaps
 straight to that sample (`FUN_80019278`).
 
-Bit `1` is not a freeze an actor sets on itself. The pre-update
+Bit `1` is a visibility cull, not a freeze that an actor sets on itself. The pre-update
 `FUN_801D79E8` (PROT 0897) rewrites it on every call: unless
 `_DAT_8007BAF4` forces every actor visible, it tests the actor's tile
 against the region box `0x1F800384..0x1F800387` and against the camera's
 visible tile window `0x1F8003E8..0x1F8003EB` widened by the actor's
 `+0x58` radius, sets bit `1` outside (`0x801D7B08..0x801D7B18`) and clears
 it inside (`0x801D7B1C..0x801D7B30`), then snaps `+0x16` to the floor when
-`+0x52 & 0x40`. It is a visibility cull, and it runs before the arm reads
-the word, so an off-window actor holds its Y. A write-watch over the
+`+0x52 & 0x40`. The test runs before the arm reads the word, so an actor outside the
+window keeps its Y. A write-watch over the
 `town01` actor pool sees both stores fire for every placement, through
 both of the routine's callers (`FUN_8003BC08` and the field VM).
 
@@ -106,24 +105,24 @@ The engine culls its placement NPCs with that kernel in
 `World::tick_field_npc_heights`, against the focus, region box and window
 the follow camera publishes each frame (`Camera::route_camera_events` ->
 `FieldNpcState::cull_view`, both play hosts): a culled glider keeps its Y.
-The engine still draws the whole scene, so the hold shows only on a glider
+The engine still draws the whole scene, so this is visible only on a gliding actor that
 the player walks back into view of.
 
 The bit is also a **draw** gate. The actor draw walk `FUN_8001ADA4` skips
 any actor whose `+0x10 & 0xA` is set (`andi v0,v0,0xa` / `bne` at
-`0x8001AE54..0x8001AE58`), and every `.MAP` placed object is an actor on
-this tick, carrying its record's `+0x1E` byte as `+0x58` (`FUN_80020F88`,
+`0x8001AE54..0x8001AE58`), and every `.MAP` placed object is an actor on this tick,
+with its record's `+0x1E` byte as `+0x58` (`FUN_80020F88`,
 `0x80020FC0..0x80020FC8`). Fed each capture's focus, box and window, the
 kernel reproduces bit `1` for all 84 placed-object actors of both
 `rikuroa` Caruban captures and all 83 of `rim_elm_queen_bee_battle`. So
 under retail's visible-tile crop both hosts skip a culled placed object
 through `field_view_window::placed_actor_visible` (the native placed,
 colour and posed-prop passes; the play page's `field_placement_culled`
-mask): the moss spires on the slopes below the `rikuroa` summit, which the
-port drew floating over the mist, are culled there. The crop runs under a
+mask): the moss spires on the slopes below the `rikuroa` summit, which would otherwise
+float over the mist, are culled there. The crop runs under a
 cutscene shot too - a staging record sets the window for its shot with op
 `0x46` (`town0c` `P1[21]`'s `46 24 FD EC 18 03` before the Queen Bee shot,
-the window that capture holds) - and the published view is taken after the
+the window in that capture) - and the published view is taken after the
 frame's op-`0x46` events land, since retail's op writes the scratchpad
 outright.
 
@@ -131,34 +130,33 @@ Every partition-1 placement passes the `0x20200` test on its own class bit
 `0x20000` (the seater `FUN_8003A1E4` ORs it in at `0x8003A3A4..0x8003A3B4`),
 so retail rewrites every visible placement's Y on every actor tick.
 
-This arm was documented as a **facing** arm, and it is not one.
+This arm sets the height, not the **facing**.
 `FUN_80019278` is the bilinear ground-height sampler - it reads `+0x14` /
 `+0x18` as X / Z, shifts each right by six to index the `.MAP` `+0x4000`
 collision grid, looks four corner nibbles up in the sixteen-rung scratchpad
 ramp at `0x1F80035C` and averages them (`0x800193DC..0x80019438`) - so what
 lands in `+0x16` is a floor elevation, and `+0x16` between the two horizontal
-axes is Y. Every other page here already reads it that way
-([`field-map.md`](../formats/field-map.md),
-[`field-locomotion.md`](field-locomotion.md)); this section was the outlier,
-and the port's `FieldActorFacing` enum inherited the error before it was
-renamed `FieldActorHeight`. The section below settles it from the other side
-too: every heading write in this VM lands at `+0x26`, not `+0x16`.
+axes is Y. [`field-map.md`](../formats/field-map.md) and
+[`field-locomotion.md`](field-locomotion.md) read it the same way, and the port's enum
+is `FieldActorHeight`, not `FieldActorFacing`. The section below confirms it: every
+heading write in this VM
+lands at `+0x26`, not `+0x16`.
 
-For the player, the three arms line up one-to-one with what the engine runs:
+For the player, each of the three arms has a counterpart in the engine:
 the `0x20000000` override is `World::locomotion.eased_mirror_y` (an eased
 move publishes `-Y` into `+0x8E` and the arm writes it back), the snap is
 `World::locomotion.follow_terrain_height`, and the clamped step is
 `World::locomotion.vertical_settle`. For a placement NPC the snap is
 `World::field_npc_render_y`, which samples the floor under the NPC each time
 a host places it, and the glide is `World::tick_field_npc_heights`, which
-steps `rotate_toward_clamped` per actor tick for a slot whose flag word
-carries `0x2000` - on the disc that is almost only a partition-2 cutscene's
+steps `rotate_toward_clamped` per actor tick for a slot whose flag word has `0x2000`
+set - on the disc that is almost only a partition-2 cutscene's
 cross-context `0x31` poke. The engine runs that pass over **every**
 placement context, not only the ones it tracks a live position for (the
 talk NPCs and whatever a script has moved): `rayman`'s plank bridges
-(`P1[70..=83]`, `31 1D` + `4C 42 40 01`) never move, and outside the pass
-they fell to the floor sample 64 units above the ledges they span instead of
-the `-320` their prologue holds. At `-320` a plank's top is flush with the
+(`P1[70..=83]`, `31 1D` + `4C 42 40 01`) never move, and without the pass they would
+take the floor sample, 64 units above the ledges they span, instead of the `-320` that
+their prologue sets. At `-320` a plank's top is flush with the
 ledges: its mesh spans local `Y -64..=64` (or `-64..=96`), the same bounds as the
 plank meshes resident in a retail `rayman` state, so the top lies on the `-384`
 floor the ledges and the bridge row sample. The collapse beat (`P2[7]`) then tweens their `+0x8E`
@@ -170,30 +168,29 @@ camera view the hosts publish, so an off-window glider keeps the Y it had, and
 under the visible-tile crop both hosts skip the culled NPC's draw
 ([renderer](renderer.md)).
 
-**Dispatch arm** - skipped whole when the global suppress bit
-`_DAT_1F800394 & 0x400` is set. Otherwise four routines fire on their own
-guards: `FUN_80039B7C` (`+0x10 & 0x100` and path target `+0x90` present),
+**Dispatch arm** - skipped entirely when the global suppress bit
+`_DAT_1F800394 & 0x400` is set. Otherwise four routines run, each under its own
+condition: `FUN_80039B7C` (`+0x10 & 0x100` and path target `+0x90` present),
 the pursue VM `FUN_8003774C` (`+0x10 & 0x400`), the scripted VM
 `FUN_80038158` (the scene record's bracket guard `*(u16 *)(_DAT_801C6EA4 + 8)`
 clear, bytecode `+0x80` present, `+0x10 & 8` clear), and the animation clip driver `FUN_800204F8`
 (`+0x5C > 0` or `+0x10 & 0x1000`).
 
-The `+8` word is not a dialogue or modal-window flag, although it was first read as
-one. Its writers are two brackets that set it to `1` before a call and
+The `+8` word is not a dialogue or modal-window flag. Its writers are two brackets that
+set it to `1` before a call and
 clear it after: the scene-init bind sweep `FUN_8003AEB0` (`0x8003B73C` /
 `0x8003B928`) and the field VM around its script-context spawn calls
 (`0x801E2820` / `0x801E282C` around `FUN_8003CF7C`, `0x801E2BBC` /
-`0x801E2BD8` around `FUN_8003A1E4`, PROT 0897). None is held across a frame,
+`0x801E2BD8` around `FUN_8003A1E4`, PROT 0897). Neither lasts past the end of a frame,
 so between frames the scripted VM's gate is open; the engine's ambient tick
-runs every actor game tick with no dialogue gate, which is the same answer.
+runs every actor game tick with no dialogue gate, which has the same result.
 
 ### The cutscene event-script arm - `FUN_80039B7C`
 
 The driver's first dispatch (fired on `+0x10 & 0x100` with a script pointer at
-`+0x90`) is not a motion VM at all - it is a **per-actor pump that steps a
-field/event-VM script in lock-step with a global cutscene phase**
-(`_DAT_801F2734`), so a scripted actor's choreography advances one authored
-beat per phase tick rather than freely (see
+`+0x90`) is not a motion VM. It is a **per-actor routine that steps a field/event-VM
+script in step with a global cutscene phase** (`_DAT_801F2734`), so a scripted actor's
+choreography advances one authored step per phase tick (see
 `ghidra/scripts/funcs/80039b7c.txt`). The script bytes live at
 `*(actor+0x90) + *(actor+0x9E)` - the same `0x21`-terminated event-script
 format the field VM `FUN_801DE840` reads - and the arm is a three-state machine
@@ -207,8 +204,8 @@ on `actor+0x9E` (PC) / `actor+0x9C` (state):
 
 `FUN_80038050` is the arm's **structural-op advance helper**
 (`ghidra/scripts/funcs/80038050.txt`): given the op at `script + +0x9E`, it
-consumes the event-script's non-yielding structural ops and reports whether the
-pump should keep stepping (`1`) or stop (`0`). It knows `0x21` (terminator, stop),
+consumes the event-script's non-yielding structural ops and reports whether the routine
+should keep stepping (`1`) or stop (`0`). It knows `0x21` (terminator, stop),
 `0x24`/`0x25`/`0x48` (advance one byte, keep going), `0x27..0x2A` (multi-way jump -
 indexes the branch offset by the live modal-window depth `_DAT_801C6EA4+0xC`), and
 `0x4C` (byte-1 `0xFF` = +2, `0xFE` = +3 and latches `_DAT_801F273C`). Every other
@@ -245,14 +242,14 @@ Dispatch is a 22-entry jump table at `0x80010EE0` indexed by `(op & 0x7F) -
 | 0x4C | 0x80037DE0 | FaceTarget       | yaw ramps to the target's live bearing over a frame budget; sub-mode bytes `0x85` / `0x8E` / `0x8F` are the three retail accepts, and `0x8F` alone forces the decreasing direction instead of the shortest arc |
 |      | 0x80037FEC | (default arm)    | terminate with `Done`                    |
 
-The return value carries the outcome: the yield arm at `0x80037FF0` returns
+The return value gives the outcome: the yield arm at `0x80037FF0` returns
 `0` (leg still running), the default arm at `0x80037FEC` increments the flag
 first and returns `1`, clearing the actor's HALT bit `0x400` and zeroing the
 `+0x54` progress cursor on the way out.
 
 ## The compass walk (`0x37` / `0x41`)
 
-Both opcodes land on one case body, `0x8003789C..0x800379F8` in `FUN_8003774C` (see `ghidra/scripts/funcs/8003774c.txt`); the only difference between them is the rate picked at `0x80037904` - `0x80` for `0x37`, `0x40` for anything else. They move the actor along a compass direction on the X/Z plane; neither touches Y, and neither is a single-axis translate (an earlier reading named them `TranslateY` / `TranslateX`, which the arm's own axis table contradicts).
+Both opcodes land on one case body, `0x8003789C..0x800379F8` in `FUN_8003774C` (see `ghidra/scripts/funcs/8003774c.txt`); the only difference between them is the rate picked at `0x80037904` - `0x80` for `0x37`, `0x40` for anything else. They move the actor along a compass direction on the X/Z plane; neither touches Y, and neither is a single-axis translate (the arm's own axis table rules out the names `TranslateY` / `TranslateX`).
 
 | operand bits | meaning |
 |---|---|
@@ -262,13 +259,12 @@ Both opcodes land on one case body, `0x8003789C..0x800379F8` in `FUN_8003774C` (
 
 Each tick the arm spends `DAT_1F800393` progress units (clamped to what is left of the budget) and moves `rate * spent / (4 << sel)` along each axis bit set in the direction byte (X at actor `+0x14`, Z at `+0x18`). Progress accumulates in `+0x54`; the leg finishes when it reaches the budget. `B7 F8 00 81` is therefore one tile along `-Z` over 16 progress units. The port is `motion_vm::CompassWalkFast` / `CompassWalkSlow` with the table as `COMPASS_AXIS_SIGNS`.
 
-A `.MAP` placed object walks the same way. `FUN_8003A55C` runs a bound object's spawn prologue through the field VM at scene load, a `37` there parks the object's own context, and the object actor's tick `FUN_8003BC08` hands the op to this arm until it lands. `conc`'s glass-tube floor disc (`P0[17]`, `.MAP` record 365, cell `(31, 31)`) and its twin `P0[14]` both open `37 02 01`, one tile along `-X`: the `conc_field_card_boot` retail state holds them at `X = 3872` and `11168`, one tile west of their `.MAP` seats, which centres the disc in the tube. The engine arms the leg in its object-prologue pre-run and steps it in the object actor tick (`World::tick_object_actor_heights`); the draw follows through `World::object_draw_displacements`.
+A `.MAP` placed object walks the same way. `FUN_8003A55C` runs a bound object's spawn prologue through the field VM at scene load, a `37` there parks the object's own context, and the object actor's tick `FUN_8003BC08` hands the op to this arm until it lands. `conc`'s glass-tube floor disc (`P0[17]`, `.MAP` record 365, cell `(31, 31)`) and its twin `P0[14]` both open `37 02 01`, one tile along `-X`: in the `conc_field_card_boot` retail state they are at `X = 3872` and `11168`, one tile west of their `.MAP` positions, which centres the disc in the tube. The engine arms the leg in its object-prologue pre-run and steps it in the object actor tick (`World::tick_object_actor_heights`); the draw follows through `World::object_draw_displacements`.
 
 ## How an actor's facing changes
 
-Three opcodes write the actor's 12-bit heading at `+0x26`, under **two
-distinct laws** - the distinction that decides whether a turn is instant or
-animated.
+Three opcodes write the actor's 12-bit heading at `+0x26`, under **two different
+rules**. The rule decides whether a turn is instant or animated.
 
 **Snap - the walk-direction-implied facing.** The tail of the `0x47` case
 (`0x80037D4C..0x80037DDC`) reduces the step to its axis signs, maps them to
@@ -285,12 +281,12 @@ difference, until the two deltas are equal, then goes diagonally
 (`0x80037C4C..0x80037C98`). Any other mode masks the open axes at the full
 step (`and a3,v1,a1` at `0x80037C48`): `3` walks the diagonal from the first
 frame and finishes on the longer axis alone, `1` closes X first, `2` Z first.
-The two laws face opposite ways at the end of an uneven leg: mode `3` lands
-facing along the longer axis, mode `0` on the diagonal. Cutscene walks carry
-`3` (`C7 <id> <tx> <tz> 33`) - `kor5` P2[5] returns its three cast members
+The two modes end an uneven leg with different facings: mode `3` lands
+facing along the longer axis, mode `0` on the diagonal. Cutscene walks use mode `3`
+(`C7 <id> <tx> <tz> 33`) - `kor5` P2[5] returns its three cast members
 to tile column `18` that way, facing `-X`.
 
-**A frame is the frame step's count of steps.** The arm loops
+**Steps per frame.** The arm loops
 `_DAT_1F800393` times (`bgtz v0,0x80037C08` / `addiu s2,s2,-1` at
 `0x80037D44`), each iteration a step of `0x80 / (4 << (mode & 7))` that
 re-reads both deltas, so a frame can close the dominant axis and cut the
@@ -306,22 +302,22 @@ walker, running its next op on the actor at 1227. A compass walk (`0x37` /
 `0x41`) ends inside the landing call instead, which the same capture's
 `C1 F8 ..` legs show. Port:
 `MotionState::walk_iterations`; the differential test `motion_vm` in
-`crates/retail-exec` holds the arm and the other five to the bytes.
+`crates/retail-exec` checks this arm and the other five against the retail code.
 
 Entry `i` is `i * 0x200` in the retail heading space (`0` = -Z), so a walking
-actor's facing is always one of eight compass points and **never an
-in-between angle** - there is no walk-turn interpolation anywhere in retail.
+actor's facing is always one of eight compass points and **never an in-between angle**.
+Retail does not interpolate walk turns anywhere.
 The written heading holds **one value per walk leg**: a frame-exact trace of
 the town01 Mei dinner walk-on (per-frame `+0x26` off the static recomp)
-shows every leg - the straight `-Z` runs and the `+X +Z` diagonal walk-off
-alike - carrying a single heading for its whole run. The tail stores it on every
+shows that every leg, both the straight `-Z` runs and the `+X +Z` diagonal walk-off,
+has a single heading from start to end. The tail stores it on every
 frame the leg runs (`sh v0,0x26(s0)` at `0x80037DDC`, with no compare ahead of
 it), so a heading another writer posed mid-leg lasts one frame. The ops
 index the LUT `& 0xF`, but only the first eight slots are direction entries;
 the upper half is unrelated SCUS data.
 
 **Ramp - the two dedicated rotate ops.** `0x38` and `0x4C` interpolate toward
-a target angle over a frame budget carried in their own operands. Both run the
+a target angle over a frame budget given in their own operands. Both run the
 same arithmetic each tick:
 
 ```text
@@ -336,8 +332,8 @@ else:
 
 `speed` is `_DAT_1F800393`, the per-frame scalar. Because the arc is measured
 from the *live* heading every tick, the step is a linear ease that lands
-exactly on the target, and the terminal frame snaps rather than steps so
-rounding can never leave the actor short. Three properties of that loop are
+exactly on the target, and the terminal frame sets the target exactly, so rounding
+cannot leave the actor short of it. Three properties of that loop are
 runtime-pinned frame-exact (the Mei dinner beat's seven authored `0x38`
 turns, replayed tick-for-tick by the port including the floor-divide
 increment pattern - oracle
@@ -345,21 +341,21 @@ increment pattern - oracle
 `LEGAIA_RECOMP_TRACE_DIR`):
 
 - **The ramp is linear at `arc / budget`** - the per-op turn *rate* is op
-  data, not an engine constant. The authored spectrum in one beat alone
-  spans ~16 to ~85 units/frame (a deliberate slow 32-frame quarter-turn sits
+  data, not an engine constant. The authored rates in that one scene alone span ~16 to
+  ~85 units/frame (a deliberate slow 32-frame quarter-turn sits
   beside 18-frame near-half-turns), so a port that hardcodes one turn speed
   is wrong.
 - **The heading write-back is raw u16 wrapping - never normalised into
-  `0..0xFFF` per tick.** Only the *arc* is measured mod `0x1000`; a
-  decreasing ramp through zero holds `0xFFxx` raw headings frame after
-  frame, and only the terminal snap lands back in range. Renderers consume
-  the angle mod `0x1000`, so the raw hold is invisible on screen, but a port
+  `0..0xFFF` per tick.** Only the *arc* is measured mod `0x1000`; a decreasing ramp
+  through zero has raw headings of `0xFFxx` on every frame, and only the terminal snap
+  brings it back into range. Renderers consume
+  the angle mod `0x1000`, so the raw values are not visible on screen, but a port
   that masks every tick diverges from the traced `+0x26` on any
   wrap-crossing turn.
 - **The `0x38` endpoint is always a compass entry** (the LUT snap); the
   `0x4C` endpoint is the live arctan bearing and is generally NOT
-  compass-aligned - a bearing write lands on values like `1075`, and nothing
-  re-snaps it. (The measured `1075` is the *talk-time* write, which belongs to
+  compass-aligned - a bearing write gives values like `1075`, and nothing rounds them
+  afterwards. (The measured `1075` is the *talk-time* write, which belongs to
   `FUN_80039B7C`; the point about non-compass endpoints holds for both, because
   both call the same bearing resolver.)
 
@@ -374,21 +370,20 @@ The two ops differ only in what they aim at and how they choose a direction:
 Because `0x4C` re-reads the bearing each tick, a FaceTarget leg tracks a
 target that is itself moving.
 
-The `+0x800` on the bearing is the convention shift, not a fudge:
+The `+0x800` on the bearing converts between two conventions:
 `FUN_80019B28` returns `0` = +Z (quadrant-decomposed against the arctangent
 table at `0x8006F4C8`, indexed by `min << 11 / max`), while the actor heading
-space has `0` = -Z. The engine's `render_26` space matches the bearing's, so
-the port carries the half-turn on the LUT instead.
+space has `0` = -Z. The engine's `render_26` space matches the bearing's, so the port
+applies the half-turn to the LUT instead.
 
 ### Talk-time facing is not this VM
 
-The NPC turning to look at you when you press the action button is the
-easiest write in the game to attribute to `0x4C` FaceTarget, and it is not
-that op. It is one `sh` in the per-actor dialog SM, and the difference is
-observable: `0x4C` ramps over a frame budget, the talk write does not ramp at
-all.
+When you press the action button, the NPC turns to look at you. This looks like `0x4C`
+FaceTarget but is a different write: one `sh` in the per-actor dialog SM. The
+difference is visible, because `0x4C` ramps over a frame budget and the talk write does
+not ramp at all.
 
-The chain is a save / snap / restore triple, none of it in `FUN_8003774C`:
+The write has three steps (save, snap and restore), and none of them is in `FUN_8003774C`:
 
 | step | site | what it does |
 |---|---|---|
@@ -410,14 +405,14 @@ turns to the player and back. The port saves the speaker's heading in `World::sn
 Its argument order matters. `0x4C` calls
 `FUN_80019B28(self.z, self.x, tgt.z, tgt.x)` and adds `0x800`; this arm calls
 it `(player.z, player.x, self.z, self.x)` and stores the result with **no**
-`0x800`. Swapping the endpoints *is* the half-turn, so the two agree - a port
+`0x800`. Swapping the endpoints is equal to the half-turn, so the two agree. A port
 that copies the `0x4C` convention here and keeps the `0x800` faces the NPC
 exactly backwards.
 
 Engine side: `World::face_field_npc_at_player` writes the snap and stashes the
 previous heading in `World::npcs.facing_save`;
-`World::release_talk_facing` writes it back once no dialogue channel owns the
-frame. Both are called from the field tick, so the walk-up talk and the
+`World::release_talk_facing` writes it back once no dialogue channel is active. Both
+are called from the field tick, so the walk-up talk and the
 scripted `0x3E` interact get the same behaviour.
 
 The restore's own gate is the class word at the end of the talk, not the
@@ -449,8 +444,8 @@ does not match before the stream steps, as it adopts the published seat. A
 ramp's raw out-of-range heading publishes as its own masked value and is kept.
 `town01_npc16_dialogue_first_page` (Cross every `40` vsyncs) closes the talk on
 flat `52`, a wanderer saved at `0xE80` and snapped to `0x800`: retail restores
-`0xE80` and turns up through `0` to its pick `0x400`, and the engine takes retail's path to the vsync
-rather than turning down from `0x800` the short way round.
+`0xE80` and turns up through `0` to its pick `0x400`, and the engine follows the same
+path on the same vsyncs, and does not turn down from `0x800` the short way round.
 
 ## Per-frame speed
 
@@ -460,9 +455,9 @@ rather than turning down from `0x800` the short way round.
 
 [`legaia_engine_motion_vm::motion_vm`](../../crates/engine-motion-vm/src/motion_vm.rs) is the from-scratch port. All six opcodes are implemented: `0x37` `CompassWalkFast`, `0x38` `RotateToAngle`, `0x41` `CompassWalkSlow`, `0x43` `Hold`, `0x47` `MoveTowardTarget`, `0x4C` `FaceTarget`. Each step returns `StepResult::Yield` (budget consumed, resume next tick) or `StepResult::Done` (terminal op / default arm); there is no fallback path.
 
-The facing law above is `heading_lut_engine` (the eight compass entries, carried in the engine's `0` = +Z space), `walk_facing_index` / `walk_facing_yaw` (the `0x47` sign-to-index table), and `rotate_step` (the shared ramp arithmetic, widened to 32-bit so a large speed cannot overflow the increment, raw wrapping write-back). `engine-core`'s `facing_index_to_engine_heading` delegates to the same LUT, so the spawn-prologue facings and the runtime ones cannot drift apart. `MotionState` carries the leg's last walk-facing index (`walk_facing`) and a per-step `yaw_written` signal; engine hosts gate their render-heading mirror on the latter, so a heading another writer posed (the interact bearing) is not clobbered once a leg is done.
+The facing rules above are `heading_lut_engine` (the eight compass entries, in the engine's `0` = +Z space), `walk_facing_index` / `walk_facing_yaw` (the `0x47` sign-to-index table), and `rotate_step` (the shared ramp arithmetic, widened to 32-bit so a large speed cannot overflow the increment, raw wrapping write-back). `engine-core`'s `facing_index_to_engine_heading` delegates to the same LUT, so the spawn-prologue facings and the runtime ones always agree. `MotionState` keeps the leg's last walk-facing index (`walk_facing`) and a per-step `yaw_written` signal; engine hosts copy the heading to the renderer only when that signal is set, so a heading set by other code (the interact bearing) is not overwritten once a leg is done.
 
-Two deliberate departures: LUT indices `8..=15` are treated as no-ops rather than reproducing retail's overread into adjacent SCUS data, and an unrecognised `0x4C` sub-mode terminates the leg instead of yielding forever the way retail's inert arm does.
+The port differs from retail on purpose in two places: LUT indices `8..=15` are treated as no-ops rather than reproducing retail's overread into adjacent SCUS data, and an unrecognised `0x4C` sub-mode terminates the leg instead of yielding forever the way retail's inert arm does.
 
 ## Engine consumers
 
@@ -475,13 +470,13 @@ The default mode follows a target actor slot at a configured distance + height.
 
 ### Field-NPC walking
 
-**Initial seats come from the spawn-prologue pre-run, not the placement header.**
+**Initial positions come from the spawn-prologue pre-run, not the placement header.**
 Retail's placement installer (`FUN_8003A1E4`) runs each partition-1 record's
 story-flag-tested opening ops through the field VM at scene load: a `0x23 MoveTo`
 to the parked-sentinel tile `(0x7F,0x7F)` despawns the actor for the current story
-state, and cross-scene `MoveTo`s seat an actor away from its MAN header tile.
+state, and cross-scene `MoveTo`s put an actor on a tile other than its MAN header tile.
 Runtime-pinned against the retail `town01` field-actor list (`_DAT_8007C354`
-class; a large share of the placements stand parked or relocated from frame one).
+class; a large share of the placements are parked or relocated from the first frame).
 The engine mirror is `World::pre_run_field_channel_prologues` (scene entry, after
 the carrier/channel install): one field-VM frame slice per placement channel, run
 unconditionally - load-time behaviour, not the opt-in free-roam liveliness - with
@@ -491,8 +486,8 @@ position write-through, and no heading derivation (facings come from
 
 `World::tick_field_npc_motions` (`engine-core`) drives MAN-placed field NPCs through the `0x47` `MoveTowardTarget` pursue step, one motion-VM call per game frame at the frame step's count of steps, writing the live position back into `World::npcs.positions` so the moving NPC's ±40-unit collision box and its interact box follow it (retail probes the live `+0x14`/`+0x18`, not the spawn anchor). Every leg it steps is scripted and ends where it lands; the start paths are listed below.
 
-**A placement's own `0x4C 0x51` ops are not a route.** Each is an instant seat (the op writes `+0x14`/`+0x18` outright), and a record carries one per story-flag branch, so the entry pre-run's executed branch is the whole of their effect.
-Looping the seats as a patrol walks an NPC between story stations retail never connects: town01's gate guards (placements 32 and 33, beside the exit to the world map) stand on their seats in every catalogued town01 field-run state, across both emulators and the whole chapter, while the ambient-stream wanderers beside them move.
+**A placement's own `0x4C 0x51` ops are not a route.** Each sets the position at once (the op writes `+0x14`/`+0x18` outright), and a record has one per story-flag branch, so the only effect is that of the branch executed in the entry pre-run.
+Looping these positions as a patrol would walk an NPC between places that belong to different points in the story, which retail never does: town01's gate guards (placements 32 and 33, beside the exit to the world map) stay in place in every catalogued town01 field-run state, across both emulators and the whole chapter, while the ambient-stream wanderers beside them move.
 A villager's free-roam movement is its [tail-section-1 stream](#the-walk-half---the-directional-steps-and-the-aabb-wander) only. `man_field_scripts::placement_motion_route` still decodes the seats, but nothing in the live path reads it (only its tests do); glide pace comes from `placement_glide_speed` below. Disc oracle: [`field_npc_motion_disc.rs`](../../crates/engine-scene-host/tests/field_npc_motion_disc.rs) (town01's guards hold still; across every field scene, nothing without a walking ambient stream moves in free roam).
 
 - **Not interaction-prologue `0x4C 0x51`s.** When the field-VM dialogue runner executes an NPC's record and the prologue hits a `0x4C 0x51` with the NPC arm, the host hook (`vm_hosts::FieldHostImpl::run_to_tile`) seats the actor on the tile, exactly as the entry pre-run and a spawned-record poke do: the case-5 sub-1 body stores the tile into `+0x14` / `+0x18` (`0x801E1880`, `0x801E1898`) and the LUT heading into `+0x26` (`0x801E1900`) and arms no walk kernel.
@@ -503,35 +498,33 @@ A villager's free-roam movement is its [tail-section-1 stream](#the-walk-half---
 
 - **Cutscene-timeline cross-context face-ats** (`CC <id> 85|8E|8F <lo> <hi> <bind>`, the field-VM halt-acquire on a placement): the acquire hands the target this VM's `0x4C` FaceTarget leg, which turns it toward the bind (`0xF8` = the player) over the `u16` budget and snaps onto the live bearing on its terminal frame. The record runs on; the timeline steps the leg once per tick (`CutsceneTimeline::npc_faces`, `World::step_npc_face_leg`) and holds the actor's next op until the snap. In the opening (`opdeene` `P2[18]`) the vignette actors land on retail's own bearings to within a unit.
 
-  The leg's first frame comes after the record's slice, not at the acquire: the kernel runs in the target's own actor tick (`FUN_8003BC08`), which follows the spawned record's on the list, so the leg aims at where the rest of the slice put the bind. `urudre2`'s Jette beat turns Jette and the baby to the King (`CC 23 85 00 00 22`) before the King's own seat (`A3 22 6F 54`); stepped at the acquire they faced his park seat (`urudre2_jette_dialog` image `.875`, `.986` deferred).
+  The leg's first frame comes after the record's slice, not at the acquire: the kernel runs in the target's own actor tick (`FUN_8003BC08`), which follows the spawned record's on the list, so the leg aims at the position that the rest of the slice gave the bind. `urudre2`'s Jette beat turns Jette and the baby to the King (`CC 23 85 00 00 22`) before the King's own move (`A3 22 6F 54`); if the leg were stepped at the acquire they would face his parked position (`urudre2_jette_dialog` image `.875`, `.986` deferred).
 
-  Outside a timeline - the scene's entry script, a talk record - a `B8 <id> ..` or `CC <id> 85 ..` aimed at another placement turns that placement, not the context running it (`World::run_placement_facing_op`), its legs free-standing and stepped on the field tick (`FieldNpcState::face_legs` / `rotate_legs`); `rikuroa`'s entry script stands two chests this way. The own-context form `4C 85 <lo> <hi> <bind>` (five bytes, the target the executing actor) turns the placement whose spawn section runs it - `rikuroa` `P1[3]` faces Noa toward the placement she is seated beside.
+  Outside a timeline - the scene's entry script, a talk record - a `B8 <id> ..` or `CC <id> 85 ..` aimed at another placement turns that placement, not the context running it (`World::run_placement_facing_op`), and its legs are independent of any timeline and are stepped on the field tick (`FieldNpcState::face_legs` / `rotate_legs`); `rikuroa`'s entry script turns two chests this way. The own-context form `4C 85 <lo> <hi> <bind>` (five bytes, the target the executing actor) turns the placement whose spawn section runs it - `rikuroa` `P1[3]` faces Noa toward the placement she is seated beside.
 
   In a talk record the talker turns the same way, and its next op on itself waits for the turn. Retail's arm raises the talker's own `0x400` and advances; the dispatcher's prologue (`0x801DE90C..0x801DE944`), which only extended ops reach (`0x801DE88C`), then refuses an op whose resolved target carries `0x400`, unless the scene word `*(_DAT_801C6EA4) + 8` is non-zero (it is `0` in a talk) or the caller's `+0x50` is `0xFB`, so the talker's ops on itself wait for the leg's terminal frame to clear the bit (`0x80038004`). Plain ops and text leads run under the turn. The port carries the turn as `InlineDialogue::own_turn`. `rayman` `P1[6]` (Kina) turns this way (`4C 85 10 00 F8`, then `B3 13 0A`) before her "Follow me!" beat walks her to (31, 19) and clears global bit 16.
 
-  A `4A` there counts on the leg's own `+0x54`, so the turn runs at twice the rate and its terminal frame zeroes the wait: `town01` `P1[46]+0x69` (`4C 85 1C 00 F8`, `4A 20 00`) lands the turn 12 vsyncs after the acquire and opens the box at 44.
+  A `4A` wait there uses the leg's own `+0x54` as its counter, so the turn runs at twice the rate and its terminal frame zeroes the wait: `town01` `P1[46]+0x69` (`4C 85 1C 00 F8`, `4A 20 00`) lands the turn 12 vsyncs after the acquire and opens the box at 44.
 
-  A wait that ends before the turn zeroes the same word (`0x801E09D4..0x801E09F0`), and the turn spreads what is left over its whole budget again. The woman by the hearth in `town0d` (`P1[28]+0x77`: `4C 85 12 00 F8`, `4A 12 00`) turns three quarters of the way in four frames and takes nine more for the rest. The port keeps the shared count in `wait_on_leg_count`. Grade `disassembly` + `capture`.
+  A wait that ends before the turn zeroes the same word (`0x801E09D4..0x801E09F0`), and the turn then spreads the remaining angle over its whole budget again. The woman by the hearth in `town0d` (`P1[28]+0x77`: `4C 85 12 00 F8`, `4A 12 00`) turns three quarters of the way in four frames and takes nine more for the rest. The port keeps the shared count in `wait_on_leg_count`. Grade `disassembly` + `capture`.
 
   The player's own face-at reads its target a frame earlier than a placement's does. His node is on list `_DAT_8007C34C`, which the walk `FUN_8002519C` makes before the placements' `_DAT_8007C354`, so a target walking a compass leg has not stepped yet (`World::player_face_target`). In `town01` he turns to a villager walking up to him and ends on heading `1480`, not the `1468` of the villager's new position. Grade `disassembly` + `capture`.
 
-  The talker's own budgeted rotate (`38 <op0> <op1>` with `op1 & 0x7F != 0`, no target byte) holds the same way: the CAM_CFG arm raises the talker's `0x400`, advances by three (`li s7,3` at `0x801DEEFC`) and seats the `0x38` RotateToAngle leg, and the record's `33 0A` verify behind it waits for the terminal snap. The port arms the leg in `FieldNpcState::rotate_legs` (`World::face_npc_by_cam_cfg`) and holds on `own_turn`. Run on the talk's stand-in context, nothing cleared the bit and the `33 0A` ended the talk: Terra's last two `cave01` talks (`P1[2]` `+0x14A6` and `+0x15A2`) stopped there, so her hand-off never seated her and her final talk never reached `50 13` / `51 69`. Disc-gated: `crates/engine-scene-host/tests/cave01_terra_talk_disc.rs`.
+  The talker's own budgeted rotate (`38 <op0> <op1>` with `op1 & 0x7F != 0`, no target byte) holds the same way: the CAM_CFG arm raises the talker's `0x400`, advances by three (`li s7,3` at `0x801DEEFC`) and seats the `0x38` RotateToAngle leg, and the record's `33 0A` verify behind it waits for the terminal snap. The port arms the leg in `FieldNpcState::rotate_legs` (`World::face_npc_by_cam_cfg`) and holds on `own_turn`. If it ran on the talk's stand-in context, nothing would clear the bit and the `33 0A` would end the talk. Terra's last two `cave01` talks (`P1[2]` `+0x14A6` and `+0x15A2`) would stop there, her hand-off would never place her, and her final talk would never reach `50 13` / `51 69`. Disc-gated: `crates/engine-scene-host/tests/cave01_terra_talk_disc.rs`.
 
-  The finished beat arms `rayman`'s guide rail: the P2[4] / P2[5] / P2[6] walk-ons return a player who strays to (31, 20), and after three strays Kina gives up and raises `0x1EC..0x1EE`. The way on to `tunnelb` is Hari's permission chain: talks P1[44..46] raise `0x1FD..0x1FF`, the P2[18] walk-on then raises `0x200`, P2[19] raises `0x1FC`, and only then does the gate guard's P2[16] open the door. A P2[18] stepped on before the three talks runs and gains nothing; it takes a second visit.
+  The finished beat arms `rayman`'s guide rail: the P2[4] / P2[5] / P2[6] walk-ons return a player who strays to (31, 20), and after three strays Kina gives up and raises `0x1EC..0x1EE`. The way on to `tunnelb` is Hari's permission chain: talks P1[44..46] raise `0x1FD..0x1FF`, the P2[18] walk-on then raises `0x200`, P2[19] raises `0x1FC`, and only then does the gate guard's P2[16] open the door. If the player steps on P2[18] before the three talks, it runs with no effect, and a second visit is needed.
 
   The player (`B8 F8 ..`) takes both paths on its own heading (`move_state.render_26`, `TimelineFacing::slot = None`); the story beats turn the hero this way well over a thousand times across the disc. Outside the timeline, a simple-path `0x38` reaches the actor through `FieldActorHost::face_compass`: the player for `0xF8`, the stepping placement channel, or the NPC whose talk record is running.
 
 The start kernel (`World::start_field_npc_motion`) mirrors the `FUN_800358c0` shape - write the target, reset the glide cursor - and the per-frame consumer is this VM.
 
-`World::face_field_npc_toward` is the engine's entry into this op for a
-scripted pose: it runs the `0x4C` FaceTarget leg for one step, rotating the
+`World::face_field_npc_toward` is how the engine uses this op for a scripted pose: it runs the `0x4C` FaceTarget leg for one step, rotating the
 NPC's heading toward a point and settling it into `World::npcs.headings` (which
 the renderer reads). The **talk-time** pose does not go through it - see the
 section below. Separately, the interacted
 `0x4C 0x51` op's byte-+4 move-anim id (retail actor `+0x5C`, consumed by the
-anim-stream stepper `FUN_800204F8`) is carried onto the started glide leg as a
-`World::npcs.anim_cues` entry (`seat_npc_run_anim`) instead of being dropped.
-The retail speed encoding is pinned: the ops carry their own base-step selector (`(op0>>5 & 4)|(op1>>6)` for 0x37/0x41, `b2 & 7` for 0x47; numerator `0x80`, or `0x40` for 0x41)
+anim-stream stepper `FUN_800204F8`) is added to the started glide leg as a `World::npcs.anim_cues` entry (`seat_npc_run_anim`).
+The retail speed encoding is known: the ops have their own base-step selector (`(op0>>5 & 4)|(op1>>6)` for 0x37/0x41, `b2 & 7` for 0x47; numerator `0x80`, or `0x40` for 0x41)
 and are the field-VM record's yield-class bytes interpreted in place from the pointer parked at actor `+0x94` -
 see [field-locomotion.md](field-locomotion.md#npc-glide-speed) + [script-vm.md](script-vm.md) § 0x37-0x42.
 Per-placement field-VM channels are modelled (`executing_channel`); no decoded waypoint list is driven. Each placement's glide is paced by its **real decoded walk-kernel step**
@@ -593,7 +586,7 @@ The only disc source of this bytecode is **MAN tail-section 1** (parser
 
 ### A battle return resumes every stream
 
-A fight does not re-seat the field's actors. The mode-transition pass
+A fight does not reset the field's actors. The mode-transition pass
 `FUN_80016230` parks the whole actor-pool block in VRAM and the return copies
 it back ([the pool](field-ambient-fx.md)); `FUN_801D6704` then re-links the
 seven lists through `FUN_801D7518`, which raises bit `0x10000` on each node's
@@ -603,21 +596,21 @@ ramp pool's and the placement spawn loop (`0x8003B8D4`). So a placement keeps
 its position, heading, clip cursor, stream cursor, default move and wander
 phase.
 
-A `tower` wanderer shows it over a random fight fled on the pad
+An example is a `tower` wanderer during a random fight that the player runs from
 (`captures/film-retail/_w83-s4b/tower_flee` and `tower_flee_states`). Flat 21,
-`192` units off the seat the film opens on, returns on `(5120, 2624)` at
-heading `0x400`; its wait `05 5C` stands at cursor `4` on the last field frame
+`192` units from its position at the start of the film, returns on `(5120, 2624)` at
+heading `0x400`; its wait `05 5C` is at cursor `4` on the last field frame
 and `8` on the first one back, its default move still `[4, 4]`. The port keeps
 the field resident under the fight, which is the same thing
 (`a_battle_return_leaves_the_placements_where_the_fight_caught_them`).
 
-A replay that starts from a battle state has no such field: its own ran a few
-seeded ticks before the fight, so its streams resume in another phase. The
-state holds the true one in the parked pool, and the comparison seats it on
-the first field frame back (`retail_stashed_streams`,
-`LEGAIA_DIAG_RETURN_STREAMS`). On the `rugi_flee` film placement 35 (flat 44)
-stands four units into the wait ahead of cue `0x210`, and its cues
-`0x210..0x213`, a 104-vsync loop, all ring on retail's vsync. Grade
+A replay that starts from a battle state does not have that field. Its own field ran
+for only a few seeded ticks before the fight, so its streams resume in another phase.
+The state has the correct one in the parked pool, and the comparison restores it on the
+first field frame after the fight (`retail_stashed_streams`,
+`LEGAIA_DIAG_RETURN_STREAMS`). On the `rugi_flee` film placement 35 (flat 44) is four
+units into the wait before cue `0x210`, and its cues `0x210..0x213`, a 104-vsync loop,
+all play on the same vsyncs as in retail. Grade
 `disassembly` + `capture`.
 
 ### The op table
@@ -625,11 +618,11 @@ stands four units into the wait ahead of cue `0x210`, and its cues
 Dispatch is the 32-entry jump table at `0x80010FE8` indexed `op - 1`; the
 head rejects anything outside `0x01..=0x20` with `sltiu v1, 0x20`, and slots
 `0x1A..=0x1F` point at the loop test `0x80039B44` itself, which advances
-nothing - so those six bytes re-dispatch forever, exactly as a rejected byte
-does. Twenty-six op bytes are defined, across twenty-four case bodies: `0x19`
+nothing - so those six bytes repeat forever, as a rejected byte does. Twenty-six op
+bytes are defined, across twenty-four case bodies: `0x19`
 and `0x20` share `0x03`'s.
 
-**Yields** is the column that decides how a stream reads. The interpreter is
+The **yields** column shows whether an op ends the frame. The interpreter is
 a `while (!did_work)` loop: the head at `0x800382F0` re-reads `actor+0x84`,
 jumps through the table, and the epilogue at `0x80039B44` loops back unless
 the arm executed `addiu s8, s8, 1`. An op that does not yield advances the PC
@@ -664,7 +657,7 @@ story flag, swap a model and start three tweens between two frames.
 The interpreter opens by testing `actor+0x8A & 1`, and the branch at
 `0x80038194` is `beq` - taken when the bit is **clear**, to `0x800381F8`,
 which is inside the variant preamble. So a zero byte runs the VM
-unconditionally. What the bit gates is the three suppression tests between
+unconditionally. When the bit is set, three suppression tests run between
 `0x8003819C` and `0x800381F4`, every one of which returns without executing
 anything:
 
@@ -674,11 +667,10 @@ anything:
 - the actor sits at the off-map park - **both** `+0x14` and `+0x18` at or above
   `0x3F81`.
 
-So the byte reads "this stream defers to the player", not "this stream is
-switched on", and a binding that authors it zero keeps choreographing through
-a cutscene.
+So the byte means "this stream defers to the player", not "this stream is switched on",
+and a stream bound with a zero byte keeps running through a cutscene.
 
-The port carries the bit as `FieldNpcAmbient::defers` and makes the same three
+The port keeps the bit as `FieldNpcAmbient::defers` and makes the same three
 tests before the variant preamble. The engaged bit is the engine's
 script-context predicate or a talk or touched object's run in progress: the
 record runner `FUN_80039B7C` raises the player's `0x80000` on an engaged
@@ -687,18 +679,17 @@ engaged record ends on its `21` and the count at `*(_DAT_801C6EA4) + 0xA`
 reaches zero (`0x80039EE8..0x80039F14`), so a talk freezes every deferring
 stream in the scene, not only the talker's. Retail's idle films of an open
 box (`retock_innkeeper_talk_open`, `town01_npc16_dialogue_first_page`,
-`koin3_gold_card_guard_talk`) hold every wanderer on its seat for 300 vsyncs.
-`rikuroa` `P1[3]` is the
-case a player sees: Noa's stream (bound with the bit set) ramps her to the
-compass point `LUT[7]` and back, and without the gate it ran through her own
-pre-battle beat and turned her away from the creature her spawn prologue's
+`koin3_gold_card_guard_talk`) show every wanderer in place for 300 vsyncs.
+`rikuroa` `P1[3]` is a visible case: Noa's stream (bound with the bit set) ramps her to
+the compass point `LUT[7]` and back, and without the test it would run during her own
+pre-battle scene and turn her away from the creature her spawn prologue's
 `4C 85 00 00 16` had faced her toward.
 
 ### Walk-op speed encoding
 
 Every walk op steps on the same `0x80 >> (2 + bits)` per-tick ladder as the
-`FUN_8003774C` yield ops, with the base-step selector carried in its own
-operands. The directional steps `0x03`/`0x19`/`0x20` hold `bits` in operand
+`FUN_8003774C` yield ops, with the base-step selector in its own operands. The
+directional steps `0x03`/`0x19`/`0x20` hold `bits` in operand
 byte 1's low nibble; the home-relative step `0x06` and the AABB wander `0x18`
 scatter the same 4-bit selector over their four operand bytes' high bits
 (`(b1&0x80)>>4 | (b2&0x80)>>5 | (b3&0x80)>>6 | b4>>7`), leaving the low seven
@@ -711,19 +702,19 @@ variants in table order); the runtime semantics are [below](#the-walk-half---the
 
 ### The walk half - the directional steps and the AABB wander
 
-These are what a fresh town villager actually runs, and the reason "why does
-nobody move" is a walk question rather than a facing one. Dispatch for all of
+A villager runs these ops at the start of the game, so they are the first thing to
+check when no villager moves. Dispatch for all of
 them is the same `0x80010FE8` table: `0x03`, `0x19` and `0x20` share one case
 body at `0x800383F8`, and `0x18` has its own at `0x80038B90`.
 
-Two tables sit back to back at `0x80073F04` and drive every walk op. The
+Two adjacent tables at `0x80073F04` are used by every walk op. The
 first is the eight-entry compass LUT the facing ops also use; the second,
 starting sixteen bytes later at `0x80073F14`, is the **axis bitmask** table
 (`1` = `+Z`, `2` = `-Z`, `4` = `+X`, `8` = `-X`) that every walk op reduces
 its heading index through before touching a coordinate. Entry `i` of the
 bitmask table is exactly entry `i` of the compass in bit form, so diagonal indices move
-both axes by the same per-tick step. The two tables
-being adjacent is also what a `& 0xF` index overreads into.
+both axes by the same per-tick step. Because the tables are adjacent, a `& 0xF` index
+reads past the first into the second.
 
 #### Ops `0x03` / `0x19` / `0x20` `[op, b1, b2]` - the directional step
 
@@ -750,15 +741,15 @@ never retire; no authored operand reaches it.
 
 #### Op `0x18` `[18, b1, b2, b3, b4]` - the AABB wander
 
-The four operand bytes carry a tile-space box in their low seven bits
+The four operand bytes hold a tile-space box in their low seven bits
 (`min_x`, `min_z`, `max_x`, `max_z`, each read as `tile << 7 | 0x40` - a tile
 *centre*), and the 4-bit pace selector scattered over their high bits. On the
 op's first tick an actor seated outside its own box retires the op
-untouched, so a story-relocated placement simply never wanders.
+untouched, so a placement that the story has moved elsewhere never wanders.
 
-Inside the box a three-phase machine runs, its phase byte living in the
-actor's default-move record (`0x801C6470[slot]` byte 2) rather than on the
-actor - which is why a `0x17` write and a wander share a record:
+Inside the box a three-phase machine runs, with its phase byte in the actor's
+default-move record (`0x801C6470[slot]` byte 2) and not on the actor. A `0x17` write
+and a wander therefore share a record:
 
 1. **Pick.** Draw `rand() & 6` - a cardinal only, never a diagonal - and
    reject it if a half-tile probe that way would leave the box. A rejected
@@ -769,35 +760,34 @@ actor - which is why a `0x17` write and a wander share a record:
    tile, at every pace - then flip a coin: half the time
    the op retires, half the time it drops back to phase 1 and keeps going.
 
-Two things separate the wander's turn from the ambient facing ops. It takes
+The wander's turn differs from the ambient facing ops in two ways. It takes
 the **shortest arc** (measuring the increasing arc against `0x800` and going
 the other way when it is wider), where `0x04` and `0x0D` take the authored
 direction with no override. And it **masks the heading into `0..0xFFF` on
 every tick**, where those two deliberately hold raw out-of-range values
-mid-ramp. A port that generalises either property from the facing ops to the
-wander is wrong.
+mid-ramp. A port must not copy either property from the facing ops to the wander.
 
 #### The draws are the world's stream
 
 Both ops that draw - the `0x18` wander (direction at `0x80038C6C`, coin at `0x80039078`) and the `0x06` home step (direction at `0x80038908`) - call the BIOS thunk `FUN_80056798`, so they advance the one process-wide seed `0x80009010` and nothing per-actor. `World::tick_field_npc_ambient` lends the channel `World::rng_state` for each tick and takes the advanced value back (`Camera::tick_on_stream` is the same seam).
 
-The order those draws land in is the actor list's, because `FUN_8002519C` walks `_DAT_8007C354` from head to tail and every placement sits on it. The list is a tail-appended chain: `FUN_80020454` links each new node after the last and `FUN_800204A4` unlinks one. So the tick order is **spawn order**, not slot order:
+The draws are made in the order of the actor list, because `FUN_8002519C` walks `_DAT_8007C354` from head to tail and every placement sits on it. The list is a tail-appended chain: `FUN_80020454` links each new node after the last and `FUN_800204A4` unlinks one. So the tick order is **spawn order**, not slot order:
 
 - at scene entry `FUN_8003AEB0` seats partition 1's records in order `1..N1`, so the placements tick in partition order;
 - a `4C D2` re-seat calls `FUN_8003A1E4` again, allocating a fresh node at the tail;
 - the seat ops relink the actor they place: the non-player arms of `0x23` `MOVE_TO` (`0x801DECD0`) and of `4C 51` (`0x801E1AA4`) call `FUN_801D81E0`, which unlinks the node and links it back at the tail of the placement list `_DAT_8007C354`.
 
-Scripted seats therefore reorder the list. `town01`'s `P2[3]` runs a block of `A3 <id> ..` cross-context `MOVE_TO`s, so a capture holds wanderers `73, 75, 79` ahead of `52, 48, 53, 49, 50` although their flat indices run the other way. In a scene entry's spawn prologue the list is still being built, so a placement seating itself stays where it is, and one seating an earlier placement puts it just behind the running slot, ahead of the placements not yet spawned.
+Scripted seats therefore reorder the list. `town01`'s `P2[3]` runs a block of `A3 <id> ..` cross-context `MOVE_TO`s, so a capture has wanderers `73, 75, 79` ahead of `52, 48, 53, 49, 50` although their flat indices run the other way. In a scene entry's spawn prologue the list is still being built, so a placement seating itself stays where it is, and one seating an earlier placement puts it just behind the running slot, ahead of the placements not yet spawned.
 
 The port keeps this as `FieldNpcState::ambient_order`, built in `seed_field_npc_ambient` and moved by the `4C D2` arm and the two seat ops (`World::relink_placement_for_seat`); a retired slot keeps its place and skips its tick until `4C D2` moves it. Running `P2[3]` on the entry order lands on the capture's list order exactly (`crates/engine-scene-host/tests/field_placement_retire_disc.rs`). A retired placement draws nothing, as an actor off the list has no tick.
 
 The deferral gate (`0x8003819C..0x800381B4`) reads the player's `+0x10 & 0x80000` on each stream's own tick, in that list order. The bit is raised before the walk reaches any placement (a touch or a talk's first slice, on the player's tick), but the runner `FUN_80039B7C` clears it (`0x80039EF8`) inside the walk, on the node of the context whose raw `0x21` ended the engagement.
 So on the clearing pass the streams ahead of that node read the bit still set and skip one pass, and the streams behind it read it clear and start.
-Two breakpoints show it on `town01` (`s3_rimelm_freeroam`): a placed object's record clears the bit between flats `83` and `52`, placement `52`'s own record clears it between `52` and `48`, and a record outside the placement list clears it between passes, holding nobody.
+Two breakpoints confirm this on `town01` (`s3_rimelm_freeroam`): a placed object's record clears the bit between flats `83` and `52`, placement `52`'s own record clears it between `52` and `48`, and a record outside the placement list clears it between passes, so no stream is held.
 The object nodes spawn after every placement, so they sit between the placements still in spawn order and the ones a seat op relinked to the tail. The engine reads the bit once a tick, so `World::ambient_engage_release_held` holds the streams ahead of the owner for that one pass.
 The owner itself starts on the clearing pass. Its node runs the record before the stream (`FUN_8003BC08`: the runner at `0x8003BD34`, the stream at `0x8003BD98`), and the `21` that clears the player's bit also drops the owner's `+0x10 & 0x100` (`0x80039E68..0x80039E7C`), the stream's other deferral input. A walk film of `town01_npc16_dialogue_first_page` shows it: talker `52` turns `128` past its restored heading on the pass its record ends, `53` behind it turns on the same pass, and `75` and `79` ahead of it start a pass later.
-An owner need not have a box up or a stream of its own. A placement's touch record that holds the player (a boss stager's) runs on its node the same way, and the port names it by the interaction timeline's placement or the touch's outstanding heading save; one with no stream sits where the spawn loop put it, behind the channels of a lower slot still in spawn order. An interpreter film of `rim_elm_queen_bee_battle` shows it: flat `57`'s record ends at vsync `84` and its heading goes back to the saved `0`, flat `73` behind it turns on that pass, and flats `43` and `45` ahead of it turn on the next.
-The engine ticks the streams after the frame's talk probe, the talk's record and its teardown (`World::release_talk_facing`), since all three run ahead of list 2 on retail: a talk that opens on a pass stands every stream on that pass, and one that ends on a pass starts the talker and the streams behind it on that pass. With the streams ticked ahead of the talk, every villager resumed a game frame behind retail's.
+An owner may have no box on screen and no stream of its own. A placement's touch record that holds the player (a boss stager's) runs on its node the same way, and the port names it by the interaction timeline's placement or the touch's outstanding heading save; one with no stream sits where the spawn loop put it, behind the channels of a lower slot still in spawn order. An interpreter film of `rim_elm_queen_bee_battle` shows it: flat `57`'s record ends at vsync `84` and its heading goes back to the saved `0`, flat `73` behind it turns on that pass, and flats `43` and `45` ahead of it turn on the next.
+The engine ticks the streams after the frame's talk probe, the talk's record and its teardown (`World::release_talk_facing`), since all three run ahead of list 2 on retail: a talk that opens on a pass stops every stream on that pass, and one that ends on a pass starts the talker and the streams behind it on that pass. If the streams were ticked before the talk, every villager would resume one game frame later than in retail.
 
 The other draw at this layer is the placement spawner's: `FUN_8003A1E4` binds a placement's header clip through `FUN_800204F8` and, when the header anim byte is non-zero, seats `+0x68 = (rand() % frames) << 4` (`0x8003A410`) before its prologue slice, once per placement at scene entry and once per `4C D2` re-seat. `World::draw_placement_spawn_phases` and the re-seat take the draw at that point in the sequence and hand it to the clip bind through `FieldNpcState::phase_draws`, the same hand-off as op `4C C0`. On `map01` and `cave01` the placement count with a move (`6`, `7`) is the capture's count of draws at `0x8003A410` on those entries.
 
@@ -807,7 +797,7 @@ An idle film of `town01_field_card_boot` shows it on retail: the six placements 
 
 No placed-object stream carries `0x18` or `0x06`, so the objects' streams take no place in this order (`crates/engine-scene/tests/ambient_motion_op_census_disc.rs`).
 
-A retail-seeded run can resume a stream from a capture: `retail_ambient_streams` reads each node's `+0x84` op cursor, `+0x86` variant selector and wander direction bits, its `+0x8B` / `+0xB7` cursor and its `0x801C6470[+0x50]` default-move record and phase, and `World::seed_ambient_stream` / `seed_ambient_order` stand the channels on them. The walk film does this at the start of its run, where the stream's time starts at the seat.
+A retail-seeded run can resume a stream from a capture: `retail_ambient_streams` reads each node's `+0x84` op cursor, `+0x86` variant selector and wander direction bits, its `+0x8B` / `+0xB7` cursor and its `0x801C6470[+0x50]` default-move record and phase, and `World::seed_ambient_stream` / `seed_ambient_order` set the channels to them. The walk film does this at the start of its run, where the stream's time starts at that point.
 
 The corpus seed does not: its gated path samples long after the seat, and a stream's own flag ops (`map03`'s, for one) would run ahead of retail's. Its warm-up re-asserts retail's seed before each tick, so the wanderers run on `FieldNpcState::ambient_rng_detour` for that window rather than repeating one pick.
 
@@ -815,8 +805,8 @@ Seeded from `s3_rimelm_freeroam`, with the capture's seed `0x1A1193DF` and these
 
 #### What the walk ops collide with
 
-Both walk ops probe through `FUN_801cf8ac`, and its only subject is the
-**player actor** - not the walkability grid, and not other NPCs. The
+Both walk ops probe through `FUN_801cf8ac`, and it tests only against the **player
+actor**, not the walkability grid and not other NPCs. The
 directional steps probe the single `DAT_801F2254` compass point for their
 heading index; the wander probes the three-point fan of `DAT_801F21B4` row
 `dir` through `FUN_801d5a68`, which reads the row's `+0x00 / +0x04 / +0x08`
@@ -854,8 +844,8 @@ class `1` for these walkers. The port keeps no link: the player-side readers
 (`0x801D0750`, `0x801D0868`) run only on a hit of the player's own probe,
 which rewrites `+0x98` first, so the walker's write is never read.
 
-So an ambient walker's containment is the AABB its op authored, and the only
-thing that can stop a step is the player standing in it. A blocked
+So an ambient walker is limited only by the AABB in its op, and the player standing in
+the way is the only thing that can stop a step. A blocked
 directional step re-runs its op next tick without advancing the cursor or the
 PC; a blocked wander drops back to the pick phase.
 
@@ -867,8 +857,9 @@ collision service is the `AmbientBlocking` trait the host supplies, and
 `engine-core`'s implementation is the player box test above.
 
 The engine's liveliness gate (`World::npcs.animate`, on by default in
-`play-window`; `--no-live-npcs` clears it) gates the **mirror**, not the interpreter: with it
-off the stream still runs its walk ops at their authored cadence, but neither
+`play-window`; `--no-live-npcs` clears it) controls whether the result is **shown**,
+not whether the interpreter runs: with it off the stream still runs its walk ops at
+their authored cadence, but neither
 the position nor the walk-implied facing is published, so nothing on screen
 moves. Suppressing the ops instead would stall a stream on its first walking
 op - a blocked directional step re-runs forever without advancing its PC -
@@ -876,12 +867,11 @@ and a `0x07`/`0x08` story-flag write further down it would then never fire.
 
 That gate treats the two facings this VM writes differently, so the VM reports them
 separately (`AmbientMotion::walk_yaw`). The `0x04` / `0x0D`
-ramps are ambient turning in their own right and mirror either way; a walk
-op's heading write is *walk-direction-implied* facing and means nothing apart
-from the step it accompanies. Publishing it while suppressing the step makes
-an NPC pivot on the spot through a motion it never performs - and in the
-scene where it matters most the fresh-game variants author no turning at all,
-so that pivot would be pure artefact rather than retail behaviour.
+ramps are ambient turns and are published in both cases. A walk op's heading write only
+gives the direction of its step, and has no meaning without that step. If it were
+published while the step was suppressed, an NPC would turn on the spot for a walk it
+never makes. In `town01` the fresh-game variants contain no turns at all, so such a
+turn would never match retail.
 
 `World::tick_field_npc_ambient` writes the VM's live position back into
 `World::npcs.positions` on any tick that moved it, so the wandering
@@ -889,22 +879,21 @@ NPC's own collision box and its interact box follow it. Because retail
 dispatches the two motion VMs off *different* conditions (the stream pointer
 `+0x80` here, `+0x10 & 0x400` for `FUN_8003774C`), no actor is ever walked by both.
 
-One ordering trap the wander's absolute box makes fatal: the ambient
+The order of installation matters, because the wander's box is absolute. The ambient
 channels install with the scene carriers, *before* the spawn-prologue pre-run
 relocates the story-parked and story-moved placements. `World::pre_run_field_channel_prologues`
-therefore re-seats every not-yet-started channel
+therefore updates the position of every channel that has not started
 (`resync_ambient_start_positions`, the position sibling of
-`resync_ambient_start_headings`) - a channel left holding the raw MAN header
-tile retires its wander on the first tick and the villager silently never
-moves.
+`resync_ambient_start_headings`) - a channel that still had the raw MAN header tile
+would retire its wander on the first tick, and the villager would never move.
 
 Disc oracle:
 [`crates/engine-scene-host/tests/field_npc_ambient_wander_disc.rs`](../../crates/engine-scene-host/tests/field_npc_ambient_wander_disc.rs).
 
 ### The ambient VM's own facing ops
 
-`FUN_80038158` writes `+0x26` from the same `0x80073F04` compass, under the
-same two laws. Dispatch for both ramp ops is the 32-entry jump table at
+`FUN_80038158` writes `+0x26` from the same `0x80073F04` compass, under the same two
+rules. Dispatch for both ramp ops is the 32-entry jump table at
 `0x80010FE8` indexed by `op - 1`.
 
 - **Snap.** The directional steps `0x03`/`0x19`/`0x20` and the wander/home-step
@@ -950,7 +939,7 @@ sentinel. The case head `0x8003859C..0x800385C8` stores the record's
 **anim** byte (`+1`) on every tick, stepping or terminal. The terminal arm
 then leaves through the shared epilogue `0x800390A8` (`j` at `0x80038610`),
 which stores the **move** byte (`+0`) - so a turn plays the record's turning
-clip and hands back to its idle move on the tick it snaps. The port is
+clip and returns to its idle move on the tick it snaps. The port is
 `AmbientMotion::step_facing_ramp`. Every restamp stores the zero-extended record
 byte to both words, so it also replaces a full pair an earlier `0x02`, `0x0A` or
 `0x0B` wrote (`AmbientMotion::restamp_move`).
@@ -977,21 +966,20 @@ else:
 ```
 
 All three comparisons are `sltu` over sign-extended halfwords (`0x800386E8`,
-`0x80038704`, `0x800387EC`): a heading an earlier unwind left negative reads
-as huge, so it unwraps once more, and a negative duration never retires the
+`0x80038704`, `0x800387EC`): a heading that an earlier unwind left negative is read as
+a very large number, so it unwraps once more, and a negative duration never retires the
 op on the first tick.
 
-`0x0D`'s wait cursor **is** frame-scalar-driven - the opposite of `0x04`'s -
-and that is what keeps it in lockstep with the scheduler, which decrements
-its own countdown by the same scalar. Op and ramp retire together; the op
-outlives its ramp by exactly one tick, so the leg runs
+`0x0D`'s wait cursor **is** advanced by the frame scalar, unlike `0x04`'s. The
+scheduler decrements its own countdown by the same scalar, so the two stay in step. The
+op retires exactly one tick after its ramp, so the leg runs
 `ceil(duration / speed) + 1` ticks. A `duration` of `0` is an instant
 compass write.
 
 #### Masking
 
 Neither op normalises the heading per tick. `0x04`'s write-back is raw `u16`
-wrapping, so a decreasing ramp through zero holds `0xFFxx` for its whole run.
+wrapping, so a decreasing ramp through zero stays at `0xFFxx` values until it ends.
 `0x0D` goes further: the pre-unwrap deliberately parks the heading *outside*
 `0..0xFFF` (up to `0x1FFF`, or negative stored as `0xFxxx`) and the scheduler
 interpolates on that raw value, so raw headings above `0x1000` are observable
@@ -1006,8 +994,9 @@ a raw out-of-range heading still gives the correct arc.
 A tail-section-1 record bound to a partition-0 record (`FUN_8003A9D4` matches its `actor_id`
 against `+0x50`) runs on a `.MAP` object's own actor, and its heading ops write that actor's
 `+0x26`. The placed-object draw composes the actor's `+0x24` / `+0x26` / `+0x28`, not the `.MAP`
-record's angles (`FUN_8001ADA4` hands `actor+0x24` to `FUN_80026988`), so an object a stream
-turns turns on screen. `conc3`'s four Mist rings over the plaza basin (records `14`, `16`, `17`,
+record's angles (`FUN_8001ADA4` hands `actor+0x24` to `FUN_80026988`), so when a stream
+turns an object, the turn is visible on screen. `conc3`'s four Mist rings over the
+plaza basin (records `14`, `16`, `17`,
 `18`) run `04 04 0C` / `04 00 0C`, half a turn every twelve ticks; `urudre2`, `vell`, `concnow` and
 `station` bind ramp streams to objects as well.
 
@@ -1046,12 +1035,12 @@ scheduler of the pool at that seat: the floor-rung and camera-offset ramps in
 `World::man_load_actor_reset`, the player's scale and slot ramps in
 `World::install_field_player`.
 
-The reset is worth reading for one asymmetric store. It zeroes the busy word
+One store in the reset is different from the others. It zeroes the busy word
 `+0x1E` of all **64** raw slots and clears slot 0's `+0x1A` / `+0x1C`, then
 writes `_DAT_801C66BE = 1` - slot 0's own `+0x1E` - so the list header comes
-back marked occupied and only slots 1..63 are handed out. That single store
-is where the pool's usable count of 63 comes from; a reset that clears all 64
-and stops will allocate the header. It closes with an actor sweep
+back marked occupied and only slots 1..63 are handed out. That store limits the pool to
+63 usable slots; a reset that only cleared all 64 would allocate the header. It closes
+with an actor sweep
 (`actor_free(&DAT_800742EC, _DAT_8007C34C)`) retiring the pool's driver
 actor, which the port has no counterpart for because the host ticks the
 scheduler directly.
@@ -1060,8 +1049,8 @@ scheduler directly.
 
 The scheduler is a list-0 actor (its one reference is the tick word at
 `0x800742F4`), so the actor walk `FUN_8002519C` visits it once a game frame,
-and the visit subtracts `DAT_1F800393` from every slot (`0x80036DE8`). The
-port holds the pool as several schedulers, one per family of destination,
+and the visit subtracts `DAT_1F800393` from every slot (`0x80036DE8`). The port
+implements the pool as several schedulers, one per family of destination,
 and every one steps by the same clock, `World::ramp_pool_step`: the frame
 step on the world tick that opens a game frame, nothing on the vsyncs
 between, one a tick while the game-tick clock is down
@@ -1079,8 +1068,8 @@ frame step.
 list-0 actor and runs ahead of the script runners, so a script's ramp takes
 no step on its own frame: the word holds its live value until the next
 frame's visit, which subtracts the frame step and stores the first lerped
-value. `ropeway`'s ripple trace shows it word for word, and so do the
-cutscene films' player heights. A cycle-stamped recording of `noaru`
+value. `ropeway`'s ripple trace confirms this for each word, and so do the cutscene
+films' player heights. A cycle-stamped recording of `noaru`
 `P2[31]` shows the order itself: on each of its `C3 12 07 ..` face tweens the
 actor walk enters the ticker (`ra 0x800252BC`) and then, inside the same
 walk, the record's op enters the installer (`ra 0x801DF7A4`), and the ticker
@@ -1092,8 +1081,8 @@ which passes the slot over on the next tick (the player's tweens, the NPCs'
 fall a vsync off the pool's, such as the touched record's inline runner,
 steps on the next frame's visit too. A port that
 ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
-plainly and gets the same frame without this. A tween's length in vsyncs is the same either way; what the one
-clock fixes is where its values land: on game frames, as retail's do, and
+plainly and gets the same frame without this. A tween's length in vsyncs is the same
+either way. The shared clock makes its values change on game frames, as in retail, and
 not on the vsyncs between them.
 
 #### `FUN_80037018` is not a slot of this pool
@@ -1116,8 +1105,8 @@ AABB over the player's X (`+0x14`, against actor `+0x88` / `+0xC8`) and Z
 pointer at `+0x94`, at the width `+0x8C` selects (`1` = `sb`, `2` = `sh`,
 `3` or `4` = `sw`); any other width sets the actor's own `+0x10 |= 8` yield
 bit instead. Nothing counts down, so the value tracks the player and runs
-backwards when he walks back; the actor never finishes. What clears these is
-the scene MAN loader's second inlined retire sweep (`FUN_8003AEB0` at
+backwards when he walks back; the actor never finishes. These actors are cleared by the
+scene MAN loader's second inlined retire sweep (`FUN_8003AEB0` at
 `0x8003B414`), which is keyed on this VA - see
 [`script-vm.md`](script-vm.md). Ported as
 `legaia_engine_motion_vm::ambient_motion::zone_ramp_tick`.
@@ -1125,10 +1114,9 @@ the scene MAN loader's second inlined retire sweep (`FUN_8003AEB0` at
 Its **spawner** is `FUN_8003C6A4`, i.e. field-VM op `0x43` sub-3..6
 ([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-36---the-camera-register-zone-ramp)):
 the descriptor at `&DAT_80074304` carries this VA in its `+8` word, and the
-op fills in exactly the `+0x80..+0xCA` fields read above. So the
-"destination pointer" is never arbitrary - it is one of four named field
-camera-configuration registers, and the routine is the mechanism behind a
-camera parameter that tracks the player across an authored zone. The engine's
+op fills in exactly the `+0x80..+0xCA` fields read above. So the "destination pointer"
+is always one of four named field camera-configuration registers, and the routine makes
+a camera parameter follow the player across an authored zone. The engine's
 spawn side is `legaia_engine_field::register_ramp`; `World::tick_register_ramps`
 runs this tick per frame and `Camera::tick_globals` consumes the result.
 
@@ -1137,7 +1125,7 @@ runs this tick per frame and `Camera::tick_globals` consumes the result.
 [`legaia_engine_motion_vm::ambient_motion`](../../crates/engine-motion-vm/src/ambient_motion.rs)
 executes both ops plus the `0x05` wait, the `0x01` restart, the `0x17`
 default-move write and the four [walk ops](#the-walk-half---the-directional-steps-and-the-aabb-wander),
-and carries the scheduler as `RampScheduler`; the other seventeen case bodies are in
+and has the scheduler as `RampScheduler`; the other seventeen case bodies are in
 its `ambient_motion_ops` sibling
 ([below](#the-whole-table-has-one-executing-home)). The pool is ticked in slot
 order rather than through retail's linked list - observable only if two live
@@ -1148,8 +1136,8 @@ ramps shared a destination, which one actor's heading channel cannot do.
 The host keeps one channel per placement slot (`World::npcs.ambient`),
 seeded at scene load by `World::seed_field_npc_ambient` from the MAN's
 tail-section-1 streams through the installer's binding law
-(`actor_id = N0 + placement_index`). The whole variant table is carried, not
-just the fresh-game one, because the interpreter preamble re-selects the live
+(`actor_id = N0 + placement_index`). The whole variant table is kept, not only the
+fresh-game one, because the interpreter preamble re-selects the live
 variant **every tick** against `DAT_80085758`; a swap reseeds the cursor
 rather than resuming the old variant's offset into new bytecode. The swap
 (`0x80038298..0x800382D8`) clears only the cursor's low byte, stores the bare
@@ -1167,16 +1155,15 @@ The engine ticks the channels in both the field and the world-map arm.
 
 `World::tick_field_npc_ambient` steps each channel on the **actor game tick**
 (see [`actor-vm.md`](actor-vm.md#tick-cadence-dat_1f800393)), not per rendered
-frame - that is what keeps `0x0D` in lockstep with the ramp scheduler, since
-both advance by the same `DAT_1F800393`. Op `0x04`'s unit-per-tick cursor is
-unaffected by the same scalar, which is the retail asymmetry, not a port
-artefact.
+frame - this keeps `0x0D` in step with the ramp scheduler, since both advance by the
+same `DAT_1F800393`. Op `0x04`'s cursor adds one per tick and does not use that scalar,
+in retail as in the port.
 
-Where the facing ops sit in the corpus is worth knowing before debugging a
-"nobody turns" report. In `town01` the **default** (fresh-game) variants carry
-no facing op at all - they are `0x17` default-move, `0x05` wait, `0x18` AABB
-wander - so a fresh Rim Elm villager's ambient behaviour is *wandering*, and
-the `0x04` ramps live in **flag-gated** variants, i.e. later story states. A
+If no villager turns, first check which variants have facing ops. In `town01` the
+**default** (fresh-game) variants have no facing op at all - they are `0x17`
+default-move, `0x05` wait, `0x18` AABB
+wander - so a fresh Rim Elm villager's ambient behaviour is *wandering*, and the `0x04`
+ramps are in **flag-gated** variants, i.e. later story states. A
 fresh save showing no turning NPCs is therefore the authored behaviour, not
 broken wiring: the thing to check on that report is the
 [walk half](#the-walk-half---the-directional-steps-and-the-aabb-wander)
@@ -1187,8 +1174,8 @@ The channel's `render_heading()` is mirrored into `World::npcs.headings`
 - converted out of retail heading space into the engine's `render_26` space
 (`+0x800`) - **only on a tick that actually moved the heading**. That gate is
 the ambient sibling of `MotionState::yaw_written`: an NPC parked in a `0x05`
-wait must not re-stamp its stale heading over a pose another writer set (the
-interact face-the-speaker bearing being the case that regressed before).
+wait must not re-stamp its stale heading over a pose that other code set, such as the
+bearing toward the speaker in a talk.
 
 Disc oracle:
 [`crates/engine-motion-vm/tests/ambient_motion_disc_oracle.rs`](../../crates/engine-motion-vm/tests/ambient_motion_disc_oracle.rs)
@@ -1244,8 +1231,8 @@ the placement seater `FUN_8003A1E4`, unconditionally for every partition-1
 placement (`0x8003A3A4..0x8003A3B4`, every seat in the capture), and field-VM
 op `0x31` operand `0x11` (`0x801DED9C..0x801DEDB0`), which the disc authors
 only in partition-0 object prologues - `town01` P0[8] is the one the capture
-catches, pre-run through the object spawn iterator `FUN_8003A55C`. The disc
-carries no `0x32` with operand `0x11` and the capture saw no clearing store.
+catches, pre-run through the object spawn iterator `FUN_8003A55C`. The disc has no
+`0x32` with operand `0x11` and the capture saw no clearing store.
 A `town01` free-roam state shows the bit on every actor whose `+0x50` is a
 placement id (`N0 + index`) and, among the partition-0 objects below `N0`,
 only on P0[8].
@@ -1256,9 +1243,9 @@ The engine seeds the bit on each ambient channel
 and plays the request through `World::tick_field_npc_ambient`, which is the
 move-table consumer for these channels: it raises a clip cue for the
 channel's requested move on every actor tick, and `World::carry_npc_run_anim`
-drops a cue for the move already playing. That test is also what keeps a
-walk cycle running: the walk ops request the walk anim on every step, and a
-cue per step restarted the clip at frame `0` on both hosts.
+drops a cue for the move already playing. That test also keeps a walk cycle running:
+the walk ops request the walk anim on every step, and a cue per step would restart the
+clip at frame `0`.
 
 No op writes `DAT_8007B7FC`-class globals - op-`9` only posts to the 4-slot
 `DAT_8007B6D8` ring, so the battle-id write has no motion-VM analogue.
@@ -1274,18 +1261,17 @@ mailbox the motion VM's wait-for-touch arm (`0x8003882C`, inside
 The guard reads the record's **class byte** - the first byte of the
 4-byte record at `DAT_801C6470 + index*4`, the same table op `0x17`
 writes - and drops the post when it is `0x8C`. Since `0x8C` is the
-"unset" sentinel the variant-swap preamble reseeds a record to, the
-filter means a placement with **no move assigned** can be walked into
-without ever waking a script waiting on a touch. The mailbox keeps its
+"unset" sentinel the variant-swap preamble reseeds a record to, the filter means that
+walking into a placement with **no move assigned** never wakes a script waiting on a
+touch. The mailbox keeps its
 previous contents in that case; the post is dropped, not cleared.
 
 Retail does no bounds check on the index. The port
 (`legaia_engine_motion_vm::motion_vm::post_touch`) returns "no post" for an
-out-of-range index rather than reading past the table, which is the safe
-reading of the same outcome.
+out-of-range index rather than reading past the table, which gives the same outcome safely.
 
-**`0x8003882C` is one op with two halves, and the port has both.**
-The block is a *wait-until-touched-or-elapsed*: it opens on the mailbox
+**The wait op at `0x8003882C`.** The op has two halves, and the port has both. The
+block is a *wait-until-touched-or-elapsed*: it opens on the mailbox
 (`lw v1, 0x3f1c(a1)`, the `0xFF` empty test, then the `+0x50` match and the
 `0x8C` class test), and only when that fails does it fall to `0x80038864`,
 where it rewrites the op's own cursor to `duration - DAT_1F800393` so the
@@ -1296,8 +1282,8 @@ expires the wait on that frame, then stores the `0xFF` sentinel back
 Both halves are wired. `AmbientMotion::take_touch_wake`
 (`legaia_engine_motion_vm::ambient_motion`) is the head, replaying retail's three
 gates in retail's order, and `AmbientMotion::pending_touch` is the mailbox -
-a per-channel `Option` rather than one global word, which carries the same
-information because every actor's arm tests the word against its own `+0x50`
+a per-channel `Option` rather than one global word, which is equivalent because every
+actor's arm tests the word against its own `+0x50`
 and at most one can ever match. The producer is
 `World::post_ambient_motion_touch`, run from the locomotion step alongside
 `World::check_field_walk_touch`; it assembles the `0x801C6470` class-byte
@@ -1317,7 +1303,7 @@ Case body `0x800388C4`. One random cardinal step of a **full tile**, bounded
 by a box measured from the actor's own anchor pair `+0x8C` / `+0x8D` - the
 tiles the `0x0F` teleport and the spawner write.
 
-The four operand bytes carry the box in their low seven bits as **signed tile
+The four operand bytes hold the box in their low seven bits as **signed tile
 deltas from that anchor**, and the 4-bit pace selector scattered over their
 high bits exactly as `0x18` scatters it:
 
@@ -1344,8 +1330,8 @@ on the first tick redraws next frame while a block mid-leg retries the same
 direction. Every path through the arm consumes the tick (`0x80038A1C` on the
 rejected draw, `0x80038A3C` on all the rest).
 
-The "pad-echo / bounded chase step" reading this op carried is **falsified**:
-no pad word is read anywhere in the arm, and the direction comes from the BIOS
+The op is not a "pad-echo / bounded chase step" (**falsified**): no pad word is read
+anywhere in the arm, and the direction comes from the BIOS
 `rand()` at `0x80056798`.
 
 ### Op `0x0C` - the tint / draw-mode fade
@@ -1366,16 +1352,17 @@ Four branch shapes, at `0x800391BC` / `0x800391F4` / `0x80039220`:
 | non-zero | non-zero | `0` | tint untouched, mode ramped live -> `0` |
 | non-zero | non-zero | non-zero | both ramped |
 
-which is a fade-**in** that snaps the colour and opens the mode, and a
-fade-**out** that closes the mode and leaves the colour standing. The tint
+The second row is a fade-**in**, which sets the colour at once and raises the mode. The
+third is a fade-**out**, which lowers the mode and leaves the colour unchanged. The
+tint
 ramp is the scheduler's `kind 3` - the only caller of its three-lane packed-RGB
 lerp - and the mode ramp is `kind 4`, a `sw` over a field retail itself reads
 back with `lhu`.
 
-The "glide-channel install" reading is **falsified**: nothing in the arm
+The op does not install a glide channel (**falsified**): nothing in the arm
 touches a coordinate.
 
-The pair reaches the pixel through the field actor draws, which hand
+The pair takes effect in the field actor draws, which pass
 `+0x74` and `+0x78` straight to the mesh submit (`lw a1,0x74(s0)` /
 `lhu a2,0x78(s0)` before `jal 0x80043390` at `0x8001B46C` in `FUN_8001ADA4`
 and `0x8001BC7C` in `FUN_8001B964`). A non-zero mode word makes the submit
@@ -1390,12 +1377,12 @@ black. Retail has one actor record that both ops write, so the port publishes
 the motion VM's pair last-writer-wins on a tick that changes it, and seeds
 the stream's copy from the published pair before each tick: the arm reads
 the live `+0x78` to choose its row and ramps from the live pair, whoever
-wrote it. `bubu2`'s NPC 7 is the case that needs it: its entry script tints
+wrote it. `bubu2`'s NPC 7 needs this: its entry script tints
 it `0x9B5050` at `3000`, and its system-flag-`0x3D4` variant pulses the mode
-`0xB54 <-> 0x898` over six ticks a leg. Read from its own zeroed copy, the
-first `0x0C` took the fade-in row and dropped the NPC to untinted before
-fading back; from the live pair it ramps `3000 -> 0xB54` and holds the
-band. Disc-gated test: `crates/engine-scene-host/tests/motion_tint_live_disc.rs`.
+`0xB54 <-> 0x898` over six ticks a leg. If the first `0x0C` read a zeroed copy of its
+own, it would take the fade-in row and the NPC would lose its tint before fading back.
+From the live pair it ramps `3000 -> 0xB54` and stays in that range. Disc-gated test:
+`crates/engine-scene-host/tests/motion_tint_live_disc.rs`.
 
 ### Op `0x0E` - the model swap
 
@@ -1417,8 +1404,8 @@ placement spawner, on a plain `lbu` of the record's model byte). Neither
 `sltiu` is inside `FUN_80024E08`: that routine only receives the already
 resolved pool index in `a1`.
 
-`0xF0` naming **Vahn** is one step further out than the split is. What the
-bytes give is that player-bank index `0` is *party slot* `0`: `FUN_8001E890`'s
+That `0xF0` means **Vahn** does not follow from the split alone. The code shows that
+player-bank index `0` is *party slot* `0`: `FUN_8001E890`'s
 epilogue walks exactly three entries from the base
 (`slti v0,s0,0x3` at `0x8001EBA8`) capping each TMD's `+0x08`, and
 `FUN_8001EBEC` indexes `pool[*(0x8007B824) + i]` with the same `i` it uses to
@@ -1455,7 +1442,7 @@ initialiser `FUN_8001E1B4` resets it to `*(u32*)0x8007B824` in its epilogue
 (`sw v1,-0x488c(at)` at `0x8001E3AC`), so ids below that watermark survive a
 scene change and ids at or above it are reissued per stage.
 
-"Only registrar" is not "only writer". Both reference scanners
+It is the only registrar but not the only writer. Both reference scanners
 (`find-address-word-refs.py`, `find-gp-relative-refs.py`) return ten
 base-forming sites for `0x8007C018` across `SCUS_942.54` and every extracted
 overlay, and exactly two of them store: `0x80026BA8` above, and
@@ -1479,7 +1466,7 @@ reads only the low halfword back, with `lhu`, so this page writes the base as
 `+0x00` word (`lw v0,0x0(a0)` at `0x8001EB10`, `a0 = *(gp+0x6BC)`), and the
 registration loop re-reads it every iteration (`0x8001EB5C..0x8001EB6C`)
 against no clamp at all - a `beq v0,zero` skip and an `sltu` bound, nothing
-else. That whole tail is also **un-gated**: the container-reload block above it
+else. That whole tail also runs **unconditionally**: the container-reload block above it
 runs only for `*(gp+0x6AC) in {0, 2}` (`beq v1,zero` / `bne v1,v0` at
 `0x8001EA4C`/`0x8001EA54`), and `0x8001EAFC` - where the bank base and the
 registration loop begin - is that `bne`'s own target, so it is reached on both
@@ -1496,8 +1483,8 @@ Measured on three field save states: `*0x8007B824 = 0`, `*0x8007B6F8 = 5`, and
 it equals its bundle pack's member count exactly in every case
 (`town01` 114, `koin1` 159, `izumi` 50). The same three states show the field
 MAIN INIT binding the player actor from the same base
-(`lhu v0,-0x47dc(v0)` into `actor+0x64` at `0x801D6F88..0x801D6F90`), which is
-the cross-check that `0x8007B824` is a player quantity.
+(`lhu v0,-0x47dc(v0)` into `actor+0x64` at `0x801D6F88..0x801D6F90`), which confirms
+that `0x8007B824` belongs to the player models.
 
 Over the 90 `scene_asset_table` bundles on the disc (618 descriptors), **no**
 descriptor's `data_offset` falls outside its own PROT entry, 80 carry a
@@ -1509,7 +1496,7 @@ DATA_FIELD chunk instead (`bubu1` 173 members, `edbubu` 160).
 Parser: `legaia_engine_scene::model_bank` (`SceneModelBank::build` walks a
 scene the way the loader registers it; `resolve_model_id` applies the `0xF0`
 split). `SceneHost` holds one per loaded scene, rebuilt on every field entry,
-and it is what both hosts resolve a live op-`0x0E` re-bind through -
+and both hosts use it to resolve a live op-`0x0E` re-bind:
 `World::field_npc_live_model` for the id, `SceneModelBank::tmd_bytes` for the
 bytes. Disc-gated oracles:
 [`model_bank_disc.rs`](../../crates/engine-scene/tests/model_bank_disc.rs) for
@@ -1524,8 +1511,8 @@ for every authored operand in `koin3` resolving to a parseable mesh.
 when the byte's high bit is set - and the tile numbers are **also** written to
 the anchor pair `+0x8C` / `+0x8D`, so a following `0x06` measures its box from where
 the teleport landed. The footing is then re-sampled
-through the bilinear ground sampler `FUN_80019278` into `+0x16`, unless the
-actor carries the Y-override bit `+0x10 & 0x2000_0000`.
+through the bilinear ground sampler `FUN_80019278` into `+0x16`, unless the actor has
+the Y-override bit `+0x10 & 0x2000_0000`.
 
 ### Ops `0x10` / `0x11` / `0x12` - the bit ops
 
@@ -1544,8 +1531,8 @@ selects the low halfword**.
 | `0xC0` | any | *(none)* | the assert arm - see below |
 
 The bit index is `b1 & 0x0F` in every case, so only bits `0..=15` of the selected
-halfword are reachable, and the high-half selectors reach the rest: `0x80 | n` is how a
-stream reaches global bits `16..=31`. The
+halfword are reachable, and the high-half selectors reach the rest: a stream uses `0x80
+| n` for global bits `16..=31`. The
 `0xC0` arm stores the assert code `0x3039` at `0x8007B828` and leaves the
 pointer **null**, then reads and writes through it; no authored operand
 selects it.
@@ -1578,8 +1565,8 @@ the three consumes the tick, so a stream can stack all three in one frame.
 when it is zero (`0x8001B9A0`) and feeds to `ScaleMatrix` when it is anything
 but `0x1000` (`0x8001BA6C..0x8001BAA4`). The field locomotion controller reads
 the *same* halfword as its per-actor speed multiplier
-([`field-locomotion.md`](field-locomotion.md)), so the two readings of `+0x72`
-in this repo's docs are both right about one field with two consumers.
+([`field-locomotion.md`](field-locomotion.md)), so `+0x72` is one field with two
+consumers, and both descriptions of it in these docs are correct.
 
 ### The whole table has one executing home
 
@@ -1588,18 +1575,17 @@ runs all twenty-four case bodies. They are split across two files for length
 only - the facing ramps, the walk ops, the waits, the restart and the ramp
 scheduler in `ambient_motion.rs`; `0x02`, `0x06`..`0x0C` and `0x0E`..`0x16` in
 [`ambient_motion_ops.rs`](../../crates/engine-motion-vm/src/ambient_motion_ops.rs) as
-further `impl AmbientMotion` blocks. Nothing is stepped over by width.
+further `impl AmbientMotion` blocks. No op is skipped by its width.
 
-The per-tick op budget (`MAX_OPS_PER_TICK`) stays, but its job has changed:
-retail has no budget and none is needed for the ops themselves, since every
-stream's yielding op now executes. What it guards is a stream of only
-non-yielding ops closed by a `0x01` restart, which hangs retail too.
+The port has a per-tick op budget (`MAX_OPS_PER_TICK`), which retail does not. The ops
+themselves do not need it, since every stream's yielding op executes. It guards against
+a stream of only non-yielding ops closed by a `0x01` restart, which hangs retail too.
 
 ### What the host does with each op
 
-Several arms write state the engine does not consume yet. That is a *consumer*
-gap, not a port gap - the ops run, and their writes are observable on the
-channel - but it is the thing to check before filing "op X does nothing".
+Several arms write state the engine does not consume yet. The ops do run, and their
+writes are visible on the channel, so check this table first when an op seems to do
+nothing.
 
 | op | engine mechanism |
 |---|---|
