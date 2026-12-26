@@ -833,9 +833,9 @@ fn the_commit_stop_and_field_close_disarm_a_timed_release() {
     assert_eq!(release_pauses(&mut world, 200), 1, "a kept door carries it");
 }
 
-/// Sound-flags pause bit 1: sub-ops 2 and 3 raise it; every start, the
-/// re-attach (4) and the commit (0xA) end it; a sound-set word leaves it
-/// alone.
+/// Sound-flags pause bit 1: sub-ops 2 and 3 raise it; a plain start, the
+/// re-attach (4) and the commit (0xA) end it; a held start (9) and a
+/// sound-set word leave it alone.
 #[test]
 fn the_script_pause_bit_follows_the_bgm_sub_ops() {
     use legaia_engine_vm::field::FieldAudioHost;
@@ -856,7 +856,10 @@ fn the_script_pause_bit_follows_the_bgm_sub_ops() {
     step(&mut world, 0, 2);
     assert!(!step(&mut world, 0, 0xA), "the commit ends it");
     step(&mut world, 0, 3);
-    assert!(!step(&mut world, 2017, 9), "a barrier start ends it");
+    // `0x801E024C..0x801E0260` ORs bit 0 in and clears nothing: a recorded
+    // `town01` select over a paused slot reads the word `2` then `3`.
+    assert!(step(&mut world, 2017, 9), "a held start leaves it up");
+    assert!(!step(&mut world, 0, 0xA), "and its commit ends it");
 }
 
 /// The system script runs one slice per **game frame**, not per vsync: a

@@ -22,11 +22,14 @@ impl FieldHostImpl<'_> {
         // `0x801E0254`). The other sub-ops are control words - pause (2, 3),
         // re-attach (4, `0x801E0180`), volume, commit - that leave the id
         // alone, so none of them clears `current_bgm` either.
-        // Pause bit 1 of `_DAT_8007B750`: raised by 2 / 3, ended by every
-        // start, the re-attach and the commit.
+        // Pause bit 1 of `_DAT_8007B750`: raised by 2 / 3, ended by a plain
+        // start (`0x801E0104..0x801E0114`), the re-attach and the commit. A
+        // held start leaves it: sub-op 9 ORs bit 0 in and nothing else
+        // (`0x801E024C..0x801E0260`), so a slot paused before the select stays
+        // paused through the walk.
         match sub_op {
             2 | 3 => self.world.audio.bgm_script_paused = true,
-            1 | 9 | 4 | 0xA => self.world.audio.bgm_script_paused = false,
+            1 | 4 | 0xA => self.world.audio.bgm_script_paused = false,
             _ => {}
         }
         // Sub-op 2's stop rewinds the score whole, where the pause keeps it.
@@ -70,7 +73,6 @@ impl FieldHostImpl<'_> {
             text_id,
         );
         if matches!(sub_op, 1 | 9) && hold == Some(BgmRequestHold::KeepAudio) {
-            self.world.audio.bgm_script_paused = false;
             if text_id == crate::world::BGM_PARK_SENTINEL {
                 self.world.audio.bgm_parked_over_track = self.world.field_bgm_source_open();
             }

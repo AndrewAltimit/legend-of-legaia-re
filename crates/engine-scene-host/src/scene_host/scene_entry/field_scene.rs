@@ -281,14 +281,8 @@ impl SceneHost {
         let carried = self
             .world
             .clock
-            .frame_cost
-            .filter(|_| self.world.toggles.field_frame_cost)
-            .map(|_| {
-                self.world
-                    .clock
-                    .next_frame_step
-                    .unwrap_or(self.world.clock.frame_step)
-            });
+            .step_across_load()
+            .filter(|_| self.world.toggles.field_frame_cost);
         // A capture's frame-time ring is that scene's load history.
         self.world.clock.clear_frame_cost();
         self.world.clock.carried_frame_step = None;

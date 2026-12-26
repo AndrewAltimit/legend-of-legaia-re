@@ -384,8 +384,8 @@ pub struct AudioState {
     pub(crate) start_pending_commit: bool,
     /// Bit 1 of the sound flags `_DAT_8007B750`: the script has paused the
     /// BGM slot. Op-`0x35` sub-ops `2` / `3` raise it (`0x801E0150`,
-    /// `0x801E0174`); sub-ops `1`, `9`, `4` and `0xA` and the scene loader
-    /// end it. The engine keeps the bit so a host whose audio output arrives
+    /// `0x801E0174`); sub-ops `1`, `4` and `0xA` and the scene loader end it,
+    /// and a held start (sub-op `9`) leaves it as it stands. The engine keeps the bit so a host whose audio output arrives
     /// after the pause (the browser page's gesture-gated one) can bring the
     /// track up paused rather than sounding ([`Self::bgm_script_paused`]).
     pub(crate) bgm_script_paused: bool,
