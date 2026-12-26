@@ -5,8 +5,9 @@ is put back into the engine before anything is scored.
 
 Each state is compared in two halves. The **headless half** runs the engine without a window and
 scores the state channels. The **image child** is a `play-window` process that draws the frame for
-the image channel. Both start from the state's save and then copy values that the save does not
-hold from the state's RAM. Each copied value is called a *seat* on these pages. Seats exist only
+the image channel. Both start from the state's save and then copy values that are not in
+the save from the state's RAM. Each copied value is called a *seat* on these pages. Seats
+exist only
 in the harness, and play never sets one.
 
 ## Loading the save
@@ -16,8 +17,8 @@ card-load path, `BootSession::resume_save`:
 
 1. Seed the story flags. Retail's card load copies the save block over the live game-state window
    before the field init runs, so an entry script or a bind-time prologue reads the saved story.
-   For example, `rikuroa`'s Genesis-tree objects arm their withered morph only while flag `0x142`
-   is clear.
+   For example, `rikuroa`'s Genesis-tree objects start their withered morph only while flag
+   `0x142` is clear.
 2. Enter the scene.
 3. Write party, flags, bag and gold over whatever the entry reset.
 4. Put the player on retail's `(X, Z)` with the `Y` sampled from the floor
@@ -48,15 +49,16 @@ Comparing its report with the default shows what the landing itself contributes.
 ### Trigger tiles
 
 The player is placed as standing on the tile, not as crossing onto it. The walk-on dispatcher's
-last-tile pair (`FUN_801D1EC4`) is set to the seat tile, because a retail capture of a player
-standing on a trigger tile already holds that tile in the pair. Otherwise the tile's walk-on
+last-tile pair (`FUN_801D1EC4`) is set to the seat tile, because a retail capture of a
+player standing on a trigger tile already has that tile in the pair. Otherwise the tile's
+walk-on
 record would run on the first tick: `kor5_post_43a_checkpoint` stands on `P2[4]`, whose record
 walked the player out of the temple.
 
 The overworld's portals engage by entity and not by walk-on record, so on a world map the seat
-also blocks its tile until the player steps off it (`WorldMapState::seat_hold_tile`). A
-pending-door capture stands on the portal that has already fired, and engaging it again crossed
-the door a second time inside the settle window.
+also blocks its tile until the player steps off it (`WorldMapState::seat_hold_tile`). In a
+capture of a pending door the player is on a portal that has already fired. Engaging it
+again took the player through the door a second time during the settle window.
 
 BGM starts are recorded by a director on the scene host's event route.
 
@@ -72,8 +74,9 @@ table) apply the same pin (`retail_compare::pin_seed_retail`) before the save is
 
 On the engine defaults a seed would keep the shiny roll's battle-entry `rand()` draw, the
 HP-readout and hop-landing guards, the Fortress encounter fix, the entry pulse and the flash slew.
-The two halves would then play different fights off one random stream, and the scored channels and
-the frame would show different ones. A resident patch keeps what its build implies ([the
+The two halves would then play different fights from one random stream, and the scored
+channels and the frame would not show the same fight. A resident patch keeps what its build
+implies ([the
 ratchet](../retail-compare.md#the-ratchet)), for example the shiny-Seru build's entry draw.
 
 ## A walking player
@@ -85,12 +88,14 @@ ease steps back. The image child rewinds both (`walk_rewind`):
 
 - The player is placed one walk step behind the previous-pass pair.
 - The camera is taken back two steps of `FUN_801DB510`'s ease. The newest step goes against the
-  staging target. The older one goes against the target recomposed at the previous pass's player,
-  if recomposing the newest pass reproduces the staging pose. A mode-4 block aims from the
+  staging target. The older one goes against the target computed at the previous pass's
+  player position, if the same computation for the newest pass reproduces the staging pose.
+  A mode-4 block aims from the
   walk-region box centre, so its yaw target turns as the player walks.
 
-The constant walk step, and the use of the floor under the player as its footing, are inference.
-The headless `camera` channel still scores the compose against the RAM.
+The constant walk step, and the use of the floor under the player as its footing, are
+inferred and not measured. The headless `camera` channel still scores the computed pose
+against the RAM.
 
 The rewind also applies when the camera has stopped easing: its angles and eye are then constant,
 but its focus is the player. `dohaty_field_card_walk` (`-24` X a pass, the camera on its yaw-`0`
@@ -104,10 +109,10 @@ even with the pad held, because the RAM does not say how far the pass before it 
 one exception. A state saved inside the actor pass has already copied the pair and has not yet run
 the player's tick, so a walking player also reads as still:
 
-- `tower_field_walk` has `-X +Z` on the walk clip with the step deltas `_DAT_8007BDE0` / `E4`
-  up, and its two framebuffers are `(5, 3)` px apart. A press against a wall
-  (`noaru_field_card_walk`) holds the same pad with the deltas down and both framebuffers on one
-  pose.
+- `tower_field_walk` has `-X +Z` on the walk clip with the step deltas `_DAT_8007BDE0` /
+  `E4` set, and its two framebuffers are `(5, 3)` px apart. When the player presses against
+  a wall (`noaru_field_card_walk`), the pad is the same, but the deltas are zero and both
+  framebuffers show one pose.
 - The step of such a state comes from the controller's speed law (`mid_pass_walk_step`).
 - Its camera is not rewound. The player's tick runs the follow ease first and builds the view
   last, and neither has run on that pass, so the RAM's eye draws the displayed frame (`.9656` of
@@ -121,8 +126,9 @@ The rewinds above infer the displayed frame from the RAM, and some of what that 
 with is not in the RAM at all: the shake's jitter pair, the follow ease's camera words, the fog
 walk's eased offset `_DAT_8007BCAC` and the pad controller's stored heading are each overwritten
 by the passes between the displayed table and the save. A capture can record them as the passes
-run and write them beside the state as `<state>.displayed.csv`. Where a state carries that file
-the image child is seated on its words; a state without one is seated exactly as before.
+run and write them beside the state as `<state>.displayed.csv`. If a state has that file,
+the image child uses its words. For a state without one, the values are computed back from
+the RAM as described above.
 
 The recorder is [`lib/probe/displayed.lua`](../../../scripts/pcsx-redux/lib/probe/displayed.lua),
 armed for any capture script by `LEGAIA_DISPLAYED_SIDECAR=1` (it needs the interpreter, since
@@ -243,9 +249,10 @@ sidecars, so what their stills lost was the scene's drawing and not the moment: 
 [link runs](../../subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run), the
 golden bridge, the swapped objects. `map01`'s keeps its still's residue.
 
-A placement the gate's own record parked inside the lag still shows on the screen. The replay
-runs the same record, so the image child stands it back on the tile, and at the heading, it held
-before its park (`capture seat: placement .. parked inside the lag`): `kor5_post_436_organic`
+A placement that the gate's own record moved off the map inside the lag is still visible on
+the screen. The replay runs the same record, so the image child puts it back on the tile,
+and at the heading, that it had before (`capture seat: placement .. parked inside the
+lag`): `kor5_post_436_organic`
 draws Gala beside Vahn and scores `1.000` from `.992`. A player a script carries is taken back with
 his clip (`retail_carried_player_seat`, `player_clip_seed`): `rugi_p2_72_flyin_crossing` `.995`
 from `.992`.
@@ -443,25 +450,26 @@ What the two `conc3` stills lost beyond that was three placements the sidecar do
 
 ## Camera block
 
-The arrival snap composes the camera from the state's own camera parameter block
+The arrival snap computes the camera from the state's own camera parameter block
 (`0x8007B607..0x8007B627`, `ZoneFollow::arm_arrival_over`; `play-window` takes it as
 `LEGAIA_SEAT_CAMERA_BLOCK`) and does not look the tile up again. The block holds the camera-region
 record that a script or a walk-on loader last installed, which depends on where the player has
-walked. The composer, the edge clamp and the ease are the engine's.
+walked. The computation, the edge clamp and the ease are the engine's.
 
 Example: `kor5`'s `P2[0]` / `P2[1]` are one-op loaders on the walk-on band at tile X `28` / `26`,
-and the room's camera (pitch `700`, `H` `400` against the lookup's `340` / `448`) is the one the
-player last crossed into.
+and the room's camera (pitch `700`, `H` `400` against the lookup's `340` / `448`) comes
+from the band that the player last crossed.
 
-The block is used for the snap only if retail's camera has composed from it, which is the case
-when a staging descriptor (`0x801F3580`, the follow ease's, or `0x801C6EA8`, op `0x45` APPLY's)
-has its `H`. A loader that runs after the last compose leaves the live camera on the previous
-block until the player moves. In that case the snap composes the pose from the tile lookup and
-leaves the state's block loaded for the next compose (`ZoneFollow::seat_block_after_snap`), as in
+The block is used for the snap only if retail's camera pose was computed from it. That is
+the case if a staging descriptor (`0x801F3580`, the follow ease's, or `0x801C6EA8`, op
+`0x45` APPLY's) has its `H`. A loader that runs after the last camera update leaves the
+live camera on the previous block until the player moves. In that case the snap computes
+the pose from the tile lookup and leaves the state's block loaded for the next update
+(`ZoneFollow::seat_block_after_snap`), as in
 retail. `kor5_field_card_boot` arrives on `P2[0]`'s tile, so its block already reads `700` while
-the camera still shows the `340` shot. There `kor5` `P2[3]` hands the shot back with `45 C0 50 00`
-at `+0x13DB`, and its glide runs to the band's `700` / `0` / `400` pose, not back to the `340`
-shot.
+the camera still shows the `340` shot. There `kor5` `P2[3]` returns the camera to the field
+with `45 C0 50 00` at `+0x13DB`, and its glide runs to the band's `700` / `0` / `400` pose
+and not back to the `340` shot.
 
 ## Frame step
 
@@ -469,12 +477,13 @@ The seed also takes the frame step that retail was running at (`RetailObs::frame
 from the frame-time ring at `0x80084098`, as the display lag is; `World::seed_frame_step`,
 `LEGAIA_SEAT_FRAME_STEP` for the image child). Retail measures its step: `FUN_80016B6C` takes the
 longest of its last sixteen frame times and raises it to the floor `0x8007B9D8`, so a scene with a
-floor of `2` runs at `3` wherever a frame costs more than two fields. Many field captures do
-(`koin1`, `koin3`, `kor5`, `teien`, `jouine`, the overworld). The engine schedules its tick and
-would stay on the floor.
+floor of `2` runs at `3` wherever a frame costs more than two fields. This is so in many
+field captures (`koin1`, `koin3`, `kor5`, `teien`, `jouine`, the overworld). The engine
+runs on a fixed tick and would stay at the floor.
 
-The step decides which sums a script's `0x4A` wait can hold
-([cutscene](../../subsystems/cutscene/record-pacing.md)). A gate on a wait of `15` is never met on
+The step decides which sums a script's `0x4A` wait can have
+([cutscene](../../subsystems/cutscene/record-pacing.md)). A gate on a wait of `15` is never
+met on
 a step of `2`. The seeded step is never below the engine's own floor.
 
 ### Which value is used
@@ -487,15 +496,19 @@ a step of `2`. The seeded step is never below the engine's own floor.
 
 The newest entry needs a rule for long frames. The ring stores a frame of `0x2D0` hsyncs or more
 as the clamp `0x2BC` (`0x800170A8`), but the step is taken from the raw time
-(`0x800170F8..0x80017104`), so a newest entry that reads the clamp is a step-`4` pass whatever the
-longest entry says. The longest-entry rule alone would read a ring full of clamps as `3`.
+(`0x800170F8..0x80017104`), so if the newest entry is the clamp, the pass ran at step `4`,
+regardless of the longest entry. The longest-entry rule alone would give `3` for a ring
+full of clamps.
 
-- `credits_edstati3_fullscreen_pcsx` and `map01_tree_revival_cutscene` hold sixteen clamps under
-  scratchpad step bytes `4` / `4`, and a PCSX-Redux film from the first steps its camera mover `4`
-  a pass. Every rewind that the step scales follows it: the tree revival's rings and mist, and the
+- `credits_edstati3_fullscreen_pcsx` and `map01_tree_revival_cutscene` have sixteen clamps
+  and scratchpad step bytes `4` / `4`, and a PCSX-Redux film from the first steps its
+  camera mover `4`
+  a pass. Every value that is taken back by the step uses this: the tree revival's rings
+  and mist, and the
   Karisto vignette's walking cranes, then match the displayed frame.
-- Of the library states whose newest entry is the clamp, all but one hold step byte `4`. The
-  exception is `field_walled_collision_pin` (step byte `3`), which only the step byte settles.
+- Of the library states whose newest entry is the clamp, all but one have step byte `4`.
+  The exception is `field_walled_collision_pin` (step byte `3`), for which only the step
+  byte gives the right value.
 - `conc3_ceremony_plaza`, forty-odd actors at the Conkram ceremony, is one of the clamped rings.
   Seeded at `3`, the ceremony record's walks and flat `35`'s `B8 23 84 0A` turn drifted apart, and
   the gate put the turn nine budget units in where retail's `+0x54` reads four.
@@ -504,39 +517,42 @@ longest entry says. The longest-entry rule alone would read a ring full of clamp
 
 ## State from earlier play
 
-The save does not hold what has happened since the player entered the scene: NPC positions,
-animation phases, open doors and live effects are whatever the engine's own entry produces. A
-difference there is a limit of the instrument and says nothing about the engine. Three kinds of
+The save does not record what has happened since the player entered the scene: NPC
+positions, animation phases, open doors and live effects come from the engine's own entry.
+A difference there is a limit of the comparison and says nothing about the engine. Three
+kinds of
 state are handled:
 
 - **A running field record.** The state is run to that record's phase ([mid-script
-  states](mid-script.md)). The phase gate does not cover a record that the engine never reaches,
-  or progress that only actor state holds, such as a camera aimed by a script that has since
+  states](mid-script.md)). The phase gate does not cover a record that the engine never
+  reaches, or progress that is only in actor state, such as a camera aimed by a script that
+  has since
   returned.
 - **Clocks and phases.** See [timing and phase alignment](seeding-timing.md).
-- **Results of a script that ran once**, described below. Each is copied only where the state and
-  the script's own literal agree.
+- **Results of a script that ran once**, described below. Each is copied only if the state
+  and the value in the script agree.
 
 ### Placement positions
 
-A walk-on beat (a partition-2 record that the player starts by stepping on a tile) runs once, but
-a card load spawns its placements from their record heads. A placement that retail holds exactly
-on a target the beat writes is therefore put there (`retail_compare::scripted_seats`,
+A walk-on cutscene (a partition-2 record that the player starts by stepping on a tile) runs
+once, but a card load spawns its placements from their record heads. If a placement in
+retail is exactly at a target that the cutscene writes, it is therefore put there
+(`retail_compare::scripted_seats`,
 `World::seed_placement_seat`, the image child's `LEGAIA_SEAT_PLACEMENTS`).
 
-| Op in the beat | What is copied | Example |
+| Op in the cutscene | What is copied | Example |
 |---|---|---|
 | `A3 <flat> xb zb` (cross-context `MOVE_TO`) | position; the heading stays the engine's | `kor5_post_43a_checkpoint` was played through `kor5` `P2[3]`, whose last `A3 0E 20 5D` puts Old Deez at `(4160, 11968)`; his head bytes `20 DC` spawn him at `(4160, 11904)` |
 | `CC <flat> 51 xb zb` (run-to-tile) | position, same tile decode | `town0d` `P2[32]`, the Rim Elm revisit arrival, closes with `CC 36 51 60 0F 07 42`: Mei on `(12352, 1984)` facing index `7`, where her record `P1[21]` puts her on `(12288, 1984)` facing `0` |
-| `A3 <flat> 7F 7F` or `CC <flat> 51 7F 7F` (off-map park) | park coordinates and heading; the beat's last walk turned it, and nothing is drawn there ([the npcs channel](channels.md#the-npcs-channel)) | `garmel` `P2[10]` parks Noa and Gala with `CC 1B 51 7F 7F 84 09` / `CC 1C 51 7F 7F 84 10` (compass index `4`, `0x800`) |
-| a seat, then `B7` / `C1 <flat> b0 b1` (ops `0x37` / `0x41`, a compass leg) | the landing: `rate * (b1 & 0x3F)` units (`0x80` / `0x40`) along the axes that compass index `b0 & 7` names, whatever the speed divisor (`retail_compare::compass_leg_delta`) | `koin3` `P2[5]` puts Noa (flat `75`) on `(6208, 13120)` with `CC 4B 51 30 66 ..` and walks her one tile west with `C1 4B 02 42`; `koin3_disco_king_points_box` holds her on `(6080, 13120)`, where a fresh entry parks her off-map |
+| `A3 <flat> 7F 7F` or `CC <flat> 51 7F 7F` (off-map park) | park coordinates and heading; the cutscene's last walk turned it, and nothing is drawn there ([the npcs channel](channels.md#the-npcs-channel)) | `garmel` `P2[10]` parks Noa and Gala with `CC 1B 51 7F 7F 84 09` / `CC 1C 51 7F 7F 84 10` (compass index `4`, `0x800`) |
+| a seat, then `B7` / `C1 <flat> b0 b1` (ops `0x37` / `0x41`, a compass leg) | the landing: `rate * (b1 & 0x3F)` units (`0x80` / `0x40`) along the axes of compass index `b0 & 7`, independent of the speed divisor (`retail_compare::compass_leg_delta`) | `koin3` `P2[5]` puts Noa (flat `75`) on `(6208, 13120)` with `CC 4B 51 30 66 ..` and walks her one tile west with `C1 4B 02 42`; `koin3_disco_king_points_box` has her at `(6080, 13120)`, and a fresh entry parks her off-map |
 
 Notes:
 
 - With Mei's position and heading, `town0d_house_interior` / `town0d_house_free` read `1.000` on
   `npcs`, `facing` and `image`. The engine also reaches that position itself
   (`engine-scene-host`'s `town0d_mei_arrival_seat_disc`).
-- A load past `garmel`'s beat hides the two members facing their spawn's `0`
+- A load past `garmel`'s cutscene hides the two members facing their spawn's `0`
   (`chapter2_garmel_pre_songi`'s flats `27` / `28`). Every later un-park in `garmel` is a `4C 51`
   seat, which writes its own heading.
 - A parked placement whose own record seats it nowhere has no position in the port, and the seat
@@ -544,22 +560,22 @@ Notes:
   (flat `35`) leaves `P2[0]` on `C7 23 61 0A 33` facing `1024` and is parked there; a load past
   the beat lands his record's `38 84 05` on `2048`. With the seat `urudre1_p2_1`'s cast is off
   retail's heading on `2` rows where it was on `6`.
-- The dance lesson runs over the suspended hall, which is why Noa stays on the leg's landing. Only
-  a placement whose record head spawns it parked takes a landing. One that the entry puts on the
-  map walks there on its own (`bylon` `P2[14]`, `geremi` `P2[1]`), and a seat would cut that walk
-  short.
+- The dance lesson runs over the suspended hall, which is why Noa stays on the leg's landing.
+  The endpoint of a leg is copied only for a placement that its record head spawns off the
+  map. One that the entry puts on the map walks there on its own (`bylon` `P2[14]`,
+  `geremi` `P2[1]`), and copying the position would cut that walk short.
 
 ### Placement headings
 
-A beat's last turn is copied where the card load already puts the placement on retail's position
+The last turn of such a cutscene is copied if the card load already puts the placement on
+retail's position
 (`retail_compare::scripted_heading_seats`, `World::seed_placement_heading`, the image child's
 `LEGAIA_SEAT_HEADINGS`):
 
 - **A compass literal**, which replaces the record's facing: a targeted `0x38` CAM_CFG's
   `op0 & 0xF`, or a `4C 51` seat's `depth & 0xF`, through the SCUS `0x80073F04` table. `son`
   `P2[5]` turns Luctes (flat `10`) onto index `3`, `0x600`, with `B8 0A 83 12`, on the tile where
-  his record `P1[4]` puts him facing index `7` (`4C 51 92 BD 07 ..`), so a state past the beat
-  would otherwise score his record's `0xE00`.
+  his record `P1[4]` puts him facing index `7` (`4C 51 92 BD 07 ..`), so a state past the cutscene would otherwise be scored with his record's `0xE00`.
 - **A walk onto a tile** (`C7 <flat> xb zb mode`), which turns the placement along the leg. `kor5`
   `P2[4]` walks flat `9` onto `(0x99, 0xA8)`, and `P2[5]` puts it there again with `A3 09 99 A8`,
   which does not turn it. `kor5_p2_5_pre_raise` therefore holds the walk's `0x400`, where a resume
@@ -574,13 +590,14 @@ lag back the child does not seat it ([mid-script states](mid-script.md#walks-and
 
 ### Placements under changed flags
 
-Two scenario fields describe a scene entry that ran under other story flags than the save holds:
+Two scenario fields describe a scene entry that ran with other story flags than those in
+the save:
 
 - **`spawned_under_flags`**: a capture made by loading a state inside a scene and clearing story
   flags there. Every placement stays where it spawned under the old flags, because the spawn ran
-  once at the scene entry. The corpus spawns the scene once with these flags raised and once as
-  the save holds them. A placement that retail holds exactly on the first run's position and off
-  the second's is put there (`retail_compare::spawn_history_seats`, the same
+  once at the scene entry. The corpus spawns the scene once with these flags set and once
+  with the save's flags. A placement that is exactly at the first run's position in retail,
+  and not at the second's, is put there (`retail_compare::spawn_history_seats`, the same
   `LEGAIA_SEAT_PLACEMENTS`). `bylon_mist_gala_goes_ahead` and `bylon_mist_noa_vahn` were made from
   `bylon_field_door_hop` with `0x2A2` / `0x2A6` / `0x2A7` lowered. Flat `65` (`P1[30]`) is on
   `(15232, 13376)`, the `23 76 68` / `41 06 01` arm that its record takes with `0x2A7` up; a load
@@ -601,50 +618,57 @@ Two scenario fields describe a scene entry that ran under other story flags than
   `chitei2_corridor_pillars_before` is at the corridor's door, with opaque pillars.
 - **Pitch and roll.** The X / Z Euler angles `+0x24` / `+0x28`, which `FUN_8001ADA4` composes with
   the heading, are tweened by the placement's own motion stream (ops `0x15` / `0x16`) and by the
-  field VM (`4C 43` / `4C 44`). Their clocks run through the scene's text boxes, which the replay
-  pages at its own pace. The seed reads both words (`retail_object_tilts`), takes a word that a
-  live ramp-pool slot drives back by the display lag on the slot's own lerp, and the image child
-  writes them over both writers' copies (`LEGAIA_SEAT_TILTS`, `World::seed_placement_tilt`). The
-  party in `juui1` sways on looping streams that the gate meets out of phase: the replay drew Vahn
-  rolled `-137` and Noa `-251` where retail held them upright, and Gala upright where retail's
-  `16 00 00 3C 00` had just begun his `-20` to `0` ramp.
+  field VM (`4C 43` / `4C 44`). They keep running during the scene's text boxes, which the
+  replay pages at another speed. The seed reads both words (`retail_object_tilts`), and
+  takes a word that is controlled by a live ramp-pool slot back by the display lag along
+  the slot's own lerp. The image child writes them over both writers' copies
+  (`LEGAIA_SEAT_TILTS`, `World::seed_placement_tilt`). The party in `juui1` sways on
+  looping streams, whose phase at the gate differs from retail's: the replay drew Vahn
+  rolled `-137` and Noa `-251` where they are upright in retail, and Gala upright where
+  retail's `16 00 00 3C 00` had just begun his `-20` to `0` ramp.
 
 ### Field menu lock
 
-A record raises the lock with `2E 1B` in the scratchpad story word `_DAT_1F800394`
-(`0x0800_0000`), which the save does not hold. The field party HUD `FUN_801D0D38` draws nothing
-while it is up (`0x801D0D98..0x801D0DAC`). `town0e` `P2[5]`, the ending's epilogue, raises it at
-`+0x18` and never lowers it, so `town0e_epilogue_vahn_alone`, taken after the record ended, shows
-no readout where a card load past it does. The seed raises the bit when the state's word holds it
+A record sets the lock with `2E 1B` in the scratchpad story word `_DAT_1F800394`
+(`0x0800_0000`), which is not in the save. The field party HUD `FUN_801D0D38` draws nothing
+while it is set (`0x801D0D98..0x801D0DAC`). `town0e` `P2[5]`, the ending's epilogue, sets
+it at `+0x18` and never clears it, so `town0e_epilogue_vahn_alone`, taken after the record
+ended, shows no readout, while a card load past it does. The seed sets the bit if it is set
+in the state's word
 (`RetailObs::menu_lock`, the image child's `LEGAIA_SEAT_MENU_LOCK`). A state whose word lacks it,
 such as `keikoku_chest_open`, keeps the engine's own HUD.
 
 ### Readout and banner at the display's age
 
-The frame on screen is older than RAM, so a panel that comes up or goes away between the two is
-seated from the display's side. The field readout's idle countdown can read `0` while the frame
+The frame on screen is older than RAM, so a panel that appears or disappears between the
+two is set to its state on the displayed frame. The field readout's idle countdown can read
+`0` while the frame
 shown has no readout yet: the table the CPU is building then holds the readout's `LV` chip and the
-table before it does not (`readout_rose_since_display`, `town0b_room_32_83`). A text banner's timer
-can stand past its length while the banner is still shown, so the seed keeps it when the timer taken
-back by the display lag is inside the length (`kor3_room_107_9`'s `Elevator 4F`, at `121` of `120`).
+table before it does not (`readout_rose_since_display`, `town0b_room_32_83`). A text
+banner's timer can be past its length while the banner is still shown, so the seed keeps
+the banner if the timer taken back by the display lag is inside the length
+(`kor3_room_107_9`'s `Elevator 4F`, at `121` of `120`).
 
 ### Cutscenes spawned by the system loop
 
-A cutscene that the scene's system loop spawned can hold the system script parked. `town0e`
+A cutscene that the scene's system loop spawned can stop the system script. `town0e`
 `P1[0]` starts the epilogue from its per-frame body, at `+0xA1..+0xA9`: `75 F1 07 00` (test the
-one-shot latch `0x5F1`), `55 F1`, `44 2E` (spawn `P2[5]`) and the `21` that ends the pass. The
-record holds the player (`+0x10 & 0x80000`), and the system tick `FUN_801DA51C` opens no new pass
+one-shot latch `0x5F1`), `55 F1`, `44 2E` (spawn `P2[5]`) and the `21` that ends the pass.
+The record controls the player (`+0x10 & 0x80000`), and the system tick `FUN_801DA51C`
+opens no new pass
 while it does (`0x801DA794..0x801DA7AC`). Retail's system context therefore stays on `+0xAA` for
 the whole epilogue, and its loop body never runs.
 
 A card load with `0x5F1` already set jumped straight into that body and ran it once: its face-at
 `CC 1E 85 00 00 F8` turned flat `30` to `0x87E`, and its ambient-tree arms raised `0x6A9..0x6AC`.
 When retail's system PC is straight after such an arm (`5x <lo> 44 <record> 21`,
-`retail_compare_script::system_spawn_arm`) and the record it spawns is the gate's, the arm's latch
-is therefore held back with the record's own (`seed_latches`). The seed's system script then
-spawns the record and parks where retail's does. This moved `facing` from `.958`..`.992` to `1`
+`retail_compare_script::system_spawn_arm`) and the record it spawns is the gate's, the
+arm's latch is therefore left out of the loaded save together with the record's own
+(`seed_latches`). The seed's system script then spawns the record and waits where retail's
+does. This raised `facing` from `.958`..`.992` to `1`
 and `flags` from `.997` to `1` on four epilogue captures.
 
-A latch that the state does not hold is dropped from the list, because the straight-line walk also
+A latch that is not set in the state is removed from the list, because the straight-line
+walk also
 passes sets on arms that the record jumped over (`P2[5]` reaches `+0x8B` past `55 F5` at `+0x89`,
 the target of the Triangle test `42 01 0B` at `+0x81`, by `26 04 00` at `+0x86`).
