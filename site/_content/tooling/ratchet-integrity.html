@@ -49,13 +49,14 @@
 
 <section class="doc-section" id="stale-inputs" data-doc="out-of-date-site-figures">
   <h2>Out-of-date site figures</h2>
-  <p>The site builds without the disc, so the landing page shows figures committed beside the code: <code>scripts/ci/progress-metrics.json</code> (the tiles) and <code>scripts/ci/image-port-status.json</code> (the per-image port table). They are not ratchets, because a number may move either way. They describe one version of the code, and an out-of-date file still looks correct.</p>
-  <p><code>scripts/ci/update-progress-metrics.py --check</code> fails when a refresh would change either file.</p>
+  <p>The site builds without the disc, so it shows figures committed beside the code: <code>scripts/ci/progress-metrics.json</code> (the home page's research line), <code>scripts/ci/image-port-status.json</code> (the per-image port table) and <code>scripts/ci/film-timelines.json</code> (where in a film the differences fall, and battles on the port's own pace). They are not ratchets, because a number may move either way. They describe one version of the code, and an out-of-date file still looks correct.</p>
+  <p><code>scripts/ci/update-progress-metrics.py --check</code> fails when a refresh would change either of the first two.</p>
   <ul class="bullets">
     <li>Always compared, because they need no disc: the verification tile, the port count against the code's <code>// PORT:</code> tags and the catalog baseline, and the per-image table's input fingerprints.</li>
     <li>Compared when the data is present: with the function dumps and the extracted disc, it also recomputes the disc-measured tiles.</li>
   </ul>
   <p>The pre-commit hook and the automated <code>gates</code> job both run it with <code>--skip-catalog</code>, which leaves out the slow catalog pass. To clear a failure, refresh the files on a machine with the disc and commit both. The check never rewrites them.</p>
+  <p><code>scripts/ci/film-timelines.py --check</code> covers the third, also without a disc. It fails when many films of a set have no strip or a strip that does not belong to the film's baseline row; the site leaves out such a strip (<a href="score-distribution.html#timelines">score distribution</a>).</p>
   <h3 id="two-lists">One ratchet kept in two lists</h3>
   <p>The <a href="retail-compare.html#ratchet">retail comparison</a> baseline is one ratchet kept in two lists: the states made on a retail disc, and the mod states made on a patched one, which are reported but never fail the check. The loosening gate reads both under one key, so moving a row from one list to the other does not count as a loosening.</p>
 </section>

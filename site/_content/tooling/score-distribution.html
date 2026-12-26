@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; score distribution</div>
   <h1>Score distribution</h1>
-  <p class="lede">The spread of the port's picture scores against the original game, worst scenes included. The home page and the verification ladder give averages; this page shows how the scores are distributed around them. It is generated from the committed baselines every time the site is built.</p>
+  <p class="lede">How the port scores against the original game, measure by measure, with the largest differences first. The <a href="../index.html#progress">home page</a> gives the count of recordings that differ; this page has the recordings behind each count. It is generated from the committed baselines every time the site is built.</p>
 </header>
 
 <section class="doc-section" id="reading">
   <h2>Reading this page</h2>
-  <p>Every score here compares a frame the port draws with the frame the original game (<em>retail</em>) showed, in PSX mode, which reproduces the console's rasteriser at its native 320x240 resolution. Two kinds of score appear.</p>
+  <p>The picture scores compare a frame the port draws with the frame the original game (<em>retail</em>) showed, in PSX mode, which reproduces the console's rasteriser at its native 320x240 resolution. These terms appear.</p>
   <dl class="kv terms">
     <dt>Identical pixels</dt><dd>The share of the frame's pixels whose colour equals retail's exactly. A frame counts as a match only at 100%.</dd>
     <dt>Block score</dt><dd>The share of 8x8 pixel blocks whose mean colour is within a tolerance of retail's. It flags a fault a viewer would see and stays high when the differences are scattered single pixels.</dd>
@@ -16,9 +16,16 @@
   <p>A still is not free play. Where a save state cannot reproduce something (the phase of an animation, an effect or a palette cycle, the camera's position in a glide), the comparison copies the value from the capture before drawing, so the score measures the renderer and the game state at that instant. The <a href="retail-compare.html">retail comparison corpus</a> explains the set-up and the <a href="verification-ladder.html">verification ladder</a> describes the other checks.</p>
 </section>
 
+<section class="doc-section" id="timelines" data-doc="timelines">
+  <h2>Timelines</h2>
+  <p>A strip shows where in a recording the port differs. The recording is cut into 80 equal parts, and each part has a bar whose height gives how much differs there; the time at the end is the recording's length. A part with no bar has no difference or nothing to compare.</p>
+  <p>The strips come from <code>scripts/ci/film-timelines.json</code>, which <code>scripts/ci/film-timelines.py</code> writes from the output of a film run. A strip that no longer fits its film's committed score is left out until the film is run again.</p>
+  <p>Battle recordings appear in two measures. <a href="#battle">Pictures in battle</a> gives the port the original's frame lengths and random numbers, so it tests the drawing. <a href="#pace">Battle speed</a> plays the same recordings on the port's own, as a player would see them, and fewer agree.</p>
+</section>
+
 <!--SCORE_DISTRIBUTION-->
 
 <section class="doc-section" id="source">
   <h2>Source</h2>
-  <p>The tables are read at build time from <code>scripts/ci/retail-compare-baseline.json</code>, <code>scripts/ci/film-strict-baseline.json</code>, <code>scripts/ci/film-image-table.tsv</code> and <code>scripts/ci/battle-end-baseline.json</code> by <code>site/_scores.py</code>. A baseline changes only when a run is accepted into it, so the page shows the last accepted measurement. <code>python3 site/_scores.py</code> prints the same tables as Markdown.</p>
+  <p>The tables are read at build time from the baselines in <code>scripts/ci/</code> by <code>site/_scores.py</code> and <code>site/_measures.py</code>. A baseline changes only when a run is accepted into it, so the page shows the last accepted measurement. <code>python3 site/_scores.py</code> prints the score tables as Markdown, and <code>python3 site/_measures.py</code> prints the counts.</p>
 </section>

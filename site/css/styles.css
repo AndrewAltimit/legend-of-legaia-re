@@ -162,6 +162,10 @@
   --ok-line:       rgba(70, 201, 141, 0.4);
   --ip-n:          #86aef2;
   --ip-b:          #c3d6f8;
+  --cmp-1:         #3a62ad;
+  --cmp-2:         #5a8de8;
+  --cmp-3:         #8fb5f7;
+  --cmp-4:         #d3e2fd;
   --zebra:         rgba(255, 255, 255, 0.022);
   --trap:          #e0787a;
   --trap-soft:     rgba(224, 120, 122, 0.11);
@@ -238,6 +242,10 @@
   --ok-line:       rgba(23, 118, 75, 0.4);
   --ip-n:          #7ea6f0;
   --ip-b:          #b4c9f4;
+  --cmp-1:         #8fb0ee;
+  --cmp-2:         #5a8ae6;
+  --cmp-3:         #2b66d4;
+  --cmp-4:         #123f94;
   --zebra:         rgba(20, 40, 80, 0.028);
   --trap:          #ad3636;
   --trap-soft:     rgba(173, 54, 54, 0.08);
@@ -884,19 +892,19 @@ section.doc-summary > h2 {
 }
 
 /* Plain ul/ol inside .doc-section also gets nice styling */
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list),
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list):not(.cmp-key),
 .doc-section > ol:not(.bullets) {
   margin: 0.7rem 0 0.7rem 0;
   padding-left: 0;
 }
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list) > li {
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list):not(.cmp-key) > li {
   position: relative;
   padding-left: 1.1rem;
   margin: 0.3rem 0;
   color: var(--text);
   line-height: 1.6;
 }
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list) > li::before {
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list):not(.cmp-key) > li::before {
   content: "·";
   position: absolute;
   left: 0.25rem;
@@ -3844,8 +3852,7 @@ details.series-box[open] > summary { display: none; }
 .disc-slot.loaded svg { stroke: var(--ok); }
 .disc-slot.loaded .browse { background: transparent; border: 1px solid var(--border-hi); color: var(--text-muted); font-weight: 600; }
 
-/* ---------- Stat strip (replaces the paragraph-heavy progress meter) ---------- */
-.stats-block { margin-top: 1.6rem; }
+/* ---------- Stat strip ---------- */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -3864,45 +3871,85 @@ details.series-box[open] > summary { display: none; }
 .stat .lbl { margin: 0.45rem 0 0.85rem; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45; }
 .stat .meter { margin-top: auto; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .stat .meter i { display: block; height: 100%; border-radius: 4px; background: var(--acc); }
-.stats-foot { margin-top: 0.55rem; text-align: right; font-size: 0.82rem; font-weight: 600; }
 @media (max-width: 1000px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 540px) { .stats { grid-template-columns: 1fr; } }
-.stats-group {
-  margin: 1.1rem 0 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+/* ---------- Comparison with the original (home page + score page) ---------- */
+/* One hue in four steps, faint to strong as more differs (ordinal ramp validated against
+   --bg-card in both themes); the bar height and the printed count carry the same order. */
+.cmp { margin-top: 1.8rem; }
+.cmp > h2 { margin: 0 0 0.4rem; }
+.cmp-lede { max-width: var(--measure); color: var(--text-muted); font-size: 0.92rem; }
+.cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+.cmp-card, .cmp-gaps {
+  min-width: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.05rem 1.2rem;
 }
-.stats-group:first-child { margin-top: 0; }
-.stats.stats-3 { grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 540px) { .stats.stats-3 { grid-template-columns: 1fr; } }
-.stats.stats-2 { grid-template-columns: repeat(2, 1fr); }
-@media (max-width: 540px) { .stats.stats-2 { grid-template-columns: 1fr; } }
-/* The traced-and-ported tracks once all are complete: one checked line each. */
-.done-strip {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem 1.2rem;
+.cmp-card h3, .cmp-gaps h3 { margin: 0 0 0.7rem; font-size: 1.05rem; }
+.cmp-wide, .cmp-split { grid-column: 1 / -1; }
+.cmp-split .cmp-measure { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
+.cmp-chart > .cmp-cap:first-child { margin-top: 0.3rem; }
+.cmp-wide .cmp-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; }
+.cmp-measure { min-width: 0; }
+.cmp-card p, .cmp-gaps p, .cmp-gaps li, .cmp-more li, .cmp-detail .cmp-key { font-size: 0.84rem; line-height: 1.5; }
+.cmp-card p { margin: 0 0 0.6rem; color: var(--text-muted); }
+.cmp-card .cmp-count, .cmp-detail .cmp-count { font-size: 0.95rem; color: var(--text); line-height: 1.4; }
+.cmp-count b { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-bright); }
+.cmp-not b, .cmp-more b, .cmp-research b { color: var(--text); }
+.cmp .cmp-cap, .cmp-detail .cmp-cap { margin: 0.9rem 0 0.35rem; font-size: 0.76rem; font-weight: 700; color: var(--text); }
+.cmp-bar { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; }
+.cmp-bar i { display: block; flex: 1 1 0; min-width: 3px; }
+.cmp .l0, .cmp-detail .l0 { background: var(--track); fill: var(--track); }
+.cmp .l1, .cmp-detail .l1 { background: var(--cmp-1); fill: var(--cmp-1); }
+.cmp .l2, .cmp-detail .l2 { background: var(--cmp-2); fill: var(--cmp-2); }
+.cmp .l3, .cmp-detail .l3 { background: var(--cmp-3); fill: var(--cmp-3); }
+.cmp .l4, .cmp-detail .l4 { background: var(--cmp-4); fill: var(--cmp-4); }
+.cmp .l5, .cmp-detail .l5 {
+  background: repeating-linear-gradient(45deg, var(--text-dim) 0 2px, transparent 2px 5px);
 }
-.done-strip li { font-size: 0.86rem; color: var(--text-muted); line-height: 1.45; }
-.done-strip a { color: inherit; text-decoration: none; display: inline-flex; gap: 0.45rem; align-items: baseline; }
-.done-strip a::before { content: "\2713"; color: var(--ok); font-weight: 800; flex: none; }
-.done-strip a:hover, .done-strip a:focus-visible { color: var(--text); }
-.done-strip b { color: var(--text-bright); font-weight: 800; }
-@media (max-width: 540px) { .done-strip { grid-template-columns: 1fr; } }
-a.stat-link { color: inherit; text-decoration: none; transition: border-color 0.15s; }
-a.stat-link:hover, a.stat-link:focus-visible { border-color: var(--border-hi); }
-a.stat-link:hover .lbl { color: var(--text); }
+.cmp-key { list-style: none; margin: 0.45rem 0 0.7rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.76rem; color: var(--text-muted); }
+.cmp-key li { margin: 0; }
+.cmp-key b { color: var(--text); }
+.cmp-key i { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 2px; margin-right: 0.35em; }
+/* The key of a strip shows each bar at its own height. */
+.cmp-key-strip i { width: 0.4em; border-radius: 0; vertical-align: baseline; }
+.cmp-key-strip .l1 { height: 3px; }
+.cmp-key-strip .l2 { height: 6px; }
+.cmp-key-strip .l3 { height: 9px; }
+.cmp-key-strip .l4 { height: 12px; }
+.cmp-rows { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.cmp-rows li { margin: 0 0 0.75rem; }
+.cmp-rows .cmp-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.8rem; margin: 0; color: var(--text); font-size: 0.82rem; }
+.cmp-name span { color: var(--text-muted); }
+.cmp-name code { overflow-wrap: anywhere; }
+.cmp-rows .cmp-known { margin: 0.1rem 0 0; font-size: 0.78rem; color: var(--text-muted); }
+.cmp-strip { display: flex; align-items: flex-end; gap: 0.5rem; margin-top: 0.25rem; }
+.cmp-strip span { flex: none; font-size: 0.72rem; line-height: 1; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.tl { display: block; flex: 1 1 auto; min-width: 0; width: 100%; height: 20px; }
+.cmp-about { margin: 0 0 0.6rem; }
+.cmp-about summary { cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); }
+.cmp-about p { margin-top: 0.4rem; }
+.cmp-links { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+.cmp-more, .cmp-gaps ul { list-style: disc; margin: 0.8rem 0 0; padding-left: 1.1rem; color: var(--text-muted); }
+.cmp-more li, .cmp-gaps li { margin-bottom: 0.4rem; }
+.cmp-gaps { margin-top: 1rem; }
+.cmp-gaps ul { margin-top: 0; columns: 2; column-gap: 2rem; }
+.cmp-gaps li { break-inside: avoid; }
+.cmp-gaps li b { color: var(--text); }
+.cmp-gaps p { margin: 0.5rem 0 0; }
+.cmp-research { margin-top: 0.9rem; font-size: 0.84rem; color: var(--text-muted); }
+@media (max-width: 860px) {
+  .cmp-grid, .cmp-wide .cmp-body, .cmp-split .cmp-measure { grid-template-columns: minmax(0, 1fr); }
+  .cmp-gaps ul { columns: 1; }
+}
+@media (max-width: 540px) { .cmp-card, .cmp-gaps { padding: 0.9rem 0.95rem; } }
+@media (forced-colors: active) {
+  .cmp-bar i, .cmp-key i, .tl path { forced-color-adjust: none; }
+}
 
-/* ---------- Per-image port status (below the stat strip) ---------- */
-.claim-block { margin-top: 1.6rem; }
-.claim-block h3 { margin: 0 0 0.4rem; font-size: 1rem; }
-.claim-block > p { font-size: 0.88rem; color: var(--text-muted); }
+/* ---------- Per-image port status ---------- */
 table.claim-limits td { font-size: 0.82rem; line-height: 1.45; vertical-align: top; }
 table.claim-limits td:first-child { font-weight: 600; min-width: 9rem; }
 @media (max-width: 640px) {
@@ -3918,7 +3965,8 @@ table.sd-hist td.sd-bar-cell { width: 45%; }
 table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--acc); }
 .ip-block { margin-top: 2rem; }
 .ip-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; }
-.ip-head h2 {
+.ip-head h3 {
+  margin: 0;
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;

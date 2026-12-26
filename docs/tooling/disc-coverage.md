@@ -1336,7 +1336,7 @@ coverage.
 
 ## Refreshing the landing-page tiles
 
-The site's homepage tiles are rendered from `scripts/ci/progress-metrics.json`,
+The totals in the home page's research line are rendered from `scripts/ci/progress-metrics.json`,
 which is a committed build input rather than a measurement. The site builds
 where the disc is not: `extracted/` and the dump corpus are both gitignored, so
 `site/_gen.py` cannot compute a byte-denominated figure at deploy time and
@@ -1387,43 +1387,28 @@ Read a failure as "the published number is behind this tree", never as "the
 number is wrong": the tiles were correct when they were written, and the drift
 is the interval since.
 
-The four structural tiles saturate, so the homepage leads with a second row
-that still moves: how far the port plays. `site/_gen.py` reads it at build time
-from two committed instrument baselines, so it needs no disc and cannot go
-stale against the tree:
+The home page gives these totals in one line, headed "Research complete" while
+every one of them reads 100% and "Research in progress" otherwise
+(`research_line` in `site/_measures.py`). The line also gives the number of
+`// PORT:`-tagged addresses that a
+[retail kernel differential](retail-kernel-differential.md) runs, from the
+`verification` block of the same JSON. That block is computed from the tests'
+`differential!` declarations and the tags, both committed, so
+`update-progress-metrics.py` refreshes it without the disc (the tracks then stay
+as committed), and the freshness check recomputes it exactly.
 
-- the [full-game ladder](full-game-ladder.md)'s continuous run (`[continuous]
-  reached`) over the baseline's own segment count. While it falls short of the
-  segment count, the contiguous segmented counts at tier `progresses` and tier
-  `pad` are drawn beside it; once one New Game reaches every milestone they are
-  the weaker claim and are left out;
-- the [retail compare](retail-compare.md) `image` channel's mean over the
-  baselined states that carry a scored frame, with that N printed beside it -
-  the mean rather than the median, so a few badly drawn states move the figure.
-
-A third row says how much of the port is checked against retail's own code:
-the `verification` block of the same JSON, the share of `// PORT:`-tagged
-addresses a [retail kernel differential](retail-kernel-differential.md) runs,
-and the count of retail routines the differential suite executes. It is
-computed from the tests' `differential!` declarations and the tags, both
-committed, so `update-progress-metrics.py` refreshes it even without the disc
-(the tracks then stay as committed), and the freshness check recomputes it
-exactly. It is a separate block rather than a fifth track: the four tracks
-have reached their ceiling, this one has not, and it links to
-[the verification ladder](verification-ladder.md).
-
-A saturated figure is drawn as a figure, not a meter: once all four structural
-tracks read 100% they render as one checked line each, and once every game image
-is complete the per-image cards fold behind a single line. One track or image
-falling short brings the full meters or the open grid back, so a regression is
-never hidden by the compact form.
+The totals count what has been studied. How the port compares with retail is the
+rest of the home page's section, described in
+[score distribution](score-distribution.md#the-home-pages-comparison).
 
 ### Per-image port status
 
-The four tiles are whole-project figures, and three of them saturate: once the
-worklist is empty they read 100% whatever is left. The homepage's per-image table shows, for
-each code image (`SCUS_942.54` and every overlay in `crates/asset/data/static-overlays.toml`),
-how much of *that image's* code is ported. It is rendered from
+The four totals are whole-project figures, and three of them read 100% once the
+worklist is empty. The per-image table on the site's copy of this page shows, for
+each code image (`SCUS_942.54` and every overlay in
+`crates/asset/data/static-overlays.toml`), how much of *that image's* code is
+ported. Once every game image is complete, the cards are folded into one line. If an
+image is incomplete, they open again. The table is rendered from
 `scripts/ci/image-port-status.json`, written by the same refresh
 (`update-progress-metrics.py`; `--images-only` writes just this file).
 

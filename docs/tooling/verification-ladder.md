@@ -39,12 +39,15 @@ the work as a whole.
 
 ## What the headline numbers show
 
-The site's home page reports one figure for several of these levels. Each
-figure checks one property over a defined set. None of them, alone or together,
-establishes that the port behaves as retail does. The site's copy of this table
-carries the current figures, generated from the same baselines as the home page;
-[score distribution](score-distribution.md) describes the page that shows the
-spread behind the pixel average.
+The site's home page counts the recordings that differ from retail, in six
+groups: playing to the end, pictures, movement, sound, behaviour and speed. Each
+count states what was compared and what it leaves out, and
+[score distribution](score-distribution.md) lists the recordings behind it.
+
+The table below covers the project's totals. Each checks one property over a
+defined set. None of them, alone or together, establishes that the port behaves
+as retail does. The site's copy of the table has the current figures, generated
+from the same baselines.
 
 | Figure | What it shows | What it does not show |
 |---|---|---|
@@ -121,8 +124,8 @@ a wrong address or a wrong overlay fails.
 `differential-coverage.py --check` reads the declarations without a disc. It
 fails a test that has none, and the counts of covered addresses, routines and
 declared tests may only rise. The share of `// PORT:` addresses that a
-differential runs is on the site's landing page (`update-progress-metrics.py`
-updates it).
+differential runs is in the research line of the site's home page
+(`update-progress-metrics.py` updates it).
 
 Two more measurements show how much of a routine the tests use. Both count
 *arms*; an arm is one direction of one conditional branch.

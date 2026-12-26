@@ -2,7 +2,7 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; disc coverage</div>
   <h1>Disc coverage</h1>
   <p class="lede">Disc coverage measures how many of the game's bytes the project can account for, and how many are left. It counts against the disc, and not against the project's own notes.</p>
-  <p class="lede">The figures in bytes on the <a href="../index.html#progress">landing page</a> come from it, and it is the only tool here that shows how much of the game is <em>left</em>.</p>
+  <p class="lede">The totals for traced code and classified data on the <a href="../index.html#research">home page</a> come from it, and it is the only tool here that shows how much of the game is <em>left</em>.</p>
 </header>
 
 <section class="doc-section" id="why">
@@ -242,15 +242,16 @@
     <li>Both inputs are gitignored, so a clone without disc data <strong>exits 0 and reports SKIPPED</strong> - the same skip-and-pass convention as the <code>LEGAIA_DISC_BIN</code> tests. The check is therefore effective only on a machine with the disc.</li>
     <li><code>--check</code> compares against the committed baseline; coverage may only go up, within half a percentage point. Lowering a baseline (<code>--update-baseline</code>) needs a reason in the commit message.</li>
     <li>The report lists the largest code runs in <code>SCUS_942.54</code> that have not been dumped, by size. A list based on citations cannot show these.</li>
-    <li id="refreshing-the-landing-page-tiles">The landing-page figures are refreshed by <code>scripts/ci/update-progress-metrics.py</code> and committed, because the site is built where the disc is not.</li>
-    <li>The homepage's third row, how much of the port is checked against retail's own code, comes from the same JSON's <code>verification</code> block. It is the share of <code>// PORT:</code>-tagged addresses that a <a href="retail-kernel-differential.html">retail kernel differential</a> runs. It is counted from the tests' declarations, so it can be updated without the disc, and the freshness check calculates it again to compare (<a href="verification-ladder.html">the verification ladder</a>).</li>
+    <li id="refreshing-the-landing-page-tiles">The totals in the home page's research line are refreshed by <code>scripts/ci/update-progress-metrics.py</code> and committed, because the site is built where the disc is not.</li>
+    <li>The number of ported functions that run beside retail's own code comes from the same JSON's <code>verification</code> block. It is the share of <code>// PORT:</code>-tagged addresses that a <a href="retail-kernel-differential.html">retail kernel differential</a> runs. It is counted from the tests' declarations, so it can be updated without the disc, and the freshness check calculates it again to compare (<a href="verification-ladder.html">the verification ladder</a>).</li>
   </ul>
 </section>
 
 <section class="doc-section" id="per-image-port-status">
   <h2>Per-image port status</h2>
-  <p>The homepage's tiles for the whole project show 100% once the worklist is empty. The table below them shows, for each code image (the executable and every overlay), how much of <em>that image's</em> code is ported.</p>
-  <p>Once every game image is complete, the cards are folded into one line, like the tiles that have reached 100%. If any image or track is incomplete, the full view is shown again.</p>
+  <p>The home page gives the totals for the whole project in one line. The table here shows, for each code image (the executable and every overlay), how much of <em>that image's</em> code is ported.</p>
+  <p>Once every game image is complete, the cards are folded into one line. If any image or track is incomplete, the full view is shown again.</p>
+  <!--IMAGE_PORT_STATUS-->
   <p>Each card reports four things:</p>
   <ul class="bullets">
     <li><strong>Functions</strong> are the entries that the byte comparison assigns to the image, without the inherited tail. Ignore-list rows that say "no routine begins here" (labels, interior fragments, phantom prints) are not functions and are not counted.</li>
@@ -258,7 +259,7 @@
     <li><strong>Code identified</strong> is the share of the image's code bytes inside a placed function. A list of functions does not include a routine that nobody has dumped, so every card shows this share beside the percentage.</li>
     <li><strong>Fully ported</strong> means that nothing is open, no code is left to dump, and at least 99% of the code bytes are identified. The 64 slot-B cast modules (PROT 0903-0966) are shown as one row with the number of complete modules.</li>
   </ul>
-  <p>The table is committed JSON that is updated with the tiles. The freshness check calculates digests of its committed inputs (port tags, ignore list, attribution, overlay map) and warns when they have changed. Full method: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/disc-coverage.md#per-image-port-status">disc-coverage.md</a>.</p>
+  <p>The table is committed JSON that is updated with the totals. The freshness check calculates digests of its committed inputs (port tags, ignore list, attribution, overlay map) and warns when they have changed. Full method: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/disc-coverage.md#per-image-port-status">disc-coverage.md</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">

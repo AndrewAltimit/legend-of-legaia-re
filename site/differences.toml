@@ -1,0 +1,207 @@
+# Plain names and known causes for the recordings that differ from the original, and the list of the
+# largest gaps, for the home page and the score page (`site/_measures.py`). Numbers do not belong
+# here: write {n} and {of}, which the build fills from the committed baselines.
+#
+# A [[recording]] is shown only while its recording differs, and a [[gap]] only while its
+# condition holds, so an entry may outlive its difference without a wrong word on the page. Remove it
+# when it is noticed; the build lists the ones that no longer apply.
+#
+# [[recording]]
+# measure = "battle"          # a measure id of _measures.py
+# id = "film_name"            # the row's name in the baseline
+# title = "what a player would call it"
+# known = "what is known about the cause"   # optional: "No cause recorded." without it
+#
+# [[gap]]
+# title, text                 # {n} and {of} are the measure's counts, or the counts of `ids`
+# measure = "battle"          # shown while it has a miss (or while one of `ids` does)
+# ids = ["film", ...]         # optional
+# thread = "question"         # instead of `measure`: shown while this row is in the open register
+# href, link
+
+# --- battle films ---------------------------------------------------------------------------
+
+[[recording]]
+measure = "battle"
+id = "chitei2_cort_shield_mushura_hit_m180"
+title = "Cort behind his Mystic Shield, hit by the Mushura summon"
+known = "The shield's bands of colour are drawn one scroll step away from the original's."
+
+[[recording]]
+measure = "battle"
+id = "chitei2_cort_shield_swordie_hit_m180"
+title = "Cort behind his Mystic Shield, hit by the Swordie summon"
+known = "The shield's bands of colour are one scroll step off, and the message line reads differently."
+
+[[recording]]
+measure = "battle"
+id = "chitei2_cort_shield_theeder_hit_m180"
+title = "Cort behind his Mystic Shield, hit by the Theeder summon"
+known = "The shield's bands of colour are drawn one scroll step away from the original's."
+
+[[recording]]
+measure = "battle"
+id = "gaza2_card_pre_neo_star_slash__A6"
+title = "Gaza's Neo Star Slash"
+
+[[recording]]
+measure = "battle"
+id = "tunnelc_xain_strike__5C"
+title = "A strike by Xain"
+
+# --- walks, menus and minigames ---------------------------------------------------------------
+
+[[recording]]
+measure = "motion"
+id = "hub_lost"
+title = "Back in the casino hall after losing a Muscle Dome course"
+
+[[recording]]
+measure = "motion"
+id = "hub_won"
+title = "Back in the casino hall after winning a Muscle Dome course"
+
+[[recording]]
+measure = "motion"
+id = "baka_payout"
+title = "Baka Fighter, a duel that pays out"
+
+[[recording]]
+measure = "motion"
+id = "baka_lose"
+title = "Baka Fighter, a lost duel"
+
+[[recording]]
+measure = "motion"
+id = "ropeway_walk"
+title = "A walk in Octam"
+
+# --- cutscenes --------------------------------------------------------------------------------
+
+[[recording]]
+measure = "cutscenes"
+id = "attack_wall"
+title = "The attack on Rim Elm, at the wall"
+
+[[recording]]
+measure = "cutscenes"
+id = "conc3_ceremony"
+title = "The ceremony in Conkram"
+
+[[recording]]
+measure = "cutscenes"
+id = "credits_walkaway"
+title = "The credits, walking away from Rim Elm"
+
+[[recording]]
+measure = "cutscenes"
+id = "genesis_vozz_touch"
+title = "Vahn touches the Genesis Tree in Voz Forest"
+
+[[recording]]
+measure = "cutscenes"
+id = "zeto_defeat"
+title = "Zeto's defeat"
+
+# --- played sound -----------------------------------------------------------------------------
+
+[[recording]]
+measure = "mix"
+id = "dome"
+title = "A Muscle Dome round"
+known = "A fight draws its own random numbers once a button is pressed, so its sounds come at other times."
+
+[[recording]]
+measure = "mix"
+id = "party_fight"
+title = "A fight with the whole party"
+known = "A fight draws its own random numbers once a button is pressed, so its sounds come at other times."
+
+[[recording]]
+measure = "mix"
+id = "tetsu_fight"
+title = "The sparring fight with Tetsu"
+known = "A fight draws its own random numbers once a button is pressed, so its sounds come at other times."
+
+[[recording]]
+measure = "mix"
+id = "baka"
+title = "Baka Fighter"
+known = "A minigame draws its own random numbers once a button is pressed, so its sounds come at other times."
+
+[[recording]]
+measure = "mix"
+id = "map_fight"
+title = "A fight met on the world map"
+known = "A fight draws its own random numbers once a button is pressed, so its sounds come at other times."
+
+# --- stills ------------------------------------------------------------------------------------
+
+[[recording]]
+measure = "stills"
+id = "garmel_zeto_threshold"
+title = "Sky Gardens, near the step where Zeto appears"
+
+[[recording]]
+measure = "stills"
+id = "cort_evolved_ultra_charge_mid_cast"
+title = "Cort's Ultra Charge"
+
+[[recording]]
+measure = "stills"
+id = "koin1_coin_counter_open_retail"
+title = "The casino's coin counter opening"
+known = "The port shows the party's status readout for a moment after the clerk starts to talk. The original has already hidden it."
+
+# --- the largest gaps ---------------------------------------------------------------------------
+
+[[gap]]
+measure = "pace"
+title = "Battles do not run at exactly the original's speed"
+text = "The original drops frames when a scene is heavy, and the port has to predict when. {n} of {of} recorded actions drift from the recording at some point. The remaining errors are frames whose predicted cost falls just on the wrong side of a limit."
+href = "reference/open-rev-eng-threads.html"
+link = "Open question on battle frame timing"
+
+[[gap]]
+measure = "cutscenes"
+title = "The camera runs early or late in some story scenes"
+text = "{n} of {of} recorded cutscenes have the camera in another place at some point. Nearly all of the difference comes from the same frame timing: when the port is given the original's frame lengths and random numbers, almost all of it goes away."
+href = "subsystems/cutscene.html"
+link = "How cutscenes work"
+
+[[gap]]
+measure = "battle"
+ids = ["chitei2_cort_shield_mushura_hit_m180", "chitei2_cort_shield_swordie_hit_m180", "chitei2_cort_shield_theeder_hit_m180"]
+title = "Cort's Mystic Shield"
+text = "The shield's moving bands of colour are drawn one step off when a summon hits it."
+href = "tooling/score-distribution.html#battle"
+link = "The recordings"
+
+[[gap]]
+measure = "motion"
+ids = ["hub_lost", "hub_won", "baka_payout", "baka_lose"]
+title = "Returning to the casino hall after a contest"
+text = "The pictures differ visibly in the recordings that end a Muscle Dome course or a Baka Fighter duel. No cause has been recorded."
+href = "tooling/score-distribution.html#motion"
+link = "The recordings"
+
+[[gap]]
+measure = "tracks"
+title = "The wrong music in some places"
+text = "In {n} of {of} saved places, the port picks another track than the one the original was playing, or plays music where the original was silent. No cause has been recorded for most of them."
+href = "tooling/score-distribution.html#tracks"
+link = "The list"
+
+[[gap]]
+measure = "casts"
+title = "Some townspeople stand or face differently"
+text = "In {n} of {of} scenes, at least one person or object is in another place, faces another way or is hidden. Some were moved by an earlier event that the comparison does not replay."
+href = "tooling/score-distribution.html#casts"
+link = "The list"
+
+[[gap]]
+thread = "How long does a battle frame take on a real console?"
+title = "No recording from a real console"
+text = "Every recording was made in an emulator, and the two emulators used do not agree with each other on how long some frames take. The speed the port plays at is an estimate of the console's that no hardware recording has confirmed."
+href = "reference/open-rev-eng-threads.html"
+link = "Open question on console timing"

@@ -19,7 +19,11 @@ scripts/ci/film-pace.py --out DIR --score-only --against OLD.json
 A run writes `DIR/pace.json`, one row a film, and `--against` lists every film that moved between two
 of them. The child writes its rows without drawing (`LEGAIA_DIAG_CAST_SEQ_EVERY=0`,
 `LEGAIA_DIAG_PIPELINE_THREADS=0`), so a film costs a few seconds. `--pictures` draws, at several
-times that. The tool is a report and gates nothing.
+times that. The tool is a report and has no ratchet.
+
+A short summary of a full run is committed in `scripts/ci/film-timelines.json`, for the speed group
+of the site's home page: the widest drift of each film, both lengths, and where in the film it drifts.
+`film-timelines.py --from pace=DIR` refreshes it ([timelines](../score-distribution.md#timelines)).
 
 ## Reading it
 

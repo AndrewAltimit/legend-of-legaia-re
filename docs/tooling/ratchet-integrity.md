@@ -69,14 +69,16 @@ loosens it. Every `audio-sweep-baseline.json` channel score takes `up`.
 
 ## Out-of-date site figures
 
-The site builds without disc data, so the landing page renders figures
-committed beside the code: `scripts/ci/progress-metrics.json` (the tiles) and
-`scripts/ci/image-port-status.json` (the per-image port table). They are not
+The site builds without disc data, so it renders figures committed beside the
+code: `scripts/ci/progress-metrics.json` (the home page's research line),
+`scripts/ci/image-port-status.json` (the per-image port table) and
+`scripts/ci/film-timelines.json` (where in a film the differences fall, and
+battles on the port's own pace). They are not
 ratchets, since a number may move either way. They describe one version of the code,
 and an old file still looks correct: valid JSON with plausible numbers.
 
 `python3 scripts/ci/update-progress-metrics.py --check` fails when a refresh
-would change either file. The figures that need no corpus are always compared.
+would change either of the first two. The figures that need no corpus are always compared.
 These are the verification block, the port track's counts against the `// PORT:`
 tags and `port-catalog-baseline.json`, and the per-image table's input digests.
 With
@@ -87,6 +89,11 @@ To clear a failure, refresh the files on a machine with the disc
 (`update-progress-metrics.py`, no flags) and commit both; the check
 never rewrites them. Details:
 [`disc-coverage.md`](disc-coverage.md#refreshing-the-landing-page-tiles).
+
+`python3 scripts/ci/film-timelines.py --check` covers the third, also without a
+disc. It fails when many films of a set have no strip or a strip that does not
+belong to the film's baseline row; the site leaves out such a strip
+([score distribution](score-distribution.md#timelines)).
 
 <a id="a-skipped-test-is-not-a-passed-test"></a>
 

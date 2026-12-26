@@ -564,7 +564,7 @@ Requires `cargo-llvm-cov` and the `llvm-tools-preview` component. The script ski
 
 ## See also
 
-- [`disc-coverage.md`](disc-coverage.md#per-image-port-status) - the per-image port table on the site homepage: this catalog's tags and ignore list, counted per runtime code image.
+- [`disc-coverage.md`](disc-coverage.md#per-image-port-status) - the per-image port table on the site's disc coverage page: this catalog's tags and ignore list, counted per runtime code image.
 - [`live-audit-triage.md`](live-audit-triage.md) - per-anchor verdicts for the audit's undisclosed-inert section, plus the analysis defects that triage found.
 - [`stale-not-wired-triage.md`](stale-not-wired-triage.md) - per-row verdicts for the audit's *tagged `NOT WIRED` but analysed live* section.
 - [`reach-triage.md`](reach-triage.md) - per-address verdicts for the live-but-never-entered set.

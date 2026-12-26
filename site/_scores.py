@@ -2,11 +2,11 @@
 
 Two placeholders expand from here (see `site/_gen.py`):
 
-* `<!--CLAIM_LIMITS-->` - the "what each headline number shows" table, on the
-  landing page and the verification ladder. Every figure in it is read from the
-  same files the landing tiles read, so no page carries a hand-typed copy.
+* `<!--CLAIM_LIMITS-->` - the "what each total shows" table on the verification
+  ladder. Every figure in it is read from the committed files, so no page
+  carries a hand-typed copy.
 * `<!--SCORE_DISTRIBUTION-->` - the spread of the retail-compare stills and the
-  film scores, worst first, on `tooling/score-distribution.html`.
+  film block scores, worst first, on `tooling/score-distribution.html`.
 
 The inputs are committed build inputs and need no disc:
 `scripts/ci/retail-compare-baseline.json`, `scripts/ci/film-strict-baseline.json`,
@@ -356,7 +356,8 @@ def _worst_stills(rows) -> str:
     )
 
 
-def score_distribution() -> str:
+def score_distribution(measures: str = "") -> str:
+    """The stills, then `measures` (the sections of `_measures.py`), then the block scores."""
     out: list[str] = []
     st = stills()
     if st:
@@ -384,30 +385,7 @@ def score_distribution() -> str:
             _worst_stills(st),
             "</section>",
         ]
-    sf = strict_films()
-    if sf:
-        ex = [e for _, e, _, _ in sf]
-        worst = sorted(sf, key=lambda r: r[1])[:10]
-        body = "".join(
-            f'<tr><td><code>{html.escape(f)}</code></td><td class="num">{pct(e)}</td>'
-            f'<td class="num">{i} of {p}</td></tr>' for f, e, i, p in worst
-        )
-        out += [
-            '<section class="doc-section" id="strict-films">',
-            "<h2>Strict films</h2>",
-            "<p>A film records one spell, summon or monster attack in an emulator and in the "
-            "port and pairs the frames (<a href=\"cast-sequence-oracle.html\">cast-sequence "
-            "oracle</a>). The strict set runs every film with retail's frame lengths and "
-            "retail's random-number word at the start of every pass, so it isolates drawing "
-            "from timing. The score is the share of identical pixels over all paired frames.</p>",
-            _summary_html(ex),
-            _hist_html(ex, "Strict films by share of identical pixels"),
-            '<div class="table-wrap"><table class="compact sd">'
-            "<caption>The 10 lowest-scoring strict films</caption>"
-            "<thead><tr><th>Film</th><th>Identical pixels</th><th>Identical frames</th></tr>"
-            f"</thead><tbody>{body}</tbody></table></div>",
-            "</section>",
-        ]
+    out.append(measures)
     it = image_table()
     if it:
         sets: dict[str, list[dict]] = {}
