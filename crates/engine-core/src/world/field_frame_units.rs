@@ -177,6 +177,12 @@ pub const ACTOR_OFFTEST_PRIM_CYCLES: [i64; 12] =
 /// A primitive group through the dispatcher: its decode (`71`) and the
 /// leaf's set-up (`40` a triangle group, `46` a quad one).
 const GROUP_CYCLES: i64 = 71 + 43;
+/// The return pair (`jr ra` and its delay slot) of a leaf, one a group
+/// (`0x80043760`, `0x800438B0` and their siblings), and of the dispatcher
+/// `FUN_80043390`, one a draw (`0x80043650`). [`GROUP_CYCLES`] and the draw
+/// prices stop short of it: on `credits_edbylon`'s crowd the dispatcher's
+/// blocks add to `180` a plain draw and `71` a group.
+const LEAF_RETURN_CYCLES: i64 = 4;
 /// A drawn decoration cell's own path (`503`) and its dispatcher draw
 /// (`200`).
 const DECORATION_DRAW_CYCLES: i64 = 503 + 200;
@@ -1637,6 +1643,12 @@ const OTHER_MEASURED_X100: i64 = 550;
 /// whether the frame spans no vblank, one or two (`546` samples; its source
 /// is not traced).
 const RECOMPILER_OTHER_X100: i64 = 220 + 375 + 75;
+/// [`RECOMPILER_OTHER_X100`] with the tick pass counted by its paths: the
+/// driver around its passes is `1.43` hblanks (`1.35..1.48` over `4122`
+/// frames of the recorded cutscene states, `retail-exec frame-cost
+/// --recompiler-clock`); the `2.2` stood in for the ticks the pass means
+/// left out.
+const RECOMPILER_COUNTED_OTHER_X100: i64 = 143 + 375 + 75;
 
 /// The frame time, in hblanks, a field frame that draws `f` costs on
 /// PCSX-Redux's clock, priced from the derived per-unit table: the work of
@@ -1848,6 +1860,14 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         }
     };
     let n = |v: u32| i64::from(v);
+    // The dispatcher's and the leaves' returns, by draws and groups.
+    let returns = |draws: u32, groups: u32| {
+        if f.counted_paths {
+            (n(draws) + n(groups)) * LEAF_RETURN_CYCLES
+        } else {
+            0
+        }
+    };
     let outside = n(f.decoration_loop_cells)
         .saturating_sub(n(f.decoration_box_cells))
         .max(0);
@@ -1905,7 +1925,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             + n(f.decoration_prims) * OVERWORLD_PRIM_CYCLES
     } else {
         decoration
-    };
+    } + returns(f.decoration_draws, f.decoration_groups);
     let ground = 129
         + n(f.ground_rows) * 24
         + (n(f.ground_window_cells) - n(f.ground_cells)).max(0) * 35
@@ -1937,6 +1957,8 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         0
     };
     let actors = 5 * 120
+        + returns(f.npc_path_objects + f.npc_static_objects, f.npc_groups)
+        + returns(f.placed_objects, f.placed_groups)
         + overworld_groups * OVERWORLD_GROUP_EXTRA_CYCLES
         + n(f.clut_walkers) * CLUT_WALK_CYCLES
         + n(f.clut_walkers_fired)
@@ -1978,6 +2000,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
                         None => i64::from(m.objects) * NPC_OBJECT_CYCLES,
                     }
                     + i64::from(m.groups) * GROUP_CYCLES
+                    + returns(u32::from(m.objects), u32::from(m.groups))
                     // The primitives priced by their leaf outcome at the
                     // player's live pose, the rest at the pooled mix of the
                     // leaf bank they take.
@@ -2292,6 +2315,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
         - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL;
     let other_x100 = match (f.other_measured, f.recompiler) {
+        (true, true) if f.contact_scan_cycles.is_some() => RECOMPILER_COUNTED_OTHER_X100,
         (true, true) => RECOMPILER_OTHER_X100,
         (true, false) => OTHER_MEASURED_X100,
         _ => OTHER_HBLANKS * 100,
