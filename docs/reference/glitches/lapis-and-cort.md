@@ -72,11 +72,11 @@ for the rest of that battle, which is why MP items do nothing afterwards. In a c
 fight Lapis casts it before the party can enter a command, and the lone party member's MP goes from
 27 / 27 to 0 / 0.
 
-The test the report describes sits in Lapis's turn logic, not in the attack. Each time Lapis acts
-it counts the party members whose **current** MP is above zero, and casts Lapis Wave only when
-that count is non-zero. A party at zero current MP is left alone, whatever its maximum is: with
-current MP set to 0 and the maximum left at 27, Lapis attacks physically and never casts the wave
-(captured on a poked state).
+The test the report describes sits in Lapis's turn logic, not in the attack. Each time Lapis acts it
+counts the party members whose **current** MP is above zero, and casts Lapis Wave only when that
+count is non-zero. It does not cast the wave at a party with zero current MP, and the maximum makes
+no difference: with current MP set to 0 and the maximum left at 27, Lapis attacks physically and
+never casts the wave (captured on a poked state).
 
 Leaving a battle writes each member's current MP back to the character record and never writes the
 maximum. A party that has taken one Lapis Wave and then fled therefore is at zero current MP
@@ -191,10 +191,10 @@ the resist.
 
 The port reproduces the route. Lapis's arm of the AI pick (case `0xa7` in `engine-battle`'s
 `monster_ai`) casts `0xB5` only while `allies_with_mp`, counted in `World`'s action pick from each
-party seat's current MP, is non-zero and Lapis holds more than `0xFE` MP; `curse_mp_drain_tick`
-zeroes both `+0x150` and `+0x152`; and `World::persist_battle_party_hp` writes only current MP back
-to the record. Like retail's, the count has no liveness test, so a fallen member who still holds
-MP keeps the wave armed.
+party seat's current MP, is non-zero and Lapis has more than `0xFE` MP; `curse_mp_drain_tick` zeroes
+both `+0x150` and `+0x152`; and `World::persist_battle_party_hp` writes only current MP back to the
+record. Like retail's, the count has no liveness test, so Lapis still casts the wave if only a
+fallen member has MP.
 
 ### Addresses
 
@@ -209,20 +209,19 @@ MP keeps the wave armed.
 | `0x80084708 + n * 0x414` | RAM | Character record; `+0x108` max MP, `+0x10A` current MP | repo doc |
 | `0x801F87D4..0x801F8820` | PROT entry 0931, `FUN_801F6A58` | Jedo: flag clear sets every living enemy's HP to 0 | disassembly, capture |
 | `0x801F833C`, `0x801F8438` | PROT entry 0931 | Jedo: flag set takes the rolled-damage path | disassembly |
-| `0x801F6BF0`, `0x801F6C28`, `0x801F6B50`, `0x801F7E58` | PROT entry 0907, `FUN_801F69E8` | Nighto resist gate, resist roll, kill roll, kill store | disassembly |
+| `0x801F6BF0`, `0x801F6C28`, `0x801F6B50`, `0x801F7E58` | PROT entry 0907, `FUN_801F69E8` | Nighto resist check, resist roll, kill roll, kill store | disassembly |
 | Spell record `0xB5` | `SCUS_942.54` spell table | Lapis Wave, cost 255, targets the whole party | disc data |
 | Monster record 167, `+0x20` | PROT entry 0867 | Resist byte is `1` | disc data |
 
 ### Scope
 
 - The escape is not required by the code. Any party that enters with every member at zero current
-  MP is never waved. Captured on a poked state: with the lone party member's current MP written
-  to 0 before Lapis's first pick and the maximum left at 27, Lapis opens with a physical attack,
-  attacks physically again on its next turn, keeps its 4000 MP, and the maximum stays 27. Those
-  two turns are all the capture covers. The community route is escape and return, which works
-  because the wave itself produces the zero.
-- One member with a single point of MP re-arms the wave for the whole party. The count has no
-  liveness test, so a fallen member's MP counts.
+  MP. Captured on a poked state: with the lone party member's current MP written to 0 before Lapis's
+  first pick and the maximum left at 27, Lapis opens with a physical attack, attacks physically
+  again on its next turn, keeps its 4000 MP, and the maximum stays 27. Those two turns are all the
+  capture covers. The community route is escape and return, which works because the wave sets
+  current MP to zero.
+- One member with a single point of MP re-arms the wave for the whole party. The count has no liveness test, so Lapis still casts the wave if only a fallen member's MP counts.
 - Lapis needs 255 MP of its own for each cast.
 - No other monster arm in the AI pick uses this "who has MP" count.
 - That MP items do nothing at zero maximum MP is a community report consistent with the item
@@ -243,8 +242,8 @@ Observed in the forced Lapis fight (forced formation, Vahn alone with 27 MP; see
 - Jedo, injected: `ctx[+0x287]` reads 0 at `0x801F87DC`, the store at `0x801F8814` zeroes Lapis's
   64800 HP, and the damage roll at `0x801F8438` does not execute.
 
-The run that shows the wave also carries two unrelated one-byte writes to Vahn's character record
-(a summon level stash and his Ra-Seru item byte), made for a different question.
+The run that shows the wave also has two unrelated one-byte writes to Vahn's character record (a
+summon level stash and his Ra-Seru item byte), made for a different question.
 
 Still to check in a played game:
 
@@ -259,9 +258,10 @@ Still to check in a played game:
 - The route as a whole (wave, escape, return, MP item, Jedo) has not been played through in one
   capture; the escape write-back and the MP item are disassembly only.
 
-## A spell queued before Lapis Wave is paid out of zero MP
+## A spell chosen before Lapis Wave is paid for with no MP left
 
-**Status:** explained - from disassembly and disc data; the wrap itself captured on an injected cast, the two routes into it not played
+**Status:** explained From disassembly and disc data; the wrap itself captured on an injected cast,
+the two routes into it not played
 
 **Reported as:** "if the cost is too high you just can't cast it", which holds at the menu.
 
@@ -287,9 +287,9 @@ the five-digit number over its own frame ([battle-hud.md](../../subsystems/battl
 counts a member with MP as a reason to wave, so against Lapis the extra MP lasts until its next wave.
 
 Monsters cannot reach the wrap. A monster picks its action at its own turn, immediately before it
-runs (`FUN_801DABA4` calls the picker for the seat it chose, `0x801DAF48`), and the generic spell
-pick takes a spell only when the monster's MP covers the record price (`0x801EA510..0x801EA520`).
-No other actor acts between the pick and the spend.
+runs (`FUN_801DABA4` calls the picker for the chosen seat, `0x801DAF48`), and the generic spell pick
+takes a spell only when the monster's MP covers the record price (`0x801EA510..0x801EA520`). No
+other actor acts between the pick and the spend.
 
 ### Mechanism
 
@@ -340,20 +340,20 @@ five-digit value past the MP field as retail's does.
 | `0x801DAF48` | PROT entry 0898, `FUN_801DABA4` | Monster pick at the seat's own turn | disassembly |
 | `0x801EA510..0x801EA520` | PROT entry 0898, `FUN_801E9FD4` | Generic monster spell pick: MP must cover the price | disassembly |
 | `0x801F6D08`, `0x801F6D1C` | PROT entry 0943 | Lapis Wave zeroes `+0x150` / `+0x152` | disassembly, capture |
-| Spell record `0x5F`, monster records 119 to 121 | `SCUS_942.54`, PROT entry 0867 | Fatal Decision, carried by Evil Shadow, Shade and Nightmare | disc data |
+| Spell record `0x5F`, monster records 119 to 121 | `SCUS_942.54`, PROT entry 0867 | Fatal Decision, used by Evil Shadow, Shade and Nightmare | disc data |
 
 ### Verifying it
 
-Not captured. In the Lapis fight with a member holding MP: queue a spell for a member slower than
+Not captured. In the Lapis fight with a member who has MP: queue a spell for a member slower than
 Lapis (speed 451), break at `0x801E458C` on that member's turn and read `+0x150` as 0 before the
-subtract and `0x10000 - price` after it. The same break on a Fatal Decision victim covers the
-second route.
+subtract and `0x10000 - price` after it. The same break on a Fatal Decision victim covers the second
+route.
 
 ### After the battle
 
-The record keeps no wrapped value past the field's return. The escape write-back copies `+0x150`
-to the record's current MP, and the field re-entry after any battle runs the scene init
-`FUN_8003AEB0`, which calls the record aggregator `FUN_80042558` unconditionally (`jal` at
+The wrapped value does not stay in the record after the return to the field. The escape write-back
+copies `+0x150` to the record's current MP, and the field re-entry after any battle runs the scene
+init `FUN_8003AEB0`, which calls the record aggregator `FUN_80042558` unconditionally (`jal` at
 `0x8003B2B8`; no branch in the routine passes over it). The aggregator clamps current MP to the
 maximum (`0x80042CE4..0x80042D34`). Grade `disassembly`.
 
@@ -369,7 +369,7 @@ battle opcode that starts the fight, and not the monster record.
 
 Lapis's row has zero in that byte. The fight is launched by a scripted opcode like any boss fight,
 yet the battle code treats it as an ordinary encounter, so Run, the escape accessories and the
-Spikefish Flute all work. A fight started from that row's exact bytes reads the flag as zero from
+Spikefish Flute all work. In a fight started from that row's exact bytes reads the flag as zero from
 start to finish; the Run command itself was not driven in that capture.
 
 The same byte feeds every other boss protection, so the Lapis fight loses those too. That is what
@@ -445,9 +445,9 @@ Lapis gets the random-encounter stat block here too.
 |---|---|---|---|
 | `0x801DA5F8..0x801DA61C` | PROT entry 0897, `FUN_801DA51C` | Row byte 0 non-zero raises bit `0x80` of `0x8007BD60` | disassembly |
 | `0x80051430..0x80051444` | `SCUS_942.54`, `FUN_800513F0` | `ctx[+0x287] = (flags >> 5) & 4` | disassembly, capture |
-| `0x80051A14` | `SCUS_942.54`, `FUN_800513F0` | Bit `0x80` of `0x8007BD60` cleared again after the latch | disassembly |
+| `0x80051A14` | `SCUS_942.54`, `FUN_800513F0` | Bit `0x80` of `0x8007BD60` cleared again after it is stored | disassembly |
 | `0x80055234..0x80055308` | `SCUS_942.54`, `FUN_80054CB0` | Stat boost: flagged block, or the clear block at `0x800552AC` | disassembly, capture |
-| `0x801E7AFC..0x801E7B24` | PROT entry 0898, `FUN_801E791C` | Escape roll: flag set forces the failure arm | disassembly |
+| `0x801E7AFC..0x801E7B24` | PROT entry 0898, `FUN_801E791C` | Escape roll: flag set forces the failure branch | disassembly |
 | MAN offset `0x3840` | PROT entry 0383 (`deene`) | `3E FF 0B`, scripted battle on formation row 11 | disc data |
 | MAN offset `0x38C3` | PROT entry 0383 (`deene`) | Row 11: `00 00 00 01 A7 00 00 00` | disc data |
 | Monster record 167 | PROT entry 0867 | Lapis: ATK 680, UDF 975, LDF 987, INT 999 before the boost | disc data |
@@ -530,21 +530,21 @@ Observed in a fight forced from the disc row's bytes ([capture pedigree](#captur
 **Status:** explained
 
 **Reported as:** Mushura and Theeder do excessive damage to Cort while his Mystic Shield is up;
-Crazy Driver racks up hits on the shield, the only place in the game where that happens
-(community report).
+Crazy Driver hits many times on the shield, the only place in the game where that happens (community
+report).
 
-The report holds for Mushura and only partly for Theeder. Mushura's Crazy Driver deals excess damage
-to shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and 2252 damage
-against 784, about 2.9 times an unshielded cast. Theeder's beam lands 2 hits where an unshielded
-cast lands 1, each halved, for 284 damage against 282, so it does about the damage it would do with
-no shield.
+The report is right about Mushura and only partly right about Theeder. Mushura's Crazy Driver deals
+excess damage to shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and
+2252 damage against 784, about 2.9 times an unshielded cast. Theeder's beam lands 2 hits where an
+unshielded cast lands 1, each halved, for 284 damage against 282, so it does about the damage it
+would do with no shield.
 
 Element, overflow and a special formula play no part. Every summon uses the same damage roll, and
 the shield halves every hit on Cort, these two included.
 
 Mushura and Theeder are sweep attacks. On each tick they test every enemy for contact with the
 moving body or beam and hit whatever they touch. The only thing that stops them hitting the same
-enemy again is a test that the enemy is on its idle animation: a hit stages a flinch or a
+enemy again with a test that the enemy is on its idle animation: a hit stages a flinch or a
 knockdown, and that reaction is the lockout.
 
 Mystic Shield zeroes Cort's four reaction-animation ids so that he does not flinch behind it. Clip
@@ -689,9 +689,9 @@ How far the counts carry:
 
 ### What the port does
 
-The port reproduces both cases. Mystic Shield's arm (`glare_divide_blind_tick`) blanks the first
-monster seat's reaction ids, and the summon rolls halve under `BattleState::mystic_shield_up`. The
-only re-hit lockout in Mushura's run-over (`World::mushura_chase`, which skips a seat whose
+The port behaves the same in both cases. Mystic Shield's arm (`glare_divide_blind_tick`) blanks the
+first monster seat's reaction ids, and the summon rolls halve under `BattleState::mystic_shield_up`.
+The only re-hit lockout in Mushura's run-over (`World::mushura_chase`, which skips a seat whose
 `battle_current_anim` is non-zero) and in Theeder's sweep (`theeder_tick`'s arm 12,
 `playing_anim != 0`) is the playing clip, with no shield test, while Mule's wave
 (`World::mule_wave_hit`) skips its hit while the shield is up.
@@ -735,7 +735,7 @@ only re-hit lockout in Mushura's run-over (`World::mushura_chase`, which skips a
   batch described under [capture pedigree](#capture-pedigree) (the one whose HP hold also wrote
   field-mode memory before the battle), with the magic level left unseeded so that each hit took
   2499: Cort crossed 25000 on the tenth run-over hit and the cast ended with 13.
-- Mule is the opposite case by its code: under the shield its sweep is written not to hit at all.
+- Mule does the opposite according to its code: it is written not to hit while the shield is up.
 
 ### Verifying it
 
@@ -755,7 +755,7 @@ screen, give Mushura's count at the real frame delta.
 
 - Mushura's hit count in the real fight. The measured 28 comes from a one-character party on
   another stage, and the count follows the frame delta.
-- A victim that is only flinched (no get-up clip) and is back on idle within 32 frames is hit
-  again at Theeder's second crossing; whether that is intended is unknown. Cort, once unshielded,
-  is knocked down and is not.
-- Mule's shield guard has not been seen to execute.
+- A victim that is only flinched (no get-up clip) and is back on idle within 32 frames is hit again
+  at Theeder's second crossing; whether that is intended is unknown. Cort without the shield is
+  knocked down, so this does not happen to him.
+- Mule's shield test has not been seen to execute.

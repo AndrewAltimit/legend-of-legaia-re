@@ -1,9 +1,9 @@
 # Off-centre attack names
 
-Three related presentation defects in the battle name captions of the English release: the
-"Ultimate Rave" caption of a failed Lippian Flute, the sibling captions that share its cause, and
-the Super Art / Miracle Art finisher banner. All three come from the localisation: the Japanese
-build places names by a different rule, under which the same numbers land on or near centre.
+Three related presentation defects in the battle name captions of the English release: the "Ultimate
+Rave" caption of a failed Lippian Flute, other captions with the same cause, and the Super Art /
+Miracle Art finisher banner. The localisation caused all three: the Japanese build places names by a
+different rule, under which the same numbers put a name on or near the centre.
 
 Addresses and pixel positions are those of the US release (`SCUS_942.54`) unless a row says
 otherwise; the Japanese (`SCPS_100.59`) and French (`SCES_019.44`) builds were disassembled for the
@@ -25,17 +25,17 @@ Two draw paths carry attack names. Summon cast modules (see
 fourth argument is the pen X (stored at node `+0x0A` at `0x8003556C`). Arts, items and monster moves
 write the X into four halfwords of the HUD placement table at `0x80076C10` (`+0x722`, `+0x72A`,
 `+0x73A`, `+0x742`, records `0x4C` / `0x4D`; see [battle-hud.md](../../subsystems/battle-hud.md))
-and raise the banner through `FUN_801D8DE8` in PROT entry 0898.
+and show the banner through `FUN_801D8DE8` in PROT entry 0898.
 
-The width model reproduces the one banner position the battle notes record from a capture:
-"Poisonous Sting" sums to 86 px, giving `x = 117`. It also reproduces the X of all seventeen summon
-captions logged at `FUN_8003541C` (see [What was captured](#what-was-captured)).
+The width model gives the same banner position as an earlier capture in the battle notes: "Poisonous
+Sting" sums to 86 px, giving `x = 117`. It also reproduces the X of all seventeen summon captions
+logged at `FUN_8003541C` (see [What was captured](#what-was-captured)).
 
 ### The Japanese build
 
-The Japanese build has no width routine. A name is a length-prefixed string, `[u8 N][N two-byte
-characters]`, and every character occupies a 12-pixel cell, so a centred name is placed by
-arithmetic on the length byte alone:
+The Japanese build has no width routine. A name is a length-prefixed string,
+`[u8 N][N two-byte characters]`, and every character occupies a 12-pixel cell, so a centred name is
+placed by a calculation from the length byte:
 
 ```
 x = C - 6 * N          ; C = 0xA0 for a screen-centred name
@@ -45,8 +45,8 @@ Each US site of the form `x = C - (measure(str) >> 1)` is, in the Japanese build
 a multiply by 6 and `subu a3,C,..`. PROT entry 0924 calls the width routine twice on the US disc
 and has no counterpart call on the Japanese one.
 
-The formula is exact only for full-width characters. The Japanese draw routine narrows a few of
-them, which is what moves a hand-placed name off its nominal centre:
+The formula is exact only for full-width characters. The Japanese draw routine makes a few
+characters narrower, so a hand-placed name can be off its nominal centre:
 
 | Character | Advance | Where |
 |---|---|---|
@@ -62,9 +62,9 @@ into the byte at `0x8007D238`, `0x80032D44..0x80032D54`) and stores the pen X at
 
 The Japanese overlays load higher than the US ones: PROT entries 0897 / 0898 / 0899 at `0x801D05C8`
 (US `0x801CE818`), the cast modules PROT 0903..0966 at `0x801F9DB0` (US `0x801F69D8`). The Japanese
-build is a separate compile, so its routines are located by content, not by address. The French
-build is the US code relocated (cast modules at `0x801F7400`): every routine on this page matches
-it instruction for instruction, constants included, so the PAL release carries each defect
+build is a separate compile, so its routines have to be found by content instead of by address. The
+French build is the US code relocated (cast modules at `0x801F7400`): every routine on this page
+matches it instruction for instruction, constants included, so the PAL release has each defect
 described here.
 
 ### What was captured
@@ -75,11 +75,11 @@ formula above applied to the logged string with that module's centre constant, a
 equals its literal.
 
 The casts were injected, not played: at the start of a party member's action the queued action was
-rewritten to the summon's spell id, after which the game loaded and ran the cast module itself; HP
-values were poked to keep the fight alive, and some casts ran in a fight started from a forced
-formation. One row, Nighto's rarer outcome, is captured on a poked state: the outcome word was
-overwritten with zero to take that branch. What is logged is the pen position handed to the text
-routine, not a framebuffer screenshot.
+rewritten to the summon's spell id, after which the game loaded and ran the cast module; HP values
+were poked to keep the fight alive, and some casts ran in a fight started from a forced formation.
+One row, Nighto's rarer outcome, is captured on a poked state: the outcome word was overwritten with
+zero to take that branch. The log records the pen position passed to the text routine; no
+screenshots were compared.
 
 ## "Ultimate Rave" is drawn off-centre
 
@@ -92,21 +92,21 @@ caption for **Ultimate Rave**.
 
 The two captions are drawn by two different pieces of code in the same cast module. The first one
 measures its text and subtracts half the width from the screen centre, like almost every other name
-in battle. The second one never measures anything: its left edge is the number **100**, written
+in battle. The second one does not measure its text: its left edge is the number **100**, written
 directly into the instruction that draws it.
 
 "Ultimate Rave" is 78 pixels wide in the game's proportional font, so it runs from 100 to 178 and
-its middle sits at 139 instead of 160. Measured and centred it would start at 121: the caption is
-**21 pixels too far left** on a 320-pixel screen.
+its middle is at 139 instead of 160. Measured and centred it would start at 121: the caption is **21
+pixels too far left** on a 320-pixel screen.
 
-The number is the Japanese one. The Japanese cast module carries the same instruction with the same
-100, in front of a name of ten characters: `160 - 6 x 10 = 100`. One of the ten is a narrow middle
-dot, so that name is 116 pixels wide, covers 100..216 and sits two pixels left of centre. The
-English string was written over it and the number was kept.
+The number comes from the Japanese game. The Japanese cast module has the same instruction with the
+same 100, for a name of ten characters: `160 - 6 x 10 = 100`. One of the ten is a narrow middle dot,
+so that name is 116 pixels wide, covers 100..216 and is two pixels left of centre. The English
+string was written over it and the number was kept.
 
-Both captions are logged from a running cast (an injected one, see
-[What was captured](#what-was-captured)): Ultimate Death is drawn at X = 119 and, after the failed
-kill, Ultimate Rave at X = 100, Y = 150. The community screenshot that prompted the trace agrees:
+Both captions are logged from a running cast (an injected one, see [What was
+captured](#what-was-captured)): Ultimate Death is drawn at X = 119 and, after the failed kill,
+Ultimate Rave at X = 100, Y = 150. The community screenshot that led to this investigation agrees:
 its caption starts about 99 native pixels in and is about 78 wide.
 
 | Caption | Build | Width | Drawn X | Drawn span | Drawn centre | Centred X | Error |
@@ -120,15 +120,15 @@ its caption starts about 99 native pixels in and is about 78 wide.
 1. The cast module rolls the kill once at the start: random number AND 0x7F, kill only on zero. (`0x801F6B0C`)
 2. First caption: the spell name from the spell table, measured, X = 0xA6 - width/2. (`0x801F7020`)
 3. Second caption: the summon creature's attack name ("Ultimate Death"), measured, X = 0xA0 - width/2 = 119. (`0x801F70F4`)
-4. Near the end the module tests the kill flag; if the kill landed no new caption is drawn. (`0x801F74E8`)
+4. Near the end the module tests the kill flag; if the kill succeeded no new caption is drawn. (`0x801F74E8`)
 5. Otherwise it destroys the old caption and loads the module's own head string with X = 0x64 as a literal. (`0x801F7508`)
-6. The text routine puts the pen exactly at that X, so the 78 px string covers 100..178. (`FUN_8003541C`)
+6. The text routine puts the pen at that X, so the 78 px string covers 100..178. (`FUN_8003541C`)
 
 The Japanese module (PROT entry 0924 at load base `0x801F9DB0`) has the same sequence around the
-same literal: the kill-flag gate at `0x801FA8D4..0x801FA8E0`, the destroy call, the module head as
+same literal: the kill-flag test at `0x801FA8D4..0x801FA8E0`, the destroy call, the module head as
 the string, `addiu a3,zero,0x64` at `0x801FA900`, `y = 0x96`, the register call. Its head string
-begins with the length byte `0x0A` and ten katakana characters that read "Ultimate Miss"; being
-eight bytes longer than the English one, it pushes the phase table from file offset `0x10` to
+begins with the length byte `0x0A` and ten katakana characters that read "Ultimate Miss"; it is
+eight bytes longer than the English one, which moves the phase table from file offset `0x10` to
 `0x18`. The French module has `addiu a3,zero,0x64` at `0x801F7F30`.
 
 The centred caption, in `FUN_801F6A18` of PROT entry 0924:
@@ -160,10 +160,10 @@ The fixed caption:
 | `0x801F69D8` | PROT 0924 | Head of the Lippian flute cast module: the "Ultimate Rave" string (file offset 0) | disc data |
 | `0x801F69E8` | PROT 0924 | 12-entry phase jump table that follows the string | disc data |
 | `0x801F6B0C` | PROT 0924 | Kill roll: `jal 0x80056798` (rand), then `andi v0,v0,0x7f` at `0x801F6B14`; the kill flag is raised only on 0 | disassembly |
-| `0x801F7C4C` | PROT 0924 | Kill flag (non-zero = the 1-in-128 kill landed) | disassembly |
+| `0x801F7C4C` | PROT 0924 | Kill flag (non-zero = the 1-in-128 kill succeeded) | disassembly |
 | `0x801F7020` | PROT 0924 | Caption 1: spell name, X = `0xA6 - (width >> 1)` | disassembly |
 | `0x801F70C0` | PROT 0924 | Caption 2 measure call; the draw at `0x801F70F4` uses X = `0xA0 - (width >> 1)` ("Ultimate Death") | disassembly |
-| `0x801F74E8` | PROT 0924 | `bnez v0` on the kill flag: caption 3 is skipped when the kill landed | disassembly |
+| `0x801F74E8` | PROT 0924 | `bnez v0` on the kill flag: caption 3 is skipped when the kill succeeded | disassembly |
 | `0x801F7508` | PROT 0924 | `addiu a3,zero,0x64` - the hard-coded X = 100 (file offset `0xB30`, word `0x24070064`) | disassembly |
 | `0x801F751C` | PROT 0924 | Caption 3 draw call for the head string, Y = `0x96` | disassembly |
 | `0x8003541C` | SCUS_942.54 | Text-label register-and-draw; argument 4 is the pen X, stored at node `+0x0A` | disassembly |
@@ -175,7 +175,7 @@ The fixed caption:
 | `0x801C9358` | RAM | Record pointer of battle slot 7 (the summon creature); its first word points at the attack name | repo doc |
 | slot 65 | PROT 0893 (summon.dat) | Lippian actor record, attack name "Ultimate Death" | disc data |
 | `0x801FA900` | PROT 0924, Japan | `addiu a3,zero,0x64` - the same literal in the Japanese module (file offset `0xB50`) | disassembly |
-| `0x801FA8D4` | PROT 0924, Japan | Kill-flag gate in front of it (`lw` / `bnez`, to `0x801FA8E0`) | disassembly |
+| `0x801FA8D4` | PROT 0924, Japan | Kill-flag test in front of it (`lw` / `bnez`, to `0x801FA8E0`) | disassembly |
 | `0x801F9DB0` | PROT 0924, Japan | Module head: length byte `0x0A`, then ten two-byte characters; the phase table follows at `0x801F9DC8` (file `0x18`) | disc data |
 | `0x801F7F30` | PROT 0924, France | `addiu a3,zero,0x64` in the French module | disassembly |
 | `0x80032D10` | SCPS_100.59 | Japanese caption register, the counterpart of `FUN_8003541C`; X stored at node `+0x0A` at `0x80032E7C` | disassembly |
@@ -184,8 +184,8 @@ The fixed caption:
 ### Scope
 
 Only the failed outcome of the Lippian Flute shows this caption, on the US and PAL releases. The
-Japanese release draws its own failed-kill name at the same X, two pixels off centre. The same
-shortcut exists in three other places, listed under the sibling captions.
+Japanese release draws its own failed-kill name at the same X, two pixels off centre. Three other
+captions have a typed-in position too; the next section lists them.
 
 ### Verifying it
 
@@ -197,14 +197,14 @@ Break on `0x801F751C` during a Lippian Flute cast (it only runs on the failed ro
 On the Japanese disc the equivalent check is a breakpoint on the register call after `0x801FA900`;
 that build was read, not run.
 
-## Sibling captions with a fixed or shifted position
+## Other captions with a fixed or shifted position
 
 **Status:** explained
 **Reported as:** Other summon and item captions look slightly off-centre too (follow-up to the same community report).
 
-Scanning every caption draw in the summon and enemy cast modules, and every write to the battle name
-banner, turns up the same shortcut in three more places: a position typed in as a number instead of
-measured.
+A scan of every caption draw in the summon and enemy cast modules, and of every write to the battle
+name banner, finds three more places where the position is a typed-in number instead of a measured
+one.
 
 **Hell's Music** (Nighto) is drawn at X = 106 on the commoner of its two outcomes, **Dark Eclipse**
 (Juggernaut) at X = 112, and the **Points returned** banner of the battle overlay at X = 124.
@@ -212,31 +212,30 @@ Against the widths of the English strings those are 21 and 14 pixels too far lef
 far right. The Hell's Music case was found in the code and then captured: X = 106, Y = 150.
 
 The three summon cases share one trait with Ultimate Rave: they are the only cast modules whose file
-begins with the attack name as text, and that head string is exactly the one drawn at a fixed
+begins with the attack name as text, and that string at the start is the one drawn at a fixed
 position.
 
-All four numbers are in the Japanese build unchanged, and there they work. Japanese names are
-fixed-pitch, so a position typed in by hand stays right for as long as the name does: the four
-Japanese captions land 2 pixels left, 4 right, 4 right and exactly on centre. The English release
-replaced the names with shorter proportional text, taught most of the code to measure it, and left
-these four numbers alone.
+All four numbers are the same in the Japanese build, where they give good positions. Japanese names
+have fixed-width characters, so a position typed in by hand stays right until the name changes. The
+four Japanese captions are 2 pixels left of centre, 4 right, 4 right and on centre. The English
+release replaced the names with shorter proportional text and changed most of the code to measure
+it, but not these four numbers.
 
-A milder inconsistency sits next to them. Each summon first shows its spell name, and that caption
-*is* measured - but ten modules subtract the half-width from 166 or 172 instead of 160, so those
-captions sit 6 or 12 pixels right of centre while their sibling modules use 160. The same modules
-carry the same constants on the Japanese disc, so this one is not a localisation artefact. Why
-those modules differ is not established, so it is recorded as a measured inconsistency, not as a
-proven bug.
+There is also a smaller inconsistency. Each summon first shows its spell name, and that caption *is*
+measured. But ten modules subtract the half-width from 166 or 172 instead of 160, so those captions
+are 6 or 12 pixels right of centre while the other summon modules use 160. The same modules have the
+same constants on the Japanese disc, so the localisation did not cause this. It is not known why
+those modules differ, so this is recorded as a measured inconsistency and not as a proven bug.
 
-Everything else that shows a name in battle - monster attacks, monster spells, items, regular and
-Hyper Arts, the summon's own attack name - measures the very string it draws and is centred to
-within a pixel.
+Everything else that shows a name in battle measures the string it draws and is centred to within a
+pixel. That includes monster attacks, monster spells, items, regular and Hyper Arts, and the
+summon's own attack name.
 
 ### Mechanism
 
 1. Nighto: the module stores rand() % 8; non-zero draws the head string at X = 0x6A, zero draws the measured record name 20 px lower. (`0x801F7964`)
 2. Juggernaut: after the measured first caption, the head string is drawn at X = 0x70. (`0x801F7710`)
-3. Battle overlay item leg: the item name is measured and centred, then id 0xFE overwrites X with 0x7C and swaps the string. (`0x801E3C50`)
+3. Battle overlay, item part: the item name is measured and centred, then id 0xFE overwrites X with 0x7C and swaps the string. (`0x801E3C50`)
 4. Summon spell-name captions: measured, but ten modules subtract from 0xA6 or 0xAC instead of 0xA0. (`0x801F700C`)
 
 Hard-coded X:
@@ -257,23 +256,23 @@ The same four literals on the Japanese disc, where a character is 12 px and a mi
 | `0x70` (112) | PROT 0927, `0x801FAB00` | `0xD50` | 9 characters, one a middle dot | 104 | 112..216 | 164 | +4 px | 106 |
 | `0x7C` (124) | PROT 0898, `0x801E6A14` | `0x1644C` | 6 characters | 72 | 124..196 | 160 | 0 | 124 |
 
-The literals are not the output of one rule. The first and last equal `160 - 6 x length`. The Hell's
-Music and Dark Eclipse literals are one cell less than that (`160 - 6 x 9` for a ten-character name,
-`160 - 6 x 8` for a nine-character one), which lands closer to the true centre than the plain
-formula would because the middle dot is narrow. That they were set by hand is an inference from
-those values. The tempting reading - four slots of 10, 9, 8 and 6 cells, i.e. 120 / 108 / 96 /
-72 px - fits only the first and last: the names are 10, 10, 9 and 6 characters long.
+The literals do not follow one rule. The first and last equal `160 - 6 x length`. The Hell's Music
+and Dark Eclipse literals are one cell less than that (`160 - 6 x 9` for a ten-character name,
+`160 - 6 x 8` for a nine-character one), which is closer to the true centre than the plain formula
+because the middle dot is narrow. That they were set by hand is an inference from those values. It
+is tempting to read them as four slots of 10, 9, 8 and 6 cells (120 / 108 / 96 / 72 px), but that
+fits only the first and last: the names are 10, 10, 9 and 6 characters long.
 
 The Japanese code around each literal is the US code: destroy the previous caption, load the module
 head, the literal, `y = 0x96`, register.
 
 In PROT entry 0907 the outcome word `0x801F8534` holds `rand() % 8`. Non-zero draws the head string
-at `(106, 150)`; zero draws the creature record name - also "Hell's Music" on the US disc - measured
+at `(106, 150)`; zero draws the creature record name (also "Hell's Music" on the US disc) measured
 and centred at `y = 0xAA`. Both draws are captured: `(106, 150)` with the head string at
 `0x801F69D8`, and, with the outcome word forced to zero, `(127, 170)` with the record name at
 `0x800B9AB4`. Nighto draws two captions per cast: the spell name and one "Hell's Music". The
-Japanese module has the same gate (`0x801FAE30..0x801FAE3C`) and its zero arm draws the record name
-at `0xA0 - 6N`, `y = 0xAA`.
+Japanese module has the same test (`0x801FAE30..0x801FAE3C`) and its zero branch draws the record
+name at `0xA0 - 6N`, `y = 0xAA`.
 
 The distinct captions among the pen positions logged at `FUN_8003541C` (US disc, injected casts;
 "icon" is the leading icon escape of a name):
@@ -297,9 +296,9 @@ The distinct captions among the pen positions logged at `FUN_8003541C` (US disc,
 | icon + Mule | `0x8007B534` | 58 | 131, 150 | 131 | 160 |
 | Deep Avalanche | `0x800B9AB4` | 86 | 117, 150 | 117 | 160 |
 
-Measured, but not all centred on 160 (a measured inconsistency between sibling modules, not a proven
-bug). The last two columns are the Japanese build: the call site, and where the constant puts a
-Japanese spell name.
+Measured, but not all centred on 160 (a measured inconsistency between the summon modules, not a
+proven bug). The last two columns are the Japanese build: the call site, and where the constant puts
+a Japanese spell name.
 
 
 | Module | Spell id | Caption | Width | Centre constant | Drawn span | Offset | Japanese site | Japanese centre |
@@ -322,16 +321,16 @@ The record-name caption of PROT entry 0966 (`0x801F7E28`, Japanese site `0x801FB
 the table described in [spell-table.md](../../formats/spell-table.md); summon attack names from the
 actor records in [summon-readef.md](../../formats/summon-readef.md).
 
-On the Japanese disc the spell names (name pointers at `0x80077200 + id*0xC`) are plain strings -
-two or three kanji and a bracketed name, 7 to 10 characters - with **no icon escape**: the element
-plates and winged icons in front of the English names are an addition of the localisation. Two
-brackets at 8 px each make such a name `12N - 8` px wide, so `C - 6N` draws it centred on `C - 4`
-whatever its length: 156, 162 or 168 for the three constants.
+On the Japanese disc the spell names (name pointers at `0x80077200 + id*0xC`) are plain strings (two
+or three kanji and a bracketed name, 7 to 10 characters) with **no icon escape**: the element plates
+and winged icons in front of the English names were added by the localisation. Two brackets at 8 px
+each make such a name `12N - 8` px wide, so `C - 6N` draws it centred on `C - 4` for any length:
+156, 162 or 168 for the three constants.
 
-That rules out the two natural explanations of the shifted constants. They are not an allowance for
-the English icons, which they predate. They are not a per-name correction either: PROT 0903 and
-PROT 0908 draw Japanese names of the same shape and the same eight-character length (spells `0x81`
-and `0x86`) with `0xAC` and `0xA0`.
+That rules out two obvious explanations of the shifted constants. They do not make room for the
+English icons, because they are older than the icons. They do not correct for individual names
+either: PROT 0903 and PROT 0908 draw Japanese names of the same shape and the same eight-character
+length (spells `0x81` and `0x86`) with `0xAC` and `0xA0`.
 
 Paths that measure the string they draw:
 
@@ -339,7 +338,7 @@ Paths that measure the string they draw:
 |---|---|---|
 | Monster move / special attack | `FUN_8004AD80` in SCUS, `0x8004AF44..0x8004AF88` | spell table `0x800754C8 + id*0xC`, `+8` |
 | Monster cast | `FUN_801E295C` in PROT 0898, `0x801E43E4..0x801E4458` | same table |
-| Spell leg of action state `0x3C` | PROT 0898, `0x801E3D54..0x801E3D9C` | same table |
+| Spell part of action state `0x3C` | PROT 0898, `0x801E3D54..0x801E3D9C` | same table |
 | Item use | PROT 0898, `0x801E3BF8..0x801E3C40` | item table `0x80074368 + id*0xC`, `+4` |
 | Regular / Hyper Art | `FUN_8004C650` in SCUS | arts-name table `0x80075EC4`, `+0xC` |
 | Fatal Decision option | PROT 0954, `0x801F7C88..0x801F7CD8` | module table `0x801F8D50`, stride `0x28` |
@@ -360,7 +359,7 @@ Paths that measure the string they draw:
 | `0x801F7710` | PROT 0927 | `addiu a3,zero,0x70` - "Dark Eclipse" at X = 112; draw call at `0x801F7724` | disassembly |
 | `0x801F7724` | PROT 0927 | The "Dark Eclipse" draw, logged at X = 112, Y = 150 in an injected cast | capture |
 | `0x801E3C50` | PROT 0898 | `addiu v0,zero,0x7c` then `sh v0,0x72a(a0)` / `sh v0,0x722(a0)` - "Points returned" at X = 124 | disassembly |
-| `0x801E3C4C` | PROT 0898 | Gate for the above: `actor[+0x1DF] == 0xFE` | disassembly |
+| `0x801E3C4C` | PROT 0898 | Condition for the above: `actor[+0x1DF] == 0xFE` | disassembly |
 | `0x801CED34` | PROT 0898 | The "Points returned" string | disc data |
 | `0x801F700C` | PROT 0903 | Gimard spell-name caption, centre constant `0xAC` | disassembly |
 | `0x801F727C` | PROT 0905 | Vera spell-name caption, centre constant `0xAC` | disassembly |
@@ -375,11 +374,11 @@ Paths that measure the string they draw:
 | `0x801F7E28` | PROT 0966 | Record-name caption of the Evil Seru Magic cast module, centre constant `0xA6` | disassembly |
 | `0x80074050` | SCUS_942.54 | Icon escape table (4-byte records, advance at `+2`): element plates advance 20, winged icons 28 | disc data |
 | `0x80076C10` | SCUS_942.54 | HUD placement table, stride `0x18`; record `0x4C` X fields at `+0x722` / `+0x72A`, string pointer at `+0x734` | disassembly |
-| `0x801FAE50` | PROT 0907, Japan | `addiu a3,zero,0x6a` (file offset `0x10A0`); outcome-word gate at `0x801FAE30..0x801FAE3C` | disassembly |
+| `0x801FAE50` | PROT 0907, Japan | `addiu a3,zero,0x6a` (file offset `0x10A0`); outcome-word test at `0x801FAE30..0x801FAE3C` | disassembly |
 | `0x801FAB00` | PROT 0927, Japan | `addiu a3,zero,0x70` (file offset `0xD50`) | disassembly |
 | `0x801E6A14` | PROT 0898, Japan | `0x7C` written to the banner X fields (file offset `0x1644C`); overlay load base `0x801D05C8` | disassembly |
 | `0x801D0AF0` | PROT 0898, Japan | The six-character Japanese "Points returned" string (file offset `0x528`) | disc data |
-| `0x80077200` | SCPS_100.59 | Japanese spell table name pointers, `+ id*0xC`; the names carry no icon escape | disc data |
+| `0x80077200` | SCPS_100.59 | Japanese spell table name pointers, `+ id*0xC`; the names have no icon escape | disc data |
 
 ### Scope
 
@@ -389,32 +388,36 @@ do they fit the names. Ten summon spell-name captions are centred on 166 or 172 
 Every other battle name path measures the string it draws (US, French) or centres on its length
 byte (Japanese).
 
-The port draws every summon module line on its module's own pen - the ten shifted centre constants
-and the three typed-in X values - from one table, `module_caption_pen` in
-`engine-cast::cast_module_camera`. Cast-sequence films of Gimard, Theeder, Nighto and Juggernaut
-put the port's white glyph pixels on retail's columns (Gimard's spell name 166..202 after its
-plate, Theeder's 157..198, "Hell's Music" from 106, "Dark Eclipse" from 112). Nighto's one-in-eight record-name arm is the
-exception: the port does not roll the outcome word and always draws the module head at X = 106.
+The port draws every summon caption at the position its module uses, including the ten shifted
+centre constants and the three typed-in X values. The positions come from one table,
+`module_caption_pen` in `engine-cast::cast_module_camera`. Cast-sequence films of Gimard, Theeder,
+Nighto and Juggernaut show the port's white text in the same pixel columns as retail's (Gimard's
+spell name 166..202 after its plate, Theeder's 157..198, "Hell's Music" from 106, "Dark Eclipse"
+from 112). Nighto's one-in-eight record-name branch is the exception: the port does not roll the
+outcome word and always draws the module head at X = 106.
 
 ### Verifying it
 
 Log `a2` (string), `a3` (X) and the word at `sp+0x10` (Y) at `0x8003541C` across one cast of each
-summon; any X that is not 160 minus half the string width is on the lists here. Eight injected
-casts logged this way produced the table of pen positions above, with no X off the lists. For Nighto
-the common outcome logs X = 106 at Y = 150; the other (one cast in eight, reached in the capture by
-writing zero to `0x801F8534` at the load at `0x801F7964`) logs X = 127 at Y = 170.
+summon; any X that is not 160 minus half the string width is in the tables on this page. Eight
+injected casts logged this way gave the table of pen positions above, and every X in them was
+accounted for. For Nighto the common outcome logs X = 106 at Y = 150; the other (one cast in eight,
+reached in the capture by writing zero to `0x801F8534` at the load at `0x801F7964`) logs X = 127 at
+Y = 170.
 
-Id `0xFE` is the Point Card: state `0x3C`'s item leg tests the acting member's `+0x1DF == 0xFE`
-(`0x801E3C44..0x801E3C4C`) and sets the banner's X to `0x7C` (`0x801E3C50..0x801E3C58`), so the
-banner names a Point Card used in battle, the item whose strike spends the card's bank
-([item effect table](../../formats/item-effect-table.md)). Grade `disassembly`.
+Id `0xFE` is the Point Card: the item part of state `0x3C` tests the acting member's
+`+0x1DF == 0xFE` (`0x801E3C44..0x801E3C4C`) and sets the banner's X to `0x7C`
+(`0x801E3C50..0x801E3C58`), so the banner names a Point Card used in battle, the item whose attack
+spends the points stored on the card ([item effect table](../../formats/item-effect-table.md)).
+Grade `disassembly`.
 
-"Points returned" goes through the HUD placement table, not `FUN_8003541C`, and is not captured:
-read the halfwords at `0x80076C10 + 0x722` / `+0x72A` while the banner is up and expect `0x007C`.
+"Points returned" uses the HUD placement table instead of `FUN_8003541C`, and is not captured. To
+check it, read the halfwords at `0x80076C10 + 0x722` / `+0x72A` while the banner is up and expect
+`0x007C`.
 
 ### Open questions
 
-- Why ten modules centre on 166 or 172. They do so on the Japanese disc as well, so it is not a localisation artefact; the intent is unknown.
+- Why ten modules centre on 166 or 172. They do so on the Japanese disc as well, so the localisation did not cause it; the intent is unknown.
 
 ## Super Art and Miracle finisher names are off-centre
 
@@ -422,8 +425,8 @@ read the halfwords at `0x80076C10 + 0x722` / `+0x72A` while the banner is up and
 **Reported as:** Super Art and Miracle Art finisher names are only centred when the name is about 12 or 13 characters long (community report; root cause traced by ZetaPhoenix).
 
 Regular and Hyper Art names are centred. Super Art names, and the last hit of a Miracle Art, all
-start at the same left edge no matter how long the name is - so a short name like **Love You** hangs
-left and a long one like **Neo Static Raising** hangs right.
+start at the same left edge, however long the name is. A short name like **Love You** is too far
+left and a long one like **Neo Static Raising** is too far right.
 
 When an art animation starts, the banner code first centres the banner for one fixed name, **Vulture
 Blade**, whichever art is playing. It then looks the art up in the executable's arts-name table and,
@@ -431,33 +434,34 @@ if it finds a row, replaces both the text and the position with the right ones. 
 Arts have rows. Super Art finishers and Miracle finishers do not, so they keep the name from their
 animation record together with Vulture Blade's position.
 
-The localisation introduced this fault. The
-Japanese code at the same place reads the length byte of the art's own animation-record name and
-centres on that, so on the Japanese disc every finisher is centred. An English record name is plain
-text with no length byte to read, and the replacement code measures one fixed table name instead of
-the name being shown. The French build carries the US code, so the PAL release has the defect too.
+The localisation caused this fault. The Japanese code at the same place reads the length byte of the
+art's own animation-record name and centres on that, so on the Japanese disc every finisher is
+centred. An English record name is plain text without a length byte, and the replacement code
+measures one fixed table name instead of the name being shown. The French build has the US code, so
+the PAL release has the defect too.
 
-"Vulture Blade" is 13 characters and 75 pixels wide, which puts every finisher at X = 123. That is
-the "12 or 13 characters" of the community rule; because the font is proportional the exact
-condition is a width of 74 or 75 pixels, which Super Javelin and Dragon Fangs happen to hit.
+"Vulture Blade" is 13 characters and 75 pixels wide, which puts every finisher at X = 123. This
+explains the "12 or 13 characters" of the community rule. Because the font is proportional, the
+exact condition is a width of 74 or 75 pixels, and Super Javelin and Dragon Fangs happen to have
+that width.
 
 The root cause was traced by ZetaPhoenix, whose fix re-measures the installed name just before the
-banner is raised; this project ships that fix with his Super Arts Pack. The page adds the per-name
-numbers.
+banner is shown; this project ships that fix with his Super Arts Pack. This page adds the numbers
+for each name.
 
-This and the Ultimate Rave caption are different routines on different draw paths, but the same
-class of mistake: the position is derived from a string other than the one that gets drawn, a few
-instructions away from code that does it correctly.
+The Ultimate Rave caption uses a different routine and a different draw path, but the mistake is the
+same kind. The position comes from a string other than the one that is drawn, a few instructions
+away from code that does it correctly.
 
 ### Mechanism
 
 1. An art with action constant 0x1B or above is staged; the animation commit enters its banner block. (`0x8004BB5C`)
-2. It measures the fixed pointer at 0x80076024 - always "Vulture Blade", 75 px. (`0x8004BBB8`)
+2. It measures the fixed pointer at 0x80076024, which is always "Vulture Blade", 75 px. (`0x8004BBB8`)
 3. It writes X = 160 - 37 = 123 into the four banner X fields. (`0x8004BBD8`)
 4. It points the banner at the name inside the art's own animation record. (`0x8004BC10`)
 5. It calls the arts-name lookup with (character, constant - 0x1B). (`0x8004BC34`)
 6. A matching row re-measures and rewrites X and the text; no row means nothing is written. (`FUN_8004C650`)
-7. The banner is raised with whatever is in the fields: for a finisher, its record name at X = 123. (`0x8004BC3C`)
+7. The banner is shown with the current contents of the fields. For a finisher that is its record name at X = 123. (`0x8004BC3C`)
 
 ```
 8004bbb8  lw    a0,0x6024(v0)   ; *(0x80076024) = "Vulture Blade"
@@ -473,16 +477,17 @@ instructions away from code that does it correctly.
 8004bc40  jal   0x801d8de8      ; raise the banner
 ```
 
-`0x80076024` is the `+0xC` name field of row 17 of the arts-name table (`0x80075EC4 + 17*0x14 +
-0xC`), the `[character 1, art 4]` row. The table holds rows for art indices `0..=0xE` (Vahn, Gala)
-and `0`, `1`, `4..=0x10` (Noa), so action constants above `0x29` (Noa: above `0x2B`), and Noa's
-`0x1D` / `0x1E`, match nothing. Art records and action constants:
+`0x80076024` is the `+0xC` name field of row 17 of the arts-name table
+(`0x80075EC4 + 17*0x14 + 0xC`), the `[character 1, art 4]` row. The table has rows for art indices
+`0..=0xE` (Vahn, Gala) and `0`, `1`, `4..=0x10` (Noa), so action constants above `0x29` (Noa: above
+`0x2B`), and Noa's `0x1D` / `0x1E`, match nothing. Art records and action constants:
 [art-data.md](../../formats/art-data.md). The shipped fix:
 [randomizer-internals.md](../../tooling/randomizer-internals.md).
 
-The Japanese counterpart of the block is `0x8004D2E4..0x8004D400` in `SCPS_100.59`: the same gate
-(`sltiu v0,v1,0x1b` on `actor+0x1DA`), the same four X halfwords, the same two string pointers and
-the same call into the arts-name lookup. Only the X computation differs, and it has no fixed string:
+The Japanese counterpart of the block is `0x8004D2E4..0x8004D400` in `SCPS_100.59`: the same
+condition (`sltiu v0,v1,0x1b` on `actor+0x1DA`), the same four X halfwords, the same two string
+pointers and the same call into the arts-name lookup. Only the X computation differs, and it has no
+fixed string:
 
 ```
 8004d350  lbu   v1,0x1da(s2)    ; action constant
@@ -497,22 +502,22 @@ the same call into the arts-name lookup. Only the X computation differs, and it 
 |---|---|---|
 | What sets the first X | the length byte of the art record's own name | the width of arts-name row 17, "Vulture Blade" |
 | Instruction | `lbu v1,-0xcf0(v0)` at `0x8004D370` | `lw a0,0x6024(v0)` at `0x8004BBB8` (France: block at `0x8004C500`) |
-| X for a finisher with no table row | `160 - 6N`, its own centre | 123, whatever the name |
+| X for a finisher with no table row | `160 - 6N`, its own centre | 123 for every name |
 | Table row found | recomputes `160 - 6N` from the row name | re-measures the row name |
 
 The Japanese record names are length-prefixed (`[N][N two-byte characters][00]` at record `+0x10`;
 the art block sits at the same decoded offsets as on the US disc), and every Super Art and Miracle
-finisher name is 3 to 9 full-width characters with no narrow ones, so `160 - 6N` centres each
-exactly. The Japanese lookup `0x8004DE40` (table `0x80077BF4`, same stride and terminator) adds 6
-when a row name starts with an `FF` colour escape, which counts as one character
-(`0x8004DF34..0x8004DF50`); the US `+3` at `0x8004C728` is that correction carried over.
+finisher name is 3 to 9 full-width characters with no narrow ones, so `160 - 6N` centres each of
+them. The Japanese lookup `0x8004DE40` (table `0x80077BF4`, same stride and terminator) adds 6 when
+a row name starts with an `FF` colour escape, which counts as one character
+(`0x8004DF34..0x8004DF50`); the US `+3` at `0x8004C728` is the equivalent correction.
 
 ### What the port does
 
-The port avoids it by construction. Its move-name label (`battle_hud_draws_for` in `engine-ui`)
-measures the name it is about to draw and passes that width to `battle_name_banner::banner_x`,
-which returns `0xA0 - width / 2`. There is no pre-measured fixed name to inherit, so every Super
-Art and Miracle finisher is centred on its own width, in retail-faithful mode as well
+The port does not have this fault. Its move-name label (`battle_hud_draws_for` in `engine-ui`)
+measures the name it is about to draw and passes that width to `battle_name_banner::banner_x`, which
+returns `0xA0 - width / 2`. It uses no fixed name, so every Super Art and Miracle finisher is
+centred on its own width, in retail-faithful mode as well
 ([gameplay-tweaks.md](../../subsystems/gameplay-tweaks.md#classification), class (a)).
 
 ### Addresses
@@ -529,7 +534,7 @@ Art and Miracle finisher is centred on its own width, in retail-faithful mode as
 | `0x8004C728` | SCUS_942.54 | Adds 3 px when the row name starts with a `0xCF` colour escape | disassembly |
 | `0x80075EC4` | SCUS_942.54 | Arts-name table: stride `0x14`, `+0` character, `+1` art index, `+0xC` name pointer, terminator byte `0x63` at `0x80076248` | disc data |
 | `0x80077332` | RAM | Banner X halfwords (`0x80076C10 + 0x722`); the others are `0x8007733A`, `0x8007734A`, `0x80077352` | disassembly |
-| `0x8004BC3C` | SCUS_942.54 | Site of the community fix: `li a0,0x4C; jal 0x801D8DE8`, the banner raise | repo doc |
+| `0x8004BC3C` | SCUS_942.54 | Site of the community fix: `li a0,0x4C; jal 0x801D8DE8`, the call that shows the banner | repo doc |
 | record0 | PROT 0863 / 0864 / 0865 | Player battle files; the art records sit in the LZS-packed first record (stream at file `+0x10`), art block at decoded `0x432C` / `0x5A34` / `0x5A60`, stride `0xD0`. Same offsets on the Japanese disc, where each name is length-prefixed | disc data |
 | `0x8004D2E4` | SCPS_100.59 | Japanese art-name banner block, to `0x8004D400` (file offset `0x3DAE4`) | disassembly |
 | `0x8004D370` | SCPS_100.59 | `lbu v1,-0xcf0(v0)` - reads the length byte of the art record's own name; X = `0xA0 - 6N` at `0x8004D388` | disassembly |
@@ -539,11 +544,12 @@ Art and Miracle finisher is centred on its own width, in retail-faithful mode as
 ### Scope
 
 Nineteen staged names across the three characters: all fifteen Super Arts, the four Miracle finisher
-records (Tornado Flame, Jurassic Blow twice, Thunder Punch) and Noa's two row-less Hurricane Kick
-clips. Regular and Hyper Arts are unaffected. The largest errors are Love You (12 px left) and Neo
-Static Raising (14 px right). The US and PAL releases are affected; the Japanese release is not.
+records (Tornado Flame, Jurassic Blow twice, Thunder Punch) and Noa's two Hurricane Kick clips that
+have no table row. Regular and Hyper Arts are unaffected. The largest errors are Love You (12 px
+left) and Neo Static Raising (14 px right). The US and PAL releases are affected; the Japanese
+release is not.
 
-Every row-less name the banner shows, all drawn at `x = 123`:
+Every name without a table row that the banner shows, all drawn at `x = 123`:
 
 | Character | Constant | Name drawn | Kind | Chars | Width | Drawn span | Drawn centre | Centred X | Error |
 |---|---|---|---|---|---|---|---|---|---|
@@ -582,4 +588,4 @@ from the code and the width table.
 ### Open questions
 
 - Why the pre-measure uses arts-name row 17 specifically; the binary does not say whether it was a placeholder or a default. The Japanese build has no fixed row at all.
-- Whether Noa's row-less 0x1D / 0x1E clips are ever visible as separate captions during Hurricane Kick.
+- Whether Noa's 0x1D / 0x1E clips, which have no table row, are ever visible as separate captions during Hurricane Kick.

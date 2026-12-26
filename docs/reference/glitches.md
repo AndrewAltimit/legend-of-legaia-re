@@ -12,9 +12,9 @@ A status of *explained* means the cause is located in the code and accounts for 
 
 | Case | Status | Cause |
 |---|---|---|
-| "Ultimate Rave" is drawn off-centre | explained | The caption's X is the literal 100, right for the ten-character Japanese name it was typed in for; the 78 px English string drawn there sits 21 px left. |
-| Other captions with a fixed or shifted position | explained | Three more captions keep an X typed in for their Japanese names, and ten summon spell names are centred on 166 or 172 rather than 160. |
-| Super Art and Miracle finisher names are off-centre | explained | The English banner is centred for the fixed name "Vulture Blade" where the Japanese code centred each art's own name; finishers have no table row to fix it. |
+| "Ultimate Rave" is drawn off-centre | explained | The caption's X is the literal 100, right for the ten-character Japanese name it was typed in for; the 78 px English string drawn there sits 21 px too far left. |
+| Other captions with a fixed or shifted position | explained | Three more captions still use an X that was typed in for their Japanese names, and ten summon spell names are centred on 166 or 172 rather than 160. |
+| Super Art and Miracle finisher names are off-centre | explained | The English banner is centred for the fixed name "Vulture Blade" while the Japanese code centred each art's own name. Finishers have no table row that could correct the position. |
 
 ## Turn order, double attacks and kicks
 
@@ -24,7 +24,7 @@ A status of *explained* means the cause is located in the code and accounts for 
 |---|---|---|
 | Spikefish Flute cancels enemy turns (the Koru flute glitch) | explained | The flute's turn-skip adds one to the round's turn count per living party member instead of per member still waiting, so the round ends early. |
 | War God Icon sometimes gives only one attack string | explained | The 'second pass used' byte doubles as the Low command's AP cost, so typing commands sets it; only an attacker stepping up to a target clears it. |
-| Side Kick still misses floating enemies with War God Boots | explained | Reach is a property of each hit's power byte; the boots swap in a different low-kick record, but Side Kick is an art with its own fixed bytes. |
+| Side Kick still misses floating enemies with War God Boots | explained | Reach is a property of each hit's power byte; the boots swap in a different low-kick record, but Side Kick is an art and uses its own fixed bytes. |
 | Level-3 dance special blocks the next special | explained | Presses are only judged while the idle or dance loop plays; the level-3 Triangle move runs 6.83 beats, past the next scoring slot and the next combo's first note. |
 
 ## Status rolls, jewels and boss immunities
@@ -34,10 +34,10 @@ A status of *explained* means the cause is located in the code and accounts for 
 | Case | Status | Cause |
 |---|---|---|
 | Tough Love and Love You roll their status every frame | explained | A hand-written routine flips a 50% coin every battle frame from the first hit to the end of the animation: 20 flips for Tough Love and 80 for Love You at the battle's normal pace, fewer when frames drop, never under 10. |
-| Seven boss attacks ignore the defensive jewels | explained | These attacks use a physical (ATK-based) damage wrapper that tells the shared finisher to skip its jewel block; it reads as intended. |
-| USA bosses cannot have ATK, INT or DEF lowered | explained | The debuff only lands if the boss's base stat still equals its disc record, and the USA difficulty boost changes the base before the fight starts. |
+| Seven boss attacks ignore the defensive jewels | explained | These attacks use a physical (ATK-based) damage wrapper that tells the shared finisher to skip its jewel block; this looks intended. |
+| USA bosses cannot have ATK, INT or DEF lowered | explained | The debuff only takes effect if the boss's base stat still equals its disc record, and the USA difficulty boost changes the base before the fight starts. |
 | Every Berserker can be killed outright | explained | Instant-death summons treat a monster as a boss by a texture-size byte in its record, and that byte is 0 on all three Berserkers. |
-| Zenoir leaves a lone Golem in pieces | explained | Zenoir shatters the monsters it kills; a lone scripted boss is never faded away, so Zenoir skips bosses by the texture byte plus a hand list of Berserkers, which misses the Golem and the lone Puera. |
+| Zenoir leaves a lone Golem in pieces | explained | Zenoir shatters the monsters it kills; a lone scripted boss is never faded away, so Zenoir skips bosses by checking the texture byte and a hand-written list of Berserkers. The Golem and the lone Puera are in neither. |
 | Evil Fly and other monsters with the boss marking can be killed outright | explained | The texture byte is only read in scripted fights; eleven monsters that have it, Lapis among them, are never met in one. |
 
 ## Lapis and Mystic Shield Cort
@@ -47,9 +47,9 @@ A status of *explained* means the cause is located in the code and accounts for 
 | Case | Status | Cause |
 |---|---|---|
 | Lapis Wave checks current MP | explained | Lapis only casts the wave at members with current MP above zero, and fleeing saves current MP only, so a returning party at 0 of full MP is never targeted. |
-| A spell queued before Lapis Wave is paid out of zero MP | explained | The menu is the only MP check; a cast pays at its own turn with a 16-bit subtract, so Lapis Wave or Fatal Decision landing first leaves the caster at 65,000-odd MP. |
+| A spell chosen before Lapis Wave is paid for with no MP left | explained | The menu is the only MP check; a cast pays at its own turn with a 16-bit subtract, so if Lapis Wave or Fatal Decision comes first, the caster ends up with 65,000-odd MP. |
 | Lapis can be escaped from | explained | "No escape" is one byte at the start of a fight's formation row, and the row for Lapis has it at zero. |
-| Mushura and Theeder against Mystic Shield | explained | Mystic Shield blanks Cort's flinch, the only thing that stops these sweeps re-hitting: Mushura hits on every contact tick, Theeder twice, which just cancels the halving. |
+| Mushura and Theeder against Mystic Shield | explained | Mystic Shield removes Cort's flinch, and only a flinch stops these sweeping attacks from hitting again. Mushura hits on every contact tick. Theeder hits twice, which only makes up for the shield halving the damage. |
 
 ## Ra-Seru levels, Orb and Jette's Clone
 
@@ -57,8 +57,8 @@ A status of *explained* means the cause is located in the code and accounts for 
 
 | Case | Status | Cause |
 |---|---|---|
-| Meta, Terra and Ozma inherit Palma's level | explained | The three Ra-Seru summons are inserted from stash slot 0, the slot that stores Palma's level when the Earth Talisman comes off. |
-| Orb's legs sometimes do not unfold | partially explained | A stale "return to idle" flag on the summon creature's actor throws away Orb's queued unfold, which Orb queues only once; what sets the flag in play is not found. |
+| Meta, Terra and Ozma inherit Palma's level | explained | The three Ra-Seru summons are inserted from stash slot 0, which stores Palma's level when the Earth Talisman comes off. |
+| Orb's legs sometimes do not unfold | partially explained | A stale "return to idle" flag on the summon creature's actor discards Orb's queued unfold animation, and Orb queues it only once. What sets the flag during play has not been found. |
 | Jette's Clone refills his MP and moves him | explained | Clone builds a new monster from Jette's record, copies only current HP onto it, then a coin flip picks which of the two becomes the 1 HP decoy. |
 
 ## Items, stats and equipment
@@ -67,14 +67,14 @@ A status of *explained* means the cause is located in the code and accounts for 
 
 | Case | Status | Cause |
 |---|---|---|
-| Speed Elixirs and void turns | explained | The turn-order number rolled from Speed is 16 bits and the next-fighter picker reads its best-so-far as signed, so 32,768 or more can never win; a fallen enemy handed a void turn replays its last attack and hangs. |
+| Speed Elixirs and void turns | explained | The turn-order number rolled from Speed is 16 bits and the code that picks the next fighter reads the highest number so far as signed, so a number of 32,768 or more is never picked. If the empty turn goes to a fallen enemy, it replays its last attack and the battle hangs. |
 | Story equipment removal skips the re-check | explained | The script's take-item instruction empties the equipment slot but never calls the routine that turns slots into bonuses. |
-| Enemy items aimed at an ally (Point Card softlock, Lippian Flute) | explained | The target cursor can step onto an ally. The Point Card's damage skips the HP-counter bookkeeping the end of the action waits on; Lippian's kill runs a fade that stands a party member back up at 0 HP. |
-| Coin vendor sells past 99 (Japanese release) | explained | The Japanese prize counter only asks whether the coins cover the price; the bag then adds the item and silently trims the stack back to 99. |
+| Enemy items aimed at an ally (Point Card softlock, Lippian Flute) | explained | The target cursor can step onto an ally. The Point Card's damage skips the HP-counter update that the end of the action waits for. The Lippian Flute's kill runs a fade that puts a party member back on their feet at 0 HP. |
+| Coin vendor sells past 99 (Japanese release) | explained | The Japanese prize counter only checks whether you have enough coins. The bag then adds the item and cuts the stack back to 99 without a message. |
 | War God Icon can be missed for good | explained | The item and its 'already awarded' flag come from two pieces of code that disagree about what clearing the course means. |
-| The Throw Out confirm loses its count | explained | The window seats the bag count off the item name's first byte, read as a glyph count; the names carry no count byte, so the count and "You are about to" are drawn off screen. |
-| Hovering an Equip candidate clips current HP or MP | explained | The preview equips the candidate on the real record and runs the stat aggregator, which lowers current HP or MP to the trial maximum; the restore brings the maximum back but not the current value. Interpreter-observed, not yet confirmed on a console. |
-| A win with only Terra standing pays her all ones | explained | Terra is left out of the EXP divisor, so a win with every other member down gives her all ones: EXP down by one, or 9,999,999 from 0, and the window reads 0. Not possible anywhere Terra fights in normal play. |
+| The Throw Out confirm loses its count | explained | The window positions the bag count from the first byte of the item name, which it reads as a character count. The names have no count byte, so the count and "You are about to" are drawn off screen. |
+| Hovering an Equip candidate clips current HP or MP | explained | The preview equips the candidate on the real record and runs the stat aggregator, which lowers current HP or MP to the trial maximum. The restore brings the maximum back but not the current value. Interpreter-observed, not yet confirmed on a console. |
+| A win with only Terra standing gives her the wrong EXP | explained | Terra is left out of the EXP divisor, so a win with every other member down gives her all ones: EXP down by one, or 9,999,999 from 0, and the window reads 0. Not possible anywhere Terra fights in normal play. |
 
 ## Incense, doors and the Door of Light
 
@@ -84,9 +84,9 @@ A status of *explained* means the cause is located in the code and accounts for 
 |---|---|---|
 | Incense trigger bypass | explained | The Incense expiry sets the movement lock mid-frame; the player still steps onto the trigger tile, and a locked crossing is recorded without running. |
 | Incense carry-over ("New Game+") | explained | The Incense window is one number in the program's own memory, outside the block that is saved, loaded or rebuilt for a new game. |
-| Juggernaut's Room door | explained | From a strip beside a guard, one interact press lands in his talk box and the door's box at once; he makes it a talk, and the door, later in the actor list, gets it. |
+| Juggernaut's Room door | explained | From a strip beside a guard, one press of the action button falls inside both his talk box and the door's box. The guard turns the press into a talk, and the door, which comes later in the actor list, receives it. |
 | Noa's sigil and the Door of Light in Nivora | explained | The crest is inside a nine-by-nine map rectangle marked Door of Light allowed, listed ahead of the tunnel rectangles that forbid it. |
-| Sparring with Tetsu before the measuring | explained | The spar counts towards the hunters' return only if Mei has already measured Vahn, and nothing raises its flag later; the port's Tetsu spar order fix lets it count. |
+| Sparring with Tetsu before the measuring | explained | The spar counts towards the hunters' return only if Mei has already measured Vahn, and nothing sets its flag later. The port's Tetsu spar order fix makes it count. |
 
 ## WORK ERR, missing encounters and script slips
 
@@ -99,9 +99,9 @@ A status of *explained* means the cause is located in the code and accounts for 
 | Rogue's Tower water changes the encounter rate | explained | Not a glitch: green water doubles the random-battle rate and blue water halves it until the next battle ends, when the game clears both flags again. |
 | Spikefish Flute escape can freeze the game | explained | The flute's escape skips the end of its attack, so its caption stays up after the battle frees its text; redrawn over field data, the text routine can loop forever. |
 | Gaza 2 softlock | explained | A walking monster is carried only by its Move animation; a leftover flinch flag swaps it for idle and the wait for range never ends. |
-| Dialogue inconsistencies | explained | The English script renders one thing two ways; in the bath scene it turns a question and answer about the researcher into ones about Vahn. |
+| Dialogue inconsistencies | explained | The English script translates some things in two ways. In the bath scene it turns a question and answer about the researcher into ones about Vahn. |
 | Conkram mirror freeze (emulators) | explained | The scene runs on a nearly full heap; an emulated CPU faster than a console's keeps more effect parts alive, an allocation fails, and the move VM writes through the NULL pointer over the CPU's exception vector. Fixed on disc by `--conkram-freeze-fix`. |
-| Cursed Book in the Buma lift station | explained | The book's talk turns an object the scene never creates, and the script waits for it forever. |
+| Cursed Book in the Buma lift station | explained | Talking to the book turns an object that the scene never creates, and the script waits for it forever. |
 
 ## Related pages
 

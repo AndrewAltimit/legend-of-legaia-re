@@ -3,12 +3,12 @@
 Five field sequence breaks, each traced to the code and scene data that produce it: the Incense
 notice that swallows a walk-on trigger, the Incense effect that outlives a save file, the door to
 the Juggernaut Room in Ratayu, the one spot in Nivora Ravine where a Door of Light works, and the
-spar with Tetsu that, fought too early, keeps the hunters from coming home.
-Everything on this page is read from the disassembly of `SCUS_942.54` and the field overlay (PROT
-entry 0897, load base `0x801CE818`) and from the scene files on the USA disc. The Juggernaut Room
-door is also captured in an emulator, and its section says how each capture was set up; so is one
-reading in the carry-over section, the encounter step counter after a cold load. The rest is
-static: where those sections say what a debugger shows, that is a prediction from the code.
+spar with Tetsu that, fought too early, keeps the hunters from coming home. Everything on this page
+is read from the disassembly of `SCUS_942.54` and the field overlay (PROT entry 0897, load base
+`0x801CE818`) and from the scene files on the USA disc. The Juggernaut Room door is also captured in
+an emulator, and its section says how each capture was set up. One value in the carry-over section,
+the encounter step counter after a cold load. The rest is static: where those sections say what a
+debugger shows, that is a prediction from the code.
 
 Shared terms:
 
@@ -34,7 +34,7 @@ that tells the game a script or window owns the player.
 
 Each frame the game asks, once, whether the player is free. If so it runs the walk tick, then moves
 the player, then compares the player's tile against the last one to see whether a trigger tile was
-entered. When the Incense runs out, the walk tick raises the lock so its notice window can take the
+entered. When the Incense runs out, the walk tick sets the lock so its notice window can take the
 pad. That happens after the frame's "is the player free" question and before the move. The player
 still moves that frame.
 
@@ -191,10 +191,10 @@ Incense is item `0x8A`, effect class `0x82`.
 
 ### Scope
 
-Between the gate and the mover call the only code is the walk tick, and the Incense edge is its
-only lock write, so Incense is the only source of this on the walking path. The kingdom overworld
-runs the same routine. Every walk-on record tile and every intra-scene teleport tile takes the
-locked exit; practical use needs a strip that is one tile deep on the line walked.
+Between the gate and the mover call the only code is the walk tick, and it writes the lock only when
+the Incense runs out, so nothing else causes this while walking. The kingdom overworld runs the same
+routine. Every walk-on record tile and every intra-scene teleport tile takes the locked exit;
+practical use needs a strip that is one tile deep on the line walked.
 
 Related pages: [field locomotion](../../subsystems/field-locomotion.md),
 [the `.PCH` trigger sidecar](../../formats/scene-v12-table.md),
@@ -203,10 +203,10 @@ Related pages: [field locomotion](../../subsystems/field-locomotion.md),
 ### Verifying it
 
 Break on `0x801D0D14`. On the hit, note the player position, run to `0x801D2068` in the same frame
-and compare the new tile against `0x8007BDC8` / `0x8007BDCC`. To force the case, write `1` to
-`0x8007B600` and `0x21` to `0x801F2274` on the frame before the player's centre crosses into
-`chitei2` tile `(18, 14)`. The prediction: the branch at `0x801D2158` is taken, `0x8003BDE0` is not
-called from `0x801D2184`, and flag `0x470` stays clear.
+and compare the new tile against `0x8007BDC8` / `0x8007BDCC`. To force it, write `1` to `0x8007B600`
+and `0x21` to `0x801F2274` on the frame before the player's centre crosses into `chitei2` tile
+`(18, 14)`. The prediction: the branch at `0x801D2158` is taken, `0x8003BDE0` is not called from
+`0x801D2184`, and flag `0x470` stays clear.
 
 ### Open questions
 
@@ -224,20 +224,20 @@ called from `0x801D2184`, and flag `0x470` stays clear.
 console, and the no-encounter effect is still running. Speedrunners call the trick the Incense File
 Transfer and name the categories that use it "New Game+" (community report).
 
-"New Game+" here is the community's name for this glitch, not a carry-over mode of the kind other
-games ship. The only thing that transfers is the remaining Incense steps. The name stuck because the
-trick splits the speedrun categories: a run that starts with Incense already burning skips the early
-random battles, and it also has the [trigger bypass](#incense-trigger-bypass) available from the
-first minutes, long before the item can be bought, so the route differs from that of a run without it.
+"New Game+" here is the community's name for this glitch. It is not a carry-over mode of the kind
+other games ship. Only the remaining Incense steps. The name stuck because the trick splits the
+speedrun categories: a run that starts with Incense already active skips the early random battles,
+and it also has the [trigger bypass](#incense-trigger-bypass) available from the first minutes, long
+before the item can be bought, so the route differs from that of a run without it.
 
-The window is a single number kept in the game program's own memory rather than in the block that
-gets saved to the memory card. Loading a file does not restore it and starting a new game does not
-clear it, so whatever was left keeps draining as the party walks. Only a reset or power cycle,
-which reloads the program, returns it to zero.
+The window is a single number kept in the game program's own memory, outside the block that gets
+saved to the memory card. Loading a file does not restore it and starting a new game does not clear
+it, so the remaining time keeps draining as the party walks. Only a reset or power cycle, which
+reloads the program, returns it to zero.
 
-Two consequences follow. Saving, using Incense and reloading keeps both the effect and the item. And
-because the wear-off notice still appears, the trigger bypass above becomes available in a file that
-has no Incense.
+This has two consequences. Saving, using Incense and reloading keeps both the effect and the item.
+And because the wear-off notice still appears, the trigger bypass above becomes available in a file
+that has no Incense.
 
 ### Mechanism
 
@@ -258,9 +258,10 @@ has no Incense.
 The port reproduces the carry-over within a running session. The window is
 `FieldLocomotion::walk_regen_window`, outside anything a save restores: the card load
 (`resume_card_load`, then `load_full`) does not touch it, and `World::begin_new_game` leaves it off
-its reset list on purpose. What was left keeps draining after a load or a New Game until the engine
-is restarted, and the wear-off notice still comes (`engine-save-state/tests/incense_window.rs` pins
-all three: a card load, a New Game, a fresh engine).
+its reset list on purpose. The remaining time keeps draining after a load or a New Game until the
+engine is restarted, and the wear-off notice still comes
+(`engine-save-state/tests/incense_window.rs` pins all three: a card load, a New Game, a fresh
+engine).
 
 ### Addresses
 
@@ -293,7 +294,7 @@ See [the save screen](../../subsystems/save-screen.md) for the saved window.
 
 Write `0x100` to `0x8007B600`, reach the title screen without resetting the console (a Game Over
 does it), start a New Game and read the address on the first frame of free walking. The prediction
-is `0x100` less the ticks walked. After a reset it reads zero.
+is `0x100` minus the ticks walked. After a reset it reads zero.
 
 ## Juggernaut's Room door
 
@@ -306,28 +307,27 @@ report; the method is shown in
 [this community video](https://www.youtube.com/shorts/z5rk_CL5H9Q)).
 
 The party does not walk past the guards. The door has no lock of its own while they stand there, so
-anything that reaches the door opens it. Standing beside one of them, a single press of the interact
+any talk that reaches the door opens it. Standing beside one of them, a single press of the interact
 button reaches a point that is inside the guard's talk box and the door's box at the same time. The
-guard makes the press count as a talk; the door, which comes later in the game's list of actors, is
-the one that receives it. The door opens and its own script walks the party through.
+guard makes the press count as a talk, but the door receives it because it comes later in the game's
+list of actors. The door opens and its own script walks the party through.
 
-The spot is narrow. Along the outer side of each guard there is a strip about eight units wide
-where he does not stop a player walking up. Stand in that strip level with the guard, face
-diagonally toward the door and press: the game checks one point 64 units across and 64 units up,
-and from the strip that point is close enough to both the guard and the door. A little too low and
-the guard just talks. A little too high and nothing happens. At the very top of the strip, against
-the wall, the guard talks without any button press, which is the sign players use to know they are
-in the right column.
+The spot is narrow. Along the outer side of each guard there is a strip about eight units wide where
+he does not stop a player walking up. Stand in that strip level with the guard, face diagonally
+toward the door and press: the game checks one point 64 units across and 64 units up, and from the
+strip that point is close enough to both the guard and the door. A little too low and the guard just
+talks. A little too high and nothing happens. At the very top of the strip, against the wall, the
+guard talks without any button press. Players use this as a sign that they are in the right column.
 
-The door is unlocked for a story reason. It is the route to the boss on the first trip through the
-castle, so its script opens on touch, and the room is closed before and after that by standing two
-guards in front of it. A party that reaches level 99 and talks to Saryu gets the guards removed
+The door is unlocked for a story reason. The party goes through it to the boss on the first trip
+through the castle, so its script opens on touch. Before and after that, two guards in front of the
+door keep the player out. A party that reaches level 99 and talks to Saryu gets the guards removed
 and a key, and only then does the door ask for the key.
 
 Behind the door, once the Saryu story is done, the chest gives the Evil Talisman and asks for no
-key. Before that the room is empty. Nothing is duplicated and nothing locks: the room's exit puts
-the party back in front of the guards, and reaching level 99 later still gives the key, which then
-opens a room whose chest is already taken.
+key. Before that the room is empty. The trick duplicates no item and cannot leave you stuck: the
+room's exit puts the party back in front of the guards, and reaching level 99 later still gives the
+key, which then opens a room whose chest is already taken.
 
 ### Mechanism
 
@@ -460,12 +460,12 @@ in front of the guards with the way down free.
 
 PCSX-Redux on the retail disc, starting from a memory-card load made in Ratayu town after a cold
 boot (`0x357` set; `0x33E`, `0x502`, `0x64F`, `0x650` clear). The player was **placed by poking
-coordinates**: onto the castle-front walk-on tile, then onto a map-door tile so that the game's
-own warp lands the party in the guard hall and re-latches the region box, then onto open floor
-below the guard. From that seat everything is pad input, and nothing the mechanism reads is poked.
-In the hall, pad UP is world Z+ and pad RIGHT is world X+.
+coordinates**: onto the castle-front walk-on tile, then onto a map-door tile so that the game's own
+warp lands the party in the guard hall and re-latches the region box, then onto open floor below the
+guard. From that position everything is controller input, and nothing that the mechanism reads is
+poked. In the hall, pad UP is world Z+ and pad RIGHT is world X+.
 
-| Seat | Pad input | Rest position, heading | Result |
+| Start position | Pad input | Rest position, heading | Result |
 |---|---|---|---|
 | (3412, 7192) | hold UP+RIGHT to `z >= 7280`, release, press Cross | (3444, 7288), `0xA00` | partner slot = door; door flags `0x08008880` to `0x08008981`; guards untouched; scene is `jagaroom` 77 vsyncs after the press |
 | (3396, 7176) | same, stopped lower | (3444, 7272), `0xA00` | below the window: the guard takes the event and his line plays |
@@ -554,7 +554,7 @@ player steps onto a new tile the game finds the first rectangle that contains it
 bit into a flag; the item menu greys the Door when the flag says no.
 
 In Nivora the tunnel rectangles say no. A nine-by-nine box over the ravine's two-level crossing says
-yes, and it comes earlier in the list, so it applies wherever the two overlap. The crest sits on the
+yes, and it comes earlier in the list, so it applies wherever the two overlap. The crest is on the
 east edge of that box. Step onto it and the flag flips; step one tile further east and it flips
 back.
 
@@ -614,7 +614,7 @@ tiles x `53..55`, z `62..64`; a hit lights the crest and shows its message. Colu
 that box are inside record 1 (x up to 54). Column 55 is not, and falls to tunnel record 12.
 
 So the crest's own script plays no part. Any walkable tile of the nine-by-nine box has the same
-effect; the crest is the landmark that happens to be in it.
+effect; the crest is only the landmark inside it.
 
 **Why the tunnels are blocked.** During the party split (flag `0x00D`) each character is alone.
 The intended way out is a prompt at each tunnel mouth (partition-2 records 4, 5 and 6, gated on
@@ -624,12 +624,12 @@ in that state is not traced; that blocking the tunnels exists to force the promp
 
 ### What the port does
 
-The port reproduces it. Every field step (`World::on_field_step`) re-runs the region match on the
-live story group and stores the matched record's Door bits (`region_battle_setup`,
+The port behaves the same way. Every field step (`World::on_field_step`) re-runs the region match on
+the live story group and stores the matched record's Door bits (`region_battle_setup`,
 `World::store_region_battle_setup`); the first containing record wins
 (`RegionEncounterTable::region_at_tile`). The Use list dims the Door of Light from that same setup
-(`World::region_door_gates`), so in `nilboa` the crossing's box answers before the tunnel boxes,
-as on the disc.
+(`World::region_door_gates`), so in `nilboa` the crossing's box is found before the tunnel boxes, as
+on the disc.
 
 ### Addresses
 
@@ -669,21 +669,21 @@ breakpoint at `0x801DA0C8` stops on the clear, with `s2` pointing at the matched
 
 ### Open questions
 
-- Whether the box was left allowed on purpose or kept a default byte nobody restricted.
+- Whether the box was left allowed on purpose or only has a default byte that nobody changed.
 - Which of the three split characters can reach the box; the community report says Noa.
-- What the game does after a lone character leaves with `0x00D` set. The flag half is read from
-  the scripts (`asset field-op-census` over ops `50`, `60`, `70`, `78`): only Nivora reads or clears
+- What the game does after a lone character leaves with `0x00D` set. The flag half is read from the
+  scripts (`asset field-op-census` over ops `50`, `60`, `70`, `78`): only Nivora reads or clears
   `0x00D`. It is tested in `nilboa` `P1[0]` at `+0x00C2` and `P2[17]` at `+0x003C`, and cleared in
   `nilboa` `P2[1]`, `P2[7]`, `P2[28]` and `nilboa2` `P1[14]`; no script elsewhere touches it, so a
   lone character carries the flag unread until the ravine is entered again. What stays open is the
-  party roster on the overworld, which a walk from a save made during the split shows.
+  party roster on the overworld, which a walk from a save made during the split would show it.
 
 ## Sparring with Tetsu before the measuring
 
 **Status:** explained
 
 **Reported as:** after Mei measures Vahn for his hunting clothes, the hunters never come back and
-the story cannot go on (a player of the port; the order of events below is what produces it).
+the story cannot go on (a player of the port; the order of events below causes it).
 
 On the morning before the hunt, Rim Elm (`town01`) waits on three events in order: Mei finds Vahn at
 the Genesis Tree, Mei measures him at home, and Tetsu spars with him. The hunters' return (`P2[6]`)
@@ -694,8 +694,8 @@ and the second, and a spar fought then never counts.
 | Step | Script (`town01`, `P1[10]` unless named) | Flag |
 |---|---|---|
 | Third answer, "I want to practice with you" | `52 0B` at `+0x76A`, then the fight `3E FF 04` | `0x20B` set |
-| Return from the spar | `72 27 05 00` / `26 04 00` / `52 0C` at `+0x7FB`: raise `0x20C` only if `0x227` is up | `0x20C` set only after the measuring |
-| Third answer again | `72 0B 76 01` at `+0x766`: `0x20B` is up, so "nothing more you can learn" | none |
+| Return from the spar | `72 27 05 00` / `26 04 00` / `52 0C` at `+0x7FB`: set `0x20C` only if `0x227` is set | `0x20C` set only after the measuring |
+| Third answer again | `72 0B 76 01` at `+0x766`: `0x20B` is set, so "nothing more you can learn" | none |
 | "Nothing in particular" | `72 0C 1B 01` at `+0xA43`: spawn `P2[6]` (`44 5F`) only with `0x20C` | none |
 
 `0x20C` has that one setter on the whole disc (the system-flag census of every scene MAN), and the
@@ -704,13 +704,13 @@ move VM's flag writer cannot reach it: its operand is one byte, so it writes fla
 fought before the measuring leaves `0x20B` up and `0x20C` down for good, and the hunters never
 return.
 
-Evidence: the script bytes and the census are `disassembly` / `disc data`. The order is one a
-player takes: `s5_tetsu_battle`, a retail state reached by replaying a human's recorded route, is
-in the spar with `0x226` set and `0x227` clear. Run on to the field from that state under
-PCSX-Redux (`scripts/pcsx-redux/autorun_tetsu_spar_order.lua`), the talk resumes with `0x20B` set
-and `0x20C` still clear (`capture`, poked: the battle tutorial's lesson byte `ctx[+0x28A]` was set
-to 4 to close the fight, which touches no story flag). The measuring and the later talk were not
-played on retail; that leg rests on the census.
+Evidence: the script bytes and the census are `disassembly` / `disc data`. The order is one a player
+takes: `s5_tetsu_battle`, a retail state reached by replaying a human's recorded route, is in the
+spar with `0x226` set and `0x227` clear. Run on to the field from that state under PCSX-Redux
+(`scripts/pcsx-redux/autorun_tetsu_spar_order.lua`), the talk resumes with `0x20B` set and `0x20C`
+still clear (`capture`, poked: the battle tutorial's lesson byte `ctx[+0x28A]` was set to 4 to close
+the fight, which touches no story flag). The measuring and the later talk were not played on retail;
+for that part the evidence is the census.
 
 **The port.** The engine plays the same script, so it reproduces the softlock in retail-faithful
 mode. Its *Tetsu spar order fix* (on by default; [`gameplay-tweaks.md`](../../subsystems/gameplay-tweaks.md#tetsu-spar-order-fix))

@@ -21,20 +21,20 @@ the word at `0x8007BD24` ("ctx"). The battle actor pointer table is `0x801C9370`
 **Reported as:** Getting Meta, Terra or Ozma sets their level to Palma's level (community report).
 
 The summons that come from equipment are not learned for good. Each time the game rebuilds a
-character's stats it checks the eight equipment bytes and makes sure the matching summon is in the
-spell list. When a Talisman comes off, its summon is removed and the summon's level and experience
-are parked in a small per-character stash, so they come back when the Talisman goes on again.
+character's stats it checks the eight equipment bytes and adds the matching summon is in the spell
+list. When a Talisman comes off, its summon is removed and the summon's level and experience are
+stored in a small per-character stash, so they come back when the Talisman goes on again.
 
 Each summon has a stash slot number, written as a literal in the code. Palma uses slot 0, Mule 1,
 Horn 2, Jedo 3 and the Evil Talisman's summon 4. The three arms that add Meta, Terra and Ozma also
 pass slot 0.
 
-Each Ra-Seru grows through story scenes, and the scene that gives it its last form is also the
-moment its summon appears: Meta under Sol Tower, Terra on Mt. Rikuroa, Ozma in East Voz Forest. The
-summon is inserted with the level and experience read out of the stash that only Palma ever fills.
-It arrives with whatever Palma had on that same character the last time the Earth Talisman was
-taken off them. If that character never had the Earth Talisman removed, the stash is still zero and
-the insert routine raises level 0 to level 1, which is the ordinary result.
+Each Ra-Seru grows through story scenes, and its summon appears in the scene that gives it its last
+form: Meta under Sol Tower, Terra on Mt. Rikuroa, Ozma in East Voz Forest. The summon is inserted
+with the level and experience read out of the stash that only Palma ever fills. It arrives with
+whatever Palma had on that same character the last time the Earth Talisman was taken off them. If
+that character never had the Earth Talisman removed, the stash is still zero and the insert routine
+raises level 0 to level 1, which is the ordinary result.
 
 The report is therefore a little too broad: Meta, Terra and Ozma inherit the
 *stashed* Palma level and experience of the *same character*, not the live level of a Palma that is
@@ -77,7 +77,7 @@ The grant scan in `FUN_80042558` loops over all eight equipment bytes (`lbu v1,0
 | `0x19` | Ra-Seru Ozma, form 7 of 7 | `0xA0` Ozma | 0 (`clear a2` at `0x800427E8`) | `0x800427D0` |
 
 Each arm first asks `FUN_800431FC(char, spell)` whether the spell is already listed, and only when
-it is absent falls to the shared `jal 0x800432bc` at `0x8004287C`. The Meta arm:
+it is absent falls to the shared `jal 0x800432bc` at `0x8004287C`. The Meta branch:
 
 ```
 80042794  jal 0x800431fc      ; delay slot: li a1,0x9e
@@ -99,19 +99,19 @@ it is absent falls to the shared `jal 0x800432bc` at `0x8004287C`. The Meta arm:
 8004338c  sb v0,0x13c(t0)     ; count + 1
 ```
 
-The insert reads the stash and leaves it as it was.
+The insert reads the stash without changing it.
 
 The only writer of a stash slot is `FUN_80042DBC(char, spell, slot)`, which removes a spell and
 parks it: experience through the four `sb` at `0x80042E34..0x80042E5C`, level through
 `lbu v0,0x161(v0)` at `0x80042E64` and `sb v0,0x2b5(v1)` at `0x80042E6C`. Its one caller is the
-revoke scan of the same `FUN_80042558` (`jal` at `0x80042978`). That scan walks the spell list and
-dispatches `id - 0x99` through a five-entry jump table at `0x800151D0`, bounded by
-`sltiu v0,v1,0x5` at `0x800428BC`. Each arm asks `FUN_80043264(char, item)` whether the Talisman is
-still in one of the three accessory bytes, and if not removes the summon into its own slot:
-`0x9A` to slot 0, `0x9B` to 1, `0x9C` to 2, `0x9D` to 3, `0x99` to 4.
+removal scan of the same `FUN_80042558` (`jal` at `0x80042978`). That scan walks the spell list and
+dispatches `id - 0x99` through a five-entry jump table at `0x800151D0`, bounded by `sltiu v0,v1,0x5`
+at `0x800428BC`. Each arm asks `FUN_80043264(char, item)` whether the Talisman is still in one of
+the three accessory bytes, and if not removes the summon into its own slot: `0x9A` to slot 0, `0x9B`
+to 1, `0x9C` to 2, `0x9D` to 3, `0x99` to 4.
 
-The table stops at `0x9D`, so Meta, Terra and Ozma are never removed and never write a stash. Slot
-0 is written only by a Palma removal, and read by a Palma re-equip and by all three Ra-Seru grants.
+The table ends at `0x9D`, so Meta, Terra and Ozma are never removed and never write a stash. Slot 0
+is written only by a Palma removal, and read by a Palma re-equip and by all three Ra-Seru grants.
 
 The port runs the same two scans on the same record bytes
 (`CharacterRecord::sync_equipment_summons`, called by
@@ -156,7 +156,7 @@ battle exit.
 | Build | Meta, Terra, Ozma slot arguments | Shared insert | Evidence |
 |---|---|---|---|
 | USA `SCUS_942.54` | `clear a2` at `0x800427AC`, `0x800427CC`, `0x800427E8` | `FUN_800432BC` | `disassembly` |
-| Japan `SCPS_100.59` | `move a2,zero` in the delay slot of each arm's `j 0x80043a88`; arms end at `0x800439B8`, `0x800439D8`, `0x800439F4` | `0x800440EC` | `disassembly` |
+| Japan `SCPS_100.59` | `move a2,zero` in the delay slot of each branch's `j 0x80043a88`; branches end at `0x800439B8`, `0x800439D8`, `0x800439F4` | `0x800440EC` | `disassembly` |
 | France `SCES_019.44` | `move a2,zero` at `0x800430F8`, `0x80043118`, `0x80043134` | `0x80043C08` | `disassembly` |
 
 On the Japanese executable Palma's arm (`0x80043A14`) passes slot 0 as well, Mule 1, Horn 2, Jedo 3
@@ -168,14 +168,14 @@ and the Evil Talisman 4; the insert reads `lbu t0,0x2b5` and `lbu v1,0x2b4` and 
 
 | Address | Image | What | Evidence |
 |---|---|---|---|
-| `0x80042558` | SCUS | `FUN_80042558`, the stat and equipment aggregator. Grant scan `0x80042714..0x8004288C`, revoke scan `0x80042894..0x80042990`. | `disassembly` |
+| `0x80042558` | SCUS | `FUN_80042558`, the stat and equipment aggregator. Grant scan `0x80042714..0x8004288C`, removal scan `0x80042894..0x80042990`. | `disassembly` |
 | `0x800427AC`, `0x800427CC`, `0x800427E8` | SCUS | The three `clear a2` that give Meta, Terra and Ozma stash slot 0. | `disassembly` |
 | `0x80042808` | SCUS | Palma's `clear a2`, the same slot. | `disassembly` |
-| `0x800432BC` | SCUS | `FUN_800432BC`, head insert from a stash slot, with the level floor at `0x8004331C..0x80043324`. Seen entered with `a0 = 0`, `a1 = 0x9E`, `a2 = 0`, return address `0x80042884`. | `disassembly`, `capture` (poked) |
-| `0x80042DBC` | SCUS | `FUN_80042DBC`, remove a spell and park it in a stash slot. | `disassembly` |
+| `0x800432BC` | SCUS | `FUN_800432BC`, head insert from a stash slot, with the minimum level applied at `0x8004331C..0x80043324`. Seen entered with `a0 = 0`, `a1 = 0x9E`, `a2 = 0`, return address `0x80042884`. | `disassembly`, `capture` (poked) |
+| `0x80042DBC` | SCUS | `FUN_80042DBC`, remove a spell and store its level in a stash slot. | `disassembly` |
 | `0x800431FC` | SCUS | `FUN_800431FC`, "is this spell in the list". | `disassembly` |
 | `0x80043264` | SCUS | `FUN_80043264`, "is this item in accessory bytes `+0x19B..+0x19D`". | `disassembly` |
-| `0x800151D0` | SCUS (file offset `0x59D0`) | Five-word jump table of the revoke scan: `0x8004295C`, `0x800428DC`, `0x800428FC`, `0x8004291C`, `0x8004293C`. | `disc data` |
+| `0x800151D0` | SCUS (file offset `0x59D0`) | Five-word jump table of the removal scan: `0x8004295C`, `0x800428DC`, `0x800428FC`, `0x8004291C`, `0x8004293C`. | `disc data` |
 | `0x801E07DC..0x801E081C` | PROT 0897 | Op `0x3B` arm of `FUN_801DE840`: the equipment-byte store at `0x801E0814`, in the delay slot of the aggregator call at `0x801E0810`. | `disassembly` |
 | `0x8003B2B8` | SCUS | Aggregator call on the return from battle to the field. | `capture` (poked) |
 | `3B 03 09`, `3B 12 11`, `3B 23 19` | scene scripts of `korb3`, `rikuroa`, `vozz` | The three final-form writes. | `disc data` |
@@ -193,11 +193,11 @@ over every byte of every overlay.
 
 - Three spells are affected (`0x9E`, `0x9F`, `0xA0`) and one donor (`0x9A` Palma). Mule, Horn, Jedo
   and Evil Seru Magic have their own slots and do not leak.
-- The experience counter is copied with the level, so the inherited summon is also the same
-  distance from its next level as the parked Palma was. This half is read from the disassembly
-  only; the stash experience was zero in the captured run.
+- The experience counter is copied with the level, so the inherited summon is also the same distance
+  from its next level as the stored Palma was. This half is read from the disassembly only; the
+  stash experience was zero in the captured run.
 - It is per character. Vahn's Meta reads Vahn's stash, Noa's Terra reads Noa's, Gala's Ozma reads
-  Gala's. A Palma levelled on Vahn does nothing for Noa's Terra.
+  Gala's. A Palma levelled on Vahn has no effect on Noa's Terra.
 - It needs a Palma *removal* before the grant. A Palma that is still equipped has not been parked,
   so the grant reads whatever the previous removal left, or zero (level 1) if there never was one.
 - It is one-way. Meta's own progress never flows back to Palma.
@@ -256,7 +256,7 @@ The game also has a per-actor "go back to idle when this animation ends" switch,
 reaction uses so the actor returns to its standing pose afterwards. The summon creature's actor is
 reused from one summon to the next, and that switch is not reset when a new creature is put in it.
 
-If the switch is on, the queued unfold is thrown away at the moment it should start, and the idle
+If the switch is on, the queued unfold is discarded at the moment it should start, and the idle
 animation, which is the curled pose, is played instead. Orb asks for the unfold only once, so the
 creature stays in its sphere for the rest of the spell while the heal, the captions and the timing
 all play normally.
@@ -320,7 +320,7 @@ creature standing and the small sphere overhead.
 
 What makes the bit survive into a new summon: the seat routine `FUN_801F19EC` clears the playing
 clip (`sb zero,0x1d9(v1)` at `0x801F1DD8`) and writes `+0x1DD` and `+0x21D`, but has no store to
-`+0x1DC`. Of the three bytes that steer the creature's clip, `+0x1DC` is the one a new summon
+`+0x1DC`. Of the three bytes that control the creature's clip, `+0x1DC` is the one a new summon
 inherits from whatever was done to slot 7 before.
 
 Measured on one cast with nothing written beyond the injected action, in display frames counted
@@ -354,12 +354,11 @@ white-out. That is the reported symptom.
 
 ### What it is not
 
-- **A disc streaming race.** The unfold is not queued by anything that waits on a load. It is a
-  byte increment on the pass the creature's height reaches zero, about 100 frames after a seat that
-  itself runs only once the creature is installed. A late stream delays the seat and everything
+- **A disc streaming race.** The unfold is not queued by anything that waits on a load. It is a byte
+  increment on the pass the creature's height reaches zero, about 100 frames after it is placed, and
+  it is placed only once the creature is installed. A late stream delays the seat and everything
   after it together.
-- **Frame-rate dependence.** The descent and the clip cursor scale with the same frame delta, so
-  they cannot drift apart; the forced-step casts land at the same cursor and unfold at every step.
+- **Frame-rate dependence.** The descent and the clip cursor scale with the same frame delta, so they stay in step; the forced-step casts land at the same cursor and unfold at every step.
 - **Leftover clip ids from the previous summon.** Stale `+0x1D9` / `+0x1DA` values, such as the
   ones Theeder, Orb and Mushura leave behind, are cleared before the landing.
 - **A failed sparkle spawn.** The module moves its sixteen motes through pointers it saves without
@@ -416,9 +415,9 @@ slot 7 is not traced.
 | `0x801F69D8` | PROT 0911 | `FUN_801F69D8`, the Orb cast tick. | `disassembly` |
 | `0x801F70B0` | PROT 0911 | `jal 0x801f19ec`, the seat call. | `disassembly` |
 | `0x801F70E4`, `0x801F70F0` | PROT 0911 | Cursor preset `0x30`; height `-0x320`. | `disassembly`, `capture` |
-| `0x801F73DC..0x801F7408` | PROT 0911 | The descent and its "still above the ground" hold. | `disassembly` |
+| `0x801F73DC..0x801F7408` | PROT 0911 | The descent and its "still above the ground" test. | `disassembly` |
 | `0x801F7410..0x801F741C` | PROT 0911 | Landing frame: `+0x1DA` incremented, no commit flag. The module's only write to `+0x1DA`. | `disassembly`, `capture` |
-| `0x801F7420..0x801F7440` | PROT 0911 | Countdown seed for the next phase. | `disassembly` |
+| `0x801F7420..0x801F7440` | PROT 0911 | Start value of the next phase's countdown. | `disassembly` |
 | `0x80047430` | SCUS | `FUN_80047430`, the animation tick. | `disassembly` |
 | `0x80047B30..0x80047B58` | SCUS | Natural clip end: bit `0x4` of `+0x1DC` zeroes the staged clip, then the commit `FUN_8004AD80`, then `+0x1DC &= 0xF8`. | `disassembly`, `capture` (poked) |
 | `0x801F19EC` | PROT 0898 | `FUN_801F19EC`, the summon seat routine. Clears `+0x1D9` at `0x801F1DD8`; no store to `+0x1DC`. | `disassembly`, `capture` (poked) |
@@ -452,13 +451,14 @@ slot 7 is not traced.
 
 ### Verifying it
 
-To reproduce: start an Orb cast and write 4 to `0x800EDF90` at any time from before the creature
-is seated to the end of the curled clip, about 187 frames after the seat. The creature stays in
+To reproduce: start an Orb cast and write 4 to `0x800EDF90` at any time from before the creature is
+placed to the end of the curled clip, about 187 frames after the placement. The creature stays in
 its sphere.
 
 To recognise a real occurrence: log slot 7's `+0x1D9`, `+0x1DA`, `+0x1DC` and the clip cursor
 (`+0x68` of the node at `actor[+0x22C]`) on every frame of an Orb cast. In the fault `+0x1DC` has
-bit `0x4` set between the seat and the end of clip 0, and `+0x1DA` goes from 1 to 0 at the wrap.
+bit `0x4` set between the placement and the end of clip 0, and `+0x1DA` goes from 1 to 0 at the
+wrap.
 
 ### Open questions
 
@@ -473,11 +473,11 @@ bit `0x4` set between the seat and the end of clip 0, and `+0x1DA` goes from 1 t
 **Reported as:** Jette restores full MP when using Clone, and the real Jette moves to a new slot
 (community report).
 
-Both observations have the same cause. Clone does not copy Jette. It builds a new monster in
-the next free seat from Jette's monster record, as the game does when a battle loads: full
-HP, full MP, fresh stats. Then it overwrites only the newcomer's *current HP* with the caster's
-current HP. At that moment there are two actors with Jette's real HP; the new one has 1000 MP and
-untouched stats, the old one has whatever it had.
+Both observations have the same cause. Clone does not copy Jette. It builds a new monster in the
+next free seat from Jette's monster record, as the game does when a battle loads: full HP, full MP,
+fresh stats. Then it overwrites only the new monster's *current HP* with the caster's current HP. At
+that moment there are two actors with Jette's real HP; the new one has 1000 MP and untouched stats,
+the old one has whatever it had.
 
 Then the Clone branch flips a coin to choose which of the two becomes the decoy, and writes HP 1,
 MP 0, attack 1 and a small action gauge onto the loser.
@@ -486,7 +486,7 @@ On an even roll the new actor is the decoy and nothing unusual has happened. On 
 *original* actor is the decoy, and the real Jette is now the freshly built one in the new seat:
 same HP as before, MP back at 1000, stats as they were at the start of the fight, and no ailments.
 
-The MP refill therefore happens only when the real Jette changes seat, and never on the even roll.
+The MP refill therefore happens only when the real Jette changes seat, which is on an odd roll.
 There is no separate restore.
 
 ### Mechanism
@@ -546,8 +546,8 @@ seat the module's own name string at `0x801F8644`, so both read as Jette, and th
 801f8160  sh v0,0x154(s2)
 ```
 
-The even branch at `0x801F8164` makes the same five stores on the newcomer
-(`0x801F816C`, `0x801F8178`, `0x801F8184`, `0x801F8190`, `0x801F819C`).
+The even branch at `0x801F8164` makes the same five stores on the new monster (`0x801F816C`,
+`0x801F8178`, `0x801F8184`, `0x801F8190`, `0x801F819C`).
 
 **Why the new seat is clean.** Battle init `FUN_80055B6C` zero-fills the whole actor arena
 (`0x80055F14..0x80055F24`) and lays the eight actor records out `0x2D4` apart
@@ -578,12 +578,12 @@ land on the decoy at 1 HP. Grade `disassembly`.
 ### What the port does
 
 The port reproduces the coin, the seat move and the refill. `glare_divide_split_tick` throws the
-same `rand() & 1` and weakens the loser, and `World::apply_glare_divide_split` keeps the caster's
-display state for the newcomer but rebuilds its simulation from the monster record through the
-seat seed battle entry runs (`World::seed_monster_seat_stats`, the port of `FUN_80054CB0`'s
-stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then
-the caster's current HP. On an odd roll the real Jette in the new seat therefore has his MP back,
-as on retail.
+same `rand() & 1` roll and weakens the loser, and `World::apply_glare_divide_split` keeps the
+caster's display state for the newcomer but rebuilds its simulation from the monster record through
+the seat seed battle entry runs (`World::seed_monster_seat_stats`, the port of `FUN_80054CB0`'s stat
+block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then the
+caster's current HP. On an odd roll the real Jette in the new seat therefore has his MP back, as on
+retail.
 
 ### Addresses
 
@@ -595,13 +595,13 @@ as on retail.
 | `0x801F78B8..0x801F8224` | PROT 0940 | `FUN_801F78B8`, the Divide / Clone body. | `disassembly` |
 | `0x801F7E08..0x801F7E70` | PROT 0940 | Seat allocation: count bump, id copy, record-pointer copy. | `disassembly` |
 | `0x801F7F18` | PROT 0940 | `jal 0x80054cb0`, the full monster init of the new seat. | `disassembly` |
-| `0x801F8090..0x801F809C` | PROT 0940 | The HP-only copy from caster to newcomer. | `disassembly` |
+| `0x801F8090..0x801F809C` | PROT 0940 | The copy of HP from caster to newcomer. | `disassembly` |
 | `0x801F8134..0x801F8140` | PROT 0940 | The coin: rand, `andi 1`, branch. | `disassembly` |
 | `0x801F8148..0x801F8160` | PROT 0940 | Odd branch: the caster becomes the decoy. | `disassembly` |
-| `0x801F816C..0x801F819C` | PROT 0940 | Even branch: the newcomer becomes the decoy. | `disassembly` |
+| `0x801F816C..0x801F819C` | PROT 0940 | Even branch: the new monster becomes the decoy. | `disassembly` |
 | `0x801F8644` | PROT 0940 (file offset `0x1C6C`) | The name string given to the new seat. | `disc data` |
 | `0x80054CB0` | SCUS | `FUN_80054CB0`, monster init; stat copy `0x8005516C..0x8005520C`. | `disassembly` |
-| `0x80055B6C` | SCUS | `FUN_80055B6C`, battle init; arena clear at `0x80055F14`. | `disassembly` |
+| `0x80055B6C` | SCUS | `FUN_80055B6C`, battle init; actor area cleared at `0x80055F14`. | `disassembly` |
 | `0x80056798` | SCUS | `FUN_80056798`, rand. | `repo doc` |
 | `0x8007BD24` | RAM | Battle context pointer. `ctx[+1]` monster count, `ctx[+0x13]` acting seat, `ctx[+0x279]` cast phase, `ctx[+0x28A]` round counter, `ctx[+0x292 + n * 0x20]` monster display names. | `disassembly` |
 | `0x801C9370`, `0x801C9348`, `0x8007BD0C` | RAM | Actor pointer table, monster-record pointers, monster id bytes. | `disassembly` |
@@ -614,13 +614,13 @@ nothing else touched the never-used record earlier in the fight is `inference`.
 ### Scope
 
 - The routine is shared with Divide (`0x50`). Every Divide copy is likewise a fresh actor with
-  record MP and stats carrying the caster's current HP. Divide has no coin and no weakening, so
-  both halves stay real. The AI picks Divide at three sites in `FUN_801E9FD4`
-  (`0x801EABC4`, `0x801EAC34`, `0x801EAC84`), each refusing at a monster count of 4; which monster
-  ids reach those arms is not enumerated here.
+  record MP and stats and the caster's current HP. Divide has no coin and no weakening, so both
+  halves stay real. The AI picks Divide at three sites in `FUN_801E9FD4` (`0x801EABC4`,
+  `0x801EAC34`, `0x801EAC84`), each refusing at a monster count of 4; which monster ids reach those
+  arms is not enumerated here.
 - Clone (`0xAE`) has one user, the AI arm that requires monster id `0xAA`. No monster record lists
   `0x50` or `0xAE` among its three magic-attack bytes at `+0x21..+0x23`; both are picked by code.
-- Each Clone has an even chance of refilling MP and shedding stat changes and ailments. Across the
+- Each Clone has an even chance of refilling MP and removing stat changes and ailments. Across the
   two possible casts the chance of at least one refill is three in four.
 - The decoy's HP mirror `+0x172` is not rewritten by the weakening stores; what that does to any
   display reading it is not followed.

@@ -44,28 +44,27 @@ Shared anchors:
 turns and "void turns" appear, where the camera swings to a spot where nobody stands and nothing happens. A dead enemy
 can take a turn, and the game can freeze (community report).
 
-This entry is about Elixirs used in battle, and about Speed in particular. A Speed Elixir or a
-Wonder Elixir multiplies a character's battle Speed by 1.2, and nothing stops a second, tenth or
-twentieth one from doing it again. On the USA disc the Speed stat itself is safe: it stops at
-65,535. The overflow is one step further on, in the number the game rolls from Speed every round to
-decide who acts next.
+This entry is about Elixirs used in battle, especially on Speed. A Speed Elixir or a Wonder Elixir
+multiplies a character's battle Speed by 1.2, and nothing stops a second, tenth or twentieth one
+from doing it again. On the USA disc the Speed stat itself is safe: it stops at 65,535. The overflow
+is in the number the game rolls from Speed every round to decide who acts next.
 
 That turn-order number is kept in 16 bits. The routine that picks the next fighter walks the seats in order and
 remembers the best number so far, but it reads the remembered number as *signed* and each new candidate as *unsigned*.
 A number of 32,768 or more therefore beats everything when it is the candidate and then reads as negative when it is
 the remembered best, so the very next seat takes the lead from it - even a seat whose number is zero.
 
-Two things follow. The over-boosted character can never be picked, and neither can anyone seated before them, because
-each of those lost the lead to the big number on the way past. And the round still hands out one turn per living
-fighter, so the turns those characters should have had go to whichever later seats are left. Once those have all acted
-their numbers are zero, every remaining seat ties at zero, and the game picks one of them at random without asking
-whether anyone is there. An empty enemy slot gives the **void turn**: the camera frames a spot with nobody in it and
-the turn ends at once. A fighter who has already acted gets a second action. A defeated enemy's slot can be picked the
-same way.
+This has two effects. The over-boosted character can never be picked, and neither can anyone seated
+before them, because each of those lost the lead to the big number. And the round still hands out
+one turn per living fighter, so the turns of those characters go to the later seats that are left.
+Once those have all acted their numbers are zero, every remaining seat ties at zero, and the game
+picks one of them at random without asking whether anyone is there. An empty enemy slot gives the
+**void turn**: the camera frames a spot with nobody in it and the turn ends at once. A fighter who
+has already acted gets a second action. A defeated enemy's slot can be picked the same way.
 
-The effect has a window. From an ordinary Speed it takes roughly 16 to 26 Elixirs on one character
-to open it, and a few more close it again: once Speed is pinned at 65,535 the sum wraps all the way
-round to an ordinary positive number and the character acts first.
+The effect occurs only within a range. From an ordinary Speed it takes roughly 16 to 26 Elixirs on
+one character to reach it, and a few more end it again. Once Speed is at its limit of 65,535 the sum
+wraps all the way round to an ordinary positive number and the character acts first.
 
 The mechanism is read from the instructions and was then observed in a running game, captured on a poked state: Speed
 or the turn-order number was written directly in an emulator, not reached by using Elixirs. The freeze was reproduced
@@ -100,8 +99,8 @@ waits for ever for a walk-in that never starts ([below](#the-freeze-a-fallen-ene
 
    `key = (SPD + rand() % (SPD/2 + 1) + 1) & 0xFFFF`. The adjustments that follow are 16-bit too (`lhu` / `sh`): the
    wounded bonus, the halving under Slow at `0x801DA908`, and `+0x1000` for Speed Chain at `0x801DAA08`.
-3. **The picker.** `FUN_801DABA4` picks the next actor in the loop at `0x801DAC7C..0x801DAD60`. It starts with seat 0's
-   key as the running maximum and walks seats 1 to 6:
+3. **The picker.** `FUN_801DABA4` picks the next actor in the loop at `0x801DAC7C..0x801DAD60`. It
+   starts with seat 0's key as the running maximum and goes through seats 1 to 6:
 
    ```text
    801daca4  sll v0,a1,0x10
@@ -171,10 +170,10 @@ The Elixir arm differs. The Japanese executable `SCPS_100.59` has no saturation:
 80042624  sh v1,0x164(a0)         ; no compare
 ```
 
-On the Japanese disc the boosted stat itself wraps to a small number once it passes 65,535: an Attack of 300 becomes
-59,077 on the twenty-ninth Power Elixir and 5,356 on the thirtieth. The USA arm (`0x800414D8` onward) and the French
-arm (`0x80041E24` onward) both carry the `0xFFFF` ceiling. The localisation closed the stat wrap and left the picker
-as it was.
+On the Japanese disc the boosted stat itself wraps to a small number once it passes 65,535: an
+Attack of 300 becomes 59,077 on the twenty-ninth Power Elixir and 5,356 on the thirtieth. The USA
+arm (`0x800414D8` onward) and the French arm (`0x80041E24` onward) both carry the `0xFFFF` ceiling.
+The localisation fixed the stat wrap but did not change the picker.
 
 ### Captures
 
@@ -193,10 +192,11 @@ exercised at run time. Breakpoints logged the sum before the store at `0x801DA84
 | seat 0 Speed `0xFFFF`, seat 1 Speed `0x8000` | `46A9 A9E5 0140 0094` | seat 2, seat 3, seat 5, seat 6 (both empty) |
 | seat 0 key `0xA9E5`, written at the first menu | `A9E5 021C 0191 0095` | seat 1 (already chosen when the key was written), seat 2, seat 3, seat 5 (empty) |
 
-In every run the round lasted four turns for four living fighters, whoever took them. In the third and fourth runs
-seats 0 and 1 never acted, and in the fourth seat 0 was locked out while holding the largest positive key in the
-battle. In the third run seat 2's second turn played its attack out in full again. In the last run seat 0 never acted,
-and the draw that landed on seat 5 was logged with a tie list of seats 1 to 6.
+In every run the round lasted four turns for four living fighters, no matter who took them. In the
+third and fourth runs seats 0 and 1 never acted, and in the fourth seat 0 was locked out while
+holding the largest positive key in the battle. In the third run seat 2's second turn played its
+attack out in full again. In the last run seat 0 never acted, and the draw that landed on seat 5 was
+logged with a tie list of seats 1 to 6.
 
 ### What it is not
 
@@ -227,13 +227,14 @@ casts; it is an enemy move and has nothing to do with Elixirs.
 
 ### What the port does
 
-The port carries the overflow up to the pick. `World::apply_buff_item` ramps both Speed halfwords through `buff_ramp`
-with its `0xFFFF` ceiling, `seed_initiative` builds the key with 16-bit `wrapping_add`, and `initiative_tie_pick`
-keeps the mixed-sign compare (pinned by `a_key_of_0x8000_or_more_never_wins`), so the over-boosted character and the
-seats before it lose their turns as in retail. It does not reproduce the void turn: a draw that lands on a spent key
-makes `World::next_combatant_by_initiative` return `None`, and the battle loop closes the round there instead of
-dispatching the seat, so no empty slot, fallen enemy or fighter who has already acted is handed a turn. The freeze
-therefore cannot happen in the port.
+The port reproduces the overflow up to the pick. `World::apply_buff_item` ramps both Speed halfwords
+through `buff_ramp` with its `0xFFFF` ceiling, `seed_initiative` builds the key with 16-bit
+`wrapping_add`, and `initiative_tie_pick` keeps the mixed-sign compare (pinned by
+`a_key_of_0x8000_or_more_never_wins`), so the over-boosted character and the seats before it lose
+their turns as in retail. It does not reproduce the void turn: a draw that lands on a spent key
+makes `World::next_combatant_by_initiative` return `None`, and the battle loop closes the round
+there instead of dispatching the seat, so no empty slot, fallen enemy or fighter who has already
+acted is handed a turn. The freeze therefore cannot happen in the port.
 
 ### Addresses
 
@@ -255,10 +256,10 @@ therefore cannot happen in the port.
 | `0x801DDBFC` | Japanese PROT 0898 | key seed, same code | disassembly |
 | `0x801DE048` | Japanese PROT 0898 | picker compare, through `0x801DE080` | disassembly |
 | `0x801DB524` | French PROT 0898 | picker compare, through `0x801DB55C` | disassembly |
-| one turn per seated fighter, less the skipped | PROT 0898 | `0x801E679C..0x801E67E4`: the end-of-action gate bumps the turn cursor `ctx[+0x1A]` and continues the round while it is below `ctx[+0] + ctx[+1] - ctx[+0x25]` (party seats plus monster seats, less the fighters the order dropped without acting) | disassembly |
+| one turn per seated fighter, minus the skipped | PROT 0898 | `0x801E679C..0x801E67E4`: the end-of-action check increments the turn cursor `ctx[+0x1A]` and continues the round while it is below `ctx[+0] + ctx[+1] - ctx[+0x25]` (party seats plus monster seats, minus the fighters the order dropped without acting) | disassembly |
 | `0x801F69D0` | RAM | turns begun this round: zeroed at `0x801E2ABC` and `0x801E2E08`, incremented by the seed arm at `0x801E2C24..0x801E2C38`; its one read (`0x801E2B9C`) tests it against zero to pick the wait arm's camera yaw step, so it does not hand out turns | disassembly |
 | a defeated enemy taking a turn | - | the tie list admits any key-0 seat; not captured | community report |
-| the freeze | PROT 0898 | a fallen enemy's void turn replays its last attack and holds in the short step `0x19` | capture (poked Speed and HP) |
+| the freeze | PROT 0898 | a fallen enemy's void turn replays its last attack and waits in the short step `0x19` | capture (poked Speed and HP) |
 | `0x8004112C` | SCUS | class 6 arm (permanent stat-up); tier table `0x800151B0` | disassembly |
 | `0x80041178` | SCUS | tier 0 Life Water: record `+0x11C` `+16`, ceiling `0x270F` | disassembly |
 | `0x800411C4` | SCUS | tier 1 Power Water: `+0x124` `+4`, ceiling `0x3E7` | disassembly |
@@ -346,8 +347,8 @@ baked copy still says the item is worn.
 The game has a second script instruction that writes an equipment slot and *does* re-bake; it is
 used to grow the Ra-Seru. The take-item fallback does not use it.
 
-How long the stale bonus lasts is only partly traced: it ends at the next event that re-bakes. A scene change is
-certain to do it.
+How long the stale bonus lasts is only partly traced: it ends at the next event that runs the
+rebuild. A scene change is certain to do it.
 
 ### Mechanism
 
@@ -386,10 +387,10 @@ The port reproduces the skipped re-check. Its `4C 52` arm (`FieldHostImpl::take_
 `party_unequip_accessory_by_id` and calls no rebuild, while op `0x3B` (`set_equip_slot`) calls
 `World::refresh_party_ability_bits`. As on retail, the next scene load ends it: the MAN loader's
 re-bake (`World::man_load_equipment_rebake`, `0x8003B2B8`) runs on every field and world-map entry.
-One end differs: the port also re-derives the bits at every battle entry
-(`World::seed_party_battle_stats`, which folds the equipment into the battle stats there), so a
-stale passive that retail would carry into a battle fought before the next scene load does not
-reach the port's.
+One thing differs: the port also re-derives the bits at every battle entry
+(`World::seed_party_battle_stats`, which folds the equipment into the battle stats there), so an old
+passive that retail would keep in a battle fought before the next scene load does not reach the
+port's.
 
 ### Addresses
 
@@ -482,11 +483,11 @@ because it targets every enemy at once and never opens a cursor.
 
 Three things combine. The first is shared; the other two decide what each item does to an ally.
 
-1. **The cursor can reach an ally.** When a single-target enemy item is picked, the game builds a ring of selectable
-   targets that starts from whoever this character targeted last. It builds the ring first and only afterwards checks
-   that the last target was an enemy. If the last action was aimed at an ally - any healing item or Elixir, whose
-   cursor starts on the user - that ally is already stored as the ring's first entry. The cursor is moved to an enemy,
-   but one press of Left steps back onto the ally.
+1. **The cursor can reach an ally.** When a single-target enemy item is picked, the game builds a
+   ring of selectable targets that starts from whoever this character targeted last. It builds the
+   ring first and only afterwards checks that the last target was an enemy. If the last action was
+   aimed at an ally, that ally is already stored as the ring's first entry. The cursor is moved to
+   an enemy, but one press of Left moves it back onto the ally.
 2. **The Point Card's damage skips the HP readout.** Its routine subtracts HP from the target and does nothing else.
    Every other routine that changes a party member's HP also records how far the on-screen HP number still has to
    count. At the end of an action the game holds, turning the camera, until every party member's on-screen HP equals
@@ -503,25 +504,27 @@ Evidence: **C** = community report (ZetaPhoenix, in game), **D** = disassembly, 
 
 | Item | Condition | Living ally | Dead ally |
 |---|---|---|---|
-| Point Card | holds points | Battle hangs: the camera orbits for ever. Lethal or not. (C, D, P) | No hang; the points are still spent. (C, D, P) |
+| Point Card | has points | Battle hangs: the camera orbits for ever. Lethal or not. (C, D, P) | No hang; the points are still spent. (C, D, P) |
 | Point Card | no points | Nothing; the turn is used. (C, D, P) | Nothing. (C, D) |
 | Lippian Flute | kill roll fails | Nothing; the flute is used up. (C, D, P) | Nothing. (C, D, P) |
-| Lippian Flute | kill roll lands | HP goes to 0 but the ally stands back up. (C, D, P) | The body stands up, still at 0 HP. (C, D, P) |
+| Lippian Flute | kill roll succeeds | HP goes to 0 but the ally stands back up. (C, D, P) | The body stands up, still at 0 HP. (C, D, P) |
 
 Notes that go with the matrix:
 
-- **The dead-ally column holds only when the item user is the first fighter to act in the round.** For anyone acting
-  later the game re-rolls a dead target among the *living party members*, the user included, and the living-ally
-  column applies to whoever it picks (D, P). See [the dead-target redirect](#the-dead-target-redirect).
+- **The dead-ally column applies only when the item user is the first fighter to act in the round.**
+  For anyone acting later the game re-rolls a dead target among the *living party members*, the user
+  included, and the living-ally column applies to whoever it picks (D, P). See [the dead-target
+  redirect](#the-dead-target-redirect).
 - **Point Card on a dead ally still costs points.** The whole bank, up to 9999, is spent, a damage
   number is shown and the body replays its collapse. Nothing hangs because real and on-screen HP are
   both 0 (D, P).
-- **The Point Card itself is never used up.** It is taken from the bag at commit and added back when the action
-  starts. The Lippian Flute is consumed (D, P).
+- **The Point Card is never used up.** It is taken from the bag at commit and added back when the
+  action starts. The Lippian Flute is consumed (D, P).
 - **The kill roll is 1 in 128,** not 1 in 126: `rand() & 0x7F`, kill on zero. The number 126 does appear on the item,
   as the effect class byte of its descriptor, which is not a probability (D).
-- **A standing character at 0 HP is dead to the rules.** The command ring skips them, and when the last living member
-  is "killed" this way the battle ends in the ordinary defeat message with the character upright (D, P).
+- **The game treats a standing character at 0 HP as dead.** The command ring skips them, and when
+  the last living member is "killed" this way the battle ends in the ordinary defeat message with
+  the character upright (D, P).
 
 ### Which items the arm serves
 
@@ -535,10 +538,10 @@ before its target is validated.
 | Lippian Flute | `0x98` | subtype `0x27`: `7E 00 C4 41` | one enemy | `0x5B` | yes |
 | Spikefish Flute | `0x99` | subtype `0x28`: `7F 00 E4 41` | all enemies | `0x5D` | no: target byte `9`, no cursor |
 
-Those are the only three consumable records whose descriptor has `0x40` set. Descriptor rows `0x23` (`7E 00 C6 41`)
-and `0x24` (`7F 00 E6 41`) carry the same two classes with the field-usable bit added, and no consumable record
-selects either. The game's own code names the same pair: the dead-target redirect tests the item id against `0xFE`
-and `0x98` and nothing else.
+Those are the only three consumable records whose descriptor has `0x40` set. Descriptor rows `0x23`
+(`7E 00 C6 41`) and `0x24` (`7F 00 E6 41`) carry the same two classes with the field-usable bit
+added, and no consumable record selects either. The game's own code names the same pair: the
+dead-target redirect tests the item id only against `0xFE` and `0x98` and nothing else.
 
 ### Mechanism
 
@@ -675,21 +678,21 @@ The first fighter of a round is therefore never redirected, and every later one 
 
 By default the port avoids it. Its battle Item window (`InventoryUseSession`) steps the cursor only
 over rows on the item's side (`step_target_cursor` with `target_on_effect_side`, which puts
-`PointCardStrike` and `SummonFlute` on the enemy row), so there is no stale ally at the head of a ring
-for Left to step back onto; `offensive_item_cursor_never_reaches_an_ally_row` and
+`PointCardStrike` and `SummonFlute` on the enemy row), so there is no earlier ally at the head of a
+ring for Left to step back onto; `offensive_item_cursor_never_reaches_an_ally_row` and
 `fixed_point_card_cursor_stays_on_the_monster_row` pin it. That is the enemy-item cursor fix,
-`WorldToggles::enemy_item_cursor_fix` ([gameplay tweaks](../../subsystems/gameplay-tweaks.md#enemy-items-aim-at-enemies)).
+`WorldToggles::enemy_item_cursor_fix` ([gameplay
+tweaks](../../subsystems/gameplay-tweaks.md#enemy-items-aim-at-enemies)).
 
 Off (`--no-enemy-item-cursor-fix`, and under the retail-faithful pin) the picker is retail's:
 `World::retail_enemy_item_input` builds the ring through the ported builder and cycler
-(`build_attack_target_queue`, `cycle_attack_target`) with the member's stored target as its head,
-then moves the cursor onto a monster; Left steps onto the ally and the confirm takes it
-(`BattleState::item_enemy_ring`). The Point Card's discharge then writes the ally's HP with
-no readout seed, so with the battle freeze guard (`hp_readout_guard`) also off the action parks in
+(`build_attack_target_queue`, `cycle_attack_target`) with the member's stored target as its first
+entry, then moves the cursor onto a monster; Left steps onto the ally and the confirm takes it
+(`BattleState::item_enemy_ring`). The Point Card's discharge then writes the ally's HP with no
+readout seed, so with the battle freeze guard (`hp_readout_guard`) also off the action stalls in
 state `0x51` as retail's does; `retail_point_card_cursor_reaches_the_ally_and_strikes_them` pins the
 cursor walk and the unseeded strike. The flute's ally kill runs through the ported PROT 0924 module
-on whatever seat the target byte names; its revive-shaped fade on a party seat is not separately
-pinned.
+on whatever seat the target byte names; its revival fade on a party seat has no separate test.
 
 ### Addresses
 
@@ -699,7 +702,7 @@ pinned.
 | `0x80074F50`, `0x800754B8` | SCUS | item `0xFE` record and its descriptor `01 00 C4 41` | disc data |
 | `0x80074A88`, `0x8007535C` | SCUS | item `0x98` record and its descriptor `7E 00 C4 41` | disc data |
 | `0x80074A94`, `0x80075360` | SCUS | item `0x99` record and its descriptor `7F 00 E4 41` | disc data |
-| `0x801D18E0` | PROT 0898 | Item window, enemy single-target arm, through `0x801D1964` | disassembly |
+| `0x801D18E0` | PROT 0898 | Item window, enemy single-target branch, through `0x801D1964` | disassembly |
 | `0x801D8A88` | PROT 0898 | target ring builder; head store `0x801D8B30` | disassembly |
 | `0x801D8D00` | PROT 0898 | target ring cycler | disassembly |
 | `0x801DB8B4` | PROT 0898 | first-living-monster pick | disassembly |
@@ -712,7 +715,7 @@ pinned.
 | `0x801F3A58` | PROT 0898 | Point Card handed back to the bag | disassembly |
 | `0x801E4080` | PROT 0898 | state `0x3E` selector override for item `0xFE` | disassembly |
 | `0x801E4134` | PROT 0898 | state `0x3F` call into the applier | disassembly |
-| `0x8004209C` | SCUS | Point Card discharge arm, through `0x8004219C` | disassembly |
+| `0x8004209C` | SCUS | Point Card discharge handler, through `0x8004219C` | disassembly |
 | `0x801E7250` | PROT 0898 | HP-readout settle check | disassembly |
 | `0x801E6044` | PROT 0898 | state `0x51` gate on the settle check; orbit yaw step at `0x801E6024` | disassembly |
 | `0x801F6B0C` | PROT 0924 | Lippian kill roll; flag at `0x801F7C4C` | disassembly |
@@ -729,11 +732,12 @@ pinned.
 ### What was captured
 
 Probe `scripts/pcsx-redux/autorun_enemy_item_ally_target.lua`, on the catalogued state
-`cort_evolved_battle_first_menu` (three members on the first command screen). The cursor path is the real one: the
-probe presses Begin, opens the Item window, picks the item, presses Left and confirms. **Poked** once before the
-walk: the item into bag slot 0, the Point Card bank, the user's stored target byte (the stale ally a healing item
-leaves), and HP 0 plus a staged knockdown on the two members who are not the user, so that they are lying dead when
-the walk starts. For the flute rows the kill flag is forced, since the roll is 1 in 128.
+`cort_evolved_battle_first_menu` (three members on the first command screen). The script uses the
+cursor as a player would: the probe presses Begin, opens the Item window, picks the item, presses
+Left and confirms. **Poked** once before the walk: the item into bag slot 0, the Point Card bank,
+the user's stored target byte (the stale ally a healing item leaves), and HP 0 plus a staged
+knockdown on the two members who are not the user, so that they are lying dead when the script
+starts. For the flute rows the kill flag is forced, since the roll is 1 in 128.
 
 | Run | Logged |
 |---|---|
@@ -825,9 +829,9 @@ Lippian Flute and press Left. A breakpoint at `0x801D2630` shows `v0` in `0..2`.
 **Reported as:** on the Japanese release a coin vendor lets a purchase through while 99 are already held; the coins are
 taken and the count stays at 99.
 
-At a coin prize counter the Japanese game asks one question before the Yes / No box: can the coins cover the price? It
-never looks at how many of the item are already held. After Yes it adds the item and subtracts the coins with no
-further test.
+At a coin prize counter the Japanese game makes one check before the Yes / No box, whether the coins
+cover the price. It never looks at how many of the item are already held. After Yes it adds the item
+and subtracts the coins with no further test.
 
 The bag's add routine does not check the count first. It adds, and then trims the stack back to 99
 with no message. A hundredth copy therefore costs the coins, is added, and is trimmed off again, as
@@ -978,9 +982,10 @@ The prize is split between two places that disagree about what "cleared the cour
 arena program, and only when the contest ended on its thirteenth fight and an "already awarded" flag is clear. The flag
 is set by the lobby's victory scene, which only asks whether this was a Master contest and whether it was won.
 
-Early in the story the Master course is cut short to 8, 11 or 12 fights. Winning the shortened course counts as a win
-for the victory scene, so it sets the flag and plays the presentation - the announcer names the Icon - but the arena saw
-fewer than thirteen fights and added nothing. From then on the flag is set, so the arena skips the item every time.
+Early in the story the Master course is cut short to 8, 11 or 12 fights. Winning the shortened
+course counts as a win for the victory scene, so it sets the flag and plays the presentation in
+which the announcer names the Icon - but the arena saw fewer than thirteen fights and added no item.
+From then on the flag is set, so the arena skips the item every time.
 
 The last of the three story flags that lengthen the course is set inside Jette's Fortress, which is where "before
 defeating Jette" comes from.
@@ -1016,19 +1021,20 @@ defeating Jette" comes from.
    The arena never sets `0x6CB`.
 4. **Back in the lobby.** The scene-entry script `koin1` P1[0] at `+0x0181` clears `0x509` and spawns the result
    scenes. Record P2[9] is gated to require `0x50A`, so it is the winner's scene and plays after any won contest.
-5. **The winner's scene** branches at record `+0x0369`: `76 CB` tests `0x6CB` and takes the ordinary ending when it is
-   set; `75 38` tests `0x538` and jumps to `+0x03E1`, whose first instruction is `56 CB`, set `0x6CB`. The presentation
-   text follows. The item appears there as a name token only; the record holds no give-item instruction. Neither test
-   looks at the round count.
+5. **The winner's scene** branches at record `+0x0369`: `76 CB` tests `0x6CB` and takes the ordinary
+   ending when it is set; `75 38` tests `0x538` and jumps to `+0x03E1`, whose first instruction is
+   `56 CB`, set `0x6CB`. The presentation text follows. The item appears there only as a name token
+   only; the record holds no give-item instruction. Neither test looks at the round count.
 6. **Together.** A Master contest won at 8, 11 or 12 fights sets `0x50A`, gives nothing, and the lobby sets `0x6CB`.
    Every later settlement fails the test at `0x801D1134`. No instruction on the disc clears `0x6CB`.
 
 ### What the port does
 
-The port reproduces it. `course_length` applies the three story-flag cuts to the Master course in retail's order,
-`settle_contest` grants the Icon only at round 13 or later with flag `0x6CB` clear, and `World::settle_muscle_contest`
-leaves `0x6CB` for the lobby's winner's scene to set, as retail's arena does. A shortened Master win therefore sets
-the flag and pays nothing, and every later full run pays no Icon.
+The port behaves the same way. `course_length` applies the three story-flag cuts to the Master
+course in retail's order, `settle_contest` grants the Icon only at round 13 or later with flag
+`0x6CB` clear, and `World::settle_muscle_contest` leaves `0x6CB` for the lobby's winner's scene to
+set, as retail's arena does. A shortened Master win therefore sets the flag without giving the item,
+and later full runs do not give the Icon either.
 
 ### Addresses
 
@@ -1051,8 +1057,8 @@ the flag and pays nothing, and every later full run pays no Icon.
 
 ### Scope
 
-The first missing flag decides: each test applies only once the run has reached its round, and the course ends there. With
-all three missing the course runs 8 fights.
+The first missing flag decides the length. Each test applies only once the run has reached its
+round, and the course ends there. With all three missing the course runs 8 fights.
 
 Of the eleven scripts that set `0x382` (op `53 82`, `asset field-op-census --only 53 --context`), ten sit behind an
 `Exit` or `End flag setting` prompt in a developer warp menu (`conc` P1[47], `concnow`, `doman`, `bubu1`, `uru`,
@@ -1072,10 +1078,10 @@ Course menu and arena rules: [`minigame-muscle-dome.md`](../../subsystems/miniga
 
 ### Verifying it
 
-From a save with flag `0x471` clear, win the Master course. It ends after fight 12, a breakpoint at `0x801D1124` shows
-`a1 = 1` (the branch is taken and the add is skipped), and after the lobby scene byte `0x80085831` has bit `0x10`.
-The counter-test: clear that bit, set `0x471`, win thirteen fights, and the item arrives. Clearing bit `0x10` at
-`0x80085831` repairs an affected save.
+From a save with flag `0x471` clear, win the Master course. It ends after fight 12, a breakpoint at
+`0x801D1124` shows `a1 = 1` (the branch is taken and the add is skipped), and after the lobby scene
+byte `0x80085831` has bit `0x10`. To test the opposite case, clear that bit, set `0x471`, win
+thirteen fights, and the item arrives. Clearing bit `0x10` at `0x80085831` repairs an affected save.
 
 The 12-fight cut lasts exactly until Jette is beaten. `chitei2`'s scene-entry script P1[0] sets `0x471` at
 `+0x0151` when `0x470` is set (`74 70` at `+0x014A`), and the one setter of `0x470` is the first instruction of the
@@ -1089,19 +1095,21 @@ entry that follows the fight, and there is no stretch with `0x471` set and Jette
 **Status:** explained
 **Reported as:** not a community report. Found by running the window's painter against the port.
 
-Choosing an item under Items > Throw Out opens a small Yes / No window. On the USA disc it shows the item's name and,
-under it, "Throw out?". The window was written to say more: the name, then how many are in the bag, then "You are about
-to", with "Throw out?" below. The count and that first line are drawn, but far off the right edge of the screen, so
-nobody sees them.
+Choosing an item under Items > Throw Out opens a small Yes / No window. On the USA disc it shows the
+item's name and, under it, "Throw out?". The window was meant to show more: the name, then how many
+are in the bag, then "You are about to", with "Throw out?" below. The count and that first line are
+drawn, but far off the right edge of the screen, so nobody sees them.
 
 ### Mechanism
 
-The painter `FUN_801D1B20` (PROT 0899, window 9) draws the name at the window's origin and then has to place the count
-after it. It works the pen out as `WX + 8 + n * 12`, where `n` is meant to be the name's glyph count. It takes `n` from
-the first byte of the name string (`lbu v1,0x0(a1)` at `0x801D1BB4`), off the same pointer it has just handed to the
-string writer. The names on this disc carry no count byte. They open on a letter, so `n` is that letter's code: `P` is
-80, and the pen lands 968 pixels right of the window. The count goes there and "You are about to" 8 or 16 pixels past
-it. The GPU reads a sprite's x as a signed 11-bit number and draws nothing outside the 320-pixel frame.
+The painter `FUN_801D1B20` (PROT 0899, window 9) draws the name at the window's origin and then has
+to place the count after it. It works the pen out as `WX + 8 + n * 12`, where `n` is meant to be the
+name's glyph count. It takes `n` from the first byte of the name string (`lbu v1,0x0(a1)` at
+`0x801D1BB4`), off the same pointer it has just handed to the string writer. The names on this disc
+have no count byte. They open on a letter, so `n` is that letter's code. `P` is 80, and the pen
+lands 968 pixels right of the window. The count goes there and "You are about to" 8 or 16 pixels
+past it. The GPU reads a sprite's x as a signed 11-bit number and draws nothing outside the
+320-pixel frame.
 
 ### Addresses
 
@@ -1124,8 +1132,8 @@ after the name, "You are about to" does not fit the window's 144 pixels and runs
 
 ### Verifying it
 
-Open Items > Throw Out, pick any stack, and read the window: the name's row holds the name alone. In a debugger, break
-at `0x801D1C20` (the count's number writer) and read `a2`, the pen's x.
+Open Items > Throw Out, pick any stack, and read the window: the name's row shows only the name. In
+a debugger, break at `0x801D1C20` (the count's number writer) and read `a2`, the pen's x.
 
 ### Open questions
 
@@ -1205,21 +1213,24 @@ The one store into Vahn's current HP came on the frame the cursor reached Remove
 `2008 -> 1607`. After backing out with nothing equipped or removed the maximum read 2008 again and the current HP 1607.
 Grade `capture` (a poked accessory and HP).
 
-## A win with only Terra standing pays her all ones
+## A win with only Terra standing gives her the wrong EXP
 
 **Status:** explained
 **Reported as:** not a community report. Found while porting the EXP split, and asked whether it can happen at all.
 
-Terra fights beside Noa in Snowdrift Cave as an AI companion. The EXP split leaves her out of the count it divides by,
-so a win with only Terra standing divides by zero. The PlayStation's divide does not stop on that: it answers with all
-ones, and the game pays that to Terra. Her EXP drops by one, or, if she has never been paid, jumps to the 9,999,999 cap.
-The results window reads the same figure as a signed number and shows `0`. Terra never levels, so nothing else follows.
+Terra fights beside Noa in Snowdrift Cave as an AI companion. The EXP split leaves her out of the
+count it divides by, so a win with only Terra standing divides by zero. The PlayStation's divide
+does not stop on that: it answers with all ones, and the game pays that to Terra. Her EXP drops by
+one, or, if she has never been paid, jumps to the 9,999,999 cap. The results window reads the same
+value as a signed number and shows `0`. Terra never levels, so nothing else follows.
 
 ### Mechanism
 
-The full trace is on the level-up page ([XP distribution](../../subsystems/level-up.md#xp-distribution)): the divisor
-loop skips seat byte `4` (`0x8004F164`), the `divu` at `0x8004F198` has no guard, the credit loop pays every standing
-member (`0x8004F2B4`), and the cap at `0x8004F308..0x8004F33C` clamps a wrapped `0xFFFFFFFF`.
+The full trace is on the level-up page ([XP
+distribution](../../subsystems/level-up.md#xp-distribution)): the divisor loop skips seat byte `4`
+(`0x8004F164`), the `divu` at `0x8004F198` has no check for zero, the credit loop pays every
+standing member (`0x8004F2B4`), and the cap at `0x8004F308..0x8004F33C` clamps a wrapped
+`0xFFFFFFFF`.
 
 ### Scope
 
@@ -1233,18 +1244,19 @@ In Snowdrift Cave this cannot happen. The Mushroom, the only monster there whose
 about 240 HP, which only Noa healing Terra gives, and its swing does at most about 25 to Noa, short of half her HP; a
 second monster adding its hits must die in the same span, which uses the one action Noa would heal Terra with.
 
-The rest of the walk to Mt. Rikuroa cannot produce it either. The monster that downs Noa has used its turn, so it must
-flee next round before Terra, whose turn-order key is at least 46; the species on that route reach 37 at most. The
-Hornets of Drake's overworld are fast enough, but their region is closed off by the Ravine's doors until long after
-Terra leaves ([level-up](../../subsystems/level-up.md#xp-distribution)). A code that keeps Terra in the party or
-places the fight elsewhere can still reach it.
+It cannot happen on the rest of the way to Mt. Rikuroa either. The monster that downs Noa has used
+its turn, so it must flee next round before Terra, whose turn-order key is at least 46; the species
+on that route reach 37 at most. The Hornets of Drake's overworld are fast enough, but their region
+is closed off by the Ravine's doors until long after Terra leaves
+([level-up](../../subsystems/level-up.md#xp-distribution)). A cheat code that keeps Terra in the
+party or moves the fight elsewhere can still cause it.
 
 Evidence: disassembly, the scenes' collision grids, doors, formation and region tables and the `terra_party_battle`
 capture for reachability, and the `crates/retail-exec` interpreter for what the pass writes and what the window draws.
 
 ### In the port
 
-The port floors the divisor at one, so Terra is paid the whole share and the window shows it.
+The port floors the divisor at one, so Terra gets the whole share and the window shows it.
 
 ### Verifying it
 
