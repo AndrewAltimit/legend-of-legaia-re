@@ -1,14 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; shop</div>
   <h1>Shop</h1>
-  <p class="lede">Talk to a merchant, choose Buy or Sell, pick an item and a quantity, and the gold changes hands. This page follows one visit, works through what an item costs and what it sells for, and then describes the screens and where a town&rsquo;s stock list is stored on the disc.</p>
+  <p class="lede">A merchant sells items and equipment and buys the party's own. This page describes a visit to a shop, how buying and selling prices are calculated, the shop screens, and where a town's stock list is stored on the disc.</p>
 </header>
 
 <section class="doc-section" id="flow">
   <h2>A visit to the shop</h2>
   <p>A visit is a loop: choose Buy or Sell, pick an item, set a quantity, and return to the list.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shop flow. Talking to a merchant runs field-VM op 0x49, which hands the stock to the menu overlay's mode panel: Buy, Sell or Quit. Buy opens the stock list priced from the item table, Sell the bag. Either list leads to the quantity stepper; buying equipment first asks who it is for. Committing moves the gold and returns to the list. Quit, or a cancel on the mode panel, ends the shop and the script resumes past the merchant.">
+    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shop flow. Talking to a merchant runs field-VM op 0x49, which passes the stock to the menu overlay's mode panel: Buy, Sell or Quit. Buy opens the stock list priced from the item table, Sell the bag. Either list leads to the quantity stepper; buying equipment first asks who it is for. Committing moves the gold and returns to the list. Quit, or a cancel on the mode panel, ends the shop and the script resumes past the merchant.">
       <defs><marker id="sh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="110" width="150" height="56" rx="5"/>
       <text class="dg-label" x="95" y="134">Merchant</text><text class="dg-sub" x="95" y="152">field-VM op 0x49</text>
@@ -42,15 +42,15 @@
     <figcaption>Every purchase or sale returns to the list. The shop closes with Quit, or with a cancel on the mode panel.</figcaption>
   </figure>
   <ol class="steps">
-    <li><b>Talk to the merchant</b><span>the script reaches op <code>0x49</code> sub-0; the field VM parks and hands the stock bytes to the menu</span></li>
-    <li><b>Pick a list</b><span>buy = the stock, priced from the item table; sell = the bag. Rows grey when unaffordable, at 99, or, on the sell list, without a price; a confirm on a grey row buzzes</span></li>
+    <li><b>Talk to the merchant</b><span>the script reaches op <code>0x49</code> sub-0; the field VM waits and passes the stock bytes to the menu</span></li>
+    <li><b>Pick a list</b><span>buy = the stock, priced from the item table; sell = the bag. Rows are grey when unaffordable, at 99, or, on the sell list, without a price; a confirm on a grey row buzzes}</li>
     <li><b>Quantity</b><span>buy max = min(gold / price, 99, 99 &minus; held); sell max = held. Equipment asks who it is for and equips on the spot</span></li>
     <li><b>Commit</b><span>gold moves, the bag updates, a Point Card accrues 5%</span></li>
-    <li><b>Quit</b><span>the op&rsquo;s tristate flips to Done and the script resumes past the merchant</span></li>
+    <li><b>Quit</b><span>the op's state changes to Done and the script continues after the merchant</span></li>
   </ol>
   <h3>Leaving and going back</h3>
   <ul class="bullets">
-    <li>Circle cancels one step at every level: the mode panel, both lists, the quantity stepper and the rows that ask who the item is for. Triangle, which retail does not read here, is a second cancel in the port.</li>
+    <li>Circle cancels one step at every level: the mode panel, both lists, the quantity stepper and the rows that ask who the item is for. In the port, Triangle also cancels; retail does not read it here.</li>
     <li>When the bag is empty, Sell and Quit are drawn grey together. A confirm on Sell then buzzes and the mode panel stays up.</li>
   </ul>
   <p>The lists and the panel remember their rows. Backing out of Buy leaves the stock list under the panel on the same page, and Buy opens again on the same item. Both lists share one page and row pair, so a visit to Sell sends the stock list back to its first page.</p>
@@ -71,25 +71,25 @@
     </tbody>
   </table>
   </div>
-  <p class="provenance">Invented price and amounts, worked through the rules below. All divisions round down.</p>
+  <p class="provenance">Invented price and amounts, calculated with the rules below. All divisions round down.</p>
 </section>
 
 <section class="doc-section" id="session">
-  <h2>Prices, purses and the Point Card</h2>
+  <h2>## Prices, gold and the Point Card</h2>
   <ul class="bullets">
-    <li><strong>Buy price</strong> is the item table halfword; there is no per-shop price anywhere.</li>
+    <li><strong>Buy price</strong> is the halfword in the item table; prices do not differ between shops.</li>
     <li><strong>Sell price</strong> is half the item table's price times the quantity, rounded down. A zero-priced item shows &ldquo;Cannot sell&rdquo;.</li>
-    <li><strong>Gold cap.</strong> A sale clamps the purse to 9,999,999. A purchase only subtracts, so a purse that battle spoils took past that keeps the rest.</li>
-    <li><strong>Stack cap 99.</strong> A row greys once the held count reaches 99, and the quantity picker clamps to <code>99 &minus; held</code>.</li>
-    <li><strong>Point Card</strong> (item <code>0xFE</code>) is a third purse, passive while held. Each purchase credits <code>price / 20</code> per unit - 5% - before the gold debit; sales never accrue.</li>
-    <li><strong>Point Card balance.</strong> A one-line toast (window 31) shows the balance after each buy and holds until a confirm or cancel press, which plays cue <code>0x20</code> on the way back to the list; without the card the buy returns to the list on the confirm&rsquo;s own frame.</li>
+    <li><strong>Gold cap.</strong> A sale limits the party's gold to 9,999,999. A purchase only subtracts, so gold above that limit from battle spoils is kept.</li>
+    <li><strong>Stack cap 99.</strong> A row turns grey once the held count reaches 99, and the quantity picker is limited to <code>99 &minus; held</code>.</li>
+    <li><strong>Point Card</strong> (item <code>0xFE</code>) is a separate account that works while the card is held. Each purchase credits <code>price / 20</code> per unit (5%) before the gold is subtracted. Sales add nothing.</li>
+    <li><strong>Point Card balance.</strong> A one-line toast (window 31) shows the balance after each buy and stays until a confirm or cancel press, which plays cue <code>0x20</code> on the way back to the list; without the card the buy returns to the list on the confirm&rsquo;s own frame.</li>
     <li><strong>Buying equipment</strong> first asks who it is for: a party row checks the equip mask and, on a match, equips immediately and returns the replaced piece to the bag.
     </li>
   </ul>
   <details class="disclosure">
     <summary>Details: what spends the Point Card</summary>
     <div class="disclosure-body">
-      <p>The bank&rsquo;s only debit is a <em>battle</em> effect arm: entry 14 of the effect jump table takes <code>min(bank, 9999)</code>, subtracts it from the bank and applies it as damage to the target - the Point Card strike. No item descriptor on the disc selects arm 14; the battle-action caller passes the actor&rsquo;s <code>+0x1E8</code> byte as the selector. The card&rsquo;s descriptor carries flag bit <code>0x40</code>, shared only with the summon flutes: that bit is the descriptor&rsquo;s <strong>target side</strong> (set = the enemy party), read at <code>0x801D18E0</code> in <code>FUN_801D0748</code> and forked with <code>0x20</code> into four target modes - so the five carriers are exactly the enemy-directed consumables.</p>
+      <p>Points are only spent in <em>battle</em>. Entry 14 of the effect jump table takes <code>min(bank, 9999)</code>, subtracts it from the bank and applies it as damage to the target. This is the Point Card strike. No item descriptor on the disc selects entry 14; the battle-action caller passes the actor&rsquo;s <code>+0x1E8</code> byte as the selector. The card&rsquo;s descriptor carries flag bit <code>0x40</code>, shared only with the summon flutes: that bit is the descriptor&rsquo;s <strong>target side</strong> (set = the enemy party), read at <code>0x801D18E0</code> in <code>FUN_801D0748</code> and combined with <code>0x20</code> into four target modes. The five items with the bit are therefore the consumables used on enemies.</p>
     </div>
   </details>
   <details class="disclosure">
@@ -97,7 +97,7 @@
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>The rows are the present party,</strong> not the four character records. The cursor gets party-size rows (<code>0x801DB434</code>) and a confirmed row resolves to its character through the party list (<code>0x801DB554</code>), so a lone Noa is row 1 and a member who has not joined has no row.</li>
-        <li><strong>The piece lands in the equip byte its own class names</strong> (<code>0x801DB5E8..0x801DB670</code>): body armour in byte <code>0</code>, head gear in <code>1</code>, footwear in <code>4</code>, and a weapon in the wearer&rsquo;s own weapon byte (<code>2</code> for Vahn and Gala, <code>3</code> for Noa). These are the same bytes the pause menu&rsquo;s Equip screen writes, so a piece is worn in one place whichever screen put it on.</li>
+        <li><strong>The piece lands in the equip byte its own class names</strong> (<code>0x801DB5E8..0x801DB670</code>): body armour in byte <code>0</code>, head gear in <code>1</code>, footwear in <code>4</code>, and a weapon in the wearer&rsquo;s own weapon byte (<code>2</code> for Vahn and Gala, <code>3</code> for Noa). These are the same bytes the pause menu&rsquo;s Equip screen writes, so it does not matter which screen the piece was equipped from.</li>
       </ul>
     </div>
   </details>
@@ -105,76 +105,76 @@
 
 <section class="doc-section" id="stock-source">
   <h2>Where the stock comes from</h2>
-  <p>The MAN is each scene&rsquo;s script-and-data bundle. Inside it, a merchant is one field-VM instruction carrying a count, a run of item ids and the vendor&rsquo;s name. The count over-counts: it includes a trailing run of unsellable, price-0 placeholder ids that the on-screen shop skips. The price table therefore doubles as a <strong>sellable mask</strong>: a record must lead with a priced item, and the unpriced tail is trimmed. Every shop on the disc partitions cleanly this way.</p>
-  <p>Three things to avoid when reading the stock lists:</p>
+  <p>The MAN is each scene&rsquo;s script-and-data bundle. Inside it, a merchant is one field-VM instruction carrying a count, a run of item ids and the vendor&rsquo;s name. The count is too high: it includes unsellable placeholder ids with price 0 at the end, which the shop on screen skips. The price table therefore also serves as a <strong>sellable mask</strong>: a record must start with a priced item, and the unpriced tail is trimmed. This separates items and placeholders correctly in every shop on the disc.</p>
+  <p>Common errors when reading the stock lists:</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Trap</th><th>Rule that avoids it</th></tr></thead>
+    <thead><tr><th>Error</th><th>Result and correct method</th></tr></thead>
     <tbody>
       <tr><td>Requiring every id to be sellable</td><td>rejects nearly every shop - most records carry the placeholder tail. Trim, do not reject.</td></tr>
-      <tr><td>Walking opcodes linearly</td><td>desyncs on a dialogue picker&rsquo;s jump table and silently misses shops (Biron Monastery). Byte-scan for the op signature instead.</td></tr>
+      <tr><td>Walking opcodes linearly</td><td>loses its place at a dialogue picker's jump table and misses shops without an error (Biron Monastery). Byte-scan for the op signature instead.</td></tr>
       <tr><td>Trusting the CDNAME label</td><td>a <code>#define name N</code> names extraction entry <code>N &minus; 2</code>; resolve the scene through <code>block_for_extraction_index</code>.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Read a town&rsquo;s stock off a disc with <code>asset shop-stock --prot PROT.DAT --scus SCUS_942.54 --cdname CDNAME.TXT --scene bylon</code>; it prints &ldquo;decodes 10 ids, sells 7&rdquo; rather than truncating. The casino prize counter is a different system: its table lives in the menu overlay and debits the coin bank, not gold.</p>
+  <p>Read a town&rsquo;s stock off a disc with <code>asset shop-stock --prot PROT.DAT --scus SCUS_942.54 --cdname CDNAME.TXT --scene bylon</code>; it prints "decodes 10 ids, sells 7" and does not cut the list silently. The casino prize counter is a different system: its table is in the menu overlay, and it takes coins and not gold.</p>
 </section>
 
 <section class="doc-section" id="render">
   <h2>Screens and row colours</h2>
-  <p>Each shop window is a record in the menu overlay&rsquo;s window-descriptor table (<a href="field-menu.html">field menu</a>); the 9-slice frame is caller-drawn and each renderer only paints content from its window origin. Text indents 20 px, lines are 14 px apart.</p>
+  <p>Each shop window is a record in the menu overlay&rsquo;s window-descriptor table (<a href="field-menu.html">field menu</a>); the caller draws the 9-slice frame, and each renderer only draws the content from its window origin. Text indents 20 px, lines are 14 px apart.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Window</th><th>Rect</th><th>Content</th></tr></thead>
     <tbody>
       <tr><td><code>0x2A</code> mode panel</td><td>(42, 46, 80&times;38)</td><td>Buy / Sell / Quit rows; bobbing cursor on the selected row</td></tr>
-      <tr><td>buy list</td><td>list window</td><td>content-builder list (case <code>0x0B</code>), priced against gold; the row words are <code>[class][0x800 dim][item id]</code> and the record&rsquo;s last entries are hoisted to the top</td></tr>
+      <tr><td>buy list</td><td>list window</td><td>content-builder list (case <code>0x0B</code>), priced against gold; the row words are <code>[class][0x800 dim][item id]</code> and the record's last entries are moved to the top</td></tr>
       <tr><td>35 quantity</td><td>(138, 100, 168&times;50)</td><td>&ldquo;Have N&rdquo;, &ldquo;How many will you buy?&rdquo;, then <em>quantity / bound</em> at +34 px; the price appears once, in the running total, whose digit-field width comes from the <em>unit</em> price</td></tr>
       <tr><td>39 sell detail</td><td>(14, 95, 144&times;53)</td><td>name, description, price row (5-digit, half price), accessory passive name + description</td></tr>
-      <tr><td>31 Point Card toast</td><td>-</td><td>8-digit balance between a heading and a &ldquo;point(s)&rdquo; label; the quantity commit closes the stepper first, so the toast rides over the name, gold, detail and compare windows alone</td></tr>
+      <tr><td>31 Point Card toast</td><td>-</td><td>8-digit balance between a heading and a &ldquo;point(s)&rdquo; label; the quantity commit closes the stepper first, so only the name, gold, detail and compare windows are behind the toast</td></tr>
     </tbody>
   </table>
   </div>
   <h3>Row colours</h3>
-  <p>Three tests run in order and each overwrites the last: a full stack greys the row; the record&rsquo;s &ldquo;owned / restricted&rdquo; marker re-inks it to the accent pen even so; an unaffordable price greys it again even so. On the mode panel, an empty bag dims Sell - and Quit with it, because nothing restores the ink between the two draws.</p>
+  <p>Three tests run in order, and each overrides the one before. A full stack makes the row grey. The record's "owned / restricted" marker then sets the accent colour. An unaffordable price makes the row grey again. On the mode panel, an empty bag makes Sell grey, and Quit with it, because the colour is not reset between the two draws.</p>
   <h3>Platinum Card rows</h3>
-  <p>The buy list is built by the SCUS content builder&rsquo;s case <code>0x0B</code>, which splits the record at <code>count &minus; 3</code>. Entries at or past the split go into the row buffer first, drawn in the teal pen even when the player cannot afford them, and the rest follow.</p>
-  <p>Those last three record slots are walked only when the party carries or wears item <code>0xFF</code>, the <strong>Platinum Card</strong>; otherwise the builder stops three entries short. Every shop record reserves the three slots and pads the unused ones with unsellable template ids, so the card&rsquo;s exclusive strip is 0, 2 or 3 rows wide.</p>
-  <p>The strip lines up one-for-one with the <code>*</code> markers the walkthrough tables carry. Those markers were read as &ldquo;new in this town&rdquo;, but the same item is starred in more than one town.</p>
-  <p>A retail capture confirms the gate: Retock&rsquo;s Items Shop builds thirteen rows, the last three first, while the party carries the card, and ten rows in record order once the card is taken out of the bag.</p>
+  <p>The buy list is built by the SCUS content builder&rsquo;s case <code>0x0B</code>, which splits the record at <code>count &minus; 3</code>. Entries at or past the split go into the row buffer first, drawn in teal even when the player cannot afford them, and the rest follow.</p>
+  <p>Those last three slots are read only when the party carries or wears item <code>0xFF</code>, the <strong>Platinum Card</strong>; otherwise the builder stops three entries short. Every shop record reserves the three slots and pads the unused ones with unsellable template ids, so the card adds 0, 2 or 3 rows.</p>
+  <p>These rows match the <code>*</code> markers in the walkthrough tables one for one. The markers were read as "new in this town", but the same item has a star in more than one town.</p>
+  <p>A retail capture confirms this: Retock&rsquo;s Items Shop builds thirteen rows, the last three first, while the party carries the card, and ten rows in record order once the card is taken out of the bag.</p>
   <h3>Sounds</h3>
-  <p>The Buy / Sell / Quit panel is paged by the overlay&rsquo;s picker, so a pick sounds its bare <code>0x36</code>; the handler overwrites it twice - Quit sounds the cancel <code>0x37</code>, and Sell over an empty bag buzzes <code>0x23</code>. The buy and sell lists confirm with <code>0x20</code> and buzz <code>0x23</code> on a dim row (a buy the purse cannot cover). Dismissing the Point Card toast sounds <code>0x20</code>.</p>
+  <p>The Buy / Sell / Quit panel uses the overlay's picker, so a choice plays its default cue <code>0x36</code>. The handler replaces it in two cases: Quit plays the cancel cue <code>0x37</code>, and Sell with an empty bag plays the buzz <code>0x23</code>. The buy and sell lists confirm with <code>0x20</code> and buzz <code>0x23</code> on a grey row (a buy the party cannot afford). Dismissing the Point Card toast sounds <code>0x20</code>.</p>
   <details class="disclosure">
     <summary>Details: the prize counter&rsquo;s sound cues</summary>
     <div class="disclosure-body">
-      <p>The counter session (<code>FUN_801DC1CC</code>) never picks a cue for a plain step: the list kernel <code>FUN_801D688C</code> pushes step <code>0x21</code>, confirm <code>0x36</code> or cancel <code>0x37</code> itself, and the session overwrites it where it disagrees. A redeem the coin bank or the 99 cap refuses becomes the buzz <code>0x23</code> (<code>0x801DC3F8</code>). A confirm on the Yes / No prompt becomes cue <code>0</code>, which plays nothing, so No is silent and Yes is heard as the coin jingle <code>0x25</code> the commit state pushes on the next frame (<code>0x801DC4C0</code>). In the port, <code>PrizeEvent::cue</code> reaches <a href="../reference/glossary.html#t-host">both hosts</a> on the same channel the shop&rsquo;s own screens use.</p>
-      <p><strong>The commit is its own frame.</strong> Yes only stores the commit state; the next frame reads no pad, grants the prize, debits the coin bank and rebuilds the rows. The port answers Yes with <code>PrizeEvent::Committing</code> and the grant with <code>PrizeEvent::Redeemed</code> on the tick after, and the <a href="../tooling/retail-kernel-differential.html">kernel differential</a> runs the session against <code>FUN_801DC1CC</code> frame by frame.</p>
-      <p><strong>Up and Down only, and only once the windows land.</strong> The list and the Yes / No prompt both step through <code>FUN_801D688C</code>, which reads Up and Down and nothing on the other axis. Each input phase also reads nothing while a window is sliding: the opening slides the exchange windows in, an affordable row's confirm slides the prompt window in, and No, a cancel or the commit slides it out. The port's counter waits the same way (<a href="field-menu.html">field menu</a>).</p>
+      <p>The counter session (<code>FUN_801DC1CC</code>) does not choose a cue for a plain step. The list kernel <code>FUN_801D688C</code> pushes step <code>0x21</code>, confirm <code>0x36</code> or cancel <code>0x37</code> , and the session replaces it in some cases. A redeem refused because of too few coins or the limit of 99 becomes the buzz <code>0x23</code> (<code>0x801DC3F8</code>). A confirm on the Yes / No prompt becomes cue <code>0</code>, which plays nothing, so No is silent and Yes plays the coin jingle <code>0x25</code>, which the commit state pushes on the next frame (<code>0x801DC4C0</code>). In the port, <code>PrizeEvent::cue</code> reaches <a href="../reference/glossary.html#t-host">both hosts</a> on the same channel the shop&rsquo;s own screens use.</p>
+      <p><strong>The commit takes a separate frame.</strong> Yes only stores the commit state; the next frame reads no pad, grants the prize, subtracts the coins and rebuilds the rows. The port answers Yes with <code>PrizeEvent::Committing</code> and the grant with <code>PrizeEvent::Redeemed</code> on the tick after, and the <a href="../tooling/retail-kernel-differential.html">kernel differential</a> runs the session against <code>FUN_801DC1CC</code> frame by frame.</p>
+      <p><strong>Up and Down are read only when the windows have stopped.</strong> The list and the Yes / No prompt both use <code>FUN_801D688C</code>, which reads Up and Down but not Left and Right. Input is also ignored while a window is sliding: the opening slides the exchange windows in, an affordable row's confirm slides the prompt window in, and No, a cancel or the commit slides it out. The port's counter also waits (<a href="field-menu.html">field menu</a>).</p>
     </div>
   </details>
   <details class="disclosure">
-    <summary>Details: cursor word bits and the window choreography</summary>
+    <summary>Details: cursor word bits and window movements</summary>
     <div class="disclosure-body">
-      <p>The picker cursor word (<code>DAT_801E46BC</code>): low 12 bits = selected row; bit <code>0x1000</code> = blink phase; bit <code>0x2000</code> = parked presentation (every row drawn, keyed to blink); bit <code>0x4000</code> = cursor suppressed. The stock list re-runs the same decode against <code>_DAT_8007BB98</code>; shared kernel <code>engine-menus::shop::shop_cursor_mode</code>.</p>
+      <p>The picker cursor word (<code>DAT_801E46BC</code>): low 12 bits = selected row; bit <code>0x1000</code> = blink phase; bit <code>0x2000</code> = inactive list (every row drawn, following the blink phase); bit <code>0x4000</code> = cursor suppressed. The stock list re-runs the same decode against <code>_DAT_8007BB98</code>; shared kernel <code>engine-menus::shop::shop_cursor_mode</code>.</p>
   <p>Opening and closing slide the windows through <a href="../formats/window-script.html">widget scripts</a>:</p>
   <ul class="bullets">
     <li><strong>Open</strong> (<code>DAT_801E4E38</code>) brings in vendor name <code>0x21</code>, mode panel <code>0x2A</code>, gold <code>0x20</code>, <code>0x28</code> and <code>0x22</code>.</li>
     <li><strong>Sell</strong> (<code>DAT_801E4E54</code>) slides away <code>0x28</code> / <code>0x2A</code> / <code>0x22</code> and keeps the gold and name plates.</li>
-    <li><strong>Buy</strong> (<code>DAT_801E4E64</code>) closes everything, turns the plates, list and info back home and opens the party column <code>0x29</code>, so the mode panel slides out to the left under it: where two windows cross, the lower id is on top.</li>
+    <li><strong>Buy</strong> (<code>DAT_801E4E64</code>) closes everything, moves the plates, list and info back in and opens the party column <code>0x29</code>, so the mode panel slides out to the left under it. Where two windows cross, the lower id is on top.</li>
   </ul>
-  <p>The list stays parked, with no hand, until the frame after the windows land. The randomizer&rsquo;s Seru-trading vendor patches exactly these seams to grow the panel to four rows.</p>
-      <p><strong>Leaving</strong> runs the same machinery backwards. Quit, or a cancel on the mode panel, selects sub-screen <code>0</code> (<code>FUN_801DD12C</code>): its first frame hands the widget VM the close-all script <code>0x801E4A78</code>, every window slides back to its park edge, and only once the widget VM is idle does the curtain lift. The exit draws no text of its own - the next line is the merchant&rsquo;s script resuming past op <code>0x49</code>. The port&rsquo;s <code>ShopExit</code> beat is that sub-screen: the windows keep their content while they slide out, and the session is dropped on the way out of the beat.</p>
-      <p>Between the merchant&rsquo;s last line and the first window the field goes behind the pause menu&rsquo;s curtain: two black bands that meet in the middle of the screen, not a fade. The curtain waits for the text box to fold shut, closes over seven game frames with the field still running under it, and then stands shut for about a second while the menu overlay loads. The port keeps that last wait in its retail-faithful mode only.</p>
-      <p>Leaving holds black the same way while the field overlay reloads: two CD reads, <code>74</code> sectors and then <code>5</code>. The field runs again from two vsyncs after the second read and the curtain opens over it, so townsfolk are already walking as the picture comes back. The party readout returns a full idle countdown after the curtain is gone.</p>
-      <p>Each window moves on the pause menu&rsquo;s window walker: it is created just off the screen edge its descriptor names and covers a twelfth of the way home each frame, landing on the twelfth; a leaving window retraces that line. Both the desktop app and the play page clip the shop to the 320x240 game area.</p>
-      <p>Every equipment bonus record on the disc carries the <code>0x40</code> no-passive sentinel, so the sell panel&rsquo;s passive lines always come from the item-effect table arm.</p>
+  <p>The list stays inactive, with no hand, until the frame after the windows stop. The randomizer's Seru-trading vendor patches these places to give the panel four rows.</p>
+      <p><strong>Leaving</strong> runs the same steps in reverse. Quit, or a cancel on the mode panel, selects sub-screen <code>0</code> (<code>FUN_801DD12C</code>): its first frame gives the widget VM the close-all script <code>0x801E4A78</code>, every window slides back to its edge, and the curtain opens only when the widget VM is idle. The exit shows no text. The next line comes from the merchant's script, which continues after op <code>0x49</code>. In the port this sub-screen is <code>ShopExit</code>: the windows keep their content while they slide out, and the session ends with it.</p>
+      <p>Between the merchant's last line and the first window, the pause menu's curtain closes over the field. It consists of two black bands that meet in the middle of the screen. The curtain waits until the text box has closed, then closes over seven game frames while the field still runs, and stays closed for about a second while the menu overlay loads. The port has that last wait only in its retail-faithful mode.</p>
+      <p>On leaving, the screen also stays black while the field overlay reloads with two CD reads, of <code>74</code> and <code>5</code> sectors. The field runs again from two vsyncs after the second read, and the curtain opens over it, so townspeople are already walking when the picture comes back. The party readout returns one full idle countdown after the curtain is gone.</p>
+      <p>Each window moves on the pause menu&rsquo;s window walker: it is created just outside the screen edge given in its descriptor, moves a twelfth of the way each frame and arrives on the twelfth. A leaving window follows the same line back. Both the desktop app and the play page clip the shop to the 320x240 game area.</p>
+      <p>Every equipment bonus record on the disc has the <code>0x40</code> no-passive marker, so the passive lines of the sell panel always come from the item-effect table.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="window-text">
   <h2>Window text and the compare panels</h2>
-  <p>Every string a window prints sits in the menu overlay&rsquo;s own string pool and is loaded by address by that window&rsquo;s renderer. The port reads the same strings out of your disc&rsquo;s PROT 0899 at boot (<code>engine-menus::shop::ShopLabels</code>); a session without the overlay draws those windows with no label text rather than with invented text.</p>
+  <p>Every string printed by a window is in the menu overlay's string pool, and that window's renderer loads it by address. The port reads the same strings out of your disc&rsquo;s PROT 0899 at boot (<code>engine-menus::shop::ShopLabels</code>); a session without the overlay draws those windows without label text.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Window</th><th>Renderer</th><th>What it prints</th></tr></thead>
@@ -189,10 +189,10 @@
     </tbody>
   </table>
   </div>
-  <p>Three of the labels carry the string primitive&rsquo;s two-byte <strong>name escapes</strong>, expanded at draw time (<code>FUN_80036888</code>): each recipient row opens with <code>0xC1 n</code>, character <code>n</code>&rsquo;s name, so a row reads as that character&rsquo;s own sentence; the toast heading opens with <code>0xC2 0xFE</code>, the Point Card&rsquo;s item name. An escape&rsquo;s operand can be <code>0</code>, so a plain C-string read stops inside the label - the port keeps escapes whole and resolves them off the live roster.</p>
+  <p>Three of the labels contain two-byte <strong>name escapes</strong>, which the string routine expands when drawing (<code>FUN_80036888</code>). Each recipient row starts with <code>0xC1 n</code>, character <code>n</code>'s name, so the row is a sentence about that character. The toast heading starts with <code>0xC2 0xFE</code>, the Point Card&rsquo;s item name. An escape&rsquo;s operand can be <code>0</code>, so a plain C-string read would stop inside the label. The port keeps escapes complete and takes the names from the current party.</p>
 
   <h3>The party compare (window 41)</h3>
-  <p>One block per <strong>present</strong> party member, walked through the party list; a member who has not joined has no block. Each block takes the first rule that applies:</p>
+  <p>One block per <strong>present</strong> party member, in the order of the party list. A member who has not joined has no block. Each block uses the first rule that applies:</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The party compare decision for one member. If any of the member's eight equip bytes equals the staged item, print the equipped note. Otherwise, if the item is not equipment, print current ATK, UDF and LDF with no arrows. Otherwise, if the equip mask excludes the member, print the cannot-equip note. Otherwise do a trial equip: write the piece into its slot byte, recompute the stats, restore the byte, and print each stat with a rise or fall arrow and the trial value where it changed.">
       <defs><marker id="shc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -226,42 +226,42 @@
       <text class="dg-edge-label" x="328" y="116">yes</text>
       <text class="dg-edge-label" x="548" y="116">yes</text>
     </svg>
-    <figcaption>The trial equip writes the staged piece into the slot byte its class names, recomputes the stats (<code>FUN_801CF650</code> around <code>FUN_80042558</code>) and restores the byte. The class is not the byte index: the weapon goes to a per-character slot, and head, body and legs map through a small remap table.</figcaption>
+    <figcaption>The trial equip writes the staged piece into the slot byte its class names, recomputes the stats (<code>FUN_801CF650</code> around <code>FUN_80042558</code>) and restores the byte. The class is not the same as the byte index: the weapon goes to a per-character slot, and head, body and legs map through a small remap table.</figcaption>
   </figure>
-  <p>The rise and fall arrows are not font characters but cells of the menu-glyph page, the row right after the numerals (<code>FUN_8003C1F8</code>, glyphs <code>4</code> and <code>5</code>, in the rise and fall inks). The port attaches those cells to the font with the numerals, so every separator glyph - the compare arrows here and on the Equip screen, the quantity windows&rsquo; slash - draws from the same page.</p>
+  <p>The rise and fall arrows are not font characters. They are cells of the menu-glyph page, in the row right after the numerals (<code>FUN_8003C1F8</code>, glyphs <code>4</code> and <code>5</code>, in the rise and fall colours). The port adds those cells to the font together with the numerals. The compare arrows here and on the Equip screen and the slash in the quantity windows all come from this page.</p>
 
   <h3>The recipient rows and the item detail line</h3>
   <ul class="bullets">
-    <li><strong>Recipient (window 36).</strong> The bag row first, then one row per present member. A member the item&rsquo;s mask excludes keeps the row in the dim ink; the hand still lands on it, and a confirm there buzzes.</li>
-    <li><strong>Item detail (window 34).</strong> The item name and held count, then the executable&rsquo;s detail printer (<code>FUN_800337B0</code>): an accessory with a passive prints the passive&rsquo;s description; anything else prints its description. Equipment without one prints a slot template naming who can wear it, followed by one or two label / value pairs taken from the equipment record&rsquo;s own bonus bytes - ATK for a weapon, UDF and INT for headgear, UDF and LDF for armour, ATK and LDF for footwear.</li>
+    <li><strong>Recipient (window 36).</strong> The bag row first, then one row per present member. The row of a member excluded by the item's mask is grey. The hand can still move to it, and a confirm there buzzes.</li>
+    <li><strong>Item detail (window 34).</strong> The item name and held count, then the executable&rsquo;s detail printer (<code>FUN_800337B0</code>): an accessory with a passive prints the passive&rsquo;s description; anything else prints its description. Equipment without one prints a line saying who can wear it, followed by one or two label / value pairs taken from the equipment record&rsquo;s own bonus bytes - ATK for a weapon, UDF and INT for headgear, UDF and LDF for armour, ATK and LDF for footwear.</li>
   </ul>
-  <p>All of this is capture-confirmed on Retock&rsquo;s Arms Shop and Items Shop. The shops are interiors of the same scene reached only through their doors: a position poke straight into a shop leaves its room inactive, its merchant neither drawn nor talkable, so the probe pokes the door tile instead and talks to the merchant from there.</p>
+  <p>All of this is confirmed with captures of Retock's Arms Shop and Items Shop. The shops are interiors of the same scene and must be entered through their doors. If a probe sets the player's position directly inside a shop, the room stays inactive and its merchant is not drawn and cannot be talked to. The probe therefore uses the door tile and talks to the merchant from there.</p>
 </section>
 
 <section class="doc-section" id="engine-port">
   <h2>In the port</h2>
   <p>The shop is split across four crates:</p>
   <ul class="bullets">
-    <li><code>legaia_scene_formats::shop_stock</code> is the stock scan;</li>
-    <li><code>engine-menus::shop</code> holds the session, quantity stepper, recipient picker, Point Card bank and row-ink rules;</li>
+    <li><code>legaia_scene_formats::shop_stock</code> finds the stock lists;</li>
+    <li><code>engine-menus::shop</code> contains the session, quantity stepper, recipient picker, Point Card balance and row-colour rules;</li>
     <li><code>engine-menu-runtime</code>&rsquo;s <code>MenuRuntime</code> runs the session over a live world;</li>
-    <li><code>engine-screens</code> composes the screens once - every window above, the prize exchange and the coin counter - and both play hosts draw them.</li>
+    <li><code>engine-screens</code> builds every window above, the prize exchange and the coin counter, and both play hosts draw them.</li>
   </ul>
-  <p>Three behaviours carried over from retail:</p>
+  <p>Retail behaviour kept in the port:</p>
   <ul class="bullets">
-    <li>The grant kernel refuses a buy past 99, as the retail clamp does.</li>
-    <li>Gold and the bag move when the quantity stepper confirms - retail has no Yes / No between the number and the transaction - and the session&rsquo;s standalone buy / sell kernels pay the same sale credit as the stepper, <code>(price &times; qty) &gt;&gt; 1</code>.</li>
-    <li>While the sell stepper is up, the sell list stays on the page and row it was confirmed on: retail&rsquo;s stepper only idles the list, so the list goes on drawing that page with a still hand and no page arrows.</li>
+    <li>A buy above 99 is refused, as in retail.</li>
+    <li>Gold and the bag change when the quantity is confirmed, because retail has no Yes / No question at that point. The session's separate buy / sell kernels use the same sale credit as the stepper, <code>(price × qty) &gt;&gt; 1</code>.</li>
+    <li>While the sell stepper is up, the sell list stays on the page and row it was confirmed on: retail's stepper only makes the list inactive, so it still shows that page with a still hand and no page arrows.</li>
   </ul>
-  <p>The literal restore amounts of consumables stay curated, because they live in overlay code rather than in the item-effect table.</p>
+  <p>The restore amounts of consumables are entered by hand in the port, because they are in overlay code and not in the item-effect table.</p>
   <details class="disclosure">
     <summary>How the conversation waits for the shop</summary>
     <div class="disclosure-body">
-  <p>A merchant&rsquo;s record reaches op <code>0x49</code> through a <strong>talk</strong>, so what parks on the op is the inline dialogue runner, not the field script.</p>
-  <p>The runner holds the conversation on the op while the shop is armed and takes the Done edge once the curtain has lifted behind the closed screen, which is what clears the arm. A talk that ended at the op instead would leave a stale Done edge, and the next shop talk would spend it and open nothing.</p>
-  <p>The pause-menu session that carries a shop or the prize counter (<code>FUN_801ED308</code>, handler <code>0x30</code>) runs the lift as its ramp and only then lowers its completion gate <code>+0x3E</code> (<code>0x801ED52C</code>); <code>FUN_801F159C</code> stores the Done sentinel on it (<code>0x801F16AC</code>) and the op takes it the same frame.</p>
-  <p>Write-watched from <code>shop_arms_root_retock_retail</code> with Circle at vsync <code>40</code>, the sentinel lands at vsync <code>150</code>, the frame the lift ends, and the keeper turns into his closing line on the next drawn frame. The port holds the op Armed while the lift runs (<code>World::menu_return_lift_running</code>).</p>
-  <p>The casino prize counter parks the same way: retail&rsquo;s op <code>0x49</code> ignores the sub-op while the park word <code>_DAT_8007B450</code> is up, taking the Done arm on <code>1</code> and otherwise returning the unchanged PC (<code>0x801E097C</code>), so every screen the op opens holds its record until it closes.</p>
+  <p>A merchant&rsquo;s record reaches op <code>0x49</code> through a <strong>talk</strong>, so the inline dialogue runner waits on the op, not the field script.</p>
+  <p>The runner keeps the conversation at the op while the shop is open. When the curtain has opened after the closed screen, it reads the Done state, and that resets the op. If the talk ended at the op instead, the Done state would remain, and the next shop talk would use it up and not open the shop.</p>
+  <p>The pause-menu session that runs a shop or the prize counter (<code>FUN_801ED308</code>, handler <code>0x30</code>) opens the curtain as its ramp and only then clears its completion flag <code>+0x3E</code> (<code>0x801ED52C</code>); <code>FUN_801F159C</code> then stores the Done value (<code>0x801F16AC</code>), and the op reads it in the same frame.</p>
+  <p>In a write watch from <code>shop_arms_root_retock_retail</code> with Circle at vsync <code>40</code>, the value is written at vsync <code>150</code>, the frame in which the curtain has opened, and the keeper turns for his closing line on the next drawn frame. The port keeps the op Armed while the curtain opens (<code>World::menu_return_lift_running</code>).</p>
+  <p>The casino prize counter waits in the same way. Retail's op <code>0x49</code> ignores the sub-op while the wait word <code>_DAT_8007B450</code> is set. On <code>1</code> it takes the Done case, and otherwise it returns the unchanged PC (<code>0x801E097C</code>), so a record waits until the screen it opened has closed.</p>
     </div>
   </details>
 </section>
@@ -272,8 +272,8 @@
     <dt>Stock</dt><dd>Inline in each scene&rsquo;s MAN script: field-VM op <code>0x49</code> sub-0 = <code>[count][item ids][name]</code></dd>
     <dt>Prices</dt><dd><code>SCUS_942.54</code> item table, halfword at record <code>+2</code>; price 0 = never sold</dd>
     <dt>Screens</dt><dd>Menu <a href="../reference/glossary.html#t-overlay">overlay</a> (PROT 0899) window-descriptor table; no separate shop overlay</dd>
-    <dt>Purses</dt><dd>Gold <code>_DAT_8008459C</code>; Point Card <code>_DAT_800845B4</code>; casino coins <code>_DAT_800845A4</code> - all capped at 9,999,999</dd>
-    <dt>Stack cap</dt><dd>99 per item id, enforced by the list ink and the quantity clamp</dd>
+    <dt>Accounts</dt><dd>Gold <code>_DAT_8008459C</code>; Point Card <code>_DAT_800845B4</code>; casino coins <code>_DAT_800845A4</code> - all capped at 9,999,999</dd>
+    <dt>Stack cap</dt><dd>99 per item id, enforced by the grey list rows and the quantity limit</dd>
     <dt>In the port</dt><dd><code>engine-menus::shop</code>, <code>engine-screens</code>, <code>legaia_scene_formats::shop_stock</code></dd>
     <dt>Confidence</dt><dd>Confirmed - stock scan validated disc-wide; every screen traced in the menu overlay</dd>
     <dt>Used by</dt><dd><a href="../shops.html">Shops browser</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a> shop shuffle, <a href="inventory.html">inventory</a></dd>
@@ -281,13 +281,13 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>## Evidence</h2>
   <details class="disclosure">
-    <summary>Functions and evidence</summary>
+    <summary>Functions and dumps</summary>
     <div class="disclosure-body">
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it shows</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>buy quantity + commit</td><td><code>FUN_801DB7F4</code></td><td>max clamp literals <code>0x63</code>; Point Card <code>price / 20</code> before the gold debit</td><td><code>overlay_menu_801db7f4.txt</code></td></tr>
       <tr><td>recipient picker</td><td><code>FUN_801DB380</code></td><td>equip-mask check, equip-on-buy, same accrual; reads price at item record <code>+2</code></td><td>-</td></tr>
@@ -300,13 +300,13 @@
       <tr><td>shop buy-list row</td><td><code>FUN_80030628</code> case <code>0x0B</code></td><td>row greys at <code>sltiu v0,v0,0x63</code> (<code>0x80030F0C</code>); reads gold vs item price</td><td><code>funcs/80030628.txt</code></td></tr>
       <tr><td>Point Card toast</td><td><code>FUN_801DCE20</code></td><td>window 31 renderer</td><td>-</td></tr>
       <tr><td>Point Card strike</td><td>jump table <code>0x80014FA0</code> entry 14 (<code>0x8004209C</code>)</td><td>the bank&rsquo;s only debit</td><td>-</td></tr>
-      <tr><td>casino prize list</td><td><code>FUN_801D5DE0</code></td><td>window 44; indexes <code>0x801E4518</code>, gates on the coin bank - not the shop</td><td><code>overlay_shop_save_801d5de0.txt</code></td></tr>
+      <tr><td>casino prize list</td><td><code>FUN_801D5DE0</code></td><td>window 44; indexes <code>0x801E4518</code>, tests the coin bank; not part of the shop</td><td><code>overlay_shop_save_801d5de0.txt</code></td></tr>
     </tbody>
   </table>
   </div>
   <details class="disclosure">
-    <summary>A dump whose name suggests the shop list</summary>
-    <div class="disclosure-body"><p>The 8-row, 14 px layout of <code>FUN_801D5DE0</code> was once filed as the shop buy list on the strength of its dump filename, <code>overlay_shop_save.bin</code>. That name identifies the image the routine came from, which carries casino code too; the routine itself never reads the gold purse. The shop&rsquo;s own row layout is the content builder&rsquo;s (case <code>0x0B</code>), traced separately above.</p></div>
+    <summary>A dump with a misleading name</summary>
+    <div class="disclosure-body"><p>The 8-row, 14 px layout of <code>FUN_801D5DE0</code> was once taken for the shop buy list because of its dump filename, <code>overlay_shop_save.bin</code>. That name refers to the image the routine came from, which also contains casino code. The routine never reads the party's gold. The row layout of the shop list comes from the content builder (case <code>0x0B</code>) described above.</p></div>
   </details>
     </div>
   </details>

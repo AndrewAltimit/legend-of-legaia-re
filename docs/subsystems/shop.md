@@ -250,8 +250,7 @@ Every label a shop window prints is a string in the menu overlay's own pool,
 loaded by VA by the window's renderer; none is computed. The port reads them
 out of the user's PROT 0899 at boot (`engine-menus::shop::ShopLabels`,
 installed by `World::install_menu_overlay_tables` on `World::menu.shop_labels`)
-and a session without the overlay draws those windows with no label text
-rather than with invented text.
+and a session without the overlay draws those windows without label text.
 
 | Window | Renderer | Labels (overlay VA) |
 |---|---|---|
@@ -479,15 +478,12 @@ table through the row-order byte array at `DAT_801EF0E0`; the window renderer
 draws **no currency footer** - the counter is its own window (45), and
 `FUN_801D5DE0` reads the coin bank `_DAT_800845A4` only to decide a row's ink.
 
-**The counter's cues.** The session `FUN_801DC1CC` never picks a cue for a
-plain step: the list kernel `FUN_801D688C` pushes `0x21` (step), `0x36`
+**The counter's cues.** The session `FUN_801DC1CC` does not choose a cue for a plain step. The list kernel `FUN_801D688C` pushes `0x21` (step), `0x36`
 (confirm) or `0x37` (cancel) itself, and the session overwrites it through
 `FUN_80035BD0` where it disagrees. A redeem the coin bank or the 99 cap
 refuses replaces the confirm with the buzz `0x23` (`0x801DC3F8`). A confirm on
 the Yes / No prompt replaces it with cue `0`, which plays nothing
-(`0x801DC474`, and again on the Yes leg at `0x801DC48C`), so No is silent and
-Yes is heard as the coin jingle `0x25` the commit state pushes on the next
-frame (`0x801DC4C0`). Port: `PrizeEvent::cue`, returned to both hosts by
+(`0x801DC474`, and again on the Yes leg at `0x801DC48C`), so No is silent and Yes plays the coin jingle `0x25`, which the commit state pushes on the next frame (`0x801DC4C0`). Port: `PrizeEvent::cue`, returned to both hosts by
 `MenuRuntime::step_field_session` on the channel the shop's own screens use.
 
 **The commit is its own frame.** Yes stores state `3` (`0x801DC494`) and
@@ -506,7 +502,7 @@ Each input phase first loads the window-slide latch `_DAT_8007BB80` and reads
 nothing while a window moves (`0x801DC334`, `0x801DC438`): the opening
 program `0x801E4F18` slides the exchange set in, an affordable row's confirm
 slides window 46 in (`0x801DC41C`), and No, a cancel or the commit slides it
-back out (`0x801DC4B0`, `0x801DC674`). The port's counter waits the same way,
+back out (`0x801DC4B0`, `0x801DC674`). The port's counter also waits,
 through `MenuRuntime::step_field_session`
 ([field-menu.md](field-menu/submenus.md#the-window-slide-input-lock)).
 
@@ -839,7 +835,7 @@ The piece that byte held goes back to the bag (`FUN_800421D4(old, 1)`,
 `0x801DB69C..0x801DB6A8`) and the new id is stored over it (`sb v0,0x75e(s0)`,
 `0x801DB6B8`; `0x75E` is record `+0x196` seen from the `0x80084140` window).
 The pause menu's Equip screen resolves the same bytes from the same class
-(`FUN_801E5A08`), so a piece is worn in one place whichever screen put it on.
+(`FUN_801E5A08`), so it does not matter which screen the piece was equipped from.
 Port: `engine-menus::equip_session::record_byte_for_category`, the one rule
 the shop commit, the party compare's trial equip and the Equip screen share.
 The record byte order is not the engine's `EquipSlot` order (weapon-first):
