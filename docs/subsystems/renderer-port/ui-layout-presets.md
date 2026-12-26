@@ -53,7 +53,13 @@ The item window's description box sits on the panels. Its gradient is made of 1-
 - **Party readout.** Its plates spread like the roster panels.
 - **Message windows** (dialogue, choices, notices, the post-battle report) stay centred. They grow from the nearer edge: down from the top in the top half, up from the bottom in the bottom half. A box and its choice window therefore keep their spacing. They then snap to a 6-pixel margin from that edge, which clears the middle of the picture.
 
-Message windows keep retail's width under every preset. No retail text surface wraps, so every line break in a dialogue is authored (a `0x7C` or a new `0x1F` line, [dialog-font](../../formats/dialog-font.md#line-width-and-wrapping)), and the pager reveals and pages by those rows. A wider box would show the same rows beside empty space. Using the width would mean breaking the text again: rejoining rows across `0x7C` while keeping the name and item substitutions, the ink codes and the typewriter's per-row cap. The layer does not do that.
+Message windows keep retail's width under every preset. No retail text surface wraps, so
+every line break in a dialogue is authored (a `0x7C` or a new `0x1F` line,
+[dialog-font](../../formats/dialog-font.md#line-width-and-wrapping)), and the pager
+reveals and pages by those rows. A wider box would show the same rows beside empty
+space. To use the width, the layer would have to break the text again: rejoin rows
+across `0x7C` while keeping the name and item substitutions, the ink codes and the
+typewriter's per-row cap. It does not do that.
 
 ### Pause menu and shops
 
@@ -71,7 +77,10 @@ The save select's slot pills, hand, block grid and slot panel point at each othe
 
 - **World-anchored overlays**: the damage numerals, the passive badges over the player, the value readout's font fallback.
 - **The overworld map display's place labels and compass letters.** They share the field message layer with the message windows, so the hosts leave that layer as drawn while the display is up (`field_messages::layout_leaves`). Each label is a box on its place's projected point, and each letter stands on a plate drawn by the screen-primitive pass.
-- **Title cards.** A title card is the dialogue pager's box on a seat and in a frame style its script names (op `0x4F`, `DialogBoxRegister::is_caption`). It is text composed on the picture: placed as a message window, the opening's card moved from mid-screen to the frame's top edge.
+- **Title cards.** A title card is the dialogue pager's box at a position and in a frame
+  style its script names (op `0x4F`, `DialogBoxRegister::is_caption`). It is text
+  composed on the picture: placed as a message window, the opening's card moved from
+  mid-screen to the frame's top edge.
 - **The title screen, the minigames and the `F12` panel.**
 
 ## Sizes and margins
@@ -109,7 +118,10 @@ scale = 1.25
 
 An unknown preset or group is refused (`LayoutFile` and `SpecPatch` deny unknown fields). An unknown key inside a group or a rule is ignored, and `LayoutFile::ignored_keys` names it as a warning in the load log and the pack validator (`ui_layout_keys`).
 
-`--ui-layout-file FILE` and the page's `set_ui_layout_file` install a file for the session. An active expansion pack's `assets/ui_layout.toml` is laid over it (`sync_pack_layout`, keyed by the pack, so a reload swaps it). The file rides in the pack's `assets/` like any other, so the pack format is unchanged.
+`--ui-layout-file FILE` and the page's `set_ui_layout_file` install a file for the
+session. An active expansion pack's `assets/ui_layout.toml` is laid over it
+(`sync_pack_layout`, keyed by the pack, so a reload swaps it). The file is in the pack's
+`assets/` like any other, so the pack format is unchanged.
 
 ## The pickers
 
@@ -117,7 +129,7 @@ An unknown preset or group is refused (`LayoutFile` and `SpecPatch` deny unknown
 
 ## When the preset is Original
 
-- `pin_retail` pins Original. The preset rides the widescreen pin.
+- `pin_retail` pins Original. The preset is pinned together with widescreen.
 - A scripted run draws Original unless `--ui-layout` names a preset.
 - An automated browser holds the page at Original unless its URL names `?ui-layout=` (`set_ui_layout_session`, not persisted).
 - The retail comparison corpus runs PSX mode at 4:3, where every preset is the original.
