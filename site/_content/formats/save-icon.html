@@ -38,7 +38,7 @@
   <p><code>legaia_ui_formats::save_icon::find_in_entry</code> does not use the offset. It searches the entry for a 4bpp TIM with those two rects. The offset is also exported as a constant for patchers, and a test compares it with the search.</p>
   <h3 id="provenance">Upload</h3>
   <p>The address <code>0x801EE120</code> is used in only one place on the disc: the <code>lui</code> / <code>addiu</code> pair at <code>0x801DD4D4</code>, which passes it to the TIM uploader <code>FUN_800198E0</code>.</p>
-  <p>That call sits in the save-screen driver <code>FUN_801DD35C</code>, which uploads two TIMs: first the load-screen UI sheet at <code>0x801E5120</code> (image <code>(960,0)</code> 64×256), then this strip. The strip covers rows 224..239 of that sheet, which are blank, so no picture is overwritten.</p>
+  <p>That call is in the save-screen driver <code>FUN_801DD35C</code>, which uploads two TIMs: first the load-screen UI sheet at <code>0x801E5120</code> (image <code>(960,0)</code> 64×256), then this strip. The strip covers rows 224..239 of that sheet, which are blank, so no picture is overwritten.</p>
 </section>
 
 <section class="doc-section" id="layout">

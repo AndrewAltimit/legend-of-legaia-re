@@ -116,7 +116,7 @@
     <dt>Magic</dt><dd>None. It is a bare LZSS bitstream; only the decoded bytes have a magic number (TIM, TMD, MES, ...)</dd>
     <dt>Retail reader</dt><dd><code>FUN_8001A55C</code> (decoder only; the packer is not on the disc)</dd>
     <dt>Parser</dt><dd><code>crates/lzs</code> - <code>decompress</code>, <code>decompress_tracked</code>, <code>parse_container</code> / <code>decompress_container_strict</code>, <code>compress</code> / <code>compress_optimal</code>; CLI <code>lzs-decode</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - traced from the decoder's disassembly and round-tripped over the whole PROT corpus.</dd>
+    <dt>Confidence</dt><dd>Confirmed - traced from the decoder's disassembly and round-tripped over every PROT entry.</dd>
   </dl>
 </section>
 
@@ -229,7 +229,7 @@ byte at output position k = k &gt;= d ? output[k - d] : 0</code></pre>
   <p>The disc contains only the decoder. <code>psx_lzs::compress</code> is an encoder written for this project. The <a href="../tooling/randomizer.html">randomizer / disc patcher</a> uses it to put a modified monster, script or texture back into its original slot on the disc.</p>
   <ul class="bullets">
     <li>It is an LZSS matcher with one-step lazy matching: it defers a match by a byte when the next position gives a strictly longer one. The retail decoder accepts its output, which is not bit-identical to the original packer's.</li>
-    <li>The correctness criterion is <code>decompress(compress(x)) == x</code>, checked by a disc-gated round-trip over every compressed entry of the real PROT corpus.</li>
+    <li>The correctness criterion is <code>decompress(compress(x)) == x</code>, checked by a disc-gated round-trip over every compressed PROT entry on the disc.</li>
     <li>The lazy step is needed for in-place editing. A greedy parse exceeds a scene MAN's original size by a few bytes, and those slots have no spare space. With the lazy step every scene MAN but one fits its original span.</li>
     <li><code>compress_optimal</code> is a slower shortest-encoding parse (a dynamic program over the token graph). Its output is never longer than <code>compress</code>'s, and it saves the last few bytes on the few retail streams that have no slack.</li>
   </ul>
@@ -253,7 +253,7 @@ byte at output position k = k &gt;= d ? output[k - d] : 0</code></pre>
     <tbody>
       <tr><td>Retail decoder</td><td><code>FUN_8001A55C</code></td><td>The complete algorithm above - ring size, <code>0xFEE</code> start, control-byte order, token encoding</td><td><code>funcs/8001a55c.txt</code></td></tr>
       <tr><td>Asset-type dispatcher</td><td><code>FUN_8001F05C</code></td><td>When the LZS path is taken (<code>copy_only == 0</code>)</td><td><code>funcs/8001f05c.txt</code></td></tr>
-      <tr><td>Round-trip validation</td><td><code>crates/lzs</code></td><td><code>decompress(compress(x)) == x</code> over the whole PROT corpus; re-packed MANs fit their original spans</td><td>-</td></tr>
+      <tr><td>Round-trip validation</td><td><code>crates/lzs</code></td><td><code>decompress(compress(x)) == x</code> over every PROT entry; re-packed MANs fit their original spans</td><td>-</td></tr>
     </tbody>
   </table>
     </div>

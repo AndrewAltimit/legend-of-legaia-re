@@ -21,7 +21,7 @@
   <p>The field-VM FMV-trigger op <code>0x4C 0xE2 lo hi &hellip;</code> (see the <a href="../subsystems/cutscene.html#fmv-trigger-op">cutscene subsystem</a>) writes an <code>s16</code> <code>fmv_id</code> to the global <code>_DAT_8007BA78</code>; the master dispatch multiplies it by 32 and indexes the table.</p>
   <p>The play loop <code>FUN_801CF098</code> opens the slot's file, seeks to <code>start_frame</code>, and streams until the demuxed frame number reaches <code>end_frame</code>. One <code>MVn.STR</code> file can therefore hold several cutscenes, each with its own frame range:</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MV3.STR carries four cutscenes split by frame range; three hand off to field scenes, one returns to the caller">
+    <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MV3.STR has four cutscenes split by frame range; three return to a fixed field scene, one returns to the caller">
       <defs><marker id="fmv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text x="20" y="47" class="dg-edge-label">MV3.STR</text>
       <rect x="110" y="26" width="180" height="36" rx="3" class="dg-node-accent"/><text x="200" y="49" class="dg-label">fmv_id 2</text>

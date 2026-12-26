@@ -323,7 +323,7 @@
     <li><code>scene_asset_table::detect</code> answers "is this a bundle?". It accepts <code>count</code> in <code>4..=7</code>, and a table with fewer than six only when it has a type-3 MAN descriptor. On the disc that adds only <code>bubu1</code> and <code>edbubu</code>; the other thirteen sub-6 tables are MAN-less and keep their <code>lzs_container</code> class.</li>
     <li><code>scene_asset_table::descriptor_bundle_walk</code> does the same loop as the game, with no limit on the count: <code>count</code> off <code>+0x00</code>, descriptor <code>i</code> at <code>+0x08 + 8i</code>, payload at <code>base + data_offset</code>. Use it where the entry is already known to be a bundle. <code>asset account</code> selects it for the whole <code>lzs_container</code> class; the class name does not reliably describe its members (<a href="../tooling/byte-accounting.html">byte accounting</a>).</li>
   </ul>
-  <p>The count-6 tables are pinned by a runtime write-watchpoint on the MAN buffer <code>_DAT_8007b898</code> (<code>scripts/pcsx-redux/autorun_man_source.lua</code>) and byte-verified against the live RAM MAN.</p>
+  <p>The count-6 tables were confirmed with a write watchpoint on the MAN buffer <code>_DAT_8007b898</code> (<code>scripts/pcsx-redux/autorun_man_source.lua</code>) and byte-verified against the live RAM MAN.</p>
   <aside class="callout callout-trap"><p class="callout-title">The payload pointer is formed in a delay slot</p><p><code>FUN_80020224</code> forms the payload pointer in the <code>jal</code>'s delay slot (<code>800202b8</code>: <code>addu a0,s4,a0</code>), so a scan that only looks backwards from the call misses the addition, and it is easy to overlook in the decompiled C.</p></aside>
     </div>
   </details>
@@ -565,7 +565,7 @@ if let Some(s) = scene_vab_stream::detect(buf) {
     <li><code>u16[0]</code> is the record count, <code>1..=4096</code>.</li>
     <li><code>offsets[0] == 2 + count*2</code>.</li>
     <li>All offsets are monotonic and in bounds.</li>
-    <li>The next <code>0x800</code>-aligned position past the last record offset carries <code>u32 count = 7</code> and a valid table header (first descriptor at <code>+0x40</code>, all type bytes <code>&lt;= 0x14</code>).</li>
+    <li>The next <code>0x800</code>-aligned position past the last record offset has <code>u32 count = 7</code> and a valid table header (first descriptor at <code>+0x40</code>, all type bytes <code>&lt;= 0x14</code>).</li>
   </ol>
 </section>
 
@@ -627,7 +627,7 @@ if let Some(s) = scene_vab_stream::detect(buf) {
       <tr><td>Standard streaming dispatcher</td><td><code>FUN_8001F05C</code> / <code>FUN_8002541C</code></td><td>Type 1 = TIM list here, unlike in the backdrop's tail</td></tr>
       <tr><td>Scene bundle walker</td><td><code>FUN_80020224</code> (chain <code>FUN_8001E1B4</code> &rarr; <code>FUN_8001F7C0</code> &rarr; <code>FUN_8001F05C</code>)</td><td>Reads <code>count</code> at <code>+0</code>, dispatches <code>base + data_offset</code> per descriptor</td></tr>
       <tr><td>Mesh registrar</td><td><code>FUN_80026B4C</code>; pool <code>DAT_8007C018</code>; bias <code>DAT_8007B6F8</code> via <code>FUN_80020F88</code></td><td>Pool = pack members in order after the five resident meshes; the magic is checked, but a mismatch is not rejected</td></tr>
-      <tr><td>MAN buffer watchpoint</td><td><code>_DAT_8007B898</code> (<code>autorun_man_source.lua</code>)</td><td>count-6 town bundles carry the MAN at descriptor 1 / 2</td></tr>
+      <tr><td>MAN buffer watchpoint</td><td><code>_DAT_8007B898</code> (<code>autorun_man_source.lua</code>)</td><td>count-6 town bundles have the MAN at descriptor 1 / 2</td></tr>
       <tr><td>Stager installer / part stager / move VM</td><td><code>FUN_800252EC</code> &rarr; <code>FUN_80021B04</code> (tick <code>FUN_80021DF4</code>) &rarr; <code>FUN_80023070</code>; bundle at <code>_DAT_8007B8D0</code></td><td>Prescript records are move-VM stagers, installed by id</td></tr>
       <tr><td>Field-VM dispatcher</td><td><code>FUN_801DE840</code>, via <code>FUN_8003A1E4</code></td><td>Field scripts come from the MAN, never the prescript</td></tr>
       <tr><td>CLUT-walk stepper</td><td><code>FUN_8001ADA4</code> case 0xB; table at <code>DAT_8007B7C8</code></td><td>Kingdom slot 5 is the ocean / shoreline animation table</td></tr>

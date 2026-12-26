@@ -222,7 +222,7 @@ is the cursor's low nibble: `out = cur + ((next - cur) * frac) >> 4`
 
 `rate`: the header's `+0x06` low byte is the divisor in the step
 formula above and is only consulted when `flags & 1` is set. On the disc
-`rate` is `1`, `2` or `4`; every `rate = 4` body carries `flags = 1`.
+`rate` is `1`, `2` or `4`; every `rate = 4` body has `flags = 1`.
 `rate` has nothing to do with the bank selection in the primitive dispatcher.
 
 Structural invariant: the renderer refuses to draw when the clip's
@@ -347,7 +347,7 @@ rec = bank + *(u32*)(bank + (actor[+0x5C] & 0x3FF) * 4);
 actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;
 ```
 
-`bank + id*4` does not skip the count word at the start of the bank, so the id is 1-based: id `1` reads the first offset.
+`bank + id*4` does not skip the count word at the start of the bank, so the id is 1-based: id `1` reads `offsets[0]`.
 
 `_DAT_8007B888` has **six** references across SCUS and every extracted overlay
 (`scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b888`): the

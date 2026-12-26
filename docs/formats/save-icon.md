@@ -34,7 +34,7 @@ against the scan by test.
 
 Provenance: the VA `0x801EE120` has exactly one materialisation anywhere
 on the disc: the `lui`/`addiu` pair at `0x801DD4D4`, feeding the per-TIM
-uploader `FUN_800198E0`. That call sits in the save-screen driver
+uploader `FUN_800198E0`. That call is in the save-screen driver
 `FUN_801DD35C`, which uploads two TIMs back to back - the load-screen UI
 sheet at `0x801E5120` (image `(960,0)` 64x256) first, then this strip. The
 strip lands inside the sheet's rows 224..239, which the sheet leaves

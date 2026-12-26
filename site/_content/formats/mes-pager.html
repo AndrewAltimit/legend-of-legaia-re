@@ -231,7 +231,7 @@
     <li>While the word is positive, each call subtracts the frame step.</li>
     <li>The call that takes it to zero or below clears it and replaces the pad word with the confirm binding <code>0x800846D0</code> (<code>0x801D8F4C..0x801D8F88</code>): the page turns, or the picker opens, without a button press.</li>
     <li>While the word is positive the pager also zeroes the pad word on entry in every state (<code>0x801D8600..0x801D8614</code>), so the player's own presses do nothing until the automatic press.</li>
-    <li>Field-VM op <code>4C 89</code> is its only writer (<a href="../subsystems/script-vm-menuctrl.html">op 0x4C</a>); 37 sites in 12 scenes issue it (disc-wide census, the cutscene-heavy <code>izumi</code>, <code>koin1</code>, <code>uru</code>, <code>dream</code> among them).</li>
+    <li>Field-VM op <code>4C 89</code> is its only writer (<a href="../subsystems/script-vm-menuctrl.html">op 0x4C</a>); 37 sites in 12 scenes use it (counted over the whole disc; the cutscene-heavy <code>izumi</code>, <code>koin1</code>, <code>uru</code>, <code>dream</code> among them).</li>
   </ul>
   <p>A retail capture that pokes <code>21</code> at a page end on <code>retock_innkeeper_talk_open</code> (frame step 2, <code>autorun_dialog_picker_open.lua</code> with <code>LEGAIA_PICKER_AUTO=21</code>) reads <code>19, 17, .. 1</code> on the next eleven calls and leaves <code>0x19</code> on the twelfth.</p>
   <p>The engine runs it as <code>OwnedDialogPanel::tick_at_auto</code> over <code>World::dialog.auto_press</code>, which the op writes; all dialog code in <code>World</code> treats the automatic press as the player's confirm.</p>

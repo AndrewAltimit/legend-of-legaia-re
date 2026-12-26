@@ -378,7 +378,7 @@
     <tbody>
       <tr><td>Flat</td><td><code>legaia_disc_audit::tim_catalog</code></td><td>Raw TIMs, mapped back to owning entry + offset (or the gap); item-for-item identical to an independent reference decoder</td><td><code>asset tim-catalog extracted/PROT.DAT --out catalog.tsv</code> (or <code>--rollup</code>)</td></tr>
       <tr><td>Deep</td><td><code>legaia_disc_audit::tim_deep_catalog</code></td><td>TIMs inside LZS-compressed sections (most character and scene textures), keyed by <code>(entry, section, offset)</code></td><td><code>asset tim-deep-catalog extracted/PROT.DAT --out deep_catalog.tsv</code> (or <code>--rollup</code>)</td></tr>
-      <tr><td>Labels</td><td><code>legaia_disc_audit::tim_labels</code></td><td>Content-fingerprint (FNV-1a-64) keyed names - a coarse category or a pinned role - shared by both tiers and shown in the viewer</td><td><code>label</code> column in both catalogs</td></tr>
+      <tr><td>Labels</td><td><code>legaia_disc_audit::tim_labels</code></td><td>Content-fingerprint (FNV-1a-64) keyed names - a coarse category or a known use - shared by both tiers and shown in the viewer</td><td><code>label</code> column in both catalogs</td></tr>
     </tbody>
   </table>
   <p>Each command also writes <code>.json</code> when the <code>--out</code> name ends in it, and <code>--rollup</code> prints the count and a digest.</p>

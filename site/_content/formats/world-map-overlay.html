@@ -191,7 +191,7 @@
   <p>When <code>flags &amp; 1</code> is set the decoder also reads the next frame's entry for the same part and interpolates between the two. The next-entry pointer is <code>entry + part_count*8</code> for any frame but the last (<code>0x8001BEF4</code>); on the last frame it wraps to frame 0's entry (<code>0x8001BEE0</code>), or repeats the current entry under hold-last. The weight is the cursor's low nibble: <code>out = cur + ((next - cur) * frac) &gt;&gt; 4</code> (<code>0x8001BFF0..0x8001C06C</code>).</p>
   <p>Angles go through <code>FUN_8001D088(next&lt;&lt;4, cur&lt;&lt;4, frac, axis)</code>, which handles wrap-around and adds up the total change in <code>_DAT_8007BD28</code>.</p>
   <h3 id="kind-tag">Frame divisor <code>rate</code></h3>
-  <p>The header's <code>+0x06</code> low byte is the divisor in the step formula above and is only consulted when <code>flags &amp; 1</code> is set. On the disc <code>rate</code> is <code>1</code>, <code>2</code> or <code>4</code>; every <code>rate = 4</code> body carries <code>flags = 1</code>. <code>rate</code> has nothing to do with the bank selection in the primitive dispatcher.</p>
+  <p>The header's <code>+0x06</code> low byte is the divisor in the step formula above and is only consulted when <code>flags &amp; 1</code> is set. On the disc <code>rate</code> is <code>1</code>, <code>2</code> or <code>4</code>; every <code>rate = 4</code> body has <code>flags = 1</code>. <code>rate</code> has nothing to do with the bank selection in the primitive dispatcher.</p>
   <h3 id="structural-invariant">The part-count check</h3>
   <p>The renderer does not draw the model when the clip's <code>part_count</code> differs from the mesh's object count: <code>0x8001BAF0</code> (<code>bne v1,a0,0x8001BDCC</code>) compares <code>chain[0]</code> - the <code>nobj</code> of the actor's <code>DAT_8007C018</code> pool TMD - against <code>part_count</code> and skips the drawing code.</p>
 </section>
@@ -215,17 +215,17 @@
       <tr><td>1</td><td>10</td><td>20</td><td>1</td><td>no</td><td>200</td><td>shared template</td></tr>
       <tr><td>2</td><td>10</td><td>30</td><td>1</td><td>no</td><td>300</td><td>shared template</td></tr>
       <tr><td>3</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>half the entries are zero</td></tr>
-      <tr><td>4</td><td>2</td><td>20</td><td>2</td><td>no</td><td>40</td><td>drives a live 2-part actor</td></tr>
+      <tr><td>4</td><td>2</td><td>20</td><td>2</td><td>no</td><td>40</td><td>used by a 2-part actor</td></tr>
       <tr><td>5</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
       <tr><td>6</td><td>10</td><td>26</td><td>2</td><td>no</td><td>260</td><td></td></tr>
       <tr><td>7</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
       <tr><td>8</td><td>10</td><td>3</td><td>2</td><td>no</td><td>30</td><td>3 identical frames (placeholder)</td></tr>
       <tr><td>9</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 12</td></tr>
-      <tr><td>10</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 13; drives a live 12-part actor</td></tr>
+      <tr><td>10</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 13; used by a 12-part actor</td></tr>
       <tr><td>11</td><td>12</td><td>10</td><td>2</td><td>no</td><td>120</td><td>shared with Sebucus / Karisto 14</td></tr>
       <tr><td>12</td><td>10</td><td>120</td><td>2</td><td>no</td><td>1200</td><td>the longest clip on any map</td></tr>
-      <tr><td>13</td><td>14</td><td>15</td><td>4</td><td>yes</td><td>210</td><td>drives a live 14-part actor</td></tr>
-      <tr><td>14</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>drives a live 2-part actor</td></tr>
+      <tr><td>13</td><td>14</td><td>15</td><td>4</td><td>yes</td><td>210</td><td>used by a 14-part actor</td></tr>
+      <tr><td>14</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>used by a 2-part actor</td></tr>
     </tbody>
   </table>
   <h3 id="sebucus-inventory">Sebucus (<code>map02</code>, PROT 0245)</h3>

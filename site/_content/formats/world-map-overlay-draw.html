@@ -77,7 +77,7 @@ else if ((i16)actor[+0x5C] &lt;  0x400) bank = _DAT_8007B888   ; type 0x05 - SLO
 else                                 bank = _DAT_8007B840   ; type 0x0B "MOVE2"
 rec = bank + *(u32*)(bank + (actor[+0x5C] &amp; 0x3FF) * 4);
 actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;</code></pre>
-  <p><code>bank + id*4</code> does not skip the count word at the start of the bank, so the id is 1-based: id <code>1</code> reads the first offset.</p>
+  <p><code>bank + id*4</code> does not skip the count word at the start of the bank, so the id is 1-based: id <code>1</code> reads <code>offsets[0]</code>.</p>
   <p>The overworld's own actors use neither the party bank nor the &ldquo;MOVE2&rdquo; bank.</p>
   <h3 id="six-references">Code references</h3>
   <p><code>_DAT_8007B888</code> has <strong>six</strong> references across SCUS and every extracted overlay (<code>scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b888</code>): the case-5 store <code>0x8001F3A8</code>, a reset in <code>FUN_8002541C</code> (<code>0x800254E8</code>), the <code>FUN_800204F8</code> read (<code>0x8002055C</code>), and three reads in the Baka Fighter overlay (PROT 0976). No world-map overlay reads it, and <code>FUN_80043390</code> never receives it.</p>

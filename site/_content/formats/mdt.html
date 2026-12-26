@@ -137,7 +137,7 @@ let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
       <tr><td>Entry decoder</td><td><code>FUN_8001BE80</code></td><td>The per-frame data is ANM 8-byte (bone, frame) entries, decoded to a rigid transform per object - not move-VM bytecode</td><td><code>funcs/8001be80.txt</code></td></tr>
       <tr><td>Clip-bank byte match</td><td>field save state (<code>v0_1_pre_battle_tetsu</code>)</td><td>The bank in RAM at <code>_DAT_8007B888</code> matches the scene bundle's type-<code>0x05</code> payload decoded as an ANM container (<a href="anm.html">ANM</a>)</td><td>scenario manifest</td></tr>
       <tr><td>Per-scene source</td><td><code>_DAT_8007B888</code> diffs (dolk / suimon / map01 saves)</td><td>The MOVE base is refilled per scene from slot-4 of the scene's asset table</td><td><a href="../tooling/mednafen-automation.html">mednafen automation</a></td></tr>
-      <tr><td>MOVE2 base</td><td><code>_DAT_8007B840</code></td><td>Zero in every field and battle state; filled by the Baka Fighter's fighter entries</td><td>save-state corpus</td></tr>
+      <tr><td>MOVE2 base</td><td><code>_DAT_8007B840</code></td><td>Zero in every field and battle state; filled by the Baka Fighter's fighter entries</td><td>all catalogued save states</td></tr>
     </tbody>
   </table>
     </div>

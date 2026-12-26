@@ -448,7 +448,7 @@
       <tr><td>General renderer</td><td><code>FUN_8002735C</code>, table read <code>0x80027460..500</code></td><td>Shape-table row math, byte3 / byte4, quad remap <code>DAT_8007B410 = 00 01 03 02</code>; no normal read; only GTE colour op is <code>DPCS</code></td><td><code>funcs/8002735C.txt</code></td></tr>
       <tr><td>Lit renderer</td><td><code>FUN_80029888</code></td><td>Second reader of the shape table <code>DAT_8007326C</code>; per-byte3 quad chain; no <code>NC*</code> lighting op</td><td><code>funcs/80029888.txt</code></td></tr>
       <tr><td>Actor object-table rebuild</td><td><code>FUN_80024D78</code></td><td>Copies 28-byte objects from <code>tmd + 12 + i&times;28</code>; relies on the <code>flags</code> word</td><td><code>funcs/80024D78.txt</code></td></tr>
-      <tr><td>Disc sweep</td><td>every field / town env pack (10229 lit quads, 107 scenes)</td><td>Vertex-offset 12 for lit quads; record layouts byte-exact on town01 props (pack 31 obj 315, pack 109 obj 114)</td><td>-</td></tr>
+      <tr><td>Disc sweep</td><td>every field / town env pack (10229 lit quads, 107 scenes)</td><td>Vertex-offset 12 for lit quads; record layouts byte-identical on town01 props (pack 31 obj 315, pack 109 obj 114)</td><td>-</td></tr>
     </tbody>
   </table></div>
   </details>
