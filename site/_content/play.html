@@ -182,6 +182,16 @@ body.play-embedded.xw-preview .play-screen, body.play-embedded.xw-preview .play-
   font-family: var(--font-mono); font-size: 0.9rem; text-align: center; padding: 1rem;
 }
 .play-focus-veil.is-hidden { display: none; }
+/* The wait before the logos while the browser prepares the renderer: over the
+   whole picture and its click-to-play prompt, which nothing answers yet. */
+.play-preparing {
+  position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem;
+  background: #05070c; color: var(--text); text-align: center;
+}
+.play-preparing[hidden] { display: none; }
+.play-preparing .load-progress { width: min(22rem, 90%); }
+.play-preparing p { margin: 0; max-width: 24rem; font-size: 0.85rem; color: var(--text-dim); }
 /* The expansion workbench's 3D preview (`?xwpreview=1`): the picture is
    looked at and clicked to pick tiles, so no veil dims it. */
 body.xw-preview .play-focus-veil { display: none; }
@@ -964,6 +974,10 @@ div.play-vis-head { cursor: default; }
             <canvas id="play-canvas" class="play-canvas" width="960" height="720" tabindex="0"></canvas>
             <canvas id="play-menu-canvas" class="play-menu-overlay" width="960" height="720"></canvas>
             <div class="play-focus-veil" id="play-veil">Click to take the controls</div>
+            <div class="play-preparing" id="play-preparing" role="status" hidden>
+              <span id="play-preparing-bar"></span>
+              <p>The first visit can take up to half a minute, and the bar may stand still for part of it. Later visits are quicker.</p>
+            </div>
             <div class="play-dialog is-hidden" id="play-dialog"></div>
             <div class="play-kept-game" id="play-kept-game" role="status" hidden></div>
             <div class="play-notice is-hidden" id="play-notice" role="status" aria-live="polite"></div>
@@ -1922,6 +1936,7 @@ div.play-vis-head { cursor: default; }
   let cancelBootTitle = null;
   function supersedeStarts() {
     startGen++;
+    document.getElementById('play-preparing').hidden = true;
     dropLoad();
     if (cancelBootTitle) {
       const cancel = cancelBootTitle;
@@ -2050,16 +2065,24 @@ div.play-vis-head { cursor: default; }
     if (view) { try { view.stop(); } catch (e) {} }
     /* *Prepare graphics before the title* (on by default): the first entry's
      * renderer, begun with the disc read (`loadDisc`) and finished here ahead
-     * of the logos, while the status line says so. Never over a screen that
+     * of the logos, behind a panel in the picture that says so. Never over a screen that
      * takes presses or a loading window: the browser's GPU process can stand
      * still for seconds on the big program's link, and every picture of the
      * page with it. A browser that has it in its cache is through at once. */
     if (!view && !prewarmedRenderer && prewarmTitleEl.checked) {
       const gen = startGen, rt = runtime;
       const alive = () => gen === startGen && rt === runtime;
-      statusEl.textContent = 'Preparing graphics… The first visit can take half a minute.';
-      prepareRenderer(alive).catch((e) => console.warn(e)).then(() => {
-        if (alive()) runBootTitle(onTitleOutcome, how);
+      statusEl.textContent = 'Preparing graphics…';
+      showStage();
+      const panel = document.getElementById('play-preparing');
+      const bar = LoadProgress.create(document.getElementById('play-preparing-bar'));
+      bar.stage('Preparing graphics…', 0);
+      panel.hidden = false;
+      canvas.focus();   /* scrolls the picture into view, as the logos do */
+      /* The scene program's first draw is the last step of the bar. */
+      const count = (done, total) => bar.stage(null, done / (total + 1));
+      prepareRenderer(alive, count).catch((e) => console.warn(e)).then(() => {
+        if (alive()) { panel.hidden = true; runBootTitle(onTitleOutcome, how); }
       });
       return;
     }
@@ -2221,8 +2244,8 @@ div.play-vis-head { cursor: default; }
     });
   }
   /* The whole of it, for a page with nothing up that takes presses. */
-  async function prepareRenderer(alive) {
-    await rendererReady(alive);
+  async function prepareRenderer(alive, onProgress) {
+    await rendererReady(alive, onProgress);
     if (!alive()) return;
     buildRenderer();
     await firstDrawReady(alive);

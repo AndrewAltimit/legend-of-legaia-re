@@ -1089,7 +1089,8 @@ fades out and is dropped (`play_load_cut_audio`), and the game is heard from its
 frame.
 
 The renderer is built before the logos (`prepareRenderer`), from the moment a disc is
-picked, with a line on the page that says so. A driver compiles the scene programs for
+picked. A panel over the picture says so (`play-preparing`), with a bar that counts the
+finished programs and a note that the first visit is the long one. A driver compiles the scene programs for
 five to ten seconds on a first visit, and while it does the browser's graphics process
 answers nothing: a title or a rules screen over that work stands still with the pad dead,
 though the page's own thread is free. Nothing is built over a screen that takes presses.
