@@ -237,7 +237,7 @@ pub(crate) fn move_power_effect_index_cmd(input: &Path, json: bool) -> Result<()
             _ => None,
         }
     };
-    let sfx_of = |k: &EffectKey| -> Option<u8> {
+    let clut_x_of = |k: &EffectKey| -> Option<u8> {
         match k {
             EffectKey::Proto3D(id) => aux.as_ref().and_then(|a| a.effect_clut_x(*id)),
             _ => None,
@@ -266,7 +266,7 @@ pub(crate) fn move_power_effect_index_cmd(input: &Path, json: bool) -> Result<()
                     "space": space_of(key),
                     "id": id_of(key),
                     "proto_va": proto_of(key).map(|v| format!("{v:#010x}")),
-                    "sfx": sfx_of(key),
+                    "clut_x": clut_x_of(key),
                     "no_triggering_move_id": triggers.iter().all(|t| t.move_id.is_none()),
                     "triggers": trigs,
                 })
@@ -289,8 +289,8 @@ pub(crate) fn move_power_effect_index_cmd(input: &Path, json: bool) -> Result<()
         if let Some(va) = proto_of(key) {
             extra.push_str(&format!(" proto={va:#010x}"));
         }
-        if let Some(sfx) = sfx_of(key) {
-            extra.push_str(&format!(" sfx={sfx:#04x}"));
+        if let Some(x) = clut_x_of(key) {
+            extra.push_str(&format!(" clut_x={x:#04x}"));
         }
         let trigs: Vec<String> = triggers
             .iter()
