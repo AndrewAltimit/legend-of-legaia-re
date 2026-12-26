@@ -310,7 +310,7 @@ rows = [
   <p>The instances are the active pack's <code>modes.toml</code> (with its <code>cards.toml</code> as the duel's card book) when the pack defines any mode, else the built-in practice set.</p>
   <ul class="bullets">
     <li>A pack duel deals the player their collection's deck; the practice duel, and a pack duel before the player owns five cards, deal the first five cards of the card section.</li>
-    <li>A golf round has one regular AI player beside the human.</li>
+    <li>A golf round played alone has one AI player beside the human, at the course's <code>ai_tier</code>.</li>
   </ul>
   <p class="callout callout-tip"><code>SceneMode::Expansion</code> is not a retail mode: <code>GameMode::for_scene_mode</code> returns <code>None</code> for it, as for <code>Title</code>. The world enters it only when a host starts a mode, so a world that never does is not affected.</p>
   <h3 id="screens">Screens</h3>

@@ -60,11 +60,13 @@ impl World {
         }
     }
 
-    /// Whether the card toasts wait: a mode seat is open, or a table's
-    /// stage still plays out. They show back on the field, so they never lie
+    /// Whether the card toasts wait: a mode seat is open, a table's stage
+    /// still plays out, or a cutscene is in play. They show back on the field, so they never lie
     /// over a mode's HUD or its results.
     pub fn pack_mode_holds_toasts(&self) -> bool {
-        self.table_stage_up() || self.mode == SceneMode::Expansion
+        self.table_stage_up()
+            || self.mode == SceneMode::Expansion
+            || self.expansion_cutscene_active()
     }
 
     /// Whether a duel or poker table in the world owns the frame.

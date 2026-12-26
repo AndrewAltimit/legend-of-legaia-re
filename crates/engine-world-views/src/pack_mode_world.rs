@@ -82,9 +82,7 @@ pub fn stage_view(world: &World, cam: &Camera, shot: &StageShot) -> FieldCameraV
     let [fx, fz] = shot.focus;
     let floor = world.sample_field_floor_height(fx as i32, fz as i32) as f32;
     let focus = [fx, floor - shot.lift, fz];
-    let room = (world.expansion.map.as_ref()).map_or(f32::INFINITY, |m| {
-        RoomShell::of(&m.def, &m.grid).reach(focus, shot.yaw, shot.pitch)
-    });
+    let room = room_reach(world, focus, shot_yaw_rad(shot.yaw), to_rad(shot.pitch));
     FieldCameraView {
         focus,
         pitch: to_rad(shot.pitch),
@@ -106,6 +104,15 @@ pub fn stage_view(world: &World, cam: &Camera, shot: &StageShot) -> FieldCameraV
                 .min(room),
         ],
     }
+}
+
+/// How far from `focus` a camera at render yaw `yaw` and `pitch` (radians) may
+/// stand inside the pack map's walls and ceiling; without limit off a pack
+/// map.
+pub fn room_reach(world: &World, focus: [f32; 3], yaw: f32, pitch: f32) -> f32 {
+    (world.expansion.map.as_ref()).map_or(f32::INFINITY, |m| {
+        RoomShell::of(&m.def, &m.grid).reach(focus, yaw, pitch)
+    })
 }
 
 /// How far a stage shot's eye stays from the outer wall and the ceiling,
@@ -166,12 +173,11 @@ impl RoomShell {
         shell
     }
 
-    /// How far from `focus` (Y down) an eye looking along `yaw` and down at
-    /// `pitch` may stand and still be in the room.
+    /// How far from `focus` (Y down) an eye at render yaw `yaw`, looking down
+    /// at `pitch` (radians), may stand and still be in the room.
     fn reach(&self, focus: [f32; 3], yaw: f32, pitch: f32) -> f32 {
-        let (yaw, pitch) = (to_rad(yaw), to_rad(pitch));
         let up = pitch.sin();
-        let back = [-yaw.cos() * pitch.cos(), -yaw.sin() * pitch.cos()];
+        let back = [yaw.sin() * pitch.cos(), -yaw.cos() * pitch.cos()];
         let height = -focus[1];
         let mut reach = f32::INFINITY;
         if up > 1e-3 {
@@ -880,12 +886,16 @@ mod tests {
             ceiling: 2000.0,
         };
         // Beside the west wall, looking east: the eye stops short of it.
-        let r = room.reach([1000.0, -100.0, 2000.0], 0.0, 300.0);
+        let r = room.reach([1000.0, -100.0, 2000.0], shot_yaw_rad(0.0), to_rad(300.0));
         let back = r * to_rad(300.0).cos();
         assert!((back - (1000.0 - ROOM_MARGIN)).abs() < 1.0, "{back}");
         // Looking west the eye stands over the room's middle: only the
         // ceiling is in reach, 1836 units up.
-        let r = room.reach([1000.0, -100.0, 2000.0], 2048.0, 700.0);
+        let r = room.reach(
+            [1000.0, -100.0, 2000.0],
+            shot_yaw_rad(2048.0),
+            to_rad(700.0),
+        );
         let up = r * to_rad(700.0).sin();
         assert!((up - (2000.0 - ROOM_MARGIN - 100.0)).abs() < 1.0, "{up}");
         // No wall on that side, and no ceiling: nothing limits it.
@@ -894,7 +904,7 @@ mod tests {
             ..room
         };
         assert_eq!(
-            open.reach([1000.0, 0.0, 2000.0], 1024.0, 300.0),
+            open.reach([1000.0, 0.0, 2000.0], shot_yaw_rad(1024.0), to_rad(300.0)),
             f32::INFINITY
         );
     }

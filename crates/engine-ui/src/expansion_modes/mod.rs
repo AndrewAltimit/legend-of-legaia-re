@@ -884,14 +884,17 @@ fn results(
         };
         c.text_centre(line, STAGE_W / 2, gy, pen::DIM);
     } else {
-        c.text_centre("Won", STAGE_W / 2, gy, pen::GOLD);
+        let lost_only = granted.iter().all(|g| g.starts_with('-'));
+        let head = if lost_only { "Lost" } else { "Won" };
+        c.text_centre(head, STAGE_W / 2, gy, pen::GOLD);
         for (i, g) in granted.iter().enumerate() {
             let ink = if g.starts_with('-') {
                 pen::RED
             } else {
                 pen::GREEN
             };
-            c.text_centre(g.clone(), STAGE_W / 2, gy + LINE + i as i32 * LINE, ink);
+            let g = if lost_only { &g[1..] } else { g };
+            c.text_centre(g, STAGE_W / 2, gy + LINE + i as i32 * LINE, ink);
         }
     }
     footer(c, "Cross: continue");

@@ -184,22 +184,14 @@ impl std::fmt::Display for BuildError {
 }
 
 /// Host choices an instance does not carry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BuildOptions {
     /// The player's duel deck. `None` takes the first five cards of the
     /// card section (the starter deck until a collection supplies one).
     pub player_deck: Option<Vec<String>>,
-    /// AI opponents on a golf round (a course names none).
+    /// AI opponents on a golf round; empty for one rival at the course's own
+    /// `ai_tier`.
     pub golf_ai: Vec<AiTier>,
-}
-
-impl Default for BuildOptions {
-    fn default() -> Self {
-        Self {
-            player_deck: None,
-            golf_ai: vec![AiTier::Regular],
-        }
-    }
 }
 
 /// The session behind an [`ActiveMode`].
@@ -319,9 +311,14 @@ impl ActiveMode {
             }
             (&d.name, ModeRunner::Duel(Box::new(DuelSession::new(cfg))))
         } else if let Some(c) = modes.golf.iter().find(|c| c.id == id) {
+            let own = [c.ai_tier.into()];
+            let ai = match opts.golf_ai.as_slice() {
+                [] => &own[..],
+                seated => seated,
+            };
             let cfg = match &c.map {
-                Some(_) => GolfConfig::from_map_course(c, maps, &opts.golf_ai, seed),
-                None => GolfConfig::from_course(c, &opts.golf_ai, seed),
+                Some(_) => GolfConfig::from_map_course(c, maps, ai, seed),
+                None => GolfConfig::from_course(c, ai, seed),
             }
             .map_err(|e| invalid(&e))?;
             rival_names = seat_rivals(&c.rivals);

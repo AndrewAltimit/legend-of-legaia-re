@@ -352,14 +352,16 @@ pub(crate) fn follow_view_with_knobs(
 /// point by its weight, its degrees added to the pitch and the yaw (the yaw
 /// in the compass sense, as the manual orbit is), the eye-space translation
 /// scaled by its zoom (the shot pulls straight back along its own line of
-/// sight), and the shake added to the focus. `None` while no cutscene moves
+/// sight), and the shake added to the focus. A shot turned off the follow
+/// yaw stays inside the map's walls and ceiling
+/// ([`crate::pack_mode_world::room_reach`]). `None` while no cutscene moves
 /// the camera, so the follow frame is untouched.
 pub fn pack_cutscene_view(cam: &Camera, world: &World) -> Option<FieldCameraView> {
     let (pose, shake) = world.expansion_cutscene_camera()?;
     let base = field_follow_view(cam, world)?;
     let w = pose.focus_weight.clamp(0.0, 1.0);
     let mix = |a: f32, b: f32| a + (b - a) * w;
-    Some(FieldCameraView {
+    let mut view = FieldCameraView {
         focus: [
             mix(base.focus[0], pose.focus[0]) + shake[0],
             base.focus[1],
@@ -369,7 +371,17 @@ pub fn pack_cutscene_view(cam: &Camera, world: &World) -> Option<FieldCameraView
         yaw: base.yaw - pose.yaw.to_radians(),
         tr_eye: base.tr_eye.map(|c| c * pose.zoom),
         ..base
-    })
+    };
+    // The follow yaw looks in over the open front of a map; any other may
+    // put the eye behind a wall.
+    if pose.yaw.abs() > 1.0 {
+        let room = crate::pack_mode_world::room_reach(world, view.focus, view.yaw, view.pitch);
+        let away = view.tr_eye[2].abs();
+        if away > room {
+            view.tr_eye = view.tr_eye.map(|c| c * room / away);
+        }
+    }
+    Some(view)
 }
 
 /// Whether a scripted shot owns this frame's camera: a cutscene timeline is

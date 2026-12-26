@@ -254,6 +254,8 @@ spectators = [{ npc = "duel_regular" }, { npc = "duel_watcher", cheer = 25, slum
 id = "genesis-links"
 name = "The Genesis Links"
 rivals = ["Odalric"]
+# About par over the six holes: a round a steady player can win.
+ai_tier = "novice"
 location = { kind = "scene", name = "teien" }
 
 # 1 - Atrium Approach: straight in, with a bunker either side of the green.

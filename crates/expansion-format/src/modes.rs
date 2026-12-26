@@ -435,6 +435,8 @@ pub struct GolfCourse {
     /// The other golfers' names in a round played offline, in seat order; a
     /// seat without one reads as its number.
     pub rivals: Vec<String>,
+    /// How well the rival of a round played alone golfs.
+    pub ai_tier: AiTier,
     pub holes: Vec<GolfHole>,
 }
 

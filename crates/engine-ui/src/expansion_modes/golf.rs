@@ -295,6 +295,6 @@ fn scorecard(c: &mut Canvas, mode: &ActiveMode, v: &GolfView) {
             .flatten()
             .map(|&s| u32::from(s))
             .sum();
-        c.text_right(format!("({total})"), x + w - 4, y + 13, pen::DIM);
+        c.text_right(format!("total {total}"), x + w - 4, y + 13, pen::DIM);
     }
 }
