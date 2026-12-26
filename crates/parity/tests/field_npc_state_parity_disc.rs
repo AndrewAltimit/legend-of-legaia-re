@@ -54,7 +54,9 @@ const FLAG_BANK_LEN: usize = 0x1100;
 /// keeps the gate green while documenting exactly what still diverges and
 /// why. Key = `(scenario label, divergence key)`; the key is stable
 /// (`vis:<pi>` / `pos:<pi>` / `flag:<idx>` / `enter`), and a key ending in
-/// `*` prefix-matches (for whole-cluster capture-context classifications).
+/// `*` prefix-matches (for whole-cluster capture-context classifications). A
+/// label may end in `*` too: the rooms of a scene are all reached from one
+/// start state and keep what it holds (`conc_room_*`).
 struct KnownDivergence {
     label: &'static str,
     key: &'static str,
@@ -225,6 +227,62 @@ const DREAM_NOA: &str = "mid-beat capture inside Noa's dream (dream, entered fro
      Research Center stay, doman P1[5]): the dream's records place the lights and the voice \
      on their marks after retail's entry, where a cold entry holds them parked (inference, \
      not traced per slot)";
+
+const CONC_ROOM_6DE: &str = "a room reached from conc_field_card_boot by standing the player on its door. That \
+     state holds the position latch 0x6DE set (see its own entry). P1[0]'s park loop sets it \
+     on every pass outside tiles 10..=51 x 14..=72, where all but three of the rooms stand; \
+     in those three (19_25, 20_35, 41_25) the loop writes nothing and the capture keeps the \
+     bit it had (inference: which passes ran around the door is not traced). The cold entry \
+     clears it in P1[1]'s prologue and P1[0]'s install slice";
+
+const JIJI_ROOM_59E: &str = "the place-name latch, tested once per entry: jiji's P1[0] clears 0x59E (65 9E at +0x81) \
+     and sets it again only for a player inside one of two boxes (CD F8 5D 06 62 09 / \
+     CD F8 2F 5F 32 62 at +0x83 / +0xA8), before its first 0x21. The room was reached from \
+     jiji_field_door_hop, whose player entered on tile (95, 8), inside the first box; a cold \
+     entry on the room's own tile is outside both";
+
+const CONCNOW_ROOM_19D: &str = "the region selector's default: concnow's P1[0] clears 0x19B..0x1AA and sets 0x19D \
+     (51 9D at +0xC9) in its install slice, and its per-frame region arms clear the band and \
+     select the player's own region (+0x5DF on). The oracle compares after the install slice; \
+     the capture's passes have run in another region";
+
+const URU_ROOM_DOOR_FLAG: &str = "the walked door's own flag: uru P2[39] / P2[40] set 0x533 / 0x534 (55 33 at +0x1E of \
+     P2[39]) as the door opens, and the door objects P0[5] / P0[4] clear them in their spawn \
+     prologues (65 33 at +0x09 of P0[5]). The capture stands just past the door; a cold entry \
+     runs the prologues alone";
+
+const ROOM_REFLECTION: &str = "the mirrored figure on the reflecting floor: P1[1] installs the reflection controller \
+     on itself (4C 86), which seats it across the mirror line from \
+     the player while he is inside its box and leaves it at the last seat when he leaves. The \
+     capture's node is that mirror of a player who stood in the box (2 * 0x3700 - 13120 = \
+     15040 for urudre2_room_40_102, 2 * 0x37A0 - 13312 = 15168 for concnow_room_30_104); a \
+     cold entry compared before any tick holds the header park";
+
+const DOHATY_P2_9_PARTY: &str = "mid-beat capture inside dohaty P2[9], which the walked door started: the record seats \
+     0x12 / 0x13 (P1[1] / P1[2]) on tiles (24, 41) / (22, 41) (CC 12 51 18 29 / CC 13 51 16 29 \
+     at +0x68 / +0x6F), exactly retail's nodes; a cold entry holds their header parks";
+
+const NILBOA_P2_30_SEAT: &str = "P2[30] ran at the walked door: it seats 0x32 (P1[24]) on tile (111, 83) with \
+     A3 32 6F 53 at +0xAA, the only op on this actor that names that tile, exactly retail's \
+     node; a cold entry holds the prologue seat";
+
+const TUNNELC_P2_14_WALK: &str = "mid-beat capture inside tunnelc P2[14], which the walked door started: the capture \
+     holds the record's own latch 0x35F (53 5F at +0x21) that the start state holds clear, and \
+     the record seats 0x10 (P1[8]) on tile (23, 50) (A3 10 17 32 at +0x58) and walks it from \
+     there; a cold entry holds the header park";
+
+const OPSTATI_P2_0_WALK: &str = "mid-beat capture inside opstati P2[0], the scene's one timeline: it seats 0x1F / 0x20 \
+     (P1[10] / P1[11]) on tiles (64, 61) / (68, 62) (CC 1F 51 40 3D / CC 20 51 44 3E at +0x1B / \
+     +0x22) and walks them along x, retail's nodes standing on those rows; a cold entry holds \
+     the header parks";
+
+const SON_ARRIVAL: &str = "the cutscene of son_field_door_hop, reached by the same door: the system script seats \
+     these records shot by shot (see that capture's entries), where a cold entry holds their \
+     authored seats (inference from the seats and the script)";
+
+const TUNNELC_ROOM_360: &str = "the start state's own divergence, kept across the door (see tunnelc_field_route_walk): \
+     P1[4]'s spawn section sets 0x360 and P1[0]'s per-frame body clears it, after the point \
+     the oracle compares at";
 
 const KNOWN_DIVERGENCES: &[KnownDivergence] = &[
     KnownDivergence {
@@ -1637,6 +1695,198 @@ const KNOWN_DIVERGENCES: &[KnownDivergence] = &[
         class: "b",
         note: KOIN3_KING_MID_TALK,
     },
+    KnownDivergence {
+        label: "conc_room_*",
+        key: "flag:1758",
+        class: "b",
+        note: CONC_ROOM_6DE,
+    },
+    KnownDivergence {
+        label: "jiji_room_*",
+        key: "flag:1438",
+        class: "b",
+        note: JIJI_ROOM_59E,
+    },
+    KnownDivergence {
+        label: "concnow_room_*",
+        key: "flag:413",
+        class: "b",
+        note: CONCNOW_ROOM_19D,
+    },
+    KnownDivergence {
+        label: "uru_room_63_121",
+        key: "flag:1331",
+        class: "b",
+        note: URU_ROOM_DOOR_FLAG,
+    },
+    KnownDivergence {
+        label: "uru_room_125_122",
+        key: "flag:1332",
+        class: "b",
+        note: URU_ROOM_DOOR_FLAG,
+    },
+    KnownDivergence {
+        label: "conc2_room_116_68",
+        key: "vis:1",
+        class: "b",
+        note: ROOM_REFLECTION,
+    },
+    KnownDivergence {
+        label: "conc2_room_40_103",
+        key: "vis:1",
+        class: "b",
+        note: ROOM_REFLECTION,
+    },
+    KnownDivergence {
+        label: "concnow_room_30_104",
+        key: "vis:1",
+        class: "b",
+        note: ROOM_REFLECTION,
+    },
+    KnownDivergence {
+        label: "urudre2_room_116_68",
+        key: "vis:1",
+        class: "b",
+        note: ROOM_REFLECTION,
+    },
+    KnownDivergence {
+        label: "urudre2_room_40_102",
+        key: "vis:1",
+        class: "b",
+        note: ROOM_REFLECTION,
+    },
+    KnownDivergence {
+        label: "dohaty_room_23_42",
+        key: "vis:1",
+        class: "b",
+        note: DOHATY_P2_9_PARTY,
+    },
+    KnownDivergence {
+        label: "dohaty_room_23_42",
+        key: "vis:2",
+        class: "b",
+        note: DOHATY_P2_9_PARTY,
+    },
+    KnownDivergence {
+        label: "nilboa_room_111_84",
+        key: "pos:24",
+        class: "b",
+        note: NILBOA_P2_30_SEAT,
+    },
+    KnownDivergence {
+        label: "tunnelc_room_23_51",
+        key: "vis:8",
+        class: "b",
+        note: TUNNELC_P2_14_WALK,
+    },
+    KnownDivergence {
+        label: "opstati_room_arrival",
+        key: "vis:10",
+        class: "b",
+        note: OPSTATI_P2_0_WALK,
+    },
+    KnownDivergence {
+        label: "opstati_room_arrival",
+        key: "vis:11",
+        class: "b",
+        note: OPSTATI_P2_0_WALK,
+    },
+    KnownDivergence {
+        label: "son_room_arrival",
+        key: "pos:4",
+        class: "b",
+        note: SON_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "son_room_arrival",
+        key: "pos:6",
+        class: "b",
+        note: SON_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "son_room_arrival",
+        key: "pos:24",
+        class: "b",
+        note: SON_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "son_room_arrival",
+        key: "vis:2",
+        class: "b",
+        note: SON_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "son_room_arrival",
+        key: "vis:3",
+        class: "b",
+        note: SON_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "son_room_arrival",
+        key: "vis:23",
+        class: "b",
+        note: SON_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "conc3_room_*",
+        key: "vis:7",
+        class: "b",
+        note: CONC3_INN_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "conc3_room_*",
+        key: "vis:8",
+        class: "b",
+        note: CONC3_INN_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "conc3_room_*",
+        key: "vis:9",
+        class: "b",
+        note: CONC3_INN_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "conc3_room_*",
+        key: "vis:23",
+        class: "b",
+        note: CONC3_INN_ARRIVAL,
+    },
+    KnownDivergence {
+        label: "town0e_room_*",
+        key: "flag:1705",
+        class: "b",
+        note: TOWN0E_CLIP_ONE_SHOTS,
+    },
+    KnownDivergence {
+        label: "town0e_room_*",
+        key: "flag:1706",
+        class: "b",
+        note: TOWN0E_CLIP_ONE_SHOTS,
+    },
+    KnownDivergence {
+        label: "town0e_room_*",
+        key: "flag:1707",
+        class: "b",
+        note: TOWN0E_CLIP_ONE_SHOTS,
+    },
+    KnownDivergence {
+        label: "town0e_room_*",
+        key: "flag:1708",
+        class: "b",
+        note: TOWN0E_CLIP_ONE_SHOTS,
+    },
+    KnownDivergence {
+        label: "tunnelc_room_*",
+        key: "flag:864",
+        class: "b",
+        note: TUNNELC_ROOM_360,
+    },
+    KnownDivergence {
+        label: "urudre1_room_*",
+        key: "vis:5",
+        class: "b",
+        note: DREAM_URUDRE_FREE,
+    },
 ];
 
 /// The clip-arm and dance films' mid-beat captures: each is saved inside a
@@ -1659,11 +1909,11 @@ fn known(label: &str, key: &str) -> Option<&'static KnownDivergence> {
     // classified divergences.
     let base = label.strip_suffix("_displayed").unwrap_or(label);
     KNOWN_DIVERGENCES.iter().find(|k| {
-        k.label == base
-            && match k.key.strip_suffix('*') {
-                Some(prefix) => key.starts_with(prefix),
-                None => k.key == key,
-            }
+        let matches = |pattern: &str, text: &str| match pattern.strip_suffix('*') {
+            Some(prefix) => text.starts_with(prefix),
+            None => pattern == text,
+        };
+        matches(k.label, base) && matches(k.key, key)
     })
 }
 
