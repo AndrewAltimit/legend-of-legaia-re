@@ -18,7 +18,7 @@
   <table class="compact stack">
     <thead><tr><th>Routine</th><th>Called from</th><th>What it draws</th></tr></thead>
     <tbody>
-      <tr><td><code>FUN_801F7C18</code></td><td>arms <code>0..=4</code>, every pass, held or not (<code>0x801F6C80</code>, <code>0x801F6C90</code>, <code>0x801F6CD4</code>, <code>0x801F6F44</code>, <code>0x801F7030</code>)</td><td>two <code>0x38</code> <code>POLY_G4</code> from the vertex tables <code>0x801F8D6C</code> / <code>0x801F8D7C</code> in grey ramps (<code>0xC0</code> / <code>0xB0</code> over <code>0x80</code> / <code>0x70</code>, and <code>0xB0</code> / <code>0xA0</code> over <code>0x70</code> / <code>0x60</code>), linked at entry <code>3</code></td></tr>
+      <tr><td><code>FUN_801F7C18</code></td><td>arms <code>0..=4</code>, every pass (<code>0x801F6C80</code>, <code>0x801F6C90</code>, <code>0x801F6CD4</code>, <code>0x801F6F44</code>, <code>0x801F7030</code>)</td><td>two <code>0x38</code> <code>POLY_G4</code> from the vertex tables <code>0x801F8D6C</code> / <code>0x801F8D7C</code> in grey ramps (<code>0xC0</code> / <code>0xB0</code> over <code>0x80</code> / <code>0x70</code>, and <code>0xB0</code> / <code>0xA0</code> over <code>0x70</code> / <code>0x60</code>), linked at entry <code>3</code></td></tr>
       <tr><td><code>FUN_801F7DD0</code></td><td>arm <code>3</code>, every pass, before the panels (<code>0x801F6F3C</code>)</td><td>the slash: below a split counter of <code>0xE</code> two <code>0x32</code> <code>POLY_G3</code> heads on the cut at row <code>16 c</code> with two <code>0x3A</code> <code>POLY_G4</code> trailing to the top of the frame; from <code>0xE</code> two quads along the whole cut that widen with the counter. Red <code>(0x80, 0x40, 0x40)</code> on the cut, <code>(0x40, 8, 8)</code> outside, entry <code>2</code></td></tr>
     </tbody>
   </table>
@@ -60,8 +60,8 @@
   <p>A <code>--ghost-trace</code> recording shows after-images of seat 7 at history depths <code>2</code> and <code>4</code> on every pass of arm 9 (<code>0x88</code>, <code>46</code> draws). With the store (<code>SWORDIE_SOLO_FLAG</code>, <code>World::write_clip_solo_flag</code>) <code>s88</code> scores <code>.9751</code> against <code>.9694</code> on <code>--retail-steps --rand-track</code>, and <code>.9732</code> against <code>.9675</code> on its own steps.</p>
   <p>From arm 10 the creature is behind the camera. The render dispatcher rejects it and skips its draw, including the after-images, so the recording has none there although the clip and the pose history continue (<a href="battle-actor-rendering.html#the-after-image-ghost-walk-fun_80049348">a body behind the eye</a>). Grade <code>disassembly</code> + <code>capture</code>.</p>
 
-  <h3 id="settle">Settle</h3>
-  <p>The settle arm <code>0x0A</code> waits for the victim, as Gimard's does. After its countdown it waits, for a dead victim (<code>+0x14C == 0</code>), until the defeat fade has brought the render word <code>+0x04</code> to zero, and for a living one until its clip <code>+0x1D9</code> is idle again (<code>0x801F7B8C..0x801F7BBC</code>).</p>
+  <h3 id="settle">Waiting for the victim</h3>
+  <p>The last arm, <code>0x0A</code>, waits for the victim, as Gimard's does. After its countdown it waits, for a dead victim (<code>+0x14C == 0</code>), until the defeat fade has brought the render word <code>+0x04</code> to zero, and for a living one until its clip <code>+0x1D9</code> is idle again (<code>0x801F7B8C..0x801F7BBC</code>).</p>
   <p>On the Gobu Gobu film the arm runs <code>185</code> ticks as retail's does, against <code>173</code> without the wait, and the Done band after it scores <code>.984</code> against <code>.972</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
 
   <h3 id="swordies-four-slashes">Swordie's four slashes</h3>
@@ -99,7 +99,7 @@
     <li><strong>Freed arm 9</strong> waits on the shatter word <code>+0x1BA</code>, which arm 8 already lowered together with its countdown: <code>scalar &lt;&lt; 7</code> less <code>2 * rate * speed</code> per pass over arms 8 and 9.</li>
     <li><strong>Freed arm <code>0x0B</code></strong> waits until the creature's clip cursor (the anim node's <code>+0x68</code>, a 12.4 keyframe cursor) reaches <code>0x49</code> (<code>slti v0,v0,0x49</code> at <code>0x801F785C</code>), then stores <code>scalar &lt;&lt; 4</code>.</li>
     <li><strong>Nova arm <code>0x10</code></strong> raises the word by <code>(rate * speed) / 2</code> and waits while it is at most <code>0x400</code> (<code>slti a2,0x401</code> at <code>0x801F80A8</code>), and meanwhile lifts and spins the victim. Arm <code>0x13</code> counts it down again and waits until it has run out (<code>blez</code> at <code>0x801F82A0</code>) before rolling the damage.</li>
-    <li><strong>The settle arms</strong> (Freed <code>0x13</code>, Nova <code>0x14</code>) also wait for the row or the victim.</li>
+    <li><strong>The last arms</strong> (Freed <code>0x13</code>, Nova <code>0x14</code>) also wait for the row or the victim.</li>
   </ul>
 
   <h3 id="measured-lengths">Measured lengths</h3>
@@ -291,7 +291,7 @@
 
   <h3 id="captions">Captions</h3>
   <span id="caption-clears"></span>
-  <p>Each module clears its caption with <code>FUN_800319A8(0)</code> (<code>ModuleCaption::Cleared</code>): 0903 with arm 11's hit (<code>0x801F74C8</code>), 0905 on arm 10's pass (<code>0x801F802C</code>), 0907 on arm 13's, where the result line appears (<code>0x801F7DF0</code>), 0910 on its settle arm's (<code>0x801F7BC4</code>), 0911 on arm 9's (<code>0x801F7ED0</code>), 0913 with arm <code>0x13</code>'s hit (<code>0x801F8460</code>).</p>
+  <p>Each module clears its caption with <code>FUN_800319A8(0)</code> (<code>ModuleCaption::Cleared</code>): 0903 with arm 11's hit (<code>0x801F74C8</code>), 0905 on arm 10's pass (<code>0x801F802C</code>), 0907 on arm 13's, where the result line appears (<code>0x801F7DF0</code>), 0910 on its last arm's (<code>0x801F7BC4</code>), 0911 on arm 9's (<code>0x801F7ED0</code>), 0913 with arm <code>0x13</code>'s hit (<code>0x801F8460</code>).</p>
   <p>PROT 0905 also shows the spell name in arm 5 (<code>0x801F727C</code>) and the attack name in arm 8 (<code>0x801F79EC</code>).</p>
 
   <h3 id="prot-0912-freed">PROT 0912 (Freed)</h3>
