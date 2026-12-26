@@ -125,7 +125,7 @@
     <dt>Cause</dt><dd>Lapis decides whether to cast by counting party members with current MP above zero; leaving a battle saves current MP only, so a returning party reads 0 of its full maximum and is never targeted again</dd>
     <dt>Where</dt><dd>Lapis's turn logic at <code>0x801EBC38</code> in PROT entry 0898; the wave itself at <code>0x801F6A04</code> in PROT entry 0943</dd>
     <dt>Affects</dt><dd>The Lapis fight only</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">explained</span> - from disassembly and disc data; the wave, the check and the Jedo kill each captured in a forced fight, the flee-and-return route not played through</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">explained</span> From disassembly and disc data; the wave, the check and the Jedo kill each captured in a forced fight, the flee-and-return route not played through</dd>
   </dl>
 
   <p>Lapis Wave does no damage. It sets both the <strong>current and the maximum MP</strong> of every party member to zero for the rest of that battle. That is why MP items do nothing afterwards: there is no maximum left to fill. In the captured fight Lapis casts it before the party can enter a command, and Vahn's MP goes from 27 / 27 to 0 / 0.</p>
@@ -269,7 +269,7 @@
     <dt>Cause</dt><dd>The magic menu is the only MP check a party cast meets; the price is paid at the cast's own turn with a 16-bit subtract and no second test, so MP lost in between makes the subtract wrap</dd>
     <dt>Where</dt><dd>The menu check at <code>0x801D1C0C</code> (<code>FUN_801D0748</code>) and the spend at <code>0x801E4584..0x801E4594</code> (<code>FUN_801E295C</code>, state <code>0x28</code>), both in PROT entry 0898</dd>
     <dt>Affects</dt><dd>The Lapis fight (Lapis Wave) and fights with Evil Shadow, Shade or Nightmare (Fatal Decision)</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">explained</span> - from disassembly and disc data; the wrap itself captured on an injected cast, the two routes into it not played</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">explained</span> From disassembly and disc data; the wrap itself captured on an injected cast, the two routes into it not played</dd>
   </dl>
   <p>All three commands are entered before anyone acts, and the menu refuses a spell the caster cannot pay for. The price is paid later, when the caster's turn comes, and nothing checks it again. If something lowers the caster's MP in between, the spell goes ahead anyway and the 16-bit subtract wraps: a caster at 0 MP paying 10 for Gimard is left at 65526.</p>
   <p>Two monster moves can do that during the round. <strong>Lapis Wave</strong> sets every party member's current and maximum MP to 0, so a member who chose a spell and acts after Lapis that round pays from 0. <strong>Fatal Decision</strong> (Evil Shadow, Shade and Nightmare) can halve or zero its target's MP, and a victim whose spell costs more than what is left pays into the wrap.</p>
@@ -378,7 +378,7 @@
     <dt>Cause</dt><dd>"No escape" is one byte at the start of the fight's formation row, and Lapis's row has it at zero</dd>
     <dt>Where</dt><dd>Mt. Dhini scene data (PROT entry 0383), formation row 11; read by the escape roll at <code>0x801E7B14</code></dd>
     <dt>Affects</dt><dd>Lapis, plus the Rim Elm opening fights and Gold Face at the Shadow Gate</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">explained</span> - from disassembly and disc data; the clear flag and Lapis's stats captured in a forced fight, the Run command itself not driven</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">explained</span> From disassembly and disc data; the clear flag and Lapis's stats captured in a forced fight, the Run command itself not driven</dd>
   </dl>
 
   <p>Each scene carries a table of enemy formations, eight bytes a row. The first byte of a row says "this is a scripted fight". When it is non-zero the game sets a flag for the battle, and the escape roll fails whenever that flag is set. Nothing else makes a fight inescapable: not the script command that starts it, and nothing in the monster's own data.</p>
@@ -542,7 +542,7 @@
     <dt>Cause</dt><dd>Both summons rely on the target's flinch animation to stop repeat hits, and Mystic Shield removes Cort's flinch. Mushura then hits on every tick it touches him; Theeder hits twice, which only cancels the shield's halving</dd>
     <dt>Where</dt><dd>Hit tests at <code>0x801F7870</code> (Mushura, PROT entry 0915) and <code>0x801F7CF0</code> (Theeder, PROT entry 0904); shield setup at <code>0x801F7690</code> (PROT entry 0940)</dd>
     <dt>Affects</dt><dd>Cort's first form for his first 25000 HP</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">explained</span> - mechanism from disassembly; hit counts and damage measured in a forced Cort fight with injected casts</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">explained</span> Mechanism from disassembly; hit counts and damage measured in a forced Cort fight with injected casts</dd>
   </dl>
 
   <p>The report holds for Mushura and only partly for Theeder. Mushura's Crazy Driver deals excess damage to shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and 2252 damage against 784 - about 2.9 times an unshielded cast. Theeder's beam lands 2 hits where an unshielded cast lands 1, each at half strength, for 284 damage against 282, so it does about the damage it would do with no shield.</p>

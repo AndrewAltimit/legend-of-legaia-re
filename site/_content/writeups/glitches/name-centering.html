@@ -89,7 +89,7 @@
 <dt>Cause</dt><dd>The caption&#x27;s X is the literal 100, right for the ten-character Japanese name it was typed in for; the 78 px English string drawn there sits 21 px left.</dd>
 <dt>Where</dt><dd>Lippian flute cast module, PROT entry 0924, load base <code>0x801F69D8</code>; the literal at <code>0x801F7508</code></dd>
 <dt>Affects</dt><dd>The failed (127 in 128) outcome of the Lippian Flute, on the US and PAL releases</dd>
-<dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code of the US, Japanese and French builds; the US pen positions logged in a running game (injected cast)</dd>
+<dt>Status</dt><dd><span class="tag tag-done">Explained</span> Read from the code of the US, Japanese and French builds; the US pen positions logged in a running game (injected cast)</dd>
 </dl>
 <p>The Lippian Flute summons Lippian, whose attack tries an instant kill with a 1-in-128 chance. While the attack plays the caption reads <b>Ultimate Death</b>. If the kill does not land, the game swaps the caption for <b>Ultimate Rave</b>.</p>
 <p>The two captions are drawn by two different pieces of code in the same cast module. The first one measures its text and subtracts half the width from the screen centre, like almost every other name in battle. The second one never measures anything: its left edge is the number <b>100</b>, written directly into the instruction that draws it.</p>
@@ -213,7 +213,7 @@
 <dt>Cause</dt><dd>Three more captions keep an X typed in for their Japanese names instead of a measured one, and ten summon spell names are centred on 166 or 172 rather than 160.</dd>
 <dt>Where</dt><dd>Cast modules PROT 0907 and 0927, the battle overlay PROT 0898, and the spell-name captions of ten summon modules</dd>
 <dt>Affects</dt><dd>Hell's Music, Dark Eclipse, Points returned on the US and PAL releases; ten summon spell-name captions by 6 or 12 px in every release</dd>
-<dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code of the US, Japanese and French builds; the summon captions logged in a running game (injected casts, one on a poked state); "Points returned" not captured</dd>
+<dt>Status</dt><dd><span class="tag tag-done">Explained</span> Read from the code of the US, Japanese and French builds; the summon captions logged in a running game (injected casts, one on a poked state); "Points returned" not captured</dd>
 </dl>
 <p>Scanning every caption draw in the summon and enemy cast modules, and every write to the battle name banner, turns up the same shortcut in three more places: a position typed in as a number instead of measured.</p>
 <p><b>Hell's Music</b> (Nighto) is drawn at X = 106 on the commoner of its two outcomes, <b>Dark Eclipse</b> (Juggernaut) at X = 112, and the <b>Points returned</b> banner of the battle overlay at X = 124. Against the widths of the English strings those are 21 and 14 pixels too far left and 6 pixels too far right. The Hell's Music case was found in the code and then captured: X = 106, Y = 150.</p>
@@ -394,7 +394,7 @@
 <dt>Cause</dt><dd>The English banner is centred for the fixed name &quot;Vulture Blade&quot; where the Japanese code centred each art&#x27;s own name; finishers have no table row to re-centre them.</dd>
 <dt>Where</dt><dd><code>FUN_8004AD80</code> and <code>FUN_8004C650</code> in <code>SCUS_942.54</code>; the fixed pointer at <code>0x80076024</code>. Japanese counterpart at <code>0x8004D2E4</code> in <code>SCPS_100.59</code></dd>
 <dt>Affects</dt><dd>All fifteen Super Arts, the Miracle finishers and two Hurricane Kick clips on the US and PAL releases; worst cases Love You (-12 px) and Neo Static Raising (+14 px). The Japanese release is not affected</dd>
-<dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code of the US, Japanese and French builds; the banner was not captured on an emulator</dd>
+<dt>Status</dt><dd><span class="tag tag-done">Explained</span> Read from the code of the US, Japanese and French builds; the banner was not captured on an emulator</dd>
 </dl>
 <p>Regular and Hyper Art names are centred. Super Art names, and the last hit of a Miracle Art, all start at the same left edge no matter how long the name is - so a short name like <b>Love You</b> hangs left and a long one like <b>Neo Static Raising</b> hangs right.</p>
 <p>When an art animation starts, the banner code first centres the banner for one fixed name, <b>Vulture Blade</b>, whichever art is playing. It then looks the art up in the executable's arts-name table and, if it finds a row, replaces both the text and the position with the right ones. Regular and Hyper Arts have rows. Super Art finishers and Miracle finishers do not, so they keep the name from their animation record together with Vulture Blade's position.</p>

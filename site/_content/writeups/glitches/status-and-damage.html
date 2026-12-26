@@ -82,7 +82,7 @@
     <dt>Cause</dt><dd>A hand-written routine flips a 50% coin on every battle frame from the first hit to the end of the animation: 20 flips for Tough Love and 80 for Love You at the battle's normal pace, fewer when frames drop, never under 10.</dd>
     <dt>Where</dt><dd>Per-frame battle actor pass <code>FUN_8004CE2C</code> in <code>SCUS_942.54</code>, <a href="../../reference/glossary.html#t-arm">arm</a> <code>0x8004D0A4..0x8004D120</code></dd>
     <dt>Affects</dt><dd>Noa only, these two arts only; random encounters only</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - counted in a running game, on a poked state (see <em>How it was measured</em>)</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> Counted in a running game, on a poked state (see <em>How it was measured</em>)</dd>
   </dl>
   <p>Noa's Tough Love and her Super Art Love You, two of her <a href="../../reference/glossary.html#t-tactical-arts">Tactical Arts</a> (combo attacks entered as a string of directions), do not roll for their status when they hit. The normal <em>status on hit</em> slot of an art is empty on both. Their effect is written by hand into a routine that runs once per battle frame.</p>
   <p>From the frame in which the first blow lands until the animation runs out, 20 keyframes later, that routine flips a coin every battle frame and puts the <b>confusion</b> status on Noa's target whenever it comes up heads. Nothing records that the coin already came up heads and nothing checks a resistance.</p>
@@ -492,7 +492,7 @@
     <dt>Cause</dt><dd>Zenoir shatters the monsters it kills. The last monster of a scripted fight is never faded away, so Zenoir skips bosses with the texture-byte test plus a hand list of the three Berserkers. The list misses the Golem and the lone Puera.</dd>
     <dt>Where</dt><dd>Zenoir module PROT 0908, phase <code>0xC</code> loop <code>0x801F81C8..0x801F8264</code>; shatter renderer <code>FUN_80029888</code> / <code>FUN_80029DD8</code>; grey stamp in <code>FUN_800480D8</code></dd>
     <dt>Affects</dt><dd>The Golem (id 128, Rikuroa) and the lone Puera (id 156); the Berserkers are protected by the list</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - captured in a running game on forced formations with an injected cast</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> Captured in a running game on forced formations with an injected cast</dd>
   </dl>
   <p>When Zenoir kills a monster, the monster's model breaks into its triangles, which spin and fly outward while the body fades to black. In an ordinary fight the fire covers most of it and the shards are gone with the fade.</p>
   <p>The game does not fade the last monster of a scripted fight. It keeps drawing the body at full colour so that it stays on stage until the victory scene.</p>
@@ -586,7 +586,7 @@
     <dt>Cause</dt><dd>The texture byte is only read in scripted fights; eleven monsters that have it, Lapis among them, are never met in one.</dd>
     <dt>Where</dt><dd>Nighto <code>0x801F6BF0</code>, Aluru <code>0x801F6D44</code>: the scripted-fight test comes before the record is read</dd>
     <dt>Affects</dt><dd>Evil Fly, Death Wings, Demon Fly, the three Gizams, the three Giliums, the 999-HP Tetsu, Lapis</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code, and captured in a running game on a forced formation with an injected cast</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> Read from the code, and captured in a running game on a forced formation with an injected cast</dd>
   </dl>
   <p>The note is right. Nighto and Aluru only look at record byte <code>+0x20</code> after they have checked that the fight is scripted. In any other fight they roll the kill chance without looking at the monster at all. The game has no &quot;boss&quot; field, and immunity needs both halves:</p>
   <div class="table-wrap"><table><thead><tr><th></th><th>Record +0x20 = 1</th><th>Record +0x20 = 0</th></tr></thead><tbody>

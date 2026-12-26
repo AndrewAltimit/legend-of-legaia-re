@@ -65,7 +65,7 @@
     <dt>Cause</dt><dd>The three Ra-Seru summons are inserted from the same per-character "stash slot 0" that stores Palma's level when the Earth Talisman is taken off</dd>
     <dt>Where</dt><dd><code>FUN_80042558</code> in <code>SCUS_942.54</code>: three <code>clear a2</code> at <code>0x800427AC</code>, <code>0x800427CC</code>, <code>0x800427E8</code></dd>
     <dt>Affects</dt><dd>Meta, Terra, Ozma only; the donor is always Palma, on the same character. The same on the Japanese and French discs</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the disassembly; the level copy captured on a poked state</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> From the disassembly; the level copy captured on a poked state</dd>
   </dl>
 
   <p>Summons that come from equipment are not learned for good. Every time the game rebuilds a character's stats it looks at the eight equipment bytes and makes sure the matching summon is in the spell list. When a Talisman comes off, its summon is removed and its level and experience are parked in a small per-character stash, so they return when the Talisman goes back on.</p>
@@ -239,7 +239,7 @@
     <dt>Cause</dt><dd>A "return to idle" flag left set on the summon creature's actor makes the animation code throw away Orb's queued unfold, and Orb only queues it once. What sets the flag in ordinary play is not found</dd>
     <dt>Where</dt><dd>Queued at <code>0x801F7410..0x801F741C</code> (Orb <a href="../../reference/glossary.html#t-cast-module">cast module</a>, PROT entry 0911); discarded at <code>0x80047B30..0x80047B58</code> in <code>SCUS_942.54</code></dd>
     <dt>Affects</dt><dd>The player's Orb summon (spell <code>0x89</code>). Cosmetic: the heal, captions and timing are unchanged</dd>
-    <dt>Status</dt><dd><span class="tag tag-partial">Partially explained</span> - mechanism read end to end and the symptom reproduced on a poked state; the trigger in play is open</dd>
+    <dt>Status</dt><dd><span class="tag tag-partial">Partially explained</span> Mechanism read end to end and the symptom reproduced on a poked state; the trigger in play is open</dd>
   </dl>
 
   <p>Orb's creature arrives curled inside its sphere, drops to the ground, and on the frame it lands the game queues the "legs unfold" animation to start when the current animation finishes. </p>
@@ -390,7 +390,7 @@
     <dt>Cause</dt><dd>Clone builds a brand-new monster from Jette's record, copies only his current HP onto it, then a coin flip decides which of the two becomes the 1 HP decoy</dd>
     <dt>Where</dt><dd><code>FUN_801F78B8</code> in PROT entry 0940; coin at <code>0x801F8134..0x801F8140</code></dd>
     <dt>Affects</dt><dd>Jette only for Clone; the Divide spell shares the "fresh copy" half</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the disassembly; not captured live</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> From the disassembly; not captured live</dd>
   </dl>
 
   <p>Both observations have the same cause. Clone does not copy Jette. It builds a new monster in the next free seat from Jette's monster record, as the game does when a battle loads: full HP, full MP, fresh stats. Then it overwrites only the newcomer's <em>current HP</em> with the caster's current HP.</p>

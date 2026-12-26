@@ -79,7 +79,7 @@
     <dt>Cause</dt><dd>The flute's turn-skip adds one to the round's turn count per <em>living</em> party member instead of per member still waiting, so the round ends early</dd>
     <dt>Where</dt><dd>Spikefish <a href="../../reference/glossary.html#t-cast-module">cast module</a> (a small overlay holding the program for one summon, special attack or, here, item), PROT entry 0925, tail at <code>0x801F79B8</code>; round-over test in the battle overlay, PROT entry 0898, at <code>0x801E67C8</code></dd>
     <dt>Affects</dt><dd>Every fight flagged as scripted (boss fights), on the USA, Japanese and French discs; only Koru's script can be pushed off its end</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the code and disc data; the early round end and a boss's thrown-away decision were captured on poked states in the evolved Cort and Van Saryu fights; Koru's own fight was not run</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> From the code and disc data; the early round end and a boss's thrown-away decision were captured on poked states in the evolved Cort and Van Saryu fights; Koru's own fight was not run</dd>
   </dl>
   <p>The flute ends the round before the slowest enemies have acted. The game does not keep a list of turns for a round. One byte, the turn cursor, counts how many turns have been taken, and the round ends when that count reaches the number of fighters.</p>
   <p>After every action the game picks the next fighter: the one with the highest unspent initiative key. A key is a number rolled for each fighter at the start of the round, and it is set to zero once that fighter's turn is spent.</p>
@@ -303,7 +303,7 @@
     <dt>Cause</dt><dd>The "second pass used" byte doubles as the Low command's AP cost, so typing commands sets it; only an attacker stepping up to a target clears it</dd>
     <dt>Where</dt><dd>Battle action state machine <code>FUN_801E295C</code> and the <a href="../../reference/glossary.html#t-ap-gauge">arts gauge</a> build <code>FUN_801D388C</code>, PROT entry 0898; byte at <code>ctx+0x16</code></dd>
     <dt>Affects</dt><dd>Every wearer, plain attacks, Arts and counterattacks; in practice one-on-one fights with hand-typed commands</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code, and captured on poked states: the refusal with the wearer nudged into reach, then with nothing nudged (Gala against Gaza 2), and a wearer's counterattack</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> Read from the code, and captured on poked states: the refusal with the wearer nudged into reach, then with nothing nudged (Gala against Gaza 2), and a wearer's counterattack</dd>
   </dl>
 
   <p>The failure depends on how the round was entered and where the fighters stand. It is not random. At the end of the first attack string the game grants the replay only if a one-byte pass counter reads zero.</p>
@@ -461,7 +461,7 @@
     <dt>Cause</dt><dd>Reach is a property of each hit's power byte. The boots swap in a different low-kick record; Side Kick is an art with its own fixed bytes</dd>
     <dt>Where</dt><dd>Melee kernel <code>FUN_801EC3E4</code>, PROT entry 0898, test at <code>0x801EC488</code>; bytes in Gala's battle file, PROT entry 0865</dd>
     <dt>Affects</dt><dd>One art hit in the whole game; the floating monsters listed below</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the code and disc data, no capture</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> From the code and disc data, no capture</dd>
   </dl>
 
   <p>Whether a hit can reach a floating enemy is decided by the hit's own power byte. Nothing on the attacker changes it. Low hits come in two encodings: one that cannot reach a floater and one that always connects.</p>
@@ -565,7 +565,7 @@
     <dt>Cause</dt><dd>Presses are only judged while the idle or dance loop plays; the level-3 Triangle move runs 6.83 beats, past the next scoring slot and the next combo's first note</dd>
     <dt>Where</dt><dd>Dance overlay, PROT entry 0980: per-dancer tick <code>FUN_801D1358</code>, gate at <code>0x801D168C</code></dd>
     <dt>Affects</dt><dd>Every dancer and every triggered move; worst at level 3</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from code and data, and captured in the running game with scripted button presses and nothing written to memory</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> Read from code and data, and captured in the running game with scripted button presses and nothing written to memory</dd>
   </dl>
 
   <p>A dancer's button presses are judged only while its body is playing the idle or the basic dance loop. Every triggered move, whether a combo finisher, the Triangle "groovy move" or the flinch after a wrong press, is a one-shot animation, and until it reaches its last frame the judge is not called at all.</p>
