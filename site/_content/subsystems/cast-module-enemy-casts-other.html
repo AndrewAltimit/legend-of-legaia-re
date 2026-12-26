@@ -127,7 +127,7 @@
   <h3 id="bodies-that-need-more-than-a-descriptor">Bodies with additional code</h3>
   <ul>
     <li><strong>PROT 0964</strong> has three variants inside one body. Its three ids run the same code, which does not read <code>+0x1DF</code>. Arm 1 chooses one of three six-arm variants (phases <code>2..</code>, <code>0x32..</code>, <code>0x64..</code>) from <code>0x801C8FE4</code>, which has the last result of the module's <code>0xAF</code> Element Change body.</li>
-    <li><strong>PROT 0956 <code>0x75</code></strong> cancels the victim's turn. After its hit it sets <code>+0x16E |= 0x400</code> on a living victim and runs the code that takes the turn away (<code>0x801F6FC4..0x801F70A8</code>). The record immunity bits (<code>+0x6BC &amp; 0x18000000</code>) that protect a victim are not available to this part of the port.</li>
+    <li><strong>PROT 0956 <code>0x75</code></strong> cancels the victim's turn. After its hit it sets <code>+0x16E |= 0x400</code> on a living victim and runs the code that takes the turn away (<code>0x801F6FC4..0x801F70A8</code>). The record immunity bits (<code>+0x6BC &amp; 0x18000000</code>) protect a victim, and the port applies them.</li>
     <li><strong>PROT 0919</strong> heals. It writes <code>+0x14C</code> directly, with no wrapper.</li>
     <li><strong>PROT 0961</strong> has the rules below.</li>
   </ul>

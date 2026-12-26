@@ -181,7 +181,7 @@ In the capture band the drift goes ahead of the pass's stores and shot, the orde
 
 Drifted after the cut instead:
 
-- Plasma Strike's arms 7, 9 and `0x0B` would each open a step-`2` or `3` drift past retail's (`yaw 496`, TR z `1075` against `512` / `819` on arm 8 of the `--retail-steps` film), and the offset would last through arm `0x0E`. `nivora_duel_pre_plasma_strike` (`--retail-steps`) reads arms `8..0x0D` `.97..1.00` against `.59..81` and arm `0x0E` `.90` against `.47`.
+- Plasma Strike's arms 7, 9 and `0x0B` would each open a step-`2` or `3` drift past retail's (`yaw 496`, TR z `1075` against `512` / `819` on arm 8 of the `--retail-steps` film), and the offset would last through arm `0x0E`. `nivora_duel_pre_plasma_strike` (`--retail-steps`) reads arms `8..0x0D` `0.97..1.00` against `0.59..0.81` and arm `0x0E` `.90` against `.47`.
 - PROT 0959's arm `0x0A` cut would carry three ticks of its own drift into arm `0x0B` (pitch `-12`, TR y `+96`). With the drift first, `nivora_duel_pre_megaton_press` (`--retail-steps --rand-track`) reads arms `0x0B..0x11` on retail's camera to the unit.
 
 Of the other enemy films only the Thunder Storm, Dark Typhoon, Shadow Break and Earthquake (Saryu, Rock Lizard) casts reach a pass of this shape. `battle_jouind_gilium_lv3_thunder_storm_mid_cast` (`--retail-steps`) reads arms 5 / 6 `.90` / `.87` against `.80` / `.77`, and the rest move by `.003` or less. Grade `disassembly` + `capture`.

@@ -423,15 +423,15 @@
   </ul>
   <p>The port&rsquo;s part tick runs after the walker. A late spawn puts the pool back to the slots the walk began with, creates the master and runs the walk again (<code>Pool::rewind_walk</code>, <code>Pool::rewalk</code>). The mirror words already drawn are handed out again in the new walk&rsquo;s order, and a second spawn of the same frame joins the same walk. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <details class="disclosure">
-    <summary>Recordings behind the order, an exception and a known difference</summary>
+    <summary>Recordings behind the order, the burst triggers and a known difference</summary>
     <div class="disclosure-body">
       <h4 id="order-jewel-beam">Jewel Beam&rsquo;s landing</h4>
       <p>A <code>--fx-spawns</code> recording spawns effect <code>1</code> one draw into its frame and takes the next <code>32</code> words for its sixteen legs. The walker&rsquo;s mirror draws and the burning body&rsquo;s puffs follow. When the port spawned in the frame tail, the legs were drawn after both, and every ground puff appeared in a different place.</p>
       <p>With the spawn before the walker, the pool&rsquo;s child positions agree with that recording on <code>36</code> of <code>37</code>, and the film reads <code>.989</code> against <code>.981</code>.</p>
       <h4 id="order-tornado-flame">Tornado Flame&rsquo;s burning puffs</h4>
       <p>A <code>--watch 0x80009010</code> recording shows, for each pass, the puffs&rsquo; eight draws, the frame driver&rsquo;s one and the walker&rsquo;s two or four. When the port caught the master up in the frame tail, its child was created after the next pass&rsquo;s puffs, so on every second pass the puffs came from different limbs. With the spawn before the walker, they come from the same limbs as in retail.</p>
-      <h4 id="order-burst-ids">Exception: ids <code>4</code> and <code>0x13</code></h4>
-      <p>These burst-trigger ids keep the frame-tail route, where their burst runs directly after the trigger. When the two were separated, the hit sparks in the chain films used different random values (<code>jou_noa_chain_mid</code> <code>.997</code> to <code>.968</code>).</p>
+      <h4 id="order-burst-ids">Burst triggers: ids <code>4</code> and <code>0x13</code></h4>
+      <p>These masters are also created before the walker, and their burst runs after every spawn of the pass and before the walker. A <code>--fx-spawns</code> recording of <code>battle_map03_scale_lizard_strike</code> creates the trigger and then effect <code>1</code>, draws effect <code>1</code>&rsquo;s <code>32</code> words, and only then the burst&rsquo;s <code>36</code>. A burst that ran inside its own spawn would use the wrong words, and the sparks and dust would move differently.</p>
       <h4 id="order-thunder-burst">Known difference: Viguro&rsquo;s Thunder Burst</h4>
       <p>Its score falls from <code>.989</code> to <code>.944</code> with the spawn first. The draw order is correct; the difference comes from the estimated frame cost. The walker&rsquo;s cost on the spawning pass is lower, so the next frame runs at step <code>2</code> where retail&rsquo;s runs at <code>3</code>, and the cast state lasts four ticks longer.</p>
     </div>

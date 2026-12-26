@@ -168,7 +168,7 @@
   </ul>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd><code>0x0B</code> ends only on the pass in which its timer expires (<code>bgtz</code> at <code>0x801D0E58</code>), to <code>0x14</code>, or to the execute arm <code>0xFE</code> when <code>ctx[+0x290]</code> reads <code>1</code>. It sweeps the text actors on that pass (<code>jal 0x800355F0</code> at <code>0x801D0E7C</code> / <code>0x801D0EB4</code>), so no prompt or action runs while the names are shown.</dd>
-    <dt class="rpe-port">Port</dt><dd>There are two differences. The engine does not delay the round prompt for this time, so the prompt opens while the labels are still shown. This ends when the round starts, because the port holds the first round start on the same span (<code>BattleState::battle_open_held</code>, <a href="battle-command-flow.html#the-opens-timeline">the open's timeline</a>). The engine's monster names also have no instance letter, so the port gives each member of a seated duplicate group one (<code>A</code>, <code>B</code>, ...) before the composer runs.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port holds the round prompt and the first round start for the same time (<code>BattleState::battle_open_held</code>, <a href="battle-command-flow.html#the-opens-timeline">the open's timeline</a>). One difference remains: the engine's monster names have no instance letter, so the port gives each member of a seated duplicate group one (<code>A</code>, <code>B</code>, ...) before the composer runs.</dd>
   </dl>
 </section>
 

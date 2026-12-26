@@ -180,17 +180,16 @@ builder draws each label on the class-0 frame
 hosts pass the labels through `BattleHudFrame::intro_names`, and the builder
 drops them once any command surface past the round prompt is open.
 
-Two port differences: the engine does not hold the round prompt back for the
-span, so the prompt opens with the labels still up; and the engine's monster
-names carry no instance letter, so the port gives each member of a seated
-duplicate group one (`A`, `B`, ...) before the composer runs.
+One port difference: the engine's monster names carry no instance letter, so
+the port gives each member of a seated duplicate group one (`A`, `B`, ...)
+before the composer runs.
 
-The first difference stops at the round's hand-off. Retail's `0x0B` leaves
+Retail's `0x0B` leaves
 only on the pass its timer expires (`bgtz` at `0x801D0E58`), to `0x14` or -
 when `ctx[+0x290]` reads `1` - straight to the execute arm `0xFE`, and sweeps
 the text actors on that pass (`jal 0x800355F0` at `0x801D0E7C` /
 `0x801D0EB4`), so no prompt or action ever runs under the names. The port holds
-the first round start on the same span (`BattleState::battle_open_held`,
+the round prompt and the first round start on the same span (`BattleState::battle_open_held`,
 [the open's timeline](../battle-command-flow.md#the-opens-timeline)).
 
 <a id="the-battle-item-window-0x3c---packet-pinned"></a>

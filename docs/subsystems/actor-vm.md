@@ -212,7 +212,7 @@ at `0x801C5818` and PROT 0897 at `0x801CE818`, `0x9000` apart, and 0896's
 bytes from file offset `0x9000` on *are* 0897's. So for a 0896 file offset
 `X >= 0x9000` the printed VA `0x801C5818 + X` equals the field overlay's true
 VA. `FUN_801C6C78` itself sits at file offset `0x1460`, below that seam, in
-PROT 0896's own head at an unrecovered base
+PROT 0896's own head, whose link base is `0x801D4DF0`
 ([`static-overlays.toml`](../../crates/asset/data/static-overlays.toml)), so
 `0x801C6C78` is not a runtime VA. It also falls inside the window
 [`call-target-integrity.md`](../tooling/call-target-integrity.md#scope-the-overlay_0896-window-below-0x801ce818)

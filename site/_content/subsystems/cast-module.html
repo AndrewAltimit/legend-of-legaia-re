@@ -213,7 +213,7 @@
   <ul class="bullets">
     <li>the animation clip of the caster or the victim (<code>+0x1D9</code>, see <a href="#abi">tick ABI</a>);</li>
     <li>a progress value of the model or the scene, such as a distance travelled or a range check;</li>
-    <li>the settle loop, which waits until every live actor is playing the settle clip <code>8</code> (960 file <code>+0x0A40</code>);</li>
+    <li>the settle loop, which waits until every living party member is back on clip <code>0</code> and every fallen one is on clip <code>8</code> (960 file <code>+0x0A40</code>);</li>
     <li>a <strong>countdown</strong>, a word in the module&rsquo;s image.</li>
   </ul>
   <p id="how-a-countdown-drains">A countdown starts at a multiple of the speed scalar <code>*(0x1F80037D)</code> and is reduced on each pass by a multiple of the frame step <code>*(0x1F800393)</code>. The multiple is part of each arm&rsquo;s code, so two arms can count the same word down at different rates. The whole reduction is applied before the test, and any remainder carries over into the next arm. The frame step changes during a cast, so the length of an arm depends on the frame rate.</p>

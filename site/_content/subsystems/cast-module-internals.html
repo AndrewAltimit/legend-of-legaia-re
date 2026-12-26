@@ -396,7 +396,7 @@
   <ul class="bullets">
     <li>the caster&rsquo;s or victim&rsquo;s clip state (<code>+0x1D9</code> playing id, see <a href="#abi">staging</a>);</li>
     <li>progress halfwords of the model or the scene (a travel distance, a range poll);</li>
-    <li>the shared settle loop, which waits until no live actor plays anything but the settle id <code>8</code> (960 file <code>+0x0A40</code>);</li>
+    <li>the shared settle loop, which waits until every living party member is back on clip <code>0</code> and every fallen one is on clip <code>8</code> (960 file <code>+0x0A40</code>);</li>
     <li>a <strong>module countdown</strong>: one word in the module&rsquo;s own image, seeded as a multiple of the speed scalar <code>*(0x1F80037D)</code> and drained per pass by a multiple of the frame-delta byte <code>*(0x1F800393)</code>.</li>
   </ul>
   <h4 id="how-a-countdown-drains">Countdowns</h4>

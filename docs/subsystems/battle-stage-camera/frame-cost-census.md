@@ -253,7 +253,7 @@ hblanks, interrupts out unless named):
 | `LINKED_BACKDROP_WORK` | `42` | the stage's unlinked primitives, `17..55` over `.200` a link; the grid `-5` |
 | `EFFECT_PART_COST` | `2` a part | its tick `.74` (mean), a kind-4 build `3.0` |
 | `effect_pool_cost` | `1.6` a child | a draw `.31`, a step `.07` a sweep, `1.8` a retire |
-| `FLOOR_CLIP_WALK_MILLI` | `.16` a primitive | `.21..34` a primitive walked, `.127` through the dispatcher |
+| `FLOOR_CLIP_WALK_MILLI` | `.16` a primitive | `0.21..0.34` a primitive walked, `.127` through the dispatcher |
 | `SCANLINE_WASH_WORK` | `60` | not read: no library state stands under the wash |
 | `PARTY_GHOST_DRAW_COST` | `90` a ghost | `70` (Gala), `81` (Noa), `97` (Vahn); a monster's `32..75` |
 

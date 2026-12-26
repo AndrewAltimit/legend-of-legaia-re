@@ -451,7 +451,7 @@ between.
 
 A `--cd-trace` recording of Death Game (`battle_jou_puera_v3_death_game_mid_cast`) holds arms
 whose scene is the same polled and unpolled: the unpolled arms 4 to 8 cost `241`, the polled arms
-2, 3 and 9 leave `264..284` beside `305..334` polls a frame (the exits about `.08..16` hblanks a
+2, 3 and 9 leave `264..284` beside `305..334` polls a frame (the exits about `0.08..0.16` hblanks a
 poll), and they cost `3.13` to `3.43` times the unpolled `241`. On `3.2` Death Game's first passes
 price `803` and run step `4` as retail's do, where `2.78` prices `717` (step `3`), and the film
 reads `.965` against `.902` on `2.78`. Megaton Press goes the other way: the film

@@ -149,7 +149,7 @@
 
   <h3 id="effect-records">Effect records</h3>
   <span id="what-it-puts-on-screen"></span><span id="the-stagers-four-arms"></span>
-  <p>Four arms call <code>FUN_80021B04</code>, and the records they create call the module's stager <code>0x801F7FA8</code> through move-VM op <code>0x20</code>. In the port the director makes the arm calls (<code>nighto_direct</code>), and the stager calls are run by (<code>World::run_part_stager_calls</code>).</p>
+  <p>Four arms call <code>FUN_80021B04</code>, and the records they create call the module's stager <code>0x801F7FA8</code> through move-VM op <code>0x20</code>. In the port the director makes the arm calls (<code>nighto_direct</code>), and <code>World::run_part_stager_calls</code> runs the stager calls.</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Arm</th><th>Creates</th><th>Where</th><th>Its stager calls</th></tr></thead>

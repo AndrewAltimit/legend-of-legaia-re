@@ -1374,7 +1374,8 @@ Two functions carry the screen:
     `0x65` End (gated on the name's length via a `blez` check, so a name of
     blanks passes → state `2`).
     A nine-glyph name fills the record's 9-byte field and the append stores
-    its terminator at `+0x2B0`.
+    its terminator at `+0x2B0`, byte 0 of the summon stash's first slot, which the stash code
+    (`FUN_80042DBC`, `FUN_800432BC`) does not use.
   - `0x801F095C` / `0x801F09C0` / `0x801F097C` **confirm** - state `2` is one
     call that seats the hand on No, sets the shape word `DAT_8007BB94` to `4`
     and reads no pad; state `4` is the "Is this name okay?" Yes / No prompt.

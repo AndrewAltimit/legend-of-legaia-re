@@ -96,7 +96,7 @@ Both weapons are past every clip's part count (Jedo's clips have 22 parts over 2
 
 These three Ra-Seru modules also write to other seats. The port's writers are `World::apply_meta_writes`, `apply_terra_writes` and `apply_ozma_writes`, and each writer's documentation tables its stores: the monster row placed in front of the creature and put back, hidden and shown, and the creature's animation rate arm by arm.
 
-**Animation rate.** The rate stores that Meta, Terra, Ozma and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Applying them with the next pass's seat writes would land every store a pass late. Ozma's cursor would then read `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the random numbers behind it. On the recording's cursors the `0xA0` film reads `.9325` against `.9164` (arms 11..15 `.99` against `.73..97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`.
+**Animation rate.** The rate stores that Meta, Terra, Ozma and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Applying them with the next pass's seat writes would land every store a pass late. Ozma's cursor would then read `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the random numbers behind it. On the recording's cursors the `0xA0` film reads `.9325` against `.9164` (arms 11..15 `.99` against `0.73..0.97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`.
 
 **Row scale.** Meta's and Terra's placement of the row halves each living monster's node radius `+0x58` beside its half scale, and the restore arm doubles it back. This shrinks the row's ground shadows to a quarter ([the ground shadow](../renderer/battle-actor.md#the-ground-shadow)).
 
@@ -104,7 +104,7 @@ These three Ra-Seru modules also write to other seats. The port's writers are `W
 
 ### Meta
 
-Meta's closing arms keep the creature on its idle clip and raise it (`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames. The tail reads the pass word `0x801F8F1C` for its low bit and increments it once a pass (`0x801F83EC..0x801F8400`), so the puffs follow the pass count at any frame step. Counted in vsyncs at a fixed step of `4`, the puffs would drift off retail's on the step-`3` and step-`2` frames of arms `9..0xF`: the `0x9E` film reads `.951` that way and `.978` on the pass count (arms `0xA`, `0xE` and `0xF` `.98` against `.88..93`). Grade `disassembly` + `capture`.
+Meta's closing arms keep the creature on its idle clip and raise it (`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames. The tail reads the pass word `0x801F8F1C` for its low bit and increments it once a pass (`0x801F83EC..0x801F8400`), so the puffs follow the pass count at any frame step. Counted in vsyncs at a fixed step of `4`, the puffs would drift off retail's on the step-`3` and step-`2` frames of arms `9..0xF`: the `0x9E` film reads `.951` that way and `.978` on the pass count (arms `0xA`, `0xE` and `0xF` `.98` against `0.88..0.93`). Grade `disassembly` + `capture`.
 
 ### Terra
 

@@ -72,7 +72,7 @@ Che jumps at rate `4`, not the `2` that arm `0x0A` stores. The arm stores the ca
 
 The port commits a tick body's bump at once (`World::write_cast_actor_state`), ahead of the director's seat writes, so it applies the decay to a rate the director stores on a seat whose bump the same tick committed (`CastFxState::module_bump_commits`). Without that rule the jump would play at half pace (cursor `184`), with Che low and near the camera through the arc and the landing.
 
-With it, `nivora_duel_pre_megaton_press` (`--retail-steps --rand-track`) reads arm `0x0B` `.95` against `.78`, `0x0C` / `0x0D` `.90` / `.92` against `.92` / `.93`, and `0x0E..0x11` `.83..93` against `.70..87`. Of the other enemy films only Koru's Thunder Needle meets the case, and its film does not change. Arms 9 and `0x0A`, the rock rings, read `.98` / `.99` under `--rand-track` and `.71` without it, so the difference left on the other seats is the `rand()` stream.
+With it, `nivora_duel_pre_megaton_press` (`--retail-steps --rand-track`) reads arm `0x0B` `.95` against `.78`, `0x0C` / `0x0D` `.90` / `.92` against `.92` / `.93`, and `0x0E..0x11` `0.83..0.93` against `0.70..0.87`. Of the other enemy films only Koru's Thunder Needle meets the case, and its film does not change. Arms 9 and `0x0A`, the rock rings, read `.98` / `.99` under `--rand-track` and `.71` without it, so the difference left on the other seats is the `rand()` stream.
 
 <a id="prot-0958-blazing-slash"></a>
 
@@ -116,7 +116,7 @@ The flames under the caster come from the module's stager (`FUN_801F8D30`, `blaz
 - `0x801F8EB8` calls arm 0 thirty-one times, eleven vsyncs apart. Each call creates the cone pair `0x801F8ED4` / `0x801F8F30`, which rises and dies inside `38` vsyncs, so four pairs are present at staggered levels through arms 1..4.
 - `0x801F9164` calls arm 2 once (five flame rows and the ring `0x801F9188`) and then arm 1 thirty-one times (the ring alone).
 
-A retail `--retail-parts` film holds the staggered pairs. On `--retail-steps --rand-track` arms 1..4 read `.976..990` against `.765..857` with everything created at once, arm 6 `.965` against `.836` and arm 22 `.862` against `.623`. The stager differential creates what retail creates on every arm.
+A retail `--retail-parts` film holds the staggered pairs. On `--retail-steps --rand-track` arms 1..4 read `0.976..0.990` against `0.765..0.857` with everything created at once, arm 6 `.965` against `.836` and arm 22 `.862` against `.623`. The stager differential creates what retail creates on every arm.
 
 ### Hits
 
@@ -149,7 +149,7 @@ These arms read `.967` / `.948` on `--retail-steps --rand-track` (the film `.972
 
 The square starts small, its anchor rises `3/2` of the timer a frame, and the near arm decides where the second and third draws go. With that arm ported ([the numeral renderer](../battle-action-helpers.md#fun_801df6b8---damage-number-popup-renderer)) the engine's numeral for that hit is on the near square too (view Z `1137`), and with that change alone the film's arms 13 and 14 read `.43` / `.41`, so most of the difference is the scene and not the number.
 
-The recording also gives the numeral's clock. Every hit's first draw is at timer `0x10 * step` (`64` on step `4`, `48` on step `3`) and the next one a battle frame later, so the timer steps once a frame, in the draw. Aged a vsync at a time from `1`, the numeral would draw `0x50` on the push and run up to a battle frame ahead; on the frame clock arms `0x0A..0x10` gain `.003..005`.
+The recording also gives the numeral's clock. Every hit's first draw is at timer `0x10 * step` (`64` on step `4`, `48` on step `3`) and the next one a battle frame later, so the timer steps once a frame, in the draw. Aged a vsync at a time from `1`, the numeral would draw `0x50` on the push and run up to a battle frame ahead; on the frame clock arms `0x0A..0x10` gain `0.003..0.005`.
 
 <a id="prot-0960-plasma-strike"></a>
 

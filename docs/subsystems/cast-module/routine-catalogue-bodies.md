@@ -97,7 +97,7 @@ The fold applies the hit of every chain body, and the descriptor only records it
 ### Bodies that need more than a descriptor
 
 - **PROT 0964** branches three ways inside one body. Its three ids run the same code, and nothing in it reads `+0x1DF`. Arm 1 picks one of three six-arm variants (phases `2..`, `0x32..`, `0x64..`) from `0x801C8FE4`, which holds the roll the module's own `0xAF` Element Change body last accepted.
-- **PROT 0956 `0x75`** takes the victim's turn. After its hit it sets `+0x16E |= 0x400` on a live victim and runs the turn-steal sequence (`0x801F6FC4..0x801F70A8`). The record immunity bits (`+0x6BC & 0x18000000`) that spare a victim are not visible to the port.
+- **PROT 0956 `0x75`** takes the victim's turn. After its hit it sets `+0x16E |= 0x400` on a live victim and runs the turn-steal sequence (`0x801F6FC4..0x801F70A8`). The record immunity bits (`+0x6BC & 0x18000000`) spare a victim, and the port applies them (`numb_guard`).
 - **PROT 0919** heals. It writes `+0x14C` directly, with no wrapper.
 - **PROT 0961** has the rules below.
 

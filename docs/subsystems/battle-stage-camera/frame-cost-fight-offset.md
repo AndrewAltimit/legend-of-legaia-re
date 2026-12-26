@@ -113,7 +113,7 @@ The step law holds step `2` while any of the last sixteen entries reaches `0xF1`
 The grid and the shadows priced at their own cycles do not close it.
 The line's grid term (`74` and `.29` a cell) runs over the walk's `68` and `.18`, and its shadow price (`10.5` hblanks a body) over the ring build's `3.6`, but the fit pays those excesses back through its intercept.
 Held at their own cycles on the `--retail-steps` strike, arts and enemy films, a refit puts `21..26` hblanks back into the intercept and `4..5` a drawn body, which leaves the sparse frame `2..4` hblanks dearer, not cheaper.
-Each set held out of that refit reads the step no better than the line (strike `.974..981` against `.978`, arts `.984..989` against `.986`, enemy `.995..996` against `.996`), so the line stands.
+Each set held out of that refit reads the step no better than the line (strike `0.974..0.981` against `.978`, arts `0.984..0.989` against `.986`, enemy `0.995..0.996` against `.996`), so the line stands.
 What the sparse frames lack is HUD: the template tick links `25` packets there against the `76` the intercept holds (`frame_clock::HUD_PACKETS_NO_SURFACE`), some `6` hblanks at `266` cycles a packet. That term is the opt-in `LEGAIA_BATTLE_LEAF_HUD`.
 Over the whole of state `0x36` the per-path term runs `247` passes, the line `248` and retail `265`.
 Grade `capture`.

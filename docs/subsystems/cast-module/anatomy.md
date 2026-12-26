@@ -307,8 +307,8 @@ An arm holds on one of:
   [staging](#tick-abi-caster-victim-staging));
 - progress halfwords of the model or the scene (a travel distance, a range
   poll);
-- the shared settle loop, which waits until no live actor plays anything but
-  the settle id `8` (960 file `+0x0A40`);
+- the shared settle loop, which waits until every living party member is back
+  on clip `0` and every fallen one is on clip `8` (960 file `+0x0A40`);
 - a **module countdown**: one word in the module's own image, seeded as a
   multiple of the speed scalar `*(0x1F80037D)` and drained per pass by a
   multiple of the frame-delta byte `*(0x1F800393)`.
