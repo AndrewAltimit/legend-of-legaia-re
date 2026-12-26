@@ -164,9 +164,9 @@ The region's monsters, formations, encounter tables and mini-boss are
 | Verdant Colossus | 4F | Berserker (Lv3) | 32 "Apostles of the Mist" | the Colossus and a Moss Grude |
 | Iron Regent | 6F | Jette | 31 "Cort's War" | the Regent and two Brass Sentinels |
 | Azure Seraph | 7F | Lapis | 29 "The Cold Koru" | the Seraph alone |
-| Hollow Sovereign | 8F | Dohati, then Songi | 61 "Apocalypse" | wave 1: the Sovereign and two Throne Heralds; wave 2: the Sovereign Unbound |
+| Hollow Sovereign | 8F | Dohati, then Songi | 61 "Apocalypse" | wave 1: the Sovereign and a Throne Herald; wave 2: the Sovereign Unbound |
 | Echo of the Throne | 8F | Songi | 73 (Wild Arms battle) | repeatable rematch: the Unbound and a herald, two more heralds refilling |
-| The First Breath | 1F, past 99 | Rogue | 61 "Apocalypse" | the Breath alone, calling two heralds at 70% and two more at 40% |
+| The First Breath | 1F, past 99 | Rogue | 61 "Apocalypse" | the Breath alone, calling a herald at 70% and another at 40% |
 | Thornwood Queen | the Isles | Queen Bee | 28 "Attack!" | the Queen and two Ruin Wasps |
 
 All but the Echo are `once = true`: their gold and item rewards pay out on
@@ -203,7 +203,7 @@ disc's:
 | Azure Seraph | Below half turns to thunder, calls two Fallen Lanterns (the drowned choir) and telegraphs Water Hazard; from round 14 the sky opens: Thunder Storm and triple swings. |
 | Hollow Sovereign | Three phases: at two thirds it calls a herald, at one third it is unmade and telegraphs Grand Beam. A last stand, and an enrage at round 20. |
 | Sovereign Unbound | Chaos Flare from the start; below half a telegraphed Thunder Burst. A last stand of its own. |
-| The First Breath | Fire, then wind (70%: double swings at the weakest, Chaos Flare, two heralds), then thunder (40%: heals 10%, two more heralds, a telegraphed Grand Beam with the chime). A last stand, and an enrage at round 22. |
+| The First Breath | Casts only. Fire (Rolling Flare, Fire Breath), then wind (70%: Windhash at the weakest, Chaos Flare, a herald), then thunder (40%: heals 10%, another herald, Thunder Break and a telegraphed Grand Beam with the chime). A last stand, and an enrage at round 26. |
 
 Their banner lines are the `warden_*`, `colossus_*`, `regent_*`, `seraph_*`,
 `sovereign_*`, `unbound_*` and `breath_*` lines in `dialog.toml`.
@@ -363,19 +363,24 @@ tracker. At Normal, at the level each area is first met:
 | 6F | `storm_engine` | 70 | 4.9 | 7.4 | 286 | 2.5 |
 | 6F | Iron Regent | 75 | 11.8 | 4.3 | 1,314 | 1.3 |
 | 7F | `prism_storm` | 80 | 3.9 | 7.6 | 461 | 3.0 |
-| 7F | Azure Seraph | 85 | 11.1 | 6.0 | 1,874 | 1.9 |
-| 8F | `herald_watch` | 90 | 4.5 | 7.2 | 470 | 2.9 |
-| 8F | Hollow Sovereign | 90 | 14.7 | 3.5 | 1,514 | 1.0 |
-| 8F | Echo of the Throne | 95 | 10.2 | 6.5 | 734 | 1.6 |
-| 8F | Echo Storm (x1.5) | 99 | 14.4 | 3.5 | 1,411 | - |
-| 1F | The First Breath | 99 | 15.3 | 4.7 | 2,620 | - |
+| 7F | Azure Seraph | 85 | 10.3 | 7.0 | 1,602 | 1.9 |
+| 8F | `herald_watch` | 90 | 4.0 | 11.8 | 329 | 2.9 |
+| 8F | Hollow Sovereign | 90 | 10.3 | 6.8 | 1,215 | 1.1 |
+| 8F | Echo of the Throne | 95 | 8.2 | 6.3 | 1,456 | 1.6 |
+| 8F | Echo Storm (x1.5) | 99 | 11.5 | 3.1 | 2,927 | - |
+| 1F | The First Breath | 99 | 10.6 | 5.2 | 1,288 | - |
 
 Field fights last three to five rounds and move the bar every three to six
 of them; a keeper or gauntlet is worth a level or more. Hard (enemy stats
-x1.35, attacks x1.25) stretches the keepers to 12-20 rounds; Nightmare
-(x1.8, x1.5) to 16-23, with the party lasting about one round unhealed
+x1.35, attacks x1.25) stretches the keepers to 10-16 rounds; Nightmare
+(x1.8, x1.5) to 12-20, with the party lasting about one round unhealed
 against the superbosses - winnable with Spirit and healing, and no single
 blow at any preset lands for a full-HP member's whole HP.
+
+The disc test `a_geared_party_that_heals_beats_every_keeper`
+(`crates/engine-session/tests/expansion_sample_main_line_disc.rs`) fights the
+keepers in the engine itself: a party in full gear that only attacks, with one
+heal a round, beats each at the level its quest asks for.
 
 **Rewards on the way.** Level 55 brings the tower's arts and a Power and
 Guardian Water, 80 the Knell finishers, 99 the Warden's last request and

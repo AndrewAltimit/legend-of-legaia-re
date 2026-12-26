@@ -31,6 +31,7 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
+use legaia_actor_formats::monster_archive;
 use legaia_engine_cheats::cheats::{PlayerCheat, WorldCheats};
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::expansion_map::tile_centre_world;
@@ -39,6 +40,7 @@ use legaia_engine_session::session::{BootConfig, FieldLiveOpts};
 use legaia_engine_system::input::PadButton;
 use legaia_expansion_format::ExpansionPack;
 use legaia_expansion_format::map::{ExitTarget, MapDef, MapEvent, TileRect};
+use legaia_expansion_format::refs::DiscRef;
 
 /// Ticks one step may take to hand the field back.
 const SETTLE_TICKS: u32 = 120_000;
@@ -998,4 +1000,187 @@ fn a_party_the_thornwood_queen_beats_wakes_by_the_hermits_fire() {
     assert_eq!((hms.hp_cur, hms.mp_cur), (hms.hp_max, hms.mp_max));
     assert!(w.expansion.battle.cleared_bosses.is_empty());
     assert!(!w.system_flag_test(0), "the loss latch is spent");
+}
+
+/// Dress the first three members in the best armament each may wear, from the
+/// disc's own equipment table.
+fn wear_the_best(run: &mut Run) {
+    use legaia_game_tables::equip_stats::EquipSlot as Cat;
+    let w = &mut run.s.host.world;
+    let table = w.tables.equip_stats.clone().expect("the equipment table");
+    for slot in 0..3u8 {
+        let mut eq = w.party.roster.members[usize::from(slot)].equipment();
+        for (cat, byte) in [
+            (Cat::Body, 0),
+            (Cat::Head, 1),
+            (Cat::Weapon, legaia_game_tables::ra_seru::weapon_byte(slot)),
+            (Cat::Footwear, 4),
+        ] {
+            let best = (1u8..=255)
+                .filter(|&id| table.is_equipment(id) && !table.is_ra_seru_stage(id))
+                .filter_map(|id| table.bonus(id).map(|b| (id, b)))
+                .filter(|(_, b)| b.slot() == cat && b.equips_party_slot(slot))
+                .max_by_key(|(_, b)| {
+                    u32::from(b.attack()) + u32::from(b.def_up()) + u32::from(b.def_down())
+                });
+            if let Some((id, _)) = best {
+                eq.slots[byte] = id;
+            }
+        }
+        w.party.roster.members[usize::from(slot)].set_equipment(eq);
+    }
+    w.seed_party_battle_stats();
+}
+
+/// Fight `boss` with a level `level` party in full gear, on the menu's
+/// automatic attacks. Once a round the member worst off is healed to full, or
+/// raised, when under 45% HP. Returns whether the party won, and the rounds.
+fn fight(run: &mut Run, map: &str, boss: &str, level: u8) -> (bool, u32) {
+    let opts = FieldLiveOpts {
+        live_loop: true,
+        player_battle: true,
+        battle_bgm: None,
+    };
+    assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
+    run.s.host.world.abandon_opening_chain();
+    run.s
+        .enter_field_live("town01", &opts)
+        .expect("enter Rim Elm");
+    let table = run.s.host.world.tables.starting_party.clone().unwrap();
+    run.s.host.world.seed_picker_party(&table, None);
+    run.level(level);
+    wear_the_best(run);
+    run.s.host.enter_expansion_map(map, "").expect("enter");
+    let press = |i: u32| {
+        if i.is_multiple_of(6) {
+            PadButton::Cross.mask()
+        } else {
+            0
+        }
+    };
+    for i in 0..1500 {
+        run.tick(press(i));
+    }
+    run.s.host.world.apply_cheat(&PlayerCheat::Restore, None);
+    let _ = run.s.host.world.start_expansion_boss(boss);
+    let (mut seen, mut rounds, mut at, mut still) = (false, 0u32, String::new(), 0u32);
+    for t in 0..120_000 {
+        let w = &mut run.s.host.world;
+        if w.mode == SceneMode::Battle {
+            seen = true;
+            let round = u32::from(w.expansion.battle.boss_round);
+            if round != rounds {
+                rounds = round;
+                let worst = w.actors[..3]
+                    .iter_mut()
+                    .map(|a| &mut a.battle)
+                    .min_by_key(|b| u32::from(b.hp) * 100 / u32::from(b.max_hp.max(1)))
+                    .unwrap();
+                if u32::from(worst.hp) * 100 < u32::from(worst.max_hp) * 45 {
+                    worst.hp = worst.max_hp;
+                }
+            }
+        } else if seen {
+            return (true, rounds);
+        }
+        // A member whose Attack is sealed picks something else.
+        let phase = w.battle.command.as_ref().map(|c| format!("{:?}", c.phase));
+        let here = format!("{}{phase:?}", w.battle_ctx.active_actor);
+        let commands = w.battle_ctx.action_state == 0x5A;
+        still = if commands && here == at { still + 1 } else { 0 };
+        at = here;
+        const OTHERS: [PadButton; 5] = [
+            PadButton::Down,
+            PadButton::Left,
+            PadButton::Circle,
+            PadButton::Up,
+            PadButton::Right,
+        ];
+        let pad = if still > 90 && t % 12 == 0 {
+            OTHERS[(t / 12 % 5) as usize].mask()
+        } else {
+            press(t)
+        };
+        w.set_pad(pad);
+        run.s.tick().expect("tick");
+        let w = &run.s.host.world;
+        if w.game_over || w.game_over_hold {
+            return (false, rounds);
+        }
+    }
+    panic!("{boss}: the fight never ended ({rounds} rounds)");
+}
+
+/// Every keeper can be beaten at the level its quest asks for by a party in
+/// full gear that only attacks and heals, and none falls in a few rounds.
+#[test]
+fn a_geared_party_that_heals_beats_every_keeper() {
+    let mut failures = Vec::new();
+    for (map, boss, level) in [
+        ("isles_thornwood", "isles_hive_queen", 35),
+        ("genesis_2f", "cinder_warden", 50),
+        ("genesis_4f", "verdant_colossus", 62),
+        ("genesis_6f", "iron_regent", 72),
+        ("genesis_7f", "azure_seraph", 82),
+        ("genesis_8f", "hollow_sovereign", 92),
+        ("genesis_8f", "throne_echo", 97),
+        ("genesis_1f", "first_breath", 99),
+    ] {
+        let Some(mut run) = Run::open() else {
+            return;
+        };
+        let (won, rounds) = fight(&mut run, map, boss, level);
+        eprintln!("{boss} at level {level}: won {won} in {rounds} rounds");
+        if !won || rounds < 8 {
+            failures.push(format!("{boss}: won {won} in {rounds} rounds"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Every attack a pack boss script names lands: the clip of a few retail
+/// bosses that only cast carries no hit inside its own length.
+#[test]
+fn every_scripted_attack_has_a_hit() {
+    let Some(mut run) = Run::open() else {
+        return;
+    };
+    // A scene fills the monster catalog the scripts index into.
+    run.s
+        .enter_field_live("town01", &Run::opts())
+        .expect("enter Rim Elm");
+    let path = ["extracted", "../extracted", "../../extracted"]
+        .iter()
+        .map(|d| std::path::Path::new(d).join("PROT/0867_battle_data.BIN"))
+        .find(|p| p.exists());
+    let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) else {
+        eprintln!("[skip] the monster archive is not extracted");
+        return;
+    };
+    let mut dead = Vec::new();
+    for (key, monster) in &run.pack.battle.monsters {
+        let (DiscRef::Monster { id }, Some(script)) = (&monster.base, &monster.script) else {
+            continue;
+        };
+        let catalog = &run.s.host.world.tables.monster_catalog;
+        let entries = &catalog.get(*id).expect("a catalog entry").action_entries;
+        let clips = monster_archive::animations_by_entry(&bytes, *id)
+            .expect("the archive reads")
+            .expect("the monster has a block");
+        for phase in script.phases.iter().chain(&script.enrage) {
+            for n in phase.moves.iter().filter_map(|m| m.attack) {
+                let clip = entries
+                    .get(usize::from(n))
+                    .and_then(|&e| clips.get(usize::from(e))?.as_ref());
+                let first = clip.and_then(|c| c.entry_event_frames()).map(|f| f[0]);
+                let frames = clip.map_or(0, |c| c.frame_count);
+                if !first.is_some_and(|f| f != 0 && usize::from(f) <= frames) {
+                    dead.push(format!(
+                        "{key} attack {n}: hit {first:?} of {frames} frames"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(dead.is_empty(), "{dead:#?}");
 }

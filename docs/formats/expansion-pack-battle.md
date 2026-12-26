@@ -35,10 +35,16 @@ A pack monster is always **derived** from a retail one. It keeps the base monste
 | `attack`, `defence`, `agility`, `speed`, `intelligence` | The record stats ATK, UDF + LDF, AGL, SPD, INT. |
 | `drop`, `steal` | The victory drop and the Evil God Icon steal, item and percent. The item is a retail id or a pack item ([items](expansion-pack-items.md#battle-aliases)). |
 | `element` | Element id `0..=7` (`7` neutral). |
-| `spells` | Spell ids the monster AI may cast, at most three; replaces the base's. |
+| `spells` | Spell ids the monster AI may cast, at most three; replaces the base's. `[]` takes them away. |
 | `script` | The monster's own battle AI in place of the base's retail picks ([boss scripts](#boss-scripts)). |
 
 The battle stats are **record** values, not what the fight installs. The battle loader boosts the record by the fight's class exactly as it does a retail one: a scripted fight installs ATK `x5/4`, both defences `x2` and INT `x9/8`, a random encounter defences `x7/4` and INT `x5/4` (`MonsterDef::installed_stats`, [`battle.md`](../subsystems/battle.md)). Record stats clamp to `0x3FFF` so the scripted doubling cannot wrap 16 bits.
+
+A monster without a script swings until its action gauge is spent: `agility` (which no fight class boosts) divided by what its base's swings cost, `16` to `60` each for most monsters. Bases met late in the game carry gauges of `120` and up, which is three to seven swings a turn. That is several times what the same attack does on a base with a small gauge, so set `agility` along with `attack`. About `1.8` times the average cost gives one or two swings.
+
+Many bases also bring a spell of their own, sometimes a heal. Heal (`0x2E`) and Hyper Heal (`0x2F`) restore 200 and 800 HP, but the retail rule compares signed 16-bit numbers: on a monster with more than 32,767 HP missing they restore the whole bar. Give the companions of such a boss `spells = []` or a list of their own.
+
+A scripted `attack` needs a clip that hits. A few retail bosses only cast, and the hit frame of their one attack clip lies past its end, so that attack never lands: base 168 is one. Give such a base spells only.
 
 <a id="pack-monsters-fight-under-their-base-monsters-id"></a>
 
