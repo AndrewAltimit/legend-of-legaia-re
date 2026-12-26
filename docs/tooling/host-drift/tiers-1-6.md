@@ -138,9 +138,9 @@ There are three kinds of check:
 `pattern_same` only requires that the two sites agree, so it keeps working when the correct set
 changes.
 
-A row may carry `blocked_on`, for a known divergence that is being fixed elsewhere. Such a row
-reports without failing while the sites differ, and fails once they agree, so that the marker is
-removed.
+A row may have `blocked_on`, for a known divergence that is being fixed elsewhere. Such
+a row reports without failing while the sites differ, and fails once they agree, so that
+the marker is removed.
 
 The tier shows that the two sites mention, or omit, the same functions. It does not show that the
 arguments are equal, that the calls run in the same order, or that either site is reached at
@@ -155,9 +155,9 @@ runtime.
 | live-loop arming | `symbols_all` on the shared `World::arm_live_loop`. |
 | pause-menu press | `symbols_all` on `press_field_menu` at every host's press site. |
 | pause-menu open with no press | `symbols_all` on `open_field_menu` (the title's Continue / Options rows). |
-| pause-menu edge | `symbols_all` on `BootSession::pause_menu_edge` across the window's `tick_boot_ui` and the page's `play_menu_input`: the menu's edge word with the cursor auto-repeat folded in. |
+| pause-menu edge | `symbols_all` on `BootSession::pause_menu_edge` across the window's `tick_boot_ui` and the page's `play_menu_input`: the menu's edge word, including the cursor auto-repeat. |
 | party wipe | `symbols_all` on `GameOverOutcome::ReturnToTitle` across the two routing sites. |
-| title card | `symbols_all` on `FrontEndStep` + `AttractStart` + `AttractEnded` + `Picked` across the native boot UI and the page's `boot_title_step`: the session's front end steps the title, the host acts on the step. |
+| title card | `symbols_all` on `FrontEndStep` + `AttractStart` + `AttractEnded` + `Picked` across the native boot UI and the page's `boot_title_step`: the session's front end steps the title, and the host acts on the step. |
 | logos to title | `symbols_all` on `FrontEndStep` + `TitleOpened` across the native boot UI and the page's `boot_logos_step`: both take the seat's `boot_handoff` through the front end. |
 | title Continue | `symbols_all` on `ContinueScreen` (the open) and on `ContinueStep` + `blip` + `Loaded` + `BackedOut` (the frame) across the native boot UI and the page's `open_boot_continue` / `boot_continue_step`. |
 | dev-menu tick | `symbols_all` on `retail_packed` + `commit_equip_row` + the records-page toggle. |
@@ -166,7 +166,7 @@ runtime.
 | walk-ground render surface | `symbols_all` on `field_ground::render_positions` (the sink) and `render_indices` (the winding) across the native mesh builder and the play page's ground exports. |
 | CD-XA staging | `symbols_all` on `xa_banks::install_shout_file` / `install_clip_file` across the native boot's two bank readers and the play page's `play_xa_install`. |
 | placed-object live model | `symbols_all` on `field_env::live_placed_model` + `object_draw_turn_matrices` + `object_draw_displacements` across the native redraw and the play page's `field_placement_live_models`. |
-| light-source rows | `symbols_all` on `field_lit_mesh` + `field_light` across the native `rebuild_field_lit_meshes` and the play page's `field_mesh_posed_lit`; `symbols_same` on `scene_color_grade` / `frame_grade` across the two mesh builds, so neither keys its lit rows on the grade. |
+| light-source rows | `symbols_all` on `field_lit_mesh` + `field_light` across the native `rebuild_field_lit_meshes` and the play page's `field_mesh_posed_lit`; `symbols_same` on `scene_color_grade` / `frame_grade` across the two mesh builds, so neither makes its lit rows depend on the grade. |
 | visible-tile crop | `symbols_all` on `field_view_window::field_view_cells` + `framing_is_retail` (whether a frame crops), `terrain_draw_visible` (the terrain list) and `field_ground::crop_indices` (the ground) across the native redraw / ground re-upload and the play page's crop exports. |
 | dance-hall placement composition | `symbols_all` on `EnvDraw::place_point` across the native venue upload (`build_dance_venue_gpu`) and the browser bake (`DanceEnv::append_draw`). |
 | Muscle Dome surface cadence | `symbols_all` on `MuscleDomeSurface::frame_at` + `sim_ticks` across the native `refresh_muscle_dome_gpu` and the play page's `play_mg_muscle_scene_frame`. |
@@ -192,8 +192,9 @@ A test written in the host is easily wrong: the port splits retail's one locomot
 
 #### Party wipe
 
-The row pairs the routing sites and not the draw sites, because retail's wipe has a single exit; a
-host that offered the player a choice here would be adding a destination.
+The row pairs the routing sites and not the draw sites, because retail's wipe has a
+single exit. A host that offered the player a choice here would add a destination that
+retail does not have.
 
 #### Play clock
 

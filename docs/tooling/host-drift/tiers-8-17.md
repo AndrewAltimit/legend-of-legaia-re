@@ -214,9 +214,9 @@ because they would otherwise make up two thirds of every row. A divergent engine
 
 ### The ratchet
 
-A `[[frame_content]]` row holds the `native_only` / `web_only` lists that it was written for. When
-the difference changes, the row fails and has to be reviewed. Its reason says where the other host
-does the same work.
+A `[[frame_content]]` row lists the `native_only` / `web_only` functions that it was
+written for. When the difference changes, the row fails and has to be reviewed. Its
+reason says where the other host does the same work.
 
 <a id="a-boot-install-only-one-host-ran"></a>
 
