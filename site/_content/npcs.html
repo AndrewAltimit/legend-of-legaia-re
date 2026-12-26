@@ -206,7 +206,7 @@ canvas.npc-canvas:active { cursor: grabbing; }
 </div>
 
 <div class="hint">
-  Load a disc, choose a location, then click a card. Each card is labelled with the first line the character says, because most characters have no name in the game. The model panel turns the model, plays its idle clip and downloads it as a textured <code>.glb</code>. The <em>Conversation</em> panel shows all of the character's lines: those for each stage of the story, the choices you can pick and where they lead, and what happens when you talk again.
+  Load a disc, choose a location, then click a card. Each card shows the first line the character says, because most characters have no name in the game. The model panel turns the model, plays its idle clip and downloads it as a textured <code>.glb</code>. The <em>Conversation</em> panel shows all of the character's lines: those for each stage of the story, the choices you can pick and where they lead, and what happens when you talk again.
 </div>
 
 <section class="doc-section">
@@ -285,12 +285,12 @@ canvas.npc-canvas:active { cursor: grabbing; }
     <p>The models are drawn with the colours on the disc and no light source, as on the console. All NPCs in a scene share one row of palettes in video memory, which is why several people in one town can look like recolours of each other.</p>
 
     <h3>How a conversation is stored</h3>
-    <p>A character's text is inside its script, and the script chooses which part to show. It tests story flags, so the same person says something new after each chapter's events. It checks your gold, items or position, and it opens menus such as <em>Yes / No</em> whose options lead to different replies. The Conversation panel shows every path:</p>
+    <p>A character's text is inside its script, and the script chooses which part to show. It tests story flags, so the same person can say something new as the story moves on. It can also check your gold, items or position, and open menus such as <em>Yes / No</em> whose options lead to different replies. The Conversation panel shows every path:</p>
     <ul class="bullets">
       <li>A page is the text in one dialogue box before you press a button.</li>
       <li><em>If</em>, <em>Else if</em> and <em>Otherwise</em> are the script's tests, named after what they read: a story flag, the party's gold, an item or an area of tiles. Story flags have no names on the disc, so they appear as numbers.</li>
       <li><em>Choose</em> lists a menu's options and the reply to each.</li>
-      <li><em>Talk again</em> is what happens the next time you talk. After some pages the conversation stops and the script waits at that point, so the next talk continues from there. It often starts again from the top, and sometimes gives a follow-up line.</li>
+      <li><em>Talk again</em> is what happens the next time you talk. After some pages the conversation stops and the script waits at that point, so the next talk continues from there. Often the conversation starts again from the top, and sometimes the character gives a follow-up line.</li>
       <li>A <em>&#8618;</em> link means that the path joins one already shown. Click it to go there.</li>
       <li>Lines marked <em>&#9656;</em> are actions: giving you an item, taking gold, starting a battle, opening a shop or setting a story flag. An <em>Event</em> is a scene that the conversation starts, with its own lines.</li>
     </ul>
@@ -598,13 +598,13 @@ canvas.npc-canvas:active { cursor: grabbing; }
       /* The panel stays up so the stage keeps its two columns. */
       convoMeta.textContent = '';
       convoCtl.hidden = true;
-      convoTree.innerHTML = '<p class="npc-convo-empty">Nothing to say - talking to this actor runs no dialogue.</p>';
+      convoTree.innerHTML = '<p class="npc-convo-empty">This character has nothing to say.</p>';
       return;
     }
     const ctx = { byId: indexNodes(tree.nodes, new Map()), rootId: tree.nodes[0].id, inEvent: false };
     openDepth = tree.page_count > LONG_PAGES ? OPEN_DEPTH_LONG : OPEN_DEPTH;
-    convoMeta.textContent = `${tree.page_count} page${tree.page_count === 1 ? '' : 's'} of text across every story state` +
-      (tree.via_proxy ? ` · this actor hands its talk to placement ${tree.record}` : '');
+    convoMeta.textContent = `${tree.page_count} page${tree.page_count === 1 ? '' : 's'} of text over the whole story` +
+      (tree.via_proxy ? ` · this character uses the conversation of placement ${tree.record}` : '');
     convoTree.innerHTML = renderNodes(tree.nodes, ctx, 0);
     convoCtl.hidden = !convoTree.querySelector('details');
   }
@@ -684,8 +684,8 @@ canvas.npc-canvas:active { cursor: grabbing; }
     if (posed) {
       const frameCount = r.frameCount;
       anmNote.textContent = frameCount > 1
-        ? `${frameCount} frames, ${r.boneCount} moving parts - the actor's real in-game clip.`
-        : 'A single-frame clip: this actor only ever holds its rest pose.';
+        ? `${frameCount} frames, ${r.boneCount} moving parts - the character's own animation from the game.`
+        : 'The clip has one frame, so this character never moves.';
       meshView.setPlaying(frameCount > 1);
       playBtn.textContent = frameCount > 1 ? '⏸ pause' : '▶ play';
       playBtn.disabled = frameCount < 2;
@@ -693,8 +693,8 @@ canvas.npc-canvas:active { cursor: grabbing; }
     if (!posed) {
       playBtn.disabled = true;
       anmNote.textContent = n.nobj > 1
-        ? `This actor's clip could not be read, so its ${n.nobj} parts sit unposed at their own origins.`
-        : 'This actor is a single piece and needs no pose - it has no clip.';
+        ? `This character's clip could not be read, so its ${n.nobj} parts are not in their proper places.`
+        : 'This character is a single piece and has no clip.';
     }
 
     setName(n);
@@ -703,7 +703,7 @@ canvas.npc-canvas:active { cursor: grabbing; }
       `<dt>Model</dt><dd><b>${n.model}</b> in the scene's mesh pool · <b>${n.nobj}</b> part${n.nobj === 1 ? '' : 's'}</dd>` +
       `<dt>Clip</dt><dd>${n.anim > 0 ? `animation clip <b>${n.anim - 1}</b>` : 'no animation clip'}</dd>` +
       `<dt>Stands</dt><dd>${n.conditional
-        ? 'off-map until the story places it - a <b>story-gated</b> spawn'
+        ? 'off the map until the story brings it in (<b>story-gated</b>)'
         : `at ${tile}`}</dd>` +
       (n.kind === 'door' ? `<dt>Warps</dt><dd>to map <b>${n.target_map}</b></dd>` : '') +
       '</dl>';
@@ -760,7 +760,7 @@ canvas.npc-canvas:active { cursor: grabbing; }
       notes.push(`${catalog.special_count} party / save-point actor${catalog.special_count > 1 ? 's' : ''} shown on the <a href="characters.html">characters page</a>`);
     }
     if (catalog.unposable_count) {
-      notes.push(`${catalog.unposable_count} story actor${catalog.unposable_count > 1 ? 's' : ''} this location ships no animation for, so they can't be assembled`);
+      notes.push(`${catalog.unposable_count} story actor${catalog.unposable_count > 1 ? 's' : ''} with no animation in this location, so they cannot be shown`);
     }
     const n = catalog.npcs.length;
     sceneStat.innerHTML = `<b>${n}</b> actor${n === 1 ? '' : 's'} in <code>${label}</code>`

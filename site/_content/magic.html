@@ -107,21 +107,21 @@ body.magic-live .magic-status-idle { display: none; }
       <span><span class="stage-toggle-label">View</span>
       <span class="stage-toggle" id="magic-stage-toggle" role="group" aria-label="View: full battle or model only">
         <button type="button" data-view="scene" title="The whole cast in a battle, run by the game engine">Full battle</button>
-        <button type="button" data-view="mesh" title="The creature's model and its own keyframes, on its own">Model only</button>
+        <button type="button" data-view="mesh" title="Only the creature's model and its animation">Model only</button>
       </span></span>
-      <label class="magic-fit-label" data-stage-view="mesh" title="Off: frame the summon's own body and follow it, so the creature fills the canvas - a part thrown far from the body (Meta's sword) may sit outside the frame. On: fit the whole cast, so everything stays visible at the cost of drawing the body small, because these casts travel a long way.">
+      <label class="magic-fit-label" data-stage-view="mesh" title="Off: the camera follows the creature's body, so that it fills the picture. A part thrown far from the body, such as Meta's sword, may be outside the picture. On: the whole cast stays in view, but the creature is small, because these casts cover a long distance.">
         <input type="checkbox" id="magic-fit-toggle"> frame the whole cast
       </label>
-      <label class="magic-fit-label" data-stage-view="mesh" title="On: blend between keyframes on every display frame (an enhancement). Off: retail stepping - the game's own cursor, moved once a battle frame and blended only to its 1/16-keyframe step.">
+      <label class="magic-fit-label" data-stage-view="mesh" title="On: smooth movement on every frame, an addition of this site. Off: the original's steps, one per battle frame.">
         <input type="checkbox" id="magic-smooth-toggle" checked> smooth motion
       </label>
       <button id="magic-glb-btn" class="btn-accent" type="button" disabled
-              title="Download the selected cast's summon model with every phase clip baked in as named glTF animations - the real model, textures and on-disc keyframes, ready for Blender or three.js. Baked entirely in your browser; nothing is uploaded. Needs a loaded disc and a selected cast.">Download .glb with the cast animations</button>
+              title="Download the summon's model with its textures and every phase as a named glTF animation, for Blender or three.js. The file is made in your browser and nothing is uploaded. Needs a loaded disc and a selected spell.">Download .glb with the cast animations</button>
     </div>
     <div data-stage-view="mesh">
       <canvas id="magic-canvas" class="magic-canvas" width="720" height="440"></canvas>
       <div class="summon-clips" id="magic-clips"
-           title="The cast's phases - the per-part keyframe entries in the summon's actor record, in the record's own table order. 'whole cast' plays them back to back."></div>
+           title="The phases of the animation, in the order they are stored on the disc. 'whole cast' plays them one after another."></div>
     </div>
     <div class="battle-stage" data-stage-view="scene">
       <div class="battle-stage-poster" id="magic-battle-poster">Pick a spell below to watch it cast in battle.</div>
@@ -130,7 +130,7 @@ body.magic-live .magic-status-idle { display: none; }
     <div class="magic-now" id="magic-now"></div>
     <div class="magic-note" id="magic-note"></div>
     <div class="summon-fx" data-stage-view="mesh" id="magic-fx"
-         title="The cast's own FX texture pages - the 4bpp pages summon.dat streams into VRAM while the spell plays, decoded through their CLUT row."></div>
+         title="The effect textures that the game loads from summon.dat while the spell plays, shown with their own palettes."></div>
     <div class="magic-battle-bar" data-stage-view="scene">
       <button id="magic-battle-again" type="button" title="Start a fresh battle and cast the spell again">&#8635; cast again</button>
     </div>
@@ -143,7 +143,7 @@ body.magic-live .magic-status-idle { display: none; }
 <section class="doc-section" id="ra-seru">
   <h2>Ra-Seru summons</h2>
   <p>
-    Seven large summons: Meta, Ozma and Terra, carried by the party, and Horn, Jedo, Palma and Mule, from the Ra-Seru eggs. Each has its own model, which matches no enemy in the game, and its own textures and animation. Click one to play it.
+    Seven large summons: Meta, Ozma and Terra, carried by the party, and Horn, Jedo, Palma and Mule, from the Ra-Seru eggs. Each has its own model, textures and animation. None of the models is shared with an enemy. Click one to play it.
   </p>
   <p class="summon-placeholder">Meta &middot; Ozma &middot; Terra &middot; Horn &middot; Jedo &middot; Palma &middot; Mule. Load a disc to see them.</p>
   <div class="summon-grid" id="magic-gallery"></div>
@@ -171,15 +171,14 @@ body.magic-live .magic-status-idle { display: none; }
     <h3>Ra-Seru summons</h3>
     <p>
       An ordinary spell's model is byte-identical to a record in the monster archive, so this page can look up the creature's id.
-      The seven Ra-Seru summons match nothing in the archive. Their slot groups are one slot wider, and their
+      The seven Ra-Seru summons have no match in the archive. Their slot groups are one slot wider, and their
       textures and keyframes are in that extra slot instead of in the record. The page identifies every spell by
-      its attack name, which is plain text on the disc, and the record's element byte agrees with it.
-      There is a hidden eighth summon, Juggernaut, outside the named block.
+      its attack name, which is plain text on the disc. The record's element byte agrees with the name. There is
+      a hidden eighth summon, Juggernaut, outside the group of named ones.
     </p>
     <h3>The .glb export</h3>
     <p>
-      The <em>.glb</em> button saves the selected spell as a binary glTF file for Blender or three.js. It holds
-      the model, its textures as one atlas, and every phase as a named animation, with one node per
+      The <em>.glb</em> button saves the selected spell as a binary glTF file for Blender or three.js. It contains the model, its textures as one atlas, and every phase as a named animation, with one node per
       model part and the keyframes at the record's own playback rate.
     </p>
     <h3>Shading</h3>
@@ -203,7 +202,7 @@ body.magic-live .magic-status-idle { display: none; }
       <tr><td>dark</td><td>Puera</td><td>MP down (current MP)</td></tr>
     </tbody>
   </table>
-  <p>Nighto, Aluru and the Ra-Seru spells have no side effect. In a random encounter, every side effect lands and repeated ones add up. In a boss fight (one the game will not let you run from), four casts in five have no side effect, a stat that the boss's profile raised (ATK, DEF, INT) is never lowered, and SPD and AGL can be lowered once, after which the game prints "No effect.". The <a href="monsters.html#side-effects">enemy table</a> shows which effects each enemy can take, and <a href="subsystems/battle-formulas.html#seru-side-effects">battle formulas</a> has the mechanism.</p>
+  <p>Nighto, Aluru and the Ra-Seru spells have no side effect. In a random encounter, every side effect works and repeated ones add up. In a boss fight (one the game will not let you run from), four casts in five have no side effect, a stat that the boss's profile raised (ATK, DEF, INT) is never lowered, and SPD and AGL can be lowered once, after which the game prints "No effect.". The <a href="monsters.html#side-effects">enemy table</a> shows which effects each enemy can take, and <a href="subsystems/battle-formulas.html#seru-side-effects">battle formulas</a> has the mechanism.</p>
 </section>
 
 <section class="doc-section" id="related">

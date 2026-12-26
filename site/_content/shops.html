@@ -684,10 +684,10 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       const ids = [0, 0, 0, 0, 0];
       ids[section] = id;
       const sum = JSON.parse(viewer.set_equipped_character(cslot, Uint8Array.from(ids), false));
-      if (!sum || !sum.ok) throw new Error(sum ? sum.why : 'did not assemble');
+      if (!sum || !sum.ok) throw new Error(sum ? sum.why : 'the model could not be built');
       const pos = viewer.equipped_item_only_positions(section);
       const idx = viewer.equipped_item_only_indices(section);
-      if (!pos.length || !idx.length) throw new Error('the piece did not come away from the model on its own');
+      if (!pos.length || !idx.length) throw new Error('the piece could not be separated from the model');
       if (!itemView) itemView = new window.MeshView(itemCanvas, { cam: { yaw: -0.6, pitch: 0.15, distance: 2.4, autoRotate: true } });
       itemView.uploadVram(viewer.equipped_vram_bytes());
       const uv = viewer.equipped_item_only_uvs(section);
@@ -1127,7 +1127,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       setEmpty(`${PIN_SVG}<div><strong>Load your disc to see the map.</strong><br>`
         + (scenes.length
           ? `${escapeHtml(t.name)}'s vendors stand in ${escapeHtml(scenes.join(', '))}. With your disc, that scene is drawn here from the game's own data with every vendor marked.`
-          : `The disc-wide shop scan finds no shop record in ${escapeHtml(t.name)}'s scenes, so there is no map position to show.`)
+          : `The page finds no shop data in ${escapeHtml(t.name)}'s scenes on the disc, so it cannot show positions on a map.`)
         + '</div>');
       return;
     }
@@ -1135,7 +1135,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       stopMap();
       mapScene = null;
       $mapScene.textContent = t.name;
-      setEmpty(`<div><strong>No map for ${escapeHtml(t.name)}.</strong><br>The disc-wide shop scan finds no shop record in this town's scenes, so none of its vendors can be placed.</div>`);
+      setEmpty(`<div><strong>No map for ${escapeHtml(t.name)}.</strong><br>The page finds no shop data in this town's scenes on the disc, so it cannot place the vendors.</div>`);
     } else if (!townVendors.has(t.name)) {
       $mapScene.textContent = t.name;
       setEmpty('<div>Finding the vendors on your disc…</div>');
@@ -1235,7 +1235,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       el.style.transform = `translate(${(s.x * sx + fan).toFixed(1)}px, ${(s.y * sy).toFixed(1)}px)`;
       el.classList.toggle('is-away', w.away);
       el.title = w.away
-        ? `${t.shops[Number(el.dataset.vidx)].name}: its script seats it here in the story state the shop opens in (the map runs another state)`
+        ? `${t.shops[Number(el.dataset.vidx)].name}: this is its position when the shop is open. The map shows another point in the story`
         : t.shops[Number(el.dataset.vidx)].name;
     });
     mapRaf = requestAnimationFrame(mapTick);
@@ -1301,7 +1301,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       console.warn('[shops] map:', err);
       mapScene = null;
       mapLoading = null;
-      setEmpty(`<div><strong>This scene did not assemble.</strong><br>${escapeHtml(err.message || err)}</div>`);
+      setEmpty(`<div><strong>This scene could not be built.</strong><br>${escapeHtml(err.message || err)}</div>`);
       return;
     }
     if (token !== mapToken || curTown() !== t) return;
@@ -1381,7 +1381,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
     if (!scenes.length) {
       townVendors.set(t.name, t.shops.map(() => ({
         state: 'missing',
-        why: 'The disc-wide shop scan finds no shop record in this town\'s scenes, so there is no actor to tie this vendor to.',
+        why: 'The page finds no shop data in this town\'s scenes on the disc, so it does not know which character is this vendor.',
         mapWhy: 'no shop record in this town\'s scenes',
       })));
       renderTownBody(t);
@@ -1444,7 +1444,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       if (best == null || bestScore < 0.4) {
         return {
           state: 'missing',
-          why: 'No shop record in this town\'s scenes sells this stock, so the vendor cannot be tied to an actor on the disc.',
+          why: 'No shop data in this town\'s scenes has this stock, so the page does not know which character is this vendor.',
           mapWhy: 'no shop record on the disc sells this stock',
         };
       }
@@ -1469,7 +1469,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       renderMapPane();
       const scene = defaultScene(t);
       if (scene) showMapScene(t, scene);
-      else setEmpty(`<div><strong>No vendor of ${escapeHtml(t.name)} has a place on a map.</strong><br>Their shops are opened from scene script records, not from a placed actor.</div>`);
+      else setEmpty(`<div><strong>No vendor of ${escapeHtml(t.name)} has a place on a map.</strong><br>Their shops are opened by the scene's script and not by a character.</div>`);
     }
   }
 
@@ -1521,7 +1521,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
       mapScene = null;
       if (mapView) { mapView.dispose(); mapView = null; }
       if (typeof viewer.scene_shop_vendors_json !== 'function') {
-        prog.fail('This build of the viewer predates the shop-vendor lookup; the static tables still work.');
+        prog.fail('This version of the viewer cannot look up the vendors. The lists still work.');
         viewer = null;
         return;
       }

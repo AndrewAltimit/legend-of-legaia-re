@@ -110,7 +110,7 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
   <div class="breadcrumb"><a href="index.html">home</a> &middot; tactical arts</div>
   <h1>Tactical Arts</h1>
   <p class="lede">
-    Arts are the combos that Vahn, Noa and Gala use in battle. Each turn you enter a row of directions, and the right sequence becomes a named move. This page lists every art with its inputs and AP cost. With your own disc image loaded, it also plays each one in a battle.
+    Arts are the combos that Vahn, Noa and Gala use in battle. Each turn you enter a row of directions, and certain sequences perform a named move. This page lists every art with its inputs and AP cost. With your own disc image loaded, it also plays each one in a battle.
   </p>
 </header>
 
@@ -131,20 +131,20 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
         <button type="button" data-view="scene" title="The art in a battle, run by the game engine">Full battle</button>
         <button type="button" data-view="mesh" title="The character's model and clips on their own">Model only</button>
       </span></span>
-      <label class="arts-trail-label" data-stage-view="mesh" title="The tinted delayed after-image drawn behind the character during an art (retail-faithful). Untick to draw the animation clean.">
+      <label class="arts-trail-label" data-stage-view="mesh" title="The tinted after-image that the game draws behind the character during an art. Untick it to see the animation without the trail.">
         <input type="checkbox" id="arts-trail-toggle"> after-image trail
       </label>
-      <label class="arts-trail-label" data-stage-view="mesh" title="On: blend between keyframes on every display frame (an enhancement). Off: retail stepping - the game's own cursor, moved once a battle frame and blended only to its 1/16-keyframe step.">
+      <label class="arts-trail-label" data-stage-view="mesh" title="On: smooth movement on every frame, an addition of this site. Off: the original's steps, one per battle frame.">
         <input type="checkbox" id="arts-smooth-toggle" checked> smooth motion
       </label>
       <button id="arts-glb-btn" class="btn-accent" type="button" disabled
-              title="Download the selected character's assembled battle model with every battle animation (the labeled action bank: idle, walk, flinches, knockdown, block + the four weapon swings + all arts) baked in as named glTF animations. Needs a loaded disc.">Download .glb with all battle animations</button>
+              title="Download the selected character's battle model with every battle animation (idle, walk, flinches, knockdown, block, the four weapon swings and all arts) as named glTF animations. Needs a loaded disc.">Download .glb with all battle animations</button>
       <button id="arts-battle-again" type="button" data-stage-view="scene" title="Start a fresh battle and play the art again">&#8635; play again</button>
     </div>
     <div data-stage-view="mesh">
       <canvas id="arts-canvas" class="arts-canvas" width="720" height="420"></canvas>
       <div class="arts-actions" id="arts-actions"
-           title="The character's battle action bank + the four direction-command weapon swings - the non-art clips the .glb download also carries. Retail has no separate run clip; Walk / Approach is the locomotion the battle engine plays."></div>
+           title="The character's other battle animations: the action bank and the four weapon swings. The .glb download includes them too. The game has no separate run clip in battle and uses Walk / Approach."></div>
     </div>
     <div class="battle-stage" data-stage-view="scene">
       <div class="battle-stage-poster" id="arts-battle-poster">Pick an art below to watch it in battle.</div>
@@ -212,11 +212,11 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
   <div class="about-body">
   <h3>Playback</h3>
     <p>
-      An art card plays the art in a battle run by the game engine. <em>Model only</em> poses the battle model from the keyframes on the disc. It runs at the game's pace: the battle clock slows to half for a Regular art, and to a quarter for Hyper, Super and Miracle arts, which keeps the swing in time with the shout.
+      An art card plays the art in a battle run by the game engine. <em>Model only</em> poses the battle model from the keyframes on the disc. It runs at the game's speed. The battle clock slows to half for a Regular art and to a quarter for Hyper, Super and Miracle arts, so that the swing stays in time with the shout.
     </p>
     <h3 id="voices">Voices</h3>
     <p>
-      Each shout is a CD-XA channel in the character's voice bank (Vahn <code>XA2.XA</code>, Noa <code>XA4.XA</code>, Gala <code>XA6.XA</code>). The game picks one at random from the art's set each time. This page always plays the same one: the channel recorded for that art in a live battle where there is one, or else a fixed member of the set.
+      Each shout is a CD-XA channel in the character's voice bank (Vahn <code>XA2.XA</code>, Noa <code>XA4.XA</code>, Gala <code>XA6.XA</code>). The game picks one at random from the art's set each time. This page always plays the same one: the one recorded for that art in a live battle if there is a recording, and otherwise a fixed one from the set.
     </p>
     <p>
       Hyper Arts have no shout. Each plays one of two stereo fanfares, chosen at random, from the character's fanfare bank (Vahn <code>XA1.XA</code>, Noa <code>XA3.XA</code>, Gala <code>XA5.XA</code>). Super and Miracle Arts open with the same bank's general fanfare. Every channel assigned to an art was checked against a live battle.
@@ -277,10 +277,10 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
     miracle: 'Miracle Art',
   };
   const KIND_NOTE = {
-    regular: 'Learned by use during normal play. AP cost rises with chain length.',
-    hyper:   'Pre-set multi-art combos. Trigger by entering the full input as a single chain.',
-    super:   'No story unlock: a Super fires when its chain of arts ends the input bar and every art in the chain was already learned before this turn.',
-    miracle: 'One per character. Fixed 99 AP cost; unlocks the most powerful unique animation.',
+    regular: 'Learned by entering their inputs in battle. Longer arts cost more AP.',
+    hyper:   'Set combinations of several arts. Enter the whole input as a single chain.',
+    super:   'A Super Art starts when its chain of arts comes at the end of your input and you had learned every art in the chain before this turn. It does not depend on the story.',
+    miracle: 'One per character, the most powerful art, for a fixed 99 AP.',
   };
 
   function arrowSvg(dir, color) {
